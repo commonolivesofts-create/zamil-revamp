@@ -8,6 +8,7 @@ import {
   versionCreateBodySchema,
   versionDeleteQuerySchema,
   versionUpdateBodySchema,
+  resolvePreviewBodySchema,
   workflowCloneBodySchema,
   workflowCreateBodySchema,
   workflowIdParams,
@@ -123,6 +124,16 @@ export function registerWorkflowRoutes(router, { read, write, P, service }) {
     ok((req) =>
       service.deleteVersion(req.auth, req.params.workflowId, req.params.versionId, req.query),
     ),
+  );
+  // POST because the record key / values travel in the body; it reads only. Reading a real
+  // record shows business data, so the mapping permission is required too.
+  router.post(
+    `${base}/:versionId/resolve`,
+    ...write([VIEW, [P.MAPPINGS, 'VIEW']], {
+      params: workflowVersionParams,
+      body: resolvePreviewBodySchema,
+    }),
+    ok((req) => service.resolvePreview(req.params.workflowId, req.params.versionId, req.body)),
   );
   router.get(
     `${base}/:versionId/history`,

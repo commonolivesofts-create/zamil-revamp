@@ -18,6 +18,7 @@ import PublicationBar from '../components/PublicationBar.jsx'
 import { LifecycleBadge } from '../components/Wf2Ui.jsx'
 import { ActionsStep, FormsStep, LevelsStep, RoutesStep } from '../designer/DesignerSteps.jsx'
 import HierarchyPreview from '../designer/HierarchyPreview.jsx'
+import WhoApproves from '../designer/WhoApproves.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { DESIGN_STEPS, designFindingsByStep, designStepOf } from '../wf2DesignModel.js'
 import { publicationActions } from '../wf2MappingModel.js'
@@ -271,6 +272,8 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, onChange
               ))}
             </div>
             <HierarchyPreview config={design.config} designMode={design.designMode} roles={lookups.roles} />
+            <h3 className="zrv-wf2-h3">Who would approve?</h3>
+            <WhoApproves workflowId={ids.workflowId} versionId={ids.versionId} config={detail.config} bindings={detail.bindings} dirty={dirty} />
           </div>
         ) : (
           <StepComponent design={design} onChange={setDesign} ctx={ctx} />

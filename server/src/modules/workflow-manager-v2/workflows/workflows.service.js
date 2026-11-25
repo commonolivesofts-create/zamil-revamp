@@ -19,11 +19,15 @@ import * as defaultMappings from '../mapping/mapping.repository.js';
 import { sha256 } from '../mapping/mapping.service.js';
 import { createPublication } from '../publication/publication.service.js';
 import * as defaultDirectory from './directory.repository.js';
+import * as defaultDictionary from '../mapping/dictionary.repository.js';
+import { assembleRecord } from '../mapping/mappingModel.js';
+import { createResolverEngine } from '../resolvers/resolverEngine.js';
 import { RESOLVERS, resolverCatalog } from './resolverCatalog.js';
 import * as defaultRepository from './workflows.repository.js';
 import {
   defaultDesign,
   scopesOverlap,
+  selectRoute,
   suggestFieldMap,
   validateBinding,
   validateDesign,
@@ -62,6 +66,8 @@ export function createWorkflowsService({
   forms = defaultForms,
   mappings = defaultMappings,
   publication = createPublication(),
+  dictionary = defaultDictionary,
+  resolver = createResolverEngine(),
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   logger = defaultLogger,
@@ -499,6 +505,75 @@ export function createWorkflowsService({
       });
       audit(`WF2_WORKFLOW_${action}`, { workflowId, versionId, actorUserId: actor.userId });
       return read((c) => detail(c, workflowId, versionId));
+    },
+
+    /**
+     * Who would approve: resolves a version for a real record of a bound form ({ formId, key })
+     * or for typed workflow field values ({ values }). Read only.
+     */
+    async resolvePreview(workflowId, versionId, { formId, key, values: typed }) {
+      return read(async (c) => {
+        const version = await requireVersion(c, workflowId, versionId);
+        const { config } = version;
+        const issues = [];
+        let values = typed ?? {};
+        let record = null;
+        if (formId) {
+          const binding = version.bindings.find((b) => b.formId === formId);
+          if (!binding) throw invalid('formId', 'This form does not use this workflow version.');
+          const mapping = await mappings.findPublishedMapping(c, formId);
+          if (!mapping)
+            throw conflict('MAPPING_NOT_PUBLISHED', 'The form has no published data mapping.');
+          const assembled = await assembleRecord(
+            (spec) => dictionary.fetchRows(c, spec),
+            mapping.config,
+            key,
+          );
+          record = {
+            found: assembled.found,
+            status: assembled.status,
+            issues: assembled.issues,
+            mappingVersionNo: mapping.versionNo,
+          };
+          if (!assembled.found)
+            return { source: 'RECORD', record, values: {}, route: null, levels: [], issues };
+          values = Object.fromEntries(
+            config.fields.map((field) => {
+              const raw = assembled.values[binding.fieldMap[field.key]] ?? null;
+              return [
+                field.key,
+                field.type === 'STRING' && typeof raw === 'number' ? String(raw) : raw,
+              ];
+            }),
+          );
+          issues.push(...assembled.issues.filter((i) => i.severity === 'ERROR'));
+        }
+        const route = selectRoute(config, values);
+        if (!route) {
+          issues.push({
+            severity: 'ERROR',
+            code: 'NO_ROUTE',
+            message: 'No route matches this request; it would stop with an exception.',
+          });
+          return {
+            source: formId ? 'RECORD' : 'VALUES',
+            record,
+            values,
+            route: null,
+            levels: [],
+            issues,
+          };
+        }
+        const levels = await resolver.resolveRoute(c, route, { values, fields: config.fields });
+        return {
+          source: formId ? 'RECORD' : 'VALUES',
+          record,
+          values,
+          route: { id: route.id, name: route.name },
+          levels,
+          issues,
+        };
+      });
     },
 
     async history(workflowId, versionId) {

@@ -363,6 +363,47 @@ export function readFormFields(value) {
   })
 }
 
+const readPerson = (value) => {
+  check(isObject(value))
+  return Object.freeze({
+    employeeNumber: string(value.employeeNumber),
+    fullName: text(value.fullName),
+    jobTitle: text(value.jobTitle),
+    department: text(value.department),
+    canAct: bool(value.canAct),
+  })
+}
+const readResolveIssue = (value) => {
+  check(isObject(value))
+  return Object.freeze({ severity: oneOf(SEVERITIES)(value.severity), code: string(value.code), message: string(value.message) })
+}
+
+export function readResolveResult(value) {
+  check(isObject(value))
+  return Object.freeze({
+    source: oneOf(['RECORD', 'VALUES'])(value.source),
+    record: isObject(value.record)
+      ? Object.freeze({ found: bool(value.record.found), issues: list(value.record.issues ?? [], readIssue) })
+      : null,
+    values: isObject(value.values) ? { ...value.values } : {},
+    route: isObject(value.route) ? Object.freeze({ id: string(value.route.id), name: string(value.route.name) }) : null,
+    levels: list(value.levels, (level) => {
+      check(isObject(level))
+      return Object.freeze({
+        levelId: string(level.levelId),
+        levelName: string(level.levelName),
+        mode: string(level.mode),
+        quorum: level.quorum ?? null,
+        approvers: list(level.approvers, readPerson),
+        fyi: list(level.fyi, readPerson),
+        skipped: bool(level.skipped),
+        issues: list(level.issues, readResolveIssue),
+      })
+    }),
+    issues: list(value.issues, readResolveIssue),
+  })
+}
+
 export function readReview(value) {
   check(isObject(value))
   return Object.freeze({

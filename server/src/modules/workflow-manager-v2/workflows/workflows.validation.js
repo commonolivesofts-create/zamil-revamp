@@ -224,4 +224,19 @@ export const employeeSearchQuerySchema = Joi.object({
     .required(),
 });
 
+const scalarValue = Joi.alternatives(Joi.string().trim().max(200), Joi.number()).allow(null);
+export const resolvePreviewBodySchema = Joi.object({
+  formId: id,
+  key: Joi.object()
+    .pattern(
+      Joi.string().pattern(/^[A-Z][A-Z0-9_0]{0,127}$/),
+      Joi.alternatives(Joi.string().max(200), Joi.number()),
+    )
+    .min(1)
+    .max(5),
+  values: Joi.object().pattern(localName, scalarValue).max(60),
+})
+  .xor('formId', 'values')
+  .with('formId', 'key');
+
 export const formFieldsParams = Joi.object({ formId: id.required() });

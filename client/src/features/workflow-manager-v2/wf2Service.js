@@ -16,6 +16,7 @@ import {
   readOverview,
   readPage,
   readPreview,
+  readResolveResult,
   readResolver,
   readReview,
   readRole,
@@ -266,6 +267,11 @@ export function createWf2Service({ client }) {
       await client.delete(workflowVersion(workflowId, versionId), {
         params: { rowVersion: rowVersionOf(rowVersion) },
       })
+    },
+    /** Who would approve: { formId, key } (a real record) or { values } (typed workflow values). */
+    async resolveWorkflowVersion(workflowId, versionId, body) {
+      const { data } = await client.post(`${workflowVersion(workflowId, versionId)}/resolve`, body)
+      return readResolveResult(data)
     },
     async workflowHistory(workflowId, versionId, { signal } = {}) {
       const { data } = await client.get(`${workflowVersion(workflowId, versionId)}/history`, { signal })

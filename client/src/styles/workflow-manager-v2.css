@@ -624,6 +624,19 @@ a.zrv-wf2-stat:focus-visible {
   font-weight: 650;
 }
 
+.zrv-wf2-chips > li.is-warn {
+  background: color-mix(in srgb, var(--warning, #d97706) 16%, transparent);
+  color: inherit;
+}
+.zrv-wf2-hierarchy__levels > li.is-skipped {
+  opacity: 0.65;
+}
+.zrv-wf2-who {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 @media (max-width: 640px) {
   .zrv-wf2-join {
     grid-template-columns: 1fr;

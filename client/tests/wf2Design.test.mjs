@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createApiClient } from '../src/services/api/apiClient.js'
 import { createCsrfStore } from '../src/services/api/csrfStore.js'
-import { readWorkflowVersionDetail } from '../src/features/workflow-manager-v2/wf2Contract.js'
+import { readResolveResult, readWorkflowVersionDetail } from '../src/features/workflow-manager-v2/wf2Contract.js'
 import { createWf2Service } from '../src/features/workflow-manager-v2/wf2Service.js'
 import {
   describeApprover,
@@ -143,4 +143,21 @@ test('saving a version sends only the documented binding fields', async () => {
   const [person] = await lookup.searchEmployees('essa')
   assert.equal(person.hasAccount, false)
   assert.equal(new URL(employees.calls[0].url, 'http://x').searchParams.get('search'), 'essa')
+})
+
+test('resolve results keep people, skips and issues and reject malformed answers', () => {
+  const result = readResolveResult({
+    source: 'RECORD',
+    record: { found: true, issues: [] },
+    values: { requester: '2172' },
+    route: { id: 'main', name: 'Main route' },
+    levels: [
+      { levelId: 'l3', levelName: 'HR', mode: 'ANY', quorum: null, approvers: [{ employeeNumber: '2280', fullName: 'AlSulaim, Bader', jobTitle: null, department: null, canAct: true }], fyi: [], skipped: true, issues: [] },
+      { levelId: 'l4', levelName: 'HR manager', mode: 'ANY', quorum: null, approvers: [{ employeeNumber: '1190', fullName: 'AL ESSA, SAAD', jobTitle: null, department: null, canAct: false }], fyi: [], skipped: false, issues: [{ severity: 'ERROR', code: 'APPROVER_NO_ACCOUNT', message: 'No account.' }] },
+    ],
+    issues: [],
+  })
+  assert.equal(result.levels[0].skipped, true)
+  assert.equal(result.levels[1].approvers[0].canAct, false)
+  assert.throws(() => readResolveResult({ source: 'GUESS', levels: [], issues: [], values: {} }))
 })

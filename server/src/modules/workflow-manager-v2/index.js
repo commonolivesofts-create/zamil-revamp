@@ -3,6 +3,7 @@ import { createFormsService } from './forms/forms.service.js';
 import { createOverviewService } from './overview/overview.service.js';
 import { createMappingService } from './mapping/mapping.service.js';
 import { createPublication } from './publication/publication.service.js';
+import { createResolverEngine } from './resolvers/resolverEngine.js';
 import {
   createWorkflowCompatibility,
   createWorkflowsService,
@@ -42,6 +43,8 @@ export function createWorkflowManagerV2Router({
       directory: repositories.directory,
       forms: repositories.forms,
       mappings: repositories.mappings,
+      dictionary: repositories.dictionary,
+      resolver: createResolverEngine({ repository: repositories.resolver }),
       publication,
     }),
   };

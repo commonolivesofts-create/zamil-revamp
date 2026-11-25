@@ -762,7 +762,7 @@ export function installWf2(store) {
     jobTitle: p.jobTitle ?? null,
     department: p.department ?? null,
     division: p.division ?? null,
-    hasAccount: p.hasAccount !== false,
+    hasAccount: p.hasAccount !== undefined ? p.hasAccount : Boolean(p.userId),
   });
   const directory = instrumentAll({
     async searchEmployees(_c, { search, limit }) {
@@ -793,8 +793,74 @@ export function installWf2(store) {
     },
   });
 
+  // --- approver resolution ---------------------------------------------------------------------------
+  // People added with addPerson({ employeeNumber, fullName, personId, supervisorPersonId, email,
+  // userId, roles: [roleCode], current }); lists with addLookupList(type, [{ code, meaning, description }]).
+  const lookupLists = new Map();
+  const resolvedPerson = (p) => ({
+    employeeNumber: p.employeeNumber,
+    fullName: p.fullName ?? null,
+    email: p.email ?? null,
+    jobTitle: p.jobTitle ?? null,
+    department: p.department ?? null,
+    personId: p.personId ?? null,
+    supervisorPersonId: p.supervisorPersonId ?? null,
+    userId: p.userId ?? null,
+  });
+  const currentPeople = () => directoryState.people.filter((p) => p.current !== false);
+  const resolver = instrumentAll({
+    async employeesByNumber(_c, number) {
+      return currentPeople()
+        .filter((p) => p.employeeNumber === String(number))
+        .map(resolvedPerson);
+    },
+    async employeesByPersonId(_c, personId) {
+      return currentPeople()
+        .filter((p) => p.personId === personId)
+        .map(resolvedPerson);
+    },
+    async roleMembers(_c, roleCode) {
+      return currentPeople()
+        .filter((p) => p.userId && (p.roles ?? []).includes(roleCode))
+        .map(resolvedPerson);
+    },
+    async lookupListEntries(_c, lookupType) {
+      return (lookupLists.get(lookupType) ?? []).map((entry) => {
+        const byNumber = currentPeople().filter((p) => p.employeeNumber === entry.meaning);
+        const byEmail = byNumber.length
+          ? []
+          : currentPeople().filter(
+              (p) =>
+                p.email &&
+                entry.description &&
+                p.email.toLowerCase() === entry.description.toLowerCase(),
+            );
+        const people = (byNumber.length ? byNumber : byEmail).map(resolvedPerson);
+        return {
+          code: entry.code,
+          label: entry.meaning || entry.description,
+          matchedBy: byNumber.length ? 'EMPLOYEE_NUMBER' : byEmail.length ? 'EMAIL' : null,
+          people,
+        };
+      });
+    },
+  });
+
   return {
-    repositories: { forms, overview, dictionary, mappings, versions, workflows, directory },
+    repositories: {
+      forms,
+      overview,
+      dictionary,
+      mappings,
+      versions,
+      workflows,
+      directory,
+      resolver,
+    },
+    addLookupList(type, entries) {
+      lookupLists.set(type, entries);
+      directoryState.lookupTypes.add(type);
+    },
     addPerson(person) {
       directoryState.people.push(person);
     },
