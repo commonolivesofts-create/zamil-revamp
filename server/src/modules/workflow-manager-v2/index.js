@@ -4,6 +4,7 @@ import { createOverviewService } from './overview/overview.service.js';
 import { createMappingService } from './mapping/mapping.service.js';
 import { createPublication } from './publication/publication.service.js';
 import { createResolverEngine } from './resolvers/resolverEngine.js';
+import { createTemplatesService } from './templates/templates.service.js';
 import {
   createWorkflowCompatibility,
   createWorkflowsService,
@@ -17,13 +18,24 @@ export function createWorkflowManagerV2Router({
   db = {},
   repositories = {},
   handlers,
+  delivery,
+  linkBase = null,
   authenticate,
   authorize,
   auditService,
 }) {
   const common = { withConnection: db.withConnection, withTransaction: db.withTransaction };
   const publication = createPublication({ versions: repositories.versions });
+  const templates = createTemplatesService({
+    ...common,
+    repository: repositories.templates,
+    directory: repositories.directory,
+    publication,
+    delivery,
+    linkBase,
+  });
   const services = {
+    templates,
     overview: createOverviewService({ ...common, repository: repositories.overview }),
     forms: createFormsService({ ...common, repository: repositories.forms, handlers }),
     mappings: createMappingService({
@@ -45,6 +57,7 @@ export function createWorkflowManagerV2Router({
       mappings: repositories.mappings,
       dictionary: repositories.dictionary,
       resolver: createResolverEngine({ repository: repositories.resolver }),
+      templates: repositories.templates,
       publication,
     }),
   };

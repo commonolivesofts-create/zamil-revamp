@@ -470,8 +470,8 @@ describe('V2 workflow designer API (M3)', () => {
     assert.deepEqual(codes(saved.findings), []);
     assert.deepEqual(
       codes(saved.findings, 'WARNING'),
-      ['EMPLOYEE_NO_ACCOUNT'],
-      'the legacy HR manager has no account yet',
+      ['EMPLOYEE_NO_ACCOUNT', 'NO_EMAIL_FOR_EVENT'],
+      'the legacy HR manager has no account yet; no email templates chosen',
     );
 
     const base = versionPath(workflow.workflowId, version.workflowVersionId);

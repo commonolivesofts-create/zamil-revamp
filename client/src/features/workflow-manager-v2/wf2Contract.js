@@ -404,6 +404,90 @@ export function readResolveResult(value) {
   })
 }
 
+// --- email templates (M4b) ------------------------------------------------------------------------
+export const TEMPLATE_EVENTS = Object.freeze([
+  'SUBMITTED',
+  'TASK_ASSIGNED',
+  'FYI',
+  'REMINDER',
+  'ESCALATED',
+  'TRANSFERRED',
+  'RFI_REQUESTED',
+  'RFI_ANSWERED',
+  'APPROVED',
+  'REJECTED',
+  'RETURNED',
+  'CANCELLED',
+])
+
+export function readTemplate(value) {
+  check(isObject(value))
+  return Object.freeze({
+    templateId: id(value.templateId),
+    templateCode: string(value.templateCode),
+    templateName: string(value.templateName),
+    eventCode: oneOf(TEMPLATE_EVENTS)(value.eventCode),
+    description: text(value.description),
+    isActive: bool(value.isActive),
+    publishedVersionNo: optionalCount(value.publishedVersionNo),
+    latestVersionNo: optionalCount(value.latestVersionNo),
+    latestState: optionalOneOf(LIFECYCLE_STATES)(value.latestState),
+    rowVersion: count(value.rowVersion),
+    updatedAt: instant(value.updatedAt),
+    updatedByName: text(value.updatedByName),
+  })
+}
+
+const readTemplateVersion = (value) => {
+  check(isObject(value))
+  return Object.freeze({
+    templateVersionId: id(value.templateVersionId),
+    templateId: id(value.templateId),
+    versionNo: count(value.versionNo),
+    lifecycleState: oneOf(LIFECYCLE_STATES)(value.lifecycleState),
+    submittedBy: optionalId(value.submittedBy),
+    createdBy: optionalId(value.createdBy),
+    updatedAt: instant(value.updatedAt),
+    updatedByName: text(value.updatedByName),
+    rowVersion: count(value.rowVersion),
+  })
+}
+
+export function readTemplateDetail(value) {
+  check(isObject(value))
+  return Object.freeze({ ...readTemplate(value), versions: list(value.versions, readTemplateVersion) })
+}
+
+export function readTemplateVersionDetail(value) {
+  check(isObject(value) && isObject(value.config))
+  return Object.freeze({
+    ...readTemplateVersion(value),
+    eventCode: oneOf(TEMPLATE_EVENTS)(value.eventCode),
+    config: structuredClone(value.config),
+    findings: list(value.findings, readFinding),
+  })
+}
+
+export function readTemplateVocabulary(value) {
+  check(isObject(value))
+  return Object.freeze({
+    events: list(value.events, string),
+    placeholders: list(value.placeholders, (p) => {
+      check(isObject(p))
+      return Object.freeze({ name: string(p.name), label: string(p.label), events: list(p.events, string) })
+    }),
+    contextRecipients: list(value.contextRecipients, (r) => {
+      check(isObject(r))
+      return Object.freeze({ who: string(r.who), label: string(r.label), events: list(r.events, string) })
+    }),
+  })
+}
+
+export function readRenderedEmail(value) {
+  check(isObject(value))
+  return Object.freeze({ subject: string(value.subject), text: string(value.text), html: string(value.html) })
+}
+
 export function readReview(value) {
   check(isObject(value))
   return Object.freeze({

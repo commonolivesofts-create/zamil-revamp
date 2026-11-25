@@ -3,8 +3,10 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { Callout } from '../components/Wf2Ui.jsx'
 import { ROLE_LABELS, TYPE_LABELS, localName } from '../wf2MappingModel.js'
+import { TEMPLATE_EVENTS } from '../wf2Contract.js'
 import {
   ACTION_LABELS,
+  TEMPLATE_EVENT_LABELS,
   EVENT_LABELS,
   MODE_LABELS,
   REJECTION_LABELS,
@@ -422,8 +424,45 @@ export function ActionsStep({ design, onChange, ctx }) {
     <div className="zrv-wf2-step">
       <RoutePicker config={config} routeIndex={routeIndex} onSelect={setRouteIndex} />
       <Callout icon="mail">
-        <p>Every action always offers a comment box; tick where a comment is required. Email templates for each event are added in the next slice (M4).</p>
+        <p>Every action always offers a comment box; tick where a comment is required.</p>
       </Callout>
+      <section className="zrv-wf2-card" aria-label="Emails">
+        <b>Emails</b>
+        <small className="zrv-admin-hint">
+          Choose a published email template for each event. Events without a template send no email; people still see their tasks in the portal.
+        </small>
+        <div className="zrv-wf2-form-grid">
+          {TEMPLATE_EVENTS.map((event) => {
+            const value = config.emails?.[event] ?? ''
+            const options = ctx.templates.filter((t) => t.eventCode === event || t.templateCode === value)
+            return (
+              <div key={event} className="field zrv-admin-field">
+                <label htmlFor={`wf2-email-${event}`}>{TEMPLATE_EVENT_LABELS[event]}</label>
+                <select
+                  id={`wf2-email-${event}`}
+                  className="ux-select"
+                  value={value}
+                  disabled={ctx.readOnly}
+                  onChange={(e) => {
+                    const emails = { ...(config.emails ?? {}) }
+                    if (e.target.value) emails[event] = e.target.value
+                    else delete emails[event]
+                    onChange({ ...design, config: { ...config, emails } })
+                  }}
+                >
+                  <option value="">No email</option>
+                  {options.map((t) => (
+                    <option key={t.templateId} value={t.templateCode}>
+                      {t.templateName}{t.publishedVersionNo ? '' : ' (not published)'}
+                    </option>
+                  ))}
+                  {value && !options.length && <option value={value}>{value}</option>}
+                </select>
+              </div>
+            )
+          })}
+        </div>
+      </section>
       {route.levels.map((level, index) => (
         <section key={level.id} className="zrv-wf2-card" aria-label={`${level.name} actions`}>
           <div className="zrv-wf2-card__head">

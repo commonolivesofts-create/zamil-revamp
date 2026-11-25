@@ -232,6 +232,41 @@ export function createSmtpDelivery({
       }
     },
 
+    /**
+     * Workflow notification (Workflow Manager V2): an already composed and escaped message to one
+     * employee address. The same safeguards as account mail apply: with a test recipient override
+     * the message goes ONLY to the override mailbox (marked [TEST]) and only on the verified TEST
+     * database. Resolves with the address that accepted it; rejects with DeliveryUnavailable.
+     */
+    async deliverWorkflowMessage({ to, subject, text, html }) {
+      await assertTestDatabase();
+      const address = (override || String(to ?? '')).trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+$/.test(address))
+        throw new DeliveryUnavailable('RECIPIENT_NOT_PERMITTED');
+      let info;
+      try {
+        info = await transport.sendMail({
+          from: { name: smtp.from.name, address: smtp.from.address },
+          to: address,
+          subject: `${override && !subject.startsWith('[TEST]') ? '[TEST] ' : ''}${subject}`,
+          text,
+          html,
+        });
+      } catch (error) {
+        logger.error(
+          { smtpCode: error.code, responseCode: error.responseCode },
+          'SMTP delivery failed',
+        );
+        throw new DeliveryUnavailable('DELIVERY_FAILED');
+      }
+      const accepted = (info.accepted ?? []).map((a) => String(a.address ?? a).toLowerCase());
+      if (!accepted.includes(address) || (info.rejected ?? []).length > 0) {
+        logger.error('SMTP delivery was not accepted for the recipient');
+        throw new DeliveryUnavailable('DELIVERY_FAILED');
+      }
+      return { address, redirected: Boolean(override) };
+    },
+
     /** Connection, STARTTLS and authentication check without sending (operator tooling). */
     async verifyConnection() {
       await assertTestDatabase();

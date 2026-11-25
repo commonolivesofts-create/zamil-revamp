@@ -12,6 +12,7 @@ import {
   sortDir,
 } from '../wf2.validation.js';
 import { FIELD_ROLES } from '../mapping/mappingModel.js';
+import { TEMPLATE_EVENTS } from '../templates/templateModel.js';
 import {
   APPROVAL_MODES,
   FIELD_TYPES,
@@ -152,6 +153,10 @@ export const designSchema = Joi.object({
     .max(MAX_ROUTES)
     .required(),
   noMatch: Joi.string().valid('EXCEPTION').default('EXCEPTION'),
+  // Email template (by stable template code) per event; events without one send no email.
+  emails: Joi.object()
+    .pattern(Joi.string().valid(...TEMPLATE_EVENTS), code(80))
+    .default({}),
 });
 
 const bindingSchema = Joi.object({

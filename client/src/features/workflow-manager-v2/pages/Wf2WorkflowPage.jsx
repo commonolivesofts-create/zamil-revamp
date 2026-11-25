@@ -168,6 +168,10 @@ function VersionDesigner({ workflow, meta, hasOpenVersion, onChanged }) {
   )
   const resolvers = useResource('wf2-resolvers', (signal) => wf2Service.resolvers({ signal }))
   const roles = useResource('wf2-roles', (signal) => wf2Service.listRoles({ signal }))
+  const { can } = usePermissions()
+  const templates = useResource(can(WF2.TEMPLATES_VIEW) ? 'wf2-active-templates' : null, (signal) =>
+    wf2Service.listTemplates({ pageSize: 100, status: 'ACTIVE', sortBy: 'TEMPLATE_NAME' }, { signal }),
+  )
   const forms = useResource('wf2-active-forms', (signal) => wf2Service.listForms({ pageSize: 100, status: 'ACTIVE', sortBy: 'FORM_NAME' }, { signal }))
   return (
     <ResourceState resource={version} label="workflow version" empty="" isEmpty={() => false} loadingVariant="form">
@@ -178,7 +182,7 @@ function VersionDesigner({ workflow, meta, hasOpenVersion, onChanged }) {
           detail={detail}
           history={history}
           hasOpenVersion={hasOpenVersion}
-          lookups={{ resolvers: resolvers.data ?? [], roles: roles.data ?? [], forms: forms.data?.items ?? [] }}
+          lookups={{ resolvers: resolvers.data ?? [], roles: roles.data ?? [], forms: forms.data?.items ?? [], templates: templates.data?.items ?? [] }}
           onChanged={onChanged}
         />
       )}

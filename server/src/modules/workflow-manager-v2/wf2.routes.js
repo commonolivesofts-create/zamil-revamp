@@ -7,6 +7,7 @@ import { emptyBodySchema, emptyQuerySchema, rowVersionBodySchema } from './wf2.v
 import { createFormsController } from './forms/forms.controller.js';
 import { registerMappingRoutes } from './mapping/mapping.routes.js';
 import { registerWorkflowRoutes } from './workflows/workflows.routes.js';
+import { registerTemplateRoutes } from './templates/templates.routes.js';
 import {
   formCreateBodySchema,
   formIdParams,
@@ -93,6 +94,9 @@ export function createWf2Router({ services, authenticate, authorize, auditServic
 
   // --- Workflow designer (M3) ------------------------------------------------------------------
   registerWorkflowRoutes(router, { read, write, P, service: services.workflows });
+
+  // --- Email templates (M4b) --------------------------------------------------------------------
+  registerTemplateRoutes(router, { read, write, P, service: services.templates });
 
   return router;
 }

@@ -846,6 +846,181 @@ export function installWf2(store) {
     },
   });
 
+  // --- email templates --------------------------------------------------------------------------------
+  const templateRow = (id) => t().templates.find((x) => x.templateId === id);
+  const templateVersionsOf = (templateId) =>
+    t().templateVersions.filter((v) => v.templateId === templateId);
+  const templateView = (x) => {
+    const list = templateVersionsOf(x.templateId);
+    const latest = [...list].sort((a, b) => b.versionNo - a.versionNo)[0];
+    return {
+      templateId: x.templateId,
+      templateCode: x.templateCode,
+      templateName: x.templateName,
+      eventCode: x.eventCode,
+      description: x.description,
+      isActive: x.isActive,
+      publishedVersionNo: list.find((v) => v.lifecycleState === 'PUBLISHED')?.versionNo ?? null,
+      latestVersionNo: latest?.versionNo ?? null,
+      latestState: latest?.lifecycleState ?? null,
+      rowVersion: x.rowVersion,
+      createdAt: x.createdAt.toISOString(),
+      createdBy: x.createdBy,
+      updatedAt: x.updatedAt.toISOString(),
+      updatedBy: x.updatedBy,
+      updatedByName: userName(x.updatedBy),
+    };
+  };
+  const templateVersionView = (v) => ({
+    templateVersionId: v.templateVersionId,
+    templateId: v.templateId,
+    versionNo: v.versionNo,
+    lifecycleState: v.lifecycleState,
+    configSha256: v.configSha256,
+    submittedAt: stamp(v.submittedAt),
+    submittedBy: v.submittedBy ?? null,
+    submittedByName: userName(v.submittedBy),
+    publishedAt: stamp(v.publishedAt),
+    publishedByName: userName(v.publishedBy),
+    retiredAt: stamp(v.retiredAt),
+    createdAt: v.createdAt.toISOString(),
+    createdBy: v.createdBy,
+    createdByName: userName(v.createdBy),
+    updatedAt: v.updatedAt.toISOString(),
+    updatedByName: userName(v.updatedBy),
+    rowVersion: v.rowVersion,
+  });
+  const templates = instrumentAll({
+    async listTemplates(_c, { limit, offset, filters: f }) {
+      let items = [...t().templates];
+      if (f.search) {
+        const needle = unescapeLike(f.search);
+        items = items.filter(
+          (x) => x.templateCode.includes(needle) || x.templateName.toUpperCase().includes(needle),
+        );
+      }
+      if (f.eventCode) items = items.filter((x) => x.eventCode === f.eventCode);
+      if (f.status) items = items.filter((x) => x.isActive === (f.status === 'ACTIVE'));
+      return { total: items.length, items: items.slice(offset, offset + limit).map(templateView) };
+    },
+    async findTemplate(_c, templateId) {
+      const x = templateRow(templateId);
+      return x ? templateView(x) : null;
+    },
+    async findTemplateByCode(_c, code) {
+      const x = t().templates.find((y) => y.templateCode === code);
+      return x ? templateView(x) : null;
+    },
+    async insertTemplate(_c, { templateCode, templateName, eventCode, description, actorUserId }) {
+      if (t().templates.some((x) => x.templateCode === templateCode))
+        throw uniqueViolation('ZWF2_UQ_TPL_1');
+      const at = now();
+      const row = {
+        templateId: newId(),
+        templateCode,
+        templateName,
+        eventCode,
+        description,
+        isActive: true,
+        createdAt: at,
+        createdBy: actorUserId,
+        updatedAt: at,
+        updatedBy: actorUserId,
+        rowVersion: 1,
+      };
+      t().templates.push(row);
+      return row.templateId;
+    },
+    async updateTemplate(_c, templateId, { templateName, description, rowVersion, actorUserId }) {
+      const x = templateRow(templateId);
+      if (!x || x.rowVersion !== rowVersion) return false;
+      Object.assign(x, {
+        templateName,
+        description,
+        updatedAt: now(),
+        updatedBy: actorUserId,
+        rowVersion: x.rowVersion + 1,
+      });
+      return true;
+    },
+    async setTemplateActive(_c, templateId, { isActive, rowVersion, actorUserId }) {
+      const x = templateRow(templateId);
+      if (!x || x.rowVersion !== rowVersion) return false;
+      Object.assign(x, {
+        isActive,
+        updatedAt: now(),
+        updatedBy: actorUserId,
+        rowVersion: x.rowVersion + 1,
+      });
+      return true;
+    },
+    async listVersions(_c, templateId) {
+      return templateVersionsOf(templateId)
+        .sort((a, b) => b.versionNo - a.versionNo)
+        .map(templateVersionView);
+    },
+    async findVersion(_c, versionId) {
+      const v = t().templateVersions.find((x) => x.templateVersionId === versionId);
+      return v ? { ...templateVersionView(v), config: structuredClone(v.config) } : null;
+    },
+    async findPublishedByCode(_c, templateCode) {
+      const x = t().templates.find((y) => y.templateCode === templateCode);
+      const v = x && templateVersionsOf(x.templateId).find((y) => y.lifecycleState === 'PUBLISHED');
+      return v
+        ? {
+            ...templateVersionView(v),
+            templateCode,
+            eventCode: x.eventCode,
+            isActive: x.isActive,
+            config: structuredClone(v.config),
+          }
+        : null;
+    },
+    async insertVersion(_c, { templateId, config, sha256, actorUserId }) {
+      const siblings = templateVersionsOf(templateId);
+      if (siblings.some((v) => OPEN.includes(v.lifecycleState)))
+        throw uniqueViolation('ZWF2_UX_TPLV_OPEN');
+      const at = now();
+      const row = {
+        templateVersionId: newId(),
+        templateId,
+        versionNo: siblings.reduce((max, v) => Math.max(max, v.versionNo), 0) + 1,
+        lifecycleState: 'DRAFT',
+        config: structuredClone(config),
+        configSha256: sha256,
+        createdAt: at,
+        createdBy: actorUserId,
+        updatedAt: at,
+        updatedBy: actorUserId,
+        rowVersion: 1,
+      };
+      t().templateVersions.push(row);
+      return row.templateVersionId;
+    },
+    async updateVersion(_c, versionId, { config, sha256, rowVersion, actorUserId }) {
+      const v = t().templateVersions.find((x) => x.templateVersionId === versionId);
+      if (!v || v.rowVersion !== rowVersion || v.lifecycleState !== 'DRAFT') return false;
+      Object.assign(v, {
+        config: structuredClone(config),
+        configSha256: sha256,
+        updatedAt: now(),
+        updatedBy: actorUserId,
+        rowVersion: v.rowVersion + 1,
+      });
+      return true;
+    },
+    async deleteVersion(_c, versionId, { rowVersion }) {
+      const v = t().templateVersions.find((x) => x.templateVersionId === versionId);
+      if (!v || v.rowVersion !== rowVersion || v.lifecycleState !== 'DRAFT') return false;
+      t().templateVersions = t().templateVersions.filter((x) => x !== v);
+      return true;
+    },
+    async userEmail(_c, userId) {
+      const number = store.state.users?.find((u) => u.userId === userId)?.employeeNumber;
+      return number ? `user.${number}@example.com` : null;
+    },
+  });
+
   return {
     repositories: {
       forms,
@@ -856,6 +1031,7 @@ export function installWf2(store) {
       workflows,
       directory,
       resolver,
+      templates,
     },
     addLookupList(type, entries) {
       lookupLists.set(type, entries);

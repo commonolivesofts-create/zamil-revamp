@@ -64,6 +64,7 @@ export default function Wf2OverviewPage() {
               label="Email templates"
               value={data.templates.total}
               meta={`${data.templates.versions.PUBLISHED ?? 0} published`}
+              to={can(WF2.TEMPLATES_VIEW) ? PATHS.templates : undefined}
             />
             <StatTile icon="clipboard-check" label="Waiting for review" value={data.pendingReviews} meta="Versions in review or approved" />
             <StatTile icon="user-round-check" label="Active delegations" value={data.delegations.current} />

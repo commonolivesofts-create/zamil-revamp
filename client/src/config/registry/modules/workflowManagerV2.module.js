@@ -107,6 +107,23 @@ export default defineModule({
       name: 'Workflow V2 Email Templates',
       description: 'Reusable email templates; RUN sends an authorized test email.',
       actions: ['VIEW', 'CREATE', 'UPDATE', 'DELETE', 'RUN'],
+      navigation: [
+        page({
+          id: 'wf2-templates',
+          path: '/workflow-manager-v2/templates',
+          title: 'Email templates',
+          icon: 'mail',
+          order: 40,
+        }),
+        page({
+          id: 'wf2-template',
+          path: '/workflow-manager-v2/templates/:templateId',
+          title: 'Email template',
+          icon: 'mail',
+          order: 41,
+          hidden: true,
+        }),
+      ],
     },
     {
       code: 'PUBLICATION',

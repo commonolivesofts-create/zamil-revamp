@@ -983,6 +983,8 @@ const WORKFLOW_MANAGER_V2_ROUTES = [
   ),
   wf2('wf2-workflows', '/workflow-manager-v2/workflows', 'Workflows', 'git-branch', 'WORKFLOWS:VIEW'),
   wf2('wf2-workflow', '/workflow-manager-v2/workflows/:workflowId', 'Workflow', 'git-branch', 'WORKFLOWS:VIEW', false),
+  wf2('wf2-templates', '/workflow-manager-v2/templates', 'Email templates', 'mail', 'TEMPLATES:VIEW'),
+  wf2('wf2-template', '/workflow-manager-v2/templates/:templateId', 'Email template', 'mail', 'TEMPLATES:VIEW', false),
 ]
 // Group order: workspace, human resources, workflow manager, security, account.
 // The Talent Management overview, switched with Performance Appraisal (each

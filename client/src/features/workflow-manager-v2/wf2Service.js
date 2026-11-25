@@ -18,11 +18,16 @@ import {
   readPreview,
   readResolveResult,
   readResolver,
+  readRenderedEmail,
   readReview,
   readRole,
   readSampleKey,
   readSourceDetail,
   readSourceObject,
+  readTemplate,
+  readTemplateDetail,
+  readTemplateVersionDetail,
+  readTemplateVocabulary,
   readWorkflow,
   readWorkflowDetail,
   readWorkflowVersionDetail,
@@ -80,6 +85,8 @@ export function createWf2Service({ client }) {
   const mapping = (formId, mappingId) => `${mappings(formId)}/${segment(mappingId)}`
   const workflow = (workflowId) => `${BASE}/workflows/${segment(workflowId)}`
   const workflowVersion = (workflowId, versionId) => `${workflow(workflowId)}/versions/${segment(versionId)}`
+  const template = (templateId) => `${BASE}/templates/${segment(templateId)}`
+  const templateVersion = (templateId, versionId) => `${template(templateId)}/versions/${segment(versionId)}`
   const source = (objectName) => `${BASE}/lookups/source-objects/${oracleName(objectName)}`
 
   return Object.freeze({
@@ -276,6 +283,76 @@ export function createWf2Service({ client }) {
     async workflowHistory(workflowId, versionId, { signal } = {}) {
       const { data } = await client.get(`${workflowVersion(workflowId, versionId)}/history`, { signal })
       return list(data, readReview)
+    },
+    // --- Email templates (M4b) ------------------------------------------------------------------
+    async templateVocabulary({ signal } = {}) {
+      const { data } = await client.get(`${BASE}/lookups/template-vocabulary`, { signal })
+      return readTemplateVocabulary(data)
+    },
+    async listTemplates({ page, pageSize, search, status, eventCode, sortBy, sortDir } = {}, { signal } = {}) {
+      const result = await client.get(`${BASE}/templates`, {
+        params: query({ page, pageSize, search, status, eventCode, sortBy, sortDir }),
+        signal,
+      })
+      return readPage(result, readTemplate)
+    },
+    async getTemplate(templateId, { signal } = {}) {
+      const { data } = await client.get(template(templateId), { signal })
+      return readTemplateDetail(data)
+    },
+    async createTemplate(values) {
+      const { data } = await client.post(`${BASE}/templates`, values)
+      return readTemplateDetail(data)
+    },
+    async setTemplateActive(templateId, active, rowVersion) {
+      const { data } = await client.post(`${template(templateId)}/${active ? 'activate' : 'deactivate'}`, {
+        rowVersion: rowVersionOf(rowVersion),
+      })
+      return readTemplateDetail(data)
+    },
+    async createTemplateVersion(templateId, cloneFromVersionId) {
+      const { data } = await client.post(`${template(templateId)}/versions`, {
+        cloneFromVersionId: segment(cloneFromVersionId),
+      })
+      return readTemplateVersionDetail(data)
+    },
+    async getTemplateVersion(templateId, versionId, { signal } = {}) {
+      const { data } = await client.get(templateVersion(templateId, versionId), { signal })
+      return readTemplateVersionDetail(data)
+    },
+    async updateTemplateVersion(templateId, versionId, config, rowVersion) {
+      const { data } = await client.put(templateVersion(templateId, versionId), {
+        config,
+        rowVersion: rowVersionOf(rowVersion),
+      })
+      return readTemplateVersionDetail(data)
+    },
+    async deleteTemplateVersion(templateId, versionId, rowVersion) {
+      await client.delete(templateVersion(templateId, versionId), {
+        params: { rowVersion: rowVersionOf(rowVersion) },
+      })
+    },
+    async previewTemplate(templateId, versionId, fields = {}) {
+      const { data } = await client.post(`${templateVersion(templateId, versionId)}/preview`, { fields })
+      return readRenderedEmail(data)
+    },
+    async testSendTemplate(templateId, versionId, fields = {}) {
+      const { data } = await client.post(`${templateVersion(templateId, versionId)}/test-send`, { fields })
+      return { sent: data?.sent === true, redirectedToTestMailbox: data?.redirectedToTestMailbox === true }
+    },
+    async templateHistory(templateId, versionId, { signal } = {}) {
+      const { data } = await client.get(`${templateVersion(templateId, versionId)}/history`, { signal })
+      return list(data, readReview)
+    },
+    async templateAction(templateId, versionId, action, { rowVersion, comment = null }) {
+      if (!PUBLICATION_PATHS.includes(action)) {
+        throw new ApiError('The selected action is invalid.', { code: 'INVALID_REQUEST' })
+      }
+      const { data } = await client.post(`${templateVersion(templateId, versionId)}/${action}`, {
+        rowVersion: rowVersionOf(rowVersion),
+        comment,
+      })
+      return readTemplateVersionDetail(data)
     },
     async workflowAction(workflowId, versionId, action, { rowVersion, comment = null }) {
       if (!PUBLICATION_PATHS.includes(action)) {

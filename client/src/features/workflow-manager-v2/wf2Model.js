@@ -10,6 +10,8 @@ export const PATHS = Object.freeze({
   form: (formId) => `${ROOT}/forms/${formId}`,
   mapping: (formId) => `${ROOT}/forms/${formId}/mapping`,
   workflows: `${ROOT}/workflows`,
+  templates: `${ROOT}/templates`,
+  template: (templateId) => `${ROOT}/templates/${templateId}`,
   workflow: (workflowId) => `${ROOT}/workflows/${workflowId}`,
 })
 
@@ -37,6 +39,10 @@ export const WF2 = Object.freeze({
   WORKFLOWS_UPDATE: p('WORKFLOWS', 'UPDATE'),
   WORKFLOWS_DELETE: p('WORKFLOWS', 'DELETE'),
   TEMPLATES_VIEW: p('TEMPLATES', 'VIEW'),
+  TEMPLATES_CREATE: p('TEMPLATES', 'CREATE'),
+  TEMPLATES_UPDATE: p('TEMPLATES', 'UPDATE'),
+  TEMPLATES_DELETE: p('TEMPLATES', 'DELETE'),
+  TEMPLATES_RUN: p('TEMPLATES', 'RUN'),
 })
 
 export const PAGE_SIZE = 20
@@ -190,6 +196,11 @@ const CONFLICTS = Object.freeze({
   WORKFLOW_CODE_EXISTS: 'A workflow with this code already exists.',
   WORKFLOW_PUBLISHED: 'Retire the published version before deactivating the workflow.',
   WORKFLOW_INACTIVE: 'Activate the workflow first.',
+  TEMPLATE_CODE_EXISTS: 'A template with this code already exists.',
+  TEMPLATE_INACTIVE: 'Activate the template first.',
+  TEMPLATE_NOT_VALID: 'Fix the template problems before sending a test.',
+  NO_EMAIL_ADDRESS: 'Your employee record has no e-mail address for a test message.',
+  DELIVERY_UNAVAILABLE: 'The test e-mail could not be sent. Try again later.',
 })
 
 export function describeWf2Failure(error) {

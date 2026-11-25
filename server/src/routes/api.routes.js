@@ -641,6 +641,8 @@ export function createApiRouter(appConfig, deps = {}) {
       db,
       repositories: deps.wf2Repositories,
       handlers: deps.wf2FormHandlers,
+      delivery,
+      linkBase: appConfig.links?.baseUrl ?? null,
       authenticate,
       authorize,
       auditService,

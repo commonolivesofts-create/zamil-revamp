@@ -13911,6 +13911,943 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/lookups/template-vocabulary:
+    get:
+      operationId: wf2TemplateVocabulary
+      tags:
+        - Workflow Manager V2
+      summary: Template events, placeholders and recipients
+      description: The fixed placeholder and recipient vocabulary, with the events in which each exists. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: Template events, placeholders and recipients
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          events:
+                            type: array
+                            items:
+                              type: string
+                          placeholders:
+                            type: array
+                            items:
+                              type: object
+                          contextRecipients:
+                            type: array
+                            items:
+                              type: object
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates:
+    get:
+      operationId: wf2ListTemplates
+      tags:
+        - Workflow Manager V2
+      summary: List email templates
+      description: Reusable email templates with their latest and published version. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2Page'
+        - $ref: '#/components/parameters/Wf2PageSize'
+        - $ref: '#/components/parameters/Wf2Search'
+        - $ref: '#/components/parameters/Wf2ActiveStatus'
+        - $ref: '#/components/parameters/Wf2SortDir'
+        - name: eventCode
+          in: query
+          schema:
+            enum:
+              - SUBMITTED
+              - TASK_ASSIGNED
+              - FYI
+              - REMINDER
+              - ESCALATED
+              - TRANSFERRED
+              - RFI_REQUESTED
+              - RFI_ANSWERED
+              - APPROVED
+              - REJECTED
+              - RETURNED
+              - CANCELLED
+        - name: sortBy
+          in: query
+          schema:
+            enum:
+              - TEMPLATE_CODE
+              - TEMPLATE_NAME
+              - EVENT_CODE
+              - UPDATED_AT
+            default: TEMPLATE_NAME
+      responses:
+        '200':
+          description: List email templates
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                  - pagination
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Wf2Template'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+                  meta:
+                    $ref: '#/components/schemas/ResponseMeta'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: wf2CreateTemplate
+      tags:
+        - Workflow Manager V2
+      summary: Create an email template
+      description: Creates the template and a starter DRAFT version. 409 TEMPLATE_CODE_EXISTS. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.TEMPLATES:CREATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2TemplateCreate'
+      responses:
+        '201':
+          description: Create an email template
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2TemplateDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}:
+    get:
+      operationId: wf2GetTemplate
+      tags:
+        - Workflow Manager V2
+      summary: A template and its versions
+      description: The template with every version (newest first). Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2TemplateId'
+      responses:
+        '200':
+          description: A template and its versions
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2TemplateDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: wf2UpdateTemplate
+      tags:
+        - Workflow Manager V2
+      summary: Rename a template
+      description: Name and description, under optimistic locking. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.TEMPLATES:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2TemplateUpdate'
+      responses:
+        '200':
+          description: Rename a template
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2TemplateDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}/activate:
+    post:
+      operationId: wf2ActivateTemplate
+      tags:
+        - Workflow Manager V2
+      summary: Activate a template
+      description: Workflows using an inactive template fail their checks until another template is chosen. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.TEMPLATES:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2RowVersion'
+      responses:
+        '200':
+          description: Activate a template
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2TemplateDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}/deactivate:
+    post:
+      operationId: wf2DeactivateTemplate
+      tags:
+        - Workflow Manager V2
+      summary: Deactivate a template
+      description: Workflows using an inactive template fail their checks until another template is chosen. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.TEMPLATES:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2RowVersion'
+      responses:
+        '200':
+          description: Deactivate a template
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2TemplateDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}/versions:
+    post:
+      operationId: wf2CreateTemplateVersion
+      tags:
+        - Workflow Manager V2
+      summary: Start a new template version
+      description: Copies a version into a new DRAFT. 409 OPEN_VERSION_EXISTS. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.TEMPLATES:CREATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - cloneFromVersionId
+              properties:
+                cloneFromVersionId:
+                  type: string
+                  pattern: ^[1-9][0-9]{0,18}$
+      responses:
+        '201':
+          description: Start a new template version
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2TemplateVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}/versions/{versionId}:
+    get:
+      operationId: wf2GetTemplateVersion
+      tags:
+        - Workflow Manager V2
+      summary: A template version with findings
+      description: Subject, body, recipients and findings (placeholders, context, recipients). Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2TemplateId'
+        - $ref: '#/components/parameters/Wf2TemplateVersionId'
+      responses:
+        '200':
+          description: A template version with findings
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2TemplateVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: wf2UpdateTemplateVersion
+      tags:
+        - Workflow Manager V2
+      summary: Save a template draft
+      description: Only a DRAFT can change (409 VERSION_NOT_EDITABLE). Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.TEMPLATES:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+        - $ref: '#/components/parameters/Wf2TemplateVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - config
+                - rowVersion
+              properties:
+                config:
+                  $ref: '#/components/schemas/Wf2TemplateConfig'
+                rowVersion:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: Save a template draft
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2TemplateVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: wf2DeleteTemplateVersion
+      tags:
+        - Workflow Manager V2
+      summary: Delete a template draft
+      description: Only a DRAFT can be deleted. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.TEMPLATES:DELETE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+        - $ref: '#/components/parameters/Wf2TemplateVersionId'
+        - name: rowVersion
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Delete a template draft
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          templateVersionId:
+                            type: string
+                            pattern: ^[1-9][0-9]{0,18}$
+                          deleted:
+                            const: true
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}/versions/{versionId}/history:
+    get:
+      operationId: wf2TemplateVersionHistory
+      tags:
+        - Workflow Manager V2
+      summary: Review and publication history
+      description: Append-only maker/checker history of the version. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2TemplateId'
+        - $ref: '#/components/parameters/Wf2TemplateVersionId'
+      responses:
+        '200':
+          description: Review and publication history
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Wf2Review'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}/versions/{versionId}/preview:
+    post:
+      operationId: wf2PreviewTemplate
+      tags:
+        - Workflow Manager V2
+      summary: Preview a template
+      description: Renders the version with clearly fictional sample values (and optional {{field.*}} samples). All values are escaped. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+        - $ref: '#/components/parameters/Wf2TemplateVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2TemplateSample'
+      responses:
+        '200':
+          description: Preview a template
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2RenderedEmail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}/versions/{versionId}/test-send:
+    post:
+      operationId: wf2TestSendTemplate
+      tags:
+        - Workflow Manager V2
+      summary: Send a test to myself
+      description: "Sends the rendered sample, marked [TEST], only to the signed-in user's own address (on TEST: the approved test mailbox). 409 TEMPLATE_NOT_VALID, 409 NO_EMAIL_ADDRESS, 503 DELIVERY_UNAVAILABLE. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.TEMPLATES:RUN` and the `X-CSRF-Token` header."
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+        - $ref: '#/components/parameters/Wf2TemplateVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2TemplateSample'
+      responses:
+        '200':
+          description: Send a test to myself
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          sent:
+                            const: true
+                          redirectedToTestMailbox:
+                            type: boolean
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}/versions/{versionId}/submit:
+    post:
+      operationId: wf2TemplateVersionSubmit
+      tags:
+        - Workflow Manager V2
+      summary: 'Template version: submit'
+      description: DRAFT → REVIEW; no ERROR finding allowed (409 VERSION_NOT_VALID). Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:SUBMIT` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+        - $ref: '#/components/parameters/Wf2TemplateVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Template version: submit'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2TemplateVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}/versions/{versionId}/withdraw:
+    post:
+      operationId: wf2TemplateVersionWithdraw
+      tags:
+        - Workflow Manager V2
+      summary: 'Template version: withdraw'
+      description: REVIEW → DRAFT, by the submitter only. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:SUBMIT` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+        - $ref: '#/components/parameters/Wf2TemplateVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Template version: withdraw'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2TemplateVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}/versions/{versionId}/approve:
+    post:
+      operationId: wf2TemplateVersionApprove
+      tags:
+        - Workflow Manager V2
+      summary: 'Template version: approve'
+      description: REVIEW → APPROVED by an independent reviewer. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:APPROVE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+        - $ref: '#/components/parameters/Wf2TemplateVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Template version: approve'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2TemplateVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}/versions/{versionId}/request-changes:
+    post:
+      operationId: wf2TemplateVersionRequestChanges
+      tags:
+        - Workflow Manager V2
+      summary: 'Template version: request changes'
+      description: REVIEW → DRAFT with a mandatory comment. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:REJECT` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+        - $ref: '#/components/parameters/Wf2TemplateVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Template version: request changes'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2TemplateVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}/versions/{versionId}/publish:
+    post:
+      operationId: wf2TemplateVersionPublish
+      tags:
+        - Workflow Manager V2
+      summary: 'Template version: publish'
+      description: APPROVED → PUBLISHED; the previous published version is retired. Running requests keep the version they started with. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:RELEASE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+        - $ref: '#/components/parameters/Wf2TemplateVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Template version: publish'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2TemplateVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}/versions/{versionId}/retire:
+    post:
+      operationId: wf2TemplateVersionRetire
+      tags:
+        - Workflow Manager V2
+      summary: 'Template version: retire'
+      description: PUBLISHED → RETIRED. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:CLOSE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+        - $ref: '#/components/parameters/Wf2TemplateVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Template version: retire'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2TemplateVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   # <<< wf2:paths
 components:
   securitySchemes:
@@ -13954,6 +14891,22 @@ components:
       in: path
       required: true
       description: WORKFLOW_VERSION_ID of a version of this workflow.
+      schema:
+        type: string
+        pattern: ^[1-9][0-9]{0,18}$
+    Wf2TemplateId:
+      name: templateId
+      in: path
+      required: true
+      description: TEMPLATE_ID as a decimal string.
+      schema:
+        type: string
+        pattern: ^[1-9][0-9]{0,18}$
+    Wf2TemplateVersionId:
+      name: versionId
+      in: path
+      required: true
+      description: TEMPLATE_VERSION_ID of a version of this template.
       schema:
         type: string
         pattern: ^[1-9][0-9]{0,18}$
@@ -15419,6 +16372,13 @@ components:
                   $ref: '#/components/schemas/Wf2Level'
         noMatch:
           const: EXCEPTION
+        emails:
+          type: object
+          description: Email template code per event (events without one send no email).
+          additionalProperties:
+            type: string
+            pattern: ^[A-Z][A-Z0-9_]*$
+            maxLength: 80
     Wf2Binding:
       type: object
       required:
@@ -15622,6 +16582,305 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Wf2Issue'
+    Wf2Template:
+      type: object
+      properties:
+        templateId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        templateCode:
+          type: string
+        templateName:
+          type: string
+        eventCode:
+          enum:
+            - SUBMITTED
+            - TASK_ASSIGNED
+            - FYI
+            - REMINDER
+            - ESCALATED
+            - TRANSFERRED
+            - RFI_REQUESTED
+            - RFI_ANSWERED
+            - APPROVED
+            - REJECTED
+            - RETURNED
+            - CANCELLED
+        description:
+          type:
+            - string
+            - 'null'
+        isActive:
+          type: boolean
+        publishedVersionNo:
+          type:
+            - integer
+            - 'null'
+        latestVersionNo:
+          type:
+            - integer
+            - 'null'
+        latestState:
+          enum:
+            - DRAFT
+            - REVIEW
+            - APPROVED
+            - PUBLISHED
+            - RETIRED
+            - null
+        rowVersion:
+          type: integer
+        updatedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        updatedByName:
+          type:
+            - string
+            - 'null'
+    Wf2TemplateVersion:
+      type: object
+      properties:
+        templateVersionId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        templateId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        versionNo:
+          type: integer
+        lifecycleState:
+          enum:
+            - DRAFT
+            - REVIEW
+            - APPROVED
+            - PUBLISHED
+            - RETIRED
+        submittedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        submittedByName:
+          type:
+            - string
+            - 'null'
+        publishedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        publishedByName:
+          type:
+            - string
+            - 'null'
+        createdAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        createdByName:
+          type:
+            - string
+            - 'null'
+        updatedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        updatedByName:
+          type:
+            - string
+            - 'null'
+        rowVersion:
+          type: integer
+    Wf2TemplateDetail:
+      allOf:
+        - $ref: '#/components/schemas/Wf2Template'
+        - type: object
+          properties:
+            versions:
+              type: array
+              items:
+                $ref: '#/components/schemas/Wf2TemplateVersion'
+    Wf2TemplateCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - templateCode
+        - templateName
+        - eventCode
+      properties:
+        templateCode:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]*$
+          maxLength: 80
+        templateName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        eventCode:
+          enum:
+            - SUBMITTED
+            - TASK_ASSIGNED
+            - FYI
+            - REMINDER
+            - ESCALATED
+            - TRANSFERRED
+            - RFI_REQUESTED
+            - RFI_ANSWERED
+            - APPROVED
+            - REJECTED
+            - RETURNED
+            - CANCELLED
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 1000
+    Wf2TemplateUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - templateName
+        - rowVersion
+      properties:
+        templateName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 1000
+        rowVersion:
+          type: integer
+          minimum: 1
+    Wf2TemplateRecipient:
+      type: object
+      description: CONTEXT {who} (REQUESTER, TASK_ASSIGNEES, FYI_RECIPIENTS, ACTOR, RFI_RECIPIENT, RFI_REQUESTER, ESCALATION_TARGET, PRIOR_APPROVERS) · EMPLOYEE {employeeNumber} · ROLE {roleCode} · LOOKUP_LIST {lookupType}
+      required:
+        - type
+      properties:
+        type:
+          enum:
+            - CONTEXT
+            - EMPLOYEE
+            - ROLE
+            - LOOKUP_LIST
+        who:
+          type: string
+        employeeNumber:
+          type: string
+        displayName:
+          type:
+            - string
+            - 'null'
+        roleCode:
+          type: string
+        lookupType:
+          type: string
+    Wf2TemplateConfig:
+      type: object
+      required:
+        - subject
+        - body
+        - recipients
+      description: Plain text with {{ placeholder }} tokens (no HTML, no logic); a blank line starts a paragraph.
+      properties:
+        subject:
+          type: object
+          additionalProperties: false
+          required:
+            - en
+          properties:
+            en:
+              type: string
+              maxLength: 300
+            ar:
+              type:
+                - string
+                - 'null'
+              maxLength: 300
+        body:
+          type: object
+          additionalProperties: false
+          required:
+            - en
+          properties:
+            en:
+              type: string
+              maxLength: 20000
+            ar:
+              type:
+                - string
+                - 'null'
+              maxLength: 20000
+        recipients:
+          type: object
+          additionalProperties: false
+          required:
+            - to
+          properties:
+            to:
+              type: array
+              items:
+                $ref: '#/components/schemas/Wf2TemplateRecipient'
+            cc:
+              type: array
+              items:
+                $ref: '#/components/schemas/Wf2TemplateRecipient'
+            bcc:
+              type: array
+              items:
+                $ref: '#/components/schemas/Wf2TemplateRecipient'
+    Wf2TemplateVersionDetail:
+      allOf:
+        - $ref: '#/components/schemas/Wf2TemplateVersion'
+        - type: object
+          properties:
+            eventCode:
+              enum:
+                - SUBMITTED
+                - TASK_ASSIGNED
+                - FYI
+                - REMINDER
+                - ESCALATED
+                - TRANSFERRED
+                - RFI_REQUESTED
+                - RFI_ANSWERED
+                - APPROVED
+                - REJECTED
+                - RETURNED
+                - CANCELLED
+            config:
+              $ref: '#/components/schemas/Wf2TemplateConfig'
+            findings:
+              type: array
+              items:
+                $ref: '#/components/schemas/Wf2Finding'
+    Wf2TemplateSample:
+      type: object
+      additionalProperties: false
+      properties:
+        fields:
+          type: object
+          additionalProperties:
+            type:
+              - string
+              - number
+              - 'null'
+    Wf2RenderedEmail:
+      type: object
+      properties:
+        subject:
+          type: string
+        text:
+          type: string
+        html:
+          type: string
     Wf2Overview:
       type: object
       required:

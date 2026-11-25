@@ -20,6 +20,8 @@ import { sha256 } from '../mapping/mapping.service.js';
 import { createPublication } from '../publication/publication.service.js';
 import * as defaultDirectory from './directory.repository.js';
 import * as defaultDictionary from '../mapping/dictionary.repository.js';
+import * as defaultTemplates from '../templates/templates.repository.js';
+import { fieldPlaceholders } from '../templates/templateModel.js';
 import { assembleRecord } from '../mapping/mappingModel.js';
 import { createResolverEngine } from '../resolvers/resolverEngine.js';
 import { RESOLVERS, resolverCatalog } from './resolverCatalog.js';
@@ -68,6 +70,7 @@ export function createWorkflowsService({
   publication = createPublication(),
   dictionary = defaultDictionary,
   resolver = createResolverEngine(),
+  templates = defaultTemplates,
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   logger = defaultLogger,
@@ -233,6 +236,67 @@ export function createWorkflowsService({
           'bindings',
           'NO_BINDINGS',
           'No form uses this workflow yet. Bind at least one form before publishing.',
+        ),
+      );
+    }
+
+    // Email templates: published, active, for the event, and only this workflow's fields.
+    const emails = config.emails ?? {};
+    for (const [event, templateCode] of Object.entries(emails)) {
+      const path = `emails.${event}`;
+      const published = await templates.findPublishedByCode(c, templateCode);
+      if (!published) {
+        findings.push(
+          finding(
+            'ERROR',
+            path,
+            'TEMPLATE_NOT_PUBLISHED',
+            `Email template ${templateCode} has no published version.`,
+          ),
+        );
+        continue;
+      }
+      if (!published.isActive) {
+        findings.push(
+          finding(
+            'ERROR',
+            path,
+            'TEMPLATE_INACTIVE',
+            `Email template ${templateCode} is inactive.`,
+          ),
+        );
+      }
+      if (published.eventCode !== event) {
+        findings.push(
+          finding(
+            'WARNING',
+            path,
+            'TEMPLATE_EVENT_DIFFERS',
+            `Email template ${templateCode} was written for ${published.eventCode.toLowerCase().replace(/_/g, ' ')} emails.`,
+          ),
+        );
+      }
+      for (const key of fieldPlaceholders(published.config)) {
+        if (!config.fields.some((f) => f.key === key)) {
+          findings.push(
+            finding(
+              'ERROR',
+              path,
+              'TEMPLATE_FIELD_UNKNOWN',
+              `Email template ${templateCode} uses {{field.${key}}}, which is not a field of this workflow.`,
+            ),
+          );
+        }
+      }
+    }
+    const silent = ['TASK_ASSIGNED', 'RFI_REQUESTED'].filter((event) => !emails[event]);
+    if (silent.length) {
+      findings.push(
+        finding(
+          'WARNING',
+          'emails',
+          'NO_EMAIL_FOR_EVENT',
+          `No email for ${silent.map((e) => e.toLowerCase().replace(/_/g, ' ')).join(' and ')}: people see these tasks only in the portal.`,
         ),
       );
     }

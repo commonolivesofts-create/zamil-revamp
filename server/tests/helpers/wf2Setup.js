@@ -16,7 +16,7 @@ export const BASE = '/api/v1/workflow-v2';
  * @param {Record<string, string[]|'ALL'>} [options.roles] role code → permission keys
  * @param {object[]} [options.handlers] form handlers to register
  */
-export async function setupWf2({ roles = {}, handlers = [] } = {}) {
+export async function setupWf2({ roles = {}, handlers = [], delivery } = {}) {
   const store = createAuthStore();
   const rbac = installRbac(store, { syncPrivilegeFlags: true });
   rbac.addModule('HR_FORMS', { moduleName: 'HR Forms' });
@@ -62,6 +62,7 @@ export async function setupWf2({ roles = {}, handlers = [] } = {}) {
       rbacRepository: store.rbacRepository,
       wf2Repositories: wf2.repositories,
       wf2FormHandlers: formHandlers,
+      ...(delivery ? { delivery } : {}),
     },
   });
 

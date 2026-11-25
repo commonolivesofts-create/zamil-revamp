@@ -30,6 +30,21 @@ export const ACTION_LABELS = Object.freeze({
 })
 export const EVENT_LABELS = Object.freeze({ SUBMIT: 'Submit', RESUBMIT: 'Resubmit' })
 
+export const TEMPLATE_EVENT_LABELS = Object.freeze({
+  SUBMITTED: 'Request submitted',
+  TASK_ASSIGNED: 'Task assigned to approvers',
+  FYI: 'FYI (information only)',
+  REMINDER: 'Reminder',
+  ESCALATED: 'Escalation',
+  TRANSFERRED: 'Task forwarded or reassigned',
+  RFI_REQUESTED: 'Information requested',
+  RFI_ANSWERED: 'Information provided',
+  APPROVED: 'Request approved (final)',
+  REJECTED: 'Request rejected',
+  RETURNED: 'Returned for correction',
+  CANCELLED: 'Request cancelled',
+})
+
 export const OPERATOR_LABELS = Object.freeze({
   EQUALS: 'is',
   NOT_EQUALS: 'is not',
@@ -169,6 +184,7 @@ export function importFormFields(config, formFields) {
 export function designStepOf(path) {
   if (path.startsWith('fields') || path.startsWith('bindings')) return 'forms'
   if (/^routes\[\d+\]\.levels\[\d+\]\.(actions|commentRequired|sla)/.test(path)) return 'actions'
+  if (path.startsWith('emails')) return 'actions'
   if (/^routes\[\d+\]\.levels/.test(path)) return 'levels'
   if (path.startsWith('routes') || path.startsWith('noMatch')) return 'routes'
   return 'review'
@@ -197,4 +213,15 @@ export function newApprover(type, fields) {
     default:
       return { type: 'REQUESTER' }
   }
+}
+
+/** Parses "key=value" lines into sample field values for preview / test-send. */
+export function parseSampleFields(text) {
+  return Object.fromEntries(
+    String(text)
+      .split(/\r?\n/)
+      .map((line) => line.match(/^\s*([a-z][a-zA-Z0-9]{0,39})\s*=\s*(.*)$/))
+      .filter(Boolean)
+      .map(([, key, value]) => [key, value.trim().slice(0, 500)]),
+  )
 }
