@@ -1,0 +1,148 @@
+// Workflow Manager V2 — M2 form data mapping: editor helpers, publication actions, contract
+// readers and service requests. Mocked transport only.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createApiClient } from '../src/services/api/apiClient.js'
+import { createCsrfStore } from '../src/services/api/csrfStore.js'
+import { readMappingDetail, readPreview, readSourceDetail } from '../src/features/workflow-manager-v2/wf2Contract.js'
+import { createWf2Service } from '../src/features/workflow-manager-v2/wf2Service.js'
+import {
+  emptyConfig,
+  findingsByStep,
+  localName,
+  publicationActions,
+  removeLookup,
+  setMainObject,
+  stepOf,
+  toggleField,
+  updateField,
+} from '../src/features/workflow-manager-v2/wf2MappingModel.js'
+import { SESSION_TOKEN, recordingFetch, success } from './helpers/http.mjs'
+
+const config = () => ({
+  ...emptyConfig(),
+  mode: 'ADVANCED',
+  main: { object: 'XXZPI_PER_REQUISITIONS_ALL', key: ['REQUISITION_ID'], keyAttested: true },
+  lookups: [
+    { id: 'requester', label: 'Requester', parent: 'main', object: 'XX_DIGI_EMP_MASTER', join: [{ parentColumn: 'REQUESTED_BY', column: 'EMPLOYEE_NUMBER' }], required: true },
+    { id: 'supervisor', label: 'Supervisor', parent: 'requester', object: 'XX_DIGI_EMP_MASTER', join: [{ parentColumn: 'SUPERVISOR_ID', column: 'PERSON_ID' }], required: false },
+  ],
+  fields: [
+    { key: 'requesterNumber', label: 'Requester', source: 'main', column: 'REQUESTED_BY', type: 'NUMBER', role: 'REQUESTER' },
+    { key: 'division', label: 'Division', source: 'requester', column: 'DIVISION', type: 'STRING', role: 'DIVISION' },
+    { key: 'supervisorName', label: 'Supervisor', source: 'supervisor', column: 'FULL_NAME', type: 'STRING', role: null },
+  ],
+  status: { column: 'REQUISITION_STATUS', values: { ...emptyConfig().status.values, APPROVED: 'Approved' } },
+  scope: { type: 'FIELD', field: 'division' },
+})
+
+test('local names are camelCase, unique and never "main"', () => {
+  assert.equal(localName('Requester employee'), 'requesterEmployee')
+  assert.equal(localName('Requester', ['requester']), 'requester2')
+  assert.equal(localName('Main'), 'main2')
+  assert.equal(localName('2nd level'), 'x2ndLevel')
+  assert.match(localName('ابحث'), /^[a-z]/)
+})
+
+test('removing a related record removes linked records, their fields and a lost scope', () => {
+  const next = removeLookup(config(), 'requester')
+  assert.deepEqual(next.lookups, [])
+  assert.deepEqual(next.fields.map((f) => f.key), ['requesterNumber'])
+  assert.deepEqual(next.scope, { type: 'NONE' })
+})
+
+test('choosing another business record resets key, record fields and status column', () => {
+  const next = setMainObject(config(), 'OTHER_TABLE')
+  assert.deepEqual(next.main, { object: 'OTHER_TABLE', key: [], keyAttested: false })
+  assert.equal(next.status.column, '')
+  assert.ok(next.fields.every((f) => f.source !== 'main'))
+  assert.equal(setMainObject(config(), config().main.object).main.key.length, 1, 'same object: unchanged')
+})
+
+test('fields toggle with business defaults and a role belongs to one field', () => {
+  const column = { name: 'DEPT_NAME', label: 'Department name', type: 'STRING' }
+  let next = toggleField(config(), 'main', column)
+  const added = next.fields.at(-1)
+  assert.deepEqual(added, { key: 'departmentName', label: 'Department name', source: 'main', column: 'DEPT_NAME', type: 'STRING', role: null })
+  next = updateField(next, 'departmentName', { role: 'DIVISION' })
+  assert.equal(next.fields.find((f) => f.key === 'division').role, null)
+  next = toggleField(next, 'requester', { name: 'DIVISION', label: 'Division', type: 'STRING' })
+  assert.ok(!next.fields.some((f) => f.key === 'division'))
+})
+
+test('findings are grouped by the editor step that fixes them', () => {
+  assert.equal(stepOf('main.key'), 'record')
+  assert.equal(stepOf('lookups[1].join[0]'), 'related')
+  assert.equal(stepOf('scope.field'), 'status')
+  const counts = findingsByStep([
+    { severity: 'ERROR', path: 'fields', code: 'X', message: '' },
+    { severity: 'WARNING', path: 'fields[0]', code: 'Y', message: '' },
+  ])
+  assert.deepEqual(counts.fields, { errors: 1, warnings: 1 })
+})
+
+test('publication actions follow lifecycle, permissions and reviewer independence', () => {
+  const keys = { SUBMIT: 'S', APPROVE: 'A', REJECT: 'R', RELEASE: 'P', CLOSE: 'C' }
+  const all = () => true
+  const actionsOf = (version, userId, can = all) =>
+    publicationActions(version, { can, userId, keys }).map((a) => a.action)
+  assert.deepEqual(actionsOf({ lifecycleState: 'DRAFT', createdBy: '1' }, '1'), ['submit'])
+  const review = { lifecycleState: 'REVIEW', createdBy: '1', submittedBy: '1' }
+  assert.deepEqual(actionsOf(review, '1'), ['withdraw'], 'the maker cannot review')
+  assert.deepEqual(actionsOf(review, '2'), ['approve', 'request-changes'])
+  assert.deepEqual(actionsOf(review, '2', (p) => p !== 'R'), ['approve'])
+  assert.deepEqual(actionsOf({ lifecycleState: 'APPROVED' }, '1'), ['publish'])
+  assert.deepEqual(actionsOf({ lifecycleState: 'RETIRED' }, '1'), [])
+})
+
+const detail = (overrides = {}) => ({
+  mappingId: '5',
+  formId: '7',
+  versionNo: 1,
+  lifecycleState: 'DRAFT',
+  configSha256: 'a'.repeat(64),
+  submittedAt: null,
+  submittedBy: null,
+  submittedByName: null,
+  publishedAt: null,
+  publishedByName: null,
+  createdBy: '1',
+  createdByName: 'Ava',
+  updatedAt: '2026-11-25T08:00:00.000Z',
+  updatedByName: 'Ava',
+  rowVersion: 1,
+  config: config(),
+  findings: [{ severity: 'WARNING', path: 'main.key', code: 'KEY_ATTESTED', message: 'Not enforced.' }],
+  ...overrides,
+})
+
+test('mapping contract readers validate shapes', () => {
+  const value = readMappingDetail(detail())
+  assert.equal(value.findings[0].code, 'KEY_ATTESTED')
+  assert.throws(() => readMappingDetail(detail({ lifecycleState: 'LIVE' })))
+  assert.throws(() => readMappingDetail(detail({ findings: [{ severity: 'INFO', path: '', code: '', message: '' }] })))
+  const source = readSourceDetail({ objectName: 'T', objectType: 'TABLE', valid: true, columns: [{ name: 'A', dataType: 'BLOB', type: null, label: 'A', nullable: true }], uniqueKeys: [] })
+  assert.equal(source.columns[0].type, null)
+  const preview = readPreview({ found: true, key: { REQUISITION_ID: '1' }, status: { stored: 'Draft', outcome: 'DRAFT' }, values: { a: 1 }, lines: {}, truncated: {}, issues: [], findings: [] })
+  assert.equal(preview.values.a, 1)
+})
+
+test('mapping service requests use the V2 routes, CSRF and validated names', async () => {
+  const { fetchImpl, calls } = recordingFetch(() => success(detail()))
+  const csrfStore = createCsrfStore()
+  csrfStore.setSessionToken(SESSION_TOKEN)
+  const service = createWf2Service({ client: createApiClient({ baseUrl: '/api/v1', fetchImpl, csrfStore, onUnauthorized: () => {} }) })
+
+  await service.updateMapping('7', '5', config(), 1)
+  assert.equal(calls[0].init.method, 'PUT')
+  assert.match(calls[0].url, /\/workflow-v2\/forms\/7\/mappings\/5$/)
+  assert.equal(calls[0].init.headers.get('X-CSRF-Token'), SESSION_TOKEN)
+
+  await service.mappingAction('7', '5', 'request-changes', { rowVersion: 2, comment: 'Add the division.' })
+  assert.match(calls[1].url, /\/mappings\/5\/request-changes$/)
+  assert.deepEqual(JSON.parse(calls[1].init.body), { rowVersion: 2, comment: 'Add the division.' })
+
+  await assert.rejects(() => service.mappingAction('7', '5', 'delete-everything', { rowVersion: 1 }))
+  await assert.rejects(() => service.describeSourceObject('users; drop'), (error) => error.code === 'INVALID_ID')
+  assert.equal(calls.length, 2)
+})

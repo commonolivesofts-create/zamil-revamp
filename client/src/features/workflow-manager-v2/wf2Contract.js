@@ -128,3 +128,130 @@ export function readOverview(value) {
     pendingReviews: count(value.pendingReviews),
   })
 }
+
+// --- form data mapping (M2) ----------------------------------------------------------------------
+export const FIELD_TYPES = Object.freeze(['STRING', 'NUMBER', 'DATE'])
+const SEVERITIES = Object.freeze(['ERROR', 'WARNING'])
+
+export function readSourceObject(value) {
+  check(isObject(value))
+  return Object.freeze({
+    objectName: string(value.objectName),
+    objectType: oneOf(['TABLE', 'VIEW'])(value.objectType),
+    comments: text(value.comments),
+  })
+}
+
+export function readSourceDetail(value) {
+  check(isObject(value))
+  return Object.freeze({
+    objectName: string(value.objectName),
+    objectType: oneOf(['TABLE', 'VIEW'])(value.objectType),
+    valid: bool(value.valid),
+    columns: list(value.columns, (column) => {
+      check(isObject(column))
+      return Object.freeze({
+        name: string(column.name),
+        dataType: string(column.dataType),
+        type: optionalOneOf(FIELD_TYPES)(column.type),
+        label: string(column.label),
+        nullable: bool(column.nullable),
+      })
+    }),
+    uniqueKeys: list(value.uniqueKeys, (key) => {
+      check(isObject(key))
+      return Object.freeze({
+        name: string(key.name),
+        kind: string(key.kind),
+        columns: list(key.columns, string),
+      })
+    }),
+  })
+}
+
+export function readFinding(value) {
+  check(isObject(value))
+  return Object.freeze({
+    severity: oneOf(SEVERITIES)(value.severity),
+    path: string(value.path),
+    code: string(value.code),
+    message: string(value.message),
+  })
+}
+
+export function readMappingVersion(value) {
+  check(isObject(value))
+  return Object.freeze({
+    mappingId: id(value.mappingId),
+    formId: id(value.formId),
+    versionNo: count(value.versionNo),
+    lifecycleState: oneOf(LIFECYCLE_STATES)(value.lifecycleState),
+    submittedAt: instant(value.submittedAt),
+    submittedBy: optionalId(value.submittedBy),
+    submittedByName: text(value.submittedByName),
+    publishedAt: instant(value.publishedAt),
+    publishedByName: text(value.publishedByName),
+    createdBy: optionalId(value.createdBy),
+    createdByName: text(value.createdByName),
+    updatedAt: instant(value.updatedAt),
+    updatedByName: text(value.updatedByName),
+    rowVersion: count(value.rowVersion),
+  })
+}
+
+export function readMappingDetail(value) {
+  check(isObject(value) && isObject(value.config))
+  return Object.freeze({
+    ...readMappingVersion(value),
+    // Edited as plain data; the server re-validates every save.
+    config: structuredClone(value.config),
+    findings: list(value.findings, readFinding),
+  })
+}
+
+export function readColumnValue(value) {
+  check(isObject(value))
+  return Object.freeze({ value: text(value.value), count: count(value.count) })
+}
+
+export function readSampleKey(value) {
+  check(isObject(value) && isObject(value.key))
+  return Object.freeze({ key: { ...value.key }, reference: value.reference ?? null })
+}
+
+const readIssue = (issue) => {
+  check(isObject(issue))
+  return Object.freeze({
+    severity: oneOf(SEVERITIES)(issue.severity),
+    code: string(issue.code),
+    source: text(issue.source),
+    message: string(issue.message),
+  })
+}
+
+export function readPreview(value) {
+  check(isObject(value) && isObject(value.key))
+  return Object.freeze({
+    found: bool(value.found),
+    key: { ...value.key },
+    status: isObject(value.status) ? { ...value.status } : null,
+    values: isObject(value.values) ? { ...value.values } : {},
+    lines: isObject(value.lines) ? { ...value.lines } : {},
+    truncated: isObject(value.truncated) ? { ...value.truncated } : {},
+    issues: list(value.issues ?? [], readIssue),
+    findings: list(value.findings ?? [], readFinding),
+  })
+}
+
+export function readReview(value) {
+  check(isObject(value))
+  return Object.freeze({
+    reviewId: id(value.reviewId),
+    action: string(value.action),
+    fromState: optionalOneOf(LIFECYCLE_STATES)(value.fromState),
+    toState: oneOf(LIFECYCLE_STATES)(value.toState),
+    comment: text(value.comment),
+    actorName: text(value.actorName),
+    actedAt: instant(value.actedAt),
+  })
+}

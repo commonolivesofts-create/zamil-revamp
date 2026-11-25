@@ -243,8 +243,252 @@ export function installWf2(store) {
     },
   });
 
+  // --- dictionary and business rows ---------------------------------------------------------------
+  // addObject(name, { objectType, columns: [{ name, dataType, nullable }], uniqueKeys, rows })
+  const dictionaryObjects = new Map();
+  const sameValue = (a, b) =>
+    a !== null && a !== undefined && b !== null && b !== undefined && String(a) === String(b);
+  const dictionary = instrumentAll({
+    async listObjects(_c, { search, excludePrefixes, limit }) {
+      const needle = search ? unescapeLike(search) : '';
+      return [...dictionaryObjects.entries()]
+        .filter(
+          ([name]) => !excludePrefixes.some((p) => name.startsWith(p)) && name.includes(needle),
+        )
+        .sort(([a], [b]) => a.localeCompare(b))
+        .slice(0, limit)
+        .map(([objectName, o]) => ({ objectName, objectType: o.objectType, comments: null }));
+    },
+    async describeObject(_c, { objectName }) {
+      const o = dictionaryObjects.get(objectName);
+      if (!o) return null;
+      return {
+        objectName,
+        objectType: o.objectType,
+        valid: true,
+        columns: o.columns.map((c) => ({
+          length: null,
+          precision: null,
+          scale: null,
+          nullable: true,
+          comments: null,
+          ...c,
+        })),
+        uniqueKeys: o.uniqueKeys,
+      };
+    },
+    async fetchRows(_c, { object, columns, where, orderBy = [], limit }) {
+      let found = dictionaryObjects
+        .get(object)
+        .rows.filter((row) => where.every(({ column, value }) => sameValue(row[column], value)));
+      for (const { column, dir } of [...orderBy].reverse()) {
+        const sign = dir === 'DESC' ? -1 : 1;
+        found = [...found].sort((a, b) =>
+          a[column] > b[column] ? sign : a[column] < b[column] ? -sign : 0,
+        );
+      }
+      return found
+        .slice(0, limit)
+        .map((row) => Object.fromEntries(columns.map((c) => [c, row[c] ?? null])));
+    },
+    async sampleKeys(c, { object, keyColumns, labelColumns, limit }) {
+      return dictionary.fetchRows(c, {
+        object,
+        columns: [...new Set([...keyColumns, ...labelColumns])],
+        where: [],
+        orderBy: keyColumns.map((column) => ({ column, dir: 'DESC' })),
+        limit,
+      });
+    },
+    async distinctValues(_c, { object, column, limit }) {
+      const counts = new Map();
+      for (const row of dictionaryObjects.get(object).rows) {
+        const value = row[column] ?? null;
+        counts.set(value, (counts.get(value) ?? 0) + 1);
+      }
+      return [...counts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, limit)
+        .map(([value, count]) => ({ value, count }));
+    },
+  });
+
+  // --- mapping versions ----------------------------------------------------------------------------
+  const OPEN = ['DRAFT', 'REVIEW', 'APPROVED'];
+  const stamp = (date) => date?.toISOString() ?? null;
+  const mappingView = (m) => ({
+    mappingId: m.mappingId,
+    formId: m.formId,
+    versionNo: m.versionNo,
+    lifecycleState: m.lifecycleState,
+    configSha256: m.configSha256,
+    validatedAt: null,
+    submittedAt: stamp(m.submittedAt),
+    submittedBy: m.submittedBy ?? null,
+    submittedByName: userName(m.submittedBy),
+    publishedAt: stamp(m.publishedAt),
+    publishedBy: m.publishedBy ?? null,
+    publishedByName: userName(m.publishedBy),
+    retiredAt: stamp(m.retiredAt),
+    createdAt: m.createdAt.toISOString(),
+    createdBy: m.createdBy,
+    createdByName: userName(m.createdBy),
+    updatedAt: m.updatedAt.toISOString(),
+    updatedBy: m.updatedBy,
+    updatedByName: userName(m.updatedBy),
+    rowVersion: m.rowVersion,
+  });
+  const mappingRow = (id) => t().mappings.find((m) => m.mappingId === id);
+  const withConfig = (m) => (m ? { ...mappingView(m), config: structuredClone(m.config) } : null);
+  const mappings = instrumentAll({
+    async listMappings(_c, formId) {
+      return t()
+        .mappings.filter((m) => m.formId === formId)
+        .sort((a, b) => b.versionNo - a.versionNo)
+        .map(mappingView);
+    },
+    async findMapping(_c, mappingId) {
+      return withConfig(mappingRow(mappingId));
+    },
+    async findPublishedMapping(_c, formId) {
+      return withConfig(
+        t().mappings.find((x) => x.formId === formId && x.lifecycleState === 'PUBLISHED'),
+      );
+    },
+    async insertMapping(_c, { formId, config, sha256, actorUserId }) {
+      const siblings = t().mappings.filter((m) => m.formId === formId);
+      if (siblings.some((m) => OPEN.includes(m.lifecycleState))) {
+        throw uniqueViolation('ZWF2_UX_MAP_OPEN');
+      }
+      const at = now();
+      const row = {
+        mappingId: newId(),
+        formId,
+        versionNo: siblings.reduce((max, m) => Math.max(max, m.versionNo), 0) + 1,
+        lifecycleState: 'DRAFT',
+        config: structuredClone(config),
+        configSha256: sha256,
+        createdAt: at,
+        createdBy: actorUserId,
+        updatedAt: at,
+        updatedBy: actorUserId,
+        rowVersion: 1,
+      };
+      t().mappings.push(row);
+      return row.mappingId;
+    },
+    async updateMappingConfig(_c, mappingId, { config, sha256, rowVersion, actorUserId }) {
+      const m = mappingRow(mappingId);
+      if (!m || m.rowVersion !== rowVersion || m.lifecycleState !== 'DRAFT') return false;
+      Object.assign(m, {
+        config: structuredClone(config),
+        configSha256: sha256,
+        updatedAt: now(),
+        updatedBy: actorUserId,
+        rowVersion: m.rowVersion + 1,
+      });
+      return true;
+    },
+    async deleteMapping(_c, mappingId, { rowVersion }) {
+      const m = mappingRow(mappingId);
+      if (!m || m.rowVersion !== rowVersion || m.lifecycleState !== 'DRAFT') return false;
+      t().mappings = t().mappings.filter((x) => x !== m);
+      return true;
+    },
+  });
+
+  // --- lifecycle transitions and review history -----------------------------------------------------
+  const VERSION_LISTS = {
+    MAPPING: { list: () => t().mappings, id: 'mappingId', parent: 'formId' },
+    WORKFLOW: { list: () => t().workflowVersions, id: 'workflowVersionId', parent: 'workflowId' },
+    TEMPLATE: { list: () => t().templateVersions, id: 'templateVersionId', parent: 'templateId' },
+  };
+  const STAMPS = {
+    SUBMIT: ['submittedAt', 'submittedBy'],
+    PUBLISH: ['publishedAt', 'publishedBy'],
+    RETIRE: ['retiredAt', 'retiredBy'],
+  };
+  const versionRow = (type, versionId) => {
+    const v = VERSION_LISTS[type];
+    return v.list().find((x) => x[v.id] === versionId);
+  };
+  const versions = instrumentAll({
+    async lockVersion(_c, type, versionId) {
+      const row = versionRow(type, versionId);
+      if (!row) return null;
+      return {
+        versionId,
+        parentId: row[VERSION_LISTS[type].parent],
+        lifecycleState: row.lifecycleState,
+        configSha256: row.configSha256,
+        createdBy: row.createdBy,
+        updatedBy: row.updatedBy ?? null,
+        submittedBy: row.submittedBy ?? null,
+        rowVersion: row.rowVersion,
+      };
+    },
+    async transition(_c, type, versionId, { from, to, rowVersion, actorUserId, stamp: kind }) {
+      const v = VERSION_LISTS[type];
+      const row = versionRow(type, versionId);
+      if (!row || row.lifecycleState !== from || row.rowVersion !== rowVersion) return false;
+      const published = (x) =>
+        x !== row && x[v.parent] === row[v.parent] && x.lifecycleState === 'PUBLISHED';
+      if (to === 'PUBLISHED' && v.list().some(published)) throw uniqueViolation('ZWF2_UX_PUB');
+      if (kind) Object.assign(row, { [STAMPS[kind][0]]: now(), [STAMPS[kind][1]]: actorUserId });
+      Object.assign(row, {
+        lifecycleState: to,
+        updatedAt: now(),
+        updatedBy: actorUserId,
+        rowVersion: row.rowVersion + 1,
+      });
+      return true;
+    },
+    async retirePublishedSibling(_c, type, { parentId, exceptId, actorUserId }) {
+      const v = VERSION_LISTS[type];
+      let n = 0;
+      for (const row of v.list()) {
+        if (
+          row[v.parent] === parentId &&
+          row[v.id] !== exceptId &&
+          row.lifecycleState === 'PUBLISHED'
+        ) {
+          Object.assign(row, {
+            lifecycleState: 'RETIRED',
+            retiredAt: now(),
+            retiredBy: actorUserId,
+            rowVersion: row.rowVersion + 1,
+          });
+          n += 1;
+        }
+      }
+      return n;
+    },
+    async insertReview(_c, review) {
+      t().reviews.push({ reviewId: newId(), ...review, actedAt: now() });
+    },
+    async listReviews(_c, type, versionId) {
+      return t()
+        .reviews.filter((r) => r.type === type && r.versionId === versionId)
+        .map((r) => ({
+          reviewId: r.reviewId,
+          action: r.action,
+          fromState: r.from,
+          toState: r.to,
+          configSha256: r.sha256,
+          comment: r.comment ?? null,
+          actorUserId: r.actorUserId,
+          actorName: userName(r.actorUserId),
+          actedAt: r.actedAt.toISOString(),
+        }));
+    },
+  });
+
   return {
-    repositories: { forms, overview },
+    repositories: { forms, overview, dictionary, mappings, versions },
+    /** Adds a business source object: { objectType, columns, uniqueKeys, rows }. */
+    addObject(name, object) {
+      dictionaryObjects.set(name, { objectType: 'TABLE', uniqueKeys: [], rows: [], ...object });
+    },
     state: t,
     newId,
     calls,

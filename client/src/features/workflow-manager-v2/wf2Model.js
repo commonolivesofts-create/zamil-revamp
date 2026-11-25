@@ -8,6 +8,7 @@ export const PATHS = Object.freeze({
   forms: `${ROOT}/forms`,
   newForm: `${ROOT}/forms/new`,
   form: (formId) => `${ROOT}/forms/${formId}`,
+  mapping: (formId) => `${ROOT}/forms/${formId}/mapping`,
 })
 
 const p = (resource, action) => `WORKFLOW_MANAGER_V2.${resource}:${action}`
@@ -21,6 +22,14 @@ export const WF2 = Object.freeze({
   RUNTIME_ACTIVATE: p('FORM_RUNTIME', 'ACTIVATE'),
   RUNTIME_DEACTIVATE: p('FORM_RUNTIME', 'DEACTIVATE'),
   MAPPINGS_VIEW: p('MAPPINGS', 'VIEW'),
+  MAPPINGS_CREATE: p('MAPPINGS', 'CREATE'),
+  MAPPINGS_UPDATE: p('MAPPINGS', 'UPDATE'),
+  MAPPINGS_DELETE: p('MAPPINGS', 'DELETE'),
+  PUBLICATION_SUBMIT: p('PUBLICATION', 'SUBMIT'),
+  PUBLICATION_APPROVE: p('PUBLICATION', 'APPROVE'),
+  PUBLICATION_REJECT: p('PUBLICATION', 'REJECT'),
+  PUBLICATION_RELEASE: p('PUBLICATION', 'RELEASE'),
+  PUBLICATION_CLOSE: p('PUBLICATION', 'CLOSE'),
   WORKFLOWS_VIEW: p('WORKFLOWS', 'VIEW'),
   TEMPLATES_VIEW: p('TEMPLATES', 'VIEW'),
 })
@@ -165,12 +174,24 @@ const CONFLICTS = Object.freeze({
   RECORD_BUSY: 'Another change to this record is in progress. Wait a moment and try again.',
   FORM_CODE_EXISTS: 'A form with this code is already registered.',
   RUNTIME_NOT_READY: 'This form cannot run live yet.',
+  OPEN_VERSION_EXISTS: 'Another version of this mapping is still open. Finish or delete it first.',
+  VERSION_NOT_EDITABLE: 'Only a draft can be changed. Create a new version instead.',
+  INVALID_LIFECYCLE_STATE: 'This version has moved on. Reload to see its current state.',
+  VERSION_NOT_VALID: 'Fix the listed problems before submitting for review.',
+  VERSION_NOT_PUBLISHABLE: 'This version can no longer be published as approved.',
+  MAPPING_INCOMPLETE: 'Complete the mapping before previewing a record.',
+  MAPPING_IN_USE: 'Published workflows use this form. Publish a newer mapping instead.',
+  FORM_INACTIVE: 'Activate the form first.',
 })
 
 export function describeWf2Failure(error) {
   const failure = describeFailure(error)
   const details = (error?.details || []).map(
-    (item) => REASONS[item.message] || describeReason(item.message) || item.message,
+    (item) =>
+      (typeof item.detail === 'string' && item.detail) ||
+      REASONS[item.message] ||
+      describeReason(item.message) ||
+      item.message,
   )
   if (CONFLICTS[error?.code]) {
     return { ...failure, message: CONFLICTS[error.code], details, stale: error.code === 'STALE_RECORD' }

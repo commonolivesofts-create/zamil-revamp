@@ -1,0 +1,205 @@
+// Form data mapping (M2): pure helpers for the guided mapping editor. The server is the
+// authority (it validates every save against the live Oracle dictionary); these helpers keep the
+// editor's config consistent while the user works (e.g. removing a related record also removes
+// the records linked from it and their fields).
+
+export const STEPS = Object.freeze([
+  { key: 'record', label: 'Business record', hint: 'The table or view that holds one request, and its key.' },
+  { key: 'related', label: 'Related data', hint: 'Single linked records such as the requester or a department.' },
+  { key: 'lines', label: 'Detail lines', hint: 'Repeating rows, such as items or trainees (Advanced).' },
+  { key: 'fields', label: 'Business fields', hint: 'Values used by conditions, approvers and emails.' },
+  { key: 'status', label: 'Status and scope', hint: 'Stored status values and organization scope.' },
+  { key: 'preview', label: 'Preview', hint: 'Check a real record before review.' },
+])
+
+export const ROLE_LABELS = Object.freeze({
+  REQUESTER: 'Requester (employee number)',
+  RECORD_REFERENCE: 'Record reference',
+  REQUEST_DATE: 'Request date',
+  TITLE: 'Request title',
+  DEPARTMENT: 'Department',
+  DIVISION: 'Division',
+  ORGANIZATION: 'Organization',
+  AMOUNT: 'Amount',
+})
+
+export const OUTCOME_LABELS = Object.freeze({
+  DRAFT: 'Draft (not submitted)',
+  IN_PROCESS: 'In approval',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+  RETURNED: 'Returned for correction',
+  CANCELLED: 'Cancelled',
+})
+export const REQUIRED_OUTCOMES = Object.freeze(['IN_PROCESS', 'APPROVED', 'REJECTED'])
+
+export const TYPE_LABELS = Object.freeze({ STRING: 'Text', NUMBER: 'Number', DATE: 'Date' })
+
+export function emptyConfig() {
+  return {
+    mode: 'SIMPLE',
+    main: { object: '', key: [], keyAttested: false },
+    lookups: [],
+    lines: [],
+    fields: [],
+    status: {
+      column: '',
+      values: { DRAFT: null, IN_PROCESS: null, APPROVED: null, REJECTED: null, RETURNED: null, CANCELLED: null },
+    },
+    scope: { type: 'NONE' },
+  }
+}
+
+/** "Requester employee" → "requesterEmployee", unique among `taken`. */
+export function localName(label, taken = []) {
+  const words = String(label)
+    .normalize('NFKD')
+    .replace(/[^A-Za-z0-9 ]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+  let base = words
+    .map((word, index) =>
+      index === 0 ? word.toLowerCase() : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
+    )
+    .join('')
+  if (!/^[a-z]/.test(base)) base = `x${base}`
+  base = base.slice(0, 36) || 'item'
+  const used = new Set(taken)
+  if (!used.has(base) && base !== 'main') return base
+  for (let n = 2; ; n += 1) if (!used.has(`${base}${n}`)) return `${base}${n}`
+}
+
+/** Sources a field can come from: the record, its related records and (Advanced) lines. */
+export function sourcesOf(config) {
+  return [
+    { id: 'main', label: 'Business record', object: config.main.object, kind: 'main' },
+    ...config.lookups.map((l) => ({ id: l.id, label: l.label, object: l.object, kind: 'lookup' })),
+    ...config.lines.map((l) => ({ id: l.id, label: l.label, object: l.object, kind: 'line' })),
+  ]
+}
+
+export function objectsOf(config) {
+  return [...new Set(sourcesOf(config).map((s) => s.object).filter(Boolean))]
+}
+
+/** Ids of a lookup and every lookup linked (directly or through others) from it. */
+function dependents(config, id) {
+  const out = new Set([id])
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const lookup of config.lookups) {
+      if (!out.has(lookup.id) && out.has(lookup.parent)) {
+        out.add(lookup.id)
+        grew = true
+      }
+    }
+  }
+  return out
+}
+
+function withoutSources(config, ids) {
+  const fields = config.fields.filter((f) => !ids.has(f.source))
+  const scopeLost = config.scope.type === 'FIELD' && !fields.some((f) => f.key === config.scope.field)
+  return { ...config, fields, scope: scopeLost ? { type: 'NONE' } : config.scope }
+}
+
+export function removeLookup(config, id) {
+  const ids = dependents(config, id)
+  return withoutSources({ ...config, lookups: config.lookups.filter((l) => !ids.has(l.id)) }, ids)
+}
+
+export function removeLine(config, id) {
+  return withoutSources({ ...config, lines: config.lines.filter((l) => l.id !== id) }, new Set([id]))
+}
+
+/** Choosing another business record resets what depended on the previous one. */
+export function setMainObject(config, object) {
+  if (object === config.main.object) return config
+  const next = withoutSources(
+    { ...config, main: { object, key: [], keyAttested: false } },
+    new Set(['main']),
+  )
+  return { ...next, status: { ...config.status, column: '' } }
+}
+
+export function fieldFor(config, source, column) {
+  return config.fields.find((f) => f.source === source && f.column === column) ?? null
+}
+
+/** Adds a field for a column (default key/label/type) or removes it. */
+export function toggleField(config, source, column) {
+  const existing = fieldFor(config, source, column.name)
+  if (existing) {
+    const fields = config.fields.filter((f) => f !== existing)
+    const scopeLost = config.scope.type === 'FIELD' && config.scope.field === existing.key
+    return { ...config, fields, scope: scopeLost ? { type: 'NONE' } : config.scope }
+  }
+  const key = localName(column.label, config.fields.map((f) => f.key))
+  return {
+    ...config,
+    fields: [...config.fields, { key, label: column.label.slice(0, 120), source, column: column.name, type: column.type, role: null }],
+  }
+}
+
+export function updateField(config, key, changes) {
+  let fields = config.fields.map((f) => (f.key === key ? { ...f, ...changes } : f))
+  // A role belongs to one field: giving it to this field takes it from any other.
+  if (changes.role) fields = fields.map((f) => (f.key !== key && f.role === changes.role ? { ...f, role: null } : f))
+  return { ...config, fields }
+}
+
+/** Which editor step a server finding path belongs to. */
+export function stepOf(path) {
+  if (path.startsWith('main')) return 'record'
+  if (path.startsWith('lookups')) return 'related'
+  if (path.startsWith('lines')) return 'lines'
+  if (path.startsWith('fields')) return 'fields'
+  if (path.startsWith('status') || path.startsWith('scope')) return 'status'
+  return 'record'
+}
+
+export function findingsByStep(findings) {
+  const out = Object.fromEntries(STEPS.map((s) => [s.key, { errors: 0, warnings: 0 }]))
+  for (const f of findings) out[stepOf(f.path)][f.severity === 'ERROR' ? 'errors' : 'warnings'] += 1
+  return out
+}
+
+export const isEditable = (version) => version?.lifecycleState === 'DRAFT'
+
+/** Publication actions offered for a version, given the user's permissions and identity. */
+export function publicationActions(version, { can, userId, keys }) {
+  if (!version) return []
+  const independent = version.createdBy !== userId && version.submittedBy !== userId
+  const actions = []
+  const add = (action, label, permission, extra = {}) => {
+    if (can(permission)) actions.push({ action, label, ...extra })
+  }
+  switch (version.lifecycleState) {
+    case 'DRAFT':
+      add('submit', 'Submit for review', keys.SUBMIT, { primary: true })
+      break
+    case 'REVIEW':
+      if (version.submittedBy === userId) add('withdraw', 'Withdraw', keys.SUBMIT)
+      if (independent) {
+        add('approve', 'Approve', keys.APPROVE, { primary: true })
+        add('request-changes', 'Request changes', keys.REJECT, { comment: true })
+      }
+      break
+    case 'APPROVED':
+      add('publish', 'Publish', keys.RELEASE, { primary: true, confirm: true })
+      break
+    case 'PUBLISHED':
+      add('retire', 'Retire', keys.CLOSE, { confirm: true, danger: true })
+      break
+    default:
+  }
+  return actions
+}
+
+/** Display of one previewed value. */
+export function displayValue(value) {
+  if (value === null || value === undefined || value === '') return '—'
+  return String(value)
+}

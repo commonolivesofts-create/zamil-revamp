@@ -66,6 +66,18 @@ export default defineModule({
       name: 'Workflow V2 Form Data Mapping',
       description: 'Versioned data mappings that connect a form to its Oracle records.',
       actions: ['VIEW', 'CREATE', 'UPDATE', 'DELETE'],
+      navigation: [
+        // Reached from a form's page; also needs the form registry.
+        page({
+          id: 'wf2-form-mapping',
+          path: '/workflow-manager-v2/forms/:formId/mapping',
+          title: 'Data mapping',
+          icon: 'database',
+          order: 23,
+          hidden: true,
+          alsoRequires: ['FORMS:VIEW'],
+        }),
+      ],
     },
     {
       code: 'WORKFLOWS',

@@ -954,13 +954,14 @@ const WORKFLOW_MANAGER_ROUTES = [
 // Workflow Manager V2 (separate workstream): backend WORKFLOW_MANAGER_V2 permissions behind
 // VITE_FEATURE_WORKFLOW_MANAGER_V2 (unset in these tests, so not implemented).
 const WF2 = 'WORKFLOW_MANAGER_V2'
-const wf2 = (id, path, label, icon, permission, nav) => ({
+const wf2 = (id, path, label, icon, permission, nav, alsoRequires) => ({
   id,
   path,
   label,
   icon,
   section: 'workflow-manager-v2',
   permission: `${WF2}.${permission}`,
+  ...(alsoRequires ? { alsoRequires: alsoRequires.map((p) => `${WF2}.${p}`) } : {}),
   requiresMfa: false,
   implemented: false,
   enabledBy: { env: 'VITE_FEATURE_WORKFLOW_MANAGER_V2' },
@@ -971,6 +972,15 @@ const WORKFLOW_MANAGER_V2_ROUTES = [
   wf2('wf2-forms', '/workflow-manager-v2/forms', 'Forms', 'file-stack', 'FORMS:VIEW'),
   wf2('wf2-form-new', '/workflow-manager-v2/forms/new', 'Register form', 'file-plus', 'FORMS:CREATE', false),
   wf2('wf2-form', '/workflow-manager-v2/forms/:formId', 'Form', 'file-text', 'FORMS:VIEW', false),
+  wf2(
+    'wf2-form-mapping',
+    '/workflow-manager-v2/forms/:formId/mapping',
+    'Data mapping',
+    'database',
+    'MAPPINGS:VIEW',
+    false,
+    ['FORMS:VIEW'],
+  ),
 ]
 // Group order: workspace, human resources, workflow manager, security, account.
 // The Talent Management overview, switched with Performance Appraisal (each

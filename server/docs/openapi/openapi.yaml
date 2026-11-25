@@ -12148,6 +12148,757 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/lookups/source-objects:
+    get:
+      operationId: wf2ListSourceObjects
+      tags:
+        - Workflow Manager V2
+      summary: Find source tables and views
+      description: Valid tables and views owned by XXZP (application XX_ZRV_ tables are never listed), at most 50. Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 128
+      responses:
+        '200':
+          description: Find source tables and views
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Wf2SourceObject'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/lookups/source-objects/{objectName}:
+    get:
+      operationId: wf2DescribeSourceObject
+      tags:
+        - Workflow Manager V2
+      summary: Columns and enforced keys of a source
+      description: Columns with business labels (column comment or a readable name) and workflow types (null = not mappable), and enforced primary/unique keys. Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: objectName
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Z][A-Z0-9_$#]{0,127}$
+      responses:
+        '200':
+          description: Columns and enforced keys of a source
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2SourceObjectDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/lookups/source-objects/{objectName}/columns/{column}/values:
+    get:
+      operationId: wf2ListColumnValues
+      tags:
+        - Workflow Manager V2
+      summary: Stored values of a text column
+      description: The 30 most frequent stored values, used to map exact status values. Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: objectName
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Z][A-Z0-9_$#]{0,127}$
+        - name: column
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Z][A-Z0-9_$#]{0,127}$
+      responses:
+        '200':
+          description: Stored values of a text column
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            value:
+                              type:
+                                - string
+                                - 'null'
+                            count:
+                              type: integer
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}/mappings:
+    get:
+      operationId: wf2ListMappings
+      tags:
+        - Workflow Manager V2
+      summary: Mapping versions of a form
+      description: All versions, newest first. Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2FormId'
+      responses:
+        '200':
+          description: Mapping versions of a form
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Wf2MappingVersion'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: wf2CreateMapping
+      tags:
+        - Workflow Manager V2
+      summary: Start a mapping draft
+      description: Creates the next version as DRAFT from a config or a copy of an existing version. 409 OPEN_VERSION_EXISTS while another version is draft/review/approved; 409 FORM_INACTIVE. Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW` and `WORKFLOW_MANAGER_V2.MAPPINGS:CREATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2MappingCreate'
+      responses:
+        '201':
+          description: Start a mapping draft
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2MappingDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}/mappings/{mappingId}:
+    get:
+      operationId: wf2GetMapping
+      tags:
+        - Workflow Manager V2
+      summary: A mapping version with live findings
+      description: The configuration and its findings re-validated against the current Oracle dictionary (drift shows here). Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2FormId'
+        - $ref: '#/components/parameters/Wf2MappingId'
+      responses:
+        '200':
+          description: A mapping version with live findings
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2MappingDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: wf2UpdateMapping
+      tags:
+        - Workflow Manager V2
+      summary: Save a mapping draft
+      description: Only a DRAFT can change (409 VERSION_NOT_EDITABLE). Drafts may be saved with findings; ERROR findings block submission. Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW` and `WORKFLOW_MANAGER_V2.MAPPINGS:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+        - $ref: '#/components/parameters/Wf2MappingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2MappingUpdate'
+      responses:
+        '200':
+          description: Save a mapping draft
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2MappingDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: wf2DeleteMapping
+      tags:
+        - Workflow Manager V2
+      summary: Delete a mapping draft
+      description: Only a DRAFT can be deleted; published history is kept. Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW` and `WORKFLOW_MANAGER_V2.MAPPINGS:DELETE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+        - $ref: '#/components/parameters/Wf2MappingId'
+        - name: rowVersion
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Delete a mapping draft
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          mappingId:
+                            type: string
+                            pattern: ^[1-9][0-9]{0,18}$
+                          deleted:
+                            const: true
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}/mappings/{mappingId}/sample-keys:
+    get:
+      operationId: wf2MappingSampleKeys
+      tags:
+        - Workflow Manager V2
+      summary: Recent record keys for preview
+      description: The 20 most recent key values of the business record with their record reference. Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2FormId'
+        - $ref: '#/components/parameters/Wf2MappingId'
+      responses:
+        '200':
+          description: Recent record keys for preview
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: object
+                            reference: {}
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}/mappings/{mappingId}/preview:
+    post:
+      operationId: wf2PreviewMapping
+      tags:
+        - Workflow Manager V2
+      summary: Preview one real record
+      description: Reads one record read-only (no business write, no status change). Missing required or ambiguous (multi-row) lookups are issues, never guesses. 409 MAPPING_INCOMPLETE when the mapping cannot be read yet. Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+        - $ref: '#/components/parameters/Wf2MappingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PreviewRequest'
+      responses:
+        '200':
+          description: Preview one real record
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2PreviewRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}/mappings/{mappingId}/history:
+    get:
+      operationId: wf2MappingHistory
+      tags:
+        - Workflow Manager V2
+      summary: Review and publication history
+      description: Append-only maker/checker history of the version. Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2FormId'
+        - $ref: '#/components/parameters/Wf2MappingId'
+      responses:
+        '200':
+          description: Review and publication history
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Wf2Review'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}/mappings/{mappingId}/submit:
+    post:
+      operationId: wf2MappingSubmit
+      tags:
+        - Workflow Manager V2
+      summary: 'Mapping version: submit'
+      description: DRAFT → REVIEW. 409 VERSION_NOT_VALID lists ERROR findings. Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:SUBMIT` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+        - $ref: '#/components/parameters/Wf2MappingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Mapping version: submit'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2MappingDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}/mappings/{mappingId}/withdraw:
+    post:
+      operationId: wf2MappingWithdraw
+      tags:
+        - Workflow Manager V2
+      summary: 'Mapping version: withdraw'
+      description: REVIEW → DRAFT, by the submitter only. Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:SUBMIT` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+        - $ref: '#/components/parameters/Wf2MappingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Mapping version: withdraw'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2MappingDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}/mappings/{mappingId}/approve:
+    post:
+      operationId: wf2MappingApprove
+      tags:
+        - Workflow Manager V2
+      summary: 'Mapping version: approve'
+      description: 'REVIEW → APPROVED by an independent reviewer (never the creator or submitter: 403). Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:APPROVE` and the `X-CSRF-Token` header.'
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+        - $ref: '#/components/parameters/Wf2MappingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Mapping version: approve'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2MappingDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}/mappings/{mappingId}/request-changes:
+    post:
+      operationId: wf2MappingRequestChanges
+      tags:
+        - Workflow Manager V2
+      summary: 'Mapping version: request changes'
+      description: REVIEW → DRAFT with a mandatory comment, by an independent reviewer. Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:REJECT` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+        - $ref: '#/components/parameters/Wf2MappingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Mapping version: request changes'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2MappingDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}/mappings/{mappingId}/publish:
+    post:
+      operationId: wf2MappingPublish
+      tags:
+        - Workflow Manager V2
+      summary: 'Mapping version: publish'
+      description: APPROVED → PUBLISHED after re-validation; the previously published version is retired. Published versions never change. Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:RELEASE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+        - $ref: '#/components/parameters/Wf2MappingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Mapping version: publish'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2MappingDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}/mappings/{mappingId}/retire:
+    post:
+      operationId: wf2MappingRetire
+      tags:
+        - Workflow Manager V2
+      summary: 'Mapping version: retire'
+      description: PUBLISHED → RETIRED; 409 MAPPING_IN_USE while published workflows use the form. Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:CLOSE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+        - $ref: '#/components/parameters/Wf2MappingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Mapping version: retire'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2MappingDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   # <<< wf2:paths
 components:
   securitySchemes:
@@ -12175,6 +12926,14 @@ components:
       in: path
       required: true
       description: FORM_ID as a decimal string.
+      schema:
+        type: string
+        pattern: ^[1-9][0-9]{0,18}$
+    Wf2MappingId:
+      name: mappingId
+      in: path
+      required: true
+      description: MAPPING_ID of a version of this form.
       schema:
         type: string
         pattern: ^[1-9][0-9]{0,18}$
@@ -12605,6 +13364,553 @@ components:
           type:
             - string
             - 'null'
+    Wf2SourceObject:
+      type: object
+      properties:
+        objectName:
+          type: string
+        objectType:
+          enum:
+            - TABLE
+            - VIEW
+        comments:
+          type:
+            - string
+            - 'null'
+    Wf2SourceObjectDetail:
+      type: object
+      properties:
+        objectName:
+          type: string
+        objectType:
+          enum:
+            - TABLE
+            - VIEW
+        valid:
+          type: boolean
+        columns:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              dataType:
+                type: string
+              type:
+                enum:
+                  - STRING
+                  - NUMBER
+                  - DATE
+                  - null
+              label:
+                type: string
+              nullable:
+                type: boolean
+              length:
+                type:
+                  - integer
+                  - 'null'
+              precision:
+                type:
+                  - integer
+                  - 'null'
+              scale:
+                type:
+                  - integer
+                  - 'null'
+              comments:
+                type:
+                  - string
+                  - 'null'
+        uniqueKeys:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              kind:
+                enum:
+                  - PRIMARY
+                  - UNIQUE
+                  - UNIQUE_INDEX
+              columns:
+                type: array
+                items:
+                  type: string
+    Wf2MappingConfig:
+      type: object
+      description: Form data mapping. Names of Oracle objects/columns are upper case; lookup/line ids and field keys are camelCase.
+      required:
+        - main
+        - status
+      properties:
+        mode:
+          enum:
+            - SIMPLE
+            - ADVANCED
+          default: SIMPLE
+          description: ADVANCED allows multi-hop lookups and detail lines.
+        main:
+          type: object
+          additionalProperties: false
+          required:
+            - object
+            - key
+          properties:
+            object:
+              type: string
+              pattern: ^[A-Z][A-Z0-9_$#]{0,127}$
+            key:
+              type: array
+              minItems: 1
+              maxItems: 5
+              items:
+                type: string
+                pattern: ^[A-Z][A-Z0-9_$#]{0,127}$
+            keyAttested:
+              type: boolean
+              description: Form owner confirms an unenforced key identifies one record.
+        lookups:
+          type: array
+          maxItems: 15
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - label
+              - parent
+              - object
+              - join
+            properties:
+              id:
+                type: string
+                pattern: ^[a-z][a-zA-Z0-9]{0,39}$
+              label:
+                type: string
+                minLength: 1
+                maxLength: 120
+              parent:
+                type: string
+                description: "'main' or an earlier lookup id"
+              object:
+                type: string
+                pattern: ^[A-Z][A-Z0-9_$#]{0,127}$
+              join:
+                type: array
+                minItems: 1
+                maxItems: 5
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - parentColumn
+                    - column
+                  properties:
+                    parentColumn:
+                      type: string
+                      pattern: ^[A-Z][A-Z0-9_$#]{0,127}$
+                    column:
+                      type: string
+                      pattern: ^[A-Z][A-Z0-9_$#]{0,127}$
+              required:
+                type: boolean
+        lines:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - label
+              - object
+              - join
+            properties:
+              id:
+                type: string
+                pattern: ^[a-z][a-zA-Z0-9]{0,39}$
+              label:
+                type: string
+                minLength: 1
+                maxLength: 120
+              object:
+                type: string
+                pattern: ^[A-Z][A-Z0-9_$#]{0,127}$
+              join:
+                type: array
+                minItems: 1
+                maxItems: 5
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - parentColumn
+                    - column
+                  properties:
+                    parentColumn:
+                      type: string
+                      pattern: ^[A-Z][A-Z0-9_$#]{0,127}$
+                    column:
+                      type: string
+                      pattern: ^[A-Z][A-Z0-9_$#]{0,127}$
+              orderBy:
+                type: array
+                maxItems: 3
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - column
+                  properties:
+                    column:
+                      type: string
+                      pattern: ^[A-Z][A-Z0-9_$#]{0,127}$
+                    dir:
+                      enum:
+                        - ASC
+                        - DESC
+              maxRows:
+                type: integer
+                minimum: 1
+                maximum: 200
+                default: 50
+        fields:
+          type: array
+          maxItems: 150
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - key
+              - label
+              - source
+              - column
+              - type
+            properties:
+              key:
+                type: string
+                pattern: ^[a-z][a-zA-Z0-9]{0,39}$
+              label:
+                type: string
+                minLength: 1
+                maxLength: 120
+              source:
+                type: string
+              column:
+                type: string
+                pattern: ^[A-Z][A-Z0-9_$#]{0,127}$
+              type:
+                enum:
+                  - STRING
+                  - NUMBER
+                  - DATE
+              role:
+                enum:
+                  - REQUESTER
+                  - RECORD_REFERENCE
+                  - REQUEST_DATE
+                  - TITLE
+                  - DEPARTMENT
+                  - DIVISION
+                  - ORGANIZATION
+                  - AMOUNT
+                  - null
+        status:
+          type: object
+          additionalProperties: false
+          required:
+            - column
+          properties:
+            column:
+              type: string
+              pattern: ^[A-Z][A-Z0-9_$#]{0,127}$
+            values:
+              type: object
+              properties:
+                DRAFT:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 100
+                IN_PROCESS:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 100
+                APPROVED:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 100
+                REJECTED:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 100
+                RETURNED:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 100
+                CANCELLED:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 100
+              additionalProperties: false
+        scope:
+          type: object
+          additionalProperties: false
+          required: []
+          properties:
+            type:
+              enum:
+                - NONE
+                - FIELD
+                - FIXED
+            field:
+              type: string
+              pattern: ^[a-z][a-zA-Z0-9]{0,39}$
+            value:
+              type: string
+              maxLength: 100
+    Wf2Finding:
+      type: object
+      properties:
+        severity:
+          enum:
+            - ERROR
+            - WARNING
+        path:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+    Wf2MappingVersion:
+      type: object
+      properties:
+        mappingId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        formId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        versionNo:
+          type: integer
+        lifecycleState:
+          enum:
+            - DRAFT
+            - REVIEW
+            - APPROVED
+            - PUBLISHED
+            - RETIRED
+        configSha256:
+          type: string
+        submittedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        submittedByName:
+          type:
+            - string
+            - 'null'
+        publishedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        publishedByName:
+          type:
+            - string
+            - 'null'
+        retiredAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        createdAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        createdByName:
+          type:
+            - string
+            - 'null'
+        updatedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        updatedByName:
+          type:
+            - string
+            - 'null'
+        rowVersion:
+          type: integer
+    Wf2MappingDetail:
+      allOf:
+        - $ref: '#/components/schemas/Wf2MappingVersion'
+        - type: object
+          properties:
+            config:
+              $ref: '#/components/schemas/Wf2MappingConfig'
+            findings:
+              type: array
+              items:
+                $ref: '#/components/schemas/Wf2Finding'
+    Wf2MappingCreate:
+      type: object
+      additionalProperties: false
+      description: Exactly one of config or cloneFromMappingId.
+      properties:
+        config:
+          $ref: '#/components/schemas/Wf2MappingConfig'
+        cloneFromMappingId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+    Wf2MappingUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - config
+        - rowVersion
+      properties:
+        config:
+          $ref: '#/components/schemas/Wf2MappingConfig'
+        rowVersion:
+          type: integer
+          minimum: 1
+    Wf2PreviewRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - key
+      properties:
+        key:
+          type: object
+          description: Record key column → value
+          additionalProperties:
+            type:
+              - string
+              - number
+    Wf2PreviewRecord:
+      type: object
+      properties:
+        found:
+          type: boolean
+        key:
+          type: object
+        status:
+          type:
+            - object
+            - 'null'
+          properties:
+            stored:
+              type:
+                - string
+                - 'null'
+            outcome:
+              type:
+                - string
+                - 'null'
+        values:
+          type: object
+          description: Header field key → value (dates as YYYY-MM-DD[ HH:mm:ss])
+        lines:
+          type: object
+          description: Line id → rows of field key → value
+        truncated:
+          type: object
+          additionalProperties:
+            type: boolean
+        issues:
+          type: array
+          items:
+            type: object
+            properties:
+              severity:
+                enum:
+                  - ERROR
+                  - WARNING
+              code:
+                type: string
+              source:
+                type: string
+              message:
+                type: string
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Wf2Finding'
+    Wf2PublicationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - rowVersion
+      properties:
+        rowVersion:
+          type: integer
+          minimum: 1
+        comment:
+          type:
+            - string
+            - 'null'
+          maxLength: 2000
+    Wf2Review:
+      type: object
+      properties:
+        reviewId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        action:
+          enum:
+            - SUBMIT
+            - WITHDRAW
+            - APPROVE
+            - REQUEST_CHANGES
+            - PUBLISH
+            - RETIRE
+        fromState:
+          enum:
+            - DRAFT
+            - REVIEW
+            - APPROVED
+            - PUBLISHED
+            - RETIRED
+            - null
+        toState:
+          enum:
+            - DRAFT
+            - REVIEW
+            - APPROVED
+            - PUBLISHED
+            - RETIRED
+        configSha256:
+          type:
+            - string
+            - 'null'
+        comment:
+          type:
+            - string
+            - 'null'
+        actorUserId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        actorName:
+          type:
+            - string
+            - 'null'
+        actedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
     Wf2Overview:
       type: object
       required:

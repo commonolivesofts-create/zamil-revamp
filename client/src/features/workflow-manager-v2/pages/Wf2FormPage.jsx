@@ -104,7 +104,17 @@ function FormRecord({ formId }) {
         >
           {!mode && <Feedback feedback={action.feedback} onDismiss={() => action.setFeedback(null)} />}
 
-          <Panel title="Setup progress" description="What is done and what comes next for this form.">
+          <Panel
+            title="Setup progress"
+            description="What is done and what comes next for this form."
+            actions={
+              can(WF2.MAPPINGS_VIEW) && (
+                <Link className="btn-secondary" to={PATHS.mapping(record.formId)}>
+                  <OrvexaIcon name="database" className="size-4" /> Data mapping
+                </Link>
+              )
+            }
+          >
             <FormJourney form={record} />
             {!record.handlerRegistered && (
               <Callout icon="plug">

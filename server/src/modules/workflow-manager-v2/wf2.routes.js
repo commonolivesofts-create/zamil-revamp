@@ -5,6 +5,7 @@ import { sendSuccess } from '../../shared/responses/apiResponse.js';
 import { PERMISSIONS } from './wf2.catalog.js';
 import { emptyBodySchema, emptyQuerySchema, rowVersionBodySchema } from './wf2.validation.js';
 import { createFormsController } from './forms/forms.controller.js';
+import { registerMappingRoutes } from './mapping/mapping.routes.js';
 import {
   formCreateBodySchema,
   formIdParams,
@@ -85,6 +86,9 @@ export function createWf2Router({ services, authenticate, authorize, auditServic
     ...write([P.FORM_RUNTIME, 'DEACTIVATE'], { params: formIdParams, body: formRuntimeBodySchema }),
     forms.disableRuntime,
   );
+
+  // --- Form data mapping (M2) -------------------------------------------------------------------
+  registerMappingRoutes(router, { read, write, P, service: services.mappings });
 
   return router;
 }

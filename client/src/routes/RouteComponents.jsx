@@ -214,6 +214,9 @@ export const Wf2OverviewPage = lazy(
 )
 export const Wf2FormsPage = lazy(() => import('@/features/workflow-manager-v2/pages/Wf2FormsPage.jsx'))
 export const Wf2FormPage = lazy(() => import('@/features/workflow-manager-v2/pages/Wf2FormPage.jsx'))
+export const Wf2MappingPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2MappingPage.jsx'),
+)
 export const DeniedPage = lazy(() =>
   import('@/pages/PhasePages.jsx').then((mod) => ({ default: mod.AccessDeniedPage })),
 )
