@@ -194,6 +194,11 @@ test('only pages backed by a working backend contract are implemented; no placeh
       'hr-warning-letter',
       'hr-warning-letter-report',
       'hr-warning-letter-record',
+      // Workflow Manager V2 (wf2.test.mjs), switched by VITE_FEATURE_WORKFLOW_MANAGER_V2.
+      'wf2-overview',
+      'wf2-forms',
+      'wf2-form-new',
+      'wf2-form',
       'security-audit',
     ],
   )
@@ -215,6 +220,7 @@ test('only pages backed by a working backend contract are implemented; no placeh
           'VITE_FEATURE_HR_TOURIST_VISA',
           'VITE_FEATURE_HR_BUSINESS_VISA_LETTER',
           'VITE_FEATURE_HR_SALARY_CERTIFICATE',
+          'VITE_FEATURE_WORKFLOW_MANAGER_V2',
         ].includes(route.enabledBy?.env),
       ),
     'the HR onboarding and employee services pages are unavailable only because their switch is off',

@@ -1,0 +1,120 @@
+// Workflow Manager V2 (docs/workflow-manager-v2/): a separate workstream from the Workflow
+// Manager (workflowManager.module.js) with its own routes, permissions and tables.
+// Codes mirror the backend permission keys
+// (server/src/modules/workflow-manager-v2/wf2.catalog.js). The Oracle catalogue entries are
+// registered from this definition by
+// `npm run db:rbac-register -- --target=TEST --module=WORKFLOW_MANAGER_V2` (gate G1); until they
+// exist and are granted, the backend denies every route and these pages are never listed.
+// All entries are switched by VITE_FEATURE_WORKFLOW_MANAGER_V2 ('true' shows, 'false' hides,
+// unset shows in development builds only).
+// `hidden: true`: a record page reached from its list.
+import { defineModule } from '../defineModule.js'
+
+const FLAG = Object.freeze({ env: 'VITE_FEATURE_WORKFLOW_MANAGER_V2' })
+const page = (entry) => ({ group: 'workflow-manager-v2', enabledBy: FLAG, ...entry })
+
+export default defineModule({
+  code: 'WORKFLOW_MANAGER_V2',
+  name: 'Workflow Manager V2',
+  description:
+    'Workflow Manager V2: dynamic approval workflows for registered forms, the action portal and monitoring.',
+  displayOrder: 0,
+  resources: [
+    {
+      code: 'OVERVIEW',
+      name: 'Workflow V2 Overview',
+      description: 'Open the Workflow Manager V2 overview.',
+      actions: ['VIEW'],
+      navigation: [
+        page({ id: 'wf2-overview', path: '/workflow-manager-v2', title: 'Overview', icon: 'workflow', order: 10 }),
+      ],
+    },
+    {
+      code: 'FORMS',
+      name: 'Workflow V2 Forms',
+      description: 'Forms registered for Workflow Manager V2 approval workflows.',
+      actions: ['VIEW', 'CREATE', 'UPDATE', 'ACTIVATE', 'DEACTIVATE'],
+      navigation: [
+        page({ id: 'wf2-forms', path: '/workflow-manager-v2/forms', title: 'Forms', icon: 'file-stack', order: 20 }),
+        page({
+          id: 'wf2-form-new',
+          path: '/workflow-manager-v2/forms/new',
+          title: 'Register form',
+          icon: 'file-plus',
+          order: 21,
+          requiredAction: 'CREATE',
+          hidden: true,
+        }),
+        page({
+          id: 'wf2-form',
+          path: '/workflow-manager-v2/forms/:formId',
+          title: 'Form',
+          icon: 'file-text',
+          order: 22,
+          hidden: true,
+        }),
+      ],
+    },
+    {
+      code: 'FORM_RUNTIME',
+      name: 'Workflow V2 Live Execution',
+      description: 'Switch live Workflow Manager V2 execution on or off for a registered form.',
+      actions: ['ACTIVATE', 'DEACTIVATE'],
+    },
+    {
+      code: 'MAPPINGS',
+      name: 'Workflow V2 Form Data Mapping',
+      description: 'Versioned data mappings that connect a form to its Oracle records.',
+      actions: ['VIEW', 'CREATE', 'UPDATE', 'DELETE'],
+    },
+    {
+      code: 'WORKFLOWS',
+      name: 'Workflow V2 Designs',
+      description: 'Reusable approval workflow designs and their versions.',
+      actions: ['VIEW', 'CREATE', 'UPDATE', 'DELETE'],
+    },
+    {
+      code: 'TEMPLATES',
+      name: 'Workflow V2 Email Templates',
+      description: 'Reusable email templates; RUN sends an authorized test email.',
+      actions: ['VIEW', 'CREATE', 'UPDATE', 'DELETE', 'RUN'],
+    },
+    {
+      code: 'PUBLICATION',
+      name: 'Workflow V2 Review and Publication',
+      description:
+        'Submit for review, approve or request changes, publish (RELEASE) and retire (CLOSE) configuration versions.',
+      actions: ['SUBMIT', 'APPROVE', 'REJECT', 'RELEASE', 'CLOSE'],
+    },
+    {
+      code: 'MY_DELEGATIONS',
+      name: 'Workflow V2 My Delegations',
+      description: 'Manage your own approval delegation rules.',
+      actions: ['VIEW', 'CREATE', 'REVOKE'],
+    },
+    {
+      code: 'DELEGATION_ADMIN',
+      name: 'Workflow V2 Delegation Administration',
+      description: 'Manage approval delegation rules on behalf of other users.',
+      actions: ['VIEW', 'CREATE', 'REVOKE'],
+    },
+    {
+      code: 'WORKLIST',
+      name: 'Workflow V2 Approvals',
+      description: 'Open the approval action portal; actions are checked per task.',
+      actions: ['VIEW'],
+    },
+    {
+      code: 'MONITOR',
+      name: 'Workflow V2 Monitoring',
+      description: 'Monitor workflow requests and export audit data.',
+      actions: ['VIEW', 'EXPORT'],
+    },
+    {
+      code: 'RECOVERY',
+      name: 'Workflow V2 Recovery',
+      description: 'Resolve workflow exceptions, retry failed emails and run reminders.',
+      actions: ['MANAGE'],
+    },
+  ],
+})

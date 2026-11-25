@@ -1,0 +1,90 @@
+import { Router } from 'express';
+import { createRequireCsrfToken } from '../../middleware/csrf.js';
+import { validate } from '../../middleware/validate.js';
+import { sendSuccess } from '../../shared/responses/apiResponse.js';
+import { PERMISSIONS } from './wf2.catalog.js';
+import { emptyBodySchema, emptyQuerySchema, rowVersionBodySchema } from './wf2.validation.js';
+import { createFormsController } from './forms/forms.controller.js';
+import {
+  formCreateBodySchema,
+  formIdParams,
+  formListQuerySchema,
+  formRuntimeBodySchema,
+  formUpdateBodySchema,
+} from './forms/forms.validation.js';
+
+/**
+ * Workflow Manager V2, mounted at /api/v1/workflow-v2 (separate from V1's
+ * /api/v1/workflow-manager). Every route requires an authenticated session and a
+ * WORKFLOW_MANAGER_V2 permission re-evaluated per request; changes also require the session-bound
+ * CSRF token. Validation runs after authorization. Lookups are declared before /:id routes.
+ */
+export function createWf2Router({ services, authenticate, authorize, auditService }) {
+  const requireCsrfToken = createRequireCsrfToken({ auditService });
+  const guards = (permissions) =>
+    permissions.map(([resource, action]) => authorize(resource, action));
+  // `access` is one [resource, action] pair or a list of pairs that must all hold.
+  const list = (access) => (Array.isArray(access[0]) ? access : [access]);
+  const read = (access, schemas = {}) => [
+    authenticate,
+    ...guards(list(access)),
+    validate({ query: emptyQuerySchema, ...schemas }),
+  ];
+  const write = (access, schemas = {}) => [
+    authenticate,
+    requireCsrfToken,
+    ...guards(list(access)),
+    validate({ query: emptyQuerySchema, body: emptyBodySchema, ...schemas }),
+  ];
+
+  const P = PERMISSIONS;
+  const forms = createFormsController({ formsService: services.forms });
+  const router = Router();
+
+  router.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+
+  // --- Overview ----------------------------------------------------------------------------------
+  router.get('/overview', ...read([P.OVERVIEW, 'VIEW']), async (_req, res) => {
+    sendSuccess(res, await services.overview.overview());
+  });
+
+  // --- Form registry -----------------------------------------------------------------------------
+  router.get('/lookups/modules', ...read([P.FORMS, 'VIEW']), forms.modules);
+  router.get('/forms', ...read([P.FORMS, 'VIEW'], { query: formListQuerySchema }), forms.listForms);
+  router.post(
+    '/forms',
+    ...write([P.FORMS, 'CREATE'], { body: formCreateBodySchema }),
+    forms.createForm,
+  );
+  router.get('/forms/:formId', ...read([P.FORMS, 'VIEW'], { params: formIdParams }), forms.getForm);
+  router.put(
+    '/forms/:formId',
+    ...write([P.FORMS, 'UPDATE'], { params: formIdParams, body: formUpdateBodySchema }),
+    forms.updateForm,
+  );
+  router.post(
+    '/forms/:formId/activate',
+    ...write([P.FORMS, 'ACTIVATE'], { params: formIdParams, body: rowVersionBodySchema }),
+    forms.activateForm,
+  );
+  router.post(
+    '/forms/:formId/deactivate',
+    ...write([P.FORMS, 'DEACTIVATE'], { params: formIdParams, body: rowVersionBodySchema }),
+    forms.deactivateForm,
+  );
+  router.post(
+    '/forms/:formId/runtime/enable',
+    ...write([P.FORM_RUNTIME, 'ACTIVATE'], { params: formIdParams, body: formRuntimeBodySchema }),
+    forms.enableRuntime,
+  );
+  router.post(
+    '/forms/:formId/runtime/disable',
+    ...write([P.FORM_RUNTIME, 'DEACTIVATE'], { params: formIdParams, body: formRuntimeBodySchema }),
+    forms.disableRuntime,
+  );
+
+  return router;
+}

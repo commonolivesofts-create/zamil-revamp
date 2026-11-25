@@ -951,6 +951,27 @@ const WORKFLOW_MANAGER_ROUTES = [
     nav: false,
   },
 ]
+// Workflow Manager V2 (separate workstream): backend WORKFLOW_MANAGER_V2 permissions behind
+// VITE_FEATURE_WORKFLOW_MANAGER_V2 (unset in these tests, so not implemented).
+const WF2 = 'WORKFLOW_MANAGER_V2'
+const wf2 = (id, path, label, icon, permission, nav) => ({
+  id,
+  path,
+  label,
+  icon,
+  section: 'workflow-manager-v2',
+  permission: `${WF2}.${permission}`,
+  requiresMfa: false,
+  implemented: false,
+  enabledBy: { env: 'VITE_FEATURE_WORKFLOW_MANAGER_V2' },
+  ...(nav === false ? { nav } : {}),
+})
+const WORKFLOW_MANAGER_V2_ROUTES = [
+  wf2('wf2-overview', '/workflow-manager-v2', 'Overview', 'workflow', 'OVERVIEW:VIEW'),
+  wf2('wf2-forms', '/workflow-manager-v2/forms', 'Forms', 'file-stack', 'FORMS:VIEW'),
+  wf2('wf2-form-new', '/workflow-manager-v2/forms/new', 'Register form', 'file-plus', 'FORMS:CREATE', false),
+  wf2('wf2-form', '/workflow-manager-v2/forms/:formId', 'Form', 'file-text', 'FORMS:VIEW', false),
+]
 // Group order: workspace, human resources, workflow manager, security, account.
 // The Talent Management overview, switched with Performance Appraisal (each
 // area's figures follow that area's own access).
@@ -975,6 +996,7 @@ const EXPECTED_ROUTES = [
   ...HR_CHARTER_ROUTES,
   ...HR_SALARY_CERTIFICATE_ROUTES,
   ...WORKFLOW_MANAGER_ROUTES,
+  ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
 ]
 const withoutSubgroups = (routes) => routes.map(({ subgroup, ...route }) => route)
@@ -1022,9 +1044,18 @@ const EXTERNAL_HUBS = [
   },
 ]
 const EXPECTED_NAVIGATION = [
-  ...EXPECTED_ROUTES.slice(0, -(WORKFLOW_MANAGER_ROUTES.length + PRE_REGISTRY_ROUTES.length - 2)),
+  ...EXPECTED_ROUTES.slice(
+    0,
+    -(
+      WORKFLOW_MANAGER_ROUTES.length +
+      WORKFLOW_MANAGER_V2_ROUTES.length +
+      PRE_REGISTRY_ROUTES.length -
+      2
+    ),
+  ),
   ...EXTERNAL_HUBS,
   ...WORKFLOW_MANAGER_ROUTES,
+  ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
 ]
 
@@ -1107,6 +1138,7 @@ test('the derived routes, sections and permission names match the active modules
     },
     { id: 'finance', label: 'Finance', icon: 'wallet-cards' },
     { id: 'workflow-manager', label: 'Workflow Manager', icon: 'workflow' },
+    { id: 'workflow-manager-v2', label: 'Workflow Manager V2', icon: 'git-branch' },
     {
       id: 'security',
       label: 'Security administration',
@@ -1146,7 +1178,7 @@ test('the derived routes, sections and permission names match the active modules
   assert.ok(Object.isFrozen(appRoutes) && appRoutes.every(Object.isFrozen))
   assert.deepEqual(
     registeredModules.map((module) => module.code),
-    ['COMMON', SA, 'HR', 'HR_EMPLOYEE_SERVICES', WF],
+    ['COMMON', SA, 'HR', 'HR_EMPLOYEE_SERVICES', WF, WF2],
   )
   assert.deepEqual(
     registry.permissions.filter((p) => p.moduleCode === SA).map((p) => p.key),

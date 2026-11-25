@@ -208,6 +208,12 @@ export const SourceVersionListPage = lazy(
 export const SourceVersionEditorPage = lazy(
   () => import('@/features/workflow-manager/pages/SourceVersionEditorPage.jsx'),
 )
+// Workflow Manager V2 (separate workstream; see docs/workflow-manager-v2/).
+export const Wf2OverviewPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2OverviewPage.jsx'),
+)
+export const Wf2FormsPage = lazy(() => import('@/features/workflow-manager-v2/pages/Wf2FormsPage.jsx'))
+export const Wf2FormPage = lazy(() => import('@/features/workflow-manager-v2/pages/Wf2FormPage.jsx'))
 export const DeniedPage = lazy(() =>
   import('@/pages/PhasePages.jsx').then((mod) => ({ default: mod.AccessDeniedPage })),
 )

@@ -97,6 +97,7 @@ import { createWorkflowManagerRouter } from '../modules/workflow-manager/workflo
 import { createWorkflowManagerService } from '../modules/workflow-manager/workflowManager.service.js';
 import { createSourceMappingService } from '../modules/workflow-manager/sourceMapping.service.js';
 import { createDictionaryService } from '../modules/workflow-manager/mapping/dictionary.service.js';
+import { createWorkflowManagerV2Router } from '../modules/workflow-manager-v2/index.js';
 
 /**
  * Versioned business API (/api/v1). `deps` lets tests substitute repositories and the
@@ -626,6 +627,20 @@ export function createApiRouter(appConfig, deps = {}) {
         withConnection: db.withConnection,
         withTransaction: db.withTransaction,
       }),
+      authenticate,
+      authorize,
+      auditService,
+    }),
+  );
+
+  // Workflow Manager V2 (docs/workflow-manager-v2/): a separate workstream from the Workflow
+  // Manager above, with its own routes, permissions (WORKFLOW_MANAGER_V2) and XX_ZRV_WF2_* tables.
+  router.use(
+    '/workflow-v2',
+    createWorkflowManagerV2Router({
+      db,
+      repositories: deps.wf2Repositories,
+      handlers: deps.wf2FormHandlers,
       authenticate,
       authorize,
       auditService,

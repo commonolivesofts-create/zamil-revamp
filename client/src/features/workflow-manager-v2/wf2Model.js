@@ -1,0 +1,189 @@
+// Workflow Manager V2 client model: paths, permission keys, labels, client-side form checks
+// and failure descriptions. Pure JavaScript (relative imports) so Node-native tests load it.
+import { describeFailure, describeReason } from '../security-administration/adminFeedback.js'
+
+export const ROOT = '/workflow-manager-v2'
+export const PATHS = Object.freeze({
+  overview: ROOT,
+  forms: `${ROOT}/forms`,
+  newForm: `${ROOT}/forms/new`,
+  form: (formId) => `${ROOT}/forms/${formId}`,
+})
+
+const p = (resource, action) => `WORKFLOW_MANAGER_V2.${resource}:${action}`
+export const WF2 = Object.freeze({
+  OVERVIEW_VIEW: p('OVERVIEW', 'VIEW'),
+  FORMS_VIEW: p('FORMS', 'VIEW'),
+  FORMS_CREATE: p('FORMS', 'CREATE'),
+  FORMS_UPDATE: p('FORMS', 'UPDATE'),
+  FORMS_ACTIVATE: p('FORMS', 'ACTIVATE'),
+  FORMS_DEACTIVATE: p('FORMS', 'DEACTIVATE'),
+  RUNTIME_ACTIVATE: p('FORM_RUNTIME', 'ACTIVATE'),
+  RUNTIME_DEACTIVATE: p('FORM_RUNTIME', 'DEACTIVATE'),
+  MAPPINGS_VIEW: p('MAPPINGS', 'VIEW'),
+  WORKFLOWS_VIEW: p('WORKFLOWS', 'VIEW'),
+  TEMPLATES_VIEW: p('TEMPLATES', 'VIEW'),
+})
+
+export const PAGE_SIZE = 20
+
+export const EVENT_LABELS = Object.freeze({
+  SUBMIT: 'Submit',
+  RESUBMIT: 'Resubmit after rejection',
+})
+
+export const LIFECYCLE_LABELS = Object.freeze({
+  DRAFT: 'Draft',
+  REVIEW: 'In review',
+  APPROVED: 'Approved',
+  PUBLISHED: 'Published',
+  RETIRED: 'Retired',
+})
+export const LIFECYCLE_TONES = Object.freeze({
+  DRAFT: 'neutral',
+  REVIEW: 'warn',
+  APPROVED: 'warn',
+  PUBLISHED: 'good',
+  RETIRED: 'neutral',
+})
+
+export const FORM_SORTS = Object.freeze({
+  FORM_CODE: 'Form code',
+  FORM_NAME: 'Form name',
+  MODULE_CODE: 'Module',
+  UPDATED_AT: 'Last updated',
+})
+export const FORM_FILTER_DEFAULTS = Object.freeze({
+  page: 1,
+  search: '',
+  moduleCode: '',
+  status: '',
+  sortBy: 'FORM_CODE',
+  sortDir: 'asc',
+})
+
+export function readFormFilters(params) {
+  const page = Number.parseInt(params.get('page') ?? '', 10)
+  const sortBy = params.get('sortBy')
+  return {
+    page: Number.isInteger(page) && page > 0 ? page : 1,
+    search: (params.get('search') ?? '').slice(0, 100),
+    moduleCode: /^[A-Z][A-Z0-9_]{0,79}$/.test(params.get('moduleCode') ?? '') ? params.get('moduleCode') : '',
+    status: ['ACTIVE', 'INACTIVE'].includes(params.get('status')) ? params.get('status') : '',
+    sortBy: FORM_SORTS[sortBy] ? sortBy : FORM_FILTER_DEFAULTS.sortBy,
+    sortDir: params.get('sortDir') === 'desc' ? 'desc' : 'asc',
+  }
+}
+
+/** URL search params for filters, leaving out values equal to their defaults. */
+export function filterParams(filters, defaults) {
+  return Object.fromEntries(
+    Object.entries(filters)
+      .filter(([key, value]) => value !== '' && value !== defaults[key])
+      .map(([key, value]) => [key, String(value)]),
+  )
+}
+
+// --- setup readiness -----------------------------------------------------------------------------
+/**
+ * Where a form stands on the way to live execution, as ordered steps. Each step is done, current
+ * or pending; the first not-done step is "current".
+ */
+export function formJourney(form) {
+  const steps = [
+    { key: 'registered', label: 'Registered', done: true },
+    { key: 'mapped', label: 'Data mapped', done: form.publishedMappingNo !== null },
+    { key: 'workflow', label: 'Workflow published', done: form.publishedWorkflowCount > 0 },
+    { key: 'integrated', label: 'Form integrated', done: form.handlerRegistered },
+    { key: 'live', label: 'Live', done: form.runtimeEnabled },
+  ]
+  const current = steps.findIndex((step) => !step.done)
+  return steps.map((step, index) => ({
+    ...step,
+    state: step.done ? 'done' : index === current ? 'current' : 'pending',
+  }))
+}
+
+export function readinessOf(form) {
+  if (!form.isActive) return { label: 'Inactive', tone: 'neutral' }
+  if (form.runtimeEnabled) return { label: 'Live', tone: 'good' }
+  if (form.publishedWorkflowCount > 0 && form.handlerRegistered) return { label: 'Ready to go live', tone: 'good' }
+  if (form.publishedWorkflowCount > 0) return { label: 'Awaiting form integration', tone: 'warn' }
+  if (form.publishedMappingNo !== null) return { label: 'Needs a workflow', tone: 'warn' }
+  return { label: 'Needs data mapping', tone: 'neutral' }
+}
+
+// --- form registration checks --------------------------------------------------------------------
+const CODE = /^[A-Z][A-Z0-9_]*$/
+const SEGMENT = '(?::[A-Za-z][A-Za-z0-9]*|[a-z0-9][a-z0-9-]*)'
+const DETAIL_ROUTE = new RegExp(`^/${SEGMENT}(?:/${SEGMENT})*$`)
+
+export function validateForm(values, { isNew }) {
+  const errors = {}
+  if (isNew) {
+    const code = values.formCode.trim()
+    if (!code) errors.formCode = 'Enter a form code.'
+    else if (!CODE.test(code) || code.length > 80)
+      errors.formCode = 'Use capital letters, digits and underscores, starting with a letter.'
+  }
+  if (!values.formName.trim()) errors.formName = 'Enter the form name.'
+  else if (values.formName.trim().length > 200) errors.formName = 'Use at most 200 characters.'
+  if (!values.moduleCode) errors.moduleCode = 'Choose the module that owns this form.'
+  if (values.businessOwner.trim().length > 200) errors.businessOwner = 'Use at most 200 characters.'
+  const route = values.detailRoute.trim()
+  if (route && (!DETAIL_ROUTE.test(route) || route.length > 500))
+    errors.detailRoute = 'Use an application path such as /hr/requisitions/:requisitionId.'
+  if (values.description.trim().length > 1000) errors.description = 'Use at most 1000 characters.'
+  if (!values.triggerEvents.length) errors.triggerEvents = 'Choose at least one event.'
+  return errors
+}
+
+export function formPayload(values, { isNew }) {
+  const body = {
+    formName: values.formName.trim(),
+    moduleCode: values.moduleCode,
+    businessOwner: values.businessOwner.trim() || null,
+    detailRoute: values.detailRoute.trim() || null,
+    description: values.description.trim() || null,
+    triggerEvents: [...values.triggerEvents],
+  }
+  return isNew ? { formCode: values.formCode.trim(), ...body } : body
+}
+
+// --- failures ----------------------------------------------------------------------------------
+const REASONS = Object.freeze({
+  FORM_INACTIVE: 'The form is inactive. Activate it first.',
+  FORM_HANDLER_NOT_REGISTERED:
+    'The form is not integrated with Workflow Manager V2 yet. Its development team must register the form handler.',
+  NO_PUBLISHED_WORKFLOW: 'No published workflow serves this form yet.',
+  SINGLE_ENGINE_NOT_CONFIRMED:
+    'Confirm that no other approval engine (Workflow Manager V1 or the legacy system) handles this form.',
+})
+
+const CONFLICTS = Object.freeze({
+  STALE_RECORD: 'Someone else changed this record. Reload it and apply your change again.',
+  RECORD_BUSY: 'Another change to this record is in progress. Wait a moment and try again.',
+  FORM_CODE_EXISTS: 'A form with this code is already registered.',
+  RUNTIME_NOT_READY: 'This form cannot run live yet.',
+})
+
+export function describeWf2Failure(error) {
+  const failure = describeFailure(error)
+  const details = (error?.details || []).map(
+    (item) => REASONS[item.message] || describeReason(item.message) || item.message,
+  )
+  if (CONFLICTS[error?.code]) {
+    return { ...failure, message: CONFLICTS[error.code], details, stale: error.code === 'STALE_RECORD' }
+  }
+  return { ...failure, details: error?.status === 400 ? [] : details }
+}
+
+/** Per-field messages from a 400 response, for inline display. */
+export function fieldErrorsFrom(error) {
+  if (error?.status !== 400 || !Array.isArray(error.details)) return {}
+  return Object.fromEntries(
+    error.details
+      .filter((item) => typeof item.field === 'string')
+      .map((item) => [item.field.split('.')[0], REASONS[item.message] || describeReason(item.message) || item.message]),
+  )
+}

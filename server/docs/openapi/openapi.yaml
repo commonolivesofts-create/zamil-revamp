@@ -175,6 +175,10 @@ tags:
       Configuration only: no workflow instances, tasks or notifications are created.
       Requires WORKFLOW_MANAGER.* permissions (default deny until the catalogue is
       registered and granted).
+  # >>> wf2:tag
+  - name: Workflow Manager V2
+    description: 'Workflow Manager V2 (docs/workflow-manager-v2/): a separate workstream from the Workflow Manager above, with its own routes, permissions (WORKFLOW_MANAGER_V2.*) and XX_ZRV_WF2_* tables. Phase 1 configures forms, data mappings, reusable workflows (one workflow may serve many forms), email templates, delegations, simulation and maker/checker publication. Every route requires a session and a WORKFLOW_MANAGER_V2 permission (default deny); changes also require the X-CSRF-Token header.'
+  # <<< wf2:tag
 paths:
   /api/v1/auth/password/policy:
     get:
@@ -11710,6 +11714,441 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/WorkflowDictionaryTimeout'
+  # >>> wf2:paths
+  /api/v1/workflow-v2/overview:
+    get:
+      operationId: wf2GetOverview
+      tags:
+        - Workflow Manager V2
+      summary: Workflow V2 overview
+      description: Persisted configuration counts (forms, mappings, workflows, templates, delegations, versions waiting for review). Requires `WORKFLOW_MANAGER_V2.OVERVIEW:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: Workflow V2 overview
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Overview'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/lookups/modules:
+    get:
+      operationId: wf2ListModules
+      tags:
+        - Workflow Manager V2
+      summary: Modules a form may belong to
+      description: Active modules of the permission catalogue, without the security-administration and workflow modules. Requires `WORKFLOW_MANAGER_V2.FORMS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: Modules a form may belong to
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Wf2ModuleOption'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms:
+    get:
+      operationId: wf2ListForms
+      tags:
+        - Workflow Manager V2
+      summary: List registered forms
+      description: Registered forms (XX_ZRV_WF2_FORMS), paginated, with search, filters and an allowlisted sort. Requires `WORKFLOW_MANAGER_V2.FORMS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2Page'
+        - $ref: '#/components/parameters/Wf2PageSize'
+        - $ref: '#/components/parameters/Wf2Search'
+        - $ref: '#/components/parameters/Wf2ActiveStatus'
+        - $ref: '#/components/parameters/Wf2SortDir'
+        - name: moduleCode
+          in: query
+          schema:
+            type: string
+            pattern: ^[A-Z][A-Z0-9_]*$
+            maxLength: 80
+        - name: sortBy
+          in: query
+          schema:
+            enum:
+              - FORM_CODE
+              - FORM_NAME
+              - MODULE_CODE
+              - UPDATED_AT
+            default: FORM_CODE
+      responses:
+        '200':
+          description: List registered forms
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                  - pagination
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Wf2Form'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+                  meta:
+                    $ref: '#/components/schemas/ResponseMeta'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: wf2RegisterForm
+      tags:
+        - Workflow Manager V2
+      summary: Register a form
+      description: Registers an existing application form once. `formCode` is unique and immutable; `moduleCode` must be an active, non-protected module. Requires `WORKFLOW_MANAGER_V2.FORMS:CREATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2FormCreate'
+      responses:
+        '201':
+          description: Register a form
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Form'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}:
+    get:
+      operationId: wf2GetForm
+      tags:
+        - Workflow Manager V2
+      summary: Get a registered form
+      description: One registered form with its setup progress (published mapping, published workflows, integration and live state). Requires `WORKFLOW_MANAGER_V2.FORMS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2FormId'
+      responses:
+        '200':
+          description: Get a registered form
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Form'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: wf2UpdateForm
+      tags:
+        - Workflow Manager V2
+      summary: Update a registered form
+      description: Changes the editable fields (never the code) under optimistic locking (`rowVersion`; 409 STALE_RECORD). Requires `WORKFLOW_MANAGER_V2.FORMS:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2FormUpdate'
+      responses:
+        '200':
+          description: Update a registered form
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Form'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}/activate:
+    post:
+      operationId: wf2ActivateForm
+      tags:
+        - Workflow Manager V2
+      summary: Activate a form
+      description: Forms are deactivated, never deleted; deactivation also switches live execution off. Requires `WORKFLOW_MANAGER_V2.FORMS:ACTIVATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2RowVersion'
+      responses:
+        '200':
+          description: Activate a form
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Form'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}/deactivate:
+    post:
+      operationId: wf2DeactivateForm
+      tags:
+        - Workflow Manager V2
+      summary: Deactivate a form
+      description: Forms are deactivated, never deleted; deactivation also switches live execution off. Requires `WORKFLOW_MANAGER_V2.FORMS:DEACTIVATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2RowVersion'
+      responses:
+        '200':
+          description: Deactivate a form
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Form'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}/runtime/enable:
+    post:
+      operationId: wf2EnableFormRuntime
+      tags:
+        - Workflow Manager V2
+      summary: Start live approvals for a form
+      description: Refused with 409 RUNTIME_NOT_READY (details list FORM_INACTIVE, FORM_HANDLER_NOT_REGISTERED, NO_PUBLISHED_WORKFLOW, SINGLE_ENGINE_NOT_CONFIRMED) unless the form is active, integrated in code, served by a published workflow and `confirmation` is true (no other approval engine owns the form). Requires `WORKFLOW_MANAGER_V2.FORM_RUNTIME:ACTIVATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2RuntimeChange'
+      responses:
+        '200':
+          description: Start live approvals for a form
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Form'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}/runtime/disable:
+    post:
+      operationId: wf2DisableFormRuntime
+      tags:
+        - Workflow Manager V2
+      summary: Stop live approvals for a form
+      description: New submissions stop starting V2 workflows; running requests continue. Requires `WORKFLOW_MANAGER_V2.FORM_RUNTIME:DEACTIVATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2RuntimeChange'
+      responses:
+        '200':
+          description: Stop live approvals for a form
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Form'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  # <<< wf2:paths
 components:
   securitySchemes:
     sessionCookie:
@@ -11730,6 +12169,53 @@ components:
         password when MFA is required. Valid for 5 minutes, single use, accepted
         only by the `/api/v1/auth/mfa/*` endpoints and never as a session.
   parameters:
+    # >>> wf2:parameters
+    Wf2FormId:
+      name: formId
+      in: path
+      required: true
+      description: FORM_ID as a decimal string.
+      schema:
+        type: string
+        pattern: ^[1-9][0-9]{0,18}$
+    Wf2Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100000
+        default: 1
+    Wf2PageSize:
+      name: pageSize
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Wf2Search:
+      name: search
+      in: query
+      schema:
+        type: string
+        maxLength: 100
+    Wf2ActiveStatus:
+      name: status
+      in: query
+      schema:
+        enum:
+          - ACTIVE
+          - INACTIVE
+    Wf2SortDir:
+      name: sortDir
+      in: query
+      schema:
+        enum:
+          - asc
+          - desc
+        default: asc
+    # <<< wf2:parameters
     WorkflowFormId:
       name: formId
       in: path
@@ -11882,6 +12368,298 @@ components:
       schema:
         type: string
   schemas:
+    # >>> wf2:schemas
+    Wf2RowVersion:
+      type: object
+      additionalProperties: false
+      required:
+        - rowVersion
+      properties:
+        rowVersion:
+          type: integer
+          minimum: 1
+    Wf2ModuleOption:
+      type: object
+      additionalProperties: false
+      required:
+        - moduleCode
+      properties:
+        moduleCode:
+          type: string
+        moduleName:
+          type:
+            - string
+            - 'null'
+    Wf2FormCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - formCode
+        - formName
+        - moduleCode
+        - triggerEvents
+      properties:
+        formCode:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]*$
+          maxLength: 80
+        formName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        moduleCode:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]*$
+          maxLength: 80
+        businessOwner:
+          type:
+            - string
+            - 'null'
+          maxLength: 200
+        detailRoute:
+          type:
+            - string
+            - 'null'
+          maxLength: 500
+          description: Internal application route such as /hr/requisitions/:requisitionId.
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 1000
+        triggerEvents:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            enum:
+              - SUBMIT
+              - RESUBMIT
+    Wf2FormUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - formName
+        - moduleCode
+        - triggerEvents
+        - rowVersion
+      properties:
+        formName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        moduleCode:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]*$
+          maxLength: 80
+        businessOwner:
+          type:
+            - string
+            - 'null'
+          maxLength: 200
+        detailRoute:
+          type:
+            - string
+            - 'null'
+          maxLength: 500
+          description: Internal application route such as /hr/requisitions/:requisitionId.
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 1000
+        triggerEvents:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            enum:
+              - SUBMIT
+              - RESUBMIT
+        rowVersion:
+          type: integer
+          minimum: 1
+    Wf2RuntimeChange:
+      type: object
+      additionalProperties: false
+      required:
+        - rowVersion
+      properties:
+        rowVersion:
+          type: integer
+          minimum: 1
+        confirmation:
+          type: boolean
+          default: false
+          description: 'Enabling only: no other approval engine handles this form.'
+        note:
+          type:
+            - string
+            - 'null'
+          maxLength: 1000
+    Wf2Form:
+      type: object
+      required:
+        - formId
+        - formCode
+        - formName
+        - moduleCode
+        - triggerEvents
+        - isActive
+        - runtimeEnabled
+        - handlerRegistered
+        - rowVersion
+      properties:
+        formId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        formCode:
+          type: string
+        formName:
+          type: string
+        moduleCode:
+          type: string
+        moduleName:
+          type:
+            - string
+            - 'null'
+        businessOwner:
+          type:
+            - string
+            - 'null'
+        detailRoute:
+          type:
+            - string
+            - 'null'
+        description:
+          type:
+            - string
+            - 'null'
+        triggerEvents:
+          type: array
+          items:
+            enum:
+              - SUBMIT
+              - RESUBMIT
+        isActive:
+          type: boolean
+        runtimeEnabled:
+          type: boolean
+        runtimeChangedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        runtimeChangedBy:
+          type:
+            - string
+            - 'null'
+        runtimeNote:
+          type:
+            - string
+            - 'null'
+        handlerRegistered:
+          type: boolean
+          description: A server-side form handler is registered (the form is integrated in code).
+        publishedMappingNo:
+          type:
+            - integer
+            - 'null'
+        latestMappingState:
+          enum:
+            - DRAFT
+            - REVIEW
+            - APPROVED
+            - PUBLISHED
+            - RETIRED
+            - null
+        publishedWorkflowCount:
+          type: integer
+          minimum: 0
+        rowVersion:
+          type: integer
+          minimum: 1
+        createdAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        createdBy:
+          type:
+            - string
+            - 'null'
+        createdByName:
+          type:
+            - string
+            - 'null'
+        updatedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        updatedBy:
+          type:
+            - string
+            - 'null'
+        updatedByName:
+          type:
+            - string
+            - 'null'
+    Wf2Overview:
+      type: object
+      required:
+        - forms
+        - mappings
+        - workflows
+        - templates
+        - delegations
+        - pendingReviews
+      properties:
+        forms:
+          type: object
+          additionalProperties: false
+          required:
+            - total
+            - active
+            - runtimeEnabled
+          properties:
+            total:
+              type: integer
+            active:
+              type: integer
+            runtimeEnabled:
+              type: integer
+        mappings:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Mapping versions by lifecycle state.
+        workflows:
+          type: object
+          properties:
+            total:
+              type: integer
+            versions:
+              type: object
+              additionalProperties:
+                type: integer
+        templates:
+          type: object
+          properties:
+            total:
+              type: integer
+            versions:
+              type: object
+              additionalProperties:
+                type: integer
+        delegations:
+          type: object
+          properties:
+            current:
+              type: integer
+        pendingReviews:
+          type: integer
+    # <<< wf2:schemas
     WorkflowRowVersion:
       type: object
       additionalProperties: false

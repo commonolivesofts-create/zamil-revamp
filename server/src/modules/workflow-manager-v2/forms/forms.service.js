@@ -1,0 +1,169 @@
+import {
+  POOLS,
+  withConnection as defaultWithConnection,
+  withTransaction as defaultWithTransaction,
+} from '../../../database/oracle.js';
+import { logger as defaultLogger } from '../../../shared/logger/index.js';
+import { PROTECTED_MODULE_CODES } from '../wf2.catalog.js';
+import {
+  conflict,
+  invalid,
+  isUniqueViolation,
+  notFound,
+  searchPattern,
+  stale,
+  withBusyMapping,
+} from '../wf2.errors.js';
+import { formHandlerRegistry as defaultHandlers } from '../integration/formHandlers.js';
+import * as defaultRepository from './forms.repository.js';
+
+/*
+ * Workflow Manager V2 form registry rules. `authorize` has already checked the route permission.
+ *   - FORM_CODE is the stable identity of a form: chosen at registration, never changed, unique.
+ *   - A form belongs to an ACTIVE module of the live RBAC catalogue, never a protected one.
+ *   - A form is deactivated, never deleted; deactivating also switches its runtime off.
+ *   - Runtime execution ("live") is a separate per-form switch. It is refused unless the form is
+ *     active, a server-side form handler is registered for it (the form is wired to V2 in code),
+ *     at least one published workflow serves it, and the administrator confirms that no other
+ *     approval engine (V1 or legacy) owns this form's events. The confirmation is recorded.
+ *   - Every change carries the caller's ROW_VERSION; a mismatch is 409 STALE_RECORD.
+ */
+export function createFormsService({
+  repository = defaultRepository,
+  handlers = defaultHandlers,
+  withConnection = defaultWithConnection,
+  withTransaction = defaultWithTransaction,
+  logger = defaultLogger,
+}) {
+  const read = (work) => withConnection(POOLS.LOW, work);
+  const write = (work) => withBusyMapping(() => withTransaction(POOLS.LOW, work));
+  const audit = (event, fields) => logger.info({ event, ...fields }, 'Workflow V2 form changed');
+  const codeExists = () =>
+    conflict('FORM_CODE_EXISTS', 'A form with this code is already registered.');
+
+  async function assertModule(c, moduleCode) {
+    if (PROTECTED_MODULE_CODES.includes(moduleCode)) {
+      throw invalid('moduleCode', 'This module cannot own workflow forms.');
+    }
+    if (!(await repository.findActiveModule(c, moduleCode))) {
+      throw invalid('moduleCode', 'The module is not an active module of the permission catalog.');
+    }
+  }
+
+  async function requireChanged(c, changed, formId) {
+    if (changed) return;
+    if (!(await repository.findForm(c, formId))) throw notFound('Form');
+    throw stale('form');
+  }
+
+  const withHandler = (form) => ({ ...form, handlerRegistered: handlers.has(form.formCode) });
+
+  async function getForm(formId) {
+    const form = await read((c) => repository.findForm(c, formId));
+    if (!form) throw notFound('Form');
+    return withHandler(form);
+  }
+
+  return {
+    getForm,
+
+    async listForms({ page, pageSize, search, sortBy, sortDir, ...filters }) {
+      const result = await read((c) =>
+        repository.listForms(c, {
+          limit: pageSize,
+          offset: (page - 1) * pageSize,
+          filters: { ...filters, search: searchPattern(search) },
+          sortBy,
+          sortDir,
+        }),
+      );
+      return { ...result, items: result.items.map(withHandler) };
+    },
+
+    async listModules() {
+      const modules = await read((c) => repository.listActiveModules(c));
+      return modules.filter((m) => !PROTECTED_MODULE_CODES.includes(m.moduleCode));
+    },
+
+    async createForm(actor, body) {
+      const formId = await write(async (c) => {
+        await assertModule(c, body.moduleCode);
+        if (await repository.findFormByCode(c, body.formCode)) throw codeExists();
+        try {
+          return await repository.insertForm(c, { ...body, actorUserId: actor.userId });
+        } catch (error) {
+          if (isUniqueViolation(error)) throw codeExists();
+          throw error;
+        }
+      });
+      audit('WF2_FORM_CREATED', { formId, formCode: body.formCode, actorUserId: actor.userId });
+      return getForm(formId);
+    },
+
+    async updateForm(actor, formId, body) {
+      await write(async (c) => {
+        const current = await repository.findForm(c, formId);
+        if (!current) throw notFound('Form');
+        if (current.moduleCode !== body.moduleCode) await assertModule(c, body.moduleCode);
+        const changed = await repository.updateForm(c, formId, {
+          ...body,
+          actorUserId: actor.userId,
+        });
+        await requireChanged(c, changed, formId);
+      });
+      audit('WF2_FORM_UPDATED', { formId, actorUserId: actor.userId });
+      return getForm(formId);
+    },
+
+    async setFormActive(actor, formId, isActive, { rowVersion }) {
+      await write(async (c) => {
+        const changed = await repository.setFormActive(c, formId, {
+          isActive,
+          rowVersion,
+          actorUserId: actor.userId,
+        });
+        await requireChanged(c, changed, formId);
+      });
+      audit(isActive ? 'WF2_FORM_ACTIVATED' : 'WF2_FORM_DEACTIVATED', {
+        formId,
+        actorUserId: actor.userId,
+      });
+      return getForm(formId);
+    },
+
+    /** Switches live execution of a form on (with the single-engine confirmation) or off. */
+    async setRuntime(actor, formId, enabled, { rowVersion, confirmation, note }) {
+      await write(async (c) => {
+        const form = await repository.findForm(c, formId, { forUpdate: true });
+        if (!form) throw notFound('Form');
+        if (form.rowVersion !== rowVersion) throw stale('form');
+        if (enabled) {
+          const blockers = [];
+          if (!form.isActive) blockers.push('FORM_INACTIVE');
+          if (!handlers.has(form.formCode)) blockers.push('FORM_HANDLER_NOT_REGISTERED');
+          if (!form.publishedWorkflowCount) blockers.push('NO_PUBLISHED_WORKFLOW');
+          if (confirmation !== true) blockers.push('SINGLE_ENGINE_NOT_CONFIRMED');
+          if (blockers.length) {
+            throw conflict(
+              'RUNTIME_NOT_READY',
+              'This form cannot run live yet. Resolve the listed items first.',
+              blockers.map((code) => ({ field: 'runtime', message: code })),
+            );
+          }
+        }
+        const changed = await repository.setFormRuntime(c, formId, {
+          enabled,
+          note,
+          rowVersion,
+          actorUserId: actor.userId,
+        });
+        await requireChanged(c, changed, formId);
+      });
+      audit(enabled ? 'WF2_FORM_RUNTIME_ENABLED' : 'WF2_FORM_RUNTIME_DISABLED', {
+        formId,
+        actorUserId: actor.userId,
+      });
+      return getForm(formId);
+    },
+  };
+}

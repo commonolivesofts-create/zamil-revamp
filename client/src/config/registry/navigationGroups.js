@@ -40,6 +40,7 @@ export const NAVIGATION_GROUPS = Object.freeze([
   }),
   Object.freeze({ id: 'finance', label: 'Finance', icon: 'wallet-cards' }),
   Object.freeze({ id: 'workflow-manager', label: 'Workflow Manager', icon: 'workflow' }),
+  Object.freeze({ id: 'workflow-manager-v2', label: 'Workflow Manager V2', icon: 'git-branch' }),
   Object.freeze({
     id: 'security',
     label: 'Security administration',
