@@ -981,6 +981,8 @@ const WORKFLOW_MANAGER_V2_ROUTES = [
     false,
     ['FORMS:VIEW'],
   ),
+  wf2('wf2-workflows', '/workflow-manager-v2/workflows', 'Workflows', 'git-branch', 'WORKFLOWS:VIEW'),
+  wf2('wf2-workflow', '/workflow-manager-v2/workflows/:workflowId', 'Workflow', 'git-branch', 'WORKFLOWS:VIEW', false),
 ]
 // Group order: workspace, human resources, workflow manager, security, account.
 // The Talent Management overview, switched with Performance Appraisal (each

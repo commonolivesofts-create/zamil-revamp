@@ -12899,6 +12899,972 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/lookups/resolvers:
+    get:
+      operationId: wf2ListResolvers
+      tags:
+        - Workflow Manager V2
+      summary: Approver types
+      description: The approved approver resolvers (static and dynamic) a level may use. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: Approver types
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Wf2Resolver'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/lookups/employees:
+    get:
+      operationId: wf2SearchEmployees
+      tags:
+        - Workflow Manager V2
+      summary: Find current employees
+      description: Current employees by exact number or name (at most 20), with whether they hold an active application account. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+      responses:
+        '200':
+          description: Find current employees
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Wf2Employee'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/lookups/roles:
+    get:
+      operationId: wf2ListRoles
+      tags:
+        - Workflow Manager V2
+      summary: Active application roles
+      description: Active RBAC roles with their current member count. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: Active application roles
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            roleCode:
+                              type: string
+                            roleName:
+                              type: string
+                            memberCount:
+                              type: integer
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/lookups/form-fields/{formId}:
+    get:
+      operationId: wf2FormFields
+      tags:
+        - Workflow Manager V2
+      summary: Published fields of a form
+      description: Header fields of the form's published mapping, used to bind workflows to the form. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2FormId'
+      responses:
+        '200':
+          description: Published fields of a form
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2FormFields'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/workflows:
+    get:
+      operationId: wf2ListWorkflows
+      tags:
+        - Workflow Manager V2
+      summary: List workflows
+      description: Reusable workflows with their latest and published version and how many forms the published version serves. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2Page'
+        - $ref: '#/components/parameters/Wf2PageSize'
+        - $ref: '#/components/parameters/Wf2Search'
+        - $ref: '#/components/parameters/Wf2ActiveStatus'
+        - $ref: '#/components/parameters/Wf2SortDir'
+        - name: sortBy
+          in: query
+          schema:
+            enum:
+              - WORKFLOW_CODE
+              - WORKFLOW_NAME
+              - UPDATED_AT
+            default: WORKFLOW_NAME
+      responses:
+        '200':
+          description: List workflows
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                  - pagination
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Wf2Workflow'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+                  meta:
+                    $ref: '#/components/schemas/ResponseMeta'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: wf2CreateWorkflow
+      tags:
+        - Workflow Manager V2
+      summary: Create a workflow
+      description: Creates the workflow and its first DRAFT version with a starter design (direct supervisor). 409 WORKFLOW_CODE_EXISTS. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.WORKFLOWS:CREATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2WorkflowCreate'
+      responses:
+        '201':
+          description: Create a workflow
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2WorkflowDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/workflows/{workflowId}:
+    get:
+      operationId: wf2GetWorkflow
+      tags:
+        - Workflow Manager V2
+      summary: A workflow and its versions
+      description: The workflow with every version (newest first). Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+      responses:
+        '200':
+          description: A workflow and its versions
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2WorkflowDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: wf2UpdateWorkflow
+      tags:
+        - Workflow Manager V2
+      summary: Rename a workflow
+      description: Name and description, under optimistic locking. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.WORKFLOWS:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2WorkflowUpdate'
+      responses:
+        '200':
+          description: Rename a workflow
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2WorkflowDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/workflows/{workflowId}/activate:
+    post:
+      operationId: wf2ActivateWorkflow
+      tags:
+        - Workflow Manager V2
+      summary: Activate a workflow
+      description: A workflow with a published version cannot be deactivated (409 WORKFLOW_PUBLISHED); retire the version first. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.WORKFLOWS:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2RowVersion'
+      responses:
+        '200':
+          description: Activate a workflow
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2WorkflowDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/workflows/{workflowId}/deactivate:
+    post:
+      operationId: wf2DeactivateWorkflow
+      tags:
+        - Workflow Manager V2
+      summary: Deactivate a workflow
+      description: A workflow with a published version cannot be deactivated (409 WORKFLOW_PUBLISHED); retire the version first. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.WORKFLOWS:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2RowVersion'
+      responses:
+        '200':
+          description: Deactivate a workflow
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2WorkflowDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/workflows/{workflowId}/clone:
+    post:
+      operationId: wf2CloneWorkflow
+      tags:
+        - Workflow Manager V2
+      summary: Copy a workflow
+      description: Copies one version's design into a new workflow (for diverging logic). Bindings are not copied. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.WORKFLOWS:CREATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2WorkflowClone'
+      responses:
+        '201':
+          description: Copy a workflow
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2WorkflowDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/workflows/{workflowId}/versions:
+    post:
+      operationId: wf2CreateWorkflowVersion
+      tags:
+        - Workflow Manager V2
+      summary: Start a new version
+      description: Copies a version (design, bindings and dates) into a new DRAFT. 409 OPEN_VERSION_EXISTS. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.WORKFLOWS:CREATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - cloneFromVersionId
+              properties:
+                cloneFromVersionId:
+                  type: string
+                  pattern: ^[1-9][0-9]{0,18}$
+      responses:
+        '201':
+          description: Start a new version
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2WorkflowVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/workflows/{workflowId}/versions/{versionId}:
+    get:
+      operationId: wf2GetWorkflowVersion
+      tags:
+        - Workflow Manager V2
+      summary: A workflow version with findings
+      description: 'Design, bindings and findings: design rules, bound forms against their published mapping, directory checks and conflicts with other published workflows. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW`.'
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+        - $ref: '#/components/parameters/Wf2WorkflowVersionId'
+      responses:
+        '200':
+          description: A workflow version with findings
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2WorkflowVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: wf2UpdateWorkflowVersion
+      tags:
+        - Workflow Manager V2
+      summary: Save a workflow draft
+      description: Replaces the design and the form bindings of a DRAFT (409 VERSION_NOT_EDITABLE otherwise). Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.WORKFLOWS:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+        - $ref: '#/components/parameters/Wf2WorkflowVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2WorkflowVersionUpdate'
+      responses:
+        '200':
+          description: Save a workflow draft
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2WorkflowVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: wf2DeleteWorkflowVersion
+      tags:
+        - Workflow Manager V2
+      summary: Delete a workflow draft
+      description: Only a DRAFT can be deleted. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.WORKFLOWS:DELETE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+        - $ref: '#/components/parameters/Wf2WorkflowVersionId'
+        - name: rowVersion
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Delete a workflow draft
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          workflowVersionId:
+                            type: string
+                            pattern: ^[1-9][0-9]{0,18}$
+                          deleted:
+                            const: true
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/workflows/{workflowId}/versions/{versionId}/history:
+    get:
+      operationId: wf2WorkflowVersionHistory
+      tags:
+        - Workflow Manager V2
+      summary: Review and publication history
+      description: Append-only maker/checker history of the version. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+        - $ref: '#/components/parameters/Wf2WorkflowVersionId'
+      responses:
+        '200':
+          description: Review and publication history
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Wf2Review'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/workflows/{workflowId}/versions/{versionId}/submit:
+    post:
+      operationId: wf2WorkflowVersionSubmit
+      tags:
+        - Workflow Manager V2
+      summary: 'Workflow version: submit'
+      description: DRAFT → REVIEW; needs at least one binding and no ERROR finding (409 VERSION_NOT_VALID). Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:SUBMIT` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+        - $ref: '#/components/parameters/Wf2WorkflowVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Workflow version: submit'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2WorkflowVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/workflows/{workflowId}/versions/{versionId}/withdraw:
+    post:
+      operationId: wf2WorkflowVersionWithdraw
+      tags:
+        - Workflow Manager V2
+      summary: 'Workflow version: withdraw'
+      description: REVIEW → DRAFT, by the submitter only. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:SUBMIT` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+        - $ref: '#/components/parameters/Wf2WorkflowVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Workflow version: withdraw'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2WorkflowVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/workflows/{workflowId}/versions/{versionId}/approve:
+    post:
+      operationId: wf2WorkflowVersionApprove
+      tags:
+        - Workflow Manager V2
+      summary: 'Workflow version: approve'
+      description: 'REVIEW → APPROVED by an independent reviewer (never the creator or submitter: 403). Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:APPROVE` and the `X-CSRF-Token` header.'
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+        - $ref: '#/components/parameters/Wf2WorkflowVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Workflow version: approve'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2WorkflowVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/workflows/{workflowId}/versions/{versionId}/request-changes:
+    post:
+      operationId: wf2WorkflowVersionRequestChanges
+      tags:
+        - Workflow Manager V2
+      summary: 'Workflow version: request changes'
+      description: REVIEW → DRAFT with a mandatory comment. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:REJECT` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+        - $ref: '#/components/parameters/Wf2WorkflowVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Workflow version: request changes'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2WorkflowVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/workflows/{workflowId}/versions/{versionId}/publish:
+    post:
+      operationId: wf2WorkflowVersionPublish
+      tags:
+        - Workflow Manager V2
+      summary: 'Workflow version: publish'
+      description: APPROVED → PUBLISHED after re-checking conflicts under the bound forms' locks; the previous published version is retired and each binding records the mapping version it was checked against. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:RELEASE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+        - $ref: '#/components/parameters/Wf2WorkflowVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Workflow version: publish'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2WorkflowVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/workflows/{workflowId}/versions/{versionId}/retire:
+    post:
+      operationId: wf2WorkflowVersionRetire
+      tags:
+        - Workflow Manager V2
+      summary: 'Workflow version: retire'
+      description: PUBLISHED → RETIRED; new submissions of the bound forms then find no route until another version is published. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.PUBLICATION:CLOSE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+        - $ref: '#/components/parameters/Wf2WorkflowVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Workflow version: retire'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2WorkflowVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   # <<< wf2:paths
 components:
   securitySchemes:
@@ -12926,6 +13892,22 @@ components:
       in: path
       required: true
       description: FORM_ID as a decimal string.
+      schema:
+        type: string
+        pattern: ^[1-9][0-9]{0,18}$
+    Wf2WorkflowId:
+      name: workflowId
+      in: path
+      required: true
+      description: WORKFLOW_ID as a decimal string.
+      schema:
+        type: string
+        pattern: ^[1-9][0-9]{0,18}$
+    Wf2WorkflowVersionId:
+      name: versionId
+      in: path
+      required: true
+      description: WORKFLOW_VERSION_ID of a version of this workflow.
       schema:
         type: string
         pattern: ^[1-9][0-9]{0,18}$
@@ -13911,6 +14893,570 @@ components:
             - string
             - 'null'
           format: date-time
+    Wf2Resolver:
+      type: object
+      properties:
+        type:
+          type: string
+        label:
+          type: string
+        kind:
+          enum:
+            - STATIC
+            - DYNAMIC
+        description:
+          type: string
+        inputs:
+          type: array
+          items:
+            type: string
+        many:
+          type: boolean
+    Wf2Employee:
+      type: object
+      properties:
+        employeeNumber:
+          type: string
+        fullName:
+          type:
+            - string
+            - 'null'
+        jobTitle:
+          type:
+            - string
+            - 'null'
+        department:
+          type:
+            - string
+            - 'null'
+        division:
+          type:
+            - string
+            - 'null'
+        hasAccount:
+          type: boolean
+    Wf2FormFields:
+      type: object
+      properties:
+        formId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        formCode:
+          type: string
+        formName:
+          type: string
+        triggerEvents:
+          type: array
+          items:
+            enum:
+              - SUBMIT
+              - RESUBMIT
+        mappingVersionNo:
+          type:
+            - integer
+            - 'null'
+        scope:
+          type:
+            - object
+            - 'null'
+        fields:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+                pattern: ^[a-z][a-zA-Z0-9]{0,39}$
+              label:
+                type: string
+              type:
+                enum:
+                  - STRING
+                  - NUMBER
+                  - DATE
+              role:
+                enum:
+                  - REQUESTER
+                  - RECORD_REFERENCE
+                  - REQUEST_DATE
+                  - TITLE
+                  - DEPARTMENT
+                  - DIVISION
+                  - ORGANIZATION
+                  - AMOUNT
+                  - null
+    Wf2Workflow:
+      type: object
+      properties:
+        workflowId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        workflowCode:
+          type: string
+        workflowName:
+          type: string
+        description:
+          type:
+            - string
+            - 'null'
+        isActive:
+          type: boolean
+        publishedVersionNo:
+          type:
+            - integer
+            - 'null'
+        latestVersionNo:
+          type:
+            - integer
+            - 'null'
+        latestState:
+          enum:
+            - DRAFT
+            - REVIEW
+            - APPROVED
+            - PUBLISHED
+            - RETIRED
+            - null
+        publishedFormCount:
+          type: integer
+        rowVersion:
+          type: integer
+        createdAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        createdByName:
+          type:
+            - string
+            - 'null'
+        updatedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        updatedByName:
+          type:
+            - string
+            - 'null'
+    Wf2WorkflowVersion:
+      type: object
+      properties:
+        workflowVersionId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        workflowId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        versionNo:
+          type: integer
+        lifecycleState:
+          enum:
+            - DRAFT
+            - REVIEW
+            - APPROVED
+            - PUBLISHED
+            - RETIRED
+        designMode:
+          enum:
+            - STANDARD
+            - ADVANCED
+        effectiveFrom:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        effectiveTo:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        configSha256:
+          type: string
+        clonedFromId:
+          type:
+            - string
+            - 'null'
+        bindingCount:
+          type: integer
+        submittedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        submittedByName:
+          type:
+            - string
+            - 'null'
+        publishedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        publishedByName:
+          type:
+            - string
+            - 'null'
+        retiredAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        createdAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        createdByName:
+          type:
+            - string
+            - 'null'
+        updatedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        updatedByName:
+          type:
+            - string
+            - 'null'
+        rowVersion:
+          type: integer
+    Wf2WorkflowDetail:
+      allOf:
+        - $ref: '#/components/schemas/Wf2Workflow'
+        - type: object
+          properties:
+            versions:
+              type: array
+              items:
+                $ref: '#/components/schemas/Wf2WorkflowVersion'
+    Wf2WorkflowCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - workflowCode
+        - workflowName
+      properties:
+        workflowCode:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]*$
+          maxLength: 80
+        workflowName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 1000
+        designMode:
+          enum:
+            - STANDARD
+            - ADVANCED
+          default: STANDARD
+    Wf2WorkflowUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - workflowName
+        - rowVersion
+      properties:
+        workflowName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 1000
+        rowVersion:
+          type: integer
+          minimum: 1
+    Wf2WorkflowClone:
+      type: object
+      additionalProperties: false
+      required:
+        - workflowCode
+        - workflowName
+        - fromVersionId
+      properties:
+        workflowCode:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]*$
+          maxLength: 80
+        workflowName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        fromVersionId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+    Wf2Approver:
+      type: object
+      description: EMPLOYEE {employeeNumber, displayName?} · ROLE {roleCode} · REQUESTER · SUPERVISOR {depth 1–5, field} · EMPLOYEE_FROM_FIELD {field} · LOOKUP_LIST {lookupType}
+      required:
+        - type
+      properties:
+        type:
+          enum:
+            - EMPLOYEE
+            - ROLE
+            - REQUESTER
+            - SUPERVISOR
+            - EMPLOYEE_FROM_FIELD
+            - LOOKUP_LIST
+        employeeNumber:
+          type: string
+        displayName:
+          type:
+            - string
+            - 'null'
+        roleCode:
+          type: string
+        depth:
+          type: integer
+          minimum: 1
+          maximum: 5
+        field:
+          type: string
+          pattern: ^[a-z][a-zA-Z0-9]{0,39}$
+        lookupType:
+          type: string
+    Wf2Condition:
+      type: object
+      description: AND/OR group of typed rules {field, operator, value | values} or nested groups (at most 3 levels).
+      required:
+        - op
+        - rules
+      properties:
+        op:
+          enum:
+            - AND
+            - OR
+        rules:
+          type: array
+          items:
+            type: object
+    Wf2Level:
+      type: object
+      required:
+        - id
+        - name
+        - approvers
+        - actions
+      properties:
+        id:
+          type: string
+          pattern: ^[a-z][a-zA-Z0-9]{0,39}$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        mode:
+          enum:
+            - ANY
+            - ALL
+            - QUORUM
+        quorum:
+          type:
+            - integer
+            - 'null'
+        rejectionPolicy:
+          enum:
+            - FIRST_REJECTION
+            - WHEN_APPROVAL_IMPOSSIBLE
+        skipIfSameAsPrevious:
+          type: boolean
+        approvers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Wf2Approver'
+        fyi:
+          type: array
+          items:
+            $ref: '#/components/schemas/Wf2Approver'
+        actions:
+          type: array
+          items:
+            enum:
+              - APPROVE
+              - REJECT
+              - RETURN
+              - FORWARD
+              - REASSIGN
+              - RFI
+        commentRequired:
+          type: array
+          items:
+            enum:
+              - APPROVE
+              - REJECT
+              - RETURN
+              - FORWARD
+              - REASSIGN
+              - RFI
+        sla:
+          type: object
+          properties:
+            dueHours:
+              type:
+                - integer
+                - 'null'
+            reminderEveryHours:
+              type:
+                - integer
+                - 'null'
+            escalateAfterHours:
+              type:
+                - integer
+                - 'null'
+            escalateTo:
+              oneOf:
+                - $ref: '#/components/schemas/Wf2Approver'
+                - type: 'null'
+    Wf2Design:
+      type: object
+      required:
+        - fields
+        - routes
+      properties:
+        fields:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+                pattern: ^[a-z][a-zA-Z0-9]{0,39}$
+              label:
+                type: string
+                minLength: 1
+                maxLength: 120
+              type:
+                enum:
+                  - STRING
+                  - NUMBER
+                  - DATE
+              role:
+                enum:
+                  - REQUESTER
+                  - RECORD_REFERENCE
+                  - REQUEST_DATE
+                  - TITLE
+                  - DEPARTMENT
+                  - DIVISION
+                  - ORGANIZATION
+                  - AMOUNT
+                  - null
+        routes:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                pattern: ^[a-z][a-zA-Z0-9]{0,39}$
+              name:
+                type: string
+                minLength: 1
+                maxLength: 120
+              condition:
+                oneOf:
+                  - $ref: '#/components/schemas/Wf2Condition'
+                  - type: 'null'
+              levels:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Wf2Level'
+        noMatch:
+          const: EXCEPTION
+    Wf2Binding:
+      type: object
+      required:
+        - formId
+        - eventCode
+        - fieldMap
+      properties:
+        formId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        formCode:
+          type:
+            - string
+            - 'null'
+        formName:
+          type:
+            - string
+            - 'null'
+        eventCode:
+          enum:
+            - SUBMIT
+            - RESUBMIT
+        scopeKey:
+          type: string
+          default: '*'
+          description: "'*' for every organization, or a scope value"
+        mappingId:
+          type:
+            - string
+            - 'null'
+          description: Mapping version checked at publication (read only)
+        fieldMap:
+          type: object
+          description: Workflow field key → form field key
+          additionalProperties:
+            type: string
+            pattern: ^[a-z][a-zA-Z0-9]{0,39}$
+    Wf2WorkflowVersionDetail:
+      allOf:
+        - $ref: '#/components/schemas/Wf2WorkflowVersion'
+        - type: object
+          properties:
+            config:
+              $ref: '#/components/schemas/Wf2Design'
+            bindings:
+              type: array
+              items:
+                $ref: '#/components/schemas/Wf2Binding'
+            findings:
+              type: array
+              items:
+                $ref: '#/components/schemas/Wf2Finding'
+    Wf2WorkflowVersionUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - designMode
+        - config
+        - rowVersion
+      properties:
+        designMode:
+          enum:
+            - STANDARD
+            - ADVANCED
+        config:
+          $ref: '#/components/schemas/Wf2Design'
+        bindings:
+          type: array
+          maxItems: 30
+          items:
+            $ref: '#/components/schemas/Wf2Binding'
+        effectiveFrom:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        effectiveTo:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        rowVersion:
+          type: integer
+          minimum: 1
     Wf2Overview:
       type: object
       required:

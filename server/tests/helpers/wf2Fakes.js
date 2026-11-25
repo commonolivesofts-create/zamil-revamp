@@ -483,8 +483,327 @@ export function installWf2(store) {
     },
   });
 
+  // --- workflows, versions and bindings --------------------------------------------------------------
+  const workflowRow = (id) => t().workflows.find((w) => w.workflowId === id);
+  const versionsOf = (workflowId) =>
+    t().workflowVersions.filter((v) => v.workflowId === workflowId);
+  const workflowView = (w) => {
+    const list = versionsOf(w.workflowId);
+    const latest = [...list].sort((a, b) => b.versionNo - a.versionNo)[0];
+    const published = list.find((v) => v.lifecycleState === 'PUBLISHED');
+    return {
+      workflowId: w.workflowId,
+      workflowCode: w.workflowCode,
+      workflowName: w.workflowName,
+      description: w.description,
+      isActive: w.isActive,
+      publishedVersionNo: published?.versionNo ?? null,
+      latestVersionNo: latest?.versionNo ?? null,
+      latestState: latest?.lifecycleState ?? null,
+      publishedFormCount: published
+        ? new Set(
+            t()
+              .bindings.filter((b) => b.workflowVersionId === published.workflowVersionId)
+              .map((b) => b.formId),
+          ).size
+        : 0,
+      rowVersion: w.rowVersion,
+      createdAt: w.createdAt.toISOString(),
+      createdBy: w.createdBy,
+      createdByName: userName(w.createdBy),
+      updatedAt: w.updatedAt.toISOString(),
+      updatedBy: w.updatedBy,
+      updatedByName: userName(w.updatedBy),
+    };
+  };
+  const bindingView = (b) => {
+    const form = t().forms.find((f) => f.formId === b.formId);
+    return {
+      bindingId: b.bindingId,
+      formId: b.formId,
+      formCode: form?.formCode ?? null,
+      formName: form?.formName ?? null,
+      eventCode: b.eventCode,
+      scopeKey: b.scopeKey,
+      mappingId: b.mappingId ?? null,
+      fieldMap: structuredClone(b.fieldMap),
+    };
+  };
+  const versionView = (v) => ({
+    workflowVersionId: v.workflowVersionId,
+    workflowId: v.workflowId,
+    versionNo: v.versionNo,
+    lifecycleState: v.lifecycleState,
+    designMode: v.designMode,
+    effectiveFrom: v.effectiveFrom ?? null,
+    effectiveTo: v.effectiveTo ?? null,
+    configSha256: v.configSha256,
+    clonedFromId: v.clonedFromId ?? null,
+    bindingCount: t().bindings.filter((b) => b.workflowVersionId === v.workflowVersionId).length,
+    submittedAt: stamp(v.submittedAt),
+    submittedBy: v.submittedBy ?? null,
+    submittedByName: userName(v.submittedBy),
+    publishedAt: stamp(v.publishedAt),
+    publishedByName: userName(v.publishedBy),
+    retiredAt: stamp(v.retiredAt),
+    createdAt: v.createdAt.toISOString(),
+    createdBy: v.createdBy,
+    createdByName: userName(v.createdBy),
+    updatedAt: v.updatedAt.toISOString(),
+    updatedByName: userName(v.updatedBy),
+    rowVersion: v.rowVersion,
+  });
+  const isoOrNull = (value) => (value ? new Date(value).toISOString() : null);
+  const workflows = instrumentAll({
+    async listWorkflows(_c, { limit, offset, filters: f }) {
+      let items = [...t().workflows];
+      if (f.search) {
+        const needle = unescapeLike(f.search);
+        items = items.filter(
+          (w) => w.workflowCode.includes(needle) || w.workflowName.toUpperCase().includes(needle),
+        );
+      }
+      if (f.status) items = items.filter((w) => w.isActive === (f.status === 'ACTIVE'));
+      items.sort((a, b) => a.workflowName.localeCompare(b.workflowName));
+      return { total: items.length, items: items.slice(offset, offset + limit).map(workflowView) };
+    },
+    async lockWorkflow() {},
+    async findWorkflow(_c, workflowId) {
+      const w = workflowRow(workflowId);
+      return w ? workflowView(w) : null;
+    },
+    async findWorkflowIdByCode(_c, code) {
+      return t().workflows.find((w) => w.workflowCode === code)?.workflowId ?? null;
+    },
+    async insertWorkflow(_c, { workflowCode, workflowName, description, actorUserId }) {
+      if (t().workflows.some((w) => w.workflowCode === workflowCode))
+        throw uniqueViolation('ZWF2_UQ_WF_1');
+      const at = now();
+      const row = {
+        workflowId: newId(),
+        workflowCode,
+        workflowName,
+        description,
+        isActive: true,
+        createdAt: at,
+        createdBy: actorUserId,
+        updatedAt: at,
+        updatedBy: actorUserId,
+        rowVersion: 1,
+      };
+      t().workflows.push(row);
+      return row.workflowId;
+    },
+    async updateWorkflow(_c, workflowId, { workflowName, description, rowVersion, actorUserId }) {
+      const w = workflowRow(workflowId);
+      if (!w || w.rowVersion !== rowVersion) return false;
+      Object.assign(w, {
+        workflowName,
+        description,
+        updatedAt: now(),
+        updatedBy: actorUserId,
+        rowVersion: w.rowVersion + 1,
+      });
+      return true;
+    },
+    async setWorkflowActive(_c, workflowId, { isActive, rowVersion, actorUserId }) {
+      const w = workflowRow(workflowId);
+      if (!w || w.rowVersion !== rowVersion) return false;
+      Object.assign(w, {
+        isActive,
+        updatedAt: now(),
+        updatedBy: actorUserId,
+        rowVersion: w.rowVersion + 1,
+      });
+      return true;
+    },
+    async listVersions(_c, workflowId) {
+      return versionsOf(workflowId)
+        .sort((a, b) => b.versionNo - a.versionNo)
+        .map(versionView);
+    },
+    async findVersion(c, versionId) {
+      const v = t().workflowVersions.find((x) => x.workflowVersionId === versionId);
+      if (!v) return null;
+      return {
+        ...versionView(v),
+        config: structuredClone(v.config),
+        bindings: await workflows.listBindings(c, versionId),
+      };
+    },
+    async insertVersion(
+      _c,
+      {
+        workflowId,
+        designMode,
+        config,
+        sha256,
+        clonedFromId = null,
+        effectiveFrom = null,
+        effectiveTo = null,
+        actorUserId,
+      },
+    ) {
+      const siblings = versionsOf(workflowId);
+      if (siblings.some((v) => OPEN.includes(v.lifecycleState)))
+        throw uniqueViolation('ZWF2_UX_WFV_OPEN');
+      const at = now();
+      const row = {
+        workflowVersionId: newId(),
+        workflowId,
+        versionNo: siblings.reduce((max, v) => Math.max(max, v.versionNo), 0) + 1,
+        lifecycleState: 'DRAFT',
+        designMode,
+        config: structuredClone(config),
+        configSha256: sha256,
+        clonedFromId,
+        effectiveFrom: isoOrNull(effectiveFrom),
+        effectiveTo: isoOrNull(effectiveTo),
+        createdAt: at,
+        createdBy: actorUserId,
+        updatedAt: at,
+        updatedBy: actorUserId,
+        rowVersion: 1,
+      };
+      t().workflowVersions.push(row);
+      return row.workflowVersionId;
+    },
+    async updateVersion(
+      _c,
+      versionId,
+      { designMode, config, sha256, effectiveFrom, effectiveTo, rowVersion, actorUserId },
+    ) {
+      const v = t().workflowVersions.find((x) => x.workflowVersionId === versionId);
+      if (!v || v.rowVersion !== rowVersion || v.lifecycleState !== 'DRAFT') return false;
+      Object.assign(v, {
+        designMode,
+        config: structuredClone(config),
+        configSha256: sha256,
+        effectiveFrom: isoOrNull(effectiveFrom),
+        effectiveTo: isoOrNull(effectiveTo),
+        updatedAt: now(),
+        updatedBy: actorUserId,
+        rowVersion: v.rowVersion + 1,
+      });
+      return true;
+    },
+    async deleteVersion(_c, versionId, { rowVersion }) {
+      const v = t().workflowVersions.find((x) => x.workflowVersionId === versionId);
+      if (!v || v.rowVersion !== rowVersion || v.lifecycleState !== 'DRAFT') return false;
+      t().bindings = t().bindings.filter((b) => b.workflowVersionId !== versionId);
+      t().workflowVersions = t().workflowVersions.filter((x) => x !== v);
+      return true;
+    },
+    async listBindings(_c, versionId) {
+      return t()
+        .bindings.filter((b) => b.workflowVersionId === versionId)
+        .map(bindingView);
+    },
+    async replaceBindings(_c, versionId, bindings, { actorUserId }) {
+      t().bindings = t().bindings.filter((b) => b.workflowVersionId !== versionId);
+      for (const b of bindings) {
+        if (
+          t().bindings.some(
+            (x) =>
+              x.workflowVersionId === versionId &&
+              x.formId === b.formId &&
+              x.eventCode === b.eventCode &&
+              x.scopeKey === b.scopeKey,
+          )
+        ) {
+          throw uniqueViolation('ZWF2_UQ_BIND_1');
+        }
+        t().bindings.push({
+          bindingId: newId(),
+          workflowVersionId: versionId,
+          formId: b.formId,
+          eventCode: b.eventCode,
+          scopeKey: b.scopeKey,
+          fieldMap: structuredClone(b.fieldMap),
+          mappingId: null,
+          createdBy: actorUserId,
+        });
+      }
+    },
+    async pinBindingMappings(_c, versionId) {
+      for (const b of t().bindings.filter((x) => x.workflowVersionId === versionId)) {
+        b.mappingId =
+          t().mappings.find((m) => m.formId === b.formId && m.lifecycleState === 'PUBLISHED')
+            ?.mappingId ?? null;
+      }
+    },
+    async publishedBindingsForForms(_c, formIds) {
+      return t()
+        .bindings.filter((b) => formIds.includes(b.formId))
+        .map((b) => ({
+          b,
+          v: t().workflowVersions.find((x) => x.workflowVersionId === b.workflowVersionId),
+        }))
+        .filter(({ v }) => v?.lifecycleState === 'PUBLISHED')
+        .map(({ b, v }) => ({
+          ...bindingView(b),
+          workflowId: v.workflowId,
+          workflowName: workflowRow(v.workflowId).workflowName,
+          workflowVersionId: v.workflowVersionId,
+          versionNo: v.versionNo,
+          effectiveFrom: v.effectiveFrom ?? null,
+          effectiveTo: v.effectiveTo ?? null,
+          config: structuredClone(v.config),
+        }));
+    },
+  });
+
+  // --- people and roles ------------------------------------------------------------------------------
+  // addPerson({ employeeNumber, fullName, hasAccount, current }), addRole({ roleCode, roleName, memberCount })
+  const directoryState = { people: [], roles: [], lookupTypes: new Set() };
+  const personView = (p) => ({
+    employeeNumber: p.employeeNumber,
+    fullName: p.fullName,
+    jobTitle: p.jobTitle ?? null,
+    department: p.department ?? null,
+    division: p.division ?? null,
+    hasAccount: p.hasAccount !== false,
+  });
+  const directory = instrumentAll({
+    async searchEmployees(_c, { search, limit }) {
+      return directoryState.people
+        .filter(
+          (p) =>
+            p.current !== false &&
+            (p.employeeNumber === search ||
+              p.fullName.toUpperCase().includes(search.toUpperCase())),
+        )
+        .slice(0, limit)
+        .map(personView);
+    },
+    async findEmployees(_c, numbers) {
+      return directoryState.people
+        .filter((p) => p.current !== false && numbers.includes(p.employeeNumber))
+        .map(personView);
+    },
+    async listRoles() {
+      return directoryState.roles.map((r) => ({
+        roleCode: r.roleCode,
+        roleName: r.roleName,
+        memberCount: r.memberCount ?? 1,
+      }));
+    },
+    async existingLookupTypes(_c, types) {
+      return types.filter((type) => directoryState.lookupTypes.has(type));
+    },
+  });
+
   return {
-    repositories: { forms, overview, dictionary, mappings, versions },
+    repositories: { forms, overview, dictionary, mappings, versions, workflows, directory },
+    addPerson(person) {
+      directoryState.people.push(person);
+    },
+    addRole(role) {
+      directoryState.roles.push(role);
+    },
+    addLookupType(type) {
+      directoryState.lookupTypes.add(type);
+    },
     /** Adds a business source object: { objectType, columns, uniqueKeys, rows }. */
     addObject(name, object) {
       dictionaryObjects.set(name, { objectType: 'TABLE', uniqueKeys: [], rows: [], ...object });

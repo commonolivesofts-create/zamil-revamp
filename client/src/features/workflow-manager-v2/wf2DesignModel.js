@@ -1,0 +1,200 @@
+// Workflow designer (M3): pure helpers for the guided designer. The server re-validates every
+// save (design rules, bound forms, directory, conflicts); these helpers keep the design
+// consistent while editing and describe it in business language.
+import { localName } from './wf2MappingModel.js'
+
+export const DESIGN_STEPS = Object.freeze([
+  { key: 'forms', label: 'Forms and fields', hint: 'Which forms use this workflow, and the values it works with.' },
+  { key: 'routes', label: 'Routes and conditions', hint: 'Different approval paths for different requests (Advanced).' },
+  { key: 'levels', label: 'Approval levels', hint: 'Who approves, in which order, and how parallel approvals count.' },
+  { key: 'actions', label: 'Actions and timing', hint: 'Allowed actions, required comments, due times and escalation.' },
+  { key: 'review', label: 'Review and publish', hint: 'Check the full hierarchy, then send it for independent review.' },
+])
+
+export const MODE_LABELS = Object.freeze({
+  ANY: 'Any one approver',
+  ALL: 'Everyone must approve',
+  QUORUM: 'A set number must approve',
+})
+export const REJECTION_LABELS = Object.freeze({
+  FIRST_REJECTION: 'The first rejection rejects the level',
+  WHEN_APPROVAL_IMPOSSIBLE: 'Reject only when approval can no longer be reached',
+})
+export const ACTION_LABELS = Object.freeze({
+  APPROVE: 'Approve',
+  REJECT: 'Reject',
+  RETURN: 'Return for correction',
+  FORWARD: 'Forward',
+  REASSIGN: 'Reassign',
+  RFI: 'Request information',
+})
+export const EVENT_LABELS = Object.freeze({ SUBMIT: 'Submit', RESUBMIT: 'Resubmit' })
+
+export const OPERATOR_LABELS = Object.freeze({
+  EQUALS: 'is',
+  NOT_EQUALS: 'is not',
+  IN: 'is one of',
+  NOT_IN: 'is none of',
+  CONTAINS: 'contains',
+  GREATER_THAN: 'is more than',
+  GREATER_OR_EQUAL: 'is at least',
+  LESS_THAN: 'is less than',
+  LESS_OR_EQUAL: 'is at most',
+  IS_EMPTY: 'is empty',
+  IS_NOT_EMPTY: 'is filled in',
+})
+export const OPERATORS_BY_TYPE = Object.freeze({
+  STRING: ['EQUALS', 'NOT_EQUALS', 'IN', 'NOT_IN', 'CONTAINS', 'IS_EMPTY', 'IS_NOT_EMPTY'],
+  NUMBER: ['EQUALS', 'NOT_EQUALS', 'IN', 'NOT_IN', 'GREATER_THAN', 'GREATER_OR_EQUAL', 'LESS_THAN', 'LESS_OR_EQUAL', 'IS_EMPTY', 'IS_NOT_EMPTY'],
+  DATE: ['EQUALS', 'NOT_EQUALS', 'GREATER_THAN', 'GREATER_OR_EQUAL', 'LESS_THAN', 'LESS_OR_EQUAL', 'IS_EMPTY', 'IS_NOT_EMPTY'],
+})
+export const MULTI_VALUE = Object.freeze(['IN', 'NOT_IN'])
+export const NO_VALUE = Object.freeze(['IS_EMPTY', 'IS_NOT_EMPTY'])
+
+const ORDINAL = ['', 'Direct supervisor', "Supervisor's supervisor", 'Third-line supervisor', 'Fourth-line supervisor', 'Fifth-line supervisor']
+
+/** "Direct supervisor of Requester", "Finance Manager (role)", ... */
+export function describeApprover(rule, fields = [], roles = []) {
+  const label = (key) => fields.find((f) => f.key === key)?.label ?? key
+  switch (rule.type) {
+    case 'EMPLOYEE':
+      return rule.displayName ? `${rule.displayName} (${rule.employeeNumber})` : `Employee ${rule.employeeNumber}`
+    case 'ROLE':
+      return `${roles.find((r) => r.roleCode === rule.roleCode)?.roleName ?? rule.roleCode} (role)`
+    case 'REQUESTER':
+      return 'The requester'
+    case 'SUPERVISOR':
+      return `${ORDINAL[rule.depth] ?? `Supervisor level ${rule.depth}`} of ${label(rule.field)}`
+    case 'EMPLOYEE_FROM_FIELD':
+      return `Employee in ${label(rule.field)}`
+    case 'LOOKUP_LIST':
+      return `Approver list ${rule.lookupType}`
+    default:
+      return rule.type
+  }
+}
+
+/** One-line description of a condition group. */
+export function describeCondition(group, fields = []) {
+  if (!group) return 'Every other request'
+  const label = (key) => fields.find((f) => f.key === key)?.label ?? key
+  const part = (rule) => {
+    if (rule.rules) return `(${describeCondition(rule, fields)})`
+    const op = OPERATOR_LABELS[rule.operator] ?? rule.operator
+    if (NO_VALUE.includes(rule.operator)) return `${label(rule.field)} ${op}`
+    if (MULTI_VALUE.includes(rule.operator)) return `${label(rule.field)} ${op} ${(rule.values ?? []).join(', ')}`
+    return `${label(rule.field)} ${op} ${rule.value ?? ''}`.trim()
+  }
+  return group.rules.map(part).join(group.op === 'OR' ? ' or ' : ' and ')
+}
+
+export function newLevel(levels, name = 'New level') {
+  return {
+    id: localName(name, levels.map((l) => l.id)),
+    name,
+    mode: 'ANY',
+    quorum: null,
+    rejectionPolicy: 'FIRST_REJECTION',
+    skipIfSameAsPrevious: true,
+    approvers: [],
+    fyi: [],
+    actions: ['APPROVE', 'REJECT', 'RFI', 'FORWARD'],
+    commentRequired: ['REJECT', 'RETURN', 'FORWARD', 'REASSIGN'],
+    sla: { dueHours: null, reminderEveryHours: null, escalateAfterHours: null, escalateTo: null },
+  }
+}
+
+export function newRoute(config, name = 'New route') {
+  const firstField = config.fields[0]
+  return {
+    id: localName(name, config.routes.map((r) => r.id)),
+    name,
+    condition: firstField
+      ? { op: 'AND', rules: [{ field: firstField.key, operator: 'EQUALS', value: '' }] }
+      : null,
+    levels: [newLevel([], 'Level 1')],
+  }
+}
+
+/** Moves item `index` one place up (-1) or down (+1). */
+export function move(list, index, direction) {
+  const target = index + direction
+  if (target < 0 || target >= list.length) return list
+  const next = [...list]
+  ;[next[index], next[target]] = [next[target], next[index]]
+  return next
+}
+
+const usesField = (node, key) => JSON.stringify(node).includes(`"field":"${key}"`)
+
+/** Where a workflow field is used (it cannot be removed while used). */
+export function fieldUsage(config, key) {
+  return {
+    conditions: config.routes.filter((r) => r.condition && usesField(r.condition, key)).length,
+    approvers: config.routes.reduce(
+      (n, r) => n + r.levels.filter((l) => usesField({ a: l.approvers, f: l.fyi, e: l.sla.escalateTo }, key)).length,
+      0,
+    ),
+  }
+}
+
+export const typesCompatible = (workflowType, formType) =>
+  workflowType === formType || (workflowType === 'STRING' && formType === 'NUMBER')
+
+/** Field map suggestion: same key first, then same business role (compatible types only). */
+export function suggestFieldMap(fields, formFields) {
+  return Object.fromEntries(
+    fields
+      .map((field) => {
+        const fits = (f) => typesCompatible(field.type, f.type)
+        const same = formFields.find((f) => f.key === field.key && fits(f))
+        const byRole = field.role && formFields.find((f) => f.role === field.role && fits(f))
+        return [field.key, (same ?? byRole)?.key]
+      })
+      .filter(([, target]) => target),
+  )
+}
+
+/** Adds a form's published fields that the workflow does not have yet (same key, type, role). */
+export function importFormFields(config, formFields) {
+  const keys = new Set(config.fields.map((f) => f.key))
+  const roles = new Set(config.fields.map((f) => f.role).filter(Boolean))
+  const added = formFields
+    .filter((f) => !keys.has(f.key))
+    .map((f) => ({ key: f.key, label: f.label, type: f.type, role: f.role && !roles.has(f.role) ? f.role : null }))
+  return { ...config, fields: [...config.fields, ...added] }
+}
+
+/** Which designer step a server finding path belongs to. */
+export function designStepOf(path) {
+  if (path.startsWith('fields') || path.startsWith('bindings')) return 'forms'
+  if (/^routes\[\d+\]\.levels\[\d+\]\.(actions|commentRequired|sla)/.test(path)) return 'actions'
+  if (/^routes\[\d+\]\.levels/.test(path)) return 'levels'
+  if (path.startsWith('routes') || path.startsWith('noMatch')) return 'routes'
+  return 'review'
+}
+
+export function designFindingsByStep(findings) {
+  const out = Object.fromEntries(DESIGN_STEPS.map((s) => [s.key, { errors: 0, warnings: 0 }]))
+  for (const f of findings) out[designStepOf(f.path)][f.severity === 'ERROR' ? 'errors' : 'warnings'] += 1
+  return out
+}
+
+/** Approver rule defaults for a resolver type. */
+export function newApprover(type, fields) {
+  const requester = fields.find((f) => f.role === 'REQUESTER')?.key ?? fields[0]?.key ?? ''
+  switch (type) {
+    case 'EMPLOYEE':
+      return { type, employeeNumber: '', displayName: '' }
+    case 'ROLE':
+      return { type, roleCode: '' }
+    case 'SUPERVISOR':
+      return { type, depth: 1, field: requester }
+    case 'EMPLOYEE_FROM_FIELD':
+      return { type, field: requester }
+    case 'LOOKUP_LIST':
+      return { type, lookupType: '' }
+    default:
+      return { type: 'REQUESTER' }
+  }
+}

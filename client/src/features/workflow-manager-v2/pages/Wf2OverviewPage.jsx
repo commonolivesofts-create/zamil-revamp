@@ -51,6 +51,7 @@ export default function Wf2OverviewPage() {
               label="Workflows"
               value={data.workflows.total}
               meta={`${data.workflows.versions.PUBLISHED ?? 0} published · ${sum(data.workflows.versions, ['DRAFT', 'REVIEW', 'APPROVED'])} in progress`}
+              to={can(WF2.WORKFLOWS_VIEW) ? PATHS.workflows : undefined}
             />
             <StatTile
               icon="database"

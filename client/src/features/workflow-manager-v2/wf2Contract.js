@@ -243,6 +243,126 @@ export function readPreview(value) {
   })
 }
 
+// --- workflow designer (M3) ------------------------------------------------------------------------
+export const DESIGN_MODES = Object.freeze(['STANDARD', 'ADVANCED'])
+
+export function readWorkflow(value) {
+  check(isObject(value))
+  return Object.freeze({
+    workflowId: id(value.workflowId),
+    workflowCode: string(value.workflowCode),
+    workflowName: string(value.workflowName),
+    description: text(value.description),
+    isActive: bool(value.isActive),
+    publishedVersionNo: optionalCount(value.publishedVersionNo),
+    latestVersionNo: optionalCount(value.latestVersionNo),
+    latestState: optionalOneOf(LIFECYCLE_STATES)(value.latestState),
+    publishedFormCount: count(value.publishedFormCount),
+    rowVersion: count(value.rowVersion),
+    updatedAt: instant(value.updatedAt),
+    updatedByName: text(value.updatedByName),
+  })
+}
+
+export function readWorkflowVersion(value) {
+  check(isObject(value))
+  return Object.freeze({
+    workflowVersionId: id(value.workflowVersionId),
+    workflowId: id(value.workflowId),
+    versionNo: count(value.versionNo),
+    lifecycleState: oneOf(LIFECYCLE_STATES)(value.lifecycleState),
+    designMode: oneOf(DESIGN_MODES)(value.designMode),
+    effectiveFrom: instant(value.effectiveFrom),
+    effectiveTo: instant(value.effectiveTo),
+    bindingCount: count(value.bindingCount),
+    submittedBy: optionalId(value.submittedBy),
+    submittedByName: text(value.submittedByName),
+    publishedAt: instant(value.publishedAt),
+    publishedByName: text(value.publishedByName),
+    createdBy: optionalId(value.createdBy),
+    createdByName: text(value.createdByName),
+    updatedAt: instant(value.updatedAt),
+    updatedByName: text(value.updatedByName),
+    rowVersion: count(value.rowVersion),
+  })
+}
+
+export function readWorkflowDetail(value) {
+  check(isObject(value))
+  return Object.freeze({ ...readWorkflow(value), versions: list(value.versions, readWorkflowVersion) })
+}
+
+const readBinding = (value) => {
+  check(isObject(value) && isObject(value.fieldMap))
+  return Object.freeze({
+    formId: id(value.formId),
+    formCode: text(value.formCode),
+    formName: text(value.formName),
+    eventCode: oneOf(TRIGGER_EVENTS)(value.eventCode),
+    scopeKey: string(value.scopeKey),
+    mappingId: optionalId(value.mappingId),
+    fieldMap: { ...value.fieldMap },
+  })
+}
+
+export function readWorkflowVersionDetail(value) {
+  check(isObject(value) && isObject(value.config))
+  return Object.freeze({
+    ...readWorkflowVersion(value),
+    config: structuredClone(value.config),
+    bindings: list(value.bindings, readBinding),
+    findings: list(value.findings, readFinding),
+  })
+}
+
+export function readResolver(value) {
+  check(isObject(value))
+  return Object.freeze({
+    type: string(value.type),
+    label: string(value.label),
+    kind: oneOf(['STATIC', 'DYNAMIC'])(value.kind),
+    description: string(value.description),
+    inputs: list(value.inputs, string),
+    many: bool(value.many),
+  })
+}
+
+export function readEmployee(value) {
+  check(isObject(value))
+  return Object.freeze({
+    employeeNumber: string(value.employeeNumber),
+    fullName: text(value.fullName),
+    jobTitle: text(value.jobTitle),
+    department: text(value.department),
+    hasAccount: bool(value.hasAccount),
+  })
+}
+
+export function readRole(value) {
+  check(isObject(value))
+  return Object.freeze({ roleCode: string(value.roleCode), roleName: string(value.roleName), memberCount: count(value.memberCount) })
+}
+
+export function readFormFields(value) {
+  check(isObject(value))
+  return Object.freeze({
+    formId: id(value.formId),
+    formCode: string(value.formCode),
+    formName: string(value.formName),
+    triggerEvents: list(value.triggerEvents, oneOf(TRIGGER_EVENTS)),
+    mappingVersionNo: optionalCount(value.mappingVersionNo),
+    fields: list(value.fields, (field) => {
+      check(isObject(field))
+      return Object.freeze({
+        key: string(field.key),
+        label: string(field.label),
+        type: oneOf(FIELD_TYPES)(field.type),
+        role: text(field.role),
+      })
+    }),
+  })
+}
+
 export function readReview(value) {
   check(isObject(value))
   return Object.freeze({

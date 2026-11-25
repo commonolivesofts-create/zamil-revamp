@@ -7,17 +7,24 @@ import {
   ID_PATTERN,
   list,
   readColumnValue,
+  readEmployee,
   readForm,
+  readFormFields,
   readMappingDetail,
   readMappingVersion,
   readModuleOption,
   readOverview,
   readPage,
   readPreview,
+  readResolver,
   readReview,
+  readRole,
   readSampleKey,
   readSourceDetail,
   readSourceObject,
+  readWorkflow,
+  readWorkflowDetail,
+  readWorkflowVersionDetail,
 } from './wf2Contract.js'
 
 export const BASE = '/workflow-v2'
@@ -70,6 +77,8 @@ export function createWf2Service({ client }) {
   const form = (formId) => `${BASE}/forms/${segment(formId)}`
   const mappings = (formId) => `${form(formId)}/mappings`
   const mapping = (formId, mappingId) => `${mappings(formId)}/${segment(mappingId)}`
+  const workflow = (workflowId) => `${BASE}/workflows/${segment(workflowId)}`
+  const workflowVersion = (workflowId, versionId) => `${workflow(workflowId)}/versions/${segment(versionId)}`
   const source = (objectName) => `${BASE}/lookups/source-objects/${oracleName(objectName)}`
 
   return Object.freeze({
@@ -180,6 +189,97 @@ export function createWf2Service({ client }) {
         comment,
       })
       return readMappingDetail(data)
+    },
+
+    // --- Workflow designer (M3) ----------------------------------------------------------------
+    async resolvers({ signal } = {}) {
+      const { data } = await client.get(`${BASE}/lookups/resolvers`, { signal })
+      return list(data, readResolver)
+    },
+    async searchEmployees(search, { signal } = {}) {
+      const { data } = await client.get(`${BASE}/lookups/employees`, { params: { search }, signal })
+      return list(data, readEmployee)
+    },
+    async listRoles({ signal } = {}) {
+      const { data } = await client.get(`${BASE}/lookups/roles`, { signal })
+      return list(data, readRole)
+    },
+    async formFields(formId, { signal } = {}) {
+      const { data } = await client.get(`${BASE}/lookups/form-fields/${segment(formId)}`, { signal })
+      return readFormFields(data)
+    },
+    async listWorkflows({ page, pageSize, search, status, sortBy, sortDir } = {}, { signal } = {}) {
+      const result = await client.get(`${BASE}/workflows`, {
+        params: query({ page, pageSize, search, status, sortBy, sortDir }),
+        signal,
+      })
+      return readPage(result, readWorkflow)
+    },
+    async getWorkflow(workflowId, { signal } = {}) {
+      const { data } = await client.get(workflow(workflowId), { signal })
+      return readWorkflowDetail(data)
+    },
+    async createWorkflow(values) {
+      const { data } = await client.post(`${BASE}/workflows`, values)
+      return readWorkflowDetail(data)
+    },
+    async updateWorkflow(workflowId, values, rowVersion) {
+      const { data } = await client.put(workflow(workflowId), { ...values, rowVersion: rowVersionOf(rowVersion) })
+      return readWorkflowDetail(data)
+    },
+    async setWorkflowActive(workflowId, active, rowVersion) {
+      const { data } = await client.post(`${workflow(workflowId)}/${active ? 'activate' : 'deactivate'}`, {
+        rowVersion: rowVersionOf(rowVersion),
+      })
+      return readWorkflowDetail(data)
+    },
+    async cloneWorkflow(workflowId, { workflowCode, workflowName, fromVersionId }) {
+      const { data } = await client.post(`${workflow(workflowId)}/clone`, {
+        workflowCode,
+        workflowName,
+        fromVersionId: segment(fromVersionId),
+      })
+      return readWorkflowDetail(data)
+    },
+    async createWorkflowVersion(workflowId, cloneFromVersionId) {
+      const { data } = await client.post(`${workflow(workflowId)}/versions`, {
+        cloneFromVersionId: segment(cloneFromVersionId),
+      })
+      return readWorkflowVersionDetail(data)
+    },
+    async getWorkflowVersion(workflowId, versionId, { signal } = {}) {
+      const { data } = await client.get(workflowVersion(workflowId, versionId), { signal })
+      return readWorkflowVersionDetail(data)
+    },
+    async updateWorkflowVersion(workflowId, versionId, { designMode, config, bindings, effectiveFrom, effectiveTo }, rowVersion) {
+      const { data } = await client.put(workflowVersion(workflowId, versionId), {
+        designMode,
+        config,
+        bindings: bindings.map(({ formId, eventCode, scopeKey, fieldMap }) => ({ formId, eventCode, scopeKey, fieldMap })),
+        effectiveFrom: effectiveFrom ?? null,
+        effectiveTo: effectiveTo ?? null,
+        rowVersion: rowVersionOf(rowVersion),
+      })
+      return readWorkflowVersionDetail(data)
+    },
+    async deleteWorkflowVersion(workflowId, versionId, rowVersion) {
+      await client.delete(workflowVersion(workflowId, versionId), {
+        params: { rowVersion: rowVersionOf(rowVersion) },
+      })
+    },
+    async workflowHistory(workflowId, versionId, { signal } = {}) {
+      const { data } = await client.get(`${workflowVersion(workflowId, versionId)}/history`, { signal })
+      return list(data, readReview)
+    },
+    async workflowAction(workflowId, versionId, action, { rowVersion, comment = null }) {
+      if (!PUBLICATION_PATHS.includes(action)) {
+        throw new ApiError('The selected action is invalid.', { code: 'INVALID_REQUEST' })
+      }
+      const { data } = await client.post(`${workflowVersion(workflowId, versionId)}/${action}`, {
+        rowVersion: rowVersionOf(rowVersion),
+        comment,
+      })
+      return readWorkflowVersionDetail(data)
     },
   })
 }

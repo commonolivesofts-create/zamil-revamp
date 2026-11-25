@@ -1,0 +1,334 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+import useAuth from '@/features/auth/useAuth.js'
+import usePermissions from '@/features/access/usePermissions.js'
+import { formatInstant } from '@/features/security-administration/adminFeedback.js'
+import {
+  ActiveBadge,
+  AdminPage,
+  ConfirmDialog,
+  Feedback,
+  Panel,
+  ResourceState,
+} from '@/features/security-administration/components/AdminUi.jsx'
+import { useResource } from '@/features/security-administration/useAdminData.js'
+import FindingsPanel from '../components/FindingsPanel.jsx'
+import PublicationBar from '../components/PublicationBar.jsx'
+import { LifecycleBadge } from '../components/Wf2Ui.jsx'
+import { ActionsStep, FormsStep, LevelsStep, RoutesStep } from '../designer/DesignerSteps.jsx'
+import HierarchyPreview from '../designer/HierarchyPreview.jsx'
+import useWf2Action from '../useWf2Action.js'
+import { DESIGN_STEPS, designFindingsByStep, designStepOf } from '../wf2DesignModel.js'
+import { publicationActions } from '../wf2MappingModel.js'
+import { PATHS, WF2 } from '../wf2Model.js'
+import { wf2Service } from '../wf2Service.js'
+import '@/styles/workflow-manager-v2.css'
+
+const OPEN = ['DRAFT', 'REVIEW', 'APPROVED']
+const PUBLICATION_KEYS = {
+  SUBMIT: WF2.PUBLICATION_SUBMIT,
+  APPROVE: WF2.PUBLICATION_APPROVE,
+  REJECT: WF2.PUBLICATION_REJECT,
+  RELEASE: WF2.PUBLICATION_RELEASE,
+  CLOSE: WF2.PUBLICATION_CLOSE,
+}
+const STEPS = { forms: FormsStep, routes: RoutesStep, levels: LevelsStep, actions: ActionsStep }
+const dateInput = (iso) => (iso ? iso.slice(0, 10) : '')
+const isoFromDate = (value) => (value ? new Date(`${value}T00:00:00`).toISOString() : null)
+
+// /workflow-manager-v2/workflows/:workflowId (WORKFLOWS:VIEW): the workflow, its versions and
+// the guided designer of the selected version.
+export default function Wf2WorkflowPage() {
+  const { workflowId } = useParams()
+  const [params, setParams] = useSearchParams()
+  const workflow = useResource(`wf2-workflow:${workflowId}`, (signal) => wf2Service.getWorkflow(workflowId, { signal }))
+  const { can } = usePermissions()
+  const action = useWf2Action()
+  const [confirmActive, setConfirmActive] = useState(false)
+  const [copy, setCopy] = useState(null)
+  const navigate = useNavigate()
+
+  return (
+    <ResourceState resource={workflow} label="workflow" empty="Workflow not found." notFound="This workflow does not exist." loadingVariant="form">
+      {(wf) => {
+        const requested = params.get('version')
+        const selected =
+          wf.versions.find((v) => v.workflowVersionId === requested) ??
+          wf.versions.find((v) => OPEN.includes(v.lifecycleState)) ??
+          wf.versions.find((v) => v.lifecycleState === 'PUBLISHED') ??
+          wf.versions[0] ??
+          null
+        const select = (id) => setParams(id ? { version: id } : {}, { replace: true })
+        return (
+          <AdminPage
+            eyebrow="Workflow Manager V2 · Workflow"
+            title={wf.workflowName}
+            description={wf.description || `Code ${wf.workflowCode}`}
+            actions={
+              <>
+                <Link className="btn-secondary" to={PATHS.workflows}>
+                  <OrvexaIcon name="arrow-left" className="size-4" /> All workflows
+                </Link>
+                {selected && can(WF2.WORKFLOWS_CREATE) && (
+                  <button type="button" className="btn-secondary" onClick={() => { action.reset(); setCopy({ workflowName: `${wf.workflowName} (copy)`, workflowCode: '', fromVersionId: selected.workflowVersionId }) }}>
+                    <OrvexaIcon name="copy" className="size-4" /> Copy to a new workflow
+                  </button>
+                )}
+                {can(WF2.WORKFLOWS_UPDATE) && (
+                  <button type="button" className="btn-secondary" onClick={() => { action.reset(); setConfirmActive(true) }}>
+                    {wf.isActive ? 'Deactivate' : 'Activate'}
+                  </button>
+                )}
+              </>
+            }
+          >
+            <Feedback feedback={confirmActive ? null : action.feedback} onDismiss={() => action.setFeedback(null)} />
+            <div className="zrv-wf2-versions-bar">
+              <ActiveBadge active={wf.isActive} />
+              <nav className="zrv-wf2-versions" aria-label="Versions">
+                {wf.versions.map((v) => (
+                  <button key={v.workflowVersionId} type="button" className="zrv-wf2-version" aria-current={v.workflowVersionId === selected?.workflowVersionId ? 'true' : undefined} onClick={() => select(v.workflowVersionId)}>
+                    Version {v.versionNo} <LifecycleBadge state={v.lifecycleState} />
+                  </button>
+                ))}
+              </nav>
+            </div>
+            {selected ? (
+              <VersionDesigner
+                key={`${selected.workflowVersionId}:${selected.rowVersion}`}
+                workflow={wf}
+                meta={selected}
+                hasOpenVersion={wf.versions.some((v) => OPEN.includes(v.lifecycleState))}
+                onChanged={(id) => {
+                  workflow.reload()
+                  select(id)
+                }}
+              />
+            ) : (
+              <Panel><p className="zrv-admin-state">This workflow has no versions.</p></Panel>
+            )}
+            {copy && (
+              <ConfirmDialog
+                title="Copy to a new workflow"
+                description="The design of the selected version is copied into a new, independent workflow. Form bindings are not copied, so the original keeps serving its forms."
+                confirmLabel="Create copy"
+                pending={action.pending}
+                feedback={action.feedback}
+                confirmDisabled={!copy.workflowName.trim() || !/^[A-Z][A-Z0-9_]{0,79}$/.test(copy.workflowCode)}
+                onClose={() => setCopy(null)}
+                onConfirm={async () => {
+                  const outcome = await action.run(() => wf2Service.cloneWorkflow(wf.workflowId, { ...copy, workflowName: copy.workflowName.trim() }))
+                  if (outcome.status === 'success') {
+                    setCopy(null)
+                    navigate(PATHS.workflow(outcome.value.workflowId))
+                  }
+                }}
+              >
+                <div className="field zrv-admin-field">
+                  <label htmlFor="wf2-copy-name">Name</label>
+                  <input id="wf2-copy-name" className="ux-input" maxLength={200} value={copy.workflowName} onChange={(e) => setCopy({ ...copy, workflowName: e.target.value })} />
+                </div>
+                <div className="field zrv-admin-field">
+                  <label htmlFor="wf2-copy-code">Code (permanent)</label>
+                  <input id="wf2-copy-code" className="ux-input" maxLength={80} value={copy.workflowCode} placeholder="e.g. TRANSFER_APPROVAL" onChange={(e) => setCopy({ ...copy, workflowCode: e.target.value.toUpperCase() })} />
+                </div>
+              </ConfirmDialog>
+            )}
+            {confirmActive && (
+              <ConfirmDialog
+                title={wf.isActive ? `Deactivate ${wf.workflowCode}?` : `Activate ${wf.workflowCode}?`}
+                description={wf.isActive ? 'A workflow with a published version cannot be deactivated; retire that version first.' : 'The workflow can again receive new versions.'}
+                confirmLabel={wf.isActive ? 'Deactivate' : 'Activate'}
+                danger={wf.isActive}
+                pending={action.pending}
+                feedback={action.feedback}
+                onClose={() => setConfirmActive(false)}
+                onConfirm={async () => {
+                  const outcome = await action.run(() => wf2Service.setWorkflowActive(wf.workflowId, !wf.isActive, wf.rowVersion), { success: 'Workflow updated.' })
+                  if (outcome.status === 'success') setConfirmActive(false)
+                  if (outcome.status !== 'ignored') workflow.reload()
+                }}
+              />
+            )}
+          </AdminPage>
+        )
+      }}
+    </ResourceState>
+  )
+}
+
+function VersionDesigner({ workflow, meta, hasOpenVersion, onChanged }) {
+  const version = useResource(`wf2-wfv:${meta.workflowVersionId}:${meta.rowVersion}`, (signal) =>
+    wf2Service.getWorkflowVersion(workflow.workflowId, meta.workflowVersionId, { signal }),
+  )
+  const history = useResource(`wf2-wfv-history:${meta.workflowVersionId}:${meta.rowVersion}`, (signal) =>
+    wf2Service.workflowHistory(workflow.workflowId, meta.workflowVersionId, { signal }),
+  )
+  const resolvers = useResource('wf2-resolvers', (signal) => wf2Service.resolvers({ signal }))
+  const roles = useResource('wf2-roles', (signal) => wf2Service.listRoles({ signal }))
+  const forms = useResource('wf2-active-forms', (signal) => wf2Service.listForms({ pageSize: 100, status: 'ACTIVE', sortBy: 'FORM_NAME' }, { signal }))
+  return (
+    <ResourceState resource={version} label="workflow version" empty="" isEmpty={() => false} loadingVariant="form">
+      {(detail) => (
+        <Designer
+          key={detail.rowVersion}
+          workflow={workflow}
+          detail={detail}
+          history={history}
+          hasOpenVersion={hasOpenVersion}
+          lookups={{ resolvers: resolvers.data ?? [], roles: roles.data ?? [], forms: forms.data?.items ?? [] }}
+          onChanged={onChanged}
+        />
+      )}
+    </ResourceState>
+  )
+}
+
+function Designer({ workflow, detail, history, hasOpenVersion, lookups, onChanged }) {
+  const { can } = usePermissions()
+  const { user } = useAuth()
+  const action = useWf2Action()
+  const initial = {
+    designMode: detail.designMode,
+    config: detail.config,
+    bindings: detail.bindings,
+    effectiveFrom: detail.effectiveFrom,
+    effectiveTo: detail.effectiveTo,
+  }
+  const [design, setDesign] = useState(initial)
+  const [step, setStep] = useState('forms')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const editable = detail.lifecycleState === 'DRAFT' && can(WF2.WORKFLOWS_UPDATE)
+  const dirty = JSON.stringify(design) !== JSON.stringify(initial)
+  const counts = designFindingsByStep(detail.findings)
+  const readOnly = !editable || action.pending
+  const ctx = { ...lookups, readOnly }
+  const StepComponent = STEPS[step]
+  const ids = { workflowId: workflow.workflowId, versionId: detail.workflowVersionId }
+
+  const save = async () => {
+    const outcome = await action.run(() => wf2Service.updateWorkflowVersion(ids.workflowId, ids.versionId, design, detail.rowVersion), {
+      success: 'Draft saved and checked.',
+    })
+    if (outcome.status === 'success') onChanged(ids.versionId)
+  }
+
+  return (
+    <>
+      <Panel
+        title={`Version ${detail.versionNo}`}
+        description={editable ? 'Draft — checked against forms, people and other workflows on every save.' : 'Read only. Published versions never change; start a new version to make changes.'}
+        actions={
+          <>
+            {editable && (
+              <>
+                <button type="button" className="btn-secondary" disabled={!dirty || action.pending} onClick={() => setDesign(initial)}>Discard changes</button>
+                <button type="button" className="btn-primary" disabled={!dirty || action.pending} onClick={save}>{action.pending ? 'Saving…' : 'Save draft'}</button>
+              </>
+            )}
+            {!hasOpenVersion && workflow.isActive && can(WF2.WORKFLOWS_CREATE) && (
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={action.pending}
+                onClick={async () => {
+                  const outcome = await action.run(() => wf2Service.createWorkflowVersion(ids.workflowId, ids.versionId))
+                  if (outcome.status === 'success') onChanged(outcome.value.workflowVersionId)
+                }}
+              >
+                <OrvexaIcon name="copy" className="size-4" /> New version from this
+              </button>
+            )}
+            {detail.lifecycleState === 'DRAFT' && can(WF2.WORKFLOWS_DELETE) && (
+              <button type="button" className="btn-secondary zrv-admin-danger" disabled={action.pending} onClick={() => setConfirmDelete(true)}>Delete draft</button>
+            )}
+          </>
+        }
+      >
+        <Feedback feedback={confirmDelete ? null : action.feedback} onDismiss={() => action.setFeedback(null)} />
+        <nav className="zrv-wf2-tabs" aria-label="Designer steps">
+          {DESIGN_STEPS.map((s, index) => (
+            <button key={s.key} type="button" className="zrv-wf2-tab" aria-current={step === s.key ? 'step' : undefined} onClick={() => setStep(s.key)}>
+              <span className="zrv-wf2-tab__no">{index + 1}</span> {s.label}
+              {counts[s.key].errors > 0 && <span className="zrv-wf2-dot zrv-wf2-dot--error" aria-label={`${counts[s.key].errors} problems`} />}
+              {!counts[s.key].errors && counts[s.key].warnings > 0 && <span className="zrv-wf2-dot zrv-wf2-dot--warn" aria-label={`${counts[s.key].warnings} notes`} />}
+            </button>
+          ))}
+        </nav>
+        <p className="zrv-admin-hint">{DESIGN_STEPS.find((s) => s.key === step).hint}</p>
+        {step === 'review' ? (
+          <div className="zrv-wf2-step">
+            <div className="zrv-wf2-form-grid">
+              {[
+                ['effectiveFrom', 'Effective from (optional)'],
+                ['effectiveTo', 'Effective until (optional)'],
+              ].map(([key, label]) => (
+                <div key={key} className="field zrv-admin-field">
+                  <label htmlFor={`wf2-${key}`}>{label}</label>
+                  <input id={`wf2-${key}`} className="ux-input" type="date" value={dateInput(design[key])} disabled={readOnly} onChange={(e) => setDesign({ ...design, [key]: isoFromDate(e.target.value) })} />
+                </div>
+              ))}
+            </div>
+            <HierarchyPreview config={design.config} designMode={design.designMode} roles={lookups.roles} />
+          </div>
+        ) : (
+          <StepComponent design={design} onChange={setDesign} ctx={ctx} />
+        )}
+      </Panel>
+
+      <Panel title="Checks" description={dirty ? 'Showing the checks of the last saved draft.' : 'Design rules, bound forms, people and conflicts with other workflows.'}>
+        <FindingsPanel findings={detail.findings} stepOf={designStepOf} steps={DESIGN_STEPS} onOpen={setStep} />
+      </Panel>
+
+      <Panel title="Review and publication" description="An independent reviewer approves; an authorized publisher publishes. Publishing does not start live approvals — each form is switched on separately.">
+        <PublicationBar
+          actions={publicationActions(detail, { can, userId: user?.id ?? null, keys: PUBLICATION_KEYS })}
+          pending={action.pending}
+          feedback={action.feedback}
+          disabled={dirty}
+          note={dirty ? 'Save or discard your changes first.' : undefined}
+          onAction={async (path, comment) => {
+            const outcome = await action.run(
+              () => wf2Service.workflowAction(ids.workflowId, ids.versionId, path, { rowVersion: detail.rowVersion, comment }),
+              { success: (saved) => `Version ${saved.versionNo} is now ${saved.lifecycleState.toLowerCase()}.` },
+            )
+            if (outcome.status === 'success') onChanged(ids.versionId)
+            return outcome
+          }}
+        />
+        <ResourceState resource={history} label="history" empty="No review activity yet." loadingVariant="inline">
+          {(items) => (
+            <ol className="zrv-wf2-history">
+              {items.map((item) => (
+                <li key={item.reviewId}>
+                  <b>{item.action.replace('_', ' ').toLowerCase()}</b> by {item.actorName ?? 'unknown'} · {formatInstant(item.actedAt)}
+                  {item.comment && <q>{item.comment}</q>}
+                </li>
+              ))}
+            </ol>
+          )}
+        </ResourceState>
+      </Panel>
+
+      {confirmDelete && (
+        <ConfirmDialog
+          title={`Delete draft version ${detail.versionNo}?`}
+          description="The draft, its design and its form bindings are removed. Published versions are not affected."
+          confirmLabel="Delete draft"
+          danger
+          pending={action.pending}
+          feedback={action.feedback}
+          onClose={() => setConfirmDelete(false)}
+          onConfirm={async () => {
+            const outcome = await action.run(() => wf2Service.deleteWorkflowVersion(ids.workflowId, ids.versionId, detail.rowVersion))
+            if (outcome.status === 'success') {
+              setConfirmDelete(false)
+              onChanged(null)
+            }
+          }}
+        />
+      )}
+    </>
+  )
+}

@@ -200,6 +200,8 @@ test('only pages backed by a working backend contract are implemented; no placeh
       'wf2-form-new',
       'wf2-form',
       'wf2-form-mapping',
+      'wf2-workflows',
+      'wf2-workflow',
       'security-audit',
     ],
   )

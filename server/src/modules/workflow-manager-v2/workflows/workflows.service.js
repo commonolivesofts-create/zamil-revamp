@@ -1,0 +1,552 @@
+import {
+  POOLS,
+  withConnection as defaultWithConnection,
+  withTransaction as defaultWithTransaction,
+} from '../../../database/oracle.js';
+import { logger as defaultLogger } from '../../../shared/logger/index.js';
+import { OPEN_STATES } from '../wf2.catalog.js';
+import {
+  conflict,
+  invalid,
+  isUniqueViolation,
+  notFound,
+  searchPattern,
+  stale,
+  withBusyMapping,
+} from '../wf2.errors.js';
+import * as defaultForms from '../forms/forms.repository.js';
+import * as defaultMappings from '../mapping/mapping.repository.js';
+import { sha256 } from '../mapping/mapping.service.js';
+import { createPublication } from '../publication/publication.service.js';
+import * as defaultDirectory from './directory.repository.js';
+import { RESOLVERS, resolverCatalog } from './resolverCatalog.js';
+import * as defaultRepository from './workflows.repository.js';
+import {
+  defaultDesign,
+  scopesOverlap,
+  suggestFieldMap,
+  validateBinding,
+  validateDesign,
+  windowsOverlap,
+} from './workflowModel.js';
+
+/*
+ * Workflow Manager V2 workflow designer rules (A04/A05/A06/A09):
+ *   - A workflow is reusable: each version binds to any number of forms/events (inheritance) and
+ *     maps its workflow fields onto each form's published mapping fields.
+ *   - Only a DRAFT version changes; one open version per workflow; published versions are
+ *     immutable and superseded by publishing a newer version.
+ *   - Analysis (shown on every read, enforced on submit and publish): the design itself, every
+ *     binding against the form's published mapping, named employees (current, with an account),
+ *     roles (active, with members), lookup lists (exist), duplicate bindings inside the version
+ *     and conflicts with other published workflows for the same form/event/scope and dates.
+ *   - Publishing locks the bound forms (serializing competing publications) and records which
+ *     mapping version each binding was checked against.
+ */
+const finding = (severity, path, code, message) => ({ severity, path, code, message });
+
+const plainBindings = (bindings) =>
+  bindings.map(({ formId, eventCode, scopeKey, fieldMap }) => ({
+    formId,
+    eventCode,
+    scopeKey,
+    fieldMap,
+  }));
+/** Fingerprint of everything a review approves: mode, design and bindings. */
+const fingerprint = (designMode, config, bindings) =>
+  sha256({ designMode, config, bindings: plainBindings(bindings) });
+
+export function createWorkflowsService({
+  repository = defaultRepository,
+  directory = defaultDirectory,
+  forms = defaultForms,
+  mappings = defaultMappings,
+  publication = createPublication(),
+  withConnection = defaultWithConnection,
+  withTransaction = defaultWithTransaction,
+  logger = defaultLogger,
+}) {
+  const read = (work) => withConnection(POOLS.LOW, work);
+  const write = (work) => withBusyMapping(() => withTransaction(POOLS.LOW, work));
+  const audit = (event, fields) => logger.info({ event, ...fields }, 'Workflow V2 design changed');
+
+  async function requireWorkflow(c, workflowId, options) {
+    const workflow = await repository.findWorkflow(c, workflowId, options);
+    if (!workflow) throw notFound('Workflow');
+    return workflow;
+  }
+  async function requireVersion(c, workflowId, versionId) {
+    const version = await repository.findVersion(c, versionId);
+    if (!version || version.workflowId !== workflowId) throw notFound('Workflow version');
+    return version;
+  }
+
+  function approverRules(config) {
+    return config.routes.flatMap((route) =>
+      route.levels.flatMap((level, l) =>
+        [
+          ...level.approvers.map((rule, i) => [rule, `levels[${l}].approvers[${i}]`]),
+          ...level.fyi.map((rule, i) => [rule, `levels[${l}].fyi[${i}]`]),
+          ...(level.sla.escalateTo ? [[level.sla.escalateTo, `levels[${l}].sla.escalateTo`]] : []),
+        ].map(([rule, path]) => ({
+          rule,
+          path: `routes[${config.routes.indexOf(route)}].${path}`,
+        })),
+      ),
+    );
+  }
+
+  /** Every finding of a version: design, bindings, directory and cross-workflow conflicts. */
+  async function analyze(c, version) {
+    const { config, designMode, bindings } = version;
+    const findings = validateDesign(config, designMode);
+    const rules = approverRules(config);
+
+    // Named employees, roles and lookup lists must exist.
+    const numbers = [
+      ...new Set(rules.filter((r) => r.rule.type === 'EMPLOYEE').map((r) => r.rule.employeeNumber)),
+    ];
+    const people = new Map(
+      (await directory.findEmployees(c, numbers)).map((e) => [e.employeeNumber, e]),
+    );
+    const roles = new Map((await directory.listRoles(c)).map((r) => [r.roleCode, r]));
+    const lookupTypes = [
+      ...new Set(rules.filter((r) => r.rule.type === 'LOOKUP_LIST').map((r) => r.rule.lookupType)),
+    ];
+    const knownLookups = new Set(await directory.existingLookupTypes(c, lookupTypes));
+    for (const { rule, path } of rules) {
+      if (rule.type === 'EMPLOYEE') {
+        const person = people.get(rule.employeeNumber);
+        if (!person)
+          findings.push(
+            finding(
+              'ERROR',
+              path,
+              'EMPLOYEE_NOT_CURRENT',
+              `Employee ${rule.employeeNumber} is not a current employee.`,
+            ),
+          );
+        else if (!person.hasAccount)
+          findings.push(
+            finding(
+              'WARNING',
+              path,
+              'EMPLOYEE_NO_ACCOUNT',
+              `${person.fullName} has no active application account and could not act on tasks.`,
+            ),
+          );
+      } else if (rule.type === 'ROLE') {
+        const role = roles.get(rule.roleCode);
+        if (!role)
+          findings.push(
+            finding(
+              'ERROR',
+              path,
+              'ROLE_UNKNOWN',
+              `Role ${rule.roleCode} does not exist or is inactive.`,
+            ),
+          );
+        else if (!role.memberCount)
+          findings.push(
+            finding(
+              'WARNING',
+              path,
+              'ROLE_EMPTY',
+              `Nobody currently holds the role ${role.roleName}.`,
+            ),
+          );
+      } else if (rule.type === 'LOOKUP_LIST' && !knownLookups.has(rule.lookupType)) {
+        findings.push(
+          finding(
+            'ERROR',
+            path,
+            'LOOKUP_UNKNOWN',
+            `The approver list ${rule.lookupType} does not exist.`,
+          ),
+        );
+      }
+    }
+
+    // Bindings: each against its form's published mapping; no overlapping bindings in the version.
+    const formIds = [...new Set(bindings.map((b) => b.formId))];
+    const formsById = new Map();
+    const mappingsByForm = new Map();
+    for (const formId of formIds) {
+      formsById.set(formId, await forms.findForm(c, formId));
+      mappingsByForm.set(formId, await mappings.findPublishedMapping(c, formId));
+    }
+    bindings.forEach((binding, i) => {
+      findings.push(
+        ...validateBinding(
+          config,
+          binding,
+          { form: formsById.get(binding.formId), mapping: mappingsByForm.get(binding.formId) },
+          `bindings[${i}]`,
+        ),
+      );
+      bindings.slice(0, i).forEach((earlier) => {
+        if (
+          earlier.formId === binding.formId &&
+          earlier.eventCode === binding.eventCode &&
+          scopesOverlap(earlier.scopeKey, binding.scopeKey)
+        ) {
+          findings.push(
+            finding(
+              'ERROR',
+              `bindings[${i}]`,
+              'BINDING_DUPLICATE',
+              `${formsById.get(binding.formId)?.formName ?? 'This form'} is bound twice for the same event and scope.`,
+            ),
+          );
+        }
+      });
+    });
+
+    // Other published workflows serving the same form/event/scope in overlapping dates.
+    const published = await repository.publishedBindingsForForms(c, formIds);
+    bindings.forEach((binding, i) => {
+      for (const other of published) {
+        if (other.workflowId === version.workflowId) continue; // superseded by this publication
+        if (other.formId !== binding.formId || other.eventCode !== binding.eventCode) continue;
+        if (!scopesOverlap(other.scopeKey, binding.scopeKey) || !windowsOverlap(other, version))
+          continue;
+        findings.push(
+          finding(
+            'ERROR',
+            `bindings[${i}]`,
+            'ROUTE_CONFLICT',
+            `${other.formName} (${binding.eventCode.toLowerCase()}) is already served by the published workflow "${other.workflowName}" v${other.versionNo}. Only one workflow may serve a form, event and scope at a time.`,
+          ),
+        );
+      }
+    });
+    if (!bindings.length) {
+      findings.push(
+        finding(
+          'WARNING',
+          'bindings',
+          'NO_BINDINGS',
+          'No form uses this workflow yet. Bind at least one form before publishing.',
+        ),
+      );
+    }
+    return findings;
+  }
+
+  async function detail(c, workflowId, versionId) {
+    const version = await requireVersion(c, workflowId, versionId);
+    return { ...version, findings: await analyze(c, version) };
+  }
+
+  const openVersionOf = (versions) => versions.find((v) => OPEN_STATES.includes(v.lifecycleState));
+
+  async function getWorkflow(workflowId) {
+    return read(async (c) => {
+      const workflow = await requireWorkflow(c, workflowId);
+      return { ...workflow, versions: await repository.listVersions(c, workflowId) };
+    });
+  }
+
+  return {
+    // --- lookups -------------------------------------------------------------------------------------
+    resolvers: () => resolverCatalog(),
+    searchEmployees: ({ search }) =>
+      read((c) => directory.searchEmployees(c, { search, limit: 20 })),
+    listRoles: () => read((c) => directory.listRoles(c)),
+
+    /** Published mapping fields of a form (header fields only), for bindings and the field contract. */
+    async formFields(formId) {
+      return read(async (c) => {
+        const form = await forms.findForm(c, formId);
+        if (!form) throw notFound('Form');
+        const mapping = await mappings.findPublishedMapping(c, formId);
+        const fields = mapping
+          ? mapping.config.fields
+              .filter((f) => !mapping.config.lines.some((l) => l.id === f.source))
+              .map(({ key, label, type, role }) => ({ key, label, type, role }))
+          : [];
+        return {
+          formId,
+          formCode: form.formCode,
+          formName: form.formName,
+          triggerEvents: form.triggerEvents,
+          mappingVersionNo: mapping?.versionNo ?? null,
+          scope: mapping?.config.scope ?? null,
+          fields,
+        };
+      });
+    },
+
+    // --- workflows -----------------------------------------------------------------------------------
+    listWorkflows({ page, pageSize, search, sortBy, sortDir, status }) {
+      return read((c) =>
+        repository.listWorkflows(c, {
+          limit: pageSize,
+          offset: (page - 1) * pageSize,
+          filters: { search: searchPattern(search), status },
+          sortBy,
+          sortDir,
+        }),
+      );
+    },
+
+    getWorkflow,
+
+    async createWorkflow(actor, { workflowCode, workflowName, description, designMode }) {
+      const workflowId = await write(async (c) => {
+        if (await repository.findWorkflowIdByCode(c, workflowCode)) throw codeExists();
+        let id;
+        try {
+          id = await repository.insertWorkflow(c, {
+            workflowCode,
+            workflowName,
+            description,
+            actorUserId: actor.userId,
+          });
+        } catch (error) {
+          if (isUniqueViolation(error)) throw codeExists();
+          throw error;
+        }
+        const config = defaultDesign();
+        await repository.insertVersion(c, {
+          workflowId: id,
+          designMode,
+          config,
+          sha256: fingerprint(designMode, config, []),
+          actorUserId: actor.userId,
+        });
+        return id;
+      });
+      audit('WF2_WORKFLOW_CREATED', { workflowId, actorUserId: actor.userId });
+      return getWorkflow(workflowId);
+    },
+
+    async updateWorkflow(actor, workflowId, { workflowName, description, rowVersion }) {
+      await write(async (c) => {
+        await requireWorkflow(c, workflowId);
+        if (
+          !(await repository.updateWorkflow(c, workflowId, {
+            workflowName,
+            description,
+            rowVersion,
+            actorUserId: actor.userId,
+          }))
+        ) {
+          throw stale('workflow');
+        }
+      });
+      return getWorkflow(workflowId);
+    },
+
+    async setWorkflowActive(actor, workflowId, isActive, { rowVersion }) {
+      await write(async (c) => {
+        const workflow = await requireWorkflow(c, workflowId, { forUpdate: true });
+        if (!isActive && workflow.publishedVersionNo !== null) {
+          throw conflict(
+            'WORKFLOW_PUBLISHED',
+            'Retire the published version before deactivating the workflow.',
+          );
+        }
+        if (
+          !(await repository.setWorkflowActive(c, workflowId, {
+            isActive,
+            rowVersion,
+            actorUserId: actor.userId,
+          }))
+        ) {
+          throw stale('workflow');
+        }
+      });
+      audit(isActive ? 'WF2_WORKFLOW_ACTIVATED' : 'WF2_WORKFLOW_DEACTIVATED', {
+        workflowId,
+        actorUserId: actor.userId,
+      });
+      return getWorkflow(workflowId);
+    },
+
+    /** Copies a version's design into a new workflow (for diverging logic; bindings are not copied). */
+    async cloneWorkflow(actor, workflowId, { workflowCode, workflowName, fromVersionId }) {
+      const newId = await write(async (c) => {
+        const source = await requireVersion(c, workflowId, fromVersionId);
+        if (await repository.findWorkflowIdByCode(c, workflowCode)) throw codeExists();
+        const id = await repository.insertWorkflow(c, {
+          workflowCode,
+          workflowName,
+          description: `Copied from version ${source.versionNo}.`,
+          actorUserId: actor.userId,
+        });
+        await repository.insertVersion(c, {
+          workflowId: id,
+          designMode: source.designMode,
+          config: source.config,
+          sha256: fingerprint(source.designMode, source.config, []),
+          actorUserId: actor.userId,
+        });
+        return id;
+      });
+      audit('WF2_WORKFLOW_CLONED', { workflowId: newId, fromVersionId, actorUserId: actor.userId });
+      return getWorkflow(newId);
+    },
+
+    // --- versions ------------------------------------------------------------------------------------
+    getVersion(workflowId, versionId) {
+      return read((c) => detail(c, workflowId, versionId));
+    },
+
+    async createVersion(actor, workflowId, { cloneFromVersionId }) {
+      const versionId = await write(async (c) => {
+        const workflow = await requireWorkflow(c, workflowId, { forUpdate: true });
+        if (!workflow.isActive) throw conflict('WORKFLOW_INACTIVE', 'Activate the workflow first.');
+        const open = openVersionOf(await repository.listVersions(c, workflowId));
+        if (open) {
+          throw conflict(
+            'OPEN_VERSION_EXISTS',
+            `Version ${open.versionNo} is still ${open.lifecycleState.toLowerCase()}; finish or delete it first.`,
+          );
+        }
+        const source = await requireVersion(c, workflowId, cloneFromVersionId);
+        const id = await repository.insertVersion(c, {
+          workflowId,
+          designMode: source.designMode,
+          config: source.config,
+          sha256: fingerprint(source.designMode, source.config, source.bindings),
+          clonedFromId: source.workflowVersionId,
+          effectiveFrom: source.effectiveFrom,
+          effectiveTo: source.effectiveTo,
+          actorUserId: actor.userId,
+        });
+        await repository.replaceBindings(c, id, source.bindings, { actorUserId: actor.userId });
+        return id;
+      });
+      audit('WF2_WORKFLOW_VERSION_CREATED', { workflowId, versionId, actorUserId: actor.userId });
+      return read((c) => detail(c, workflowId, versionId));
+    },
+
+    async updateVersion(actor, workflowId, versionId, body) {
+      if (body.effectiveFrom && body.effectiveTo && body.effectiveTo <= body.effectiveFrom) {
+        throw invalid('effectiveTo', 'The end must be after the start.');
+      }
+      await write(async (c) => {
+        const version = await requireVersion(c, workflowId, versionId);
+        if (version.lifecycleState !== 'DRAFT') {
+          throw conflict(
+            'VERSION_NOT_EDITABLE',
+            'Only a draft can be changed. Create a new version instead.',
+          );
+        }
+        const changed = await repository.updateVersion(c, versionId, {
+          designMode: body.designMode,
+          config: body.config,
+          sha256: fingerprint(body.designMode, body.config, body.bindings),
+          effectiveFrom: body.effectiveFrom,
+          effectiveTo: body.effectiveTo,
+          rowVersion: body.rowVersion,
+          actorUserId: actor.userId,
+        });
+        if (!changed) throw stale('workflow version');
+        await repository.replaceBindings(c, versionId, body.bindings, {
+          actorUserId: actor.userId,
+        });
+      });
+      audit('WF2_WORKFLOW_VERSION_UPDATED', { workflowId, versionId, actorUserId: actor.userId });
+      return read((c) => detail(c, workflowId, versionId));
+    },
+
+    async deleteVersion(actor, workflowId, versionId, { rowVersion }) {
+      await write(async (c) => {
+        const version = await requireVersion(c, workflowId, versionId);
+        if (version.lifecycleState !== 'DRAFT')
+          throw conflict('VERSION_NOT_EDITABLE', 'Only a draft can be deleted.');
+        if (!(await repository.deleteVersion(c, versionId, { rowVersion })))
+          throw stale('workflow version');
+      });
+      audit('WF2_WORKFLOW_VERSION_DELETED', { workflowId, versionId, actorUserId: actor.userId });
+      return { workflowVersionId: versionId, deleted: true };
+    },
+
+    async transition(actor, workflowId, versionId, action, { rowVersion, comment }) {
+      await write(async (c) => {
+        await requireWorkflow(c, workflowId, { forUpdate: true });
+        const version = await requireVersion(c, workflowId, versionId);
+        const blockers = async () => {
+          const findings = await analyze(c, version);
+          if (!version.bindings.length) {
+            findings.push(
+              finding('ERROR', 'bindings', 'NO_BINDINGS', 'Bind at least one form before review.'),
+            );
+          }
+          return findings;
+        };
+        await publication.transition(c, {
+          type: 'WORKFLOW',
+          versionId,
+          action,
+          actor,
+          rowVersion,
+          comment,
+          hooks: {
+            beforeSubmit: blockers,
+            beforePublish: async () => {
+              // Serialize publications that touch the same forms, then re-check conflicts.
+              for (const formId of [...new Set(version.bindings.map((b) => b.formId))].sort()) {
+                await forms.lockForm(c, formId);
+              }
+              return blockers();
+            },
+          },
+        });
+        if (action === 'PUBLISH') await repository.pinBindingMappings(c, versionId);
+      });
+      audit(`WF2_WORKFLOW_${action}`, { workflowId, versionId, actorUserId: actor.userId });
+      return read((c) => detail(c, workflowId, versionId));
+    },
+
+    async history(workflowId, versionId) {
+      return read(async (c) => {
+        await requireVersion(c, workflowId, versionId);
+        return publication.listReviews(c, 'WORKFLOW', versionId);
+      });
+    },
+
+    suggestFieldMap,
+  };
+
+  function codeExists() {
+    return conflict('WORKFLOW_CODE_EXISTS', 'A workflow with this code already exists.');
+  }
+}
+
+/**
+ * Mapping-publication hook: a new mapping version of a form must still provide every field that
+ * the published workflows serving that form map (same key, compatible type).
+ */
+export function createWorkflowCompatibility({
+  repository = defaultRepository,
+  forms = defaultForms,
+} = {}) {
+  return async (c, formId, mappingConfig) => {
+    const published = await repository.publishedBindingsForForms(c, [formId]);
+    const form = await forms.findForm(c, formId);
+    return published.flatMap((binding, i) =>
+      validateBinding(
+        binding.config,
+        binding,
+        { form, mapping: { config: mappingConfig } },
+        `workflows[${i}]`,
+      )
+        .filter(
+          (f) =>
+            f.severity === 'ERROR' &&
+            f.code !== 'EVENT_NOT_SUPPORTED' &&
+            f.code !== 'FORM_INACTIVE',
+        )
+        .map((f) => ({
+          ...f,
+          code: 'BREAKS_PUBLISHED_WORKFLOW',
+          message: `Workflow "${binding.workflowName}" v${binding.versionNo}: ${f.message}`,
+        })),
+    );
+  };
+}
+
+export { RESOLVERS };

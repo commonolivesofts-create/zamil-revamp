@@ -1,0 +1,146 @@
+// Workflow Manager V2 — M3 workflow designer: description helpers, editing helpers, finding
+// locations, contract readers and service requests. Mocked transport only.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createApiClient } from '../src/services/api/apiClient.js'
+import { createCsrfStore } from '../src/services/api/csrfStore.js'
+import { readWorkflowVersionDetail } from '../src/features/workflow-manager-v2/wf2Contract.js'
+import { createWf2Service } from '../src/features/workflow-manager-v2/wf2Service.js'
+import {
+  describeApprover,
+  describeCondition,
+  designStepOf,
+  fieldUsage,
+  importFormFields,
+  move,
+  newApprover,
+  newLevel,
+  newRoute,
+  suggestFieldMap,
+} from '../src/features/workflow-manager-v2/wf2DesignModel.js'
+import { SESSION_TOKEN, recordingFetch, success } from './helpers/http.mjs'
+
+const fields = [
+  { key: 'requester', label: 'Requester', type: 'STRING', role: 'REQUESTER' },
+  { key: 'division', label: 'Division', type: 'STRING', role: 'DIVISION' },
+  { key: 'amount', label: 'Amount', type: 'NUMBER', role: 'AMOUNT' },
+]
+const config = () => ({
+  fields,
+  routes: [
+    {
+      id: 'ipp',
+      name: 'IPP',
+      condition: { op: 'AND', rules: [{ field: 'division', operator: 'IN', values: ['IPP BU', 'Shared Services'] }, { op: 'OR', rules: [{ field: 'amount', operator: 'GREATER_OR_EQUAL', value: 50000 }, { field: 'amount', operator: 'IS_EMPTY' }] }] },
+      levels: [{ ...newLevel([], 'Supervisor'), approvers: [{ type: 'SUPERVISOR', depth: 2, field: 'requester' }] }],
+    },
+  ],
+  noMatch: 'EXCEPTION',
+})
+
+test('approvers and conditions are described in business language', () => {
+  assert.equal(describeApprover({ type: 'SUPERVISOR', depth: 1, field: 'requester' }, fields), 'Direct supervisor of Requester')
+  assert.equal(describeApprover({ type: 'SUPERVISOR', depth: 2, field: 'requester' }, fields), "Supervisor's supervisor of Requester")
+  assert.equal(describeApprover({ type: 'EMPLOYEE', employeeNumber: '1190', displayName: 'AL ESSA, SAAD' }), 'AL ESSA, SAAD (1190)')
+  assert.equal(describeApprover({ type: 'ROLE', roleCode: 'FIN_MGR' }, [], [{ roleCode: 'FIN_MGR', roleName: 'Finance Manager' }]), 'Finance Manager (role)')
+  assert.equal(
+    describeCondition(config().routes[0].condition, fields),
+    'Division is one of IPP BU, Shared Services and (Amount is at least 50000 or Amount is empty)',
+  )
+  assert.equal(describeCondition(null), 'Every other request')
+})
+
+test('new levels, routes and approvers get safe defaults', () => {
+  const level = newLevel([{ id: 'level1' }], 'Level 1')
+  assert.equal(level.id, 'level12')
+  assert.deepEqual(level.actions, ['APPROVE', 'REJECT', 'RFI', 'FORWARD'])
+  const route = newRoute(config())
+  assert.equal(route.condition.rules[0].field, 'requester')
+  assert.deepEqual(newApprover('SUPERVISOR', fields), { type: 'SUPERVISOR', depth: 1, field: 'requester' })
+  assert.deepEqual(newApprover('EMPLOYEE', fields), { type: 'EMPLOYEE', employeeNumber: '', displayName: '' })
+  assert.deepEqual(move([1, 2, 3], 0, -1), [1, 2, 3])
+  assert.deepEqual(move([1, 2, 3], 1, 1), [1, 3, 2])
+})
+
+test('a field in use is reported so it cannot be removed', () => {
+  assert.deepEqual(fieldUsage(config(), 'division'), { conditions: 1, approvers: 0 })
+  assert.deepEqual(fieldUsage(config(), 'requester'), { conditions: 0, approvers: 1 })
+  assert.deepEqual(fieldUsage(config(), 'unused'), { conditions: 0, approvers: 0 })
+})
+
+test("importing a form's fields and matching them (shared workflows)", () => {
+  const formFields = [
+    { key: 'requesterNumber', label: 'Requested by', type: 'NUMBER', role: 'REQUESTER' },
+    { key: 'division', label: 'Division', type: 'STRING', role: 'DIVISION' },
+    { key: 'budget', label: 'Budget', type: 'NUMBER', role: 'AMOUNT' },
+    { key: 'jobName', label: 'Job', type: 'STRING', role: null },
+  ]
+  assert.deepEqual(suggestFieldMap(fields, formFields), { requester: 'requesterNumber', division: 'division', amount: 'budget' })
+  const imported = importFormFields(config(), formFields)
+  assert.deepEqual(imported.fields.map((f) => [f.key, f.role]).slice(3), [
+    ['requesterNumber', null],
+    ['budget', null],
+    ['jobName', null],
+  ], 'new fields never steal a role that is already assigned')
+})
+
+test('server findings point to the designer step that fixes them', () => {
+  assert.equal(designStepOf('bindings[0].fieldMap.requester'), 'forms')
+  assert.equal(designStepOf('fields'), 'forms')
+  assert.equal(designStepOf('routes[1].condition.rules[0].value'), 'routes')
+  assert.equal(designStepOf('routes[0].levels[2].approvers[0]'), 'levels')
+  assert.equal(designStepOf('routes[0].levels[2].sla.escalateTo'), 'actions')
+  assert.equal(designStepOf('noMatch'), 'routes')
+})
+
+const versionDetail = (overrides = {}) => ({
+  workflowVersionId: '11',
+  workflowId: '3',
+  versionNo: 1,
+  lifecycleState: 'DRAFT',
+  designMode: 'ADVANCED',
+  effectiveFrom: null,
+  effectiveTo: null,
+  bindingCount: 1,
+  submittedBy: null,
+  submittedByName: null,
+  publishedAt: null,
+  publishedByName: null,
+  createdBy: '1',
+  createdByName: 'Ava',
+  updatedAt: '2026-11-25T08:00:00.000Z',
+  updatedByName: 'Ava',
+  rowVersion: 2,
+  config: config(),
+  bindings: [{ formId: '7', formCode: 'PERSONNEL_REQUISITION', formName: 'Personnel Requisition', eventCode: 'SUBMIT', scopeKey: '*', mappingId: null, fieldMap: { requester: 'requesterNumber' } }],
+  findings: [],
+  ...overrides,
+})
+
+test('workflow version reader validates bindings and modes', () => {
+  assert.equal(readWorkflowVersionDetail(versionDetail()).bindings[0].formCode, 'PERSONNEL_REQUISITION')
+  assert.throws(() => readWorkflowVersionDetail(versionDetail({ designMode: 'BPMN' })))
+  assert.throws(() => readWorkflowVersionDetail(versionDetail({ bindings: [{ formId: '7', eventCode: 'APPROVE', scopeKey: '*', fieldMap: {} }] })))
+})
+
+test('saving a version sends only the documented binding fields', async () => {
+  const { fetchImpl, calls } = recordingFetch(() => success(versionDetail({ rowVersion: 3 })))
+  const csrfStore = createCsrfStore()
+  csrfStore.setSessionToken(SESSION_TOKEN)
+  const service = createWf2Service({ client: createApiClient({ baseUrl: '/api/v1', fetchImpl, csrfStore, onUnauthorized: () => {} }) })
+  const detail = readWorkflowVersionDetail(versionDetail())
+  await service.updateWorkflowVersion('3', '11', { designMode: 'ADVANCED', config: detail.config, bindings: detail.bindings, effectiveFrom: null, effectiveTo: null }, 2)
+  assert.match(calls[0].url, /\/workflow-v2\/workflows\/3\/versions\/11$/)
+  assert.equal(calls[0].init.method, 'PUT')
+  const body = JSON.parse(calls[0].init.body)
+  assert.deepEqual(body.bindings, [{ formId: '7', eventCode: 'SUBMIT', scopeKey: '*', fieldMap: { requester: 'requesterNumber' } }])
+  assert.equal(body.rowVersion, 2)
+  await service.workflowAction('3', '11', 'publish', { rowVersion: 3 })
+  assert.match(calls[1].url, /\/versions\/11\/publish$/)
+  assert.equal(calls[1].init.headers.get('X-CSRF-Token'), SESSION_TOKEN)
+  const employees = recordingFetch(() => success([{ employeeNumber: '1190', fullName: 'AL ESSA, SAAD', jobTitle: null, department: null, hasAccount: false }]))
+  const lookup = createWf2Service({ client: createApiClient({ baseUrl: '/api/v1', fetchImpl: employees.fetchImpl, csrfStore, onUnauthorized: () => {} }) })
+  const [person] = await lookup.searchEmployees('essa')
+  assert.equal(person.hasAccount, false)
+  assert.equal(new URL(employees.calls[0].url, 'http://x').searchParams.get('search'), 'essa')
+})

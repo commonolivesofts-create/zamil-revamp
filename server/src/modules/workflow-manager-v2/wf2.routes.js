@@ -6,6 +6,7 @@ import { PERMISSIONS } from './wf2.catalog.js';
 import { emptyBodySchema, emptyQuerySchema, rowVersionBodySchema } from './wf2.validation.js';
 import { createFormsController } from './forms/forms.controller.js';
 import { registerMappingRoutes } from './mapping/mapping.routes.js';
+import { registerWorkflowRoutes } from './workflows/workflows.routes.js';
 import {
   formCreateBodySchema,
   formIdParams,
@@ -89,6 +90,9 @@ export function createWf2Router({ services, authenticate, authorize, auditServic
 
   // --- Form data mapping (M2) -------------------------------------------------------------------
   registerMappingRoutes(router, { read, write, P, service: services.mappings });
+
+  // --- Workflow designer (M3) ------------------------------------------------------------------
+  registerWorkflowRoutes(router, { read, write, P, service: services.workflows });
 
   return router;
 }

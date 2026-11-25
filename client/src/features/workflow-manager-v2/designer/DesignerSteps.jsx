@@ -1,0 +1,492 @@
+import { useState } from 'react'
+import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+import { useResource } from '@/features/security-administration/useAdminData.js'
+import { Callout } from '../components/Wf2Ui.jsx'
+import { ROLE_LABELS, TYPE_LABELS, localName } from '../wf2MappingModel.js'
+import {
+  ACTION_LABELS,
+  EVENT_LABELS,
+  MODE_LABELS,
+  REJECTION_LABELS,
+  describeCondition,
+  fieldUsage,
+  importFormFields,
+  move,
+  newLevel,
+  newRoute,
+  suggestFieldMap,
+  typesCompatible,
+} from '../wf2DesignModel.js'
+import { wf2Service } from '../wf2Service.js'
+import ApproverEditor from './ApproverEditor.jsx'
+import ConditionBuilder from './ConditionBuilder.jsx'
+
+// The editing steps of the workflow designer. `design` = { designMode, config, bindings } and
+// `onChange(nextDesign)`; `ctx` carries lookups (forms, roles, resolvers) and readOnly.
+
+const hours = (value) => (value === '' || value === null ? null : Math.max(1, Math.min(2160, Number.parseInt(value, 10) || 1)))
+
+// --- 1. Forms and fields -------------------------------------------------------------------------
+function BindingCard({ binding, index, design, onChange, ctx }) {
+  const fields = useResource(`wf2-form-fields:${binding.formId}`, (signal) => wf2Service.formFields(binding.formId, { signal }))
+  const formFields = fields.data?.fields ?? []
+  const { config, bindings } = design
+  const update = (changes) => onChange({ ...design, bindings: bindings.map((b, i) => (i === index ? { ...b, ...changes } : b)) })
+  const setTarget = (key, target) => {
+    const fieldMap = { ...binding.fieldMap }
+    if (target) fieldMap[key] = target
+    else delete fieldMap[key]
+    update({ fieldMap })
+  }
+  return (
+    <section className="zrv-wf2-card" aria-label={binding.formName ?? binding.formId}>
+      <div className="zrv-wf2-card__head">
+        <b>{binding.formName ?? fields.data?.formName ?? `Form ${binding.formId}`}</b>
+        <span className="zrv-wf2-row-actions">
+          <select className="ux-select" aria-label="Event" value={binding.eventCode} disabled={ctx.readOnly} onChange={(e) => update({ eventCode: e.target.value })}>
+            {Object.entries(EVENT_LABELS).map(([code, label]) => (
+              <option key={code} value={code}>{label}</option>
+            ))}
+          </select>
+          <input className="ux-input zrv-wf2-input--short" aria-label="Organization scope" title="'*' = every organization" maxLength={400} value={binding.scopeKey} disabled={ctx.readOnly} onChange={(e) => update({ scopeKey: e.target.value.trim() || '*' })} />
+          {!ctx.readOnly && (
+            <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => onChange({ ...design, bindings: bindings.filter((_, i) => i !== index) })}>
+              Remove
+            </button>
+          )}
+        </span>
+      </div>
+      {fields.status === 'ready' && fields.data.mappingVersionNo === null && (
+        <p className="zrv-auth-field-error">This form has no published data mapping yet.</p>
+      )}
+      {fields.status === 'loading' && <p className="zrv-admin-hint">Reading the form&apos;s fields…</p>}
+      <div className="ux-table-wrap">
+        <table className="ux-table zrv-admin-table">
+          <caption className="sr-only">Field map</caption>
+          <thead>
+            <tr>
+              <th scope="col">Workflow field</th>
+              <th scope="col">Comes from this form&apos;s field</th>
+            </tr>
+          </thead>
+          <tbody>
+            {config.fields.map((field) => (
+              <tr key={field.key}>
+                <td>
+                  {field.label} <small className="zrv-admin-sub">{TYPE_LABELS[field.type]}</small>
+                </td>
+                <td>
+                  <select className="ux-select" aria-label={`Form field for ${field.label}`} value={binding.fieldMap[field.key] ?? ''} disabled={ctx.readOnly} onChange={(e) => setTarget(field.key, e.target.value)}>
+                    <option value="">Not mapped</option>
+                    {formFields.filter((f) => typesCompatible(field.type, f.type)).map((f) => (
+                      <option key={f.key} value={f.key}>
+                        {f.label}{f.role ? ` · ${ROLE_LABELS[f.role]}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!ctx.readOnly && formFields.length > 0 && (
+        <div className="zrv-wf2-row-actions">
+          <button type="button" className="zrv-admin-link" onClick={() => update({ fieldMap: { ...binding.fieldMap, ...suggestFieldMap(config.fields, formFields) } })}>
+            Match fields automatically
+          </button>
+          <button type="button" className="zrv-admin-link" onClick={() => onChange({ ...design, config: importFormFields(config, formFields) })}>
+            Add this form&apos;s fields to the workflow
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+export function FormsStep({ design, onChange, ctx }) {
+  const { config, bindings } = design
+  const [formId, setFormId] = useState('')
+  const setFields = (fields) => onChange({ ...design, config: { ...config, fields } })
+  const addField = () => {
+    const key = localName('New field', config.fields.map((f) => f.key))
+    setFields([...config.fields, { key, label: 'New field', type: 'STRING', role: null }])
+  }
+  return (
+    <div className="zrv-wf2-step">
+      <Callout>
+        <p>
+          A workflow works with its own <b>workflow fields</b>. Every form that uses it maps its own
+          fields onto them — so one workflow can serve several forms (for example Personnel
+          Requisition and Transfer Request) without being copied.
+        </p>
+      </Callout>
+
+      <h3 className="zrv-wf2-h3">Forms using this workflow</h3>
+      {bindings.map((binding, index) => (
+        <BindingCard key={`${binding.formId}-${binding.eventCode}-${binding.scopeKey}-${index}`} binding={binding} index={index} design={design} onChange={onChange} ctx={ctx} />
+      ))}
+      {!bindings.length && <p className="zrv-admin-hint">No form uses this workflow yet.</p>}
+      {!ctx.readOnly && (
+        <div className="zrv-wf2-rule__add">
+          <select className="ux-select" aria-label="Form to add" value={formId} onChange={(e) => setFormId(e.target.value)}>
+            <option value="">Choose a form</option>
+            {ctx.forms.map((f) => (
+              <option key={f.formId} value={f.formId}>{f.formName} ({f.formCode})</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={!formId}
+            onClick={() => {
+              const form = ctx.forms.find((f) => f.formId === formId)
+              onChange({ ...design, bindings: [...bindings, { formId, formName: form.formName, formCode: form.formCode, eventCode: 'SUBMIT', scopeKey: '*', fieldMap: {} }] })
+              setFormId('')
+            }}
+          >
+            <OrvexaIcon name="plus" className="size-4" /> Use for this form
+          </button>
+        </div>
+      )}
+
+      <h3 className="zrv-wf2-h3">Workflow fields</h3>
+      <div className="ux-table-wrap">
+        <table className="ux-table zrv-admin-table">
+          <caption className="sr-only">Workflow fields</caption>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Type</th>
+              <th scope="col">Business role</th>
+              <th scope="col"><span className="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {config.fields.map((field, index) => {
+              const usage = fieldUsage(config, field.key)
+              const used = usage.conditions + usage.approvers
+              const set = (changes) => setFields(config.fields.map((f, i) => (i === index ? { ...f, ...changes } : changes.role && f.role === changes.role ? { ...f, role: null } : f)))
+              return (
+                <tr key={field.key}>
+                  <td>
+                    <input className="ux-input" aria-label="Field name" maxLength={120} value={field.label} disabled={ctx.readOnly} onChange={(e) => set({ label: e.target.value })} />
+                    <small className="zrv-admin-sub zrv-wf2-code">{field.key}</small>
+                  </td>
+                  <td>
+                    <select className="ux-select" aria-label="Field type" value={field.type} disabled={ctx.readOnly || used > 0} onChange={(e) => set({ type: e.target.value })}>
+                      {Object.entries(TYPE_LABELS).map(([type, label]) => (
+                        <option key={type} value={type}>{label}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <select className="ux-select" aria-label="Business role" value={field.role ?? ''} disabled={ctx.readOnly} onChange={(e) => set({ role: e.target.value || null })}>
+                      <option value="">No role</option>
+                      {Object.entries(ROLE_LABELS).map(([role, label]) => (
+                        <option key={role} value={role}>{label}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    {used > 0 ? (
+                      <small className="zrv-admin-sub">Used by {used} rule{used === 1 ? '' : 's'}</small>
+                    ) : (
+                      !ctx.readOnly && (
+                        <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => setFields(config.fields.filter((_, i) => i !== index))}>
+                          Remove
+                        </button>
+                      )
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      {!ctx.readOnly && (
+        <button type="button" className="btn-secondary zrv-wf2-align-start" onClick={addField}>
+          <OrvexaIcon name="plus" className="size-4" /> Add workflow field
+        </button>
+      )}
+    </div>
+  )
+}
+
+// --- 2. Routes and conditions ----------------------------------------------------------------------
+export function RoutesStep({ design, onChange, ctx }) {
+  const { config, designMode } = design
+  const setRoutes = (routes) => onChange({ ...design, config: { ...config, routes } })
+  const lastIsDefault = !config.routes.at(-1)?.condition
+  return (
+    <div className="zrv-wf2-step">
+      <fieldset className="field zrv-admin-field">
+        <legend>Design mode</legend>
+        <div className="zrv-wf2-checks">
+          {[
+            ['STANDARD', 'Standard', 'One route for every request.'],
+            ['ADVANCED', 'Advanced', 'Different routes chosen by conditions, checked in order.'],
+          ].map(([mode, title, hint]) => (
+            <label key={mode} className="zrv-wf2-check zrv-wf2-check--card">
+              <input type="radio" name="wf2-design-mode" checked={designMode === mode} disabled={ctx.readOnly} onChange={() => onChange({ ...design, designMode: mode })} />
+              <span>
+                <b>{title}</b>
+                <small>{hint}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {designMode === 'STANDARD' ? (
+        <Callout>
+          <p>Every request follows one route. Switch to Advanced to route, for example, Production and Shared Services differently.</p>
+        </Callout>
+      ) : (
+        <>
+          <Callout>
+            <p>
+              Routes are checked from top to bottom and the <b>first match</b> is used. Make the last
+              route the default (no condition), or requests matching no route stop with an exception
+              for an administrator to resolve — never an automatic approval.
+            </p>
+          </Callout>
+          {config.routes.map((route, index) => (
+            <section key={route.id} className="zrv-wf2-card" aria-label={route.name}>
+              <div className="zrv-wf2-card__head">
+                <span className="zrv-wf2-route-no">{index + 1}</span>
+                <input className="ux-input" aria-label="Route name" maxLength={120} value={route.name} disabled={ctx.readOnly} onChange={(e) => setRoutes(config.routes.map((r, i) => (i === index ? { ...r, name: e.target.value } : r)))} />
+                {!ctx.readOnly && (
+                  <span className="zrv-wf2-row-actions">
+                    <button type="button" className="zrv-admin-link" disabled={index === 0} aria-label={`Move ${route.name} up`} onClick={() => setRoutes(move(config.routes, index, -1))}>
+                      <OrvexaIcon name="arrow-up" className="size-4" />
+                    </button>
+                    <button type="button" className="zrv-admin-link" disabled={index === config.routes.length - 1} aria-label={`Move ${route.name} down`} onClick={() => setRoutes(move(config.routes, index, 1))}>
+                      <OrvexaIcon name="arrow-down" className="size-4" />
+                    </button>
+                    {config.routes.length > 1 && (
+                      <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => setRoutes(config.routes.filter((_, i) => i !== index))}>Remove</button>
+                    )}
+                  </span>
+                )}
+              </div>
+              {route.condition ? (
+                <>
+                  <ConditionBuilder group={route.condition} fields={config.fields} readOnly={ctx.readOnly} onChange={(condition) => setRoutes(config.routes.map((r, i) => (i === index ? { ...r, condition } : r)))} />
+                  {!ctx.readOnly && (
+                    <button type="button" className="zrv-admin-link zrv-wf2-align-start" onClick={() => setRoutes(config.routes.map((r, i) => (i === index ? { ...r, condition: null } : r)))}>
+                      Make this the default route (no condition)
+                    </button>
+                  )}
+                </>
+              ) : (
+                <p className="zrv-admin-hint">
+                  Default route — used for {describeCondition(null).toLowerCase()}.{' '}
+                  {!ctx.readOnly && (
+                    <button type="button" className="zrv-admin-link" onClick={() => setRoutes(config.routes.map((r, i) => (i === index ? { ...r, condition: newRoute(config).condition } : r)))}>
+                      Add a condition
+                    </button>
+                  )}
+                </p>
+              )}
+              <small className="zrv-admin-sub">{route.levels.length} approval level{route.levels.length === 1 ? '' : 's'} — edit them in the next step.</small>
+            </section>
+          ))}
+          {!lastIsDefault && <p className="zrv-admin-hint">No default route: requests matching no route stop with an exception.</p>}
+          {!ctx.readOnly && config.routes.length < 20 && (
+            <button type="button" className="btn-secondary zrv-wf2-align-start" onClick={() => setRoutes([...config.routes, newRoute(config)])}>
+              <OrvexaIcon name="plus" className="size-4" /> Add route
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+// --- 3. Approval levels ---------------------------------------------------------------------------
+function RoutePicker({ config, routeIndex, onSelect }) {
+  if (config.routes.length < 2) return null
+  return (
+    <div className="zrv-wf2-tabs" role="tablist" aria-label="Routes">
+      {config.routes.map((route, index) => (
+        <button key={route.id} type="button" role="tab" aria-selected={routeIndex === index} className="zrv-wf2-tab" onClick={() => onSelect(index)}>
+          {route.name}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function useRouteLevels(design, onChange, routeIndex) {
+  const { config } = design
+  const route = config.routes[Math.min(routeIndex, config.routes.length - 1)]
+  const setLevels = (levels) =>
+    onChange({ ...design, config: { ...config, routes: config.routes.map((r) => (r === route ? { ...r, levels } : r)) } })
+  const setLevel = (index, changes) => setLevels(route.levels.map((l, i) => (i === index ? { ...l, ...changes } : l)))
+  return { route, setLevels, setLevel }
+}
+
+export function LevelsStep({ design, onChange, ctx }) {
+  const [routeIndex, setRouteIndex] = useState(0)
+  const { route, setLevels, setLevel } = useRouteLevels(design, onChange, routeIndex)
+  const { config } = design
+  return (
+    <div className="zrv-wf2-step">
+      <RoutePicker config={config} routeIndex={routeIndex} onSelect={setRouteIndex} />
+      {route.levels.map((level, index) => (
+        <section key={level.id} className="zrv-wf2-card" aria-label={level.name}>
+          <div className="zrv-wf2-card__head">
+            <span className="zrv-wf2-route-no">{index + 1}</span>
+            <input className="ux-input" aria-label="Level name" maxLength={120} value={level.name} disabled={ctx.readOnly} onChange={(e) => setLevel(index, { name: e.target.value })} />
+            {!ctx.readOnly && (
+              <span className="zrv-wf2-row-actions">
+                <button type="button" className="zrv-admin-link" disabled={index === 0} aria-label={`Move ${level.name} up`} onClick={() => setLevels(move(route.levels, index, -1))}>
+                  <OrvexaIcon name="arrow-up" className="size-4" />
+                </button>
+                <button type="button" className="zrv-admin-link" disabled={index === route.levels.length - 1} aria-label={`Move ${level.name} down`} onClick={() => setLevels(move(route.levels, index, 1))}>
+                  <OrvexaIcon name="arrow-down" className="size-4" />
+                </button>
+                <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => setLevels(route.levels.filter((_, i) => i !== index))}>Remove</button>
+              </span>
+            )}
+          </div>
+          <ApproverEditor
+            label="Approvers"
+            rules={level.approvers}
+            onChange={(approvers) => setLevel(index, { approvers })}
+            fields={config.fields}
+            roles={ctx.roles}
+            resolvers={ctx.resolvers}
+            readOnly={ctx.readOnly}
+            emptyText="Add at least one approver."
+          />
+          <div className="zrv-wf2-form-grid">
+            <div className="field zrv-admin-field">
+              <label htmlFor={`wf2-mode-${level.id}`}>When several people approve</label>
+              <select id={`wf2-mode-${level.id}`} className="ux-select" value={level.mode} disabled={ctx.readOnly} onChange={(e) => setLevel(index, { mode: e.target.value, quorum: e.target.value === 'QUORUM' ? level.quorum ?? 2 : null })}>
+                {Object.entries(MODE_LABELS).map(([mode, label]) => (
+                  <option key={mode} value={mode}>{label}</option>
+                ))}
+              </select>
+            </div>
+            {level.mode === 'QUORUM' && (
+              <div className="field zrv-admin-field">
+                <label htmlFor={`wf2-quorum-${level.id}`}>Approvals needed</label>
+                <input id={`wf2-quorum-${level.id}`} className="ux-input" type="number" min={2} max={50} value={level.quorum ?? 2} disabled={ctx.readOnly} onChange={(e) => setLevel(index, { quorum: Math.max(1, Math.min(50, Number.parseInt(e.target.value, 10) || 2)) })} />
+              </div>
+            )}
+            {level.mode !== 'ANY' && (
+              <div className="field zrv-admin-field">
+                <label htmlFor={`wf2-reject-${level.id}`}>Rejections</label>
+                <select id={`wf2-reject-${level.id}`} className="ux-select" value={level.rejectionPolicy} disabled={ctx.readOnly} onChange={(e) => setLevel(index, { rejectionPolicy: e.target.value })}>
+                  {Object.entries(REJECTION_LABELS).map(([policy, label]) => (
+                    <option key={policy} value={policy}>{label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+          <label className="zrv-wf2-check zrv-wf2-align-start">
+            <input type="checkbox" checked={level.skipIfSameAsPrevious} disabled={ctx.readOnly} onChange={(e) => setLevel(index, { skipIfSameAsPrevious: e.target.checked })} />
+            Skip this level when its approver already approved the previous level
+          </label>
+          <ApproverEditor
+            label="FYI (information only)"
+            rules={level.fyi}
+            onChange={(fyi) => setLevel(index, { fyi })}
+            fields={config.fields}
+            roles={ctx.roles}
+            resolvers={ctx.resolvers}
+            readOnly={ctx.readOnly}
+            emptyText="Nobody is informed at this level. FYI recipients never vote or block approval."
+          />
+        </section>
+      ))}
+      {!ctx.readOnly && route.levels.length < 20 && (
+        <button type="button" className="btn-secondary zrv-wf2-align-start" onClick={() => setLevels([...route.levels, newLevel(route.levels, `Level ${route.levels.length + 1}`)])}>
+          <OrvexaIcon name="plus" className="size-4" /> Add level
+        </button>
+      )}
+    </div>
+  )
+}
+
+// --- 4. Actions and timing ------------------------------------------------------------------------
+export function ActionsStep({ design, onChange, ctx }) {
+  const [routeIndex, setRouteIndex] = useState(0)
+  const { route, setLevel } = useRouteLevels(design, onChange, routeIndex)
+  const { config } = design
+  const toggle = (list, item) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item])
+  return (
+    <div className="zrv-wf2-step">
+      <RoutePicker config={config} routeIndex={routeIndex} onSelect={setRouteIndex} />
+      <Callout icon="mail">
+        <p>Every action always offers a comment box; tick where a comment is required. Email templates for each event are added in the next slice (M4).</p>
+      </Callout>
+      {route.levels.map((level, index) => (
+        <section key={level.id} className="zrv-wf2-card" aria-label={`${level.name} actions`}>
+          <div className="zrv-wf2-card__head">
+            <span className="zrv-wf2-route-no">{index + 1}</span>
+            <b>{level.name}</b>
+          </div>
+          <div className="ux-table-wrap">
+            <table className="ux-table zrv-admin-table">
+              <caption className="sr-only">Actions of {level.name}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Action</th>
+                  <th scope="col">Allowed</th>
+                  <th scope="col">Comment required</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(ACTION_LABELS).map(([action, label]) => (
+                  <tr key={action}>
+                    <td>{label}</td>
+                    <td>
+                      <input type="checkbox" aria-label={`${label} allowed`} checked={level.actions.includes(action)} disabled={ctx.readOnly || action === 'APPROVE'} onChange={() => setLevel(index, { actions: toggle(level.actions, action) })} />
+                    </td>
+                    <td>
+                      {action === 'RFI' ? (
+                        <small className="zrv-admin-sub">Always (question and answer)</small>
+                      ) : (
+                        <input type="checkbox" aria-label={`${label} comment required`} checked={level.commentRequired.includes(action)} disabled={ctx.readOnly} onChange={() => setLevel(index, { commentRequired: toggle(level.commentRequired, action) })} />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="zrv-wf2-form-grid">
+            {[
+              ['dueHours', 'Due within (hours)'],
+              ['reminderEveryHours', 'Remind every (hours)'],
+              ['escalateAfterHours', 'Escalate after (hours)'],
+            ].map(([key, label]) => (
+              <div key={key} className="field zrv-admin-field">
+                <label htmlFor={`wf2-${key}-${level.id}`}>{label}</label>
+                <input id={`wf2-${key}-${level.id}`} className="ux-input" type="number" min={1} max={2160} placeholder="Not set" value={level.sla[key] ?? ''} disabled={ctx.readOnly} onChange={(e) => setLevel(index, { sla: { ...level.sla, [key]: hours(e.target.value) } })} />
+              </div>
+            ))}
+          </div>
+          {level.sla.escalateAfterHours && (
+            <ApproverEditor
+              label="Escalate to"
+              rules={level.sla.escalateTo ? [level.sla.escalateTo] : []}
+              onChange={(rules) => setLevel(index, { sla: { ...level.sla, escalateTo: rules[0] ?? null } })}
+              fields={config.fields}
+              roles={ctx.roles}
+              resolvers={ctx.resolvers}
+              readOnly={ctx.readOnly}
+              max={1}
+              emptyText="Choose who is notified when the task is overdue. Escalation never approves automatically."
+            />
+          )}
+        </section>
+      ))}
+    </div>
+  )
+}
+

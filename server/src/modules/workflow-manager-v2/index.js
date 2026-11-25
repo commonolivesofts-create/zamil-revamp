@@ -3,6 +3,10 @@ import { createFormsService } from './forms/forms.service.js';
 import { createOverviewService } from './overview/overview.service.js';
 import { createMappingService } from './mapping/mapping.service.js';
 import { createPublication } from './publication/publication.service.js';
+import {
+  createWorkflowCompatibility,
+  createWorkflowsService,
+} from './workflows/workflows.service.js';
 
 /**
  * Composes Workflow Manager V2 for the API router. `deps` lets tests substitute repositories
@@ -17,6 +21,7 @@ export function createWorkflowManagerV2Router({
   auditService,
 }) {
   const common = { withConnection: db.withConnection, withTransaction: db.withTransaction };
+  const publication = createPublication({ versions: repositories.versions });
   const services = {
     overview: createOverviewService({ ...common, repository: repositories.overview }),
     forms: createFormsService({ ...common, repository: repositories.forms, handlers }),
@@ -25,7 +30,19 @@ export function createWorkflowManagerV2Router({
       repository: repositories.mappings,
       dictionary: repositories.dictionary,
       forms: repositories.forms,
-      publication: createPublication({ versions: repositories.versions }),
+      publication,
+      workflowCompatibility: createWorkflowCompatibility({
+        repository: repositories.workflows,
+        forms: repositories.forms,
+      }),
+    }),
+    workflows: createWorkflowsService({
+      ...common,
+      repository: repositories.workflows,
+      directory: repositories.directory,
+      forms: repositories.forms,
+      mappings: repositories.mappings,
+      publication,
     }),
   };
   return createWf2Router({ services, authenticate, authorize, auditService });

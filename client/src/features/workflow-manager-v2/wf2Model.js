@@ -9,6 +9,8 @@ export const PATHS = Object.freeze({
   newForm: `${ROOT}/forms/new`,
   form: (formId) => `${ROOT}/forms/${formId}`,
   mapping: (formId) => `${ROOT}/forms/${formId}/mapping`,
+  workflows: `${ROOT}/workflows`,
+  workflow: (workflowId) => `${ROOT}/workflows/${workflowId}`,
 })
 
 const p = (resource, action) => `WORKFLOW_MANAGER_V2.${resource}:${action}`
@@ -31,6 +33,9 @@ export const WF2 = Object.freeze({
   PUBLICATION_RELEASE: p('PUBLICATION', 'RELEASE'),
   PUBLICATION_CLOSE: p('PUBLICATION', 'CLOSE'),
   WORKFLOWS_VIEW: p('WORKFLOWS', 'VIEW'),
+  WORKFLOWS_CREATE: p('WORKFLOWS', 'CREATE'),
+  WORKFLOWS_UPDATE: p('WORKFLOWS', 'UPDATE'),
+  WORKFLOWS_DELETE: p('WORKFLOWS', 'DELETE'),
   TEMPLATES_VIEW: p('TEMPLATES', 'VIEW'),
 })
 
@@ -182,6 +187,9 @@ const CONFLICTS = Object.freeze({
   MAPPING_INCOMPLETE: 'Complete the mapping before previewing a record.',
   MAPPING_IN_USE: 'Published workflows use this form. Publish a newer mapping instead.',
   FORM_INACTIVE: 'Activate the form first.',
+  WORKFLOW_CODE_EXISTS: 'A workflow with this code already exists.',
+  WORKFLOW_PUBLISHED: 'Retire the published version before deactivating the workflow.',
+  WORKFLOW_INACTIVE: 'Activate the workflow first.',
 })
 
 export function describeWf2Failure(error) {

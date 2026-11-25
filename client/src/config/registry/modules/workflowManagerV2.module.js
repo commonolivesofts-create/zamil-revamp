@@ -84,6 +84,23 @@ export default defineModule({
       name: 'Workflow V2 Designs',
       description: 'Reusable approval workflow designs and their versions.',
       actions: ['VIEW', 'CREATE', 'UPDATE', 'DELETE'],
+      navigation: [
+        page({
+          id: 'wf2-workflows',
+          path: '/workflow-manager-v2/workflows',
+          title: 'Workflows',
+          icon: 'git-branch',
+          order: 30,
+        }),
+        page({
+          id: 'wf2-workflow',
+          path: '/workflow-manager-v2/workflows/:workflowId',
+          title: 'Workflow',
+          icon: 'git-branch',
+          order: 31,
+          hidden: true,
+        }),
+      ],
     },
     {
       code: 'TEMPLATES',
