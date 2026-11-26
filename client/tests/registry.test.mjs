@@ -970,7 +970,7 @@ const wf2 = (id, path, label, icon, permission, nav, alsoRequires) => ({
 const WORKFLOW_MANAGER_V2_ROUTES = [
   wf2('wf2-worklist', '/workflow-manager-v2/worklist', 'My approvals', 'inbox', 'WORKLIST:VIEW'),
   wf2('wf2-request', '/workflow-manager-v2/requests/:instanceId', 'Request', 'file-check', 'WORKLIST:VIEW', false),
-  wf2('wf2-overview', '/workflow-manager-v2', 'Overview', 'workflow', 'OVERVIEW:VIEW'),
+  { ...wf2('wf2-overview', '/workflow-manager-v2', 'Overview', 'workflow', 'OVERVIEW:VIEW'), exact: true },
   wf2('wf2-forms', '/workflow-manager-v2/forms', 'Forms', 'file-stack', 'FORMS:VIEW'),
   wf2('wf2-form-new', '/workflow-manager-v2/forms/new', 'Register form', 'file-plus', 'FORMS:CREATE', false),
   wf2('wf2-form', '/workflow-manager-v2/forms/:formId', 'Form', 'file-text', 'FORMS:VIEW', false),
@@ -1918,4 +1918,30 @@ test('registry definitions are plain JavaScript usable by Node.js tooling (no Re
       file,
     )
   }
+})
+
+test('exact entries are highlighted only on their own path (Workflow Manager V2 overview)', () => {
+  const built = buildRegistry(
+    [
+      moduleWith([
+        { id: 'home', path: '/area', title: 'Home', icon: 'circle', group: 'g', order: 1, exact: true },
+        { id: 'list', path: '/area/list', title: 'List', icon: 'circle', group: 'g', order: 2 },
+      ]),
+    ],
+    GROUPS,
+  )
+  assert.deepEqual(
+    built.entries.map((e) => [e.id, e.exact === true]),
+    [
+      ['home', true],
+      ['list', false],
+    ],
+  )
+  assert.ok(!('exact' in built.entries[1]), 'the flag is only present when set')
+  assert.throws(
+    () => moduleWith([{ id: 'x', path: '/x', title: 'X', icon: 'circle', group: 'g', order: 1, exact: 'yes' }]),
+    /must be true or false/,
+  )
+  const overview = registry.entries.find((e) => e.id === 'wf2-overview')
+  assert.equal(overview?.exact, true)
 })

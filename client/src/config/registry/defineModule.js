@@ -11,7 +11,7 @@
 //                 never registered in Oracle)
 //   resource      { code, name, description?, actions: [standard codes], navigation?: [entry] }
 //   entry         { id, title, icon, group, subgroup?, order, type?, path | href, requiredAction?,
-//                   alsoRequires?, requiresMfa?, hidden?, implemented?, enabledBy? }
+//                   alsoRequires?, requiresMfa?, hidden?, implemented?, enabledBy?, exact? }
 // `subgroup` (optional): a sub-group id of the entry's group (navigationGroups.js);
 // the sidebar lists the entry in that sub-group's flyout.
 // `type` is optional: missing or 'internal' is a React route (`path`); only
@@ -157,6 +157,7 @@ const ENTRY_KEYS = [
   'hidden',
   'implemented',
   'enabledBy',
+  'exact',
 ]
 
 function normalizeEnabledBy(where, enabledBy) {
@@ -186,7 +187,7 @@ function normalizeEntry(where, entry, resource) {
   // Missing type means internal; only an explicit 'external' is external.
   const type = entry.type === undefined ? 'internal' : entry.type
   if (!NAVIGATION_TYPES.includes(type)) fail(at, `unknown navigation type "${String(entry.type)}"`)
-  for (const key of ['requiresMfa', 'hidden', 'implemented'])
+  for (const key of ['requiresMfa', 'hidden', 'implemented', 'exact'])
     assertBoolean(`${at} ${key}`, entry[key])
 
   const normalized = {
@@ -200,6 +201,7 @@ function normalizeEntry(where, entry, resource) {
     requiresMfa: entry.requiresMfa === true,
     hidden: entry.hidden === true,
     implemented: entry.implemented !== false,
+    ...(entry.exact === true && { exact: true }),
   }
   if (type === 'internal') {
     if (entry.href !== undefined) fail(at, 'an internal entry has a path, not an href')
@@ -402,6 +404,8 @@ export function buildRegistry(modules, groups) {
       implemented: entry.implemented,
       ...(entry.enabledBy && { enabledBy: entry.enabledBy }),
       ...(entry.hidden && { nav: false }),
+      // Highlighted in the sidebar only on its own path, not on the pages below it.
+      ...(entry.exact && { exact: true }),
     }
     Object.defineProperty(route, 'order', { value: entry.order })
     entries.push({ route, sort: [groupIndex.get(entry.group), entry.order] })

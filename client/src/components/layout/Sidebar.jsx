@@ -208,7 +208,7 @@ function SectionItems({ section, currentRoute, flyout, onFlyout, onNavigate }) {
               to={item.path}
               icon={item.icon}
               label={item.label}
-              end={false}
+              end={item.exact === true}
               onNavigate={onNavigate}
             />
           )

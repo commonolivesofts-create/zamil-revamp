@@ -248,7 +248,7 @@ export function SidebarFlyout({
               ) : (
                 <NavLink
                   to={item.path}
-                  end={false}
+                  end={item.exact === true}
                   data-revealed-route={isRevealed ? item.id : undefined}
                   className={({ isActive }) =>
                     [

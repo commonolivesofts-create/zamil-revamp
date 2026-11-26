@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import '@/components/feedback/ContentSkeleton.css'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { Feedback } from '@/features/security-administration/components/AdminUi.jsx'
 import { TRIGGER_EVENTS } from '../wf2Contract.js'
@@ -255,23 +256,6 @@ export default function Wf2FormEditor({ form, modules, formCodes = [], pending, 
             {text('description', 'Description', { max: 1000, multiline: true, placeholder: 'What the form is for, and anything approvers should know.' })}
           </div>
         </FormSection>
-
-        <div className="zrv-wf2-fedit__actions">
-          <span className={`zrv-wf2-fedit__status${submitted && problemCount ? ' is-bad' : ''}`} role="status">
-            {problemCount
-              ? submitted
-                ? `${problemCount} field${problemCount === 1 ? ' needs' : 's need'} attention`
-                : 'Fields marked * are required'
-              : 'Ready to save'}
-          </span>
-          <button type="button" className="btn-secondary" onClick={onCancel} disabled={pending}>
-            Cancel
-          </button>
-          <button type="submit" className="btn-primary" disabled={pending}>
-            <OrvexaIcon name={isNew ? 'plus' : 'save'} className="size-4" />
-            {pending ? 'Saving…' : isNew ? 'Register form' : 'Save changes'}
-          </button>
-        </div>
       </div>
 
       <aside className="zrv-wf2-fedit__side" aria-label="Preview">
@@ -310,6 +294,73 @@ export default function Wf2FormEditor({ form, modules, formCodes = [], pending, 
           </>
         )}
       </aside>
+
+      <div className="zrv-wf2-fedit__actions">
+        <span className={`zrv-wf2-fedit__status${submitted && problemCount ? ' is-bad' : ''}`} role="status">
+          {problemCount
+            ? submitted
+              ? `${problemCount} field${problemCount === 1 ? ' needs' : 's need'} attention`
+              : 'Fields marked * are required'
+            : 'Ready to save'}
+        </span>
+        <button type="button" className="btn-secondary" onClick={onCancel} disabled={pending}>
+          Cancel
+        </button>
+        <button type="submit" className="btn-primary" disabled={pending}>
+          <OrvexaIcon name={isNew ? 'plus' : 'save'} className="size-4" />
+          {pending ? 'Saving…' : isNew ? 'Register form' : 'Save changes'}
+        </button>
+      </div>
     </form>
+  )
+}
+
+const SKELETON_SECTIONS = [3, 2, 2, 1]
+const Block = ({ className = '' }) => <span className={`zrv-content-skeleton__block ${className}`.trim()} />
+
+/**
+ * Loading state of the editor with the same card, sections, preview and action bar, so the
+ * page does not jump when the data arrives.
+ */
+export function Wf2FormEditorSkeleton({ label = 'Loading the form' }) {
+  return (
+    <div className="zrv-wf2-fedit zrv-wf2-fedit--skeleton" role="status" aria-busy="true">
+      <span className="sr-only">{label}</span>
+      <div className="zrv-wf2-fedit__main" aria-hidden="true">
+        {SKELETON_SECTIONS.map((fields, index) => (
+          <div key={index} className="zrv-wf2-fsec">
+            <div className="zrv-wf2-fsec__head">
+              <Block className="zrv-wf2-sk-no" />
+              <Block className="zrv-wf2-sk-title" />
+            </div>
+            <div className={`zrv-wf2-fgrid${fields === 2 ? ' zrv-wf2-fgrid--2' : fields === 1 ? ' zrv-wf2-fgrid--1' : ''}`}>
+              {Array.from({ length: fields }, (_, field) => (
+                <div key={field} className="zrv-wf2-lf">
+                  <Block className="zrv-wf2-sk-label" />
+                  <Block className={index === 3 ? 'zrv-wf2-sk-area' : 'zrv-wf2-sk-input'} />
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="zrv-wf2-fedit__side" aria-hidden="true">
+        <Block className="zrv-wf2-sk-label" />
+        <div className="zrv-wf2-fprev">
+          <Block className="zrv-wf2-sk-tile" />
+          <Block className="zrv-wf2-sk-title" />
+          <Block className="zrv-wf2-sk-label" />
+        </div>
+        <Block className="zrv-wf2-sk-label" />
+        {[0, 1, 2].map((step) => (
+          <Block key={step} className="zrv-wf2-sk-step" />
+        ))}
+      </div>
+      <div className="zrv-wf2-fedit__actions" aria-hidden="true">
+        <Block className="zrv-wf2-sk-label" />
+        <Block className="zrv-wf2-sk-button" />
+        <Block className="zrv-wf2-sk-button" />
+      </div>
+    </div>
   )
 }

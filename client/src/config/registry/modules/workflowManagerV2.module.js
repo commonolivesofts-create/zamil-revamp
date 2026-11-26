@@ -27,7 +27,7 @@ export default defineModule({
       actions: ['VIEW'],
       navigation: [
         page({ id: 'wf2-overview',
- subgroup: 'wf2-setup', path: '/workflow-manager-v2', title: 'Overview', icon: 'workflow', order: 10 }),
+ subgroup: 'wf2-setup', path: '/workflow-manager-v2', title: 'Overview', icon: 'workflow', order: 10, exact: true }),
       ],
     },
     {

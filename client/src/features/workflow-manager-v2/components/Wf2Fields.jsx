@@ -84,7 +84,9 @@ export function FormCodeCombobox({ id, value, options, disabled, onChange, onPic
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const listId = `${id}-list`
-  const matches = useMemo(() => matchFormCodes(options, value), [options, value])
+  // Every match is listed (the list scrolls); the count says how many there are.
+  const matches = useMemo(() => matchFormCodes(options, value, Infinity), [options, value])
+  const available = matches.filter((option) => !option.registeredFormId).length
   const expanded = open && matches.length > 0
   const pickable = (option) => option && !option.registeredFormId
   const choose = (option) => {
@@ -146,6 +148,9 @@ export function FormCodeCombobox({ id, value, options, disabled, onChange, onPic
         <OrvexaIcon name="chevrons-up-down" className="size-4 zrv-wf2-combo__chev" />
       </div>
       <ul id={listId} role="listbox" aria-label="Form codes in the permission catalogue" className="zrv-wf2-combo__list" hidden={!expanded}>
+        <li role="presentation" className="zrv-wf2-combo__count">
+          {matches.length} form{matches.length === 1 ? '' : 's'} in the catalogue{available < matches.length ? ` · ${matches.length - available} already registered` : ''}
+        </li>
         {matches.map((option, index) => (
           <li
             key={`${option.moduleCode}:${option.formCode}`}

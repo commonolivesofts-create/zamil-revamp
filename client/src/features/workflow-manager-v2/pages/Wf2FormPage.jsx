@@ -12,7 +12,7 @@ import {
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import Wf2FormEditor from '../components/Wf2FormEditor.jsx'
+import Wf2FormEditor, { Wf2FormEditorSkeleton } from '../components/Wf2FormEditor.jsx'
 import { Callout, FormJourney, LifecycleBadge, LookupProblem, ReadinessBadge, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { EVENT_LABELS, PATHS, WF2 } from '../wf2Model.js'
@@ -46,20 +46,24 @@ function NewForm() {
     >
       <LookupProblem items={[{ resource: formCodes, label: 'the form codes of the permission catalogue' }]} />
       <Panel>
-        <ResourceState resource={modules} label="modules" empty="No module is available." isEmpty={() => false} loadingVariant="form">
-          {(list) => (
-            <Wf2FormEditor
-              form={null}
-              modules={list}
-              formCodes={formCodes.data ?? []}
-              pending={action.pending}
-              feedback={action.feedback}
-              serverErrors={action.fieldErrors}
-              onSubmit={save}
-              onCancel={() => navigate(PATHS.forms)}
-            />
-          )}
-        </ResourceState>
+        {modules.status === 'loading' || modules.status === 'idle' ? (
+          <Wf2FormEditorSkeleton label="Loading the register form" />
+        ) : (
+          <ResourceState resource={modules} label="modules" empty="No module is available." isEmpty={() => false} loadingVariant="form">
+            {(list) => (
+              <Wf2FormEditor
+                form={null}
+                modules={list}
+                formCodes={formCodes.data ?? []}
+                pending={action.pending}
+                feedback={action.feedback}
+                serverErrors={action.fieldErrors}
+                onSubmit={save}
+                onCancel={() => navigate(PATHS.forms)}
+              />
+            )}
+          </ResourceState>
+        )}
       </Panel>
     </Wf2Page>
   )

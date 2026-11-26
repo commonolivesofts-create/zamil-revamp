@@ -941,7 +941,7 @@ a.zrv-wf2-stat:focus-visible {
 }
 .zrv-wf2-page .btn-primary {
   border: 0;
-  background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--mint) 70%, var(--primary)));
+  background: var(--btn-primary-bg, linear-gradient(135deg, var(--primary), var(--mint, var(--primary))));
   color: #fff;
   box-shadow: 0 10px 22px -14px var(--primary);
 }
@@ -1686,7 +1686,7 @@ a.zrv-wf2-stat:focus-visible {
 }
 .zrv-wf2-page .zrv-wf2-stepper .zrv-wf2-tab[aria-current='step'] .zrv-wf2-tab__no {
   border-color: transparent;
-  background: linear-gradient(135deg, var(--primary), var(--mint, var(--primary)));
+  background: var(--btn-primary-bg, linear-gradient(135deg, var(--primary), var(--mint, var(--primary))));
   color: #fff;
 }
 
@@ -2303,7 +2303,7 @@ a.zrv-wf2-stat:focus-visible {
   width: 26px;
   height: 26px;
   border-radius: 9px;
-  background: linear-gradient(135deg, var(--primary), var(--mint, var(--primary)));
+  background: var(--btn-primary-bg, linear-gradient(135deg, var(--primary), var(--mint, var(--primary))));
   color: #fff;
   font-size: 12.5px;
   font-weight: 800;
@@ -2764,7 +2764,7 @@ a.zrv-wf2-stat:focus-visible {
   height: 42px;
   margin-bottom: 8px;
   border-radius: 13px;
-  background: linear-gradient(135deg, var(--primary), var(--mint, var(--primary)));
+  background: var(--btn-primary-bg, linear-gradient(135deg, var(--primary), var(--mint, var(--primary))));
   color: #fff;
   font-size: 14px;
   font-weight: 800;
@@ -2955,4 +2955,196 @@ a.zrv-wf2-stat:focus-visible {
 .zrv-wf2-combo__list {
   right: auto;
   width: max(100%, min(400px, calc(100vw - 48px)));
+}
+
+/* =============================================================================================
+ * F1b — the form editor as ONE compact card: sections separated by hairlines, the preview as a
+ * tinted column on the right, the action bar as the card's footer. The skeleton uses the same
+ * classes, so loading and loaded pages line up.
+ * =========================================================================================== */
+.zrv-wf2-page .zrv-wf2-fedit {
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 280px);
+  grid-template-areas:
+    'main side'
+    'actions actions';
+  gap: 0;
+  overflow: clip;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface-solid);
+  box-shadow: var(--wf2-shadow);
+}
+.zrv-wf2-page .zrv-wf2-fedit__main {
+  grid-area: main;
+  gap: 0;
+  padding: 4px 0;
+}
+.zrv-wf2-page .zrv-wf2-fedit__main > .zrv-admin-feedback {
+  margin: 12px 18px 0;
+}
+.zrv-wf2-page .zrv-wf2-fsec {
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.zrv-wf2-page .zrv-wf2-fsec + .zrv-wf2-fsec {
+  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+.zrv-wf2-page .zrv-wf2-fsec__head {
+  margin-bottom: 10px;
+}
+.zrv-wf2-page .zrv-wf2-fsec__no {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  font-size: 11.5px;
+}
+/* title and hint on one line to keep the card compact */
+.zrv-wf2-page .zrv-wf2-fsec__titles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.zrv-wf2-page .zrv-wf2-fsec__titles h2 {
+  font-size: 14px;
+}
+.zrv-wf2-page .zrv-wf2-fsec__titles p {
+  margin: 0;
+}
+.zrv-wf2-page .zrv-wf2-fgrid {
+  gap: 10px 14px;
+}
+.zrv-wf2-page .zrv-wf2-choice {
+  padding: 9px 11px;
+}
+
+/* preview column */
+.zrv-wf2-page .zrv-wf2-fedit__side {
+  grid-area: side;
+  position: static;
+  gap: 8px;
+  padding: 16px;
+  border-left: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  background: var(--wf2-soft);
+}
+.zrv-wf2-page .zrv-wf2-fprev {
+  padding: 14px;
+  border-radius: 14px;
+}
+.zrv-wf2-page .zrv-wf2-fprev__tile {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
+.zrv-wf2-page .zrv-wf2-fnext {
+  gap: 6px;
+}
+.zrv-wf2-page .zrv-wf2-fnext li {
+  padding: 8px 10px;
+}
+
+/* footer action bar */
+.zrv-wf2-page .zrv-wf2-fedit__actions {
+  grid-area: actions;
+  position: sticky;
+  bottom: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 10px 18px;
+  background: color-mix(in srgb, var(--surface-solid) 94%, transparent);
+  box-shadow: none;
+}
+
+@media (max-width: 1080px) {
+  .zrv-wf2-page .zrv-wf2-fedit {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'main'
+      'side'
+      'actions';
+  }
+  .zrv-wf2-page .zrv-wf2-fedit__side {
+    border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+    border-left: 0;
+  }
+}
+@media (max-width: 640px) {
+  .zrv-wf2-page .zrv-wf2-fsec,
+  .zrv-wf2-page .zrv-wf2-fedit__actions {
+    padding-inline: 14px;
+  }
+}
+
+/* skeleton blocks sized like the real controls */
+.zrv-wf2-fedit--skeleton .zrv-content-skeleton__block {
+  display: block;
+  border-radius: 8px;
+}
+.zrv-wf2-sk-no {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px !important;
+}
+.zrv-wf2-sk-title {
+  width: 160px;
+  height: 14px;
+}
+.zrv-wf2-sk-label {
+  width: 90px;
+  height: 11px;
+}
+.zrv-wf2-sk-input {
+  width: 100%;
+  height: 38px;
+  border-radius: 11px !important;
+}
+.zrv-wf2-sk-area {
+  width: 100%;
+  height: 76px;
+  border-radius: 11px !important;
+}
+.zrv-wf2-sk-tile {
+  width: 38px;
+  height: 38px;
+  margin-bottom: 8px;
+  border-radius: 12px !important;
+}
+.zrv-wf2-sk-button {
+  width: 110px;
+  height: 36px;
+  border-radius: 12px !important;
+}
+.zrv-wf2-fedit--skeleton .zrv-wf2-fedit__actions > .zrv-wf2-sk-label {
+  margin-right: auto;
+}
+.zrv-wf2-fedit--skeleton .zrv-wf2-lf {
+  gap: 7px;
+}
+
+/* combobox: count line at the top of the list */
+.zrv-wf2-combo__count {
+  position: sticky;
+  z-index: 1;
+  top: -5px;
+  margin: -5px -5px 4px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-solid);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.zrv-wf2-page .zrv-wf2-fedit {
+  align-items: stretch;
+}
+.zrv-wf2-page .zrv-wf2-fedit__side {
+  align-self: stretch;
+}
+.zrv-wf2-sk-step {
+  width: 100%;
+  height: 52px;
+  border-radius: 12px !important;
 }
