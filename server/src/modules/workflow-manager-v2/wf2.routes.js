@@ -19,6 +19,7 @@ import {
   registerInformationRoutes,
   registerTransferRoutes,
 } from './runtime/approvals.routes.js';
+import { registerRecoveryRoutes } from './runtime/recovery.routes.js';
 import {
   formCreateBodySchema,
   formIdParams,
@@ -116,6 +117,9 @@ export function createWf2Router({ services, authenticate, authorize, auditServic
   registerTransferRoutes(router, { read, write, P, service: services.approvals });
   registerInformationRoutes(router, { write, P, service: services.approvals });
   registerApprovalRoutes(router, { read, write, P, service: services.approvals });
+
+  // --- Recovery: e-mails, reminders and escalations, closing problems (E5) ----------------------
+  registerRecoveryRoutes(router, { read, write, P, service: services.recovery });
 
   // --- Runtime problems (E1): submissions V2 refused, for administrators to fix -----------------
   router.get(

@@ -279,7 +279,8 @@ export async function listStages(connection, instanceId) {
 
 const TASK_COLUMNS = `t.task_id, t.instance_id, t.stage_id, t.original_user_id, t.original_number,
        t.holder_user_id, t.on_behalf_of_user_id, t.allowed_actions, t.status, t.outcome,
-       t.assigned_at, t.due_at, t.next_reminder_at, t.escalate_at, t.completed_at, t.completed_by,
+       t.assigned_at, t.due_at, t.next_reminder_at, t.escalate_at, t.escalated_at, t.completed_at,
+       t.completed_by,
        t.row_version,
        ${userName('t.original_user_id')} AS original_name,
        ${userName('t.holder_user_id')} AS holder_name`;
@@ -309,6 +310,7 @@ const mapTask = (t) => ({
   dueAt: iso(t.DUE_AT),
   nextReminderAt: iso(t.NEXT_REMINDER_AT),
   escalateAt: iso(t.ESCALATE_AT),
+  escalatedAt: iso(t.ESCALATED_AT),
   completedAt: iso(t.COMPLETED_AT),
   completedBy: t.COMPLETED_BY ?? null,
   rowVersion: t.ROW_VERSION,
@@ -760,7 +762,8 @@ export async function listExceptions(connection, { limit, offset, status }) {
     connection,
     `SELECT e.exception_id, e.form_id, f.form_code, f.form_name, e.instance_id, e.event_code,
             e.record_key_json, e.error_code, e.message, e.detail_json, e.status, e.created_at,
-            e.created_by, ${userName('e.created_by')} AS created_by_name
+            e.created_by, ${userName('e.created_by')} AS created_by_name, e.row_version,
+            e.resolved_at, e.resolution_note, ${userName('e.resolved_by')} AS resolved_by_name
        FROM xx_zrv_wf2_exceptions e
        JOIN xx_zrv_wf2_forms f ON f.form_id = e.form_id
        ${where}
@@ -786,6 +789,203 @@ export async function listExceptions(connection, { limit, offset, status }) {
       createdAt: iso(e.CREATED_AT),
       createdBy: e.CREATED_BY ?? null,
       createdByName: e.CREATED_BY_NAME ?? null,
+      resolvedAt: iso(e.RESOLVED_AT),
+      resolvedByName: e.RESOLVED_BY_NAME ?? null,
+      resolutionNote: e.RESOLUTION_NOTE ?? null,
+      rowVersion: e.ROW_VERSION,
     })),
   };
+}
+
+// --- outbox (E5) -------------------------------------------------------------------------------------
+const OUTBOX_FETCH = {
+  OUTBOX_ID: ID,
+  INSTANCE_ID: ID,
+  TEMPLATE_VERSION_ID: ID,
+  BODY_TEXT: CLOB,
+  BODY_HTML: CLOB,
+};
+const mapOutbox = (o) => ({
+  outboxId: o.OUTBOX_ID,
+  instanceId: o.INSTANCE_ID,
+  eventCode: o.EVENT_CODE,
+  templateVersionId: o.TEMPLATE_VERSION_ID ?? null,
+  dedupeKey: o.DEDUPE_KEY,
+  to: parse(o.TO_JSON, []),
+  subject: o.SUBJECT,
+  status: o.STATUS,
+  attempts: o.ATTEMPTS,
+  lastError: o.LAST_ERROR ?? null,
+  createdAt: iso(o.CREATED_AT),
+  lastAttemptAt: iso(o.LAST_ATTEMPT_AT),
+  sentAt: iso(o.SENT_AT),
+  rowVersion: o.ROW_VERSION,
+  ...(o.BODY_TEXT !== undefined ? { text: o.BODY_TEXT, html: o.BODY_HTML } : {}),
+  formName: o.FORM_NAME ?? null,
+  reference: o.RECORD_REFERENCE ?? null,
+});
+
+/** Queues one email; a repeated dedupe key raises ORA-00001 (the caller skips it). */
+export async function insertOutbox(connection, m) {
+  const result = await connection.execute(
+    `INSERT INTO xx_zrv_wf2_outbox
+       (instance_id, event_code, template_version_id, dedupe_key, to_json, subject, body_text,
+        body_html, status, attempts, created_at)
+     VALUES (:instanceId, :eventCode, :templateVersionId, :dedupeKey, :toJson, :subject, :text,
+             :html, 'PENDING', 0, :at)
+     RETURNING outbox_id INTO :id`,
+    {
+      instanceId: m.instanceId,
+      eventCode: m.eventCode,
+      templateVersionId: m.templateVersionId ?? null,
+      dedupeKey: m.dedupeKey.slice(0, 200),
+      toJson: JSON.stringify(m.to),
+      subject: m.subject.slice(0, 1000),
+      text: CLOB_IN(m.text),
+      html: CLOB_IN(m.html),
+      at: tsIn(m.at),
+      id: idOut(),
+    },
+  );
+  return result.outBinds.id[0];
+}
+
+export async function findOutbox(connection, outboxId) {
+  const [row] = await rows(
+    connection,
+    `SELECT o.outbox_id, o.instance_id, o.event_code, o.template_version_id, o.dedupe_key, o.to_json,
+            o.subject, o.body_text, o.body_html, o.status, o.attempts, o.last_error, o.created_at,
+            o.last_attempt_at, o.sent_at, o.row_version
+       FROM xx_zrv_wf2_outbox o WHERE o.outbox_id = :outboxId`,
+    { outboxId },
+    OUTBOX_FETCH,
+  );
+  return row ? mapOutbox(row) : null;
+}
+
+/**
+ * Claims a PENDING or FAILED email for one sending attempt (optimistic: only one sender wins).
+ * @returns {Promise<boolean>}
+ */
+export async function claimOutbox(connection, outboxId, { rowVersion, at }) {
+  const result = await connection.execute(
+    `UPDATE xx_zrv_wf2_outbox
+        SET attempts = attempts + 1, last_attempt_at = :at, row_version = row_version + 1
+      WHERE outbox_id = :outboxId AND status IN ('PENDING', 'FAILED') AND row_version = :rowVersion`,
+    { at: tsIn(at), outboxId, rowVersion },
+  );
+  return result.rowsAffected === 1;
+}
+
+export async function markOutbox(connection, outboxId, { status, error = null, at }) {
+  await connection.execute(
+    `UPDATE xx_zrv_wf2_outbox
+        SET status = :status, last_error = :error,
+            sent_at = CASE WHEN :status = 'SENT' THEN :at ELSE sent_at END,
+            row_version = row_version + 1
+      WHERE outbox_id = :outboxId`,
+    { status, error: error ? String(error).slice(0, 1000) : null, at: tsIn(at), outboxId },
+  );
+}
+
+export async function cancelOutbox(connection, outboxId, { rowVersion }) {
+  const result = await connection.execute(
+    `UPDATE xx_zrv_wf2_outbox SET status = 'CANCELLED', row_version = row_version + 1
+      WHERE outbox_id = :outboxId AND status IN ('PENDING', 'FAILED') AND row_version = :rowVersion`,
+    { outboxId, rowVersion },
+  );
+  return result.rowsAffected === 1;
+}
+
+/** Emails still waiting to be sent (oldest first). */
+export async function pendingOutboxIds(connection, { limit }) {
+  const result = await rows(
+    connection,
+    `SELECT outbox_id FROM xx_zrv_wf2_outbox WHERE status = 'PENDING'
+      ORDER BY created_at, outbox_id FETCH FIRST :limit ROWS ONLY`,
+    { limit },
+    { OUTBOX_ID: ID },
+  );
+  return result.map((r) => r.OUTBOX_ID);
+}
+
+export async function listOutbox(connection, { limit, offset, status }) {
+  const where = status ? 'WHERE o.status = :status' : '';
+  const binds = status ? { status } : {};
+  const [{ TOTAL: total }] = await rows(
+    connection,
+    `SELECT COUNT(*) AS total FROM xx_zrv_wf2_outbox o ${where}`,
+    binds,
+  );
+  const items = await rows(
+    connection,
+    `SELECT o.outbox_id, o.instance_id, o.event_code, o.template_version_id, o.dedupe_key, o.to_json,
+            o.subject, o.status, o.attempts, o.last_error, o.created_at, o.last_attempt_at, o.sent_at,
+            o.row_version, f.form_name, i.record_reference
+       FROM xx_zrv_wf2_outbox o
+       JOIN xx_zrv_wf2_instances i ON i.instance_id = o.instance_id
+       JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
+       ${where}
+      ORDER BY o.created_at DESC, o.outbox_id DESC
+      OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY`,
+    { ...binds, offset, limit },
+    { OUTBOX_ID: ID, INSTANCE_ID: ID, TEMPLATE_VERSION_ID: ID },
+  );
+  return { total, items: items.map(mapOutbox) };
+}
+
+/** Outbox counts by status (for the recovery page). */
+export async function outboxCounts(connection) {
+  const result = await rows(
+    connection,
+    'SELECT status, COUNT(*) AS n FROM xx_zrv_wf2_outbox GROUP BY status',
+  );
+  return Object.fromEntries(result.map((r) => [r.STATUS, r.N]));
+}
+
+// --- timing: reminders and escalation (E5) -------------------------------------------------------------
+/** Open tasks whose reminder or escalation moment has passed. */
+export async function dueTasks(connection, { at, limit }) {
+  const result = await rows(
+    connection,
+    `SELECT t.task_id, t.instance_id FROM xx_zrv_wf2_tasks t
+      WHERE t.status = 'OPEN'
+        AND ((t.next_reminder_at IS NOT NULL AND t.next_reminder_at <= :at)
+          OR (t.escalate_at IS NOT NULL AND t.escalated_at IS NULL AND t.escalate_at <= :at))
+      ORDER BY t.task_id FETCH FIRST :limit ROWS ONLY`,
+    { at: tsIn(at), limit },
+    { TASK_ID: ID, INSTANCE_ID: ID },
+  );
+  return result.map((r) => ({ taskId: r.TASK_ID, instanceId: r.INSTANCE_ID }));
+}
+
+export async function updateTaskTiming(
+  connection,
+  taskId,
+  { nextReminderAt, escalatedAt, rowVersion },
+) {
+  const result = await connection.execute(
+    `UPDATE xx_zrv_wf2_tasks
+        SET next_reminder_at = :nextReminderAt, escalated_at = NVL(:escalatedAt, escalated_at),
+            row_version = row_version + 1
+      WHERE task_id = :taskId AND status = 'OPEN' AND row_version = :rowVersion`,
+    { nextReminderAt: tsIn(nextReminderAt), escalatedAt: tsIn(escalatedAt), taskId, rowVersion },
+  );
+  return result.rowsAffected === 1;
+}
+
+// --- exception recovery (E5) ---------------------------------------------------------------------------
+export async function closeException(
+  connection,
+  exceptionId,
+  { status, note, actorUserId, rowVersion },
+) {
+  const result = await connection.execute(
+    `UPDATE xx_zrv_wf2_exceptions
+        SET status = :status, resolution_note = :note, resolved_at = ${UTC_NOW},
+            resolved_by = :actorUserId, row_version = row_version + 1
+      WHERE exception_id = :exceptionId AND status = 'OPEN' AND row_version = :rowVersion`,
+    { status, note: note ?? null, actorUserId, exceptionId, rowVersion },
+  );
+  return result.rowsAffected === 1;
 }

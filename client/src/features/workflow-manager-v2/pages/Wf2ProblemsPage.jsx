@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   AdminPage,
   Badge,
+  ConfirmDialog,
   Field,
   Pagination,
   Panel,
@@ -12,6 +14,8 @@ import { useResource } from '@/features/security-administration/useAdminData.js'
 import { EXCEPTION_STATUSES } from '../wf2Contract.js'
 import { PAGE_SIZE } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
+import { Wf2Feedback } from '../components/Wf2Ui.jsx'
+import useWf2Action from '../useWf2Action.js'
 import '@/styles/workflow-manager-v2.css'
 
 const STATUS_LABELS = { OPEN: 'Open', RESOLVED: 'Resolved', DISMISSED: 'Dismissed' }
@@ -29,13 +33,17 @@ const FIX_HINTS = {
 }
 
 // /workflow-manager-v2/problems (RECOVERY:MANAGE): submissions V2 refused and later runtime
-// problems, newest first. Read only in E1; resolving them comes with recovery (E5).
+// problems, newest first; administrators mark them resolved or dismiss them (E5).
 export default function Wf2ProblemsPage() {
   const [params, setParams] = useSearchParams()
   const page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1)
   const status = EXCEPTION_STATUSES.includes(params.get('status')) ? params.get('status') : 'OPEN'
   const query = { page, pageSize: PAGE_SIZE, status }
   const problems = useResource(`wf2-problems:${JSON.stringify(query)}`, (signal) => wf2Service.listExceptions(query, { signal }))
+  const action = useWf2Action()
+  // { problem, status } while the resolve / dismiss dialog is open.
+  const [closing, setClosing] = useState(null)
+  const [note, setNote] = useState('')
 
   return (
     <AdminPage
@@ -43,6 +51,7 @@ export default function Wf2ProblemsPage() {
       title="Runtime problems"
       description="Requests V2 could not start or continue. The form's own record was left unchanged; fix the cause, then the user submits again."
     >
+      <Wf2Feedback feedback={closing ? null : action.feedback} onDismiss={() => action.setFeedback(null)} onReload={problems.reload} />
       <Panel>
         <div className="zrv-admin-toolbar">
           <Field id="wf2-problem-status" label="Status">
@@ -65,6 +74,7 @@ export default function Wf2ProblemsPage() {
                       <th scope="col">Form and record</th>
                       <th scope="col">Problem</th>
                       <th scope="col">What to do</th>
+                      <th scope="col"><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -93,7 +103,28 @@ export default function Wf2ProblemsPage() {
                             </ul>
                           )}
                         </td>
-                        <td>{FIX_HINTS[p.errorCode] ?? '—'}</td>
+                        <td>
+                          {FIX_HINTS[p.errorCode] ?? '—'}
+                          {p.status !== 'OPEN' && (
+                            <small className="zrv-admin-sub">
+                              {STATUS_LABELS[p.status]}
+                              {p.resolvedByName ? ` by ${p.resolvedByName}` : ''}
+                              {p.resolutionNote ? ` — ${p.resolutionNote}` : ''}
+                            </small>
+                          )}
+                        </td>
+                        <td>
+                          {p.status === 'OPEN' && p.rowVersion && (
+                            <div className="zrv-wf2-row-actions">
+                              <button type="button" className="zrv-admin-link" onClick={() => { action.reset(); setNote(''); setClosing({ problem: p, status: 'RESOLVED' }) }}>
+                                Resolved<span className="sr-only"> {p.errorCode}</span>
+                              </button>
+                              <button type="button" className="zrv-admin-link" onClick={() => { action.reset(); setNote(''); setClosing({ problem: p, status: 'DISMISSED' }) }}>
+                                Dismiss<span className="sr-only"> {p.errorCode}</span>
+                              </button>
+                            </div>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -104,6 +135,34 @@ export default function Wf2ProblemsPage() {
           )}
         </ResourceState>
       </Panel>
+      {closing && (
+        <ConfirmDialog
+          title={closing.status === 'RESOLVED' ? 'Mark as resolved?' : 'Dismiss this problem?'}
+          description={
+            closing.status === 'RESOLVED'
+              ? 'Use this once the cause is fixed (for example the workflow was corrected); the user can submit again.'
+              : 'Use this when nothing needs to be done (for example a test submission).'
+          }
+          confirmLabel={closing.status === 'RESOLVED' ? 'Resolved' : 'Dismiss'}
+          pending={action.pending}
+          feedback={action.feedback}
+          onClose={() => setClosing(null)}
+          onConfirm={async () => {
+            const outcome = await action.run(
+              () => wf2Service.closeException(closing.problem.exceptionId, { status: closing.status, note: note.trim() || null, rowVersion: closing.problem.rowVersion }),
+              { success: closing.status === 'RESOLVED' ? 'Problem marked as resolved.' : 'Problem dismissed.' },
+            )
+            if (outcome.status !== 'ignored') {
+              setClosing(null)
+              problems.reload()
+            }
+          }}
+        >
+          <Field id="wf2-problem-note" label="Note (optional)">
+            <textarea id="wf2-problem-note" className="ux-input" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+        </ConfirmDialog>
+      )}
     </AdminPage>
   )
 }

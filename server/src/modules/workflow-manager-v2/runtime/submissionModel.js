@@ -155,6 +155,7 @@ export function snapshotOf({
   requester,
   emails,
   versions,
+  lines = [],
 }) {
   const person = (p) => ({
     employeeNumber: p.employeeNumber,
@@ -177,5 +178,6 @@ export function snapshotOf({
     })),
     emails,
     versions,
+    lines,
   };
 }

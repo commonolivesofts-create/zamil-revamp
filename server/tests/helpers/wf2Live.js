@@ -22,9 +22,35 @@ export const legacyLevels = (numbers) => [
   { ...defaultLevel('l3', 'HR'), approvers: [{ type: 'EMPLOYEE', employeeNumber: numbers.bader }] },
 ];
 
+/**
+ * A fake mail server: `sent` lists delivered messages; set `fail = true` to make delivery fail.
+ */
+export function fakeDelivery() {
+  const delivery = {
+    configured: true,
+    fail: false,
+    sent: [],
+    resolveRecipient: () => null,
+    async deliver() {},
+    async deliverWorkflowMessage(message) {
+      if (delivery.fail) throw Object.assign(new Error('down'), { reason: 'DELIVERY_FAILED' });
+      delivery.sent.push(message);
+      return { address: message.to, redirected: false };
+    },
+  };
+  return delivery;
+}
+
+/**
+ * @param {object} [options]
+ * @param {Record<string, {to: string[], cc?: string[], subject?: string, body?: string, fixed?: object[]}>} [options.emails]
+ *   templates to create, publish and choose per event (recipients are context "who" codes)
+ */
 export async function setupLiveForm({
   levels = legacyLevels,
   detailRoute = '/hr/requisitions/:requisitionId',
+  emails = null,
+  delivery = fakeDelivery(),
 } = {}) {
   const applied = [];
   const handler = {
@@ -38,7 +64,13 @@ export async function setupLiveForm({
   };
   const f = await setupWf2({
     roles: {
-      reviewer: ['MAPPINGS:VIEW', 'WORKFLOWS:VIEW', 'PUBLICATION:APPROVE', 'PUBLICATION:RELEASE'],
+      reviewer: [
+        'MAPPINGS:VIEW',
+        'WORKFLOWS:VIEW',
+        'TEMPLATES:VIEW',
+        'PUBLICATION:APPROVE',
+        'PUBLICATION:RELEASE',
+      ],
       zaid: WORKLIST,
       mahmood: WORKLIST,
       bader: WORKLIST,
@@ -47,6 +79,7 @@ export async function setupLiveForm({
       recovery: ['WORKLIST:VIEW', 'RECOVERY:MANAGE'],
     },
     handlers: [handler],
+    delivery,
   });
   const numbers = Object.fromEntries(
     Object.entries(f.users).map(([name, u]) => [name, u.employeeNumber]),
@@ -134,6 +167,37 @@ export async function setupLiveForm({
     201,
   );
   await publish(`/forms/${form.formId}/mappings`, mapping, 'mappingId');
+  // Email templates, published, one per event.
+  const chosen = {};
+  for (const [event, spec] of Object.entries(emails ?? {})) {
+    const code = `TPL_${event}`;
+    const template = ok(
+      await f.send('post', '/templates', {
+        templateCode: code,
+        templateName: code,
+        eventCode: event,
+      }),
+      201,
+    );
+    const v = template.versions[0];
+    const tBase = `/templates/${template.templateId}/versions`;
+    const savedTemplate = ok(
+      await f.send('put', `${tBase}/${v.templateVersionId}`, {
+        config: {
+          subject: { en: spec.subject ?? `{{form.name}} {{request.reference}} ${event}`, ar: null },
+          body: { en: spec.body ?? 'Hello. {{link.task}}', ar: null },
+          recipients: {
+            to: [...spec.to.map((who) => ({ type: 'CONTEXT', who })), ...(spec.fixed ?? [])],
+            cc: (spec.cc ?? []).map((who) => ({ type: 'CONTEXT', who })),
+            bcc: [],
+          },
+        },
+        rowVersion: v.rowVersion,
+      }),
+    );
+    await publish(tBase, savedTemplate, 'templateVersionId');
+    chosen[event] = code;
+  }
   const workflow = ok(
     await f.send('post', '/workflows', { workflowCode: 'HR_STD', workflowName: 'HR standard' }),
     201,
@@ -146,6 +210,7 @@ export async function setupLiveForm({
       config: {
         fields: [{ key: 'requester', label: 'Requester', type: 'STRING', role: 'REQUESTER' }],
         routes: [{ id: 'main', name: 'Main', condition: null, levels: levels(numbers) }],
+        ...(emails ? { emails: chosen } : {}),
       },
       bindings: [
         { formId: form.formId, eventCode: 'SUBMIT', fieldMap: { requester: 'requesterNumber' } },
@@ -176,6 +241,8 @@ export async function setupLiveForm({
     withConnection: f.store.db.withConnection,
     withTransaction: f.store.db.withTransaction,
     recordException: async () => {},
+    delivery,
+    linkBase: 'https://zamil.example',
   });
   const submit = (id, as = 'zaid') =>
     f.store.db.withTransaction(POOLS.LOW, (c) =>
@@ -186,5 +253,5 @@ export async function setupLiveForm({
       }),
     );
 
-  return { f, form, numbers, handler, applied, ok, submit };
+  return { f, form, numbers, handler, applied, ok, submit, submission, delivery };
 }

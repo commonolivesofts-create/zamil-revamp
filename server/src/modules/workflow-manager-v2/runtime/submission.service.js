@@ -18,6 +18,9 @@ import { selectRoute } from '../workflows/workflowModel.js';
 import * as defaultRepository from './runtime.repository.js';
 import * as defaultDelegations from '../delegations/delegations.repository.js';
 import { assignTasks } from './assignment.js';
+import { createMailer, notifyLevelStarted, requesterPeople } from './mail.js';
+import { createUnconfiguredDelivery } from '../../notifications/delivery.js';
+import { linesTables } from '../simulation/simulationModel.js';
 import {
   blockingIssues,
   canonicalKey,
@@ -54,6 +57,8 @@ export function createSubmissionService({
   workflows = defaultWorkflows,
   templates = defaultTemplates,
   delegations = defaultDelegations,
+  delivery = createUnconfiguredDelivery(),
+  linkBase = null,
   resolver = createResolverEngine(),
   handlers = formHandlerRegistry,
   withConnection = defaultWithConnection,
@@ -66,6 +71,16 @@ export function createSubmissionService({
   const cannotStart = (code, message, details = []) =>
     new AppError(409, 'WORKFLOW_CANNOT_START', message, [{ field: code, message }, ...details]);
 
+  const mailer = createMailer({
+    repository,
+    templates,
+    resolver,
+    delivery,
+    linkBase,
+    withTransaction,
+    logger,
+    clock,
+  });
   const record =
     recordException ??
     (async (exception) => {
@@ -255,6 +270,7 @@ export function createSubmissionService({
           levels,
           requester,
           emails,
+          lines: linesTables(mapping.config, assembled.lines),
           versions: {
             workflowId: binding.workflowId,
             workflowVersionNo: binding.versionNo,
@@ -283,6 +299,7 @@ export function createSubmissionService({
         route: route.name,
       },
     });
+    let activated = null;
     for (const stage of stagesPlan.stages) {
       const active = stage.status === 'ACTIVE';
       const stageId = await repository.insertStage(c, {
@@ -300,7 +317,7 @@ export function createSubmissionService({
       }
       if (!active) continue;
       await history({ stageId, actionCode: 'STAGE_ACTIVATED', detail: { level: stage.levelName } });
-      await assignTasks(c, {
+      const created = await assignTasks(c, {
         repository,
         delegations,
         history,
@@ -311,6 +328,7 @@ export function createSubmissionService({
         workflowId: binding.workflowId,
         at,
       });
+      activated = { stage: { stageId, levelName: stage.levelName }, tasks: created };
       for (const fyi of stagesPlan.fyi) {
         await repository.insertFyi(c, { instanceId, stageId, ...fyi, at: at.toISOString() });
         await history({
@@ -338,6 +356,26 @@ export function createSubmissionService({
       );
     }
     await history({ actionCode: 'STATUS_APPLIED', actorUserId, detail: { status: 'IN_PROCESS' } });
+
+    // E-mails are queued in this (the form's) transaction; the form sends them after its commit.
+    const request = await repository.findRequest(c, instanceId);
+    const queuedEmails = [
+      ...(await mailer.enqueue(c, {
+        instance: request,
+        event: 'SUBMITTED',
+        key: `request:${instanceId}:SUBMITTED`,
+        people: { REQUESTER: requesterPeople(request), ACTOR: [{ userId: actorUserId }] },
+      })),
+      ...(activated
+        ? await notifyLevelStarted(c, mailer, {
+            instance: request,
+            stage: activated.stage,
+            tasks: activated.tasks,
+            fyi: stagesPlan.fyi,
+            accounts: delegations,
+          })
+        : []),
+    ];
     logger.info(
       { event: 'WF2_SUBMITTED', formCode, instanceId, cycleNo: plan.cycleNo },
       'Workflow V2 request submitted',
@@ -348,6 +386,7 @@ export function createSubmissionService({
       status: 'IN_PROCESS',
       alreadySubmitted: false,
       firstStageNo: stagesPlan.firstActive,
+      queuedEmails,
     };
   }
 
@@ -368,6 +407,8 @@ export function createSubmissionService({
   return {
     submit,
     timeline,
+    /** Sends the e-mails a submission queued; call it AFTER your transaction committed. */
+    sendQueued: (result) => mailer.dispatch(result?.queuedEmails ?? []),
     isLive,
     listExceptions: ({ page, pageSize, status }) =>
       withConnection(POOLS.LOW, (c) =>

@@ -14391,6 +14391,341 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/outbox:
+    get:
+      operationId: wf2ListOutbox
+      tags:
+        - Workflow Manager V2
+      summary: Workflow e-mails
+      description: 'E-mails written with each step (one per recipient), newest first. PENDING: waiting to be sent; FAILED: delivery failed (retry); SENT; CANCELLED. Requires `WORKFLOW_MANAGER_V2.RECOVERY:MANAGE`.'
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2Page'
+        - $ref: '#/components/parameters/Wf2PageSize'
+        - name: status
+          in: query
+          schema:
+            enum:
+              - PENDING
+              - SENT
+              - FAILED
+              - CANCELLED
+      responses:
+        '200':
+          description: Workflow e-mails
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                  - pagination
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Wf2OutboxItem'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+                  meta:
+                    $ref: '#/components/schemas/ResponseMeta'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/outbox/summary:
+    get:
+      operationId: wf2OutboxSummary
+      tags:
+        - Workflow Manager V2
+      summary: E-mail counts
+      description: Number of workflow e-mails per status. Requires `WORKFLOW_MANAGER_V2.RECOVERY:MANAGE`.
+      security:
+        - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: E-mail counts
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties:
+                          type: integer
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/outbox/send-pending:
+    post:
+      operationId: wf2SendPendingEmails
+      tags:
+        - Workflow Manager V2
+      summary: Send waiting e-mails now
+      description: Sends every PENDING e-mail (for example those a form queued but did not send after its commit). Requires `WORKFLOW_MANAGER_V2.RECOVERY:MANAGE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Send waiting e-mails now
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2SendResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/outbox/{outboxId}/retry:
+    post:
+      operationId: wf2RetryEmail
+      tags:
+        - Workflow Manager V2
+      summary: Retry an e-mail
+      description: Sends a FAILED (or PENDING) e-mail again; the step it belongs to is never repeated. 409 EMAIL_NOT_RETRYABLE. Requires `WORKFLOW_MANAGER_V2.RECOVERY:MANAGE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2OutboxId'
+      responses:
+        '200':
+          description: Retry an e-mail
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2OutboxItem'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/outbox/{outboxId}/cancel:
+    post:
+      operationId: wf2CancelEmail
+      tags:
+        - Workflow Manager V2
+      summary: Cancel an e-mail
+      description: A PENDING or FAILED e-mail is not sent. 409 EMAIL_NOT_RETRYABLE, STALE_RECORD. Requires `WORKFLOW_MANAGER_V2.RECOVERY:MANAGE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2OutboxId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - rowVersion
+              properties:
+                rowVersion:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: Cancel an e-mail
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2OutboxItem'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/recovery/run-sla:
+    post:
+      operationId: wf2RunSla
+      tags:
+        - Workflow Manager V2
+      summary: Run reminders and escalations now
+      description: Open tasks whose reminder or escalation moment has passed get their REMINDER / ESCALATED e-mails and history; the next reminder is scheduled. Escalation only informs. Tasks waiting for requested information are skipped. Safe to repeat; the same work is available as scripts/wf2-sla-sweep.js (npm run wf2:sla-sweep) for scheduling. Requires `WORKFLOW_MANAGER_V2.RECOVERY:MANAGE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Run reminders and escalations now
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          checked:
+                            type: integer
+                          reminders:
+                            type: integer
+                          escalations:
+                            type: integer
+                          waitingForInformation:
+                            type: integer
+                          problems:
+                            type: integer
+                          emailsSent:
+                            type: integer
+                          emailsFailed:
+                            type: integer
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/exceptions/{exceptionId}/close:
+    post:
+      operationId: wf2CloseException
+      tags:
+        - Workflow Manager V2
+      summary: Resolve or dismiss a runtime problem
+      description: Closes an OPEN problem with a note (who and when are recorded). 409 PROBLEM_CHANGED. Requires `WORKFLOW_MANAGER_V2.RECOVERY:MANAGE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2ExceptionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - status
+                - rowVersion
+              properties:
+                status:
+                  enum:
+                    - RESOLVED
+                    - DISMISSED
+                note:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 1000
+                rowVersion:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: Resolve or dismiss a runtime problem
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          exceptionId:
+                            type: string
+                            pattern: ^[1-9][0-9]{0,18}$
+                          status:
+                            type: string
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/exceptions:
     get:
       operationId: wf2ListExceptions
@@ -16126,6 +16461,22 @@ components:
       in: path
       required: true
       description: INSTANCE_ID (one approval cycle) as a decimal string.
+      schema:
+        type: string
+        pattern: ^[1-9][0-9]{0,18}$
+    Wf2OutboxId:
+      name: outboxId
+      in: path
+      required: true
+      description: OUTBOX_ID as a decimal string.
+      schema:
+        type: string
+        pattern: ^[1-9][0-9]{0,18}$
+    Wf2ExceptionId:
+      name: exceptionId
+      in: path
+      required: true
+      description: EXCEPTION_ID as a decimal string.
       schema:
         type: string
         pattern: ^[1-9][0-9]{0,18}$
@@ -18074,6 +18425,67 @@ components:
                 type: string
             waitingForInformation:
               type: boolean
+    Wf2OutboxItem:
+      type: object
+      properties:
+        outboxId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        instanceId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        eventCode:
+          type: string
+        to:
+          type: array
+          items:
+            type: string
+        subject:
+          type: string
+        status:
+          enum:
+            - PENDING
+            - SENT
+            - FAILED
+            - CANCELLED
+        attempts:
+          type: integer
+        lastError:
+          type:
+            - string
+            - 'null'
+        createdAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        lastAttemptAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        sentAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        rowVersion:
+          type: integer
+        formName:
+          type:
+            - string
+            - 'null'
+        reference:
+          type:
+            - string
+            - 'null'
+    Wf2SendResult:
+      type: object
+      properties:
+        sent:
+          type: integer
+        failed:
+          type: integer
     Wf2Exception:
       type: object
       properties:
@@ -18134,6 +18546,21 @@ components:
           type:
             - string
             - 'null'
+        resolvedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        resolvedByName:
+          type:
+            - string
+            - 'null'
+        resolutionNote:
+          type:
+            - string
+            - 'null'
+        rowVersion:
+          type: integer
     Wf2SimulateRequest:
       allOf:
         - $ref: '#/components/schemas/Wf2ResolveRequest'

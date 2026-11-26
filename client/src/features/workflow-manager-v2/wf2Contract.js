@@ -652,6 +652,10 @@ export function readRuntimeException(value) {
     status: oneOf(EXCEPTION_STATUSES)(value.status),
     createdAt: instant(value.createdAt),
     createdByName: text(value.createdByName),
+    resolvedAt: instant(value.resolvedAt),
+    resolvedByName: text(value.resolvedByName),
+    resolutionNote: text(value.resolutionNote),
+    rowVersion: optionalCount(value.rowVersion),
   })
 }
 
@@ -808,4 +812,36 @@ export function readRequest(value) {
             canRequestInfo: myTask.canRequestInfo === true,
           })),
   })
+}
+
+// --- e-mails and recovery (E5) --------------------------------------------------------------------
+export const OUTBOX_STATUSES = Object.freeze(['PENDING', 'FAILED', 'SENT', 'CANCELLED'])
+
+export function readOutboxItem(value) {
+  check(isObject(value))
+  return Object.freeze({
+    outboxId: id(value.outboxId),
+    instanceId: id(value.instanceId),
+    eventCode: string(value.eventCode),
+    to: list(value.to ?? [], string),
+    subject: string(value.subject),
+    status: oneOf(OUTBOX_STATUSES)(value.status),
+    attempts: count(value.attempts),
+    lastError: text(value.lastError),
+    createdAt: instant(value.createdAt),
+    lastAttemptAt: instant(value.lastAttemptAt),
+    sentAt: instant(value.sentAt),
+    rowVersion: count(value.rowVersion),
+    formName: text(value.formName),
+    reference: text(value.reference),
+  })
+}
+
+export function readSlaRun(value) {
+  check(isObject(value))
+  return Object.freeze(
+    Object.fromEntries(
+      ['checked', 'reminders', 'escalations', 'waitingForInformation', 'problems', 'emailsSent', 'emailsFailed'].map((k) => [k, count(value[k])]),
+    ),
+  )
 }

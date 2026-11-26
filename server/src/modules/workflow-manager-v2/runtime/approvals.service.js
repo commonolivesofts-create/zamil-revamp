@@ -26,6 +26,10 @@ import {
 import * as defaultRepository from './runtime.repository.js';
 import * as defaultDelegations from '../delegations/delegations.repository.js';
 import { assignTasks } from './assignment.js';
+import { createMailer, notifyFinished, notifyLevelStarted, requesterPeople } from './mail.js';
+import { createUnconfiguredDelivery } from '../../notifications/delivery.js';
+import * as defaultTemplates from '../templates/templates.repository.js';
+import { createResolverEngine } from '../resolvers/resolverEngine.js';
 
 /*
  * Approvals portal (E2): the worklist, request details and decisions.
@@ -45,6 +49,10 @@ import { assignTasks } from './assignment.js';
 export function createApprovalsService({
   repository = defaultRepository,
   workflows = defaultWorkflows,
+  templates = defaultTemplates,
+  resolver = createResolverEngine(),
+  delivery = createUnconfiguredDelivery(),
+  linkBase = null,
   delegations = defaultDelegations,
   handlers = formHandlerRegistry,
   canMonitor = async () => false,
@@ -57,6 +65,17 @@ export function createApprovalsService({
   clock = () => new Date(),
 } = {}) {
   const read = (work) => withConnection(POOLS.LOW, work);
+  const mailer = createMailer({
+    repository,
+    templates,
+    resolver,
+    delivery,
+    linkBase,
+    withTransaction,
+    logger,
+    clock,
+  });
+  const nameOf = async (c, userId) => (await delegations.findAccount(c, userId))?.fullName ?? '';
   const write = (work) => withBusyMapping(() => withTransaction(POOLS.LOW, work));
   const record =
     recordException ??
@@ -210,6 +229,7 @@ export function createApprovalsService({
   async function decide(actor, taskId, { action, comment = null, rowVersion }) {
     const at = clock();
     const stamp = at.toISOString();
+    const queued = [];
     const instanceId = await recordingFailures(() =>
       write(async (c) => {
         const peek = await repository.findTask(c, taskId);
@@ -273,6 +293,16 @@ export function createApprovalsService({
             actorUserId: actor.userId,
             detail: { status },
           });
+          queued.push(
+            ...(await notifyFinished(c, mailer, {
+              instance,
+              event: status,
+              stage,
+              actor: { userId: actor.userId, name: await nameOf(c, actor.userId) },
+              comment: comment?.trim() || null,
+              tasks: await repository.listTasks(c, instance.instanceId),
+            })),
+          );
         };
 
         if (action === 'RETURN') {
@@ -328,7 +358,7 @@ export function createApprovalsService({
           actionCode: 'STAGE_ACTIVATED',
           detail: { level: next.levelName },
         });
-        await assignTasks(c, {
+        const created = await assignTasks(c, {
           repository,
           delegations,
           history,
@@ -353,9 +383,19 @@ export function createApprovalsService({
             detail: { employeeNumber: f.employeeNumber },
           });
         }
+        queued.push(
+          ...(await notifyLevelStarted(c, mailer, {
+            instance,
+            stage: next,
+            tasks: created,
+            fyi: plan.fyi,
+            accounts: delegations,
+          })),
+        );
         return instance.instanceId;
       }),
     );
+    await mailer.dispatch(queued);
     logger.info(
       { event: 'WF2_DECISION', taskId, action, actorUserId: actor.userId },
       'Workflow V2 decision',
@@ -382,6 +422,7 @@ export function createApprovalsService({
     const at = clock();
     const stamp = at.toISOString();
     const asAdmin = kind === 'REASSIGN' && (await canRecover(actor));
+    const queued = [];
     const instanceId = await write(async (c) => {
       const peek = await repository.findTask(c, taskId);
       if (!peek) throw notFound('Task');
@@ -463,8 +504,40 @@ export function createApprovalsService({
         toUserId,
         onBehalfOfUserId: toUserId === task.originalUserId ? null : task.originalUserId,
       });
+      // The new holder is told with the "forwarded / reassigned" e-mail (or "task assigned").
+      const mail = {
+        instance,
+        people: {
+          TASK_ASSIGNEES: [{ userId: toUserId }],
+          ACTOR: [{ userId: actor.userId }],
+          REQUESTER: requesterPeople(instance),
+        },
+        values: {
+          levelName: stage.levelName,
+          assignee: target.fullName ?? '',
+          dueAt: task.dueAt,
+          actionName: kind === 'FORWARD' ? 'Forwarded' : 'Reassigned',
+          actorName: await nameOf(c, actor.userId),
+          comment: comment?.trim() || '',
+        },
+      };
+      const sent = await mailer.enqueue(c, {
+        ...mail,
+        event: 'TRANSFERRED',
+        key: `task:${newTaskId}:transferred`,
+      });
+      queued.push(
+        ...(sent.length || instance.snapshot?.emails?.TRANSFERRED
+          ? sent
+          : await mailer.enqueue(c, {
+              ...mail,
+              event: 'TASK_ASSIGNED',
+              key: `task:${newTaskId}:assigned`,
+            })),
+      );
       return instance.instanceId;
     });
+    await mailer.dispatch(queued);
     logger.info(
       { event: `WF2_TASK_${kind}`, taskId, toUserId, actorUserId: actor.userId },
       'Workflow V2 task transferred',
@@ -493,6 +566,7 @@ export function createApprovalsService({
    */
   async function askInfo(actor, taskId, { toUserId, question, rowVersion }) {
     const stamp = clock().toISOString();
+    const queued = [];
     const instanceId = await write(async (c) => {
       const peek = await repository.findTask(c, taskId);
       if (!peek) throw notFound('Task');
@@ -522,8 +596,9 @@ export function createApprovalsService({
           },
         ]);
       }
+      let rfiId;
       try {
-        await repository.insertRfi(c, {
+        rfiId = await repository.insertRfi(c, {
           instanceId: instance.instanceId,
           taskId,
           askedByUserId: actor.userId,
@@ -551,14 +626,33 @@ export function createApprovalsService({
         comment: question.trim(),
         at: stamp,
       });
+      queued.push(
+        ...(await mailer.enqueue(c, {
+          instance,
+          event: 'RFI_REQUESTED',
+          key: `rfi:${rfiId}:requested`,
+          people: {
+            RFI_RECIPIENT: [{ userId: target }],
+            ACTOR: [{ userId: actor.userId }],
+            REQUESTER: requesterPeople(instance),
+          },
+          values: {
+            levelName: stage.levelName,
+            question: question.trim(),
+            actorName: await nameOf(c, actor.userId),
+          },
+        })),
+      );
       return instance.instanceId;
     });
+    await mailer.dispatch(queued);
     return read((c) => detail(c, actor, instanceId));
   }
 
   /** Answer (only the person asked, exactly once); the asking task can then be decided again. */
   async function answerInfo(actor, rfiId, { answer, rowVersion }) {
     const stamp = clock().toISOString();
+    const queued = [];
     const instanceId = await write(async (c) => {
       const peek = await repository.findRfi(c, rfiId);
       if (!peek) throw notFound('Request for information');
@@ -585,8 +679,26 @@ export function createApprovalsService({
         comment: answer.trim(),
         at: stamp,
       });
+      queued.push(
+        ...(await mailer.enqueue(c, {
+          instance,
+          event: 'RFI_ANSWERED',
+          key: `rfi:${rfiId}:answered`,
+          people: {
+            RFI_REQUESTER: [{ userId: rfi.askedByUserId }],
+            ACTOR: [{ userId: actor.userId }],
+            REQUESTER: requesterPeople(instance),
+          },
+          values: {
+            question: rfi.question,
+            answer: answer.trim(),
+            actorName: await nameOf(c, actor.userId),
+          },
+        })),
+      );
       return instance.instanceId;
     });
+    await mailer.dispatch(queued);
     return read((c) => detail(c, actor, instanceId));
   }
 

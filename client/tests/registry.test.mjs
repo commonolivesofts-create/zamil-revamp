@@ -990,6 +990,7 @@ const WORKFLOW_MANAGER_V2_ROUTES = [
   wf2('wf2-my-delegations', '/workflow-manager-v2/my-delegations', 'My delegations', 'user-check', 'MY_DELEGATIONS:VIEW'),
   wf2('wf2-delegations', '/workflow-manager-v2/delegations', 'All delegations', 'users', 'DELEGATION_ADMIN:VIEW'),
   wf2('wf2-problems', '/workflow-manager-v2/problems', 'Runtime problems', 'triangle-alert', 'RECOVERY:MANAGE'),
+  wf2('wf2-emails', '/workflow-manager-v2/emails', 'Emails and reminders', 'mail-check', 'RECOVERY:MANAGE'),
 ]
 // Group order: workspace, human resources, workflow manager, security, account.
 // The Talent Management overview, switched with Performance Appraisal (each

@@ -49,6 +49,7 @@ Until a handler is registered, the form page's **Go live** stays unavailable.
 In your existing submit endpoint, inside your transaction, after saving the record:
 
 ```js
+let submitted = null
 await withTransaction(POOLS.LOW, async (connection) => {
   // … save the requisition as today …
   if (await workflowRuntime.isLive(connection, 'PERSONNEL_REQUISITION')) {
@@ -58,11 +59,18 @@ await withTransaction(POOLS.LOW, async (connection) => {
       recordKey: { REQUISITION_ID: requisitionId }, // exactly the mapping's key columns
       actorUserId: req.auth.userId,
     })
-    // result: { instanceId, cycleNo, status: 'IN_PROCESS', alreadySubmitted }
+    // result: { instanceId, cycleNo, status: 'IN_PROCESS', alreadySubmitted, queuedEmails }
+    submitted = result
   } else {
     // … the existing (legacy) approval flow, unchanged …
   }
 })
+```
+
+```js
+// AFTER your transaction has committed: send the e-mails the submission queued.
+// It never throws; a failed e-mail stays on the administrators' "Emails and reminders" page.
+if (submitted) await workflowRuntime.sendQueued(submitted)
 ```
 
 What `submit` does, all inside your transaction:
@@ -71,6 +79,7 @@ What `submit` does, all inside your transaction:
 3. Resolves every approval level to real people who can sign in.
 4. Writes the request (pinned workflow, mapping and template versions, plus a snapshot), its stages, the first approvers' tasks, FYI recipients and the history.
 5. Calls your `applyStatus(…, 'IN_PROCESS')`.
+6. Queues the *Submitted* and *Task assigned* emails. They are sent only by `sendQueued`, so nothing is emailed if your transaction rolls back.
 
 | Result | Meaning | What your screen should do |
 |---|---|---|
@@ -110,7 +119,7 @@ The administrator confirms this when switching the form on. The confirmation is 
 ## Checklist for the form team
 
 - [ ] Handler registered at start-up; `applyStatus` maps every status the form supports and throws otherwise.
-- [ ] Submit endpoint calls `isLive` and then `submit` inside the same transaction as the save.
+- [ ] Submit endpoint calls `isLive` and then `submit` inside the same transaction as the save, and `sendQueued(result)` after the commit.
 - [ ] Resubmit (if supported) sends `eventCode: 'RESUBMIT'`.
 - [ ] The form's detail page shows `timeline`.
 - [ ] Legacy approval code disabled for this form when it is live.

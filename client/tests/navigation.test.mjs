@@ -209,6 +209,7 @@ test('only pages backed by a working backend contract are implemented; no placeh
       'wf2-my-delegations',
       'wf2-delegations',
       'wf2-problems',
+      'wf2-emails',
       'security-audit',
     ],
   )

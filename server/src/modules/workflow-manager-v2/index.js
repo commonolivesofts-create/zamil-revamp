@@ -8,6 +8,7 @@ import { createTemplatesService } from './templates/templates.service.js';
 import { createDelegationsService } from './delegations/delegations.service.js';
 import { createSubmissionService } from './runtime/submission.service.js';
 import { createApprovalsService } from './runtime/approvals.service.js';
+import { createRecoveryService } from './runtime/recovery.service.js';
 import { PERMISSIONS } from './wf2.catalog.js';
 import {
   createWorkflowCompatibility,
@@ -43,11 +44,24 @@ export function createWorkflowManagerV2Router({
   const services = {
     templates,
     delegations: createDelegationsService({ ...common, repository: repositories.delegations }),
+    recovery: createRecoveryService({
+      ...common,
+      repository: repositories.runtime,
+      workflows: repositories.workflows,
+      templates: repositories.templates,
+      resolver: createResolverEngine({ repository: repositories.resolver }),
+      delivery,
+      linkBase,
+    }),
     approvals: createApprovalsService({
       ...common,
       repository: repositories.runtime,
       workflows: repositories.workflows,
       delegations: repositories.delegations,
+      templates: repositories.templates,
+      resolver: createResolverEngine({ repository: repositories.resolver }),
+      delivery,
+      linkBase,
       handlers,
       canRecover: (actor) => {
         const [moduleCode, resourceCode] = PERMISSIONS.RECOVERY.split('.');
@@ -69,6 +83,8 @@ export function createWorkflowManagerV2Router({
       delegations: repositories.delegations,
       resolver: createResolverEngine({ repository: repositories.resolver }),
       handlers,
+      delivery,
+      linkBase,
     }),
     overview: createOverviewService({ ...common, repository: repositories.overview }),
     forms: createFormsService({ ...common, repository: repositories.forms, handlers }),

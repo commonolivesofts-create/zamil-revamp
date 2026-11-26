@@ -16,6 +16,7 @@ export const PATHS = Object.freeze({
   myDelegations: `${ROOT}/my-delegations`,
   delegations: `${ROOT}/delegations`,
   problems: `${ROOT}/problems`,
+  emails: `${ROOT}/emails`,
   worklist: `${ROOT}/worklist`,
   request: (instanceId) => `${ROOT}/requests/${instanceId}`,
 })

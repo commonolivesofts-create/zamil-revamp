@@ -32,6 +32,7 @@ export function installWf2(store) {
     fyis: [],
     exceptions: [],
     rfis: [],
+    outbox: [],
   };
   const t = () => store.state.wf2; // re-read: a rollback replaces the object
   const newId = () => String(t().nextId++);
@@ -1591,6 +1592,109 @@ export function installWf2(store) {
     async listRfisAskedBy(_c, userId, { limit, offset }) {
       return rfiListOf((r) => r.askedByUserId === userId, { limit, offset });
     },
+    async insertOutbox(_c, m) {
+      if (t().outbox.some((x) => x.dedupeKey === m.dedupeKey))
+        throw uniqueViolation('ZWF2_UQ_OBX_1');
+      const row = {
+        ...structuredClone(m),
+        outboxId: newId(),
+        status: 'PENDING',
+        attempts: 0,
+        lastError: null,
+        createdAt: m.at,
+        lastAttemptAt: null,
+        sentAt: null,
+        rowVersion: 1,
+      };
+      t().outbox.push(row);
+      return row.outboxId;
+    },
+    async findOutbox(_c, outboxId) {
+      const o = t().outbox.find((x) => x.outboxId === outboxId);
+      return o ? structuredClone(o) : null;
+    },
+    async claimOutbox(_c, outboxId, { rowVersion, at }) {
+      const o = t().outbox.find((x) => x.outboxId === outboxId);
+      if (!o || !['PENDING', 'FAILED'].includes(o.status) || o.rowVersion !== rowVersion)
+        return false;
+      Object.assign(o, {
+        attempts: o.attempts + 1,
+        lastAttemptAt: at,
+        rowVersion: o.rowVersion + 1,
+      });
+      return true;
+    },
+    async markOutbox(_c, outboxId, { status, error = null, at }) {
+      const o = t().outbox.find((x) => x.outboxId === outboxId);
+      Object.assign(o, {
+        status,
+        lastError: error,
+        sentAt: status === 'SENT' ? at : o.sentAt,
+        rowVersion: o.rowVersion + 1,
+      });
+    },
+    async cancelOutbox(_c, outboxId, { rowVersion }) {
+      const o = t().outbox.find((x) => x.outboxId === outboxId);
+      if (!o || !['PENDING', 'FAILED'].includes(o.status) || o.rowVersion !== rowVersion)
+        return false;
+      Object.assign(o, { status: 'CANCELLED', rowVersion: o.rowVersion + 1 });
+      return true;
+    },
+    async pendingOutboxIds(_c, { limit }) {
+      return t()
+        .outbox.filter((o) => o.status === 'PENDING')
+        .slice(0, limit)
+        .map((o) => o.outboxId);
+    },
+    async listOutbox(_c, { limit, offset, status }) {
+      const items = t()
+        .outbox.filter((o) => !status || o.status === status)
+        .reverse()
+        .map(({ text: _t, html: _h, ...o }) => ({
+          ...structuredClone(o),
+          formName: 'Personnel Requisition',
+          reference: null,
+        }));
+      return { total: items.length, items: items.slice(offset, offset + limit) };
+    },
+    async outboxCounts() {
+      const counts = {};
+      for (const o of t().outbox) counts[o.status] = (counts[o.status] ?? 0) + 1;
+      return counts;
+    },
+    async dueTasks(_c, { at, limit }) {
+      const now = Date.parse(at);
+      return t()
+        .tasks.filter(
+          (x) =>
+            x.status === 'OPEN' &&
+            ((x.nextReminderAt && Date.parse(x.nextReminderAt) <= now) ||
+              (x.escalateAt && !x.escalatedAt && Date.parse(x.escalateAt) <= now)),
+        )
+        .slice(0, limit)
+        .map((x) => ({ taskId: x.taskId, instanceId: x.instanceId }));
+    },
+    async updateTaskTiming(_c, taskId, { nextReminderAt, escalatedAt, rowVersion }) {
+      const x = t().tasks.find((y) => y.taskId === taskId);
+      if (!x || x.status !== 'OPEN' || x.rowVersion !== rowVersion) return false;
+      Object.assign(x, {
+        nextReminderAt,
+        escalatedAt: escalatedAt ?? x.escalatedAt ?? null,
+        rowVersion: x.rowVersion + 1,
+      });
+      return true;
+    },
+    async closeException(_c, exceptionId, { status, note, actorUserId, rowVersion }) {
+      const e = t().exceptions.find((x) => x.exceptionId === exceptionId);
+      if (!e || e.status !== 'OPEN' || (e.rowVersion ?? 1) !== rowVersion) return false;
+      Object.assign(e, {
+        status,
+        resolutionNote: note ?? null,
+        resolvedBy: actorUserId,
+        rowVersion: (e.rowVersion ?? 1) + 1,
+      });
+      return true;
+    },
     async listExceptions(_c, { limit, offset, status }) {
       const items = t()
         .exceptions.filter((e) => !status || e.status === status)
@@ -1612,6 +1716,10 @@ export function installWf2(store) {
             createdAt: e.createdAt,
             createdBy: e.createdBy ?? null,
             createdByName: e.createdBy ? userName(e.createdBy) : null,
+            resolutionNote: e.resolutionNote ?? null,
+            resolvedByName: e.resolvedBy ? userName(e.resolvedBy) : null,
+            resolvedAt: null,
+            rowVersion: e.rowVersion ?? 1,
           };
         });
       return { total: items.length, items: items.slice(offset, offset + limit) };

@@ -95,6 +95,7 @@ import {
   Wf2MyDelegationsPage,
   Wf2DelegationsPage,
   Wf2ProblemsPage,
+  Wf2EmailsPage,
   Wf2WorklistPage,
   Wf2RequestPage,
   DeniedPage,
@@ -707,6 +708,11 @@ export const router = createBrowserRouter([
                     path: 'workflow-manager-v2/problems',
                     handle: { routeId: 'wf2-problems' },
                     element: <Wf2ProblemsPage />,
+                  },
+                  {
+                    path: 'workflow-manager-v2/emails',
+                    handle: { routeId: 'wf2-emails' },
+                    element: <Wf2EmailsPage />,
                   },
                   {
                     path: 'workflow-manager-v2/worklist',

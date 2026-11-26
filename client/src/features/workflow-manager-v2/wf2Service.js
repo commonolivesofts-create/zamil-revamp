@@ -5,9 +5,16 @@
 import { ApiError, apiClient } from '../../services/api/apiClient.js'
 import {
   ID_PATTERN,
+  check,
+  count,
+  id,
+  isObject,
   list,
+  string,
   readColumnValue,
   readDelegation,
+  readOutboxItem,
+  readSlaRun,
   readRequest,
   readWorklistItem,
   readRuntimeException,
@@ -431,6 +438,41 @@ export function createWf2Service({ client }) {
     async markFyiRead(instanceId) {
       const { data } = await client.post(`${BASE}/requests/${segment(instanceId)}/fyi-read`, {})
       return readRequest(data)
+    },
+
+    // --- E-mails, reminders and recovery (E5) --------------------------------------------------------
+    async listOutbox({ page, pageSize, status } = {}, { signal } = {}) {
+      const result = await client.get(`${BASE}/outbox`, { params: query({ page, pageSize, status }), signal })
+      return readPage(result, readOutboxItem)
+    },
+    async outboxSummary({ signal } = {}) {
+      const { data } = await client.get(`${BASE}/outbox/summary`, { signal })
+      check(isObject(data))
+      return Object.freeze(Object.fromEntries(Object.entries(data).map(([k, n]) => [k, count(n)])))
+    },
+    async sendPendingEmails() {
+      const { data } = await client.post(`${BASE}/outbox/send-pending`, {})
+      return { sent: count(data?.sent), failed: count(data?.failed) }
+    },
+    async retryEmail(outboxId) {
+      const { data } = await client.post(`${BASE}/outbox/${segment(outboxId)}/retry`, {})
+      return readOutboxItem(data)
+    },
+    async cancelEmail(outboxId, rowVersion) {
+      const { data } = await client.post(`${BASE}/outbox/${segment(outboxId)}/cancel`, { rowVersion: rowVersionOf(rowVersion) })
+      return readOutboxItem(data)
+    },
+    async runSla() {
+      const { data } = await client.post(`${BASE}/recovery/run-sla`, {})
+      return readSlaRun(data)
+    },
+    async closeException(exceptionId, { status, note = null, rowVersion }) {
+      const { data } = await client.post(`${BASE}/exceptions/${segment(exceptionId)}/close`, {
+        status,
+        note,
+        rowVersion: rowVersionOf(rowVersion),
+      })
+      return { exceptionId: id(data?.exceptionId), status: string(data?.status) }
     },
 
     // --- Runtime problems (E1) ---------------------------------------------------------------------
