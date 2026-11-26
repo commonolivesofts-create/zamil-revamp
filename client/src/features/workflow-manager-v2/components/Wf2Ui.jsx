@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef } from 'react'
 import { Link } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import { Badge, Feedback } from '@/features/security-administration/components/AdminUi.jsx'
+import { toast } from '@/components/feedback/toastStore.js'
+import { Badge } from '@/features/security-administration/components/AdminUi.jsx'
+import { showFailure } from '../useWf2Action.js'
 import { LIFECYCLE_LABELS, LIFECYCLE_TONES, formJourney, readinessOf } from '../wf2Model.js'
 import '@/styles/workflow-manager-v2.css'
 
@@ -92,24 +94,35 @@ export function Callout({ icon = 'info', children }) {
   )
 }
 
+// Messages already shown as a toast (an object is announced once, whatever re-renders it).
+const announced = new WeakSet()
+
 /**
- * Feedback with a Reload button when the record changed elsewhere (or the outcome is unknown).
- * `focus` moves keyboard focus to a newly shown message — used after a save reloads the editor.
+ * Page feedback. Every message appears as a global toast (top right): outcomes of useWf2Action
+ * are toasted there already (`toasted`); anything else handed in here — for example a success
+ * message carried across a reload — is toasted now. Inline only a Reload bar remains, when the
+ * record changed elsewhere or the outcome is unknown. `focus` moves keyboard focus to that bar.
  */
-export function Wf2Feedback({ feedback, onDismiss, onReload, focus = false }) {
+export function Wf2Feedback({ feedback, onReload, focus = false }) {
   const ref = useRef(null)
+  const reloadable = Boolean(feedback?.reload && onReload)
   useEffect(() => {
-    if (focus && feedback) ref.current?.focus()
-  }, [focus, feedback])
-  if (!feedback) return null
+    if (!feedback || feedback.toasted || announced.has(feedback)) return
+    announced.add(feedback)
+    if (feedback.kind === 'success') toast.success(feedback.message, { title: 'Saved' })
+    else showFailure(feedback)
+  }, [feedback])
+  useEffect(() => {
+    if (focus && reloadable) ref.current?.focus()
+  }, [focus, reloadable, feedback])
+  if (!reloadable) return null
   return (
-    <div ref={ref} tabIndex={-1} className="zrv-wf2-feedback">
-      <Feedback feedback={feedback} onDismiss={onDismiss} />
-      {feedback.reload && onReload && (
-        <button type="button" className="btn-secondary" onClick={onReload}>
-          <OrvexaIcon name="refresh-cw" className="size-4" /> Reload
-        </button>
-      )}
+    <div ref={ref} tabIndex={-1} className="zrv-wf2-reloadbar" role="status">
+      <OrvexaIcon name="refresh-cw" className="size-4" />
+      <span>{feedback.stale ? 'This record was changed elsewhere.' : 'The result was not confirmed.'} Reload to see the latest version.</span>
+      <button type="button" className="btn-secondary" onClick={onReload}>
+        Reload
+      </button>
     </div>
   )
 }

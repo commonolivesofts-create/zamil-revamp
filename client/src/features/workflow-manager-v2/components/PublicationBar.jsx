@@ -46,7 +46,6 @@ export default function PublicationBar({ actions, pending, feedback, onAction, o
           confirmLabel={dialog.label}
           danger={dialog.danger}
           pending={pending}
-          feedback={feedback}
           confirmDisabled={dialog.comment && !comment.trim()}
           onClose={() => setDialog(null)}
           onConfirm={() => run(dialog, comment.trim() || null)}

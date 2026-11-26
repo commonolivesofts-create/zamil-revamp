@@ -128,7 +128,6 @@ export default function Wf2TemplatesPage() {
           description="It starts with a short example you can change. The event decides which values and recipients are available."
           confirmLabel="Create template"
           pending={action.pending}
-          feedback={action.feedback}
           confirmDisabled={!creating.templateName.trim() || Boolean(codeProblem(creating.templateCode))}
           onClose={() => setCreating(null)}
           onConfirm={async () => {

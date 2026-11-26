@@ -145,7 +145,6 @@ export default function Wf2ProblemsPage() {
           }
           confirmLabel={closing.status === 'RESOLVED' ? 'Resolved' : 'Dismiss'}
           pending={action.pending}
-          feedback={action.feedback}
           onClose={() => setClosing(null)}
           onConfirm={async () => {
             const outcome = await action.run(

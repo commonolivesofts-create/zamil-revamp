@@ -7,7 +7,6 @@ import { formatInstant } from '@/features/security-administration/adminFeedback.
 import {
   Badge,
   ConfirmDialog,
-  Feedback,
   Field,
   Pagination,
   ResourceState,
@@ -23,7 +22,7 @@ import {
 } from '../wf2DelegationModel.js'
 import { PAGE_SIZE, WF2, describeWf2Failure } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
-import { EmptyState, FilterSelect, ListCard, LookupProblem, SearchBox, Segmented, Wf2Page } from '../components/Wf2Ui.jsx'
+import { EmptyState, FilterSelect, ListCard, LookupProblem, SearchBox, Segmented, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import DelegationEditor from './DelegationEditor.jsx'
 import '@/styles/workflow-manager-v2.css'
 
@@ -74,7 +73,7 @@ export default function DelegationsView({ admin }) {
         )
       }
     >
-      <Feedback feedback={revoking ? null : action.feedback} onDismiss={() => action.setFeedback(null)} />
+      <Wf2Feedback feedback={revoking ? null : action.feedback} />
       {(admin || mineFromMe) && can(P.create) && <LookupProblem items={[{ resource: options, label: 'the forms and workflows to choose from' }]} />}
       <ListCard
         title={admin ? 'Delegations' : direction === 'TO_ME' ? 'People I am covering for' : 'My substitutes'}
@@ -218,7 +217,6 @@ export default function DelegationsView({ admin }) {
           confirmLabel="Revoke"
           danger
           pending={action.pending}
-          feedback={action.feedback}
           confirmDisabled={needsReason && !revokeReason.trim()}
           onClose={() => setRevoking(null)}
           onConfirm={async () => {

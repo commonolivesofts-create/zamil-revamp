@@ -6,7 +6,6 @@ import usePermissions from '@/features/access/usePermissions.js'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   ConfirmDialog,
-  Feedback,
   Panel,
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
@@ -148,7 +147,7 @@ function StartMapping({ formId, form, onCreated }) {
   }
   return (
     <Panel title="Start the data mapping" description="Choose the table or view that holds one request, its key and its status column. Everything else is added in the editor.">
-      <Feedback feedback={action.feedback} onDismiss={() => action.setFeedback(null)} />
+      <Wf2Feedback feedback={action.feedback} />
       <RecordStep config={config} onChange={setConfig} details={details} readOnly={action.pending} />
       {config.main.object && (
         <div className="field zrv-admin-field">
@@ -302,7 +301,6 @@ function Editor({ formId, detail, history, canEdit, canDelete, canClone, actions
         <PublicationBar
           actions={actions}
           pending={action.pending}
-          feedback={action.feedback}
           disabled={dirty}
           note={dirty ? 'Save or discard your changes first.' : undefined}
           onReload={reload}
@@ -335,7 +333,6 @@ function Editor({ formId, detail, history, canEdit, canDelete, canClone, actions
           confirmLabel="Delete draft"
           danger
           pending={action.pending}
-          feedback={action.feedback}
           onClose={() => setConfirmDelete(false)}
           onConfirm={async () => {
             const outcome = await action.run(() => wf2Service.deleteMapping(formId, detail.mappingId, detail.rowVersion))

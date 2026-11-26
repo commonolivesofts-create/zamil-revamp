@@ -147,7 +147,6 @@ export default function Wf2WorkflowsPage() {
           description="It starts with one level — the requester’s direct supervisor — that you can change in the designer."
           confirmLabel="Create workflow"
           pending={action.pending}
-          feedback={action.feedback}
           confirmDisabled={!values.workflowName.trim() || Boolean(codeProblem(values.workflowCode))}
           onClose={() => setCreating(false)}
           onConfirm={async () => {

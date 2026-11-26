@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
-import { Feedback } from '@/features/security-administration/components/AdminUi.jsx'
 import ApproverEditor from '../designer/ApproverEditor.jsx'
 import { parseSampleFields } from '../wf2DesignModel.js'
 import { WF2, describeWf2Failure } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
+import { Wf2Feedback } from '../components/Wf2Ui.jsx'
 
 const FIXED_TYPES = ['EMPLOYEE', 'ROLE', 'LOOKUP_LIST']
 const LISTS = [
@@ -189,7 +189,7 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
                 </button>
               )}
             </div>
-            {sendState && sendState.kind !== 'pending' && <Feedback feedback={sendState} onDismiss={() => setSendState(null)} />}
+            {sendState && sendState.kind !== 'pending' && <Wf2Feedback feedback={sendState} />}
             {preview.error && <p className="zrv-auth-field-error" role="alert">{preview.error.message}</p>}
             {preview.email && (
               <div className="zrv-wf2-email">

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import '@/components/feedback/ContentSkeleton.css'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import { Feedback } from '@/features/security-administration/components/AdminUi.jsx'
 import { TRIGGER_EVENTS } from '../wf2Contract.js'
 import { EVENT_LABELS, applyFormCode, formPayload, validateForm } from '../wf2Model.js'
 import { ChoiceCards, FormCodeCombobox, FormSection, LiveField } from './Wf2Fields.jsx'
@@ -49,7 +48,7 @@ const initials = (text) =>
 // shows once the field was touched, or after Save). For a new form the code can be picked from
 // the permission catalogue, which also fills the name and module; free text stays allowed.
 // `onSubmit(payload)` performs the request; server field errors arrive through `serverErrors`.
-export default function Wf2FormEditor({ form, modules, formCodes = [], pending, feedback, serverErrors = {}, onSubmit, onCancel }) {
+export default function Wf2FormEditor({ form, modules, formCodes = [], pending, serverErrors = {}, onSubmit, onCancel }) {
   const isNew = !form
   const [values, setValues] = useState(() => (form ? fromForm(form) : { ...EMPTY }))
   const [touched, setTouched] = useState({})
@@ -147,7 +146,6 @@ export default function Wf2FormEditor({ form, modules, formCodes = [], pending, 
   return (
     <form className="zrv-wf2-fedit" onSubmit={submit} noValidate>
       <div className="zrv-wf2-fedit__main">
-        <Feedback feedback={feedback?.kind === 'success' ? null : feedback} />
 
         <FormSection
           no="1"

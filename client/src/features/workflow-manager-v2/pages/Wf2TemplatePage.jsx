@@ -7,7 +7,6 @@ import { formatInstant } from '@/features/security-administration/adminFeedback.
 import {
   ActiveBadge,
   ConfirmDialog,
-  Feedback,
   Panel,
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
@@ -72,7 +71,7 @@ export default function Wf2TemplatePage() {
               </>
             }
           >
-            <Feedback feedback={toggle ? null : action.feedback} onDismiss={() => action.setFeedback(null)} />
+            <Wf2Feedback feedback={toggle ? null : action.feedback} />
             <div className="zrv-wf2-versions-bar">
               <ActiveBadge active={t.isActive} />
               <nav className="zrv-wf2-versions" aria-label="Versions">
@@ -104,7 +103,6 @@ export default function Wf2TemplatePage() {
                 confirmLabel={t.isActive ? 'Deactivate' : 'Activate'}
                 danger={t.isActive}
                 pending={action.pending}
-                feedback={action.feedback}
                 onClose={() => setToggle(false)}
                 onConfirm={async () => {
                   const outcome = await action.run(() => wf2Service.setTemplateActive(t.templateId, !t.isActive, t.rowVersion), { success: 'Template updated.' })
@@ -239,7 +237,6 @@ function Editor({ template, detail, history, hasOpenVersion, vocabulary, resolve
         <PublicationBar
           actions={publicationActions(detail, { can, userId: user?.id ?? null, keys: KEYS })}
           pending={action.pending}
-          feedback={action.feedback}
           disabled={dirty}
           note={dirty ? 'Save or discard your changes first.' : undefined}
           onReload={reload}
@@ -271,7 +268,6 @@ function Editor({ template, detail, history, hasOpenVersion, vocabulary, resolve
           confirmLabel="Delete draft"
           danger
           pending={action.pending}
-          feedback={action.feedback}
           onClose={() => setConfirmDelete(false)}
           onConfirm={async () => {
             const outcome = await action.run(() => wf2Service.deleteTemplateVersion(ids.templateId, ids.versionId, detail.rowVersion))

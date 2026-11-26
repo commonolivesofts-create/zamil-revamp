@@ -102,7 +102,6 @@ export function InformationPanel({ request, action, onChanged }) {
           description="The request continues without the answer; the approver can decide again."
           confirmLabel="Withdraw"
           pending={action.pending}
-          feedback={action.feedback}
           onClose={() => setWithdrawing(false)}
           onConfirm={async () => {
             const outcome = await action.run(() => wf2Service.withdrawInfo(open.rfiId, { rowVersion: open.rowVersion, comment: reason.trim() || null }), {

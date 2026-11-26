@@ -7,7 +7,6 @@ import { formatInstant } from '@/features/security-administration/adminFeedback.
 import {
   ActiveBadge,
   ConfirmDialog,
-  Feedback,
   Panel,
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
@@ -87,7 +86,7 @@ export default function Wf2WorkflowPage() {
               </>
             }
           >
-            <Feedback feedback={confirmActive ? null : action.feedback} onDismiss={() => action.setFeedback(null)} />
+            <Wf2Feedback feedback={confirmActive ? null : action.feedback} />
             <div className="zrv-wf2-versions-bar">
               <ActiveBadge active={wf.isActive} />
               <nav className="zrv-wf2-versions" aria-label="Versions">
@@ -119,7 +118,6 @@ export default function Wf2WorkflowPage() {
                 description="The design of the selected version is copied into a new, independent workflow. Form bindings are not copied, so the original keeps serving its forms."
                 confirmLabel="Create copy"
                 pending={action.pending}
-                feedback={action.feedback}
                 confirmDisabled={!copy.workflowName.trim() || Boolean(codeProblem(copy.workflowCode))}
                 onClose={() => setCopy(null)}
                 onConfirm={async () => {
@@ -148,7 +146,6 @@ export default function Wf2WorkflowPage() {
                 confirmLabel={wf.isActive ? 'Deactivate' : 'Activate'}
                 danger={wf.isActive}
                 pending={action.pending}
-                feedback={action.feedback}
                 onClose={() => setConfirmActive(false)}
                 onConfirm={async () => {
                   const outcome = await action.run(() => wf2Service.setWorkflowActive(wf.workflowId, !wf.isActive, wf.rowVersion), { success: 'Workflow updated.' })
@@ -322,7 +319,6 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
         <PublicationBar
           actions={publicationActions(detail, { can, userId: user?.id ?? null, keys: PUBLICATION_KEYS })}
           pending={action.pending}
-          feedback={action.feedback}
           disabled={dirty}
           note={dirty ? 'Save or discard your changes first.' : undefined}
           onReload={reload}
@@ -355,7 +351,6 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
           confirmLabel="Delete draft"
           danger
           pending={action.pending}
-          feedback={action.feedback}
           onClose={() => setConfirmDelete(false)}
           onConfirm={async () => {
             const outcome = await action.run(() => wf2Service.deleteWorkflowVersion(ids.workflowId, ids.versionId, detail.rowVersion))

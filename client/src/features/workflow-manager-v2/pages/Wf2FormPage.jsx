@@ -7,13 +7,12 @@ import {
   ActiveBadge,
   ConfirmDialog,
   DetailList,
-  Feedback,
   Panel,
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import Wf2FormEditor, { Wf2FormEditorSkeleton } from '../components/Wf2FormEditor.jsx'
-import { Callout, FormJourney, LifecycleBadge, LookupProblem, ReadinessBadge, Wf2Page } from '../components/Wf2Ui.jsx'
+import { Callout, FormJourney, LifecycleBadge, LookupProblem, ReadinessBadge, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { EVENT_LABELS, PATHS, WF2 } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
@@ -56,7 +55,6 @@ function NewForm() {
                 modules={list}
                 formCodes={formCodes.data ?? []}
                 pending={action.pending}
-                feedback={action.feedback}
                 serverErrors={action.fieldErrors}
                 onSubmit={save}
                 onCancel={() => navigate(PATHS.forms)}
@@ -108,7 +106,7 @@ function FormRecord({ formId }) {
             </>
           }
         >
-          {!mode && <Feedback feedback={action.feedback} onDismiss={() => action.setFeedback(null)} />}
+          {!mode && <Wf2Feedback feedback={action.feedback} />}
 
           <Panel
             title="Setup progress"
@@ -139,7 +137,6 @@ function FormRecord({ formId }) {
                 form={record}
                 modules={modules.data || []}
                 pending={action.pending}
-                feedback={action.feedback}
                 serverErrors={action.fieldErrors}
                 onCancel={close}
                 onSubmit={async (payload) =>
@@ -198,7 +195,6 @@ function FormRecord({ formId }) {
               confirmLabel={record.isActive ? 'Deactivate' : 'Activate'}
               danger={record.isActive}
               pending={action.pending}
-              feedback={action.feedback}
               onClose={close}
               onConfirm={async () =>
                 finish(
@@ -221,7 +217,6 @@ function FormRecord({ formId }) {
               confirmLabel={record.runtimeEnabled ? 'Stop' : 'Go live'}
               danger={record.runtimeEnabled}
               pending={action.pending}
-              feedback={action.feedback}
               confirmDisabled={!record.runtimeEnabled && !confirmed}
               onClose={close}
               onConfirm={async () =>

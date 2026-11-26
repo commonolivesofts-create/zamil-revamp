@@ -107,7 +107,6 @@ export default function Wf2RequestPage() {
               confirmLabel="Cancel request"
               danger
               pending={action.pending}
-              feedback={action.feedback}
               confirmDisabled={!reason.trim()}
               onClose={() => setCancelling(false)}
               onConfirm={async () => {
@@ -260,7 +259,6 @@ function DecisionPanel({ task, action, onDecided, onTransfer, onAsk }) {
           confirmLabel={DECISION_LABELS[confirming]}
           danger={confirming === 'REJECT'}
           pending={action.pending}
-          feedback={action.feedback}
           onClose={() => setConfirming(null)}
           onConfirm={() => send(confirming)}
         >
