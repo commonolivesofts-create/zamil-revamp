@@ -246,3 +246,83 @@ export function filterColumns(columns, text) {
     [c.label, c.name, TYPE_LABELS[c.type] ?? c.dataType].some((part) => String(part ?? '').toLowerCase().includes(q)),
   )
 }
+
+// --- live checklist ------------------------------------------------------------------------------
+/**
+ * What the mapping still needs, checked in the browser as the user edits (the database checks
+ * run again on save). Each item: { id, step, label, ok, hint }. Items that do not apply (no
+ * related records, no lines, no scope) are left out.
+ */
+export function liveChecks(config, details = new Map()) {
+  const main = details.get(config.main.object)?.data
+  const keySet = new Set(config.main.key)
+  const enforced = (main?.uniqueKeys ?? []).some((k) => k.columns.length && k.columns.every((c) => keySet.has(c)))
+  const roles = new Set(config.fields.map((f) => f.role).filter(Boolean))
+  const checks = [
+    { id: 'object', step: 'record', label: 'Choose the business record table or view', ok: Boolean(config.main.object) },
+    { id: 'key', step: 'record', label: 'Choose the record key', ok: config.main.key.length > 0 },
+    {
+      id: 'key-confirmed',
+      step: 'record',
+      label: 'Key identifies one record',
+      hint: 'Use a database key, or tick the owner’s confirmation.',
+      ok: config.main.key.length > 0 && (enforced || config.main.keyAttested === true),
+    },
+  ]
+  config.lookups.forEach((lookup, index) =>
+    checks.push({
+      id: `lookup-${lookup.id}`,
+      step: 'related',
+      label: `Complete related record ${index + 1}${lookup.label ? ` (${lookup.label})` : ''}`,
+      ok: Boolean(lookup.object) && lookup.join.length > 0 && lookup.join.every((j) => j.parentColumn && j.column),
+    }),
+  )
+  config.lines.forEach((line, index) =>
+    checks.push({
+      id: `line-${line.id}`,
+      step: 'lines',
+      label: `Complete detail lines ${index + 1}${line.label ? ` (${line.label})` : ''}`,
+      ok: Boolean(line.object) && line.join.length > 0 && line.join.every((j) => j.parentColumn && j.column),
+    }),
+  )
+  checks.push(
+    { id: 'fields', step: 'fields', label: 'Use at least one value', ok: config.fields.length > 0 },
+    {
+      id: 'requester',
+      step: 'fields',
+      label: 'Mark the requester',
+      hint: 'Give the requester’s employee number the Requester role.',
+      ok: roles.has('REQUESTER'),
+    },
+    {
+      id: 'names',
+      step: 'fields',
+      label: 'Give every value a business name',
+      ok: config.fields.length > 0 && config.fields.every((f) => String(f.label ?? '').trim()),
+    },
+    { id: 'status', step: 'status', label: 'Choose the status column', ok: Boolean(config.status.column) },
+    {
+      id: 'outcomes',
+      step: 'status',
+      label: 'Map the In approval, Approved and Rejected values',
+      ok: Boolean(config.status.column) && REQUIRED_OUTCOMES.every((o) => String(config.status.values?.[o] ?? '').trim()),
+    },
+  )
+  if (config.scope?.type === 'FIELD') {
+    checks.push({ id: 'scope', step: 'status', label: 'Choose the organization field', ok: Boolean(config.scope.field) })
+  }
+  return checks
+}
+
+const valueAt = (config, path) =>
+  path
+    .replace(/\[(\d+)\]/g, '.$1')
+    .split('.')
+    .filter(Boolean)
+    .reduce((value, key) => (value == null ? undefined : value[key]), config)
+
+/** True when the part of the mapping a saved finding points at was edited since the save. */
+export function changedSinceSave(path, saved, current) {
+  if (!path) return false
+  return JSON.stringify(valueAt(saved, path)) !== JSON.stringify(valueAt(current, path))
+}

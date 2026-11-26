@@ -174,3 +174,29 @@ test('data mapping: tables and views are matched to the form and columns searche
   assert.deepEqual(filterColumns(columns, 'date').map((c) => c.name), ['CREATION_DATE'])
   assert.equal(filterColumns(columns, '').length, 2)
 })
+
+test('data mapping: the live checklist updates as the mapping is edited', async () => {
+  const { liveChecks, changedSinceSave, emptyConfig } = await import('../src/features/workflow-manager-v2/wf2MappingModel.js')
+  const blank = emptyConfig()
+  const open = (config, details) => liveChecks(config, details).filter((c) => !c.ok).map((c) => c.id)
+  assert.deepEqual(open(blank), ['object', 'key', 'key-confirmed', 'fields', 'requester', 'names', 'status', 'outcomes'])
+
+  const details = new Map([['REQ', { status: 'ready', data: { uniqueKeys: [{ name: 'PK', columns: ['ID'] }] } }]])
+  const done = {
+    ...blank,
+    main: { object: 'REQ', key: ['ID'], keyAttested: false },
+    fields: [{ key: 'r', label: 'Requester', source: 'main', column: 'BY', type: 'NUMBER', role: 'REQUESTER' }],
+    status: { column: 'STATUS', values: { IN_PROCESS: 'P', APPROVED: 'A', REJECTED: 'R' } },
+  }
+  assert.deepEqual(open(done, details), [])
+  // A key the database does not enforce needs the owner's confirmation.
+  assert.deepEqual(open({ ...done, main: { ...done.main, key: ['OTHER'] } }, details), ['key-confirmed'])
+  assert.deepEqual(open({ ...done, main: { ...done.main, key: ['OTHER'], keyAttested: true } }, details), [])
+  // Related records appear in the checklist only when they exist.
+  const withLookup = { ...done, lookups: [{ id: 'emp', label: 'Employee', object: '', join: [{ parentColumn: '', column: '' }] }] }
+  assert.deepEqual(open(withLookup, details), ['lookup-emp'])
+
+  assert.equal(changedSinceSave('main.key', done, { ...done, main: { ...done.main, key: ['X'] } }), true)
+  assert.equal(changedSinceSave('fields[0].label', done, done), false)
+  assert.equal(changedSinceSave('lookups[0].object', withLookup, { ...withLookup, lookups: [{ ...withLookup.lookups[0], object: 'EMP' }] }), true)
+})

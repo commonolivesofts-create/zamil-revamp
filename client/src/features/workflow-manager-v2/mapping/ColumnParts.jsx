@@ -174,6 +174,9 @@ export function KeyColumns({ columns, value, onChange, disabled, max = 5, enforc
                 disabled={disabled || (!on && selected.size >= max)}
                 onChange={() => onChange(on ? value.filter((k) => k !== column.name) : [...value, column.name])}
               />
+              <span className="zrv-wf2-keycard__pick" aria-hidden="true">
+                {on ? value.indexOf(column.name) + 1 : ''}
+              </span>
               <span className="zrv-wf2-keycard__text">
                 <b>{column.label}</b>
                 <small className="zrv-wf2-code">{column.name}</small>
@@ -182,11 +185,6 @@ export function KeyColumns({ columns, value, onChange, disabled, max = 5, enforc
                 {enforcedColumns.has(column.name) && <span className="zrv-wf2-keycard__db">DB key</span>}
                 <TypeBadge type={column.type} dataType={column.dataType} />
               </span>
-              {on && (
-                <span className="zrv-wf2-keycard__order" aria-hidden="true">
-                  {value.indexOf(column.name) + 1}
-                </span>
-              )}
             </label>
           )
         })}

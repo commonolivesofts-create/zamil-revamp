@@ -3,14 +3,12 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import useAuth from '@/features/auth/useAuth.js'
 import usePermissions from '@/features/access/usePermissions.js'
-import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   ConfirmDialog,
   Panel,
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import FindingsPanel from '../components/FindingsPanel.jsx'
 import PublicationBar from '../components/PublicationBar.jsx'
 import { Callout, LifecycleBadge, StepDot, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import {
@@ -21,6 +19,7 @@ import {
   RelatedStep,
   StatusStep,
 } from '../mapping/MappingSteps.jsx'
+import MappingSidebar from '../mapping/MappingSidebar.jsx'
 import useSourceDetails, { columnsOf } from '../mapping/useSourceDetails.js'
 import useWf2Action from '../useWf2Action.js'
 import {
@@ -28,9 +27,9 @@ import {
   emptyConfig,
   findingsByStep,
   isEditable,
+  liveChecks,
   objectsOf,
   publicationActions,
-  stepOf,
 } from '../wf2MappingModel.js'
 import { PATHS, WF2 } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
@@ -229,102 +228,121 @@ function Editor({ formId, form, detail, history, canEdit, canDelete, canClone, a
     if (outcome.status === 'success') changed(detail.mappingId, 'Draft saved and checked against the database.')
   }
 
+  const checks = liveChecks(config, details)
+  const stepIndex = STEPS.findIndex((s) => s.key === step)
+  const current = STEPS[stepIndex]
+  const stepState = (key) => {
+    const mine = checks.filter((c) => c.step === key)
+    return mine.length && mine.every((c) => c.ok) ? 'done' : mine.some((c) => !c.ok) ? 'todo' : 'none'
+  }
+
   return (
     <>
-      <Panel
-        title={`Version ${detail.versionNo}`}
-        description={
-          canEdit
-            ? 'Draft: changes are checked against the live database every time you save.'
-            : `${detail.lifecycleState.charAt(0)}${detail.lifecycleState.slice(1).toLowerCase()} — read only. Published versions never change; create a new version instead.`
-        }
-        actions={
-          <>
-            {canEdit && (
-              <>
-                <button type="button" className="btn-secondary" disabled={!dirty || action.pending} onClick={() => setConfig(detail.config)}>
-                  Discard changes
-                </button>
-                <button type="button" className="btn-primary" disabled={!dirty || action.pending} onClick={save}>
-                  {action.pending ? 'Saving…' : 'Save draft'}
-                </button>
-              </>
-            )}
-            {canClone && (
+      <div className="zrv-wf2-mapwork">
+        <section className="zrv-admin-panel zrv-wf2-mapmain" aria-label="Mapping editor">
+          <Wf2Feedback feedback={confirmDelete ? null : (action.feedback ?? carry.flash)} onReload={reload} focus />
+          <nav className="zrv-wf2-tabs zrv-wf2-stepper zrv-wf2-mapsteps" aria-label="Mapping steps">
+            {STEPS.map((s, index) => (
               <button
+                key={s.key}
                 type="button"
-                className="btn-secondary"
-                disabled={action.pending}
-                onClick={async () => {
-                  const outcome = await action.run(() => wf2Service.createMapping(formId, { cloneFromMappingId: detail.mappingId }))
-                  if (outcome.status === 'success') changed(outcome.value.mappingId, `Version ${outcome.value.versionNo} created as a draft.`)
-                }}
+                className="zrv-wf2-tab"
+                data-state={stepState(s.key)}
+                aria-current={step === s.key ? 'step' : undefined}
+                onClick={() => setStep(s.key)}
               >
-                <OrvexaIcon name="copy" className="size-4" /> New version from this
+                <span className="zrv-wf2-tab__no">{stepState(s.key) === 'done' ? <OrvexaIcon name="check" /> : index + 1}</span> {s.label}
+                <StepDot counts={counts[s.key]} />
               </button>
-            )}
-            {canDelete && (
-              <button type="button" className="btn-secondary zrv-admin-danger" disabled={action.pending} onClick={() => setConfirmDelete(true)}>
-                Delete draft
-              </button>
-            )}
-          </>
-        }
-      >
-        <Wf2Feedback
-          feedback={confirmDelete ? null : (action.feedback ?? carry.flash)}
-          onDismiss={() => { action.setFeedback(null); carry.setFlash(null) }}
-          onReload={reload}
-          focus
-        />
-        <nav className="zrv-wf2-tabs" aria-label="Mapping steps">
-          {STEPS.map((s, index) => (
-            <button key={s.key} type="button" className="zrv-wf2-tab" aria-current={step === s.key ? 'step' : undefined} onClick={() => setStep(s.key)}>
-              <span className="zrv-wf2-tab__no">{index + 1}</span> {s.label}
-              <StepDot counts={counts[s.key]} />
-            </button>
-          ))}
-        </nav>
-        <p className="zrv-admin-hint">{STEPS.find((s) => s.key === step).hint}</p>
-        {step === 'preview' ? (
-          <PreviewStep formId={formId} version={detail} config={config} dirty={dirty} />
-        ) : (
-          <StepComponent config={config} onChange={setConfig} details={details} readOnly={readOnly} form={form} />
-        )}
-      </Panel>
+            ))}
+          </nav>
 
-      <Panel title="Checks" description={dirty ? 'Showing the checks of the last saved draft.' : 'Re-checked against the live database when this version was opened.'}>
-        <FindingsPanel findings={detail.findings} stepOf={stepOf} steps={STEPS} onOpen={setStep} />
-      </Panel>
-
-      <Panel title="Review and publication" description="An independent reviewer approves; an authorized publisher publishes. Publishing alone does not start live approvals.">
-        <PublicationBar
-          actions={actions}
-          pending={action.pending}
-          disabled={dirty}
-          note={dirty ? 'Save or discard your changes first.' : undefined}
-          onReload={reload}
-          onAction={async (path, comment) => {
-            const outcome = await action.run(() =>
-              wf2Service.mappingAction(formId, detail.mappingId, path, { rowVersion: detail.rowVersion, comment }),
-            )
-            if (outcome.status === 'success') changed(detail.mappingId, `Version ${outcome.value.versionNo} is now ${outcome.value.lifecycleState.toLowerCase()}.`)
-            return outcome
-          }}
-        />
-        <ResourceState resource={history} label="history" empty="No review activity yet." loadingVariant="inline">
-          {(items) => (
-            <ol className="zrv-wf2-history">
-              {items.map((item) => (
-                <li key={item.reviewId}>
-                  <b>{item.action.replace('_', ' ').toLowerCase()}</b> by {item.actorName ?? 'unknown'} · {formatInstant(item.actedAt)}
-                  {item.comment && <q>{item.comment}</q>}
-                </li>
-              ))}
-            </ol>
+          <div className="zrv-wf2-mapmain__head">
+            <div>
+              <h2>{current.label}</h2>
+              <p>{current.hint}</p>
+            </div>
+            <div className="zrv-wf2-mapmain__tools">
+              {canClone && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={action.pending}
+                  onClick={async () => {
+                    const outcome = await action.run(() => wf2Service.createMapping(formId, { cloneFromMappingId: detail.mappingId }))
+                    if (outcome.status === 'success') changed(outcome.value.mappingId, `Version ${outcome.value.versionNo} created as a draft.`)
+                  }}
+                >
+                  <OrvexaIcon name="copy" className="size-4" /> New version
+                </button>
+              )}
+              {canDelete && (
+                <button type="button" className="btn-secondary zrv-admin-danger" disabled={action.pending} onClick={() => setConfirmDelete(true)}>
+                  <OrvexaIcon name="trash-2" className="size-4" /> Delete draft
+                </button>
+              )}
+            </div>
+          </div>
+          {!canEdit && (
+            <p className="zrv-wf2-mapmain__readonly">
+              <OrvexaIcon name="lock" className="size-4" /> Read only — published versions never change. Create a new version to edit.
+            </p>
           )}
-        </ResourceState>
-      </Panel>
+
+          <div className="zrv-wf2-mapmain__body">
+            {step === 'preview' ? (
+              <PreviewStep formId={formId} version={detail} config={config} dirty={dirty} />
+            ) : (
+              <StepComponent config={config} onChange={setConfig} details={details} readOnly={readOnly} form={form} />
+            )}
+          </div>
+
+          <div className="zrv-wf2-mapmain__nav">
+            <button type="button" className="btn-secondary" disabled={stepIndex <= 0} onClick={() => setStep(STEPS[stepIndex - 1].key)}>
+              <OrvexaIcon name="arrow-left" className="size-4" /> Back
+            </button>
+            <span>Step {stepIndex + 1} of {STEPS.length}</span>
+            {stepIndex < STEPS.length - 1 ? (
+              <button type="button" className="btn-primary" onClick={() => setStep(STEPS[stepIndex + 1].key)}>
+                Next: {STEPS[stepIndex + 1].label} <OrvexaIcon name="arrow-right" className="size-4" />
+              </button>
+            ) : (
+              <span />
+            )}
+          </div>
+        </section>
+
+        <MappingSidebar
+          detail={detail}
+          checks={checks}
+          findings={detail.findings}
+          savedConfig={detail.config}
+          config={config}
+          dirty={dirty}
+          canEdit={canEdit}
+          pending={action.pending}
+          onSave={save}
+          onDiscard={() => setConfig(detail.config)}
+          onOpen={setStep}
+          history={history}
+          publication={
+            <PublicationBar
+              actions={actions}
+              pending={action.pending}
+              disabled={dirty}
+              note={dirty ? 'Save or discard your changes first.' : undefined}
+              onReload={reload}
+              onAction={async (path, comment) => {
+                const outcome = await action.run(() =>
+                  wf2Service.mappingAction(formId, detail.mappingId, path, { rowVersion: detail.rowVersion, comment }),
+                )
+                if (outcome.status === 'success') changed(detail.mappingId, `Version ${outcome.value.versionNo} is now ${outcome.value.lifecycleState.toLowerCase()}.`)
+                return outcome
+              }}
+            />
+          }
+        />
+      </div>
 
       {confirmDelete && (
         <ConfirmDialog
