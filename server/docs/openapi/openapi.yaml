@@ -14726,6 +14726,276 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/monitor/requests:
+    get:
+      operationId: wf2MonitorRequests
+      tags:
+        - Workflow Manager V2
+      summary: All requests (monitoring)
+      description: Every request of every form, newest first, with its current level, who it waits for, the next due time and the overdue / waiting-for-information flags. search matches the reference, the requester name or exact employee number. Requires `WORKFLOW_MANAGER_V2.MONITOR:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2Page'
+        - $ref: '#/components/parameters/Wf2PageSize'
+        - $ref: '#/components/parameters/Wf2Search'
+        - name: status
+          in: query
+          schema:
+            enum:
+              - IN_PROCESS
+              - RETURNED
+              - APPROVED
+              - REJECTED
+              - CANCELLED
+        - name: formId
+          in: query
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
+        - name: overdue
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: All requests (monitoring)
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                  - pagination
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Wf2MonitoredRequest'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+                  meta:
+                    $ref: '#/components/schemas/ResponseMeta'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/monitor/summary:
+    get:
+      operationId: wf2MonitorSummary
+      tags:
+        - Workflow Manager V2
+      summary: Monitoring numbers
+      description: Requests by status, open and overdue tasks, open questions, failed e-mails, open problems, and requests per form. Requires `WORKFLOW_MANAGER_V2.MONITOR:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: Monitoring numbers
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          byStatus:
+                            type: object
+                            additionalProperties:
+                              type: integer
+                          openTasks:
+                            type: integer
+                          overdueTasks:
+                            type: integer
+                          openQuestions:
+                            type: integer
+                          failedEmails:
+                            type: integer
+                          openProblems:
+                            type: integer
+                          forms:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                formId:
+                                  type: string
+                                  pattern: ^[1-9][0-9]{0,18}$
+                                formName:
+                                  type: string
+                                running:
+                                  type: integer
+                                total:
+                                  type: integer
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/monitor/export:
+    get:
+      operationId: wf2MonitorExport
+      tags:
+        - Workflow Manager V2
+      summary: Export requests (CSV)
+      description: The filtered monitoring list as CSV (at most 5000 rows; truncated says when more matched). Requires `WORKFLOW_MANAGER_V2.MONITOR:VIEW` and `WORKFLOW_MANAGER_V2.MONITOR:EXPORT`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2Search'
+        - name: status
+          in: query
+          schema:
+            enum:
+              - IN_PROCESS
+              - RETURNED
+              - APPROVED
+              - REJECTED
+              - CANCELLED
+        - name: formId
+          in: query
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
+        - name: overdue
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Export requests (CSV)
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          filename:
+                            type: string
+                          rows:
+                            type: integer
+                          truncated:
+                            type: boolean
+                          csv:
+                            type: string
+                            description: UTF-8 CSV with a byte-order mark; formula-looking cells are prefixed with an apostrophe.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/requests/{instanceId}/cancel:
+    post:
+      operationId: wf2CancelRequest
+      tags:
+        - Workflow Manager V2
+      summary: Cancel a request
+      description: The requester or submitter, or an administrator (RECOVERY:MANAGE), cancels a request in approval or returned for correction, with a reason. Open tasks close, waiting levels and an open question end, and the form is set to CANCELLED by its handler (nothing is saved if it cannot be). 403 NOT_ALLOWED; 409 REQUEST_CLOSED, COMMENT_REQUIRED, STALE_RECORD, STATUS_NOT_APPLIED. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2InstanceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - comment
+                - rowVersion
+              properties:
+                comment:
+                  type: string
+                  minLength: 1
+                  maxLength: 4000
+                rowVersion:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: Cancel a request
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Request'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/exceptions:
     get:
       operationId: wf2ListExceptions
@@ -18336,6 +18606,11 @@ components:
         canReassignAny:
           type: boolean
           description: The signed-in administrator may reassign any open task of this request.
+        canCancel:
+          type: boolean
+          description: The signed-in user may cancel this request.
+        rowVersion:
+          type: integer
         rfis:
           type: array
           items:
@@ -18425,6 +18700,28 @@ components:
                 type: string
             waitingForInformation:
               type: boolean
+    Wf2MonitoredRequest:
+      allOf:
+        - $ref: '#/components/schemas/Wf2WorklistItem'
+        - type: object
+          properties:
+            waitingFor:
+              type:
+                - string
+                - 'null'
+            nextDueAt:
+              type:
+                - string
+                - 'null'
+              format: date-time
+            overdue:
+              type: boolean
+            waitingForInformation:
+              type: boolean
+            requesterNumber:
+              type:
+                - string
+                - 'null'
     Wf2OutboxItem:
       type: object
       properties:

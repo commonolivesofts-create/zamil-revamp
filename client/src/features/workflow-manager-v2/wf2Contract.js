@@ -736,6 +736,7 @@ export function readRequest(value) {
       return Object.freeze({
         stageId: id(s.stageId),
         stageNo: count(s.stageNo),
+        iterationNo: optionalCount(s.iterationNo) ?? 1,
         levelName: string(s.levelName),
         mode: string(s.mode),
         status: string(s.status),
@@ -772,6 +773,8 @@ export function readRequest(value) {
       })
     }),
     canReassignAny: value.canReassignAny === true,
+    canCancel: value.canCancel === true,
+    rowVersion: optionalCount(value.rowVersion),
     requesterUserId: optionalId(value.requesterUserId),
     unreadFyiIds: list(value.unreadFyiIds ?? [], id),
     rfis: list(value.rfis ?? [], (q) => {
@@ -844,4 +847,39 @@ export function readSlaRun(value) {
       ['checked', 'reminders', 'escalations', 'waitingForInformation', 'problems', 'emailsSent', 'emailsFailed'].map((k) => [k, count(value[k])]),
     ),
   )
+}
+
+// --- monitoring (E6) -------------------------------------------------------------------------------
+export function readMonitoredRequest(value) {
+  check(isObject(value))
+  return Object.freeze({
+    ...readWorklistItem(value),
+    requesterNumber: text(value.requesterNumber),
+    waitingFor: text(value.waitingFor),
+    nextDueAt: instant(value.nextDueAt),
+    overdue: value.overdue === true,
+    waitingForInformation: value.waitingForInformation === true,
+  })
+}
+
+export function readMonitorSummary(value) {
+  check(isObject(value) && isObject(value.byStatus))
+  return Object.freeze({
+    byStatus: Object.freeze(Object.fromEntries(Object.entries(value.byStatus).map(([k, n]) => [k, count(n)]))),
+    openTasks: count(value.openTasks),
+    overdueTasks: count(value.overdueTasks),
+    openQuestions: count(value.openQuestions),
+    failedEmails: count(value.failedEmails),
+    openProblems: count(value.openProblems),
+    forms: list(value.forms ?? [], (f) => {
+      check(isObject(f))
+      return Object.freeze({ formId: id(f.formId), formName: string(f.formName), running: count(f.running), total: count(f.total) })
+    }),
+  })
+}
+
+export function readExport(value) {
+  check(isObject(value))
+  check(typeof value.filename === 'string' && /^[\w.-]{1,100}\.csv$/.test(value.filename))
+  return Object.freeze({ filename: value.filename, rows: count(value.rows), truncated: bool(value.truncated), csv: string(value.csv) })
 }

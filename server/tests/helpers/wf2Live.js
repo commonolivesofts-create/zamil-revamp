@@ -75,7 +75,7 @@ export async function setupLiveForm({
       mahmood: WORKLIST,
       bader: WORKLIST,
       carol: WORKLIST,
-      monitor: ['WORKLIST:VIEW', 'MONITOR:VIEW'],
+      monitor: ['WORKLIST:VIEW', 'MONITOR:VIEW', 'MONITOR:EXPORT'],
       recovery: ['WORKLIST:VIEW', 'RECOVERY:MANAGE'],
     },
     handlers: [handler],

@@ -190,6 +190,15 @@ export default defineModule({
       name: 'Workflow V2 Monitoring',
       description: 'Monitor workflow requests and export audit data.',
       actions: ['VIEW', 'EXPORT'],
+      navigation: [
+        page({
+          id: 'wf2-monitor',
+          path: '/workflow-manager-v2/monitor',
+          title: 'Monitoring',
+          icon: 'activity',
+          order: 55,
+        }),
+      ],
     },
     {
       code: 'RECOVERY',

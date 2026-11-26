@@ -13,9 +13,9 @@ V2 lets a trained business administrator give an existing form an approval route
 | 7 | [Onboard another form](07-ONBOARD-ANOTHER-FORM.md) | Reuse a workflow for the next form, using the [form setup sheet](FORM-SETUP-SHEET.md). |
 | 8 | [Integrate a form](08-FORM-INTEGRATION.md) | *(form development teams)* Connect the form's submit button and status to V2. |
 | 9 | [Approve requests](09-APPROVE-REQUESTS.md) | *(approvers and requesters)* Use *My approvals* to decide and follow requests. |
-| 10 | [Emails, reminders and problems](10-EMAILS-REMINDERS-AND-PROBLEMS.md) | *(administrators)* Follow emails, retry failures, run or schedule reminders, close runtime problems. |
+| 10 | [Monitoring, emails, reminders and problems](10-EMAILS-REMINDERS-AND-PROBLEMS.md) | *(administrators)* Watch every request, export, retry emails, run or schedule reminders, close runtime problems. |
 
-> **What V2 does today.** Configuration is complete, **submission** works (E1), and approvers decide in **My approvals** (E2) through every level to the final status. Delegations apply to new tasks, and tasks can be forwarded or reassigned (E3). Approvers can ask for information, and FYI items can be marked as read (E4). Workflow emails are sent with every step, with reminders, escalation and a retry page (E5). Monitoring and the acceptance kit follow (E6–E7). **Publishing a workflow never changes how a form is approved** — only a form that its team has integrated and an administrator has switched on (*Go live*) runs on V2.
+> **What V2 does today.** Configuration is complete, **submission** works (E1), and approvers decide in **My approvals** (E2) through every level to the final status. Delegations apply to new tasks, and tasks can be forwarded or reassigned (E3). Approvers can ask for information, and FYI items can be marked as read (E4). Workflow emails are sent with every step, with reminders, escalation and a retry page (E5). Returned requests continue after correction, requests can be cancelled, and administrators monitor and export every request (E6). The acceptance kit follows (E7). **Publishing a workflow never changes how a form is approved** — only a form that its team has integrated and an administrator has switched on (*Go live*) runs on V2.
 
 ## Before you start (one time, by an application administrator)
 

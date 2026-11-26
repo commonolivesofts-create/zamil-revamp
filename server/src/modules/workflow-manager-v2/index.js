@@ -9,6 +9,7 @@ import { createDelegationsService } from './delegations/delegations.service.js';
 import { createSubmissionService } from './runtime/submission.service.js';
 import { createApprovalsService } from './runtime/approvals.service.js';
 import { createRecoveryService } from './runtime/recovery.service.js';
+import { createMonitorService } from './runtime/monitor.service.js';
 import { PERMISSIONS } from './wf2.catalog.js';
 import {
   createWorkflowCompatibility,
@@ -44,6 +45,7 @@ export function createWorkflowManagerV2Router({
   const services = {
     templates,
     delegations: createDelegationsService({ ...common, repository: repositories.delegations }),
+    monitor: createMonitorService({ ...common, repository: repositories.runtime }),
     recovery: createRecoveryService({
       ...common,
       repository: repositories.runtime,

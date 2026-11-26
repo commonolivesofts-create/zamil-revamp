@@ -178,6 +178,12 @@ export function createApprovalsService({
       },
       requesterUserId: instance.requesterUserId,
       unreadFyiIds,
+      // The requester / submitter, or an administrator, may cancel a request still running.
+      canCancel:
+        ['IN_PROCESS', 'RETURNED'].includes(instance.status) &&
+        (instance.requesterUserId === actor.userId ||
+          instance.submittedBy === actor.userId ||
+          admin),
     };
   }
 
@@ -730,7 +736,101 @@ export function createApprovalsService({
     return read((c) => detail(c, actor, instanceId));
   }
 
+  /**
+   * Cancel a running request (E6): the requester or submitter, or an administrator, with a
+   * reason. Open tasks close, waiting levels and any open question end, the form is set to
+   * CANCELLED by its handler (nothing is saved if the form cannot), and people are told.
+   */
+  async function cancelRequest(actor, instanceId, { comment, rowVersion }) {
+    const stamp = clock().toISOString();
+    const asAdmin = await canRecover(actor);
+    const queued = [];
+    await recordingFailures(() =>
+      write(async (c) => {
+        const instance = await repository.findRequest(c, instanceId, { forUpdate: true });
+        if (!instance) throw notFound('Request');
+        const own =
+          instance.requesterUserId === actor.userId || instance.submittedBy === actor.userId;
+        if (!own && !asAdmin) {
+          if (await repository.isParticipant(c, instanceId, actor.userId)) {
+            throw new AppError(
+              403,
+              'NOT_ALLOWED',
+              'Only the requester or an administrator can cancel this request.',
+            );
+          }
+          throw notFound('Request');
+        }
+        if (!['IN_PROCESS', 'RETURNED'].includes(instance.status)) {
+          throw conflict('REQUEST_CLOSED', 'This request is no longer running.');
+        }
+        if (instance.rowVersion !== rowVersion) throw stale('request');
+        if (!comment?.trim()) throw conflict('COMMENT_REQUIRED', 'Give the reason for cancelling.');
+        const tasks = await repository.listTasks(c, instanceId);
+        const holders = tasks
+          .filter((t) => t.status === 'OPEN')
+          .map((t) => ({ userId: t.holderUserId }));
+        await repository.closeOpenTasks(c, { instanceId, at: stamp });
+        for (const stage of await repository.listStages(c, instanceId)) {
+          if (stage.status === 'ACTIVE')
+            await repository.updateStage(c, stage.stageId, {
+              status: 'CANCELLED',
+              completedAt: stamp,
+            });
+        }
+        await repository.cancelPendingStages(c, instanceId, stamp);
+        await repository.cancelOpenRfis(c, instanceId);
+        await repository.updateRequest(c, instanceId, {
+          status: 'CANCELLED',
+          currentStageNo: instance.currentStageNo,
+          completedAt: stamp,
+        });
+        const history = (entry) => repository.insertAction(c, { instanceId, at: stamp, ...entry });
+        await history({
+          actionCode: 'REQUEST_CANCELLED',
+          actorUserId: actor.userId,
+          comment: comment.trim(),
+          detail: asAdmin && !own ? { byAdministrator: true } : null,
+        });
+        await applyStatus(c, instance, 'CANCELLED', actor.userId);
+        await history({
+          actionCode: 'STATUS_APPLIED',
+          actorUserId: actor.userId,
+          detail: { status: 'CANCELLED' },
+        });
+        queued.push(
+          ...(await mailer.enqueue(c, {
+            instance,
+            event: 'CANCELLED',
+            key: `request:${instanceId}:CANCELLED`,
+            people: {
+              REQUESTER: requesterPeople(instance),
+              TASK_ASSIGNEES: holders,
+              ACTOR: [{ userId: actor.userId }],
+              PRIOR_APPROVERS: tasks
+                .filter((t) => t.outcome === 'APPROVED')
+                .map((t) => ({ userId: t.completedBy ?? t.holderUserId })),
+            },
+            values: {
+              actionName: 'Cancelled',
+              actorName: await nameOf(c, actor.userId),
+              comment: comment.trim(),
+              status: 'CANCELLED',
+            },
+          })),
+        );
+      }),
+    );
+    await mailer.dispatch(queued);
+    logger.info(
+      { event: 'WF2_CANCELLED', instanceId, actorUserId: actor.userId },
+      'Workflow V2 request cancelled',
+    );
+    return read((c) => detail(c, actor, instanceId));
+  }
+
   return {
+    cancelRequest,
     askInfo,
     answerInfo,
     cancelInfo,

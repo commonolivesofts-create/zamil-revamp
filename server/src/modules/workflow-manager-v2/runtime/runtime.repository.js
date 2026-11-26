@@ -79,12 +79,13 @@ export async function insertStage(connection, s) {
     `INSERT INTO xx_zrv_wf2_stages
        (instance_id, stage_no, iteration_no, level_id, level_name, approval_mode, quorum, status,
         activated_at, completed_at)
-     VALUES (:instanceId, :stageNo, 1, :levelId, :levelName, :approvalMode, :quorum, :status, :activatedAt,
+     VALUES (:instanceId, :stageNo, :iterationNo, :levelId, :levelName, :approvalMode, :quorum, :status, :activatedAt,
              :completedAt)
      RETURNING stage_id INTO :id`,
     {
       instanceId: s.instanceId,
       stageNo: s.stageNo,
+      iterationNo: s.iterationNo ?? 1,
       levelId: s.levelId,
       levelName: s.levelName,
       approvalMode: s.mode,
@@ -453,6 +454,15 @@ export async function updateRequest(
             row_version = row_version + 1
       WHERE instance_id = :instanceId`,
     { status, currentStageNo: currentStageNo ?? null, completedAt: tsIn(completedAt), instanceId },
+  );
+}
+
+/** Withdraws any open request for information (when a request is cancelled). */
+export async function cancelOpenRfis(connection, instanceId) {
+  await connection.execute(
+    `UPDATE xx_zrv_wf2_rfis SET status = 'CANCELLED', row_version = row_version + 1
+      WHERE instance_id = :instanceId AND status = 'OPEN'`,
+    { instanceId },
   );
 }
 
@@ -988,4 +998,118 @@ export async function closeException(
     { status, note: note ?? null, actorUserId, exceptionId, rowVersion },
   );
   return result.rowsAffected === 1;
+}
+
+// --- monitoring (E6) -----------------------------------------------------------------------------------
+const MONITOR_COLUMNS = `${REQUEST_SUMMARY},
+       (SELECT LISTAGG(e.full_name, ', ') WITHIN GROUP (ORDER BY e.full_name)
+          FROM xx_zrv_wf2_tasks t
+          JOIN xx_zrv_users u ON u.user_id = t.holder_user_id
+          JOIN xx_digi_emp_master e ON e.employee_number = u.employee_number
+         WHERE t.instance_id = i.instance_id AND t.status = 'OPEN') AS waiting_for,
+       (SELECT MIN(t.due_at) FROM xx_zrv_wf2_tasks t
+         WHERE t.instance_id = i.instance_id AND t.status = 'OPEN') AS next_due_at,
+       CASE WHEN EXISTS (SELECT 1 FROM xx_zrv_wf2_tasks t
+                          WHERE t.instance_id = i.instance_id AND t.status = 'OPEN'
+                            AND t.due_at < SYSTIMESTAMP) THEN 'Y' ELSE 'N' END AS overdue,
+       CASE WHEN EXISTS (SELECT 1 FROM xx_zrv_wf2_rfis r
+                          WHERE r.instance_id = i.instance_id AND r.status = 'OPEN') THEN 'Y' ELSE 'N' END AS waiting_info`;
+
+function monitorFilters(filters) {
+  const where = [];
+  const binds = {};
+  if (filters.status) {
+    where.push('i.status = :status');
+    binds.status = filters.status;
+  }
+  if (filters.formId) {
+    where.push('i.form_id = :formId');
+    binds.formId = filters.formId;
+  }
+  if (filters.overdue) {
+    where.push(`EXISTS (SELECT 1 FROM xx_zrv_wf2_tasks t WHERE t.instance_id = i.instance_id
+                          AND t.status = 'OPEN' AND t.due_at < SYSTIMESTAMP)`);
+  }
+  if (filters.search) {
+    where.push(`(UPPER(i.record_reference) LIKE :search ESCAPE '\\'
+                 OR UPPER(${userName('i.requester_user_id')}) LIKE :search ESCAPE '\\'
+                 OR i.requester_number = :exact)`);
+    binds.search = filters.search;
+    binds.exact = filters.exact;
+  }
+  if (filters.from) {
+    where.push('i.submitted_at >= :fromAt');
+    binds.fromAt = tsIn(filters.from);
+  }
+  if (filters.to) {
+    where.push('i.submitted_at < :toAt');
+    binds.toAt = tsIn(filters.to);
+  }
+  return { clause: where.length ? `WHERE ${where.join(' AND ')}` : '', binds };
+}
+
+/** Every request (all forms) for monitoring, newest first, with who it waits for. */
+export async function listMonitored(connection, { limit, offset, filters }) {
+  const { clause, binds } = monitorFilters(filters);
+  return page(connection, {
+    countSql: `SELECT COUNT(*) AS total FROM xx_zrv_wf2_instances i ${clause}`,
+    listSql: `SELECT ${MONITOR_COLUMNS}
+                FROM xx_zrv_wf2_instances i JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
+               ${clause}
+               ORDER BY i.submitted_at DESC, i.instance_id DESC`,
+    binds,
+    limit,
+    offset,
+    fetchInfo: INSTANCE_FETCH,
+    map: (row) => ({
+      ...mapSummary(row),
+      waitingFor: row.WAITING_FOR ?? null,
+      nextDueAt: iso(row.NEXT_DUE_AT),
+      overdue: row.OVERDUE === 'Y',
+      waitingForInformation: row.WAITING_INFO === 'Y',
+    }),
+  });
+}
+
+/** Headline numbers for the monitoring page. */
+export async function monitorSummary(connection) {
+  const byStatus = await rows(
+    connection,
+    'SELECT status, COUNT(*) AS n FROM xx_zrv_wf2_instances GROUP BY status',
+  );
+  const [counts] = await rows(
+    connection,
+    `SELECT
+       (SELECT COUNT(*) FROM xx_zrv_wf2_tasks WHERE status = 'OPEN') AS open_tasks,
+       (SELECT COUNT(*) FROM xx_zrv_wf2_tasks WHERE status = 'OPEN' AND due_at < SYSTIMESTAMP) AS overdue_tasks,
+       (SELECT COUNT(*) FROM xx_zrv_wf2_rfis WHERE status = 'OPEN') AS open_questions,
+       (SELECT COUNT(*) FROM xx_zrv_wf2_outbox WHERE status = 'FAILED') AS failed_emails,
+       (SELECT COUNT(*) FROM xx_zrv_wf2_exceptions WHERE status = 'OPEN') AS open_problems
+     FROM dual`,
+  );
+  const forms = await rows(
+    connection,
+    `SELECT f.form_id, f.form_name,
+            SUM(CASE WHEN i.status IN ('IN_PROCESS', 'RETURNED') THEN 1 ELSE 0 END) AS running,
+            COUNT(*) AS total
+       FROM xx_zrv_wf2_instances i JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
+      GROUP BY f.form_id, f.form_name
+      ORDER BY UPPER(f.form_name)`,
+    {},
+    { FORM_ID: ID },
+  );
+  return {
+    byStatus: Object.fromEntries(byStatus.map((r) => [r.STATUS, r.N])),
+    openTasks: counts.OPEN_TASKS,
+    overdueTasks: counts.OVERDUE_TASKS,
+    openQuestions: counts.OPEN_QUESTIONS,
+    failedEmails: counts.FAILED_EMAILS,
+    openProblems: counts.OPEN_PROBLEMS,
+    forms: forms.map((r) => ({
+      formId: r.FORM_ID,
+      formName: r.FORM_NAME,
+      running: r.RUNNING,
+      total: r.TOTAL,
+    })),
+  };
 }

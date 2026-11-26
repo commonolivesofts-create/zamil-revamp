@@ -43,6 +43,8 @@ export default function Wf2RequestPage() {
   // { task, kinds, commentRequired, holderName } while a Forward / Reassign dialog is open.
   const [transfer, setTransfer] = useState(null)
   const [asking, setAsking] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const [reason, setReason] = useState('')
   const transferred = (message) => {
     setTransfer(null)
     setAsking(false)
@@ -66,6 +68,11 @@ export default function Wf2RequestPage() {
                 <Link className="btn-secondary" to={r.recordLink}>
                   <OrvexaIcon name="external-link" className="size-4" /> Open the form
                 </Link>
+              )}
+              {r.canCancel && r.rowVersion && (
+                <button type="button" className="btn-secondary zrv-admin-danger" disabled={action.pending} onClick={() => { action.reset(); setReason(''); setCancelling(true) }}>
+                  Cancel request
+                </button>
               )}
             </>
           }
@@ -106,6 +113,32 @@ export default function Wf2RequestPage() {
             />
           )}
           {transfer && <TransferDialog {...transfer} onClose={() => setTransfer(null)} onDone={transferred} />}
+          {cancelling && (
+            <ConfirmDialog
+              title="Cancel this request?"
+              description="All waiting approvals stop and the form is set to cancelled. This cannot be undone; the record can be submitted again later as a new request."
+              confirmLabel="Cancel request"
+              danger
+              pending={action.pending}
+              feedback={action.feedback}
+              confirmDisabled={!reason.trim()}
+              onClose={() => setCancelling(false)}
+              onConfirm={async () => {
+                const outcome = await action.run(() => wf2Service.cancelRequest(r.instanceId, { comment: reason.trim(), rowVersion: r.rowVersion }), {
+                  success: 'The request was cancelled.',
+                })
+                if (outcome.status !== 'ignored') {
+                  setCancelling(false)
+                  request.reload()
+                }
+              }}
+            >
+              <div className="field zrv-admin-field">
+                <label htmlFor="wf2-cancel-reason">Reason (required)</label>
+                <textarea id="wf2-cancel-reason" className="ux-input" rows={3} maxLength={4000} value={reason} onChange={(e) => setReason(e.target.value)} />
+              </div>
+            </ConfirmDialog>
+          )}
           {asking && r.myTask && (
             <AskInfoDialog task={r.myTask} requesterName={r.requesterName} onClose={() => setAsking(false)} onDone={transferred} />
           )}
@@ -128,7 +161,9 @@ export default function Wf2RequestPage() {
                 return (
                   <li key={s.stageId} data-status={s.status}>
                     <div className="zrv-wf2-run__head">
-                      <b>{s.levelName}</b> <Badge tone={STAGE_STATUS_TONES[s.status]}>{STAGE_STATUS_LABELS[s.status] ?? s.status}</Badge>
+                      <b>{s.levelName}</b>
+                      {s.iterationNo > 1 && <small className="zrv-admin-sub">after correction (round {s.iterationNo})</small>}{' '}
+                      <Badge tone={STAGE_STATUS_TONES[s.status]}>{STAGE_STATUS_LABELS[s.status] ?? s.status}</Badge>
                     </div>
                     {tasks.length ? (
                       <ul className="zrv-wf2-chips">

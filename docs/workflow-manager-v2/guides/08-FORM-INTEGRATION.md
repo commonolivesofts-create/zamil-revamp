@@ -91,7 +91,9 @@ What `submit` does, all inside your transaction:
 
 **Cycle rules:**
 - A record has **one running cycle** at a time; the database enforces it.
+- After **Returned for correction**, call `submit` again (same `eventCode`) once the user has corrected the record. **The same cycle continues** at the level that returned it; the result has `resumed: true`.
 - After **Rejected**, the record may be corrected and sent with `eventCode: 'RESUBMIT'`, which starts cycle 2 linked to cycle 1, if the form declares *Resubmit*.
+- After **Cancelled**, a new `SUBMIT` starts a new cycle. Your `applyStatus` receives `CANCELLED` when a request is cancelled; throw if your form cannot be cancelled.
 - **Approved** records cannot be submitted again.
 
 ## 3. Show the approval history on your form

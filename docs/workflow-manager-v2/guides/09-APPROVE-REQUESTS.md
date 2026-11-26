@@ -1,6 +1,6 @@
 # Guide 9 — Approve requests (for approvers and requesters)
 
-**Status:** live on TEST (slices E2–E4). It covers forms that run on V2, meaning their team integrated them and an administrator switched them on. **Permission:** `WORKLIST:VIEW` (give it to everyone who approves or submits).
+**Status:** live on TEST (slices E2–E6). It covers forms that run on V2, meaning their team integrated them and an administrator switched them on. **Permission:** `WORKLIST:VIEW` (give it to everyone who approves or submits).
 
 Open **Workflow Manager V2 → My approvals**.
 
@@ -25,7 +25,10 @@ Open a request. You see:
 If the request is waiting for you, the **Your decision** panel offers the actions your workflow allows at this level:
 - **Approve.** When everyone the level needs has approved (one person, everyone, or a set number), the next level starts. After the last level, the request is approved and the form is set to *Approved*.
 - **Reject** (a comment is usually required). The request ends as rejected, and the form is set to *Rejected*. The requester can correct it and **resubmit** it if the form allows; that starts a new cycle.
-- **Return for correction** (only where the workflow allows it). The request goes back to the requester.
+- **Return for correction** (only where the workflow allows it). The request goes back to the requester and the form is set to *Returned*. When the requester corrects the record and submits it again, **the same request continues at the level that returned it**:
+  - that level decides again, and the levels after it wait again;
+  - earlier approvals stand;
+  - the request page shows the new round as *after correction (round 2)*.
 
 Your name, the time and your comment are recorded and shown to everyone involved.
 
@@ -74,6 +77,14 @@ When someone has an active delegation ([Guide 5](05-DELEGATIONS.md)), their **ne
 - **No decision or transfer while a question is open** on the request.
 - **If the form cannot store the result,** for example because its record is locked, **nothing is saved**. You see a message and can simply try again. Administrators also see the problem under *Runtime problems*.
 - **People were fixed when the request was submitted.** If someone changes job later, the request still goes to the people resolved then. Use Reassign (administrators) to move a waiting task.
+
+## Cancel a request
+
+The requester (or whoever submitted it) can select **Cancel request** while it is in approval or returned, with a reason. So can an administrator (`RECOVERY:MANAGE`).
+- Every waiting approval stops, and any open question ends.
+- The form is set to *Cancelled*. If the form does not support cancelling, nothing changes, and you see a message.
+- The people involved are told (template *Request cancelled*).
+- The record can later be submitted again as a new request.
 
 ## Who can open a request
 

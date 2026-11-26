@@ -13,6 +13,9 @@ import {
   string,
   readColumnValue,
   readDelegation,
+  readExport,
+  readMonitorSummary,
+  readMonitoredRequest,
   readOutboxItem,
   readSlaRun,
   readRequest,
@@ -473,6 +476,32 @@ export function createWf2Service({ client }) {
         rowVersion: rowVersionOf(rowVersion),
       })
       return { exceptionId: id(data?.exceptionId), status: string(data?.status) }
+    },
+
+    // --- Monitoring, export and cancelling (E6) -------------------------------------------------------
+    async monitorRequests({ page, pageSize, status, formId, overdue, search } = {}, { signal } = {}) {
+      const result = await client.get(`${BASE}/monitor/requests`, {
+        params: query({ page, pageSize, status, formId, overdue: overdue ? 'true' : undefined, search }),
+        signal,
+      })
+      return readPage(result, readMonitoredRequest)
+    },
+    async monitorSummary({ signal } = {}) {
+      const { data } = await client.get(`${BASE}/monitor/summary`, { signal })
+      return readMonitorSummary(data)
+    },
+    async exportRequests({ status, formId, overdue, search } = {}) {
+      const { data } = await client.get(`${BASE}/monitor/export`, {
+        params: query({ status, formId, overdue: overdue ? 'true' : undefined, search }),
+      })
+      return readExport(data)
+    },
+    async cancelRequest(instanceId, { comment, rowVersion }) {
+      const { data } = await client.post(`${BASE}/requests/${segment(instanceId)}/cancel`, {
+        comment,
+        rowVersion: rowVersionOf(rowVersion),
+      })
+      return readRequest(data)
     },
 
     // --- Runtime problems (E1) ---------------------------------------------------------------------

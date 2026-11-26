@@ -18,6 +18,7 @@ import { selectRoute } from '../workflows/workflowModel.js';
 import * as defaultRepository from './runtime.repository.js';
 import * as defaultDelegations from '../delegations/delegations.repository.js';
 import { assignTasks } from './assignment.js';
+import { activation } from './decisionModel.js';
 import { createMailer, notifyLevelStarted, requesterPeople } from './mail.js';
 import { createUnconfiguredDelivery } from '../../notifications/delivery.js';
 import { linesTables } from '../simulation/simulationModel.js';
@@ -26,6 +27,7 @@ import {
   canonicalKey,
   effectiveBindings,
   nextCycle,
+  resumePlan,
   scopeValueOf,
   snapshotOf,
   stagePlan,
@@ -161,6 +163,8 @@ export function createSubmissionService({
         alreadySubmitted: true,
       };
     if (plan.refusal) throw new AppError(409, plan.refusal.code, plan.refusal.message);
+    if (plan.resume)
+      return resume(c, { running: plan.resume, form, handler, actorUserId, at, context });
 
     const assembled = await assembleRecord(
       (spec) => dictionary.fetchRows(c, spec),
@@ -386,6 +390,121 @@ export function createSubmissionService({
       status: 'IN_PROCESS',
       alreadySubmitted: false,
       firstStageNo: stagesPlan.firstActive,
+      queuedEmails,
+    };
+  }
+
+  /**
+   * A request returned for correction is submitted again (E6): the same cycle continues. The level
+   * that returned it starts a new round with the people resolved at submission, every later level
+   * waits again, earlier approvals stand. The form's status goes back to IN_PROCESS through its
+   * handler; e-mails are queued like at submission.
+   */
+  async function resume(c, { running, form, handler, actorUserId, at, context }) {
+    const stamp = at.toISOString();
+    const instance = await repository.findRequest(c, running.instanceId, { forUpdate: true });
+    if (instance.status !== 'RETURNED') {
+      throw new AppError(409, 'ALREADY_IN_APPROVAL', 'This record is already in approval.');
+    }
+    const stages = await repository.listStages(c, instance.instanceId);
+    const fromStageNo = instance.currentStageNo ?? 1;
+    const version = await workflows.findVersion(c, instance.workflowVersionId);
+    const levels = version.config.routes.find((r) => r.id === instance.routeId)?.levels ?? [];
+    const history = (action) =>
+      repository.insertAction(c, { instanceId: instance.instanceId, at: stamp, ...action });
+    await history({
+      actionCode: 'RESUBMITTED_AFTER_CORRECTION',
+      actorUserId,
+      detail: { level: stages.find((x) => x.stageNo === fromStageNo)?.levelName ?? null },
+    });
+    let activated = null;
+    for (const stage of resumePlan(stages, fromStageNo, instance.snapshot.levels ?? [])) {
+      const active = stage.status === 'ACTIVE';
+      const stageId = await repository.insertStage(c, {
+        instanceId: instance.instanceId,
+        ...stage,
+        activatedAt: active ? stamp : null,
+        completedAt: stage.status === 'SKIPPED' ? stamp : null,
+      });
+      if (!active) continue;
+      await history({ stageId, actionCode: 'STAGE_ACTIVATED', detail: { level: stage.levelName } });
+      const design = levels.find((l) => l.id === stage.levelId) ?? levels[stage.stageNo - 1];
+      const plan = activation(design, instance.snapshot.levels[stage.stageNo - 1], at);
+      const created = await assignTasks(c, {
+        repository,
+        delegations,
+        history,
+        instanceId: instance.instanceId,
+        stageId,
+        tasks: plan.tasks,
+        formId: form.formId,
+        workflowId: instance.snapshot.versions?.workflowId ?? null,
+        at,
+      });
+      for (const fyi of plan.fyi) {
+        await repository.insertFyi(c, {
+          instanceId: instance.instanceId,
+          stageId,
+          ...fyi,
+          at: stamp,
+        });
+        await history({
+          stageId,
+          actionCode: 'FYI_ADDED',
+          toUserId: fyi.userId,
+          detail: { employeeNumber: fyi.employeeNumber },
+        });
+      }
+      activated = { stage: { stageId, levelName: stage.levelName }, tasks: created, fyi: plan.fyi };
+    }
+    await repository.updateRequest(c, instance.instanceId, {
+      status: 'IN_PROCESS',
+      currentStageNo: fromStageNo,
+    });
+    try {
+      await handler.applyStatus(c, {
+        recordKey: instance.recordKey,
+        status: 'IN_PROCESS',
+        actorUserId,
+        cycleNo: instance.cycleNo,
+      });
+    } catch (error) {
+      logger.error({ err: error, formCode: form.formCode }, 'Workflow V2 form status not applied');
+      return refuse(
+        { ...context, instanceId: instance.instanceId },
+        'STATUS_NOT_APPLIED',
+        'The form could not be set to "in approval"; nothing was submitted.',
+      );
+    }
+    await history({ actionCode: 'STATUS_APPLIED', actorUserId, detail: { status: 'IN_PROCESS' } });
+    const request = await repository.findRequest(c, instance.instanceId);
+    const round = Math.max(...stages.map((x) => x.iterationNo)) + 1;
+    const queuedEmails = [
+      ...(await mailer.enqueue(c, {
+        instance: request,
+        event: 'SUBMITTED',
+        key: `request:${instance.instanceId}:SUBMITTED:${round}`,
+        people: { REQUESTER: requesterPeople(request), ACTOR: [{ userId: actorUserId }] },
+      })),
+      ...(activated
+        ? await notifyLevelStarted(c, mailer, {
+            instance: request,
+            ...activated,
+            accounts: delegations,
+          })
+        : []),
+    ];
+    logger.info(
+      { event: 'WF2_RESUMED', instanceId: instance.instanceId },
+      'Workflow V2 request resubmitted after correction',
+    );
+    return {
+      instanceId: instance.instanceId,
+      cycleNo: instance.cycleNo,
+      status: 'IN_PROCESS',
+      alreadySubmitted: false,
+      resumed: true,
+      firstStageNo: fromStageNo,
       queuedEmails,
     };
   }

@@ -62,7 +62,7 @@ export const WORKLIST_TAB_LABELS = Object.freeze({
   HISTORY: 'Decided by me',
 })
 
-const FORM_STATUS = { IN_PROCESS: 'in approval', APPROVED: 'approved', REJECTED: 'rejected', RETURNED: 'returned' }
+const FORM_STATUS = { IN_PROCESS: 'in approval', APPROVED: 'approved', REJECTED: 'rejected', RETURNED: 'returned', CANCELLED: 'cancelled' }
 
 /** One history entry as a sentence ("Approved by Mahmood User"). */
 export function describeAction(action) {
@@ -103,6 +103,14 @@ export function describeAction(action) {
       return `Information provided${by}`
     case 'RFI_WITHDRAWN':
       return `Request for information withdrawn${by}`
+    case 'RESUBMITTED_AFTER_CORRECTION':
+      return `Corrected and submitted again${by}${level ? ` — continues at${level.replace(' —', '')}` : ''}`
+    case 'REQUEST_CANCELLED':
+      return `Request cancelled${by}${action.detail?.byAdministrator ? ' (administrator)' : ''}`
+    case 'TASK_REMINDED':
+      return `Reminder sent to ${action.toName ?? 'the approver'}`
+    case 'TASK_ESCALATED':
+      return `Escalated${action.detail?.to?.length ? ` to ${action.detail.to.join(', ')}` : ''}`
     case 'REQUEST_APPROVED':
       return 'Request approved'
     case 'REQUEST_REJECTED':
@@ -121,4 +129,9 @@ export function decisionProblem(action, comment, commentRequired) {
   if (commentRequired.includes(action) && !comment.trim()) return 'A comment is required for this action.'
   if (comment.length > 4000) return 'The comment can be at most 4000 characters.'
   return null
+}
+
+/** A CSV export as a file the browser saves (the text already carries a byte-order mark). */
+export function csvBlob(csv) {
+  return new Blob([csv], { type: 'text/csv;charset=utf-8' })
 }

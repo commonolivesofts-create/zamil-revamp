@@ -989,6 +989,7 @@ const WORKFLOW_MANAGER_V2_ROUTES = [
   wf2('wf2-template', '/workflow-manager-v2/templates/:templateId', 'Email template', 'mail', 'TEMPLATES:VIEW', false),
   wf2('wf2-my-delegations', '/workflow-manager-v2/my-delegations', 'My delegations', 'user-check', 'MY_DELEGATIONS:VIEW'),
   wf2('wf2-delegations', '/workflow-manager-v2/delegations', 'All delegations', 'users', 'DELEGATION_ADMIN:VIEW'),
+  wf2('wf2-monitor', '/workflow-manager-v2/monitor', 'Monitoring', 'activity', 'MONITOR:VIEW'),
   wf2('wf2-problems', '/workflow-manager-v2/problems', 'Runtime problems', 'triangle-alert', 'RECOVERY:MANAGE'),
   wf2('wf2-emails', '/workflow-manager-v2/emails', 'Emails and reminders', 'mail-check', 'RECOVERY:MANAGE'),
 ]

@@ -17,6 +17,7 @@ export const PATHS = Object.freeze({
   delegations: `${ROOT}/delegations`,
   problems: `${ROOT}/problems`,
   emails: `${ROOT}/emails`,
+  monitor: `${ROOT}/monitor`,
   worklist: `${ROOT}/worklist`,
   request: (instanceId) => `${ROOT}/requests/${instanceId}`,
 })
@@ -58,6 +59,7 @@ export const WF2 = Object.freeze({
   RECOVERY_MANAGE: p('RECOVERY', 'MANAGE'),
   WORKLIST_VIEW: p('WORKLIST', 'VIEW'),
   MONITOR_VIEW: p('MONITOR', 'VIEW'),
+  MONITOR_EXPORT: p('MONITOR', 'EXPORT'),
 })
 
 export const PAGE_SIZE = 20

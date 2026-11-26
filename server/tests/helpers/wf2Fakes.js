@@ -1300,7 +1300,7 @@ export function installWf2(store) {
       return row.instanceId;
     },
     async insertStage(_c, stage) {
-      const row = { ...structuredClone(stage), stageId: newId(), iterationNo: 1, rowVersion: 1 };
+      const row = { iterationNo: 1, ...structuredClone(stage), stageId: newId(), rowVersion: 1 };
       t().stages.push(row);
       return row.stageId;
     },
@@ -1694,6 +1694,74 @@ export function installWf2(store) {
         rowVersion: (e.rowVersion ?? 1) + 1,
       });
       return true;
+    },
+    async cancelOpenRfis(_c, instanceId) {
+      for (const r of t().rfis) {
+        if (r.instanceId === instanceId && r.status === 'OPEN')
+          Object.assign(r, { status: 'CANCELLED', rowVersion: (r.rowVersion ?? 1) + 1 });
+      }
+    },
+    async listMonitored(_c, { limit, offset, filters }) {
+      const now = Date.now();
+      const openTasks = (id) => t().tasks.filter((x) => x.instanceId === id && x.status === 'OPEN');
+      let items = t()
+        .instances.slice()
+        .reverse()
+        .map((i) => ({
+          ...summaryOf(i.instanceId),
+          waitingFor:
+            openTasks(i.instanceId)
+              .map((x) => userName(x.holderUserId))
+              .join(', ') || null,
+          nextDueAt:
+            openTasks(i.instanceId)
+              .map((x) => x.dueAt)
+              .filter(Boolean)
+              .sort()[0] ?? null,
+          overdue: openTasks(i.instanceId).some((x) => x.dueAt && Date.parse(x.dueAt) < now),
+          waitingForInformation: t().rfis.some(
+            (r) => r.instanceId === i.instanceId && r.status === 'OPEN',
+          ),
+        }));
+      if (filters.status) items = items.filter((x) => x.status === filters.status);
+      if (filters.formId) items = items.filter((x) => x.formId === filters.formId);
+      if (filters.overdue) items = items.filter((x) => x.overdue);
+      if (filters.search) {
+        const text = unescapeLike(filters.search);
+        items = items.filter(
+          (x) =>
+            (x.reference ?? '').toUpperCase().includes(text) ||
+            (x.requesterName ?? '').toUpperCase().includes(text) ||
+            x.requesterNumber === filters.exact,
+        );
+      }
+      return { total: items.length, items: items.slice(offset, offset + limit) };
+    },
+    async monitorSummary() {
+      const byStatus = {};
+      for (const i of t().instances) byStatus[i.status] = (byStatus[i.status] ?? 0) + 1;
+      const open = t().tasks.filter((x) => x.status === 'OPEN');
+      const forms = new Map();
+      for (const i of t().instances) {
+        const f = forms.get(i.formId) ?? {
+          formId: i.formId,
+          formName: t().forms.find((x) => x.formId === i.formId)?.formName,
+          running: 0,
+          total: 0,
+        };
+        f.total += 1;
+        if (['IN_PROCESS', 'RETURNED'].includes(i.status)) f.running += 1;
+        forms.set(i.formId, f);
+      }
+      return {
+        byStatus,
+        openTasks: open.length,
+        overdueTasks: open.filter((x) => x.dueAt && Date.parse(x.dueAt) < Date.now()).length,
+        openQuestions: t().rfis.filter((r) => r.status === 'OPEN').length,
+        failedEmails: t().outbox.filter((o) => o.status === 'FAILED').length,
+        openProblems: t().exceptions.filter((e) => e.status === 'OPEN').length,
+        forms: [...forms.values()],
+      };
     },
     async listExceptions(_c, { limit, offset, status }) {
       const items = t()

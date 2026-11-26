@@ -244,6 +244,9 @@ export const Wf2RequestPage = lazy(
 export const Wf2EmailsPage = lazy(
   () => import('@/features/workflow-manager-v2/pages/Wf2EmailsPage.jsx'),
 )
+export const Wf2MonitorPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2MonitorPage.jsx'),
+)
 export const Wf2MappingPage = lazy(
   () => import('@/features/workflow-manager-v2/pages/Wf2MappingPage.jsx'),
 )

@@ -20,6 +20,7 @@ import {
   registerTransferRoutes,
 } from './runtime/approvals.routes.js';
 import { registerRecoveryRoutes } from './runtime/recovery.routes.js';
+import { registerMonitorRoutes } from './runtime/monitor.routes.js';
 import {
   formCreateBodySchema,
   formIdParams,
@@ -117,6 +118,15 @@ export function createWf2Router({ services, authenticate, authorize, auditServic
   registerTransferRoutes(router, { read, write, P, service: services.approvals });
   registerInformationRoutes(router, { write, P, service: services.approvals });
   registerApprovalRoutes(router, { read, write, P, service: services.approvals });
+
+  // --- Monitoring, export and cancelling (E6) --------------------------------------------------
+  registerMonitorRoutes(router, {
+    read,
+    write,
+    P,
+    monitor: services.monitor,
+    approvals: services.approvals,
+  });
 
   // --- Recovery: e-mails, reminders and escalations, closing problems (E5) ----------------------
   registerRecoveryRoutes(router, { read, write, P, service: services.recovery });

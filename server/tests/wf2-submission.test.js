@@ -64,10 +64,8 @@ describe('V2 submission rules', () => {
     assert.equal(nextCycle([], 'RESUBMIT').refusal.code, 'NOTHING_TO_RESUBMIT');
     const running = { instanceId: '9', cycleNo: 1, status: 'IN_PROCESS', eventCode: 'SUBMIT' };
     assert.equal(nextCycle([running], 'SUBMIT').existing, running);
-    assert.equal(
-      nextCycle([{ ...running, status: 'RETURNED' }], 'SUBMIT').refusal.code,
-      'ALREADY_IN_APPROVAL',
-    );
+    // Returned for correction: submitting again continues the same cycle.
+    assert.equal(nextCycle([{ ...running, status: 'RETURNED' }], 'SUBMIT').resume.instanceId, '9');
     const rejected = { ...running, status: 'REJECTED' };
     assert.deepEqual(nextCycle([rejected], 'RESUBMIT'), { cycleNo: 2, previousInstanceId: '9' });
     assert.equal(nextCycle([rejected], 'SUBMIT').refusal.code, 'USE_RESUBMIT');

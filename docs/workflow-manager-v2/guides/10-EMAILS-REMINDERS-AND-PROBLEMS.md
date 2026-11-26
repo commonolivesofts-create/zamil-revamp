@@ -1,6 +1,19 @@
-# Guide 10 — Emails, reminders and runtime problems (administrators)
+# Guide 10 — Monitoring, emails, reminders and runtime problems (administrators)
 
 **Status:** live on TEST (slice E5). **Permission:** `RECOVERY:MANAGE`.
+
+## Monitoring (`MONITOR:VIEW`)
+
+**Workflow Manager V2 → Monitoring** shows every request of every form that runs on V2.
+
+- **At the top:**
+  - requests in approval (and returned for correction);
+  - overdue tasks;
+  - requests waiting for information;
+  - approved, rejected and cancelled requests;
+  - failed emails and open problems, each opening its page.
+- **The list:** each request with its status, current level, **who it waits for**, the next due time (overdue ones in red) and whether it waits for information. Filter by status, form or *Overdue only*, or search a reference, requester name or employee number. Open a request to see its full history; monitors may open any request.
+- **Export CSV** (`MONITOR:EXPORT`): the filtered list as a spreadsheet file, at most 5,000 rows. Arabic names are kept, and cells that a spreadsheet would treat as formulas are made safe.
 
 ## How workflow emails work
 
