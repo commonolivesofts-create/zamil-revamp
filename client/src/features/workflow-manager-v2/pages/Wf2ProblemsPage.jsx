@@ -6,14 +6,13 @@ import {
   ConfirmDialog,
   Field,
   Pagination,
-  Panel,
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { EXCEPTION_STATUSES } from '../wf2Contract.js'
 import { PAGE_SIZE } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
-import { Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
+import { EmptyState, ListCard, Segmented, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import '@/styles/workflow-manager-v2.css'
 
@@ -51,17 +50,19 @@ export default function Wf2ProblemsPage() {
       description="Requests that could not start or continue. Fix the cause, then the user submits again."
     >
       <Wf2Feedback feedback={closing ? null : action.feedback} onDismiss={() => action.setFeedback(null)} onReload={problems.reload} />
-      <Panel>
-        <div className="zrv-admin-toolbar">
-          <Field id="wf2-problem-status" label="Status">
-            <select id="wf2-problem-status" className="ux-select" value={status} onChange={(e) => setParams({ status: e.target.value })}>
-              {EXCEPTION_STATUSES.map((s) => (
-                <option key={s} value={s}>{STATUS_LABELS[s]}</option>
-              ))}
-            </select>
-          </Field>
-        </div>
-        <ResourceState resource={problems} label="runtime problems" loadingVariant="table" empty={status === 'OPEN' ? 'No open problems.' : 'Nothing here.'}>
+      <ListCard
+        title="Problems"
+        count={problems.data?.pagination?.total}
+        tools={
+          <Segmented
+            label="Status"
+            value={status}
+            options={EXCEPTION_STATUSES.map((s) => [s, STATUS_LABELS[s]])}
+            onChange={(value) => setParams({ status: value })}
+          />
+        }
+      >
+        <ResourceState resource={problems} label="runtime problems" loadingVariant="table" empty={status === 'OPEN' ? <EmptyState icon="shield-check" title="No open problems" text="Every submitted request started its approval route." /> : <EmptyState icon="inbox" title="Nothing here" />}>
           {({ items, pagination }) => (
             <>
               <div className="ux-table-wrap">
@@ -79,7 +80,7 @@ export default function Wf2ProblemsPage() {
                   <tbody>
                     {items.map((p) => (
                       <tr key={p.exceptionId}>
-                        <td>
+                        <td className="zrv-wf2-nowrap">
                           {formatInstant(p.createdAt)}
                           {p.createdByName && <small className="zrv-admin-sub">by {p.createdByName}</small>}
                         </td>
@@ -133,7 +134,7 @@ export default function Wf2ProblemsPage() {
             </>
           )}
         </ResourceState>
-      </Panel>
+      </ListCard>
       {closing && (
         <ConfirmDialog
           title={closing.status === 'RESOLVED' ? 'Mark as resolved?' : 'Dismiss this problem?'}

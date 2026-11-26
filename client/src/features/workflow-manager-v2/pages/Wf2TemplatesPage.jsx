@@ -1,18 +1,16 @@
 import { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   ActiveBadge,
   ConfirmDialog,
-  Field,
   Pagination,
-  Panel,
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { LifecycleBadge, Wf2Page } from '../components/Wf2Ui.jsx'
+import { EmptyState, FilterSelect, LifecycleBadge, ListCard, NameCell, RowOpen, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { TEMPLATE_EVENTS } from '../wf2Contract.js'
 import { TEMPLATE_EVENT_LABELS } from '../wf2DesignModel.js'
@@ -32,6 +30,10 @@ export default function Wf2TemplatesPage() {
   const templates = useResource(`wf2-templates:${JSON.stringify(query)}`, (signal) => wf2Service.listTemplates(query, { signal }))
   const action = useWf2Action()
   const [creating, setCreating] = useState(null)
+  const startCreate = () => {
+    action.reset()
+    setCreating({ templateName: '', templateCode: '', eventCode: eventCode || 'TASK_ASSIGNED' })
+  }
 
   return (
     <Wf2Page
@@ -40,24 +42,47 @@ export default function Wf2TemplatesPage() {
       description="Reusable English and Arabic emails for each workflow event."
       actions={
         can(WF2.TEMPLATES_CREATE) && (
-          <button type="button" className="btn-primary zrv-wf2-primary-action" onClick={() => { action.reset(); setCreating({ templateName: '', templateCode: '', eventCode: 'TASK_ASSIGNED' }) }}>
+          <button type="button" className="btn-primary zrv-wf2-primary-action" onClick={startCreate}>
             <OrvexaIcon name="plus" className="size-4" /> New template
           </button>
         )
       }
     >
-      <Panel>
-        <div className="zrv-admin-toolbar">
-          <Field id="wf2-tpl-event" label="Event">
-            <select id="wf2-tpl-event" className="ux-select" value={eventCode} onChange={(e) => setParams(e.target.value ? { event: e.target.value } : {})}>
-              <option value="">All events</option>
-              {TEMPLATE_EVENTS.map((event) => (
-                <option key={event} value={event}>{TEMPLATE_EVENT_LABELS[event]}</option>
-              ))}
-            </select>
-          </Field>
-        </div>
-        <ResourceState resource={templates} label="email templates" loadingVariant="table" empty={eventCode ? 'No template for this event.' : 'No email templates yet.'}>
+      <ListCard
+        title="Email templates"
+        count={templates.data?.pagination?.total}
+        tools={
+          <FilterSelect id="wf2-tpl-event" label="Event" value={eventCode} onChange={(value) => setParams(value ? { event: value } : {})}>
+            <option value="">All events</option>
+            {TEMPLATE_EVENTS.map((event) => (
+              <option key={event} value={event}>{TEMPLATE_EVENT_LABELS[event]}</option>
+            ))}
+          </FilterSelect>
+        }
+      >
+        <ResourceState
+          resource={templates}
+          label="email templates"
+          loadingVariant="table"
+          empty={
+            eventCode ? (
+              <EmptyState icon="search-x" title="No template for this event" text="Choose another event or create one." />
+            ) : (
+              <EmptyState
+                icon="mail"
+                title="No email templates yet"
+                text="Templates are the messages people receive when a request reaches them, is decided or is late."
+                action={
+                  can(WF2.TEMPLATES_CREATE) && (
+                    <button type="button" className="btn-primary" onClick={startCreate}>
+                      <OrvexaIcon name="plus" className="size-4" /> New template
+                    </button>
+                  )
+                }
+              />
+            )
+          }
+        >
           {({ items, pagination }) => (
             <>
               <div className="ux-table-wrap">
@@ -66,8 +91,8 @@ export default function Wf2TemplatesPage() {
                   <thead>
                     <tr>
                       <th scope="col">Template</th>
-                      <th scope="col">Event</th>
-                      <th scope="col">Published</th>
+                      <th scope="col">Sent when</th>
+                      <th scope="col">Live version</th>
                       <th scope="col">Latest version</th>
                       <th scope="col">Status</th>
                       <th scope="col">Last updated</th>
@@ -78,18 +103,15 @@ export default function Wf2TemplatesPage() {
                     {items.map((t) => (
                       <tr key={t.templateId} className={t.isActive ? undefined : 'is-inactive'}>
                         <td>
-                          <b>{t.templateName}</b>
-                          <small className="zrv-admin-sub zrv-wf2-code">{t.templateCode}</small>
+                          <NameCell to={PATHS.template(t.templateId)} title={t.templateName} sub={t.templateCode} tone={t.isActive ? undefined : 'muted'} />
                         </td>
                         <td>{TEMPLATE_EVENT_LABELS[t.eventCode]}</td>
-                        <td>{t.publishedVersionNo ? `Version ${t.publishedVersionNo}` : '—'}</td>
-                        <td>{t.latestVersionNo ? `Version ${t.latestVersionNo} ` : ''}<LifecycleBadge state={t.latestState} /></td>
+                        <td className="zrv-wf2-nowrap">{t.publishedVersionNo ? `v${t.publishedVersionNo}` : <span className="zrv-wf2-fine">Not published</span>}</td>
+                        <td className="zrv-wf2-nowrap">{t.latestVersionNo ? `v${t.latestVersionNo} ` : ''}<LifecycleBadge state={t.latestState} /></td>
                         <td><ActiveBadge active={t.isActive} /></td>
-                        <td>{formatInstant(t.updatedAt)}</td>
-                        <td>
-                          <Link className="zrv-admin-link" to={PATHS.template(t.templateId)}>
-                            Open<span className="sr-only"> {t.templateCode}</span>
-                          </Link>
+                        <td className="zrv-wf2-nowrap">{formatInstant(t.updatedAt)}</td>
+                        <td className="zrv-wf2-cell-end">
+                          <RowOpen to={PATHS.template(t.templateId)} label={t.templateCode} />
                         </td>
                       </tr>
                     ))}
@@ -100,7 +122,7 @@ export default function Wf2TemplatesPage() {
             </>
           )}
         </ResourceState>
-      </Panel>
+      </ListCard>
       {creating && (
         <ConfirmDialog
           title="New email template"

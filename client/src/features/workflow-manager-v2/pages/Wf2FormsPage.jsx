@@ -2,17 +2,25 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
-import { checkSearch, fieldProps } from '@/features/security-administration/adminForms.js'
+import { checkSearch } from '@/features/security-administration/adminForms.js'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   ActiveBadge,
-  Field,
   Pagination,
-  Panel,
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { ReadinessBadge, Wf2Page } from '../components/Wf2Ui.jsx'
+import {
+  EmptyState,
+  FilterSelect,
+  ListCard,
+  NameCell,
+  ReadinessBadge,
+  RowOpen,
+  SearchBox,
+  Segmented,
+  Wf2Page,
+} from '../components/Wf2Ui.jsx'
 import {
   FORM_FILTER_DEFAULTS,
   FORM_SORTS,
@@ -46,8 +54,7 @@ export default function Wf2FormsPage() {
 
   const update = (changes) =>
     setSearchParams(filterParams({ ...filters, page: 1, ...changes }, FORM_FILTER_DEFAULTS))
-  const submitSearch = (event) => {
-    event.preventDefault()
+  const submitSearch = () => {
     const { term, error } = checkSearch(searchText)
     setSearchError(error)
     if (!error) update({ search: term })
@@ -67,24 +74,25 @@ export default function Wf2FormsPage() {
         )
       }
     >
-      <Panel>
-        <form className="zrv-admin-toolbar" onSubmit={submitSearch} role="search" aria-label="Search forms" noValidate>
-          <Field id="wf2-forms-search" label="Search" hint="Form name, code or module" error={searchError}>
-            <input
-              {...fieldProps('wf2-forms-search', { hint: true, error: searchError })}
-              className="ux-input"
-              type="search"
+      <ListCard
+        title="Registered forms"
+        count={forms.data?.pagination?.total}
+        tools={
+          <>
+            <SearchBox
+              id="wf2-forms-search"
+              label="Search forms"
+              placeholder="Form name, code or module"
               value={searchText}
-              maxLength={100}
-              onChange={(event) => setSearchText(event.target.value)}
+              onChange={setSearchText}
+              onSubmit={submitSearch}
+              error={searchError}
             />
-          </Field>
-          <Field id="wf2-forms-module" label="Module">
-            <select
+            <FilterSelect
               id="wf2-forms-module"
-              className="ux-select"
+              label="Module"
               value={filters.moduleCode}
-              onChange={(event) => update({ moduleCode: event.target.value })}
+              onChange={(moduleCode) => update({ moduleCode })}
               disabled={modules.status === 'loading'}
             >
               <option value="">All modules</option>
@@ -93,27 +101,19 @@ export default function Wf2FormsPage() {
                   {module.moduleName || module.moduleCode}
                 </option>
               ))}
-            </select>
-          </Field>
-          <Field id="wf2-forms-status" label="Status">
-            <select
-              id="wf2-forms-status"
-              className="ux-select"
+            </FilterSelect>
+            <Segmented
+              label="Status"
               value={filters.status}
-              onChange={(event) => update({ status: event.target.value })}
-            >
-              <option value="">All statuses</option>
-              <option value="ACTIVE">Active</option>
-              <option value="INACTIVE">Inactive</option>
-            </select>
-          </Field>
-          <Field id="wf2-forms-sort" label="Sort by">
-            <select
+              options={[['', 'All'], ['ACTIVE', 'Active'], ['INACTIVE', 'Inactive']]}
+              onChange={(status) => update({ status })}
+            />
+            <FilterSelect
               id="wf2-forms-sort"
-              className="ux-select"
+              label="Sort by"
               value={`${filters.sortBy}:${filters.sortDir}`}
-              onChange={(event) => {
-                const [sortBy, sortDir] = event.target.value.split(':')
+              onChange={(value) => {
+                const [sortBy, sortDir] = value.split(':')
                 update({ sortBy, sortDir })
               }}
             >
@@ -121,18 +121,32 @@ export default function Wf2FormsPage() {
                 <option key={`${value}:asc`} value={`${value}:asc`}>{label} ↑</option>,
                 <option key={`${value}:desc`} value={`${value}:desc`}>{label} ↓</option>,
               ])}
-            </select>
-          </Field>
-          <div className="zrv-admin-toolbar__submit">
-            <button type="submit" className="btn-primary">Search</button>
-          </div>
-        </form>
-
+            </FilterSelect>
+          </>
+        }
+      >
         <ResourceState
           resource={forms}
           label="forms"
           loadingVariant="table"
-          empty={filtered ? 'No form matches these filters.' : 'No forms are registered yet. Register the first form to start.'}
+          empty={
+            filtered ? (
+              <EmptyState icon="search-x" title="No form matches these filters" text="Change the search or filters to see more." />
+            ) : (
+              <EmptyState
+                icon="file-stack"
+                title="No forms yet"
+                text="Register a form, map its data and connect a workflow to start approvals."
+                action={
+                  can(WF2.FORMS_CREATE) && (
+                    <Link className="btn-primary" to={PATHS.newForm}>
+                      <OrvexaIcon name="plus" className="size-4" /> Register form
+                    </Link>
+                  )
+                }
+              />
+            )
+          }
         >
           {({ items, pagination }) => (
             <>
@@ -143,7 +157,7 @@ export default function Wf2FormsPage() {
                     <tr>
                       <th scope="col">Form</th>
                       <th scope="col">Module</th>
-                      <th scope="col">Progress</th>
+                      <th scope="col">Setup</th>
                       <th scope="col">Status</th>
                       <th scope="col">Last updated</th>
                       <th scope="col"><span className="sr-only">Actions</span></th>
@@ -158,17 +172,14 @@ export default function Wf2FormsPage() {
                     {items.map((form) => (
                       <tr key={form.formId} className={form.isActive ? undefined : 'is-inactive'}>
                         <td>
-                          <b>{form.formName}</b>
-                          <small className="zrv-admin-sub zrv-wf2-code">{form.formCode}</small>
+                          <NameCell to={PATHS.form(form.formId)} title={form.formName} sub={form.formCode} tone={form.isActive ? undefined : 'muted'} />
                         </td>
                         <td>{form.moduleName || form.moduleCode}</td>
                         <td><ReadinessBadge form={form} /></td>
                         <td><ActiveBadge active={form.isActive} /></td>
-                        <td>{formatInstant(form.updatedAt)}</td>
-                        <td>
-                          <Link className="zrv-admin-link" to={PATHS.form(form.formId)}>
-                            Open<span className="sr-only"> {form.formCode}</span>
-                          </Link>
+                        <td className="zrv-wf2-nowrap">{formatInstant(form.updatedAt)}</td>
+                        <td className="zrv-wf2-cell-end">
+                          <RowOpen to={PATHS.form(form.formId)} label={form.formCode} />
                         </td>
                       </tr>
                     ))}
@@ -184,7 +195,7 @@ export default function Wf2FormsPage() {
             </>
           )}
         </ResourceState>
-      </Panel>
+      </ListCard>
     </Wf2Page>
   )
 }

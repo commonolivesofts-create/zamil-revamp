@@ -3,13 +3,11 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   Badge,
-  Field,
   Pagination,
-  Panel,
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { StatTile, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
+import { EmptyState, ListCard, Segmented, StatTile, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { OUTBOX_STATUSES } from '../wf2Contract.js'
 import { TEMPLATE_EVENT_LABELS } from '../wf2DesignModel.js'
@@ -92,17 +90,19 @@ export default function Wf2EmailsPage() {
           </div>
         )}
       </ResourceState>
-      <Panel>
-        <div className="zrv-admin-toolbar">
-          <Field id="wf2-outbox-status" label="Status">
-            <select id="wf2-outbox-status" className="ux-select" value={status} onChange={(e) => setParams({ status: e.target.value })}>
-              {OUTBOX_STATUSES.map((s) => (
-                <option key={s} value={s}>{STATUS[s][0]}</option>
-              ))}
-            </select>
-          </Field>
-        </div>
-        <ResourceState resource={emails} label="e-mails" loadingVariant="table" empty={status === 'FAILED' ? 'No failed e-mails.' : 'Nothing here.'}>
+      <ListCard
+        title="Workflow emails"
+        count={emails.data?.pagination?.total}
+        tools={
+          <Segmented
+            label="Status"
+            value={status}
+            options={OUTBOX_STATUSES.map((s) => [s, STATUS[s][0], summary.data?.[s]])}
+            onChange={(value) => setParams({ status: value })}
+          />
+        }
+      >
+        <ResourceState resource={emails} label="e-mails" loadingVariant="table" empty={status === 'FAILED' ? <EmptyState icon="circle-check" title="No failed emails" text="Every workflow email was delivered or is still waiting to be sent." /> : <EmptyState icon="mail" title="Nothing here" />}>
           {({ items, pagination }) => (
             <>
               <div className="ux-table-wrap">
@@ -160,7 +160,7 @@ export default function Wf2EmailsPage() {
             </>
           )}
         </ResourceState>
-      </Panel>
+      </ListCard>
     </Wf2Page>
   )
 }

@@ -10,7 +10,6 @@ import {
   Feedback,
   Field,
   Pagination,
-  Panel,
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
@@ -24,7 +23,7 @@ import {
 } from '../wf2DelegationModel.js'
 import { PAGE_SIZE, WF2, describeWf2Failure } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
-import { LookupProblem, Wf2Page } from '../components/Wf2Ui.jsx'
+import { EmptyState, FilterSelect, ListCard, LookupProblem, SearchBox, Segmented, Wf2Page } from '../components/Wf2Ui.jsx'
 import DelegationEditor from './DelegationEditor.jsx'
 import '@/styles/workflow-manager-v2.css'
 
@@ -77,51 +76,54 @@ export default function DelegationsView({ admin }) {
     >
       <Feedback feedback={revoking ? null : action.feedback} onDismiss={() => action.setFeedback(null)} />
       {(admin || mineFromMe) && can(P.create) && <LookupProblem items={[{ resource: options, label: 'the forms and workflows to choose from' }]} />}
-      <Panel>
-        {!admin && (
-          <div className="zrv-wf2-tabs" role="group" aria-label="Direction">
-            {[
-              ['FROM_ME', 'My substitutes'],
-              ['TO_ME', 'I am covering'],
-            ].map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={direction === value} className="zrv-wf2-tab" onClick={() => setFilter({ direction: value === 'FROM_ME' ? '' : value })}>
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="zrv-admin-toolbar">
-          {admin && (
-            <form
-              className="zrv-wf2-rule__add"
-              role="search"
-              onSubmit={(e) => {
-                e.preventDefault()
-                setFilter({ search: searchText.trim() })
-              }}
-            >
-              <Field id="wf2-dlg-search" label="Person">
-                <input id="wf2-dlg-search" className="ux-input" maxLength={100} placeholder="Name of either person" value={searchText} onChange={(e) => setSearchText(e.target.value)} />
-              </Field>
-              <button type="submit" className="btn-secondary">
-                <OrvexaIcon name="search" className="size-4" /> Search
-              </button>
-            </form>
-          )}
-          <Field id="wf2-dlg-phase" label="Status">
-            <select id="wf2-dlg-phase" className="ux-select" value={phase} onChange={(e) => setFilter({ phase: e.target.value })}>
-              <option value="">All</option>
+      <ListCard
+        title={admin ? 'Delegations' : direction === 'TO_ME' ? 'People I am covering for' : 'My substitutes'}
+        count={rules.data?.pagination?.total}
+        tools={
+          <>
+            {!admin && (
+              <Segmented
+                label="Direction"
+                value={direction}
+                options={[
+                  ['FROM_ME', 'My substitutes'],
+                  ['TO_ME', 'I am covering'],
+                ]}
+                onChange={(value) => setFilter({ direction: value === 'FROM_ME' ? '' : value })}
+              />
+            )}
+            {admin && (
+              <SearchBox
+                id="wf2-dlg-search"
+                label="Search delegations by person"
+                placeholder="Name of either person"
+                value={searchText}
+                onChange={setSearchText}
+                onSubmit={() => setFilter({ search: searchText.trim() })}
+              />
+            )}
+            <FilterSelect id="wf2-dlg-phase" label="Status" value={phase} onChange={(value) => setFilter({ phase: value })}>
+              <option value="">All statuses</option>
               {DELEGATION_PHASES.map((p) => (
                 <option key={p} value={p}>{PHASE_LABELS[p]}</option>
               ))}
-            </select>
-          </Field>
-        </div>
+            </FilterSelect>
+          </>
+        }
+      >
         <ResourceState
           resource={rules}
           label="delegations"
           loadingVariant="table"
-          empty={direction === 'TO_ME' ? 'Nobody has chosen you as their substitute.' : phase ? 'No delegation with this status.' : 'No delegations yet.'}
+          empty={
+            direction === 'TO_ME' ? (
+              <EmptyState icon="user-round-check" title="Nobody has chosen you as their substitute" />
+            ) : phase ? (
+              <EmptyState icon="search-x" title="No delegation with this status" />
+            ) : (
+              <EmptyState icon="user-round-check" title="No delegations yet" text="A delegation lets someone approve for another person for a set period, for example during leave." />
+            )
+          }
         >
           {({ items, pagination }) => (
             <>
@@ -185,7 +187,7 @@ export default function DelegationsView({ admin }) {
             </>
           )}
         </ResourceState>
-      </Panel>
+      </ListCard>
 
       {editing && options.data && (
         <DelegationEditor

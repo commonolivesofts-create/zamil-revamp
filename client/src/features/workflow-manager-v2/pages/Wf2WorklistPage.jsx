@@ -1,12 +1,12 @@
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   Badge,
   Pagination,
-  Panel,
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
+import { EmptyState, ListCard, NameCell, RowOpen, Segmented, Wf2Page } from '../components/Wf2Ui.jsx'
 import { WORKLIST_TABS } from '../wf2Contract.js'
 import { PAGE_SIZE, PATHS } from '../wf2Model.js'
 import {
@@ -17,7 +17,6 @@ import {
 } from '../wf2RuntimeModel.js'
 import { wf2Service } from '../wf2Service.js'
 import '@/styles/workflow-manager-v2.css'
-import { Wf2Page } from '../components/Wf2Ui.jsx'
 
 const EMPTY = {
   APPROVALS: 'Nothing is waiting for your approval.',
@@ -26,6 +25,15 @@ const EMPTY = {
   REQUESTS: 'You have not submitted any request that runs on this workflow engine.',
   FYI: 'Nothing was shared with you for information.',
   HISTORY: 'You have not decided any request yet.',
+}
+
+const EMPTY_ICON = {
+  APPROVALS: 'circle-check',
+  INFO_REQUESTED: 'message-circle-question',
+  WAITING_INFO: 'message-circle-question',
+  REQUESTS: 'send',
+  FYI: 'eye',
+  HISTORY: 'history',
 }
 
 const isOverdue = (dueAt) => dueAt && Date.parse(dueAt) < Date.now()
@@ -62,15 +70,24 @@ export default function Wf2WorklistPage() {
       title="My approvals"
       description="What waits for you, what you submitted and what you decided."
     >
-      <Panel>
-        <div className="zrv-wf2-tabs" role="group" aria-label="Lists">
-          {WORKLIST_TABS.map((t) => (
-            <button key={t} type="button" aria-pressed={tab === t} className="zrv-wf2-tab" onClick={() => setParams(t === 'APPROVALS' ? {} : { tab: t })}>
-              {WORKLIST_TAB_LABELS[t]}
-            </button>
-          ))}
-        </div>
-        <ResourceState resource={items} label={WORKLIST_TAB_LABELS[tab].toLowerCase()} loadingVariant="table" empty={EMPTY[tab]}>
+      <ListCard
+        title={WORKLIST_TAB_LABELS[tab]}
+        count={items.data?.pagination?.total}
+        tools={
+          <Segmented
+            label="Lists"
+            value={tab}
+            options={WORKLIST_TABS.map((t) => [t, WORKLIST_TAB_LABELS[t]])}
+            onChange={(t) => setParams(t === 'APPROVALS' ? {} : { tab: t })}
+          />
+        }
+      >
+        <ResourceState
+          resource={items}
+          label={WORKLIST_TAB_LABELS[tab].toLowerCase()}
+          loadingVariant="table"
+          empty={<EmptyState icon={EMPTY_ICON[tab]} title={EMPTY[tab]} />}
+        >
           {({ items: rows, pagination }) => (
             <>
               <div className="ux-table-wrap">
@@ -82,16 +99,20 @@ export default function Wf2WorklistPage() {
                       <th scope="col">Requester</th>
                       <th scope="col">{COLUMN[tab]}</th>
                       <th scope="col">{DATE_COLUMN[tab]}</th>
+                      <th scope="col"><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((r) => (
                       <tr key={`${r.instanceId}:${r.taskId ?? r.rfiId ?? r.informedAt ?? ''}`}>
                         <td>
-                          <Link className="zrv-admin-link" to={PATHS.request(r.instanceId)}>
-                            <b>{r.formName}</b> {r.reference ?? ''}
-                          </Link>
-                          {r.cycleNo > 1 && <small className="zrv-admin-sub">Resubmission {r.cycleNo}</small>}
+                          <NameCell
+                            to={PATHS.request(r.instanceId)}
+                            title={r.formName}
+                            sub={[r.reference, r.cycleNo > 1 ? `Resubmission ${r.cycleNo}` : null].filter(Boolean).join(' · ')}
+                            code={false}
+                            tone={tab === 'APPROVALS' && isOverdue(r.dueAt) ? 'warn' : undefined}
+                          />
                         </td>
                         <td>{r.requesterName ?? '—'}</td>
                         <td>
@@ -134,6 +155,9 @@ export default function Wf2WorklistPage() {
                             </small>
                           )}
                         </td>
+                        <td className="zrv-wf2-cell-end">
+                          <RowOpen to={PATHS.request(r.instanceId)} label={`${r.formName} ${r.reference ?? ''}`} />
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -148,7 +172,7 @@ export default function Wf2WorklistPage() {
             </>
           )}
         </ResourceState>
-      </Panel>
+      </ListCard>
     </Wf2Page>
   )
 }

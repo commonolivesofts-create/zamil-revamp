@@ -1,17 +1,15 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   Badge,
-  Field,
   Pagination,
-  Panel,
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { StatTile, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
+import { EmptyState, FilterSelect, ListCard, NameCell, SearchBox, StatTile, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { REQUEST_STATUSES } from '../wf2Contract.js'
 import { PAGE_SIZE, PATHS, WF2 } from '../wf2Model.js'
@@ -82,45 +80,39 @@ export default function Wf2MonitorPage() {
           </div>
         )}
       </ResourceState>
-      <Panel>
-        <div className="zrv-admin-toolbar">
-          <form
-            className="zrv-wf2-rule__add"
-            role="search"
-            onSubmit={(e) => {
-              e.preventDefault()
-              setFilter({ q: searchText.trim() })
-            }}
-          >
-            <Field id="wf2-monitor-search" label="Reference or requester">
-              <input id="wf2-monitor-search" className="ux-input" maxLength={100} value={searchText} onChange={(e) => setSearchText(e.target.value)} />
-            </Field>
-            <button type="submit" className="btn-secondary">
-              <OrvexaIcon name="search" className="size-4" /> Search
-            </button>
-          </form>
-          <Field id="wf2-monitor-status" label="Status">
-            <select id="wf2-monitor-status" className="ux-select" value={filters.status} onChange={(e) => setFilter({ status: e.target.value })}>
-              <option value="">All</option>
+      <ListCard
+        title="Requests"
+        count={requests.data?.pagination?.total}
+        tools={
+          <>
+            <SearchBox
+              id="wf2-monitor-search"
+              label="Search requests"
+              placeholder="Reference or requester"
+              value={searchText}
+              onChange={setSearchText}
+              onSubmit={() => setFilter({ q: searchText.trim() })}
+            />
+            <FilterSelect id="wf2-monitor-status" label="Status" value={filters.status} onChange={(status) => setFilter({ status })}>
+              <option value="">All statuses</option>
               {REQUEST_STATUSES.map((s) => (
                 <option key={s} value={s}>{REQUEST_STATUS_LABELS[s]}</option>
               ))}
-            </select>
-          </Field>
-          <Field id="wf2-monitor-form" label="Form">
-            <select id="wf2-monitor-form" className="ux-select" value={filters.formId} onChange={(e) => setFilter({ form: e.target.value })}>
+            </FilterSelect>
+            <FilterSelect id="wf2-monitor-form" label="Form" value={filters.formId} onChange={(form) => setFilter({ form })}>
               <option value="">All forms</option>
               {(summary.data?.forms ?? []).map((f) => (
                 <option key={f.formId} value={f.formId}>{f.formName}</option>
               ))}
-            </select>
-          </Field>
-          <label className="zrv-wf2-check">
-            <input type="checkbox" checked={filters.overdue} onChange={(e) => setFilter({ overdue: e.target.checked ? '1' : '' })} />
-            Overdue only
-          </label>
-        </div>
-        <ResourceState resource={requests} label="requests" loadingVariant="table" empty="No request matches.">
+            </FilterSelect>
+            <label className="zrv-wf2-check">
+              <input type="checkbox" checked={filters.overdue} onChange={(e) => setFilter({ overdue: e.target.checked ? '1' : '' })} />
+              Overdue only
+            </label>
+          </>
+        }
+      >
+        <ResourceState resource={requests} label="requests" loadingVariant="table" empty={<EmptyState icon="search-x" title="No request matches" text="Requests appear here once a live form is submitted." />}>
           {({ items, pagination }) => (
             <>
               <div className="ux-table-wrap">
@@ -139,10 +131,13 @@ export default function Wf2MonitorPage() {
                     {items.map((r) => (
                       <tr key={r.instanceId}>
                         <td>
-                          <Link className="zrv-admin-link" to={PATHS.request(r.instanceId)}>
-                            <b>{r.formName}</b> {r.reference ?? ''}
-                          </Link>
-                          {r.cycleNo > 1 && <small className="zrv-admin-sub">Resubmission {r.cycleNo}</small>}
+                          <NameCell
+                            to={PATHS.request(r.instanceId)}
+                            title={r.formName}
+                            sub={[r.reference, r.cycleNo > 1 ? `Resubmission ${r.cycleNo}` : null].filter(Boolean).join(' · ')}
+                            code={false}
+                            tone={r.overdue ? 'warn' : undefined}
+                          />
                         </td>
                         <td>
                           {r.requesterName ?? '—'}
@@ -180,7 +175,7 @@ export default function Wf2MonitorPage() {
             </>
           )}
         </ResourceState>
-      </Panel>
+      </ListCard>
     </Wf2Page>
   )
 }

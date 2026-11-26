@@ -1,19 +1,17 @@
 import { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
-import { checkSearch, fieldProps } from '@/features/security-administration/adminForms.js'
+import { checkSearch } from '@/features/security-administration/adminForms.js'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   ActiveBadge,
   ConfirmDialog,
-  Field,
   Pagination,
-  Panel,
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { LifecycleBadge, Wf2Page } from '../components/Wf2Ui.jsx'
+import { EmptyState, LifecycleBadge, ListCard, NameCell, RowOpen, SearchBox, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { localName } from '../wf2MappingModel.js'
 import { PAGE_SIZE, PATHS, WF2 } from '../wf2Model.js'
@@ -35,6 +33,10 @@ export default function Wf2WorkflowsPage() {
   const [creating, setCreating] = useState(false)
   const [values, setValues] = useState({ workflowName: '', workflowCode: '', designMode: 'STANDARD' })
   const action = useWf2Action()
+  const startCreate = () => {
+    action.reset()
+    setCreating(true)
+  }
   const codeError = values.workflowCode && !CODE.test(values.workflowCode) ? 'Capital letters, digits and _ only, starting with a letter.' : null
 
   return (
@@ -44,33 +46,54 @@ export default function Wf2WorkflowsPage() {
       description="Approval routes. One workflow can serve several forms."
       actions={
         can(WF2.WORKFLOWS_CREATE) && (
-          <button type="button" className="btn-primary zrv-wf2-primary-action" onClick={() => { action.reset(); setCreating(true) }}>
+          <button type="button" className="btn-primary zrv-wf2-primary-action" onClick={startCreate}>
             <OrvexaIcon name="plus" className="size-4" /> New workflow
           </button>
         )
       }
     >
-      <Panel>
-        <form
-          className="zrv-admin-toolbar"
-          role="search"
-          aria-label="Search workflows"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault()
-            const { term, error } = checkSearch(text)
-            setSearchError(error)
-            if (!error) setParams(term ? { search: term } : {})
-          }}
+      <ListCard
+        title="Workflows"
+        count={workflows.data?.pagination?.total}
+        tools={
+          <SearchBox
+            id="wf2-wf-search"
+            label="Search workflows"
+            placeholder="Workflow name or code"
+            value={text}
+            onChange={setText}
+            error={searchError}
+            onSubmit={() => {
+              const { term, error } = checkSearch(text)
+              setSearchError(error)
+              if (!error) setParams(term ? { search: term } : {})
+            }}
+          />
+        }
+      >
+        <ResourceState
+          resource={workflows}
+          label="workflows"
+          loadingVariant="table"
+          empty={
+            search ? (
+              <EmptyState icon="search-x" title="No workflow matches" text="Try another name or code." />
+            ) : (
+              <EmptyState
+                icon="git-branch"
+                title="No workflows yet"
+                text="A workflow is an approval route: who approves, in which order and when. One workflow can serve many forms."
+                action={
+                  can(WF2.WORKFLOWS_CREATE) && (
+                    <button type="button" className="btn-primary" onClick={startCreate}>
+                      <OrvexaIcon name="plus" className="size-4" /> New workflow
+                    </button>
+                  )
+                }
+              />
+            )
+          }
         >
-          <Field id="wf2-wf-search" label="Search" hint="Workflow name or code" error={searchError}>
-            <input {...fieldProps('wf2-wf-search', { hint: true, error: searchError })} className="ux-input" type="search" maxLength={100} value={text} onChange={(e) => setText(e.target.value)} />
-          </Field>
-          <div className="zrv-admin-toolbar__submit">
-            <button type="submit" className="btn-primary">Search</button>
-          </div>
-        </form>
-        <ResourceState resource={workflows} label="workflows" loadingVariant="table" empty={search ? 'No workflow matches.' : 'No workflows yet. Create the first one.'}>
           {({ items, pagination }) => (
             <>
               <div className="ux-table-wrap">
@@ -79,9 +102,9 @@ export default function Wf2WorkflowsPage() {
                   <thead>
                     <tr>
                       <th scope="col">Workflow</th>
-                      <th scope="col">Published</th>
+                      <th scope="col">Live version</th>
                       <th scope="col">Latest version</th>
-                      <th scope="col">Forms served</th>
+                      <th scope="col">Forms using it</th>
                       <th scope="col">Status</th>
                       <th scope="col">Last updated</th>
                       <th scope="col"><span className="sr-only">Actions</span></th>
@@ -91,21 +114,18 @@ export default function Wf2WorkflowsPage() {
                     {items.map((wf) => (
                       <tr key={wf.workflowId} className={wf.isActive ? undefined : 'is-inactive'}>
                         <td>
-                          <b>{wf.workflowName}</b>
-                          <small className="zrv-admin-sub zrv-wf2-code">{wf.workflowCode}</small>
+                          <NameCell to={PATHS.workflow(wf.workflowId)} title={wf.workflowName} sub={wf.workflowCode} tone={wf.isActive ? undefined : 'muted'} />
                         </td>
-                        <td>{wf.publishedVersionNo ? `Version ${wf.publishedVersionNo}` : '—'}</td>
-                        <td>
-                          {wf.latestVersionNo ? `Version ${wf.latestVersionNo} ` : ''}
+                        <td className="zrv-wf2-nowrap">{wf.publishedVersionNo ? `v${wf.publishedVersionNo}` : <span className="zrv-wf2-fine">Not published</span>}</td>
+                        <td className="zrv-wf2-nowrap">
+                          {wf.latestVersionNo ? `v${wf.latestVersionNo} ` : ''}
                           <LifecycleBadge state={wf.latestState} />
                         </td>
-                        <td>{wf.publishedFormCount}</td>
+                        <td>{wf.publishedFormCount ? `${wf.publishedFormCount} form${wf.publishedFormCount === 1 ? '' : 's'}` : <span className="zrv-wf2-fine">None</span>}</td>
                         <td><ActiveBadge active={wf.isActive} /></td>
-                        <td>{formatInstant(wf.updatedAt)}</td>
-                        <td>
-                          <Link className="zrv-admin-link" to={PATHS.workflow(wf.workflowId)}>
-                            Open<span className="sr-only"> {wf.workflowCode}</span>
-                          </Link>
+                        <td className="zrv-wf2-nowrap">{formatInstant(wf.updatedAt)}</td>
+                        <td className="zrv-wf2-cell-end">
+                          <RowOpen to={PATHS.workflow(wf.workflowId)} label={wf.workflowCode} />
                         </td>
                       </tr>
                     ))}
@@ -116,7 +136,7 @@ export default function Wf2WorkflowsPage() {
             </>
           )}
         </ResourceState>
-      </Panel>
+      </ListCard>
 
       {creating && (
         <ConfirmDialog

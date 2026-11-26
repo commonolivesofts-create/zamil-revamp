@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { Link } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { Badge, Feedback } from '@/features/security-administration/components/AdminUi.jsx'
@@ -144,5 +144,149 @@ export function LookupProblem({ items }) {
         Try again
       </button>
     </p>
+  )
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * List-page pieces (HR-style table card): a header bar with title, count and inline controls,
+ * an inline search box, segmented filters, a name cell with an initials tile and empty states.
+ * ------------------------------------------------------------------------------------------- */
+
+/** Table card: title + live count on the left, compact controls on the right, then the table. */
+export function ListCard({ title, count, tools, children }) {
+  const id = useId()
+  return (
+    <section className="zrv-admin-panel zrv-wf2-list" aria-labelledby={id}>
+      <div className="zrv-wf2-list__bar">
+        <h2 id={id} className="zrv-wf2-list__title">
+          {title}
+          {Number.isFinite(count) && <span className="zrv-wf2-count">{count}</span>}
+        </h2>
+        {tools && <div className="zrv-wf2-list__tools">{tools}</div>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** Inline search with an icon; submits on Enter. `error` is announced under the box. */
+export function SearchBox({ id, label, placeholder, value, onChange, onSubmit, error }) {
+  return (
+    <form
+      className="zrv-wf2-search"
+      role="search"
+      aria-label={label}
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault()
+        onSubmit()
+      }}
+    >
+      <div className="zrv-wf2-search__box" data-invalid={error ? 'true' : undefined}>
+        <OrvexaIcon name="search" className="size-4" />
+        <label className="sr-only" htmlFor={id}>
+          {label}
+        </label>
+        <input
+          id={id}
+          type="search"
+          maxLength={100}
+          placeholder={placeholder}
+          value={value}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </div>
+      {error && (
+        <small id={`${id}-error`} className="zrv-auth-field-error">
+          {error}
+        </small>
+      )}
+    </form>
+  )
+}
+
+/** Segmented filter. `options`: [[value, label, count?]]. */
+export function Segmented({ label, value, options, onChange }) {
+  return (
+    <div className="zrv-wf2-seg" role="group" aria-label={label}>
+      {options.map(([optionValue, optionLabel, count]) => (
+        <button key={optionValue || 'all'} type="button" aria-pressed={value === optionValue} onClick={() => onChange(optionValue)}>
+          {optionLabel}
+          {Number.isFinite(count) && count > 0 && <span className="zrv-wf2-seg__n">{count}</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Compact select used inside a ListCard bar (visible label kept for screen readers only). */
+export function FilterSelect({ id, label, value, onChange, children, disabled }) {
+  return (
+    <span className="zrv-wf2-filter">
+      <label className="sr-only" htmlFor={id}>
+        {label}
+      </label>
+      <select id={id} className="ux-select" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+        {children}
+      </select>
+    </span>
+  )
+}
+
+const initials = (text) =>
+  String(text ?? '')
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join('') || '·'
+
+/** First column of a list: initials tile, linked name and a small code/secondary line. */
+export function NameCell({ to, title, sub, code = true, tone }) {
+  return (
+    <div className="zrv-wf2-name">
+      <span className="zrv-wf2-name__tile" data-tone={tone} aria-hidden="true">
+        {initials(title)}
+      </span>
+      <span className="zrv-wf2-name__text">
+        {to ? (
+          <Link className="zrv-wf2-name__link" to={to}>
+            {title}
+          </Link>
+        ) : (
+          <b>{title}</b>
+        )}
+        {sub && <small className={code ? 'zrv-wf2-code' : undefined}>{sub}</small>}
+      </span>
+    </div>
+  )
+}
+
+/** Row action: a small "Open" chip with a chevron. */
+export function RowOpen({ to, label }) {
+  return (
+    <Link className="zrv-wf2-open" to={to}>
+      Open<span className="sr-only"> {label}</span>
+      <OrvexaIcon name="chevron-right" className="size-4" />
+    </Link>
+  )
+}
+
+/**
+ * Empty list content. Rendered inside ResourceState's status paragraph, so only phrasing
+ * elements are used (spans, links, buttons).
+ */
+export function EmptyState({ icon = 'inbox', title, text, action }) {
+  return (
+    <span className="zrv-wf2-empty">
+      <span className="zrv-wf2-empty__icon" aria-hidden="true">
+        <OrvexaIcon name={icon} />
+      </span>
+      <b>{title}</b>
+      {text && <span className="zrv-wf2-empty__text">{text}</span>}
+      {action && <span className="zrv-wf2-empty__action">{action}</span>}
+    </span>
   )
 }
