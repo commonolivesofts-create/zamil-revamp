@@ -142,3 +142,32 @@ test('requests for information: readers, sentences and the RFI requests', async 
   await service.markFyiRead('7')
   assert.match(calls[3].url, /\/requests\/7\/fyi-read$/)
 })
+
+test('request banner says who must act now, and the outcome once finished', async () => {
+  const { requestNow, actionTone, stagePeople } = await import('../src/features/workflow-manager-v2/wf2RuntimeModel.js')
+  const now = Date.parse('2026-11-27T08:00:00.000Z')
+  const open = requestNow(readRequest(request()), now)
+  assert.equal(open.title, 'Waiting for Mahmood')
+  assert.equal(open.detail, 'Direct supervisor · level 1 of 1')
+  assert.equal(open.overdue, false)
+
+  const late = requestNow(readRequest(request({ tasks: [{ ...request().tasks[0], dueAt: '2026-11-26T20:00:00.000Z' }] })), now)
+  assert.equal(late.overdue, true)
+
+  const asked = requestNow(
+    readRequest(request({ rfis: [{ rfiId: '5', askedByName: 'Mahmood', askedToName: 'Zaid', question: 'Budget?', answer: null, status: 'OPEN', askedAt: '2026-11-26T08:00:00.000Z', answeredAt: null }] })),
+    now,
+  )
+  assert.equal(asked.title, 'Waiting for information from Zaid')
+
+  assert.equal(requestNow(readRequest(request({ status: 'RETURNED' })), now).detail, 'Waiting for Zaid to correct it and submit again.')
+  assert.equal(requestNow(readRequest(request({ status: 'APPROVED' })), now).tone, 'good')
+
+  assert.equal(actionTone('APPROVED'), 'good')
+  assert.equal(actionTone('REQUEST_CANCELLED'), 'bad')
+  assert.equal(actionTone('TASK_ASSIGNED'), 'neutral')
+
+  const r = readRequest(request({ stages: [...request().stages, { stageId: '8', stageNo: 2, levelName: 'HR', mode: 'ANY', status: 'PENDING', activatedAt: null, completedAt: null }], originalHierarchy: [...request().originalHierarchy, { levelId: 'l2', levelName: 'HR', skipped: false, approvers: [{ employeeNumber: '2280', fullName: 'Bader', userId: '42' }], fyi: [] }] }))
+  assert.deepEqual(stagePeople(r, r.stages[0]).map((p) => [p.name, p.state]), [['Mahmood', 'waiting']])
+  assert.deepEqual(stagePeople(r, r.stages[1]).map((p) => [p.name, p.state]), [['Bader', 'planned']])
+})

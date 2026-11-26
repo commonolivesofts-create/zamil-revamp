@@ -240,6 +240,13 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
   return (
     <>
       <Panel
+        title="Approval route"
+        description={dirty ? 'Includes your unsaved changes.' : 'What happens after a request is submitted, level by level.'}
+      >
+        <HierarchyPreview config={design.config} designMode={design.designMode} roles={lookups.roles} />
+      </Panel>
+
+      <Panel
         title={`Version ${detail.versionNo}`}
         description={editable ? 'Draft — checked against forms, people and other workflows on every save.' : 'Read only. Published versions never change; start a new version to make changes.'}
         actions={
@@ -275,7 +282,7 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
           onReload={reload}
           focus
         />
-        <nav className="zrv-wf2-tabs" aria-label="Designer steps">
+        <nav className="zrv-wf2-tabs zrv-wf2-stepper" aria-label="Designer steps">
           {DESIGN_STEPS.map((s, index) => (
             <button key={s.key} type="button" className="zrv-wf2-tab" aria-current={step === s.key ? 'step' : undefined} onClick={() => setStep(s.key)}>
               <span className="zrv-wf2-tab__no">{index + 1}</span> {s.label}
@@ -297,7 +304,6 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
                 </div>
               ))}
             </div>
-            <HierarchyPreview config={design.config} designMode={design.designMode} roles={lookups.roles} />
             <h3 className="zrv-wf2-h3">Who would approve? Simulate a request</h3>
             <WhoApproves workflowId={ids.workflowId} versionId={ids.versionId} config={detail.config} bindings={detail.bindings} dirty={dirty} />
           </div>

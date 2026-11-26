@@ -3,7 +3,6 @@ import { Link, useParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
-  Badge,
   ConfirmDialog,
   DetailList,
   Panel,
@@ -11,20 +10,12 @@ import {
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { AskInfoDialog, InformationPanel } from '../components/Information.jsx'
+import { HistoryTimeline, RequestJourney, RequestNow } from '../components/RequestJourney.jsx'
 import TransferDialog from '../components/TransferDialog.jsx'
 import { Callout, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { PATHS } from '../wf2Model.js'
-import {
-  DECISION_LABELS,
-  OUTCOME_LABELS,
-  REQUEST_STATUS_LABELS,
-  REQUEST_STATUS_TONES,
-  STAGE_STATUS_LABELS,
-  STAGE_STATUS_TONES,
-  decisionProblem,
-  describeAction,
-} from '../wf2RuntimeModel.js'
+import { DECISION_LABELS, REQUEST_STATUS_LABELS, decisionProblem } from '../wf2RuntimeModel.js'
 import { wf2Service } from '../wf2Service.js'
 import '@/styles/workflow-manager-v2.css'
 
@@ -77,10 +68,7 @@ export default function Wf2RequestPage() {
           }
         >
           <Wf2Feedback feedback={action.feedback} onDismiss={() => action.setFeedback(null)} onReload={request.reload} focus />
-          <div className="zrv-wf2-versions-bar">
-            <Badge tone={REQUEST_STATUS_TONES[r.status]}>{REQUEST_STATUS_LABELS[r.status]}</Badge>
-            {r.route && <span className="zrv-admin-hint">Route: {r.route.name}</span>}
-          </div>
+          <RequestNow request={r} />
 
           {r.unreadFyiIds.length > 0 && (
             <Callout icon="info">
@@ -142,76 +130,41 @@ export default function Wf2RequestPage() {
             <AskInfoDialog task={r.myTask} requesterName={r.requesterName} onClose={() => setAsking(false)} onDone={transferred} />
           )}
 
-          <Panel title="Request details" description="The values the workflow used when the request was submitted.">
-            <DetailList
-              items={[
-                ['Requester', r.requesterName ? `${r.requesterName}${r.requesterNumber ? ` (${r.requesterNumber})` : ''}` : r.requesterNumber],
-                ...r.fields.map((f) => [f.label, f.value]),
-                r.completedAt && ['Completed', formatInstant(r.completedAt)],
-              ]}
+          <Panel
+            title="Approval journey"
+            description={`From submission to decision${r.route ? ` · route “${r.route.name}”` : ''}. Levels run in order.`}
+          >
+            <RequestJourney
+              request={r}
+              renderTaskAction={(t) =>
+                r.canReassignAny &&
+                t.rowVersion && (
+                  <button
+                    type="button"
+                    className="zrv-admin-link zrv-wf2-jnode__action"
+                    onClick={() => setTransfer({ task: t, kinds: ['REASSIGN'], commentRequired: ['REASSIGN'], holderName: t.holderName })}
+                  >
+                    Reassign<span className="sr-only"> the task of {t.holderName}</span>
+                  </button>
+                )
+              }
             />
           </Panel>
 
-          <Panel title="Approval levels" description="Who had to act at each level, and what happened.">
-            <ol className="zrv-wf2-run">
-              {r.stages.map((s) => {
-                const tasks = r.tasks.filter((t) => t.stageId === s.stageId)
-                const original = r.originalHierarchy[s.stageNo - 1]
-                return (
-                  <li key={s.stageId} data-status={s.status}>
-                    <div className="zrv-wf2-run__head">
-                      <b>{s.levelName}</b>
-                      {s.iterationNo > 1 && <small className="zrv-admin-sub">after correction (round {s.iterationNo})</small>}{' '}
-                      <Badge tone={STAGE_STATUS_TONES[s.status]}>{STAGE_STATUS_LABELS[s.status] ?? s.status}</Badge>
-                    </div>
-                    {tasks.length ? (
-                      <ul className="zrv-wf2-chips">
-                        {tasks.map((t) => (
-                          <li key={t.taskId}>
-                            {t.holderName ?? t.originalNumber}
-                            {t.originalName && t.holderName && t.originalName !== t.holderName && ` (for ${t.originalName})`}
-                            {' — '}
-                            {t.status === 'OPEN' ? (t.dueAt ? `waiting, due ${formatInstant(t.dueAt)}` : 'waiting') : OUTCOME_LABELS[t.outcome] ?? t.outcome}
-                            {t.status === 'OPEN' && r.canReassignAny && t.rowVersion && (
-                              <>
-                                {' '}
-                                <button
-                                  type="button"
-                                  className="zrv-admin-link"
-                                  onClick={() =>
-                                    setTransfer({ task: t, kinds: ['REASSIGN'], commentRequired: ['REASSIGN'], holderName: t.holderName })
-                                  }
-                                >
-                                  Reassign<span className="sr-only"> the task of {t.holderName}</span>
-                                </button>
-                              </>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      original && (
-                        <small className="zrv-admin-sub">
-                          {original.approvers.map((p) => p.fullName ?? p.employeeNumber).join(', ')}
-                        </small>
-                      )
-                    )}
-                  </li>
-                )
-              })}
-            </ol>
-          </Panel>
-
-          <Panel title="History" description="Everything that happened to this request, oldest first.">
-            <ol className="zrv-wf2-history">
-              {r.actions.map((a) => (
-                <li key={a.actionId}>
-                  <b>{describeAction(a)}</b> · {formatInstant(a.actedAt)}
-                  {a.comment && <q>{a.comment}</q>}
-                </li>
-              ))}
-            </ol>
-          </Panel>
+          <div className="zrv-wf2-split">
+            <Panel title="Request details" description="The values the workflow used when the request was submitted.">
+              <DetailList
+                items={[
+                  ['Requester', r.requesterName ? `${r.requesterName}${r.requesterNumber ? ` (${r.requesterNumber})` : ''}` : r.requesterNumber],
+                  ...r.fields.map((f) => [f.label, f.value]),
+                  r.completedAt && ['Completed', formatInstant(r.completedAt)],
+                ]}
+              />
+            </Panel>
+            <Panel title="History" description="Everything that happened, oldest first.">
+              <HistoryTimeline actions={r.actions} />
+            </Panel>
+          </div>
         </Wf2Page>
       )}
     </ResourceState>

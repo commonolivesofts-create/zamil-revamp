@@ -135,3 +135,90 @@ export function decisionProblem(action, comment, commentRequired) {
 export function csvBlob(csv) {
   return new Blob([csv], { type: 'text/csv;charset=utf-8' })
 }
+
+const ACTION_TONES = {
+  good: ['APPROVED', 'STAGE_APPROVED', 'REQUEST_APPROVED', 'RFI_ANSWERED'],
+  bad: ['REJECTED', 'STAGE_REJECTED', 'REQUEST_REJECTED', 'REQUEST_CANCELLED', 'TASK_ESCALATED'],
+  warn: ['RETURNED', 'REQUEST_RETURNED', 'RFI_REQUESTED', 'TASK_REMINDED'],
+  accent: ['SUBMITTED', 'RESUBMITTED', 'RESUBMITTED_AFTER_CORRECTION'],
+}
+
+/** Colour of a history entry on the timeline: good, bad, warn, accent or neutral. */
+export function actionTone(actionCode) {
+  return Object.keys(ACTION_TONES).find((tone) => ACTION_TONES[tone].includes(actionCode)) ?? 'neutral'
+}
+
+const listNames = (names) =>
+  names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+
+/**
+ * Where a request stands and who has to act, for the banner on the request page:
+ * { tone, icon, title, detail, dueAt, overdue, at }. `now` (ms) is passed in for tests.
+ */
+export function requestNow(request, now = Date.now()) {
+  const total = request.stages.reduce((max, s) => Math.max(max, s.stageNo), 0)
+  switch (request.status) {
+    case 'APPROVED':
+      return { tone: 'good', icon: 'circle-check', title: 'Approved', detail: 'Every level approved. The form was updated.', at: request.completedAt }
+    case 'REJECTED':
+      return { tone: 'bad', icon: 'circle-x', title: 'Rejected', detail: 'The request ended at a rejection.', at: request.completedAt }
+    case 'CANCELLED':
+      return { tone: 'neutral', icon: 'circle-slash', title: 'Cancelled', detail: 'All waiting approvals were stopped.', at: request.completedAt }
+    case 'RETURNED':
+      return {
+        tone: 'warn',
+        icon: 'undo-2',
+        title: 'Returned for correction',
+        detail: `Waiting for ${request.requesterName ?? 'the requester'} to correct it and submit again.`,
+      }
+    default: {
+      const stage = request.stages.findLast((s) => s.status === 'ACTIVE')
+      const open = stage ? request.tasks.filter((t) => t.stageId === stage.stageId && t.status === 'OPEN') : []
+      const names = [...new Set(open.map((t) => t.holderName ?? t.originalNumber).filter(Boolean))]
+      const rfi = (request.rfis ?? []).find((q) => q.status === 'OPEN')
+      const due = open.map((t) => t.dueAt).filter(Boolean).sort()[0] ?? null
+      const where = stage ? `${stage.levelName} · level ${stage.stageNo} of ${total}` : ''
+      if (rfi) {
+        return {
+          tone: 'warn',
+          icon: 'message-circle-question',
+          title: `Waiting for information from ${rfi.askedToName ?? 'a colleague'}`,
+          detail: `${rfi.askedByName ?? 'An approver'} asked a question${where ? ` · ${where}` : ''}.`,
+        }
+      }
+      return {
+        tone: 'accent',
+        icon: 'hourglass',
+        title: names.length ? `Waiting for ${listNames(names)}` : 'In approval',
+        detail: where,
+        dueAt: due,
+        overdue: Boolean(due && Date.parse(due) < now),
+      }
+    }
+  }
+}
+
+/**
+ * The people of one level for the journey: its tasks (holder, on whose behalf, state), or —
+ * before the level starts — the approvers resolved at submission.
+ */
+export function stagePeople(request, stage) {
+  const tasks = request.tasks.filter((t) => t.stageId === stage.stageId)
+  if (tasks.length) {
+    return tasks.map((t) => ({
+      key: t.taskId,
+      task: t,
+      name: t.holderName ?? t.originalNumber ?? 'Approver',
+      forName: t.originalName && t.holderName && t.originalName !== t.holderName ? t.originalName : null,
+      state: t.status === 'OPEN' ? 'waiting' : (t.outcome ?? 'CLOSED'),
+    }))
+  }
+  const original = request.originalHierarchy[stage.stageNo - 1]
+  return (original?.approvers ?? []).map((p, i) => ({
+    key: `${stage.stageId}:${i}`,
+    task: null,
+    name: p.fullName ?? p.employeeNumber,
+    forName: null,
+    state: 'planned',
+  }))
+}
