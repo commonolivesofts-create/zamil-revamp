@@ -968,6 +968,8 @@ const wf2 = (id, path, label, icon, permission, nav, alsoRequires) => ({
   ...(nav === false ? { nav } : {}),
 })
 const WORKFLOW_MANAGER_V2_ROUTES = [
+  wf2('wf2-worklist', '/workflow-manager-v2/worklist', 'My approvals', 'inbox', 'WORKLIST:VIEW'),
+  wf2('wf2-request', '/workflow-manager-v2/requests/:instanceId', 'Request', 'file-check', 'WORKLIST:VIEW', false),
   wf2('wf2-overview', '/workflow-manager-v2', 'Overview', 'workflow', 'OVERVIEW:VIEW'),
   wf2('wf2-forms', '/workflow-manager-v2/forms', 'Forms', 'file-stack', 'FORMS:VIEW'),
   wf2('wf2-form-new', '/workflow-manager-v2/forms/new', 'Register form', 'file-plus', 'FORMS:CREATE', false),

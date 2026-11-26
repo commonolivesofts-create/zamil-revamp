@@ -167,6 +167,23 @@ export default defineModule({
       name: 'Workflow V2 Approvals',
       description: 'Open the approval action portal; actions are checked per task.',
       actions: ['VIEW'],
+      navigation: [
+        page({
+          id: 'wf2-worklist',
+          path: '/workflow-manager-v2/worklist',
+          title: 'My approvals',
+          icon: 'inbox',
+          order: 5,
+        }),
+        page({
+          id: 'wf2-request',
+          path: '/workflow-manager-v2/requests/:instanceId',
+          title: 'Request',
+          icon: 'file-check',
+          order: 6,
+          hidden: true,
+        }),
+      ],
     },
     {
       code: 'MONITOR',

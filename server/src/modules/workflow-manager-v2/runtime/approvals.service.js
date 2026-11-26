@@ -1,0 +1,349 @@
+import {
+  POOLS,
+  withConnection as defaultWithConnection,
+  withTransaction as defaultWithTransaction,
+} from '../../../database/oracle.js';
+import { AppError } from '../../../shared/errors/AppError.js';
+import { logger as defaultLogger } from '../../../shared/logger/index.js';
+import { formHandlerRegistry } from '../integration/formHandlers.js';
+import { conflict, notFound, stale, withBusyMapping } from '../wf2.errors.js';
+import * as defaultWorkflows from '../workflows/workflows.repository.js';
+import {
+  DECISIONS,
+  OUTCOME_OF,
+  activation,
+  decisionRefusal,
+  nextStage,
+  recordLink,
+  stageOutcome,
+} from './decisionModel.js';
+import * as defaultRepository from './runtime.repository.js';
+
+/*
+ * Approvals portal (E2): the worklist, request details and decisions.
+ *   - Lists show only the signed-in user's own items; a request's details are shown to its
+ *     participants (requester, submitter, approvers, FYI) and to holders of MONITOR:VIEW.
+ *   - A decision locks the request row first, so decisions on one request run one at a time
+ *     (parallel approvers on the same level cannot both "complete" it). Only the current holder of
+ *     an OPEN task may act, with an action both the task and its level allow, a comment where the
+ *     level requires one, never while a request for information is open, and only on the task
+ *     version they saw (ROW_VERSION).
+ *   - Level outcome: ANY / ALL / QUORUM with the level's rejection policy. An approved level
+ *     activates the next level from the hierarchy resolved at submission (people do not change
+ *     mid-request); the last approval approves the request. A rejection rejects it; Return sends
+ *     it back for correction (continuation in E6). Final statuses go to the form's own handler in
+ *     the same transaction — if the form cannot apply it, nothing is saved.
+ */
+export function createApprovalsService({
+  repository = defaultRepository,
+  workflows = defaultWorkflows,
+  handlers = formHandlerRegistry,
+  canMonitor = async () => false,
+  withConnection = defaultWithConnection,
+  withTransaction = defaultWithTransaction,
+  recordException = null,
+  logger = defaultLogger,
+  clock = () => new Date(),
+} = {}) {
+  const read = (work) => withConnection(POOLS.LOW, work);
+  const write = (work) => withBusyMapping(() => withTransaction(POOLS.LOW, work));
+  const record =
+    recordException ??
+    (async (exception) => {
+      try {
+        await withTransaction(POOLS.LOW, (c) => repository.insertException(c, exception));
+      } catch (error) {
+        logger.error(
+          { err: error, code: exception.errorCode },
+          'Workflow V2 exception not recorded',
+        );
+      }
+    });
+
+  const levelDesigns = async (c, instance) => {
+    const version = await workflows.findVersion(c, instance.workflowVersionId);
+    const route = version?.config.routes.find((r) => r.id === instance.routeId);
+    if (!route)
+      throw new AppError(500, 'INTERNAL_ERROR', 'The workflow of this request is missing.');
+    return { config: version.config, levels: route.levels };
+  };
+  const designOf = (levels, stage) =>
+    levels.find((l) => l.id === stage.levelId) ?? levels[stage.stageNo - 1];
+
+  async function requireVisible(c, actor, instanceId) {
+    const instance = await repository.findRequest(c, instanceId);
+    if (!instance) throw notFound('Request');
+    if (
+      !(await repository.isParticipant(c, instanceId, actor.userId)) &&
+      !(await canMonitor(actor))
+    ) {
+      throw notFound('Request'); // no existence oracle for other people's requests
+    }
+    return instance;
+  }
+
+  async function detail(c, actor, instanceId) {
+    const instance = await requireVisible(c, actor, instanceId);
+    const [{ config, levels }, stages, tasks, actions] = await Promise.all([
+      levelDesigns(c, instance),
+      repository.listStages(c, instanceId),
+      repository.listTasks(c, instanceId),
+      repository.listActions(c, instanceId),
+    ]);
+    const mine = tasks.find((t) => t.status === 'OPEN' && t.holderUserId === actor.userId) ?? null;
+    let myTask = null;
+    if (mine) {
+      const stage = stages.find((s) => s.stageId === mine.stageId);
+      const design = designOf(levels, stage);
+      const decisions = DECISIONS.filter(
+        (a) => mine.allowedActions.includes(a) && design.actions.includes(a),
+      );
+      myTask = {
+        taskId: mine.taskId,
+        rowVersion: mine.rowVersion,
+        levelName: stage.levelName,
+        decisions,
+        commentRequired: (design.commentRequired ?? []).filter((a) => decisions.includes(a)),
+        onBehalfOfUserId: mine.onBehalfOfUserId,
+        waitingForInformation: (await repository.countOpenRfis(c, instanceId)) > 0,
+      };
+    }
+    const { snapshot, recordKey, detailRoute, ...summary } = instance;
+    return {
+      ...summary,
+      recordLink: recordLink(detailRoute, recordKey),
+      fields: config.fields.map((f) => ({
+        key: f.key,
+        label: f.label,
+        value: snapshot.values?.[f.key] ?? null,
+      })),
+      route: snapshot.route ?? null,
+      originalHierarchy: snapshot.levels ?? [],
+      stages,
+      tasks: tasks.map(({ allowedActions: _a, rowVersion: _r, ...t }) => t),
+      actions,
+      myTask,
+    };
+  }
+
+  async function applyStatus(c, instance, status, actorUserId) {
+    const handler = handlers.get(instance.formCode);
+    // The exception is recorded once this transaction has rolled back (see decide()).
+    const fail = (code, message) => {
+      throw Object.assign(conflict(code, `${message} Nothing was saved; try again later.`), {
+        wf2Exception: {
+          formId: instance.formId,
+          instanceId: instance.instanceId,
+          eventCode: instance.eventCode,
+          errorCode: code,
+          message,
+          detail: { status },
+          createdBy: actorUserId,
+        },
+      });
+    };
+    if (!handler) return fail('FORM_NOT_INTEGRATED', 'The form is not connected to V2 any more.');
+    try {
+      await handler.applyStatus(c, {
+        recordKey: instance.recordKey,
+        status,
+        actorUserId,
+        cycleNo: instance.cycleNo,
+      });
+    } catch (error) {
+      logger.error(
+        { err: error, formCode: instance.formCode },
+        'Workflow V2 form status not applied',
+      );
+      return fail(
+        'STATUS_NOT_APPLIED',
+        `The form could not be set to ${status.toLowerCase().replace('_', ' ')}.`,
+      );
+    }
+  }
+
+  async function recordingFailures(work) {
+    try {
+      return await work();
+    } catch (error) {
+      if (error.wf2Exception) await record(error.wf2Exception);
+      throw error;
+    }
+  }
+
+  async function decide(actor, taskId, { action, comment = null, rowVersion }) {
+    const at = clock();
+    const stamp = at.toISOString();
+    const instanceId = await recordingFailures(() =>
+      write(async (c) => {
+        const peek = await repository.findTask(c, taskId);
+        if (!peek) throw notFound('Task');
+        // Lock the request, then read everything fresh: decisions on one request are serialised.
+        const instance = await repository.findRequest(c, peek.instanceId, { forUpdate: true });
+        const task = await repository.findTask(c, taskId);
+        const stages = await repository.listStages(c, instance.instanceId);
+        const stage = stages.find((s) => s.stageId === task.stageId);
+        const { levels } = await levelDesigns(c, instance);
+        const design = designOf(levels, stage);
+        const refusal = decisionRefusal({
+          task,
+          instance,
+          actorUserId: actor.userId,
+          action,
+          comment,
+          design,
+          rowVersion,
+          openRfi: (await repository.countOpenRfis(c, instance.instanceId)) > 0,
+        });
+        if (refusal?.code === 'STALE_RECORD') throw stale('task');
+        if (refusal?.code === 'NOT_YOUR_TASK')
+          throw new AppError(403, 'NOT_YOUR_TASK', refusal.message);
+        if (refusal) throw conflict(refusal.code, refusal.message);
+
+        const outcome = OUTCOME_OF[action];
+        if (
+          !(await repository.completeTask(c, taskId, {
+            outcome,
+            actorUserId: actor.userId,
+            rowVersion: task.rowVersion,
+            at: stamp,
+          }))
+        ) {
+          throw stale('task');
+        }
+        const history = (entry) =>
+          repository.insertAction(c, { instanceId: instance.instanceId, at: stamp, ...entry });
+        await history({
+          stageId: stage.stageId,
+          taskId,
+          actionCode: outcome,
+          actorUserId: actor.userId,
+          onBehalfOfUserId: task.onBehalfOfUserId,
+          comment: comment?.trim() || null,
+        });
+
+        const finish = async (status, actionCode) => {
+          await repository.closeOpenTasks(c, { instanceId: instance.instanceId, at: stamp });
+          await repository.cancelPendingStages(c, instance.instanceId, stamp);
+          await repository.updateRequest(c, instance.instanceId, {
+            status,
+            currentStageNo: status === 'APPROVED' ? null : stage.stageNo,
+            completedAt: status === 'RETURNED' ? null : stamp,
+          });
+          await history({ actionCode, actorUserId: actor.userId });
+          await applyStatus(c, instance, status, actor.userId);
+          await history({
+            actionCode: 'STATUS_APPLIED',
+            actorUserId: actor.userId,
+            detail: { status },
+          });
+        };
+
+        if (action === 'RETURN') {
+          await repository.updateStage(c, stage.stageId, {
+            status: 'RETURNED',
+            completedAt: stamp,
+          });
+          await finish('RETURNED', 'REQUEST_RETURNED');
+          return instance.instanceId;
+        }
+        const tasks = (await repository.listTasks(c, instance.instanceId)).filter(
+          (t) => t.stageId === stage.stageId,
+        );
+        const result = stageOutcome(
+          { mode: stage.mode, quorum: stage.quorum, rejectionPolicy: design.rejectionPolicy },
+          tasks,
+        );
+        if (!result) return instance.instanceId; // other approvers of this level still decide
+
+        await repository.closeOpenTasks(c, {
+          instanceId: instance.instanceId,
+          stageId: stage.stageId,
+          at: stamp,
+        });
+        await repository.updateStage(c, stage.stageId, { status: result, completedAt: stamp });
+        await history({
+          stageId: stage.stageId,
+          actionCode: `STAGE_${result}`,
+          detail: { level: stage.levelName },
+        });
+        if (result === 'REJECTED') {
+          await finish('REJECTED', 'REQUEST_REJECTED');
+          return instance.instanceId;
+        }
+        const next = nextStage(stages, stage.stageNo);
+        if (!next) {
+          await finish('APPROVED', 'REQUEST_APPROVED');
+          return instance.instanceId;
+        }
+        // Activate the next level with the people resolved at submission.
+        const plan = activation(
+          designOf(levels, next),
+          instance.snapshot.levels[next.stageNo - 1],
+          at,
+        );
+        await repository.updateStage(c, next.stageId, { status: 'ACTIVE', activatedAt: stamp });
+        await repository.updateRequest(c, instance.instanceId, {
+          status: 'IN_PROCESS',
+          currentStageNo: next.stageNo,
+        });
+        await history({
+          stageId: next.stageId,
+          actionCode: 'STAGE_ACTIVATED',
+          detail: { level: next.levelName },
+        });
+        for (const t of plan.tasks) {
+          const newTaskId = await repository.insertTask(c, {
+            instanceId: instance.instanceId,
+            stageId: next.stageId,
+            ...t,
+            assignedAt: stamp,
+          });
+          await history({
+            stageId: next.stageId,
+            taskId: newTaskId,
+            actionCode: 'TASK_ASSIGNED',
+            toUserId: t.holderUserId,
+          });
+        }
+        for (const f of plan.fyi) {
+          await repository.insertFyi(c, {
+            instanceId: instance.instanceId,
+            stageId: next.stageId,
+            ...f,
+            at: stamp,
+          });
+          await history({
+            stageId: next.stageId,
+            actionCode: 'FYI_ADDED',
+            toUserId: f.userId,
+            detail: { employeeNumber: f.employeeNumber },
+          });
+        }
+        return instance.instanceId;
+      }),
+    );
+    logger.info(
+      { event: 'WF2_DECISION', taskId, action, actorUserId: actor.userId },
+      'Workflow V2 decision',
+    );
+    return read((c) => detail(c, actor, instanceId));
+  }
+
+  const LISTS = {
+    APPROVALS: repository.listOpenTasksFor,
+    REQUESTS: repository.listRequestsBy,
+    FYI: repository.listFyiFor,
+    HISTORY: repository.listDecidedBy,
+  };
+
+  return {
+    worklist(actor, { tab, page, pageSize }) {
+      return read((c) =>
+        LISTS[tab](c, actor.userId, { limit: pageSize, offset: (page - 1) * pageSize }),
+      );
+    },
+    getRequest: (actor, instanceId) => read((c) => detail(c, actor, instanceId)),
+    decide,
+  };
+}

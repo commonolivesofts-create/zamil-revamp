@@ -775,3 +775,39 @@ a.zrv-wf2-stat:focus-visible {
   padding-inline-start: 18px;
   font-size: 0.875em;
 }
+
+/* --- approvals portal (E2) --------------------------------------------------------------------- */
+.zrv-wf2-run {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.zrv-wf2-run > li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left-width: 4px;
+  border-radius: 10px;
+}
+.zrv-wf2-run > li[data-status='ACTIVE'] {
+  border-left-color: color-mix(in srgb, var(--primary) 70%, var(--line));
+}
+.zrv-wf2-run > li[data-status='SKIPPED'],
+.zrv-wf2-run > li[data-status='CANCELLED'] {
+  opacity: 0.75;
+}
+.zrv-wf2-run__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.zrv-wf2-overdue {
+  color: var(--danger, #b42318);
+  font-weight: 600;
+}

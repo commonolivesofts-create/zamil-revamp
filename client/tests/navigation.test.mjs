@@ -195,6 +195,8 @@ test('only pages backed by a working backend contract are implemented; no placeh
       'hr-warning-letter-report',
       'hr-warning-letter-record',
       // Workflow Manager V2 (wf2.test.mjs), switched by VITE_FEATURE_WORKFLOW_MANAGER_V2.
+      'wf2-worklist',
+      'wf2-request',
       'wf2-overview',
       'wf2-forms',
       'wf2-form-new',

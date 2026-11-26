@@ -7,6 +7,8 @@ import { createResolverEngine } from './resolvers/resolverEngine.js';
 import { createTemplatesService } from './templates/templates.service.js';
 import { createDelegationsService } from './delegations/delegations.service.js';
 import { createSubmissionService } from './runtime/submission.service.js';
+import { createApprovalsService } from './runtime/approvals.service.js';
+import { PERMISSIONS } from './wf2.catalog.js';
 import {
   createWorkflowCompatibility,
   createWorkflowsService,
@@ -22,6 +24,8 @@ export function createWorkflowManagerV2Router({
   handlers,
   delivery,
   linkBase = null,
+  // holds(userId, { moduleCode, resourceCode, actionCode }) from the authorization service.
+  holds = async () => false,
   authenticate,
   authorize,
   auditService,
@@ -39,6 +43,16 @@ export function createWorkflowManagerV2Router({
   const services = {
     templates,
     delegations: createDelegationsService({ ...common, repository: repositories.delegations }),
+    approvals: createApprovalsService({
+      ...common,
+      repository: repositories.runtime,
+      workflows: repositories.workflows,
+      handlers,
+      canMonitor: (actor) => {
+        const [moduleCode, resourceCode] = PERMISSIONS.MONITOR.split('.');
+        return holds(actor.userId, { moduleCode, resourceCode, actionCode: 'VIEW' });
+      },
+    }),
     runtime: createSubmissionService({
       ...common,
       repository: repositories.runtime,

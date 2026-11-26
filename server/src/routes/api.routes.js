@@ -643,6 +643,7 @@ export function createApiRouter(appConfig, deps = {}) {
       handlers: deps.wf2FormHandlers,
       delivery,
       linkBase: appConfig.links?.baseUrl ?? null,
+      holds: (userId, permission) => authorizationService.holds(userId, permission),
       authenticate,
       authorize,
       auditService,

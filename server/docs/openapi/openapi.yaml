@@ -13911,6 +13911,160 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/worklist:
+    get:
+      operationId: wf2Worklist
+      tags:
+        - Workflow Manager V2
+      summary: My worklist
+      description: "The signed-in user's own items only. APPROVALS: open tasks they hold (oldest first). REQUESTS: requests they submitted or requested. FYI: requests they were informed about. HISTORY: tasks they decided. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW`."
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2Page'
+        - $ref: '#/components/parameters/Wf2PageSize'
+        - name: tab
+          in: query
+          schema:
+            enum:
+              - APPROVALS
+              - REQUESTS
+              - FYI
+              - HISTORY
+            default: APPROVALS
+      responses:
+        '200':
+          description: My worklist
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                  - pagination
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Wf2WorklistItem'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+                  meta:
+                    $ref: '#/components/schemas/ResponseMeta'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/requests/{instanceId}:
+    get:
+      operationId: wf2GetRequest
+      tags:
+        - Workflow Manager V2
+      summary: A request with its timeline
+      description: Shown to the request's participants (requester, submitter, approvers including substitutes, FYI recipients) and to holders of MONITOR:VIEW; anyone else gets 404. Includes the original hierarchy resolved at submission, the levels as they ran, the history, a link to the record in its form, and — for the current holder — the decisions they may take. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2InstanceId'
+      responses:
+        '200':
+          description: A request with its timeline
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Request'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/tasks/{taskId}/decision:
+    post:
+      operationId: wf2DecideTask
+      tags:
+        - Workflow Manager V2
+      summary: Approve, reject or return
+      description: Only the current holder of an OPEN task may decide, with an action both the task and its level allow, a comment where the level requires one, and the task row version they saw. Decisions on one request run one at a time. A level completes by its mode (any one / everyone / quorum) and rejection policy; the next level then starts with the people resolved at submission; the last approval approves the request. Final statuses are applied by the form in the same transaction. 403 NOT_YOUR_TASK; 409 TASK_CLOSED, REQUEST_CLOSED, ACTION_NOT_ALLOWED, COMMENT_REQUIRED, WAITING_FOR_INFORMATION, STALE_RECORD, STATUS_NOT_APPLIED, FORM_NOT_INTEGRATED. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - action
+                - rowVersion
+              properties:
+                action:
+                  enum:
+                    - APPROVE
+                    - REJECT
+                    - RETURN
+                comment:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 4000
+                rowVersion:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: Approve, reject or return
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Request'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/exceptions:
     get:
       operationId: wf2ListExceptions
@@ -15641,6 +15795,22 @@ components:
       schema:
         type: string
         pattern: ^[1-9][0-9]{0,18}$
+    Wf2InstanceId:
+      name: instanceId
+      in: path
+      required: true
+      description: INSTANCE_ID (one approval cycle) as a decimal string.
+      schema:
+        type: string
+        pattern: ^[1-9][0-9]{0,18}$
+    Wf2TaskId:
+      name: taskId
+      in: path
+      required: true
+      description: TASK_ID as a decimal string.
+      schema:
+        type: string
+        pattern: ^[1-9][0-9]{0,18}$
     Wf2DelegationId:
       name: delegationId
       in: path
@@ -17321,6 +17491,188 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Wf2Issue'
+    Wf2WorklistItem:
+      type: object
+      properties:
+        instanceId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        formId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        formCode:
+          type: string
+        formName:
+          type: string
+        cycleNo:
+          type: integer
+        eventCode:
+          enum:
+            - SUBMIT
+            - RESUBMIT
+        status:
+          enum:
+            - IN_PROCESS
+            - RETURNED
+            - APPROVED
+            - REJECTED
+            - CANCELLED
+        reference:
+          type:
+            - string
+            - 'null'
+        currentLevel:
+          type:
+            - string
+            - 'null'
+        requesterName:
+          type:
+            - string
+            - 'null'
+        submittedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        completedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        taskId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+          description: APPROVALS and HISTORY
+        assignedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        dueAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        onBehalfOfName:
+          type:
+            - string
+            - 'null'
+        fyiId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        informedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        fyiLevel:
+          type:
+            - string
+            - 'null'
+        outcome:
+          type: string
+        decidedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    Wf2Request:
+      type: object
+      properties:
+        instanceId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        formCode:
+          type: string
+        formName:
+          type: string
+        cycleNo:
+          type: integer
+        status:
+          type: string
+        reference:
+          type:
+            - string
+            - 'null'
+        recordLink:
+          type:
+            - string
+            - 'null'
+          description: Application route of the record in its form.
+        requesterName:
+          type:
+            - string
+            - 'null'
+        submittedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        submittedByName:
+          type:
+            - string
+            - 'null'
+        completedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        fields:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+              value: {}
+        route:
+          type:
+            - object
+            - 'null'
+        originalHierarchy:
+          type: array
+          items:
+            type: object
+          description: Levels and people as resolved at submission.
+        stages:
+          type: array
+          items:
+            type: object
+        tasks:
+          type: array
+          items:
+            type: object
+        actions:
+          type: array
+          items:
+            type: object
+        myTask:
+          type:
+            - object
+            - 'null'
+          properties:
+            taskId:
+              type: string
+              pattern: ^[1-9][0-9]{0,18}$
+            rowVersion:
+              type: integer
+            levelName:
+              type: string
+            decisions:
+              type: array
+              items:
+                enum:
+                  - APPROVE
+                  - REJECT
+                  - RETURN
+            commentRequired:
+              type: array
+              items:
+                type: string
+            waitingForInformation:
+              type: boolean
     Wf2Exception:
       type: object
       properties:

@@ -1,0 +1,80 @@
+// Workflow Manager V2 — E2 approvals portal: request and worklist readers (only relative record
+// links survive), history sentences, the client-side decision check, and the portal's requests.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createApiClient } from '../src/services/api/apiClient.js'
+import { createCsrfStore } from '../src/services/api/csrfStore.js'
+import { readRequest, readWorklistItem } from '../src/features/workflow-manager-v2/wf2Contract.js'
+import { decisionProblem, describeAction } from '../src/features/workflow-manager-v2/wf2RuntimeModel.js'
+import { createWf2Service } from '../src/features/workflow-manager-v2/wf2Service.js'
+import { SESSION_TOKEN, recordingFetch, success } from './helpers/http.mjs'
+
+const request = (overrides = {}) => ({
+  instanceId: '7',
+  formId: '1',
+  formCode: 'PR',
+  formName: 'Personnel Requisition',
+  cycleNo: 1,
+  eventCode: 'SUBMIT',
+  status: 'IN_PROCESS',
+  reference: '105637',
+  recordLink: '/hr/requisitions/105637',
+  requesterName: 'Zaid',
+  requesterNumber: '2172',
+  submittedAt: '2026-11-26T08:00:00.000Z',
+  submittedByName: 'Zaid',
+  completedAt: null,
+  fields: [{ key: 'requester', label: 'Requester', value: 2172 }],
+  route: { id: 'main', name: 'Main' },
+  originalHierarchy: [{ levelId: 'l1', levelName: 'Direct supervisor', skipped: false, approvers: [{ employeeNumber: '1653', fullName: 'Mahmood', userId: '21' }], fyi: [] }],
+  stages: [{ stageId: '3', stageNo: 1, levelName: 'Direct supervisor', mode: 'ANY', status: 'ACTIVE', activatedAt: '2026-11-26T08:00:00.000Z', completedAt: null }],
+  tasks: [{ taskId: '4', stageId: '3', holderName: 'Mahmood', originalName: 'Mahmood', originalNumber: '1653', status: 'OPEN', outcome: null, assignedAt: '2026-11-26T08:00:00.000Z', dueAt: null, completedAt: null }],
+  actions: [{ actionId: '9', actionCode: 'SUBMITTED', actorName: 'Zaid', toName: null, comment: null, detail: { cycleNo: 1 }, actedAt: '2026-11-26T08:00:00.000Z' }],
+  myTask: { taskId: '4', rowVersion: 1, levelName: 'Direct supervisor', decisions: ['APPROVE', 'REJECT'], commentRequired: ['REJECT'], waitingForInformation: false },
+  ...overrides,
+})
+
+test('request reader keeps the decision panel and only relative record links', () => {
+  const r = readRequest(request())
+  assert.deepEqual(r.myTask.decisions, ['APPROVE', 'REJECT'])
+  assert.equal(r.fields[0].value, '2172')
+  assert.equal(r.recordLink, '/hr/requisitions/105637')
+  assert.equal(readRequest(request({ recordLink: 'https://evil.example/x' })).recordLink, null)
+  assert.equal(readRequest(request({ recordLink: '//evil.example/x' })).recordLink, null)
+  assert.equal(readRequest(request({ myTask: null })).myTask, null)
+  assert.throws(() => readRequest(request({ myTask: { ...request().myTask, decisions: ['DELETE'] } })))
+  assert.throws(() => readRequest(request({ status: 'LOST' })))
+})
+
+test('worklist items and history sentences read like business text', () => {
+  const item = readWorklistItem({ instanceId: '7', formName: 'PR', formCode: 'PR', cycleNo: 1, status: 'IN_PROCESS', reference: '1', currentLevel: 'HR', requesterName: 'Zaid', submittedAt: null, completedAt: null, taskId: '4', assignedAt: null, dueAt: null })
+  assert.equal(item.taskId, '4')
+  assert.equal(describeAction({ actionCode: 'APPROVED', actorName: 'Mahmood' }), 'Approved by Mahmood')
+  assert.equal(describeAction({ actionCode: 'TASK_ASSIGNED', toName: 'Bader' }), 'Assigned to Bader')
+  assert.equal(describeAction({ actionCode: 'STATUS_APPLIED', detail: { status: 'APPROVED' } }), 'The form was set to approved')
+  assert.equal(describeAction({ actionCode: 'STAGE_SKIPPED', detail: { level: 'HR' } }), 'Level skipped: same approver as the level before — HR')
+  assert.equal(describeAction({ actionCode: 'SOMETHING_NEW' }), 'something new')
+})
+
+test('a decision that needs a comment is stopped before sending', () => {
+  assert.equal(decisionProblem('REJECT', '  ', ['REJECT']), 'A comment is required for this action.')
+  assert.equal(decisionProblem('APPROVE', '', ['REJECT']), null)
+  assert.ok(decisionProblem('APPROVE', 'x'.repeat(4001), []))
+})
+
+test('the portal reads worklists and requests and posts decisions with the task version', async () => {
+  const page = { pagination: { page: 1, limit: 20, total: 0, totalPages: 0, hasNextPage: false, hasPreviousPage: false } }
+  const { fetchImpl, calls } = recordingFetch((url) => (url.includes('/worklist') ? success([], 200, page) : success(request())))
+  const csrfStore = createCsrfStore()
+  csrfStore.setSessionToken(SESSION_TOKEN)
+  const service = createWf2Service({ client: createApiClient({ baseUrl: '/api/v1', fetchImpl, csrfStore, onUnauthorized: () => {} }) })
+  await service.worklist({ tab: 'FYI', page: 1, pageSize: 20 })
+  assert.match(calls[0].url, /\/workflow-v2\/worklist\?tab=FYI&page=1&pageSize=20$/)
+  await service.getRequest('7')
+  assert.match(calls[1].url, /\/workflow-v2\/requests\/7$/)
+  await service.decide('4', { action: 'REJECT', comment: 'No budget', rowVersion: 1 })
+  assert.match(calls[2].url, /\/workflow-v2\/tasks\/4\/decision$/)
+  assert.deepEqual(JSON.parse(calls[2].init.body), { action: 'REJECT', comment: 'No budget', rowVersion: 1 })
+  assert.equal(calls[2].init.headers.get('X-CSRF-Token'), SESSION_TOKEN)
+  await assert.rejects(() => service.decide('../4', { action: 'APPROVE', rowVersion: 1 }))
+})

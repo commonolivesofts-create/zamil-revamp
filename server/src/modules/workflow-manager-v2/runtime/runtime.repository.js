@@ -192,6 +192,7 @@ export async function insertException(connection, e) {
 // --- reads ----------------------------------------------------------------------------------------
 const INSTANCE_FETCH = {
   INSTANCE_ID: ID,
+  FORM_ID: ID,
   PREVIOUS_INSTANCE_ID: ID,
   WORKFLOW_VERSION_ID: ID,
   MAPPING_ID: ID,
@@ -199,129 +200,398 @@ const INSTANCE_FETCH = {
   SUBMITTED_BY: ID,
   SNAPSHOT_JSON: CLOB,
 };
+const INSTANCE_COLUMNS = `i.instance_id, i.form_id, f.form_code, f.form_name, f.detail_route,
+       i.cycle_no, i.event_code, i.status, i.previous_instance_id, i.workflow_version_id,
+       i.mapping_id, i.route_id, i.current_stage_no, i.record_reference, i.record_key_json,
+       i.requester_user_id, i.requester_number, i.submitted_at, i.submitted_by, i.completed_at,
+       i.row_version, ${userName('i.submitted_by')} AS submitted_by_name,
+       ${userName('i.requester_user_id')} AS requester_name`;
+
+const mapInstance = (i, { snapshot = true } = {}) => ({
+  instanceId: i.INSTANCE_ID,
+  formId: i.FORM_ID,
+  formCode: i.FORM_CODE,
+  formName: i.FORM_NAME,
+  detailRoute: i.DETAIL_ROUTE ?? null,
+  cycleNo: i.CYCLE_NO,
+  eventCode: i.EVENT_CODE,
+  status: i.STATUS,
+  previousInstanceId: i.PREVIOUS_INSTANCE_ID ?? null,
+  workflowVersionId: i.WORKFLOW_VERSION_ID,
+  mappingId: i.MAPPING_ID,
+  routeId: i.ROUTE_ID,
+  currentStageNo: i.CURRENT_STAGE_NO ?? null,
+  reference: i.RECORD_REFERENCE ?? null,
+  recordKey: parse(i.RECORD_KEY_JSON, {}),
+  requesterUserId: i.REQUESTER_USER_ID ?? null,
+  requesterNumber: i.REQUESTER_NUMBER ?? null,
+  requesterName: i.REQUESTER_NAME ?? null,
+  submittedAt: iso(i.SUBMITTED_AT),
+  submittedBy: i.SUBMITTED_BY,
+  submittedByName: i.SUBMITTED_BY_NAME ?? null,
+  completedAt: iso(i.COMPLETED_AT),
+  rowVersion: i.ROW_VERSION,
+  ...(snapshot ? { snapshot: parse(i.SNAPSHOT_JSON, {}) } : {}),
+});
+
+/** One request (cycle); `forUpdate` locks it so decisions on it run one at a time. */
+export async function findRequest(connection, instanceId, { forUpdate = false } = {}) {
+  if (forUpdate) {
+    await connection.execute(
+      'SELECT instance_id FROM xx_zrv_wf2_instances WHERE instance_id = :instanceId FOR UPDATE WAIT 5',
+      { instanceId },
+    );
+  }
+  const [row] = await rows(
+    connection,
+    `SELECT ${INSTANCE_COLUMNS}, i.snapshot_json
+       FROM xx_zrv_wf2_instances i JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
+      WHERE i.instance_id = :instanceId`,
+    { instanceId },
+    INSTANCE_FETCH,
+  );
+  return row ? mapInstance(row) : null;
+}
+
+export async function listStages(connection, instanceId) {
+  const result = await rows(
+    connection,
+    `SELECT stage_id, stage_no, iteration_no, level_id, level_name, approval_mode, quorum, status,
+            activated_at, completed_at, row_version
+       FROM xx_zrv_wf2_stages WHERE instance_id = :instanceId ORDER BY stage_no, iteration_no`,
+    { instanceId },
+    { STAGE_ID: ID },
+  );
+  return result.map((s) => ({
+    stageId: s.STAGE_ID,
+    stageNo: s.STAGE_NO,
+    iterationNo: s.ITERATION_NO,
+    levelId: s.LEVEL_ID,
+    levelName: s.LEVEL_NAME,
+    mode: s.APPROVAL_MODE,
+    quorum: s.QUORUM ?? null,
+    status: s.STATUS,
+    activatedAt: iso(s.ACTIVATED_AT),
+    completedAt: iso(s.COMPLETED_AT),
+    rowVersion: s.ROW_VERSION,
+  }));
+}
+
+const TASK_COLUMNS = `t.task_id, t.instance_id, t.stage_id, t.original_user_id, t.original_number,
+       t.holder_user_id, t.on_behalf_of_user_id, t.allowed_actions, t.status, t.outcome,
+       t.assigned_at, t.due_at, t.completed_at, t.completed_by, t.row_version,
+       ${userName('t.original_user_id')} AS original_name,
+       ${userName('t.holder_user_id')} AS holder_name`;
+const TASK_FETCH = {
+  TASK_ID: ID,
+  INSTANCE_ID: ID,
+  STAGE_ID: ID,
+  ORIGINAL_USER_ID: ID,
+  HOLDER_USER_ID: ID,
+  ON_BEHALF_OF_USER_ID: ID,
+  COMPLETED_BY: ID,
+};
+const mapTask = (t) => ({
+  taskId: t.TASK_ID,
+  instanceId: t.INSTANCE_ID,
+  stageId: t.STAGE_ID,
+  originalUserId: t.ORIGINAL_USER_ID,
+  originalNumber: t.ORIGINAL_NUMBER,
+  originalName: t.ORIGINAL_NAME ?? null,
+  holderUserId: t.HOLDER_USER_ID,
+  holderName: t.HOLDER_NAME ?? null,
+  onBehalfOfUserId: t.ON_BEHALF_OF_USER_ID ?? null,
+  allowedActions: parse(t.ALLOWED_ACTIONS, []),
+  status: t.STATUS,
+  outcome: t.OUTCOME ?? null,
+  assignedAt: iso(t.ASSIGNED_AT),
+  dueAt: iso(t.DUE_AT),
+  completedAt: iso(t.COMPLETED_AT),
+  completedBy: t.COMPLETED_BY ?? null,
+  rowVersion: t.ROW_VERSION,
+});
+
+export async function listTasks(connection, instanceId) {
+  const result = await rows(
+    connection,
+    `SELECT ${TASK_COLUMNS} FROM xx_zrv_wf2_tasks t WHERE t.instance_id = :instanceId ORDER BY t.task_id`,
+    { instanceId },
+    TASK_FETCH,
+  );
+  return result.map(mapTask);
+}
+
+export async function findTask(connection, taskId) {
+  const [row] = await rows(
+    connection,
+    `SELECT ${TASK_COLUMNS} FROM xx_zrv_wf2_tasks t WHERE t.task_id = :taskId`,
+    { taskId },
+    TASK_FETCH,
+  );
+  return row ? mapTask(row) : null;
+}
+
+export async function listActions(connection, instanceId) {
+  const result = await rows(
+    connection,
+    `SELECT a.action_id, a.stage_id, a.task_id, a.action_code, a.actor_user_id,
+            a.on_behalf_of_user_id, a.from_user_id, a.to_user_id, a.comment_text, a.detail_json,
+            a.acted_at, ${userName('a.actor_user_id')} AS actor_name,
+            ${userName('a.to_user_id')} AS to_name
+       FROM xx_zrv_wf2_actions a WHERE a.instance_id = :instanceId ORDER BY a.acted_at, a.action_id`,
+    { instanceId },
+    {
+      ACTION_ID: ID,
+      STAGE_ID: ID,
+      TASK_ID: ID,
+      ACTOR_USER_ID: ID,
+      ON_BEHALF_OF_USER_ID: ID,
+      FROM_USER_ID: ID,
+      TO_USER_ID: ID,
+    },
+  );
+  return result.map((a) => ({
+    actionId: a.ACTION_ID,
+    stageId: a.STAGE_ID ?? null,
+    taskId: a.TASK_ID ?? null,
+    actionCode: a.ACTION_CODE,
+    actorUserId: a.ACTOR_USER_ID ?? null,
+    actorName: a.ACTOR_NAME ?? null,
+    onBehalfOfUserId: a.ON_BEHALF_OF_USER_ID ?? null,
+    fromUserId: a.FROM_USER_ID ?? null,
+    toUserId: a.TO_USER_ID ?? null,
+    toName: a.TO_NAME ?? null,
+    comment: a.COMMENT_TEXT ?? null,
+    detail: parse(a.DETAIL_JSON),
+    actedAt: iso(a.ACTED_AT),
+  }));
+}
 
 /** Every cycle of a record with its stages, tasks and history (oldest cycle first). */
 export async function recordTimeline(connection, formId, keyHash) {
   const instances = await rows(
     connection,
-    `SELECT i.instance_id, i.cycle_no, i.event_code, i.status, i.previous_instance_id,
-            i.workflow_version_id, i.mapping_id, i.route_id, i.current_stage_no, i.record_reference,
-            i.requester_user_id, i.requester_number, i.submitted_at, i.submitted_by, i.completed_at,
-            i.snapshot_json, ${userName('i.submitted_by')} AS submitted_by_name
-       FROM xx_zrv_wf2_instances i
+    `SELECT ${INSTANCE_COLUMNS}, i.snapshot_json
+       FROM xx_zrv_wf2_instances i JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
       WHERE i.form_id = :formId AND i.record_key_hash = :keyHash
       ORDER BY i.cycle_no`,
     { formId, keyHash },
     INSTANCE_FETCH,
   );
   const cycles = [];
-  for (const i of instances) {
-    const binds = { instanceId: i.INSTANCE_ID };
-    const stages = await rows(
-      connection,
-      `SELECT stage_id, stage_no, iteration_no, level_id, level_name, approval_mode, quorum, status,
-              activated_at, completed_at
-         FROM xx_zrv_wf2_stages WHERE instance_id = :instanceId ORDER BY stage_no, iteration_no`,
-      binds,
-      { STAGE_ID: ID },
-    );
-    const tasks = await rows(
-      connection,
-      `SELECT t.task_id, t.stage_id, t.original_user_id, t.original_number, t.holder_user_id,
-              t.on_behalf_of_user_id, t.status, t.outcome, t.assigned_at, t.due_at, t.completed_at,
-              ${userName('t.original_user_id')} AS original_name,
-              ${userName('t.holder_user_id')} AS holder_name
-         FROM xx_zrv_wf2_tasks t WHERE t.instance_id = :instanceId ORDER BY t.task_id`,
-      binds,
-      {
-        TASK_ID: ID,
-        STAGE_ID: ID,
-        ORIGINAL_USER_ID: ID,
-        HOLDER_USER_ID: ID,
-        ON_BEHALF_OF_USER_ID: ID,
-      },
-    );
-    const actions = await rows(
-      connection,
-      `SELECT a.action_id, a.stage_id, a.task_id, a.action_code, a.actor_user_id,
-              a.on_behalf_of_user_id, a.from_user_id, a.to_user_id, a.comment_text, a.detail_json,
-              a.acted_at, ${userName('a.actor_user_id')} AS actor_name,
-              ${userName('a.to_user_id')} AS to_name
-         FROM xx_zrv_wf2_actions a WHERE a.instance_id = :instanceId ORDER BY a.acted_at, a.action_id`,
-      binds,
-      {
-        ACTION_ID: ID,
-        STAGE_ID: ID,
-        TASK_ID: ID,
-        ACTOR_USER_ID: ID,
-        ON_BEHALF_OF_USER_ID: ID,
-        FROM_USER_ID: ID,
-        TO_USER_ID: ID,
-      },
-    );
+  for (const row of instances) {
+    const instance = mapInstance(row);
     cycles.push({
-      instanceId: i.INSTANCE_ID,
-      cycleNo: i.CYCLE_NO,
-      eventCode: i.EVENT_CODE,
-      status: i.STATUS,
-      previousInstanceId: i.PREVIOUS_INSTANCE_ID ?? null,
-      workflowVersionId: i.WORKFLOW_VERSION_ID,
-      mappingId: i.MAPPING_ID,
-      routeId: i.ROUTE_ID,
-      currentStageNo: i.CURRENT_STAGE_NO ?? null,
-      reference: i.RECORD_REFERENCE ?? null,
-      requesterUserId: i.REQUESTER_USER_ID ?? null,
-      requesterNumber: i.REQUESTER_NUMBER ?? null,
-      submittedAt: iso(i.SUBMITTED_AT),
-      submittedBy: i.SUBMITTED_BY,
-      submittedByName: i.SUBMITTED_BY_NAME ?? null,
-      completedAt: iso(i.COMPLETED_AT),
-      snapshot: parse(i.SNAPSHOT_JSON, {}),
-      stages: stages.map((s) => ({
-        stageId: s.STAGE_ID,
-        stageNo: s.STAGE_NO,
-        iterationNo: s.ITERATION_NO,
-        levelId: s.LEVEL_ID,
-        levelName: s.LEVEL_NAME,
-        mode: s.APPROVAL_MODE,
-        quorum: s.QUORUM ?? null,
-        status: s.STATUS,
-        activatedAt: iso(s.ACTIVATED_AT),
-        completedAt: iso(s.COMPLETED_AT),
-      })),
-      tasks: tasks.map((t) => ({
-        taskId: t.TASK_ID,
-        stageId: t.STAGE_ID,
-        originalUserId: t.ORIGINAL_USER_ID,
-        originalNumber: t.ORIGINAL_NUMBER,
-        originalName: t.ORIGINAL_NAME ?? null,
-        holderUserId: t.HOLDER_USER_ID,
-        holderName: t.HOLDER_NAME ?? null,
-        onBehalfOfUserId: t.ON_BEHALF_OF_USER_ID ?? null,
-        status: t.STATUS,
-        outcome: t.OUTCOME ?? null,
-        assignedAt: iso(t.ASSIGNED_AT),
-        dueAt: iso(t.DUE_AT),
-        completedAt: iso(t.COMPLETED_AT),
-      })),
-      actions: actions.map((a) => ({
-        actionId: a.ACTION_ID,
-        stageId: a.STAGE_ID ?? null,
-        taskId: a.TASK_ID ?? null,
-        actionCode: a.ACTION_CODE,
-        actorUserId: a.ACTOR_USER_ID ?? null,
-        actorName: a.ACTOR_NAME ?? null,
-        onBehalfOfUserId: a.ON_BEHALF_OF_USER_ID ?? null,
-        fromUserId: a.FROM_USER_ID ?? null,
-        toUserId: a.TO_USER_ID ?? null,
-        toName: a.TO_NAME ?? null,
-        comment: a.COMMENT_TEXT ?? null,
-        detail: parse(a.DETAIL_JSON),
-        actedAt: iso(a.ACTED_AT),
-      })),
+      ...instance,
+      stages: await listStages(connection, instance.instanceId),
+      tasks: await listTasks(connection, instance.instanceId),
+      actions: await listActions(connection, instance.instanceId),
     });
   }
   return cycles;
+}
+
+// --- decision writes --------------------------------------------------------------------------------
+/** Completes an OPEN task with an outcome (optimistic lock on ROW_VERSION). */
+export async function completeTask(connection, taskId, { outcome, actorUserId, rowVersion, at }) {
+  const result = await connection.execute(
+    `UPDATE xx_zrv_wf2_tasks
+        SET status = 'COMPLETED', outcome = :outcome, completed_at = :at, completed_by = :actorUserId,
+            row_version = row_version + 1
+      WHERE task_id = :taskId AND status = 'OPEN' AND row_version = :rowVersion`,
+    { outcome, at: tsIn(at), actorUserId, taskId, rowVersion },
+  );
+  return result.rowsAffected === 1;
+}
+
+/** Closes the remaining open tasks of a level (or a whole request) without a vote. */
+export async function closeOpenTasks(connection, { instanceId, stageId = null, at }) {
+  const result = await connection.execute(
+    `UPDATE xx_zrv_wf2_tasks
+        SET status = 'CANCELLED', outcome = 'CLOSED', completed_at = :at, row_version = row_version + 1
+      WHERE instance_id = :instanceId AND status = 'OPEN'
+        AND (:stageId IS NULL OR stage_id = :stageId)`,
+    { at: tsIn(at), instanceId, stageId },
+  );
+  return result.rowsAffected;
+}
+
+export async function updateStage(connection, stageId, { status, activatedAt, completedAt }) {
+  await connection.execute(
+    `UPDATE xx_zrv_wf2_stages
+        SET status = :status, activated_at = NVL(:activatedAt, activated_at),
+            completed_at = NVL(:completedAt, completed_at), row_version = row_version + 1
+      WHERE stage_id = :stageId`,
+    { status, activatedAt: tsIn(activatedAt), completedAt: tsIn(completedAt), stageId },
+  );
+}
+
+/** Ends the levels that never started (when a request is rejected or returned). */
+export async function cancelPendingStages(connection, instanceId, at) {
+  await connection.execute(
+    `UPDATE xx_zrv_wf2_stages
+        SET status = 'CANCELLED', completed_at = :at, row_version = row_version + 1
+      WHERE instance_id = :instanceId AND status = 'PENDING'`,
+    { at: tsIn(at), instanceId },
+  );
+}
+
+export async function updateRequest(
+  connection,
+  instanceId,
+  { status, currentStageNo, completedAt },
+) {
+  await connection.execute(
+    `UPDATE xx_zrv_wf2_instances
+        SET status = :status, current_stage_no = :currentStageNo,
+            completed_at = NVL(:completedAt, completed_at), updated_at = ${UTC_NOW},
+            row_version = row_version + 1
+      WHERE instance_id = :instanceId`,
+    { status, currentStageNo: currentStageNo ?? null, completedAt: tsIn(completedAt), instanceId },
+  );
+}
+
+export async function countOpenRfis(connection, instanceId) {
+  const [row] = await rows(
+    connection,
+    `SELECT COUNT(*) AS n FROM xx_zrv_wf2_rfis WHERE instance_id = :instanceId AND status = 'OPEN'`,
+    { instanceId },
+  );
+  return row.N;
+}
+
+/** Is the user part of the request (requester, submitter, task holder or approver, FYI)? */
+export async function isParticipant(connection, instanceId, userId) {
+  const [row] = await rows(
+    connection,
+    `SELECT CASE WHEN EXISTS (
+              SELECT 1 FROM xx_zrv_wf2_instances i
+               WHERE i.instance_id = :instanceId AND (i.requester_user_id = :userId OR i.submitted_by = :userId))
+            OR EXISTS (
+              SELECT 1 FROM xx_zrv_wf2_tasks t
+               WHERE t.instance_id = :instanceId
+                 AND (t.holder_user_id = :userId OR t.original_user_id = :userId OR t.on_behalf_of_user_id = :userId))
+            OR EXISTS (
+              SELECT 1 FROM xx_zrv_wf2_fyis y WHERE y.instance_id = :instanceId AND y.user_id = :userId)
+            THEN 'Y' ELSE 'N' END AS yes
+       FROM dual`,
+    { instanceId, userId },
+  );
+  return row.YES === 'Y';
+}
+
+// --- worklist ---------------------------------------------------------------------------------------
+const page = async (connection, { countSql, listSql, binds, limit, offset, fetchInfo, map }) => {
+  const [{ TOTAL: total }] = await rows(connection, countSql, binds);
+  const items = await rows(
+    connection,
+    `${listSql} OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY`,
+    { ...binds, offset, limit },
+    fetchInfo,
+  );
+  return { total, items: items.map(map) };
+};
+
+const REQUEST_SUMMARY = `${INSTANCE_COLUMNS},
+       (SELECT s.level_name FROM xx_zrv_wf2_stages s
+         WHERE s.instance_id = i.instance_id AND s.stage_no = i.current_stage_no
+           AND s.iteration_no = (SELECT MAX(s2.iteration_no) FROM xx_zrv_wf2_stages s2
+                                  WHERE s2.instance_id = i.instance_id AND s2.stage_no = i.current_stage_no)) AS current_level`;
+const mapSummary = (row) => ({
+  ...mapInstance(row, { snapshot: false }),
+  currentLevel: row.CURRENT_LEVEL ?? null,
+});
+
+/** Tasks the user holds now (My Approvals), oldest first. */
+export async function listOpenTasksFor(connection, userId, { limit, offset }) {
+  return page(connection, {
+    countSql: `SELECT COUNT(*) AS total FROM xx_zrv_wf2_tasks t
+                WHERE t.holder_user_id = :userId AND t.status = 'OPEN'`,
+    listSql: `SELECT ${REQUEST_SUMMARY}, t.task_id, t.assigned_at AS task_assigned_at,
+                     t.due_at AS task_due_at, t.on_behalf_of_user_id,
+                     ${userName('t.on_behalf_of_user_id')} AS on_behalf_of_name
+                FROM xx_zrv_wf2_tasks t
+                JOIN xx_zrv_wf2_instances i ON i.instance_id = t.instance_id
+                JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
+               WHERE t.holder_user_id = :userId AND t.status = 'OPEN'
+               ORDER BY t.assigned_at, t.task_id`,
+    binds: { userId },
+    limit,
+    offset,
+    fetchInfo: { ...INSTANCE_FETCH, TASK_ID: ID, ON_BEHALF_OF_USER_ID: ID },
+    map: (row) => ({
+      ...mapSummary(row),
+      taskId: row.TASK_ID,
+      assignedAt: iso(row.TASK_ASSIGNED_AT),
+      dueAt: iso(row.TASK_DUE_AT),
+      onBehalfOfName: row.ON_BEHALF_OF_NAME ?? null,
+    }),
+  });
+}
+
+/** Requests the user submitted or requested (My Requests), newest first. */
+export async function listRequestsBy(connection, userId, { limit, offset }) {
+  const where = 'WHERE (i.requester_user_id = :userId OR i.submitted_by = :userId)';
+  return page(connection, {
+    countSql: `SELECT COUNT(*) AS total FROM xx_zrv_wf2_instances i ${where}`,
+    listSql: `SELECT ${REQUEST_SUMMARY} FROM xx_zrv_wf2_instances i
+                JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id ${where}
+               ORDER BY i.submitted_at DESC, i.instance_id DESC`,
+    binds: { userId },
+    limit,
+    offset,
+    fetchInfo: INSTANCE_FETCH,
+    map: mapSummary,
+  });
+}
+
+/** Requests the user was informed about (FYI), newest first. */
+export async function listFyiFor(connection, userId, { limit, offset }) {
+  return page(connection, {
+    countSql: `SELECT COUNT(*) AS total FROM xx_zrv_wf2_fyis y WHERE y.user_id = :userId`,
+    listSql: `SELECT ${REQUEST_SUMMARY}, y.fyi_id, y.created_at AS fyi_at, y.read_at,
+                     (SELECT s.level_name FROM xx_zrv_wf2_stages s WHERE s.stage_id = y.stage_id) AS fyi_level
+                FROM xx_zrv_wf2_fyis y
+                JOIN xx_zrv_wf2_instances i ON i.instance_id = y.instance_id
+                JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
+               WHERE y.user_id = :userId
+               ORDER BY y.created_at DESC, y.fyi_id DESC`,
+    binds: { userId },
+    limit,
+    offset,
+    fetchInfo: { ...INSTANCE_FETCH, FYI_ID: ID },
+    map: (row) => ({
+      ...mapSummary(row),
+      fyiId: row.FYI_ID,
+      informedAt: iso(row.FYI_AT),
+      readAt: iso(row.READ_AT),
+      fyiLevel: row.FYI_LEVEL ?? null,
+    }),
+  });
+}
+
+/** Tasks the user completed (History), newest first. */
+export async function listDecidedBy(connection, userId, { limit, offset }) {
+  const where = `WHERE t.completed_by = :userId AND t.status = 'COMPLETED'`;
+  return page(connection, {
+    countSql: `SELECT COUNT(*) AS total FROM xx_zrv_wf2_tasks t ${where}`,
+    listSql: `SELECT ${REQUEST_SUMMARY}, t.task_id, t.outcome, t.completed_at AS decided_at
+                FROM xx_zrv_wf2_tasks t
+                JOIN xx_zrv_wf2_instances i ON i.instance_id = t.instance_id
+                JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
+               ${where}
+               ORDER BY t.completed_at DESC, t.task_id DESC`,
+    binds: { userId },
+    limit,
+    offset,
+    fetchInfo: { ...INSTANCE_FETCH, TASK_ID: ID },
+    map: (row) => ({
+      ...mapSummary(row),
+      taskId: row.TASK_ID,
+      outcome: row.OUTCOME,
+      decidedAt: iso(row.DECIDED_AT),
+    }),
+  });
 }
 
 export async function listExceptions(connection, { limit, offset, status }) {

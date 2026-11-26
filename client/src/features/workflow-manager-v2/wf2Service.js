@@ -8,6 +8,8 @@ import {
   list,
   readColumnValue,
   readDelegation,
+  readRequest,
+  readWorklistItem,
   readRuntimeException,
   readDelegationOptions,
   readDelegationPerson,
@@ -374,6 +376,24 @@ export function createWf2Service({ client }) {
         comment,
       })
       return readWorkflowVersionDetail(data)
+    },
+
+    // --- Approvals portal (E2) ----------------------------------------------------------------------
+    async worklist({ tab, page, pageSize } = {}, { signal } = {}) {
+      const result = await client.get(`${BASE}/worklist`, { params: query({ tab, page, pageSize }), signal })
+      return readPage(result, readWorklistItem)
+    },
+    async getRequest(instanceId, { signal } = {}) {
+      const { data } = await client.get(`${BASE}/requests/${segment(instanceId)}`, { signal })
+      return readRequest(data)
+    },
+    async decide(taskId, { action, comment = null, rowVersion }) {
+      const { data } = await client.post(`${BASE}/tasks/${segment(taskId)}/decision`, {
+        action,
+        comment,
+        rowVersion: rowVersionOf(rowVersion),
+      })
+      return readRequest(data)
     },
 
     // --- Runtime problems (E1) ---------------------------------------------------------------------

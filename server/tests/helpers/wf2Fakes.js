@@ -1189,6 +1189,50 @@ export function installWf2(store) {
   // --- runtime (E1) ------------------------------------------------------------------------------
   const RUNNING = ['IN_PROCESS', 'RETURNED'];
   const iso = (v) => (v ? new Date(v).toISOString() : null);
+  const requestView = (i) => {
+    const form = t().forms.find((f) => f.formId === i.formId);
+    return {
+      instanceId: i.instanceId,
+      formId: i.formId,
+      formCode: form?.formCode ?? null,
+      formName: form?.formName ?? null,
+      detailRoute: form?.detailRoute ?? null,
+      cycleNo: i.cycleNo,
+      eventCode: i.eventCode,
+      status: i.status,
+      previousInstanceId: i.previousInstanceId ?? null,
+      workflowVersionId: i.workflowVersionId,
+      mappingId: i.mappingId,
+      routeId: i.routeId,
+      currentStageNo: i.currentStageNo ?? null,
+      reference: i.reference ?? null,
+      recordKey: JSON.parse(i.keyJson),
+      requesterUserId: i.requesterUserId ?? null,
+      requesterNumber: i.requesterNumber ?? null,
+      requesterName: i.requesterUserId ? userName(i.requesterUserId) : null,
+      submittedAt: iso(i.at),
+      submittedBy: i.submittedBy,
+      submittedByName: userName(i.submittedBy),
+      completedAt: i.completedAt ?? null,
+      rowVersion: i.rowVersion,
+      snapshot: structuredClone(i.snapshot),
+    };
+  };
+  const summaryOf = (instanceId) => {
+    const summary = requestView(t().instances.find((x) => x.instanceId === instanceId));
+    delete summary.snapshot;
+    const current = t().stages.find(
+      (x) => x.instanceId === instanceId && x.stageNo === summary.currentStageNo,
+    );
+    return { ...summary, currentLevel: current?.levelName ?? null };
+  };
+  const taskView = (x) => ({
+    ...structuredClone(x),
+    originalName: userName(x.originalUserId),
+    holderName: userName(x.holderUserId),
+    onBehalfOfUserId: x.onBehalfOfUserId ?? null,
+    completedBy: x.completedBy ?? null,
+  });
   const runtime = instrumentAll({
     async listCycles(_c, formId, keyHash) {
       return t()
@@ -1306,6 +1350,152 @@ export function installWf2(store) {
               actorName: x.actorUserId ? userName(x.actorUserId) : null,
             })),
         }));
+    },
+    async findRequest(_c, instanceId) {
+      const i = t().instances.find((x) => x.instanceId === instanceId);
+      return i ? requestView(i) : null;
+    },
+    async listStages(_c, instanceId) {
+      return t()
+        .stages.filter((x) => x.instanceId === instanceId)
+        .sort((a, b) => a.stageNo - b.stageNo)
+        .map((x) => structuredClone(x));
+    },
+    async listTasks(_c, instanceId) {
+      return t()
+        .tasks.filter((x) => x.instanceId === instanceId)
+        .map(taskView);
+    },
+    async findTask(_c, taskId) {
+      const task = t().tasks.find((x) => x.taskId === taskId);
+      return task ? taskView(task) : null;
+    },
+    async listActions(_c, instanceId) {
+      return t()
+        .actions.filter((x) => x.instanceId === instanceId)
+        .map((a) => ({
+          ...structuredClone(a),
+          actorName: a.actorUserId ? userName(a.actorUserId) : null,
+          toName: a.toUserId ? userName(a.toUserId) : null,
+          actedAt: a.at,
+        }));
+    },
+    async completeTask(_c, taskId, { outcome, actorUserId, rowVersion, at }) {
+      const task = t().tasks.find((x) => x.taskId === taskId);
+      if (!task || task.status !== 'OPEN' || task.rowVersion !== rowVersion) return false;
+      Object.assign(task, {
+        status: 'COMPLETED',
+        outcome,
+        completedAt: at,
+        completedBy: actorUserId,
+        rowVersion: task.rowVersion + 1,
+      });
+      return true;
+    },
+    async closeOpenTasks(_c, { instanceId, stageId = null, at }) {
+      let n = 0;
+      for (const task of t().tasks) {
+        if (
+          task.instanceId === instanceId &&
+          task.status === 'OPEN' &&
+          (!stageId || task.stageId === stageId)
+        ) {
+          Object.assign(task, {
+            status: 'CANCELLED',
+            outcome: 'CLOSED',
+            completedAt: at,
+            rowVersion: task.rowVersion + 1,
+          });
+          n += 1;
+        }
+      }
+      return n;
+    },
+    async updateStage(_c, stageId, { status, activatedAt, completedAt }) {
+      const stage = t().stages.find((x) => x.stageId === stageId);
+      Object.assign(stage, {
+        status,
+        activatedAt: activatedAt ?? stage.activatedAt ?? null,
+        completedAt: completedAt ?? stage.completedAt ?? null,
+        rowVersion: (stage.rowVersion ?? 1) + 1,
+      });
+    },
+    async cancelPendingStages(_c, instanceId, at) {
+      for (const stage of t().stages) {
+        if (stage.instanceId === instanceId && stage.status === 'PENDING')
+          Object.assign(stage, { status: 'CANCELLED', completedAt: at });
+      }
+    },
+    async updateRequest(_c, instanceId, { status, currentStageNo, completedAt }) {
+      const i = t().instances.find((x) => x.instanceId === instanceId);
+      Object.assign(i, {
+        status,
+        currentStageNo: currentStageNo ?? null,
+        completedAt: completedAt ?? i.completedAt ?? null,
+        rowVersion: i.rowVersion + 1,
+      });
+    },
+    async countOpenRfis(_c, instanceId) {
+      return (t().rfis ?? []).filter((r) => r.instanceId === instanceId && r.status === 'OPEN')
+        .length;
+    },
+    async isParticipant(_c, instanceId, userId) {
+      const i = t().instances.find((x) => x.instanceId === instanceId);
+      return Boolean(
+        i &&
+        (i.requesterUserId === userId ||
+          i.submittedBy === userId ||
+          t().tasks.some(
+            (x) =>
+              x.instanceId === instanceId &&
+              [x.holderUserId, x.originalUserId, x.onBehalfOfUserId].includes(userId),
+          ) ||
+          t().fyis.some((x) => x.instanceId === instanceId && x.userId === userId)),
+      );
+    },
+    async listOpenTasksFor(_c, userId, { limit, offset }) {
+      const items = t()
+        .tasks.filter((x) => x.holderUserId === userId && x.status === 'OPEN')
+        .map((x) => ({
+          ...summaryOf(x.instanceId),
+          taskId: x.taskId,
+          assignedAt: x.assignedAt,
+          dueAt: x.dueAt ?? null,
+          onBehalfOfName: null,
+        }));
+      return { total: items.length, items: items.slice(offset, offset + limit) };
+    },
+    async listRequestsBy(_c, userId, { limit, offset }) {
+      const items = t()
+        .instances.filter((i) => i.requesterUserId === userId || i.submittedBy === userId)
+        .reverse()
+        .map((i) => summaryOf(i.instanceId));
+      return { total: items.length, items: items.slice(offset, offset + limit) };
+    },
+    async listFyiFor(_c, userId, { limit, offset }) {
+      const items = t()
+        .fyis.filter((y) => y.userId === userId)
+        .reverse()
+        .map((y) => ({
+          ...summaryOf(y.instanceId),
+          fyiId: y.fyiId,
+          informedAt: y.at,
+          readAt: null,
+          fyiLevel: t().stages.find((x) => x.stageId === y.stageId)?.levelName ?? null,
+        }));
+      return { total: items.length, items: items.slice(offset, offset + limit) };
+    },
+    async listDecidedBy(_c, userId, { limit, offset }) {
+      const items = t()
+        .tasks.filter((x) => x.completedBy === userId && x.status === 'COMPLETED')
+        .reverse()
+        .map((x) => ({
+          ...summaryOf(x.instanceId),
+          taskId: x.taskId,
+          outcome: x.outcome,
+          decidedAt: x.completedAt,
+        }));
+      return { total: items.length, items: items.slice(offset, offset + limit) };
     },
     async listExceptions(_c, { limit, offset, status }) {
       const items = t()

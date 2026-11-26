@@ -12,8 +12,9 @@ V2 lets a trained business administrator give an existing form an approval route
 | 6 | [Simulate and publish](06-SIMULATE-AND-PUBLISH.md) | See exactly what a request would do, then publish. |
 | 7 | [Onboard another form](07-ONBOARD-ANOTHER-FORM.md) | Reuse a workflow for the next form, using the [form setup sheet](FORM-SETUP-SHEET.md). |
 | 8 | [Integrate a form](08-FORM-INTEGRATION.md) | *(form development teams)* Connect the form's submit button and status to V2. |
+| 9 | [Approve requests](09-APPROVE-REQUESTS.md) | *(approvers and requesters)* Use *My approvals* to decide and follow requests. |
 
-> **What V2 does today.** Configuration is complete, and **submission** works (E1): an integrated, live form starts a request with its first approvers' tasks. The approvals portal, decisions, request-for-information, emails and reminders follow (E2–E7). **Publishing a workflow never changes how a form is approved** — only a form that its team has integrated and an administrator has switched on (*Go live*) runs on V2.
+> **What V2 does today.** Configuration is complete, **submission** works (E1), and approvers decide in **My approvals** (E2) through every level to the final status. Forwarding and delegation at task level, request-for-information, emails and reminders follow (E3–E7). **Publishing a workflow never changes how a form is approved** — only a form that its team has integrated and an administrator has switched on (*Go live*) runs on V2.
 
 ## Before you start (one time, by an application administrator)
 

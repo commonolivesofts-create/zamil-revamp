@@ -654,3 +654,123 @@ export function readRuntimeException(value) {
     createdByName: text(value.createdByName),
   })
 }
+
+// --- approvals portal (E2) ------------------------------------------------------------------------
+export const REQUEST_STATUSES = Object.freeze(['IN_PROCESS', 'RETURNED', 'APPROVED', 'REJECTED', 'CANCELLED'])
+export const WORKLIST_TABS = Object.freeze(['APPROVALS', 'REQUESTS', 'FYI', 'HISTORY'])
+export const DECISION_ACTIONS = Object.freeze(['APPROVE', 'REJECT', 'RETURN'])
+
+export function readWorklistItem(value) {
+  check(isObject(value))
+  return Object.freeze({
+    instanceId: id(value.instanceId),
+    formName: string(value.formName),
+    formCode: string(value.formCode),
+    cycleNo: count(value.cycleNo),
+    status: oneOf(REQUEST_STATUSES)(value.status),
+    reference: text(value.reference),
+    currentLevel: text(value.currentLevel),
+    requesterName: text(value.requesterName),
+    submittedAt: instant(value.submittedAt),
+    completedAt: instant(value.completedAt),
+    taskId: optionalId(value.taskId),
+    assignedAt: instant(value.assignedAt),
+    dueAt: instant(value.dueAt),
+    onBehalfOfName: text(value.onBehalfOfName),
+    informedAt: instant(value.informedAt),
+    fyiLevel: text(value.fyiLevel),
+    outcome: text(value.outcome),
+    decidedAt: instant(value.decidedAt),
+  })
+}
+
+const readPersonRef = (p) => {
+  check(isObject(p))
+  return Object.freeze({ employeeNumber: string(p.employeeNumber), fullName: text(p.fullName), userId: optionalId(p.userId) })
+}
+
+export function readRequest(value) {
+  check(isObject(value) && Array.isArray(value.stages) && Array.isArray(value.tasks) && Array.isArray(value.actions))
+  const myTask = value.myTask
+  return Object.freeze({
+    instanceId: id(value.instanceId),
+    formName: string(value.formName),
+    formCode: string(value.formCode),
+    cycleNo: count(value.cycleNo),
+    eventCode: string(value.eventCode),
+    status: oneOf(REQUEST_STATUSES)(value.status),
+    reference: text(value.reference),
+    recordLink: typeof value.recordLink === 'string' && value.recordLink.startsWith('/') && !value.recordLink.startsWith('//') ? value.recordLink : null,
+    requesterName: text(value.requesterName),
+    requesterNumber: text(value.requesterNumber),
+    submittedAt: instant(value.submittedAt),
+    submittedByName: text(value.submittedByName),
+    completedAt: instant(value.completedAt),
+    fields: list(value.fields ?? [], (f) => {
+      check(isObject(f))
+      return Object.freeze({ key: string(f.key), label: string(f.label), value: f.value === null || f.value === undefined ? null : String(f.value) })
+    }),
+    route: isObject(value.route) ? Object.freeze({ id: string(value.route.id), name: string(value.route.name) }) : null,
+    originalHierarchy: list(value.originalHierarchy ?? [], (l) => {
+      check(isObject(l))
+      return Object.freeze({
+        levelId: string(l.levelId),
+        levelName: string(l.levelName),
+        skipped: bool(l.skipped),
+        approvers: list(l.approvers ?? [], readPersonRef),
+        fyi: list(l.fyi ?? [], readPersonRef),
+      })
+    }),
+    stages: list(value.stages, (s) => {
+      check(isObject(s))
+      return Object.freeze({
+        stageId: id(s.stageId),
+        stageNo: count(s.stageNo),
+        levelName: string(s.levelName),
+        mode: string(s.mode),
+        status: string(s.status),
+        activatedAt: instant(s.activatedAt),
+        completedAt: instant(s.completedAt),
+      })
+    }),
+    tasks: list(value.tasks, (t) => {
+      check(isObject(t))
+      return Object.freeze({
+        taskId: id(t.taskId),
+        stageId: id(t.stageId),
+        holderName: text(t.holderName),
+        originalName: text(t.originalName),
+        originalNumber: text(t.originalNumber),
+        status: string(t.status),
+        outcome: text(t.outcome),
+        assignedAt: instant(t.assignedAt),
+        dueAt: instant(t.dueAt),
+        completedAt: instant(t.completedAt),
+      })
+    }),
+    actions: list(value.actions, (a) => {
+      check(isObject(a))
+      return Object.freeze({
+        actionId: id(a.actionId),
+        actionCode: string(a.actionCode),
+        actorName: text(a.actorName),
+        toName: text(a.toName),
+        comment: text(a.comment),
+        detail: isObject(a.detail) ? structuredClone(a.detail) : null,
+        actedAt: instant(a.actedAt),
+      })
+    }),
+    myTask:
+      myTask === null || myTask === undefined
+        ? null
+        : (check(isObject(myTask)),
+          Object.freeze({
+            taskId: id(myTask.taskId),
+            rowVersion: count(myTask.rowVersion),
+            levelName: string(myTask.levelName),
+            decisions: list(myTask.decisions, oneOf(DECISION_ACTIONS)),
+            commentRequired: list(myTask.commentRequired ?? [], string),
+            waitingForInformation: bool(myTask.waitingForInformation),
+          })),
+  })
+}

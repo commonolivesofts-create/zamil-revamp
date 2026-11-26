@@ -1,0 +1,117 @@
+import { Link, useSearchParams } from 'react-router'
+import { formatInstant } from '@/features/security-administration/adminFeedback.js'
+import {
+  AdminPage,
+  Badge,
+  Pagination,
+  Panel,
+  ResourceState,
+} from '@/features/security-administration/components/AdminUi.jsx'
+import { useResource } from '@/features/security-administration/useAdminData.js'
+import { WORKLIST_TABS } from '../wf2Contract.js'
+import { PAGE_SIZE, PATHS } from '../wf2Model.js'
+import {
+  OUTCOME_LABELS,
+  REQUEST_STATUS_LABELS,
+  REQUEST_STATUS_TONES,
+  WORKLIST_TAB_LABELS,
+} from '../wf2RuntimeModel.js'
+import { wf2Service } from '../wf2Service.js'
+import '@/styles/workflow-manager-v2.css'
+
+const EMPTY = {
+  APPROVALS: 'Nothing is waiting for your approval.',
+  REQUESTS: 'You have not submitted any request that runs on this workflow engine.',
+  FYI: 'Nothing was shared with you for information.',
+  HISTORY: 'You have not decided any request yet.',
+}
+
+const isOverdue = (dueAt) => dueAt && Date.parse(dueAt) < Date.now()
+
+// /workflow-manager-v2/worklist (WORKLIST:VIEW): the signed-in user's approvals, requests, FYI
+// and decisions. Every list shows only the user's own items (checked by the server).
+export default function Wf2WorklistPage() {
+  const [params, setParams] = useSearchParams()
+  const tab = WORKLIST_TABS.includes(params.get('tab')) ? params.get('tab') : 'APPROVALS'
+  const page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1)
+  const query = { tab, page, pageSize: PAGE_SIZE }
+  const items = useResource(`wf2-worklist:${JSON.stringify(query)}`, (signal) => wf2Service.worklist(query, { signal }))
+
+  return (
+    <AdminPage
+      eyebrow="Workflow Manager V2"
+      title="My approvals"
+      description="Requests waiting for you, the ones you submitted, those shared with you for information, and your past decisions."
+    >
+      <Panel>
+        <div className="zrv-wf2-tabs" role="group" aria-label="Lists">
+          {WORKLIST_TABS.map((t) => (
+            <button key={t} type="button" aria-pressed={tab === t} className="zrv-wf2-tab" onClick={() => setParams(t === 'APPROVALS' ? {} : { tab: t })}>
+              {WORKLIST_TAB_LABELS[t]}
+            </button>
+          ))}
+        </div>
+        <ResourceState resource={items} label={WORKLIST_TAB_LABELS[tab].toLowerCase()} loadingVariant="table" empty={EMPTY[tab]}>
+          {({ items: rows, pagination }) => (
+            <>
+              <div className="ux-table-wrap">
+                <table className="ux-table zrv-admin-table">
+                  <caption className="sr-only">{WORKLIST_TAB_LABELS[tab]}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Request</th>
+                      <th scope="col">Requester</th>
+                      <th scope="col">{tab === 'APPROVALS' ? 'Your step' : tab === 'HISTORY' ? 'Your decision' : 'Where it is'}</th>
+                      <th scope="col">{tab === 'APPROVALS' ? 'Waiting since' : tab === 'HISTORY' ? 'Decided' : tab === 'FYI' ? 'Shared' : 'Submitted'}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={`${r.instanceId}:${r.taskId ?? r.informedAt ?? ''}`}>
+                        <td>
+                          <Link className="zrv-admin-link" to={PATHS.request(r.instanceId)}>
+                            <b>{r.formName}</b> {r.reference ?? ''}
+                          </Link>
+                          {r.cycleNo > 1 && <small className="zrv-admin-sub">Resubmission {r.cycleNo}</small>}
+                        </td>
+                        <td>{r.requesterName ?? '—'}</td>
+                        <td>
+                          {tab === 'HISTORY' ? (
+                            <Badge tone={r.outcome === 'APPROVED' ? 'good' : r.outcome === 'REJECTED' ? 'bad' : 'neutral'}>{OUTCOME_LABELS[r.outcome] ?? r.outcome}</Badge>
+                          ) : (
+                            <>
+                              <Badge tone={REQUEST_STATUS_TONES[r.status]}>{REQUEST_STATUS_LABELS[r.status]}</Badge>
+                              {r.status === 'IN_PROCESS' && (r.currentLevel || r.fyiLevel) && (
+                                <small className="zrv-admin-sub">{tab === 'FYI' ? r.fyiLevel : r.currentLevel}</small>
+                              )}
+                              {r.onBehalfOfName && <small className="zrv-admin-sub">On behalf of {r.onBehalfOfName}</small>}
+                            </>
+                          )}
+                        </td>
+                        <td>
+                          {formatInstant(tab === 'APPROVALS' ? r.assignedAt : tab === 'HISTORY' ? r.decidedAt : tab === 'FYI' ? r.informedAt : r.submittedAt)}
+                          {tab === 'APPROVALS' && r.dueAt && (
+                            <small className={`zrv-admin-sub${isOverdue(r.dueAt) ? ' zrv-wf2-overdue' : ''}`}>
+                              {isOverdue(r.dueAt) ? 'Overdue since ' : 'Due '}
+                              {formatInstant(r.dueAt)}
+                            </small>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Pagination
+                pagination={pagination}
+                onPage={(n) => setParams({ ...(tab === 'APPROVALS' ? {} : { tab }), page: String(n) })}
+                disabled={items.refreshing}
+                label="Worklist pages"
+              />
+            </>
+          )}
+        </ResourceState>
+      </Panel>
+    </AdminPage>
+  )
+}
