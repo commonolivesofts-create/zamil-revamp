@@ -148,7 +148,7 @@ function StartMapping({ formId, form, onCreated }) {
   return (
     <Panel title="Start the data mapping" description="Choose the table or view that holds one request, its key and its status column. Everything else is added in the editor.">
       <Wf2Feedback feedback={action.feedback} />
-      <RecordStep config={config} onChange={setConfig} details={details} readOnly={action.pending} />
+      <RecordStep config={config} onChange={setConfig} details={details} readOnly={action.pending} form={form} />
       {config.main.object && (
         <div className="field zrv-admin-field">
           <label htmlFor="wf2-start-status">Status column</label>
@@ -207,7 +207,7 @@ function VersionEditor({ formId, form, versionMeta, hasOpenVersion, carry, onCha
   )
 }
 
-function Editor({ formId, detail, history, canEdit, canDelete, canClone, actions, carry, onChanged }) {
+function Editor({ formId, form, detail, history, canEdit, canDelete, canClone, actions, carry, onChanged }) {
   const action = useWf2Action()
   const [config, setConfig] = useState(detail.config)
   const { step, setStep } = carry
@@ -289,7 +289,7 @@ function Editor({ formId, detail, history, canEdit, canDelete, canClone, actions
         {step === 'preview' ? (
           <PreviewStep formId={formId} version={detail} config={config} dirty={dirty} />
         ) : (
-          <StepComponent config={config} onChange={setConfig} details={details} readOnly={readOnly} />
+          <StepComponent config={config} onChange={setConfig} details={details} readOnly={readOnly} form={form} />
         )}
       </Panel>
 

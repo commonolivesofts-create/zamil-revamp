@@ -146,3 +146,31 @@ test('mapping service requests use the V2 routes, CSRF and validated names', asy
   await assert.rejects(() => service.describeSourceObject('users; drop'), (error) => error.code === 'INVALID_ID')
   assert.equal(calls.length, 2)
 })
+
+test('data mapping: tables and views are matched to the form and columns searched', async () => {
+  const { formKeywords, rankObjects, filterColumns } = await import('../src/features/workflow-manager-v2/wf2MappingModel.js')
+  const keywords = formKeywords({ formCode: 'REQUISITIONS', formName: 'Personal Requisitions Form' })
+  assert.deepEqual(keywords, ['REQUISITION', 'PERSONAL'])
+  assert.deepEqual(formKeywords({ formCode: 'SICK_LEAVE', formName: 'Sick leave' }), ['LEAVE', 'SICK'])
+  assert.deepEqual(formKeywords(null), [])
+
+  const ranked = rankObjects(
+    [
+      { objectName: 'XXZP_EMPLOYEES', objectType: 'TABLE', comments: null },
+      { objectName: 'XXZPI_PER_REQUISITIONS_ALL', objectType: 'TABLE', comments: 'Personnel requisitions' },
+      { objectName: 'XXZP_REQ_V', objectType: 'VIEW', comments: 'Requisition lines' },
+    ],
+    keywords,
+  )
+  assert.deepEqual(ranked.map((o) => o.objectName), ['XXZPI_PER_REQUISITIONS_ALL', 'XXZP_REQ_V', 'XXZP_EMPLOYEES'])
+  assert.deepEqual(ranked[0].match.matched, ['REQUISITION'])
+  assert.equal(ranked[2].match.score, 0)
+
+  const columns = [
+    { name: 'REQUESTED_BY', label: 'Requested by', type: 'NUMBER' },
+    { name: 'CREATION_DATE', label: 'Creation date', type: 'DATE' },
+  ]
+  assert.deepEqual(filterColumns(columns, 'request').map((c) => c.name), ['REQUESTED_BY'])
+  assert.deepEqual(filterColumns(columns, 'date').map((c) => c.name), ['CREATION_DATE'])
+  assert.equal(filterColumns(columns, '').length, 2)
+})

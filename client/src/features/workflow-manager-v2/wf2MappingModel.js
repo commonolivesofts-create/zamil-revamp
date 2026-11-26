@@ -203,3 +203,46 @@ export function displayValue(value) {
   if (value === null || value === undefined || value === '') return '—'
   return String(value)
 }
+
+// --- matching tables/views to the form ----------------------------------------------------------
+const STOP_WORDS = new Set(['FORM', 'FORMS', 'THE', 'AND', 'FOR', 'OF', 'REQUEST', 'REQUESTS', 'NEW', 'ALL'])
+const singular = (word) =>
+  word.endsWith('IES') ? `${word.slice(0, -3)}Y` : word.endsWith('S') && !word.endsWith('SS') ? word.slice(0, -1) : word
+
+/**
+ * Words that identify the form's records, from its code and name ("Personal Requisitions" →
+ * ["REQUISITION", "PERSONAL"]), longest first. Used to suggest and rank tables and views.
+ */
+export function formKeywords(form) {
+  const words = `${form?.formCode ?? ''} ${form?.formName ?? ''}`
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .filter((word) => word.length >= 3 && !STOP_WORDS.has(word))
+    .map(singular)
+  return [...new Set(words)].sort((a, b) => b.length - a.length || a.localeCompare(b))
+}
+
+/** How well a table/view matches the form: { score, matched } (0 = no match). */
+export function scoreObject(object, keywords) {
+  const name = object.objectName.toUpperCase()
+  const comments = (object.comments ?? '').toUpperCase()
+  const matched = keywords.filter((word) => name.includes(word) || comments.includes(word))
+  const score = matched.reduce((total, word) => total + (name.includes(word) ? word.length * 2 : word.length), 0)
+  return { score, matched }
+}
+
+/** Objects with their match, best matches first, then by name. */
+export function rankObjects(objects, keywords) {
+  return objects
+    .map((object) => ({ ...object, match: scoreObject(object, keywords) }))
+    .sort((a, b) => b.match.score - a.match.score || a.objectName.localeCompare(b.objectName))
+}
+
+/** Columns whose business name, Oracle name or type label contains the text. */
+export function filterColumns(columns, text) {
+  const q = String(text ?? '').trim().toLowerCase()
+  if (!q) return columns
+  return columns.filter((c) =>
+    [c.label, c.name, TYPE_LABELS[c.type] ?? c.dataType].some((part) => String(part ?? '').toLowerCase().includes(q)),
+  )
+}

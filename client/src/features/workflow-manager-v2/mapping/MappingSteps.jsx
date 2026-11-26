@@ -7,9 +7,9 @@ import {
   OUTCOME_LABELS,
   REQUIRED_OUTCOMES,
   ROLE_LABELS,
-  TYPE_LABELS,
   displayValue,
   fieldFor,
+  filterColumns,
   localName,
   removeLine,
   removeLookup,
@@ -21,23 +21,11 @@ import {
 import { describeWf2Failure } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 import ObjectPicker from './ObjectPicker.jsx'
+import { ColumnSelect, KeyColumns, TypeBadge } from './ColumnParts.jsx'
 import { columnsOf } from './useSourceDetails.js'
 
 // The six steps of the guided form-mapping editor. Each step edits the plain mapping config
 // (`config` / `onChange(next)`); `details` holds the dictionary description of every source.
-
-// `label` names a select that has no visible <label> (shown in a matching row).
-const ColumnSelect = ({ id, label, columns, value, onChange, disabled, filter = () => true, placeholder = 'Choose a column' }) => (
-  <select id={id} aria-label={label} className="ux-select" value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-    <option value="">{placeholder}</option>
-    {columns.filter(filter).map((c) => (
-      <option key={c.name} value={c.name}>
-        {c.label} ({c.name})
-      </option>
-    ))}
-    {value && !columns.some((c) => c.name === value) && <option value={value}>{value} (not found)</option>}
-  </select>
-)
 
 function Loading({ details, object }) {
   const entry = details.get(object)
@@ -59,7 +47,7 @@ function Loading({ details, object }) {
 }
 
 // --- 1. Business record -------------------------------------------------------------------------
-export function RecordStep({ config, onChange, details, readOnly }) {
+export function RecordStep({ config, onChange, details, readOnly, form }) {
   const main = details.get(config.main.object)?.data
   const columns = main?.columns ?? []
   const enforced = main?.uniqueKeys ?? []
@@ -73,6 +61,8 @@ export function RecordStep({ config, onChange, details, readOnly }) {
         label="Business record table or view"
         value={config.main.object}
         disabled={readOnly}
+        form={form}
+        detail={main}
         onChange={(object) => onChange(setMainObject(config, object))}
       />
       <Loading details={details} object={config.main.object} />
@@ -92,20 +82,13 @@ export function RecordStep({ config, onChange, details, readOnly }) {
             ) : (
               <p className="zrv-admin-hint">The database enforces no unique key on this object.</p>
             )}
-            <div className="zrv-wf2-checks zrv-wf2-checks--scroll">
-              {columns.filter((c) => c.type && c.type !== 'DATE').map((c) => (
-                <label key={c.name} className="zrv-wf2-check">
-                  <input
-                    type="checkbox"
-                    checked={keySet.has(c.name)}
-                    disabled={readOnly || (!keySet.has(c.name) && keySet.size >= 5)}
-                    onChange={() => setKey(keySet.has(c.name) ? config.main.key.filter((k) => k !== c.name) : [...config.main.key, c.name])}
-                  />
-                  <span>{c.label}</span>
-                  <small className="zrv-wf2-code">{c.name}</small>
-                </label>
-              ))}
-            </div>
+            <KeyColumns
+              columns={columns.filter((c) => c.type && c.type !== 'DATE')}
+              value={config.main.key}
+              enforced={enforced}
+              disabled={readOnly}
+              onChange={setKey}
+            />
           </fieldset>
           {config.main.key.length > 0 && !isEnforced && (
             <label className="zrv-wf2-check zrv-wf2-attest">
@@ -295,6 +278,8 @@ export function LinesStep({ config, onChange, details, readOnly }) {
 export function FieldsStep({ config, onChange, details, readOnly }) {
   const sources = sourcesOf(config).filter((s) => s.object)
   const [open, setOpen] = useState(sources[0]?.id ?? 'main')
+  const [text, setText] = useState('')
+  const [show, setShow] = useState('ALL')
   return (
     <div className="zrv-wf2-step">
       <Callout>
@@ -310,54 +295,103 @@ export function FieldsStep({ config, onChange, details, readOnly }) {
           </button>
         ))}
       </div>
-      {sources.filter((s) => s.id === open).map((s) => (
-        <div key={s.id} className="ux-table-wrap">
-          <Loading details={details} object={s.object} />
-          <table className="ux-table zrv-admin-table">
-            <caption className="sr-only">Columns of {s.label}</caption>
-            <thead>
-              <tr>
-                <th scope="col">Use</th>
-                <th scope="col">Column</th>
-                <th scope="col">Business name</th>
-                <th scope="col">Type</th>
-                <th scope="col">Role</th>
-              </tr>
-            </thead>
-            <tbody>
-              {columnsOf(details, s.object).filter((c) => c.type).map((column) => {
-                const field = fieldFor(config, s.id, column.name)
-                return (
-                  <tr key={column.name}>
-                    <td>
-                      <input type="checkbox" aria-label={`Use ${column.label}`} checked={Boolean(field)} disabled={readOnly} onChange={() => onChange(toggleField(config, s.id, column))} />
-                    </td>
-                    <td><span className="zrv-wf2-code">{column.name}</span></td>
-                    <td>
-                      {field ? (
-                        <input className="ux-input" aria-label={`Business name of ${column.name}`} maxLength={120} value={field.label} disabled={readOnly} onChange={(e) => onChange(updateField(config, field.key, { label: e.target.value }))} />
-                      ) : (
-                        <span className="zrv-admin-sub">{column.label}</span>
-                      )}
-                    </td>
-                    <td>{TYPE_LABELS[column.type]}</td>
-                    <td>
-                      {field && s.kind !== 'line' && (
-                        <select className="ux-select" aria-label={`Role of ${column.name}`} value={field.role ?? ''} disabled={readOnly} onChange={(e) => onChange(updateField(config, field.key, { role: e.target.value || null }))}>
-                          <option value="">No role</option>
-                          {Object.entries(ROLE_LABELS).map(([role, label]) => (
-                            <option key={role} value={role}>{label}</option>
-                          ))}
-                        </select>
-                      )}
-                    </td>
+      {sources.filter((s) => s.id === open).map((s) => {
+        const all = columnsOf(details, s.object).filter((c) => c.type)
+        const used = all.filter((c) => fieldFor(config, s.id, c.name))
+        const shown = filterColumns(all, text).filter((c) =>
+          show === 'USED' ? fieldFor(config, s.id, c.name) : show === 'FREE' ? !fieldFor(config, s.id, c.name) : true,
+        )
+        return (
+          <div key={s.id} className="zrv-wf2-fields">
+            <Loading details={details} object={s.object} />
+            <div className="zrv-wf2-fields__bar">
+              <div className="zrv-wf2-search__box">
+                <OrvexaIcon name="search" className="size-4" />
+                <input aria-label={`Search columns of ${s.label}`} placeholder="Search by business name, column or type" value={text} onChange={(e) => setText(e.target.value)} />
+              </div>
+              <div className="zrv-wf2-seg" role="group" aria-label="Show">
+                {[
+                  ['ALL', `All ${all.length}`],
+                  ['USED', `Used ${used.length}`],
+                  ['FREE', 'Not used'],
+                ].map(([value, label]) => (
+                  <button key={value} type="button" aria-pressed={show === value} onClick={() => setShow(value)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {!readOnly && shown.some((c) => !fieldFor(config, s.id, c.name)) && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() =>
+                    onChange(shown.filter((c) => !fieldFor(config, s.id, c.name)).reduce((next, c) => toggleField(next, s.id, c), config))
+                  }
+                >
+                  <OrvexaIcon name="list-checks" className="size-4" /> Use all shown
+                </button>
+              )}
+            </div>
+            <div className="ux-table-wrap">
+              <table className="ux-table zrv-admin-table zrv-wf2-fields__table">
+                <caption className="sr-only">Columns of {s.label}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col"><span className="sr-only">Use</span></th>
+                    <th scope="col">Column</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Business name</th>
+                    <th scope="col">Role</th>
                   </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      ))}
+                </thead>
+                <tbody>
+                  {shown.map((column) => {
+                    const field = fieldFor(config, s.id, column.name)
+                    return (
+                      <tr key={column.name} className={field ? 'is-used' : undefined}>
+                        <td className="zrv-wf2-fields__use">
+                          <input type="checkbox" aria-label={`Use ${column.label}`} checked={Boolean(field)} disabled={readOnly} onChange={() => onChange(toggleField(config, s.id, column))} />
+                        </td>
+                        <td>
+                          <span className="zrv-wf2-fields__col">
+                            <b>{column.label}</b>
+                            <small className="zrv-wf2-code">{column.name}</small>
+                          </span>
+                        </td>
+                        <td>
+                          <TypeBadge type={column.type} dataType={column.dataType} />
+                        </td>
+                        <td>
+                          {field ? (
+                            <input className="ux-input zrv-wf2-fields__input" aria-label={`Business name of ${column.name}`} maxLength={120} value={field.label} disabled={readOnly} onChange={(e) => onChange(updateField(config, field.key, { label: e.target.value }))} />
+                          ) : (
+                            <span className="zrv-wf2-fine">Tick to use</span>
+                          )}
+                        </td>
+                        <td>
+                          {field && s.kind !== 'line' && (
+                            <select className="ux-select zrv-wf2-fields__input" aria-label={`Role of ${column.name}`} value={field.role ?? ''} disabled={readOnly} onChange={(e) => onChange(updateField(config, field.key, { role: e.target.value || null }))}>
+                              <option value="">No role</option>
+                              {Object.entries(ROLE_LABELS).map(([role, label]) => (
+                                <option key={role} value={role}>{label}</option>
+                              ))}
+                            </select>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                  {!shown.length && (
+                    <tr>
+                      <td colSpan={5} className="zrv-admin-state">No column matches.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
 }
