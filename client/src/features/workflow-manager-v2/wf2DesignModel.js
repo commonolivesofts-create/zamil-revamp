@@ -225,3 +225,11 @@ export function parseSampleFields(text) {
       .map(([, key, value]) => [key, value.trim().slice(0, 500)]),
   )
 }
+
+/** "IPP BU, 45000" → ['IPP BU', 45000] (numbers only for a NUMBER field); empty parts dropped. */
+export const parseValues = (text, numeric) =>
+  text
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean)
+    .map((v) => (numeric && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v))

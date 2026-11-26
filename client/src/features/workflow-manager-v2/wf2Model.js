@@ -211,8 +211,13 @@ const CONFLICTS = Object.freeze({
   DELIVERY_UNAVAILABLE: 'The test e-mail could not be sent. Try again later.',
 })
 
+// Conflicts that mean "what you see is out of date": the user should reload, not retry.
+const RELOAD_CODES = Object.freeze(['STALE_RECORD', 'INVALID_LIFECYCLE_STATE', 'DELEGATION_CLOSED'])
+
 export function describeWf2Failure(error) {
   const failure = describeFailure(error)
+  // An unconfirmed outcome is checked by reloading too (never by repeating the request).
+  if (failure.kind === 'unknown') return { ...failure, reload: true }
   const details = (error?.details || []).map(
     (item) =>
       (typeof item.detail === 'string' && item.detail) ||
@@ -221,9 +226,9 @@ export function describeWf2Failure(error) {
       item.message,
   )
   if (CONFLICTS[error?.code]) {
-    return { ...failure, message: CONFLICTS[error.code], details, stale: error.code === 'STALE_RECORD' }
+    return { ...failure, message: CONFLICTS[error.code], details, stale: error.code === 'STALE_RECORD', reload: RELOAD_CODES.includes(error.code) }
   }
-  return { ...failure, details: error?.status === 400 ? [] : details }
+  return { ...failure, details: error?.status === 400 ? [] : details, reload: RELOAD_CODES.includes(error?.code) }
 }
 
 /** Per-field messages from a 400 response, for inline display. */

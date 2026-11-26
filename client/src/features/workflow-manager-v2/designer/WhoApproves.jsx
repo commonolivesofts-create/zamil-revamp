@@ -2,10 +2,11 @@ import { useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
 import { Badge } from '@/features/security-administration/components/AdminUi.jsx'
+import { LookupProblem } from '../components/Wf2Ui.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { ACTION_LABELS, MODE_LABELS, TEMPLATE_EVENT_LABELS } from '../wf2DesignModel.js'
 import { fromLocalInput } from '../wf2DelegationModel.js'
-import { WF2 } from '../wf2Model.js'
+import { WF2, describeWf2Failure } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 
 // "Who would approve?" and "Simulate" (M6) for the saved version, on a real record of a bound
@@ -27,6 +28,15 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
   const samples = useResource(published ? `wf2-who-samples:${published.mappingId}` : null, (signal) => wf2Service.sampleKeys(formId, published.mappingId, { signal }))
   const mappingDetail = useResource(published ? `wf2-who-mapping:${published.mappingId}` : null, (signal) => wf2Service.getMapping(formId, published.mappingId, { signal }))
 
+  const lookupProblem = (
+    <LookupProblem
+      items={[
+        { resource: mappings, label: 'the data mapping' },
+        { resource: mappingDetail, label: 'the record key' },
+        { resource: samples, label: 'recent records' },
+      ]}
+    />
+  )
   if (!allowed) return <p className="zrv-admin-hint">Previewing approvers reads business data and needs the data-mapping permission.</p>
   if (dirty) return <p className="zrv-admin-hint">Save the draft first; the preview uses the saved version.</p>
 
@@ -39,7 +49,7 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
           : await wf2Service.resolveWorkflowVersion(workflowId, versionId, body)
       setState({ pending: null, result, kind, error: null })
     } catch (error) {
-      setState({ pending: null, result: null, kind: null, error })
+      setState({ pending: null, result: null, kind: null, error: describeWf2Failure(error) })
     }
   }
   const keyColumns = mappingDetail.data?.config.main.key ?? []
@@ -76,6 +86,7 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
         </label>
       </div>
 
+      {mode === 'record' && lookupProblem}
       {mode === 'record' ? (
         <div className="zrv-wf2-form-grid">
           <div className="field zrv-admin-field">
@@ -144,7 +155,10 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
         : buttons(false, typedBody)}
 
       {state.error && <p className="zrv-auth-field-error" role="alert">{state.error.message}</p>}
-      {state.result && <ResolveResult result={state.result} simulated={state.kind === 'simulate'} />}
+      {/* Always mounted, so screen readers announce each new result. */}
+      <div aria-live="polite" aria-busy={Boolean(state.pending) || undefined}>
+        {state.result && <ResolveResult result={state.result} simulated={state.kind === 'simulate'} />}
+      </div>
     </div>
   )
 }
@@ -180,7 +194,7 @@ function ResolveResult({ result, simulated }) {
   if (result.record && !result.record.found) return <p className="zrv-admin-state" role="status">No record has this key.</p>
   const blocking = [...result.issues, ...result.levels.flatMap((l) => l.issues)].filter((i) => i.severity === 'ERROR').length
   return (
-    <div className="zrv-wf2-who" aria-live="polite">
+    <div className="zrv-wf2-who">
       {simulated && (
         <p className="zrv-admin-hint">
           <OrvexaIcon name="shield-check" className="size-4" /> Simulation as if submitted at {new Date(result.at).toLocaleString()}. Nothing was saved, no status changed and no email was sent.

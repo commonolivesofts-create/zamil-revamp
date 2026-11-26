@@ -18,6 +18,7 @@ import {
   toggleField,
   updateField,
 } from '../wf2MappingModel.js'
+import { describeWf2Failure } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 import ObjectPicker from './ObjectPicker.jsx'
 import { columnsOf } from './useSourceDetails.js'
@@ -25,8 +26,9 @@ import { columnsOf } from './useSourceDetails.js'
 // The six steps of the guided form-mapping editor. Each step edits the plain mapping config
 // (`config` / `onChange(next)`); `details` holds the dictionary description of every source.
 
-const ColumnSelect = ({ id, columns, value, onChange, disabled, filter = () => true, placeholder = 'Choose a column' }) => (
-  <select id={id} className="ux-select" value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+// `label` names a select that has no visible <label> (shown in a matching row).
+const ColumnSelect = ({ id, label, columns, value, onChange, disabled, filter = () => true, placeholder = 'Choose a column' }) => (
+  <select id={id} aria-label={label} className="ux-select" value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
     <option value="">{placeholder}</option>
     {columns.filter(filter).map((c) => (
       <option key={c.name} value={c.name}>
@@ -41,7 +43,18 @@ function Loading({ details, object }) {
   const entry = details.get(object)
   if (!object) return null
   if (!entry || entry.status === 'loading') return <p className="zrv-admin-hint">Reading {object}…</p>
-  if (entry.status === 'error') return <p className="zrv-auth-field-error" role="alert">{object} could not be read.</p>
+  if (entry.status === 'error') {
+    return (
+      <p className="zrv-auth-field-error" role="alert">
+        {object} could not be read.{' '}
+        {entry.retry && (
+          <button type="button" className="zrv-admin-link" onClick={entry.retry}>
+            Try again
+          </button>
+        )}
+      </p>
+    )
+  }
   return null
 }
 
@@ -175,9 +188,9 @@ export function RelatedStep({ config, onChange, details, readOnly }) {
             <Loading details={details} object={lookup.object} />
             {lookup.join.map((pair, j) => (
               <div key={j} className="zrv-wf2-join">
-                <ColumnSelect id={`wf2-lk-${lookup.id}-from-${j}`} columns={fromColumns} value={pair.parentColumn} disabled={readOnly} placeholder="Value from the linked-from record" onChange={(value) => update(lookup.id, { join: lookup.join.map((x, k) => (k === j ? { ...x, parentColumn: value } : x)) })} />
+                <ColumnSelect id={`wf2-lk-${lookup.id}-from-${j}`} columns={fromColumns} value={pair.parentColumn} disabled={readOnly} label={`Link ${j + 1}: column of the linked-from record`} placeholder="Value from the linked-from record" onChange={(value) => update(lookup.id, { join: lookup.join.map((x, k) => (k === j ? { ...x, parentColumn: value } : x)) })} />
                 <OrvexaIcon name="arrow-right" aria-hidden="true" />
-                <ColumnSelect id={`wf2-lk-${lookup.id}-to-${j}`} columns={toColumns} value={pair.column} disabled={readOnly} placeholder="Matches this column" onChange={(value) => update(lookup.id, { join: lookup.join.map((x, k) => (k === j ? { ...x, column: value } : x)) })} />
+                <ColumnSelect id={`wf2-lk-${lookup.id}-to-${j}`} columns={toColumns} value={pair.column} disabled={readOnly} label={`Link ${j + 1}: matching column`} placeholder="Matches this column" onChange={(value) => update(lookup.id, { join: lookup.join.map((x, k) => (k === j ? { ...x, column: value } : x)) })} />
               </div>
             ))}
             <div className="zrv-wf2-row-actions">
@@ -247,13 +260,13 @@ export function LinesStep({ config, onChange, details, readOnly }) {
             <Loading details={details} object={line.object} />
             {line.join.map((pair, j) => (
               <div key={j} className="zrv-wf2-join">
-                <ColumnSelect id={`wf2-ln-${line.id}-from-${j}`} columns={mainColumns} value={pair.parentColumn} disabled={readOnly} placeholder="Business record column" onChange={(value) => update(line.id, { join: line.join.map((x, k) => (k === j ? { ...x, parentColumn: value } : x)) })} />
+                <ColumnSelect id={`wf2-ln-${line.id}-from-${j}`} columns={mainColumns} value={pair.parentColumn} disabled={readOnly} label={`Link ${j + 1}: business record column`} placeholder="Business record column" onChange={(value) => update(line.id, { join: line.join.map((x, k) => (k === j ? { ...x, parentColumn: value } : x)) })} />
                 <OrvexaIcon name="arrow-right" aria-hidden="true" />
-                <ColumnSelect id={`wf2-ln-${line.id}-to-${j}`} columns={columns} value={pair.column} disabled={readOnly} placeholder="Line column" onChange={(value) => update(line.id, { join: line.join.map((x, k) => (k === j ? { ...x, column: value } : x)) })} />
+                <ColumnSelect id={`wf2-ln-${line.id}-to-${j}`} columns={columns} value={pair.column} disabled={readOnly} label={`Link ${j + 1}: line column`} placeholder="Line column" onChange={(value) => update(line.id, { join: line.join.map((x, k) => (k === j ? { ...x, column: value } : x)) })} />
               </div>
             ))}
             <div className="zrv-wf2-join">
-              <ColumnSelect id={`wf2-ln-${line.id}-order`} columns={columns} value={line.orderBy[0]?.column ?? ''} disabled={readOnly} placeholder="Order lines by (optional)" onChange={(value) => update(line.id, { orderBy: value ? [{ column: value, dir: line.orderBy[0]?.dir ?? 'ASC' }] : [] })} />
+              <ColumnSelect id={`wf2-ln-${line.id}-order`} columns={columns} value={line.orderBy[0]?.column ?? ''} disabled={readOnly} label="Order lines by" placeholder="Order lines by (optional)" onChange={(value) => update(line.id, { orderBy: value ? [{ column: value, dir: line.orderBy[0]?.dir ?? 'ASC' }] : [] })} />
               {line.orderBy[0] && (
                 <select className="ux-select" aria-label="Order direction" value={line.orderBy[0].dir} disabled={readOnly} onChange={(e) => update(line.id, { orderBy: [{ ...line.orderBy[0], dir: e.target.value }] })}>
                   <option value="ASC">Ascending</option>
@@ -290,9 +303,9 @@ export function FieldsStep({ config, onChange, details, readOnly }) {
           employee number with the <b>Requester</b> role — dynamic approvers start from it.
         </p>
       </Callout>
-      <div className="zrv-wf2-tabs" role="tablist" aria-label="Sources">
+      <div className="zrv-wf2-tabs" role="group" aria-label="Sources">
         {sources.map((s) => (
-          <button key={s.id} type="button" role="tab" aria-selected={open === s.id} className="zrv-wf2-tab" onClick={() => setOpen(s.id)}>
+          <button key={s.id} type="button" aria-pressed={open === s.id} className="zrv-wf2-tab" onClick={() => setOpen(s.id)}>
             {s.label} <Badge tone="neutral">{config.fields.filter((f) => f.source === s.id).length}</Badge>
           </button>
         ))}
@@ -448,7 +461,7 @@ export function PreviewStep({ formId, version, config, dirty }) {
       setState({ pending: false, error: null })
     } catch (error) {
       setResult(null)
-      setState({ pending: false, error })
+      setState({ pending: false, error: describeWf2Failure(error) })
     }
   }
   const headerFields = config.fields.filter((f) => !config.lines.some((l) => l.id === f.source))

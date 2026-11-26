@@ -14,6 +14,7 @@ The senior developer's existing Workflow Manager is a separate workstream. V2 st
 | `02-CONFIGURATION-GUIDE.md` | Business-facing setup procedure and worked example |
 | `03-V2-ARCHITECTURE-AND-ISOLATION.md` | Engineering boundaries, Git coexistence, data and security |
 | `04-ACCEPTANCE-AND-DELIVERY.md` | Two-phase implementation and test checklist |
+| `guides/README.md` | **User guide of the built system** — setup, the Personnel Requisition walkthrough, onboarding further forms |
 
 ## Non-negotiable simplification
 No field-level PUBLIC/INTERNAL/PERSONAL/SENSITIVE classification, field-visibility matrix, sensitivity wizard or separate workflow permission system. Use existing RBAC, authenticated record/organization access and action eligibility. Ordinary field mapping remains necessary to connect data, conditions and email placeholders; it is not a privacy-classification feature.

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Dialog, DialogActions, Feedback, Field } from '@/features/security-administration/components/AdminUi.jsx'
+import { Dialog, DialogActions, Field } from '@/features/security-administration/components/AdminUi.jsx'
+import { Wf2Feedback } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import {
   ACTION_LABELS,
@@ -14,6 +15,18 @@ import { wf2Service } from '../wf2Service.js'
 import PersonPicker from './PersonPicker.jsx'
 
 // Server field names → draft fields, so a 400 from the server shows next to the right input.
+// Draft fields → the control that receives focus when that field has a problem.
+const FIELD_CONTROLS = {
+  delegator: 'wf2-dlg-delegator',
+  delegate: 'wf2-dlg-delegate',
+  formId: 'wf2-dlg-form',
+  workflowId: 'wf2-dlg-workflow',
+  start: 'wf2-dlg-start',
+  end: 'wf2-dlg-end',
+  allowedActions: 'wf2-dlg-actions',
+  reason: 'wf2-dlg-reason',
+}
+
 const SERVER_FIELDS = {
   delegatorUserId: 'delegator',
   delegateUserId: 'delegate',
@@ -22,7 +35,7 @@ const SERVER_FIELDS = {
 }
 
 // Create or change a delegation. `admin` manages anyone's rules (delegator + reason required).
-export default function DelegationEditor({ admin, rule, options, selfUserId, onClose, onSaved }) {
+export default function DelegationEditor({ admin, rule, options, selfUserId, onClose, onSaved, onStale }) {
   const action = useWf2Action()
   const [draft, setDraft] = useState(() => (rule ? draftOf(rule) : newDraft()))
   const [touched, setTouched] = useState(false)
@@ -36,7 +49,12 @@ export default function DelegationEditor({ admin, rule, options, selfUserId, onC
 
   const save = async () => {
     setTouched(true)
-    if (Object.keys(errors).length) return
+    const first = Object.keys(FIELD_CONTROLS).find((field) => errors[field])
+    if (first) {
+      // Take the user to the first problem; its message is next to the control.
+      document.getElementById(FIELD_CONTROLS[first])?.focus()
+      return
+    }
     const body = requestOf(draft, { admin })
     const outcome = await action.run(() =>
       draft.delegationId
@@ -138,9 +156,9 @@ export default function DelegationEditor({ admin, rule, options, selfUserId, onC
         <fieldset className="zrv-wf2-rules" disabled={action.pending}>
           <legend>The substitute may</legend>
           <div className="zrv-wf2-checks">
-            {options.actions.map((code) => (
+            {options.actions.map((code, i) => (
               <label key={code} className="zrv-wf2-check">
-                <input type="checkbox" checked={draft.allowedActions.includes(code)} onChange={() => toggleAction(code)} />
+                <input id={i === 0 ? 'wf2-dlg-actions' : undefined} type="checkbox" checked={draft.allowedActions.includes(code)} onChange={() => toggleAction(code)} />
                 {ACTION_LABELS[code] ?? code}
               </label>
             ))}
@@ -153,7 +171,7 @@ export default function DelegationEditor({ admin, rule, options, selfUserId, onC
           <textarea id="wf2-dlg-reason" className="ux-input" rows={2} maxLength={1000} value={draft.reason} disabled={action.pending} onChange={(e) => set({ reason: e.target.value })} />
         </Field>
 
-        <Feedback feedback={action.feedback?.kind === 'success' ? null : action.feedback} />
+        <Wf2Feedback feedback={action.feedback?.kind === 'success' ? null : action.feedback} onReload={onStale} focus />
         <DialogActions onCancel={onClose} pending={action.pending} pendingLabel="Saving…" confirmLabel={rule ? 'Save changes' : 'Create delegation'} submit />
       </form>
     </Dialog>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ConfirmDialog, Feedback } from '@/features/security-administration/components/AdminUi.jsx'
+import { ConfirmDialog } from '@/features/security-administration/components/AdminUi.jsx'
+import { Wf2Feedback } from './Wf2Ui.jsx'
 
 const CONFIRM_TEXT = Object.freeze({
   publish: 'Publishing makes this version the one in use. It can never be edited afterwards; changes need a new version.',
@@ -9,7 +10,7 @@ const CONFIRM_TEXT = Object.freeze({
 
 // Maker/checker actions of a versioned object (from publicationActions()). `onAction(action,
 // comment)` performs the request and resolves to the action outcome.
-export default function PublicationBar({ actions, pending, feedback, onAction, disabled = false, note }) {
+export default function PublicationBar({ actions, pending, feedback, onAction, onReload, disabled = false, note }) {
   const [dialog, setDialog] = useState(null)
   const [comment, setComment] = useState('')
   if (!actions.length) return note ? <p className="zrv-admin-hint">{note}</p> : null
@@ -63,7 +64,7 @@ export default function PublicationBar({ actions, pending, feedback, onAction, d
           </div>
         </ConfirmDialog>
       )}
-      {!dialog && <Feedback feedback={feedback?.kind === 'success' ? null : feedback} />}
+      {!dialog && <Wf2Feedback feedback={feedback?.kind === 'success' ? null : feedback} onReload={onReload} />}
     </div>
   )
 }

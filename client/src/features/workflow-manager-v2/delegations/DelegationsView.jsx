@@ -23,8 +23,9 @@ import {
   describeActions,
   describeScope,
 } from '../wf2DelegationModel.js'
-import { PAGE_SIZE, WF2 } from '../wf2Model.js'
+import { PAGE_SIZE, WF2, describeWf2Failure } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
+import { LookupProblem } from '../components/Wf2Ui.jsx'
 import DelegationEditor from './DelegationEditor.jsx'
 import '@/styles/workflow-manager-v2.css'
 
@@ -80,14 +81,15 @@ export default function DelegationsView({ admin }) {
       }
     >
       <Feedback feedback={revoking ? null : action.feedback} onDismiss={() => action.setFeedback(null)} />
+      {(admin || mineFromMe) && can(P.create) && <LookupProblem items={[{ resource: options, label: 'the forms and workflows to choose from' }]} />}
       <Panel>
         {!admin && (
-          <div className="zrv-wf2-tabs" role="tablist" aria-label="Direction">
+          <div className="zrv-wf2-tabs" role="group" aria-label="Direction">
             {[
               ['FROM_ME', 'My substitutes'],
               ['TO_ME', 'I am covering'],
             ].map(([value, label]) => (
-              <button key={value} type="button" role="tab" aria-selected={direction === value} className="zrv-wf2-tab" onClick={() => setFilter({ direction: value === 'FROM_ME' ? '' : value })}>
+              <button key={value} type="button" aria-pressed={direction === value} className="zrv-wf2-tab" onClick={() => setFilter({ direction: value === 'FROM_ME' ? '' : value })}>
                 {label}
               </button>
             ))}
@@ -197,6 +199,10 @@ export default function DelegationsView({ admin }) {
           options={options.data}
           selfUserId={user?.id ?? null}
           onClose={() => setEditing(null)}
+          onStale={() => {
+            setEditing(null)
+            rules.reload()
+          }}
           onSaved={(saved) => {
             setEditing(null)
             action.setFeedback({
@@ -223,7 +229,8 @@ export default function DelegationsView({ admin }) {
               () => wf2Service.revokeDelegation(admin, revoking.delegationId, revoking.rowVersion, revokeReason.trim() || null),
               { success: 'Delegation revoked.' },
             )
-            if (outcome.status === 'success') setRevoking(null)
+            // Done, or the rule changed meanwhile: close and show the list as it is now.
+            if (outcome.status === 'success' || (outcome.error && describeWf2Failure(outcome.error).reload)) setRevoking(null)
             if (outcome.status !== 'ignored') rules.reload()
           }}
         >

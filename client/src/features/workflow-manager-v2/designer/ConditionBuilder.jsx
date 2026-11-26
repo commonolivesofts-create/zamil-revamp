@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import { MULTI_VALUE, NO_VALUE, OPERATORS_BY_TYPE, OPERATOR_LABELS } from '../wf2DesignModel.js'
+import { MULTI_VALUE, NO_VALUE, OPERATORS_BY_TYPE, OPERATOR_LABELS, parseValues } from '../wf2DesignModel.js'
 
 const MAX_DEPTH = 3
 
@@ -72,22 +73,11 @@ export default function ConditionBuilder({ group, onChange, fields, readOnly, de
                 ))}
               </select>
               {MULTI_VALUE.includes(rule.operator) && (
-                <input
-                  className="ux-input"
-                  aria-label="Values, separated by commas"
-                  placeholder="Value 1, Value 2"
-                  value={(rule.values ?? []).join(', ')}
+                <ValuesInput
+                  values={rule.values}
+                  numeric={field?.type === 'NUMBER'}
                   disabled={readOnly}
-                  onChange={(e) =>
-                    update(index, {
-                      ...rule,
-                      values: e.target.value
-                        .split(',')
-                        .map((v) => v.trim())
-                        .filter(Boolean)
-                        .map((v) => (field?.type === 'NUMBER' && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v)),
-                    })
-                  }
+                  onChange={(values) => update(index, { ...rule, values })}
                 />
               )}
               {!MULTI_VALUE.includes(rule.operator) && !NO_VALUE.includes(rule.operator) && (
@@ -122,5 +112,30 @@ export default function ConditionBuilder({ group, onChange, fields, readOnly, de
         </div>
       )}
     </div>
+  )
+}
+
+// The typed text is kept as typed (commas, spaces inside values such as "IPP BU"); the parsed list
+// is sent up on every change. When the stored values change from elsewhere (a rule above was
+// removed, the operator changed), the text is re-synced.
+function ValuesInput({ values, numeric, disabled, onChange }) {
+  const [text, setText] = useState(() => (values ?? []).join(', '))
+  const [seen, setSeen] = useState(values)
+  if (values !== seen) {
+    setSeen(values)
+    if (JSON.stringify(parseValues(text, numeric)) !== JSON.stringify(values ?? [])) setText((values ?? []).join(', '))
+  }
+  return (
+    <input
+      className="ux-input"
+      aria-label="Values, separated by commas"
+      placeholder="Value 1, Value 2"
+      value={text}
+      disabled={disabled}
+      onChange={(e) => {
+        setText(e.target.value)
+        onChange(parseValues(e.target.value, numeric))
+      }}
+    />
   )
 }

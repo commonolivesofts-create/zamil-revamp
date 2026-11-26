@@ -15,7 +15,7 @@ import {
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import FindingsPanel from '../components/FindingsPanel.jsx'
 import PublicationBar from '../components/PublicationBar.jsx'
-import { LifecycleBadge } from '../components/Wf2Ui.jsx'
+import { LifecycleBadge, LookupProblem, StepDot, Wf2Feedback } from '../components/Wf2Ui.jsx'
 import { ActionsStep, FormsStep, LevelsStep, RoutesStep } from '../designer/DesignerSteps.jsx'
 import HierarchyPreview from '../designer/HierarchyPreview.jsx'
 import WhoApproves from '../designer/WhoApproves.jsx'
@@ -48,6 +48,9 @@ export default function Wf2WorkflowPage() {
   const action = useWf2Action()
   const [confirmActive, setConfirmActive] = useState(false)
   const [copy, setCopy] = useState(null)
+  // Kept here so they survive the editor's reload after a save: the message and the open step.
+  const [flash, setFlash] = useState(null)
+  const [step, setStep] = useState('forms')
   const navigate = useNavigate()
 
   return (
@@ -89,7 +92,7 @@ export default function Wf2WorkflowPage() {
               <ActiveBadge active={wf.isActive} />
               <nav className="zrv-wf2-versions" aria-label="Versions">
                 {wf.versions.map((v) => (
-                  <button key={v.workflowVersionId} type="button" className="zrv-wf2-version" aria-current={v.workflowVersionId === selected?.workflowVersionId ? 'true' : undefined} onClick={() => select(v.workflowVersionId)}>
+                  <button key={v.workflowVersionId} type="button" className="zrv-wf2-version" aria-current={v.workflowVersionId === selected?.workflowVersionId ? 'true' : undefined} onClick={() => { setFlash(null); select(v.workflowVersionId) }}>
                     Version {v.versionNo} <LifecycleBadge state={v.lifecycleState} />
                   </button>
                 ))}
@@ -101,6 +104,7 @@ export default function Wf2WorkflowPage() {
                 workflow={wf}
                 meta={selected}
                 hasOpenVersion={wf.versions.some((v) => OPEN.includes(v.lifecycleState))}
+                carry={{ flash, setFlash, step, setStep }}
                 onChanged={(id) => {
                   workflow.reload()
                   select(id)
@@ -159,7 +163,7 @@ export default function Wf2WorkflowPage() {
   )
 }
 
-function VersionDesigner({ workflow, meta, hasOpenVersion, onChanged }) {
+function VersionDesigner({ workflow, meta, hasOpenVersion, carry, onChanged }) {
   const version = useResource(`wf2-wfv:${meta.workflowVersionId}:${meta.rowVersion}`, (signal) =>
     wf2Service.getWorkflowVersion(workflow.workflowId, meta.workflowVersionId, { signal }),
   )
@@ -176,6 +180,15 @@ function VersionDesigner({ workflow, meta, hasOpenVersion, onChanged }) {
   return (
     <ResourceState resource={version} label="workflow version" empty="" isEmpty={() => false} loadingVariant="form">
       {(detail) => (
+        <>
+        <LookupProblem
+          items={[
+            { resource: resolvers, label: 'approver types' },
+            { resource: roles, label: 'roles' },
+            { resource: forms, label: 'forms' },
+            { resource: templates, label: 'email templates' },
+          ]}
+        />
         <Designer
           key={detail.rowVersion}
           workflow={workflow}
@@ -183,14 +196,16 @@ function VersionDesigner({ workflow, meta, hasOpenVersion, onChanged }) {
           history={history}
           hasOpenVersion={hasOpenVersion}
           lookups={{ resolvers: resolvers.data ?? [], roles: roles.data ?? [], forms: forms.data?.items ?? [], templates: templates.data?.items ?? [] }}
+          carry={carry}
           onChanged={onChanged}
         />
+        </>
       )}
     </ResourceState>
   )
 }
 
-function Designer({ workflow, detail, history, hasOpenVersion, lookups, onChanged }) {
+function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, onChanged }) {
   const { can } = usePermissions()
   const { user } = useAuth()
   const action = useWf2Action()
@@ -202,7 +217,7 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, onChange
     effectiveTo: detail.effectiveTo,
   }
   const [design, setDesign] = useState(initial)
-  const [step, setStep] = useState('forms')
+  const { step, setStep } = carry
   const [confirmDelete, setConfirmDelete] = useState(false)
   const editable = detail.lifecycleState === 'DRAFT' && can(WF2.WORKFLOWS_UPDATE)
   const dirty = JSON.stringify(design) !== JSON.stringify(initial)
@@ -211,12 +226,16 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, onChange
   const ctx = { ...lookups, readOnly }
   const StepComponent = STEPS[step]
   const ids = { workflowId: workflow.workflowId, versionId: detail.workflowVersionId }
+  // After a change the page reloads and this editor is replaced; the message is carried over.
+  const changed = (id, message) => {
+    carry.setFlash(message ? { kind: 'success', message, details: [] } : null)
+    onChanged(id)
+  }
+  const reload = () => changed(ids.versionId, null)
 
   const save = async () => {
-    const outcome = await action.run(() => wf2Service.updateWorkflowVersion(ids.workflowId, ids.versionId, design, detail.rowVersion), {
-      success: 'Draft saved and checked.',
-    })
-    if (outcome.status === 'success') onChanged(ids.versionId)
+    const outcome = await action.run(() => wf2Service.updateWorkflowVersion(ids.workflowId, ids.versionId, design, detail.rowVersion))
+    if (outcome.status === 'success') changed(ids.versionId, 'Draft saved and checked.')
   }
 
   return (
@@ -239,7 +258,7 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, onChange
                 disabled={action.pending}
                 onClick={async () => {
                   const outcome = await action.run(() => wf2Service.createWorkflowVersion(ids.workflowId, ids.versionId))
-                  if (outcome.status === 'success') onChanged(outcome.value.workflowVersionId)
+                  if (outcome.status === 'success') changed(outcome.value.workflowVersionId, `Version ${outcome.value.versionNo} created as a draft.`)
                 }}
               >
                 <OrvexaIcon name="copy" className="size-4" /> New version from this
@@ -251,13 +270,17 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, onChange
           </>
         }
       >
-        <Feedback feedback={confirmDelete ? null : action.feedback} onDismiss={() => action.setFeedback(null)} />
+        <Wf2Feedback
+          feedback={confirmDelete ? null : (action.feedback ?? carry.flash)}
+          onDismiss={() => { action.setFeedback(null); carry.setFlash(null) }}
+          onReload={reload}
+          focus
+        />
         <nav className="zrv-wf2-tabs" aria-label="Designer steps">
           {DESIGN_STEPS.map((s, index) => (
             <button key={s.key} type="button" className="zrv-wf2-tab" aria-current={step === s.key ? 'step' : undefined} onClick={() => setStep(s.key)}>
               <span className="zrv-wf2-tab__no">{index + 1}</span> {s.label}
-              {counts[s.key].errors > 0 && <span className="zrv-wf2-dot zrv-wf2-dot--error" aria-label={`${counts[s.key].errors} problems`} />}
-              {!counts[s.key].errors && counts[s.key].warnings > 0 && <span className="zrv-wf2-dot zrv-wf2-dot--warn" aria-label={`${counts[s.key].warnings} notes`} />}
+              <StepDot counts={counts[s.key]} />
             </button>
           ))}
         </nav>
@@ -295,12 +318,12 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, onChange
           feedback={action.feedback}
           disabled={dirty}
           note={dirty ? 'Save or discard your changes first.' : undefined}
+          onReload={reload}
           onAction={async (path, comment) => {
-            const outcome = await action.run(
-              () => wf2Service.workflowAction(ids.workflowId, ids.versionId, path, { rowVersion: detail.rowVersion, comment }),
-              { success: (saved) => `Version ${saved.versionNo} is now ${saved.lifecycleState.toLowerCase()}.` },
+            const outcome = await action.run(() =>
+              wf2Service.workflowAction(ids.workflowId, ids.versionId, path, { rowVersion: detail.rowVersion, comment }),
             )
-            if (outcome.status === 'success') onChanged(ids.versionId)
+            if (outcome.status === 'success') changed(ids.versionId, `Version ${outcome.value.versionNo} is now ${outcome.value.lifecycleState.toLowerCase()}.`)
             return outcome
           }}
         />

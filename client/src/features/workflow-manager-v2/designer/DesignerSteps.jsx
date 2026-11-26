@@ -50,10 +50,10 @@ function BindingCard({ binding, index, design, onChange, ctx }) {
               <option key={code} value={code}>{label}</option>
             ))}
           </select>
-          <input className="ux-input zrv-wf2-input--short" aria-label="Organization scope" title="'*' = every organization" maxLength={400} value={binding.scopeKey} disabled={ctx.readOnly} onChange={(e) => update({ scopeKey: e.target.value.trim() || '*' })} />
+          <input className="ux-input zrv-wf2-input--short" aria-label="Organization scope" title="'*' = every organization" maxLength={400} value={binding.scopeKey} disabled={ctx.readOnly} onChange={(e) => update({ scopeKey: e.target.value })} onBlur={(e) => update({ scopeKey: e.target.value.trim() || '*' })} />
           {!ctx.readOnly && (
             <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => onChange({ ...design, bindings: bindings.filter((_, i) => i !== index) })}>
-              Remove
+              Remove<span className="sr-only"> {binding.formName ?? 'this form'} from the workflow</span>
             </button>
           )}
         </span>
@@ -126,7 +126,7 @@ export function FormsStep({ design, onChange, ctx }) {
 
       <h3 className="zrv-wf2-h3">Forms using this workflow</h3>
       {bindings.map((binding, index) => (
-        <BindingCard key={`${binding.formId}-${binding.eventCode}-${binding.scopeKey}-${index}`} binding={binding} index={index} design={design} onChange={onChange} ctx={ctx} />
+        <BindingCard key={`${binding.formId}-${index}`} binding={binding} index={index} design={design} onChange={onChange} ctx={ctx} />
       ))}
       {!bindings.length && <p className="zrv-admin-hint">No form uses this workflow yet.</p>}
       {!ctx.readOnly && (
@@ -196,7 +196,7 @@ export function FormsStep({ design, onChange, ctx }) {
                     ) : (
                       !ctx.readOnly && (
                         <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => setFields(config.fields.filter((_, i) => i !== index))}>
-                          Remove
+                          Remove<span className="sr-only"> field {field.label}</span>
                         </button>
                       )
                     )}
@@ -267,7 +267,7 @@ export function RoutesStep({ design, onChange, ctx }) {
                       <OrvexaIcon name="arrow-down" className="size-4" />
                     </button>
                     {config.routes.length > 1 && (
-                      <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => setRoutes(config.routes.filter((_, i) => i !== index))}>Remove</button>
+                      <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => setRoutes(config.routes.filter((_, i) => i !== index))}>Remove<span className="sr-only"> route {route.name}</span></button>
                     )}
                   </span>
                 )}
@@ -310,9 +310,9 @@ export function RoutesStep({ design, onChange, ctx }) {
 function RoutePicker({ config, routeIndex, onSelect }) {
   if (config.routes.length < 2) return null
   return (
-    <div className="zrv-wf2-tabs" role="tablist" aria-label="Routes">
+    <div className="zrv-wf2-tabs" role="group" aria-label="Routes">
       {config.routes.map((route, index) => (
-        <button key={route.id} type="button" role="tab" aria-selected={routeIndex === index} className="zrv-wf2-tab" onClick={() => onSelect(index)}>
+        <button key={route.id} type="button" aria-pressed={routeIndex === index} className="zrv-wf2-tab" onClick={() => onSelect(index)}>
           {route.name}
         </button>
       ))}
@@ -349,7 +349,7 @@ export function LevelsStep({ design, onChange, ctx }) {
                 <button type="button" className="zrv-admin-link" disabled={index === route.levels.length - 1} aria-label={`Move ${level.name} down`} onClick={() => setLevels(move(route.levels, index, 1))}>
                   <OrvexaIcon name="arrow-down" className="size-4" />
                 </button>
-                <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => setLevels(route.levels.filter((_, i) => i !== index))}>Remove</button>
+                <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => setLevels(route.levels.filter((_, i) => i !== index))}>Remove<span className="sr-only"> level {level.name}</span></button>
               </span>
             )}
           </div>

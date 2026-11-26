@@ -1,6 +1,7 @@
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import { Badge } from '@/features/security-administration/components/AdminUi.jsx'
+import { Badge, Feedback } from '@/features/security-administration/components/AdminUi.jsx'
 import { LIFECYCLE_LABELS, LIFECYCLE_TONES, formJourney, readinessOf } from '../wf2Model.js'
 import '@/styles/workflow-manager-v2.css'
 
@@ -59,5 +60,60 @@ export function Callout({ icon = 'info', children }) {
       <OrvexaIcon name={icon} />
       <div>{children}</div>
     </div>
+  )
+}
+
+/**
+ * Feedback with a Reload button when the record changed elsewhere (or the outcome is unknown).
+ * `focus` moves keyboard focus to a newly shown message — used after a save reloads the editor.
+ */
+export function Wf2Feedback({ feedback, onDismiss, onReload, focus = false }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    if (focus && feedback) ref.current?.focus()
+  }, [focus, feedback])
+  if (!feedback) return null
+  return (
+    <div ref={ref} tabIndex={-1} className="zrv-wf2-feedback">
+      <Feedback feedback={feedback} onDismiss={onDismiss} />
+      {feedback.reload && onReload && (
+        <button type="button" className="btn-secondary" onClick={onReload}>
+          <OrvexaIcon name="refresh-cw" className="size-4" /> Reload
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** Problem marker of a step: coloured dot for sight, text for screen readers. */
+export function StepDot({ counts }) {
+  const [tone, n, word] = counts.errors
+    ? ['error', counts.errors, 'problem']
+    : counts.warnings
+      ? ['warn', counts.warnings, 'note']
+      : [null, 0, '']
+  if (!tone) return null
+  return (
+    <>
+      <span className={`zrv-wf2-dot zrv-wf2-dot--${tone}`} aria-hidden="true" />
+      <span className="sr-only"> ({n} {word}{n === 1 ? '' : 's'})</span>
+    </>
+  )
+}
+
+/**
+ * Says which supporting lists (people, roles, forms…) failed to load — otherwise their choices
+ * would just be missing — and offers to load them again. `items`: [{ resource, label }].
+ */
+export function LookupProblem({ items }) {
+  const failed = items.filter((item) => item.resource.status === 'error')
+  if (!failed.length) return null
+  return (
+    <p className="zrv-auth-field-error" role="alert">
+      Could not load {failed.map((item) => item.label).join(', ')}; some choices are missing.{' '}
+      <button type="button" className="zrv-admin-link" onClick={() => failed.forEach((item) => item.resource.reload())}>
+        Try again
+      </button>
+    </p>
   )
 }

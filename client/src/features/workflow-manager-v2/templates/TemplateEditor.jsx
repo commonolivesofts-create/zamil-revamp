@@ -4,7 +4,7 @@ import usePermissions from '@/features/access/usePermissions.js'
 import { Feedback } from '@/features/security-administration/components/AdminUi.jsx'
 import ApproverEditor from '../designer/ApproverEditor.jsx'
 import { parseSampleFields } from '../wf2DesignModel.js'
-import { WF2 } from '../wf2Model.js'
+import { WF2, describeWf2Failure } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 
 const FIXED_TYPES = ['EMPLOYEE', 'ROLE', 'LOOKUP_LIST']
@@ -47,7 +47,7 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
     try {
       setPreview({ pending: false, email: await wf2Service.previewTemplate(ids.templateId, ids.versionId, parseSampleFields(samples)), error: null })
     } catch (error) {
-      setPreview({ pending: false, email: null, error })
+      setPreview({ pending: false, email: null, error: describeWf2Failure(error) })
     }
   }
   const testSend = async () => {
@@ -60,7 +60,8 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
         details: [],
       })
     } catch (error) {
-      setSendState({ kind: 'error', message: error.message, details: [] })
+      // 'unknown' (no reliable answer) keeps the button disabled: the e-mail may have gone out.
+      setSendState(describeWf2Failure(error))
     }
   }
 
@@ -69,12 +70,12 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
       <section className="zrv-wf2-card" aria-label="Subject and message">
         <div className="zrv-wf2-card__head">
           <b>Subject and message</b>
-          <div className="zrv-wf2-tabs" role="tablist" aria-label="Language">
+          <div className="zrv-wf2-tabs" role="group" aria-label="Language">
             {[
               ['en', 'English'],
               ['ar', 'العربية'],
             ].map(([lang, label]) => (
-              <button key={lang} type="button" role="tab" aria-selected={language === lang} className="zrv-wf2-tab" onClick={() => setLanguage(lang)}>
+              <button key={lang} type="button" aria-pressed={language === lang} className="zrv-wf2-tab" onClick={() => setLanguage(lang)}>
                 {label}
               </button>
             ))}
@@ -183,7 +184,7 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
                 <OrvexaIcon name="eye" className="size-4" /> {preview.pending ? 'Rendering…' : 'Preview'}
               </button>
               {can(WF2.TEMPLATES_RUN) && (
-                <button type="button" className="btn-secondary" disabled={sendState?.kind === 'pending'} onClick={testSend}>
+                <button type="button" className="btn-secondary" disabled={sendState?.kind === 'pending' || sendState?.kind === 'unknown'} onClick={testSend}>
                   <OrvexaIcon name="send" className="size-4" /> {sendState?.kind === 'pending' ? 'Sending…' : 'Send a test to me'}
                 </button>
               )}

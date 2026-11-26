@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+import { describeWf2Failure } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 
 // Picks a person with an active application account (only they can act on tasks). Searches on
@@ -8,13 +9,15 @@ export default function PersonPicker({ id, label, admin, value, onChange, disabl
   const [search, setSearch] = useState('')
   const [state, setState] = useState({ pending: false, people: null, error: null })
 
+  // The search box and the chosen person swap places; keep keyboard focus on whichever is shown.
+  const refocus = () => requestAnimationFrame(() => document.getElementById(id)?.focus())
   const run = async () => {
     if (search.trim().length < 2) return
     setState({ pending: true, people: null, error: null })
     try {
       setState({ pending: false, people: await wf2Service.searchDelegationPeople(admin, search.trim()), error: null })
     } catch (failure) {
-      setState({ pending: false, people: null, error: failure.message })
+      setState({ pending: false, people: null, error: describeWf2Failure(failure).message })
     }
   }
 
@@ -24,12 +27,12 @@ export default function PersonPicker({ id, label, admin, value, onChange, disabl
       {value ? (
         <div className="zrv-wf2-person">
           <OrvexaIcon name="user" className="size-4" />
-          <span>
+          <span id={`${id}-chosen`}>
             <b>{value.fullName ?? `User ${value.userId}`}</b>
             {value.employeeNumber && <small className="zrv-admin-sub"> {value.employeeNumber}{value.jobTitle ? ` · ${value.jobTitle}` : ''}</small>}
           </span>
           {!disabled && (
-            <button type="button" className="btn-secondary" onClick={() => onChange(null)}>
+            <button id={id} type="button" className="btn-secondary" aria-describedby={`${id}-chosen`} onClick={() => { onChange(null); refocus() }}>
               Change<span className="sr-only"> {label}</span>
             </button>
           )}
@@ -45,7 +48,7 @@ export default function PersonPicker({ id, label, admin, value, onChange, disabl
               value={search}
               disabled={disabled}
               aria-invalid={error ? 'true' : undefined}
-              aria-describedby={error ? `${id}-error` : undefined}
+              aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -64,7 +67,7 @@ export default function PersonPicker({ id, label, admin, value, onChange, disabl
               <ul className="zrv-wf2-people" aria-label={`${label} results`}>
                 {state.people.map((p) => (
                   <li key={p.userId}>
-                    <button type="button" onClick={() => { onChange(p); setState({ pending: false, people: null, error: null }); setSearch('') }}>
+                    <button type="button" onClick={() => { onChange(p); setState({ pending: false, people: null, error: null }); setSearch(''); refocus() }}>
                       <b>{p.fullName ?? p.employeeNumber}</b>
                       <small className="zrv-admin-sub">{[p.employeeNumber, p.jobTitle, p.department].filter(Boolean).join(' · ')}</small>
                     </button>
@@ -77,7 +80,7 @@ export default function PersonPicker({ id, label, admin, value, onChange, disabl
           )}
         </>
       )}
-      {hint && !error && <small className="zrv-admin-hint">{hint}</small>}
+      {hint && !error && <small id={`${id}-hint`} className="zrv-admin-hint">{hint}</small>}
       {error && <small id={`${id}-error`} className="zrv-auth-field-error">{error}</small>}
     </div>
   )

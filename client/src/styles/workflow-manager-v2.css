@@ -228,7 +228,7 @@ a.zrv-wf2-stat:focus-visible {
 }
 .zrv-wf2-version[aria-current='true'],
 .zrv-wf2-tab[aria-current='step'],
-.zrv-wf2-tab[aria-selected='true'] {
+.zrv-wf2-tab[aria-pressed='true'] {
   border-color: color-mix(in srgb, var(--primary) 55%, var(--line));
   background: color-mix(in srgb, var(--primary) 10%, transparent);
   color: var(--primary-text);
@@ -734,4 +734,37 @@ a.zrv-wf2-stat:focus-visible {
   .zrv-wf2-form-actions > * {
     flex: 1 1 auto;
   }
+  /* Step and option rows scroll sideways instead of wrapping to three lines. */
+  .zrv-wf2-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+  .zrv-wf2-tab {
+    flex: 0 0 auto;
+  }
+  /* Nested condition groups keep room for their inputs. */
+  .zrv-wf2-card {
+    padding: 12px;
+  }
+  .zrv-wf2-condition {
+    padding: 8px 6px 8px 8px;
+  }
+}
+
+/* Feedback with a Reload action (Wf2Feedback). */
+.zrv-wf2-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  outline: none;
+}
+.zrv-wf2-feedback > button {
+  align-self: flex-start;
+}
+.zrv-wf2-feedback:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 12px;
 }

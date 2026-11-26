@@ -14,7 +14,7 @@ import {
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import FindingsPanel from '../components/FindingsPanel.jsx'
 import PublicationBar from '../components/PublicationBar.jsx'
-import { Callout, LifecycleBadge } from '../components/Wf2Ui.jsx'
+import { Callout, LifecycleBadge, StepDot, Wf2Feedback } from '../components/Wf2Ui.jsx'
 import {
   FieldsStep,
   LinesStep,
@@ -62,6 +62,9 @@ export default function Wf2MappingPage() {
   const [params, setParams] = useSearchParams()
   const form = useResource(`wf2-form:${formId}`, (signal) => wf2Service.getForm(formId, { signal }))
   const versions = useResource(`wf2-mappings:${formId}`, (signal) => wf2Service.listMappings(formId, { signal }))
+  // Kept here so they survive the editor's reload after a save: the message and the open step.
+  const [flash, setFlash] = useState(null)
+  const [step, setStep] = useState('record')
 
   const list = versions.data ?? []
   const requested = params.get('version')
@@ -97,7 +100,7 @@ export default function Wf2MappingPage() {
                         type="button"
                         className="zrv-wf2-version"
                         aria-current={v.mappingId === selected?.mappingId ? 'true' : undefined}
-                        onClick={() => select(v.mappingId)}
+                        onClick={() => { setFlash(null); select(v.mappingId) }}
                       >
                         Version {v.versionNo} <LifecycleBadge state={v.lifecycleState} />
                       </button>
@@ -110,6 +113,7 @@ export default function Wf2MappingPage() {
                       form={record}
                       versionMeta={selected}
                       hasOpenVersion={list.some((v) => OPEN.includes(v.lifecycleState))}
+                      carry={{ flash, setFlash, step, setStep }}
                       onChanged={(mappingId) => {
                         versions.reload()
                         form.reload()
@@ -175,7 +179,7 @@ function StartMapping({ formId, form, onCreated }) {
   )
 }
 
-function VersionEditor({ formId, form, versionMeta, hasOpenVersion, onChanged }) {
+function VersionEditor({ formId, form, versionMeta, hasOpenVersion, carry, onChanged }) {
   const { can } = usePermissions()
   const { user } = useAuth()
   const version = useResource(`wf2-mapping:${versionMeta.mappingId}:${versionMeta.rowVersion}`, (signal) =>
@@ -197,6 +201,7 @@ function VersionEditor({ formId, form, versionMeta, hasOpenVersion, onChanged })
           canDelete={isEditable(detail) && can(WF2.MAPPINGS_DELETE)}
           canClone={!hasOpenVersion && can(WF2.MAPPINGS_CREATE) && form.isActive}
           actions={publicationActions(detail, { can, userId: user?.id ?? null, keys: PUBLICATION_KEYS })}
+          carry={carry}
           onChanged={onChanged}
         />
       )}
@@ -204,22 +209,26 @@ function VersionEditor({ formId, form, versionMeta, hasOpenVersion, onChanged })
   )
 }
 
-function Editor({ formId, detail, history, canEdit, canDelete, canClone, actions, onChanged }) {
+function Editor({ formId, detail, history, canEdit, canDelete, canClone, actions, carry, onChanged }) {
   const action = useWf2Action()
   const [config, setConfig] = useState(detail.config)
-  const [step, setStep] = useState('record')
+  const { step, setStep } = carry
   const [confirmDelete, setConfirmDelete] = useState(false)
   const dirty = JSON.stringify(config) !== JSON.stringify(detail.config)
   const details = useSourceDetails(objectsOf(config))
   const counts = findingsByStep(detail.findings)
   const StepComponent = STEP_COMPONENTS[step]
   const readOnly = !canEdit || action.pending
+  // After a change the page reloads and this editor is replaced; the message is carried over.
+  const changed = (id, message) => {
+    carry.setFlash(message ? { kind: 'success', message, details: [] } : null)
+    onChanged(id)
+  }
+  const reload = () => changed(detail.mappingId, null)
 
   const save = async () => {
-    const outcome = await action.run(() => wf2Service.updateMapping(formId, detail.mappingId, config, detail.rowVersion), {
-      success: 'Draft saved and checked against the database.',
-    })
-    if (outcome.status === 'success') onChanged(detail.mappingId)
+    const outcome = await action.run(() => wf2Service.updateMapping(formId, detail.mappingId, config, detail.rowVersion))
+    if (outcome.status === 'success') changed(detail.mappingId, 'Draft saved and checked against the database.')
   }
 
   return (
@@ -250,7 +259,7 @@ function Editor({ formId, detail, history, canEdit, canDelete, canClone, actions
                 disabled={action.pending}
                 onClick={async () => {
                   const outcome = await action.run(() => wf2Service.createMapping(formId, { cloneFromMappingId: detail.mappingId }))
-                  if (outcome.status === 'success') onChanged(outcome.value.mappingId)
+                  if (outcome.status === 'success') changed(outcome.value.mappingId, `Version ${outcome.value.versionNo} created as a draft.`)
                 }}
               >
                 <OrvexaIcon name="copy" className="size-4" /> New version from this
@@ -264,13 +273,17 @@ function Editor({ formId, detail, history, canEdit, canDelete, canClone, actions
           </>
         }
       >
-        <Feedback feedback={action.feedback} onDismiss={() => action.setFeedback(null)} />
+        <Wf2Feedback
+          feedback={confirmDelete ? null : (action.feedback ?? carry.flash)}
+          onDismiss={() => { action.setFeedback(null); carry.setFlash(null) }}
+          onReload={reload}
+          focus
+        />
         <nav className="zrv-wf2-tabs" aria-label="Mapping steps">
           {STEPS.map((s, index) => (
             <button key={s.key} type="button" className="zrv-wf2-tab" aria-current={step === s.key ? 'step' : undefined} onClick={() => setStep(s.key)}>
               <span className="zrv-wf2-tab__no">{index + 1}</span> {s.label}
-              {counts[s.key].errors > 0 && <span className="zrv-wf2-dot zrv-wf2-dot--error" aria-label={`${counts[s.key].errors} problems`} />}
-              {!counts[s.key].errors && counts[s.key].warnings > 0 && <span className="zrv-wf2-dot zrv-wf2-dot--warn" aria-label={`${counts[s.key].warnings} notes`} />}
+              <StepDot counts={counts[s.key]} />
             </button>
           ))}
         </nav>
@@ -293,12 +306,12 @@ function Editor({ formId, detail, history, canEdit, canDelete, canClone, actions
           feedback={action.feedback}
           disabled={dirty}
           note={dirty ? 'Save or discard your changes first.' : undefined}
+          onReload={reload}
           onAction={async (path, comment) => {
-            const outcome = await action.run(
-              () => wf2Service.mappingAction(formId, detail.mappingId, path, { rowVersion: detail.rowVersion, comment }),
-              { success: (saved) => `Version ${saved.versionNo} is now ${saved.lifecycleState.toLowerCase()}.` },
+            const outcome = await action.run(() =>
+              wf2Service.mappingAction(formId, detail.mappingId, path, { rowVersion: detail.rowVersion, comment }),
             )
-            if (outcome.status === 'success') onChanged(detail.mappingId)
+            if (outcome.status === 'success') changed(detail.mappingId, `Version ${outcome.value.versionNo} is now ${outcome.value.lifecycleState.toLowerCase()}.`)
             return outcome
           }}
         />
