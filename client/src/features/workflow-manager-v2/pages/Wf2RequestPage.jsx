@@ -3,7 +3,6 @@ import { Link, useParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
-  AdminPage,
   Badge,
   ConfirmDialog,
   DetailList,
@@ -13,7 +12,7 @@ import {
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { AskInfoDialog, InformationPanel } from '../components/Information.jsx'
 import TransferDialog from '../components/TransferDialog.jsx'
-import { Callout, Wf2Feedback } from '../components/Wf2Ui.jsx'
+import { Callout, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { PATHS } from '../wf2Model.js'
 import {
@@ -55,7 +54,7 @@ export default function Wf2RequestPage() {
   return (
     <ResourceState resource={request} label="request" empty="Request not found." notFound="This request does not exist or is not shared with you." loadingVariant="form">
       {(r) => (
-        <AdminPage
+        <Wf2Page
           eyebrow={`Workflow Manager V2 · ${r.formName}${r.cycleNo > 1 ? ` · resubmission ${r.cycleNo}` : ''}`}
           title={`${r.formName} ${r.reference ?? ''}`.trim()}
           description={`Submitted ${formatInstant(r.submittedAt)}${r.submittedByName ? ` by ${r.submittedByName}` : ''}.`}
@@ -213,7 +212,7 @@ export default function Wf2RequestPage() {
               ))}
             </ol>
           </Panel>
-        </AdminPage>
+        </Wf2Page>
       )}
     </ResourceState>
   )

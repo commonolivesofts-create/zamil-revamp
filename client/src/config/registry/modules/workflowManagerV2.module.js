@@ -26,7 +26,8 @@ export default defineModule({
       description: 'Open the Workflow Manager V2 overview.',
       actions: ['VIEW'],
       navigation: [
-        page({ id: 'wf2-overview', path: '/workflow-manager-v2', title: 'Overview', icon: 'workflow', order: 10 }),
+        page({ id: 'wf2-overview',
+ subgroup: 'wf2-setup', path: '/workflow-manager-v2', title: 'Overview', icon: 'workflow', order: 10 }),
       ],
     },
     {
@@ -35,9 +36,11 @@ export default defineModule({
       description: 'Forms registered for Workflow Manager V2 approval workflows.',
       actions: ['VIEW', 'CREATE', 'UPDATE', 'ACTIVATE', 'DEACTIVATE'],
       navigation: [
-        page({ id: 'wf2-forms', path: '/workflow-manager-v2/forms', title: 'Forms', icon: 'file-stack', order: 20 }),
+        page({ id: 'wf2-forms',
+ subgroup: 'wf2-setup', path: '/workflow-manager-v2/forms', title: 'Forms', icon: 'file-stack', order: 20 }),
         page({
           id: 'wf2-form-new',
+          subgroup: 'wf2-setup',
           path: '/workflow-manager-v2/forms/new',
           title: 'Register form',
           icon: 'file-plus',
@@ -47,6 +50,7 @@ export default defineModule({
         }),
         page({
           id: 'wf2-form',
+          subgroup: 'wf2-setup',
           path: '/workflow-manager-v2/forms/:formId',
           title: 'Form',
           icon: 'file-text',
@@ -70,6 +74,7 @@ export default defineModule({
         // Reached from a form's page; also needs the form registry.
         page({
           id: 'wf2-form-mapping',
+          subgroup: 'wf2-setup',
           path: '/workflow-manager-v2/forms/:formId/mapping',
           title: 'Data mapping',
           icon: 'database',
@@ -87,6 +92,7 @@ export default defineModule({
       navigation: [
         page({
           id: 'wf2-workflows',
+          subgroup: 'wf2-setup',
           path: '/workflow-manager-v2/workflows',
           title: 'Workflows',
           icon: 'git-branch',
@@ -94,6 +100,7 @@ export default defineModule({
         }),
         page({
           id: 'wf2-workflow',
+          subgroup: 'wf2-setup',
           path: '/workflow-manager-v2/workflows/:workflowId',
           title: 'Workflow',
           icon: 'git-branch',
@@ -110,6 +117,7 @@ export default defineModule({
       navigation: [
         page({
           id: 'wf2-templates',
+          subgroup: 'wf2-setup',
           path: '/workflow-manager-v2/templates',
           title: 'Email templates',
           icon: 'mail',
@@ -117,6 +125,7 @@ export default defineModule({
         }),
         page({
           id: 'wf2-template',
+          subgroup: 'wf2-setup',
           path: '/workflow-manager-v2/templates/:templateId',
           title: 'Email template',
           icon: 'mail',
@@ -140,6 +149,7 @@ export default defineModule({
       navigation: [
         page({
           id: 'wf2-my-delegations',
+          subgroup: 'wf2-work',
           path: '/workflow-manager-v2/my-delegations',
           title: 'My delegations',
           icon: 'user-check',
@@ -155,6 +165,7 @@ export default defineModule({
       navigation: [
         page({
           id: 'wf2-delegations',
+          subgroup: 'wf2-admin',
           path: '/workflow-manager-v2/delegations',
           title: 'All delegations',
           icon: 'users',
@@ -170,6 +181,7 @@ export default defineModule({
       navigation: [
         page({
           id: 'wf2-worklist',
+          subgroup: 'wf2-work',
           path: '/workflow-manager-v2/worklist',
           title: 'My approvals',
           icon: 'inbox',
@@ -177,6 +189,7 @@ export default defineModule({
         }),
         page({
           id: 'wf2-request',
+          subgroup: 'wf2-work',
           path: '/workflow-manager-v2/requests/:instanceId',
           title: 'Request',
           icon: 'file-check',
@@ -193,6 +206,7 @@ export default defineModule({
       navigation: [
         page({
           id: 'wf2-monitor',
+          subgroup: 'wf2-admin',
           path: '/workflow-manager-v2/monitor',
           title: 'Monitoring',
           icon: 'activity',
@@ -208,6 +222,7 @@ export default defineModule({
       navigation: [
         page({
           id: 'wf2-problems',
+          subgroup: 'wf2-admin',
           path: '/workflow-manager-v2/problems',
           title: 'Runtime problems',
           icon: 'triangle-alert',
@@ -216,6 +231,7 @@ export default defineModule({
         }),
         page({
           id: 'wf2-emails',
+          subgroup: 'wf2-admin',
           path: '/workflow-manager-v2/emails',
           title: 'Emails and reminders',
           icon: 'mail-check',

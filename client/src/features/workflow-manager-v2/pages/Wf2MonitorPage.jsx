@@ -4,7 +4,6 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
-  AdminPage,
   Badge,
   Field,
   Pagination,
@@ -12,7 +11,7 @@ import {
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { StatTile, Wf2Feedback } from '../components/Wf2Ui.jsx'
+import { StatTile, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { REQUEST_STATUSES } from '../wf2Contract.js'
 import { PAGE_SIZE, PATHS, WF2 } from '../wf2Model.js'
@@ -58,10 +57,10 @@ export default function Wf2MonitorPage() {
   }
 
   return (
-    <AdminPage
+    <Wf2Page
       eyebrow="Workflow Manager V2"
       title="Monitoring"
-      description="Every request of every form that runs on this workflow engine: where it stands, who it waits for and what is late."
+      description="Every request: where it stands, who it waits for and what is late."
       actions={
         can(WF2.MONITOR_EXPORT) && (
           <button type="button" className="btn-secondary" disabled={action.pending} onClick={exportCsv}>
@@ -182,6 +181,6 @@ export default function Wf2MonitorPage() {
           )}
         </ResourceState>
       </Panel>
-    </AdminPage>
+    </Wf2Page>
   )
 }

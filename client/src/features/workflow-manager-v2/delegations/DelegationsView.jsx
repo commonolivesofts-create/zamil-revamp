@@ -5,7 +5,6 @@ import useAuth from '@/features/auth/useAuth.js'
 import usePermissions from '@/features/access/usePermissions.js'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
-  AdminPage,
   Badge,
   ConfirmDialog,
   Feedback,
@@ -25,7 +24,7 @@ import {
 } from '../wf2DelegationModel.js'
 import { PAGE_SIZE, WF2, describeWf2Failure } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
-import { LookupProblem } from '../components/Wf2Ui.jsx'
+import { LookupProblem, Wf2Page } from '../components/Wf2Ui.jsx'
 import DelegationEditor from './DelegationEditor.jsx'
 import '@/styles/workflow-manager-v2.css'
 
@@ -63,14 +62,10 @@ export default function DelegationsView({ admin }) {
   const needsReason = admin && revoking && revoking.delegatorUserId !== user?.id
 
   return (
-    <AdminPage
+    <Wf2Page
       eyebrow="Workflow Manager V2"
       title={admin ? 'All delegations' : 'My delegations'}
-      description={
-        admin
-          ? 'Set up or end a substitute for anyone’s approvals, for example during sick leave. Every change records who made it and why.'
-          : 'Going on leave? Choose a substitute for your new approval tasks during a period. Tasks you already have stay with you.'
-      }
+      description={admin ? 'Substitutes for anyone’s approvals, with who set them up and why.' : 'Choose who approves for you while you are away.'}
       actions={
         canChange &&
         options.data && (
@@ -239,6 +234,6 @@ export default function DelegationsView({ admin }) {
           </Field>
         </ConfirmDialog>
       )}
-    </AdminPage>
+    </Wf2Page>
   )
 }

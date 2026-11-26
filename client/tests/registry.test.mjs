@@ -1159,7 +1159,16 @@ test('the derived routes, sections and permission names match the active modules
     },
     { id: 'finance', label: 'Finance', icon: 'wallet-cards' },
     { id: 'workflow-manager', label: 'Workflow Manager', icon: 'workflow' },
-    { id: 'workflow-manager-v2', label: 'Workflow Manager V2', icon: 'git-branch' },
+    {
+      id: 'workflow-manager-v2',
+      label: 'Workflow Manager V2',
+      icon: 'git-branch',
+      subgroups: [
+        { id: 'wf2-work', label: 'My work', icon: 'inbox', description: 'Approvals, questions and delegations', order: 100 },
+        { id: 'wf2-setup', label: 'Setup', icon: 'settings-2', description: 'Forms, workflows and emails', order: 200 },
+        { id: 'wf2-admin', label: 'Administration', icon: 'shield-check', description: 'Monitoring, emails and problems', order: 300 },
+      ],
+    },
     {
       id: 'security',
       label: 'Security administration',

@@ -1,7 +1,6 @@
 import { Link, useSearchParams } from 'react-router'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
-  AdminPage,
   Badge,
   Pagination,
   Panel,
@@ -18,6 +17,7 @@ import {
 } from '../wf2RuntimeModel.js'
 import { wf2Service } from '../wf2Service.js'
 import '@/styles/workflow-manager-v2.css'
+import { Wf2Page } from '../components/Wf2Ui.jsx'
 
 const EMPTY = {
   APPROVALS: 'Nothing is waiting for your approval.',
@@ -57,10 +57,10 @@ export default function Wf2WorklistPage() {
   const items = useResource(`wf2-worklist:${JSON.stringify(query)}`, (signal) => wf2Service.worklist(query, { signal }))
 
   return (
-    <AdminPage
+    <Wf2Page
       eyebrow="Workflow Manager V2"
       title="My approvals"
-      description="Requests waiting for you, the ones you submitted, those shared with you for information, and your past decisions."
+      description="What waits for you, what you submitted and what you decided."
     >
       <Panel>
         <div className="zrv-wf2-tabs" role="group" aria-label="Lists">
@@ -149,6 +149,6 @@ export default function Wf2WorklistPage() {
           )}
         </ResourceState>
       </Panel>
-    </AdminPage>
+    </Wf2Page>
   )
 }

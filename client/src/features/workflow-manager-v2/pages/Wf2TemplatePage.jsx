@@ -6,7 +6,6 @@ import usePermissions from '@/features/access/usePermissions.js'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   ActiveBadge,
-  AdminPage,
   ConfirmDialog,
   Feedback,
   Panel,
@@ -15,7 +14,7 @@ import {
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import FindingsPanel from '../components/FindingsPanel.jsx'
 import PublicationBar from '../components/PublicationBar.jsx'
-import { LifecycleBadge, Wf2Feedback } from '../components/Wf2Ui.jsx'
+import { LifecycleBadge, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import TemplateEditor from '../templates/TemplateEditor.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { TEMPLATE_EVENT_LABELS } from '../wf2DesignModel.js'
@@ -56,7 +55,7 @@ export default function Wf2TemplatePage() {
           null
         const select = (id) => setParams(id ? { version: id } : {}, { replace: true })
         return (
-          <AdminPage
+          <Wf2Page
             eyebrow={`Workflow Manager V2 · Email template · ${TEMPLATE_EVENT_LABELS[t.eventCode]}`}
             title={t.templateName}
             description={t.description || `Code ${t.templateCode}`}
@@ -114,7 +113,7 @@ export default function Wf2TemplatePage() {
                 }}
               />
             )}
-          </AdminPage>
+          </Wf2Page>
         )
       }}
     </ResourceState>

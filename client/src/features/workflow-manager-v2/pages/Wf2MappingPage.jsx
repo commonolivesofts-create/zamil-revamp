@@ -5,7 +5,6 @@ import useAuth from '@/features/auth/useAuth.js'
 import usePermissions from '@/features/access/usePermissions.js'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
-  AdminPage,
   ConfirmDialog,
   Feedback,
   Panel,
@@ -14,7 +13,7 @@ import {
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import FindingsPanel from '../components/FindingsPanel.jsx'
 import PublicationBar from '../components/PublicationBar.jsx'
-import { Callout, LifecycleBadge, StepDot, Wf2Feedback } from '../components/Wf2Ui.jsx'
+import { Callout, LifecycleBadge, StepDot, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import {
   FieldsStep,
   LinesStep,
@@ -79,10 +78,10 @@ export default function Wf2MappingPage() {
   return (
     <ResourceState resource={form} label="form" empty="Form not found." notFound="This form does not exist." loadingVariant="form">
       {(record) => (
-        <AdminPage
+        <Wf2Page
           eyebrow={`Workflow Manager V2 · ${record.formName}`}
           title="Data mapping"
-          description="Connect the form to its Oracle records: the request, the people and organization around it, and the values approval rules and emails use."
+          description="Connect the form to its records and the values approvals and emails use."
           actions={
             <Link className="btn-secondary" to={PATHS.form(formId)}>
               <OrvexaIcon name="arrow-left" className="size-4" /> {record.formCode}
@@ -127,7 +126,7 @@ export default function Wf2MappingPage() {
               )
             }
           </ResourceState>
-        </AdminPage>
+        </Wf2Page>
       )}
     </ResourceState>
   )

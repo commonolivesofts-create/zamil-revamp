@@ -835,3 +835,548 @@ a.zrv-wf2-stat:focus-visible {
   border-radius: 8px;
   background: color-mix(in srgb, var(--primary) 6%, transparent);
 }
+
+/* =============================================================================================
+   V2 design layer (HR-aligned). Everything below is scoped to .zrv-wf2-page (the Wf2Page frame)
+   and restyles the shared admin building blocks only inside Workflow Manager V2: compact header
+   with breadcrumb, glass cards with accent-bar headings, dense tables with sticky headers, dot
+   status pills, KPI tiles with a colour bar. Theme tokens only (light and dark).
+   ============================================================================================= */
+.zrv-wf2-page {
+  --wf2-accent: var(--primary);
+  --wf2-accent-text: var(--primary-text);
+  --wf2-glass: color-mix(in srgb, var(--surface-solid) 86%, transparent);
+  --wf2-soft: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  --wf2-fine: color-mix(in srgb, var(--muted) 80%, transparent);
+  --wf2-shadow: 0 22px 54px -38px color-mix(in srgb, var(--text) 45%, transparent);
+  --wf2-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(100%, 1440px);
+  margin-inline: auto;
+}
+.zrv-wf2-page :focus-visible {
+  outline: 2px solid var(--wf2-accent-text);
+  outline-offset: 2px;
+}
+
+/* --- header: breadcrumb, title, subtitle, toolbar ----------------------------------------- */
+.zrv-wf2-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px 16px;
+}
+.zrv-wf2-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+  color: var(--wf2-fine);
+  font-size: 12px;
+  font-weight: 600;
+}
+.zrv-wf2-crumb li + li::before {
+  content: '/';
+  margin-right: 6px;
+  opacity: 0.55;
+}
+.zrv-wf2-crumb li:last-child {
+  color: var(--wf2-accent-text);
+}
+.zrv-wf2-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.zrv-wf2-sub {
+  max-width: 76ch;
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.zrv-wf2-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--wf2-glass);
+}
+@media (max-width: 900px) {
+  .zrv-wf2-head {
+    grid-template-columns: 1fr;
+  }
+  .zrv-wf2-toolbar {
+    justify-self: start;
+  }
+}
+
+/* --- buttons ----------------------------------------------------------------------------- */
+.zrv-wf2-page .btn-primary,
+.zrv-wf2-page .btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 650;
+  transition:
+    transform 0.2s var(--wf2-ease),
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.zrv-wf2-page .btn-primary {
+  border: 0;
+  background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--mint) 70%, var(--primary)));
+  color: #fff;
+  box-shadow: 0 10px 22px -14px var(--primary);
+}
+.zrv-wf2-page .btn-primary *,
+.zrv-wf2-page a.btn-primary {
+  color: #fff;
+}
+.zrv-wf2-page .btn-secondary {
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+}
+.zrv-wf2-page .btn-primary:hover:not(:disabled),
+.zrv-wf2-page .btn-secondary:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.zrv-wf2-page .btn-secondary:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--wf2-accent) 55%, var(--line));
+}
+.zrv-wf2-page .zrv-admin-link {
+  font-weight: 650;
+}
+
+/* --- panels (cards) with accent-bar headings --------------------------------------------- */
+.zrv-wf2-page .zrv-admin-panel {
+  margin: 0;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--wf2-glass);
+  box-shadow: var(--wf2-shadow);
+}
+.zrv-wf2-page .zrv-admin-panel__head {
+  margin-bottom: 12px;
+  gap: 10px;
+}
+.zrv-wf2-page .zrv-admin-panel__head h2,
+.zrv-wf2-page .zrv-wf2-h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.zrv-wf2-page .zrv-admin-panel__head h2::before,
+.zrv-wf2-page .zrv-wf2-h3::before {
+  content: '';
+  flex: none;
+  width: 3px;
+  height: 15px;
+  border-radius: 3px;
+  background: var(--wf2-accent);
+}
+.zrv-wf2-page .zrv-wf2-h3 {
+  font-size: 14px;
+  margin-top: 6px;
+}
+.zrv-wf2-page .zrv-admin-panel__head p {
+  margin: 3px 0 0 11px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.zrv-wf2-page .zrv-wf2-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-solid);
+}
+
+/* --- filters / toolbars ------------------------------------------------------------------ */
+.zrv-wf2-page .zrv-admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--wf2-soft);
+}
+.zrv-wf2-page .zrv-admin-toolbar .zrv-admin-field {
+  min-width: 170px;
+  margin: 0;
+}
+
+/* --- fields ------------------------------------------------------------------------------ */
+.zrv-wf2-page .zrv-admin-field > label,
+.zrv-wf2-page fieldset > legend {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.zrv-wf2-page .ux-input:not(textarea),
+.zrv-wf2-page .ux-select {
+  min-height: 36px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.zrv-wf2-page textarea.ux-input {
+  border-radius: 10px;
+  font-size: 13px;
+}
+.zrv-wf2-page .zrv-admin-hint {
+  font-size: 11.5px;
+}
+
+/* --- dense tables ------------------------------------------------------------------------ */
+.zrv-wf2-page .ux-table-wrap {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-solid);
+}
+.zrv-wf2-page .zrv-admin-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+}
+.zrv-wf2-page .zrv-admin-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-align: start;
+  text-transform: none;
+  white-space: nowrap;
+}
+.zrv-wf2-page .zrv-admin-table tbody td,
+.zrv-wf2-page .zrv-admin-table tbody th {
+  padding: 8px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  vertical-align: top;
+}
+.zrv-wf2-page .zrv-admin-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.zrv-wf2-page .zrv-admin-table tbody tr > :first-child {
+  box-shadow: inset 3px 0 0 transparent;
+  transition: box-shadow 0.2s;
+}
+.zrv-wf2-page .zrv-admin-table tbody tr:hover > * {
+  background: color-mix(in srgb, var(--wf2-accent) 5%, transparent);
+}
+.zrv-wf2-page .zrv-admin-table tbody tr:hover > :first-child {
+  box-shadow: inset 3px 0 0 var(--wf2-accent);
+}
+.zrv-wf2-page .zrv-admin-table b {
+  font-weight: 700;
+}
+.zrv-wf2-page .zrv-admin-table .zrv-admin-sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.zrv-wf2-page .zrv-admin-table tr.is-inactive > * {
+  opacity: 0.62;
+}
+
+/* --- status pills (dot + text) ----------------------------------------------------------- */
+.zrv-wf2-page .zrv-admin-badge {
+  gap: 6px;
+  margin: 0 4px 0 0;
+  padding: 3px 9px 3px 8px;
+  border: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+}
+.zrv-wf2-page .zrv-admin-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.zrv-wf2-page .zrv-admin-badge--good {
+  color: var(--primary-text);
+  background: color-mix(in srgb, var(--primary) 15%, transparent);
+}
+.zrv-wf2-page .zrv-admin-badge--warn {
+  color: var(--amber-text, var(--amber));
+  background: color-mix(in srgb, var(--amber) 17%, transparent);
+}
+.zrv-wf2-page .zrv-admin-badge--bad {
+  color: var(--danger-text, var(--danger));
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+/* --- KPI tiles (HR style: colour bar, icon tile) ----------------------------------------- */
+.zrv-wf2-page .zrv-wf2-stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.zrv-wf2-page .zrv-wf2-stat {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  grid-template-areas: 'icon label' 'icon value' 'icon meta';
+  column-gap: 10px;
+  row-gap: 1px;
+  padding: 12px 14px 12px 16px;
+  border-radius: 16px;
+  background: var(--wf2-glass);
+  overflow: hidden;
+  transition:
+    transform 0.2s var(--wf2-ease),
+    border-color 0.2s;
+}
+.zrv-wf2-page .zrv-wf2-stat::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--wf2-accent);
+}
+.zrv-wf2-page a.zrv-wf2-stat:hover {
+  transform: translateY(-2px);
+}
+.zrv-wf2-page .zrv-wf2-stat__label {
+  display: contents;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.zrv-wf2-page .zrv-wf2-stat__label svg {
+  grid-area: icon;
+  align-self: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--wf2-accent) 13%, transparent);
+  color: var(--wf2-accent-text);
+}
+.zrv-wf2-page .zrv-wf2-stat__value {
+  grid-area: value;
+  font-size: 22px;
+  font-weight: 850;
+  line-height: 1.15;
+}
+.zrv-wf2-page .zrv-wf2-stat__meta {
+  grid-area: meta;
+  font-size: 11.5px;
+}
+
+/* --- segmented tabs, versions, feedback, pagination -------------------------------------- */
+.zrv-wf2-page .zrv-wf2-tabs {
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--wf2-soft);
+  width: fit-content;
+  max-width: 100%;
+}
+.zrv-wf2-page .zrv-wf2-tab {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.zrv-wf2-page .zrv-wf2-tab[aria-pressed='true'],
+.zrv-wf2-page .zrv-wf2-tab[aria-current='step'] {
+  background: var(--surface-solid);
+  color: var(--wf2-accent-text);
+  box-shadow: 0 1px 6px -2px color-mix(in srgb, var(--text) 25%, transparent);
+}
+.zrv-wf2-page .zrv-admin-feedback {
+  margin: 0;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.zrv-wf2-page .zrv-admin-pagination {
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+.zrv-wf2-page .zrv-admin-state {
+  padding: 22px 12px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zrv-wf2-page *,
+  .zrv-wf2-page *::before {
+    transition: none !important;
+  }
+}
+
+/* --- overview: "how it works" track ------------------------------------------------------ */
+.zrv-wf2-track {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: wf2-track;
+}
+.zrv-wf2-track > li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 14px 0 0;
+  counter-increment: wf2-track;
+  min-width: 0;
+}
+.zrv-wf2-track > li::before {
+  content: counter(wf2-track);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--wf2-accent) 14%, var(--surface-solid));
+  color: var(--wf2-accent-text);
+  font-size: 13px;
+  font-weight: 800;
+  position: relative;
+  z-index: 1;
+}
+.zrv-wf2-track > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 14px;
+  left: 34px;
+  right: 6px;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--wf2-accent) 22%, var(--line));
+}
+.zrv-wf2-track b {
+  font-size: 13px;
+}
+.zrv-wf2-track small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.zrv-wf2-track a {
+  width: fit-content;
+  margin-top: 2px;
+  font-size: 12px;
+}
+@media (max-width: 900px) {
+  .zrv-wf2-track {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .zrv-wf2-track > li {
+    padding: 0 0 0 40px;
+  }
+  .zrv-wf2-track > li::before {
+    position: absolute;
+    left: 0;
+    top: 0;
+    margin: 0;
+  }
+  .zrv-wf2-track > li:not(:last-child)::after {
+    top: 32px;
+    bottom: -10px;
+    left: 13px;
+    right: auto;
+    width: 2px;
+    height: auto;
+  }
+}
+.zrv-wf2-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 14px;
+}
+@media (max-width: 1100px) {
+  .zrv-wf2-split {
+    grid-template-columns: 1fr;
+  }
+}
+.zrv-wf2-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-wf2-links a {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-solid);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    transform 0.2s var(--wf2-ease),
+    border-color 0.2s;
+}
+.zrv-wf2-links a:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--wf2-accent) 50%, var(--line));
+}
+.zrv-wf2-links svg:first-child {
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--wf2-accent) 13%, transparent);
+  color: var(--wf2-accent-text);
+}
+.zrv-wf2-links b {
+  display: block;
+  font-size: 13px;
+}
+.zrv-wf2-links small {
+  color: var(--muted);
+  font-size: 12px;
+}

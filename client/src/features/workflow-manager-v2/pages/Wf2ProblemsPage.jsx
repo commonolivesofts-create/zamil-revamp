@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
-  AdminPage,
   Badge,
   ConfirmDialog,
   Field,
@@ -14,7 +13,7 @@ import { useResource } from '@/features/security-administration/useAdminData.js'
 import { EXCEPTION_STATUSES } from '../wf2Contract.js'
 import { PAGE_SIZE } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
-import { Wf2Feedback } from '../components/Wf2Ui.jsx'
+import { Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import '@/styles/workflow-manager-v2.css'
 
@@ -46,10 +45,10 @@ export default function Wf2ProblemsPage() {
   const [note, setNote] = useState('')
 
   return (
-    <AdminPage
+    <Wf2Page
       eyebrow="Workflow Manager V2"
       title="Runtime problems"
-      description="Requests V2 could not start or continue. The form's own record was left unchanged; fix the cause, then the user submits again."
+      description="Requests that could not start or continue. Fix the cause, then the user submits again."
     >
       <Wf2Feedback feedback={closing ? null : action.feedback} onDismiss={() => action.setFeedback(null)} onReload={problems.reload} />
       <Panel>
@@ -163,6 +162,6 @@ export default function Wf2ProblemsPage() {
           </Field>
         </ConfirmDialog>
       )}
-    </AdminPage>
+    </Wf2Page>
   )
 }

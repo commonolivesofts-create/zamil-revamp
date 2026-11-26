@@ -5,7 +5,6 @@ import usePermissions from '@/features/access/usePermissions.js'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   ActiveBadge,
-  AdminPage,
   ConfirmDialog,
   DetailList,
   Feedback,
@@ -14,7 +13,7 @@ import {
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import Wf2FormEditor from '../components/Wf2FormEditor.jsx'
-import { Callout, FormJourney, LifecycleBadge, ReadinessBadge } from '../components/Wf2Ui.jsx'
+import { Callout, FormJourney, LifecycleBadge, ReadinessBadge, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { EVENT_LABELS, PATHS, WF2 } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
@@ -39,10 +38,10 @@ function NewForm() {
     if (outcome.status === 'success') navigate(PATHS.form(outcome.value.formId), { replace: true })
   }
   return (
-    <AdminPage
+    <Wf2Page
       eyebrow="Workflow Manager V2"
       title="Register form"
-      description="Register an existing application form once. Its data mapping and workflows are added afterwards."
+      description="Register an existing form once; mapping and workflows come next."
     >
       <Panel>
         <ResourceState resource={modules} label="modules" empty="No module is available." isEmpty={() => false} loadingVariant="form">
@@ -59,7 +58,7 @@ function NewForm() {
           )}
         </ResourceState>
       </Panel>
-    </AdminPage>
+    </Wf2Page>
   )
 }
 
@@ -85,7 +84,7 @@ function FormRecord({ formId }) {
   return (
     <ResourceState resource={form} label="form" empty="Form not found." notFound="This form does not exist." loadingVariant="form">
       {(record) => (
-        <AdminPage
+        <Wf2Page
           eyebrow="Workflow Manager V2 · Form"
           title={record.formName}
           description={record.description || undefined}
@@ -244,7 +243,7 @@ function FormRecord({ formId }) {
               </div>
             </ConfirmDialog>
           )}
-        </AdminPage>
+        </Wf2Page>
       )}
     </ResourceState>
   )

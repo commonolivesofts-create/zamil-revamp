@@ -7,6 +7,35 @@ import '@/styles/workflow-manager-v2.css'
 
 // Small presentational pieces shared by the Workflow Manager V2 pages.
 
+/**
+ * Page frame of every V2 screen (same props as AdminPage, so pages switch over unchanged):
+ * breadcrumb from the "A · B · C" eyebrow, compact title, one-line subtitle, actions toolbar.
+ * The root keeps `zrv-admin` (shared table and panel rules) and adds `zrv-wf2-page`, the scope
+ * of the V2 design layer in workflow-manager-v2.css.
+ */
+export function Wf2Page({ eyebrow = 'Workflow Manager V2', title, description, actions, children }) {
+  const crumbs = String(eyebrow)
+    .split(' · ')
+    .map((part) => (part === 'Workflow Manager V2' ? 'Workflow Manager' : part))
+  return (
+    <div className="zrv-admin zrv-wf2-page">
+      <header className="zrv-wf2-head">
+        <div className="zrv-wf2-head__main">
+          <ol className="zrv-wf2-crumb" aria-label="Location">
+            {crumbs.map((part, i) => (
+              <li key={i}>{part}</li>
+            ))}
+          </ol>
+          <h1 className="zrv-wf2-title">{title}</h1>
+          {description && <p className="zrv-wf2-sub">{description}</p>}
+        </div>
+        {actions && <div className="zrv-wf2-toolbar">{actions}</div>}
+      </header>
+      {children}
+    </div>
+  )
+}
+
 export function StatTile({ icon, label, value, meta, to }) {
   const body = (
     <>

@@ -6,7 +6,6 @@ import { checkSearch, fieldProps } from '@/features/security-administration/admi
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   ActiveBadge,
-  AdminPage,
   ConfirmDialog,
   Field,
   Pagination,
@@ -14,7 +13,7 @@ import {
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { LifecycleBadge } from '../components/Wf2Ui.jsx'
+import { LifecycleBadge, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { localName } from '../wf2MappingModel.js'
 import { PAGE_SIZE, PATHS, WF2 } from '../wf2Model.js'
@@ -39,10 +38,10 @@ export default function Wf2WorkflowsPage() {
   const codeError = values.workflowCode && !CODE.test(values.workflowCode) ? 'Capital letters, digits and _ only, starting with a letter.' : null
 
   return (
-    <AdminPage
+    <Wf2Page
       eyebrow="Workflow Manager V2"
       title="Workflows"
-      description="Reusable approval workflows. One workflow can serve several forms; each form maps its own fields onto the workflow's fields."
+      description="Approval routes. One workflow can serve several forms."
       actions={
         can(WF2.WORKFLOWS_CREATE) && (
           <button type="button" className="btn-primary zrv-wf2-primary-action" onClick={() => { action.reset(); setCreating(true) }}>
@@ -165,6 +164,6 @@ export default function Wf2WorkflowsPage() {
           </fieldset>
         </ConfirmDialog>
       )}
-    </AdminPage>
+    </Wf2Page>
   )
 }

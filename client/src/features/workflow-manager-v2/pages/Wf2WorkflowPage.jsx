@@ -6,7 +6,6 @@ import usePermissions from '@/features/access/usePermissions.js'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   ActiveBadge,
-  AdminPage,
   ConfirmDialog,
   Feedback,
   Panel,
@@ -15,7 +14,7 @@ import {
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import FindingsPanel from '../components/FindingsPanel.jsx'
 import PublicationBar from '../components/PublicationBar.jsx'
-import { LifecycleBadge, LookupProblem, StepDot, Wf2Feedback } from '../components/Wf2Ui.jsx'
+import { LifecycleBadge, LookupProblem, StepDot, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import { ActionsStep, FormsStep, LevelsStep, RoutesStep } from '../designer/DesignerSteps.jsx'
 import HierarchyPreview from '../designer/HierarchyPreview.jsx'
 import WhoApproves from '../designer/WhoApproves.jsx'
@@ -65,7 +64,7 @@ export default function Wf2WorkflowPage() {
           null
         const select = (id) => setParams(id ? { version: id } : {}, { replace: true })
         return (
-          <AdminPage
+          <Wf2Page
             eyebrow="Workflow Manager V2 · Workflow"
             title={wf.workflowName}
             description={wf.description || `Code ${wf.workflowCode}`}
@@ -156,7 +155,7 @@ export default function Wf2WorkflowPage() {
                 }}
               />
             )}
-          </AdminPage>
+          </Wf2Page>
         )
       }}
     </ResourceState>

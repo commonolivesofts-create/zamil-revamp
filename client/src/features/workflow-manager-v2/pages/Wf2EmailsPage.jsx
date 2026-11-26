@@ -2,7 +2,6 @@ import { Link, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
-  AdminPage,
   Badge,
   Field,
   Pagination,
@@ -10,7 +9,7 @@ import {
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { StatTile, Wf2Feedback } from '../components/Wf2Ui.jsx'
+import { StatTile, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { OUTBOX_STATUSES } from '../wf2Contract.js'
 import { TEMPLATE_EVENT_LABELS } from '../wf2DesignModel.js'
@@ -50,10 +49,10 @@ export default function Wf2EmailsPage() {
   }
 
   return (
-    <AdminPage
+    <Wf2Page
       eyebrow="Workflow Manager V2"
       title="Emails and reminders"
-      description="Every workflow e-mail is written with the step that caused it and sent right after. Failed ones stay here until you retry them; the step itself is never repeated."
+      description="Workflow emails and their delivery. Retrying an email never repeats the approval step."
       actions={
         <>
           <button
@@ -162,6 +161,6 @@ export default function Wf2EmailsPage() {
           )}
         </ResourceState>
       </Panel>
-    </AdminPage>
+    </Wf2Page>
   )
 }

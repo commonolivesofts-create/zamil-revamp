@@ -6,14 +6,13 @@ import { checkSearch, fieldProps } from '@/features/security-administration/admi
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   ActiveBadge,
-  AdminPage,
   Field,
   Pagination,
   Panel,
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { ReadinessBadge } from '../components/Wf2Ui.jsx'
+import { ReadinessBadge, Wf2Page } from '../components/Wf2Ui.jsx'
 import {
   FORM_FILTER_DEFAULTS,
   FORM_SORTS,
@@ -56,10 +55,10 @@ export default function Wf2FormsPage() {
   const filtered = Boolean(filters.search || filters.moduleCode || filters.status)
 
   return (
-    <AdminPage
+    <Wf2Page
       eyebrow="Workflow Manager V2"
       title="Forms"
-      description="Forms that can receive approval workflows and how far each one is on the way to live approvals."
+      description="Forms that use V2 approvals, and how far each is from going live."
       actions={
         can(WF2.FORMS_CREATE) && (
           <Link className="btn-primary zrv-wf2-primary-action" to={PATHS.newForm}>
@@ -186,6 +185,6 @@ export default function Wf2FormsPage() {
           )}
         </ResourceState>
       </Panel>
-    </AdminPage>
+    </Wf2Page>
   )
 }

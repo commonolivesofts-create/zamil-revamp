@@ -5,7 +5,6 @@ import usePermissions from '@/features/access/usePermissions.js'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   ActiveBadge,
-  AdminPage,
   ConfirmDialog,
   Field,
   Pagination,
@@ -13,7 +12,7 @@ import {
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { LifecycleBadge } from '../components/Wf2Ui.jsx'
+import { LifecycleBadge, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { TEMPLATE_EVENTS } from '../wf2Contract.js'
 import { TEMPLATE_EVENT_LABELS } from '../wf2DesignModel.js'
@@ -35,10 +34,10 @@ export default function Wf2TemplatesPage() {
   const [creating, setCreating] = useState(null)
 
   return (
-    <AdminPage
+    <Wf2Page
       eyebrow="Workflow Manager V2"
       title="Email templates"
-      description="Reusable English/Arabic emails for each workflow event. Workflows choose a template per event; values are always inserted safely."
+      description="Reusable English and Arabic emails for each workflow event."
       actions={
         can(WF2.TEMPLATES_CREATE) && (
           <button type="button" className="btn-primary zrv-wf2-primary-action" onClick={() => { action.reset(); setCreating({ templateName: '', templateCode: '', eventCode: 'TASK_ASSIGNED' }) }}>
@@ -134,6 +133,6 @@ export default function Wf2TemplatesPage() {
           </div>
         </ConfirmDialog>
       )}
-    </AdminPage>
+    </Wf2Page>
   )
 }

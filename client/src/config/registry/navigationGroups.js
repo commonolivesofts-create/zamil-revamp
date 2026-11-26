@@ -40,7 +40,16 @@ export const NAVIGATION_GROUPS = Object.freeze([
   }),
   Object.freeze({ id: 'finance', label: 'Finance', icon: 'wallet-cards' }),
   Object.freeze({ id: 'workflow-manager', label: 'Workflow Manager', icon: 'workflow' }),
-  Object.freeze({ id: 'workflow-manager-v2', label: 'Workflow Manager V2', icon: 'git-branch' }),
+  Object.freeze({
+    id: 'workflow-manager-v2',
+    label: 'Workflow Manager V2',
+    icon: 'git-branch',
+    subgroups: Object.freeze([
+      subgroup('wf2-work', 'My work', 'inbox', 'Approvals, questions and delegations', 100),
+      subgroup('wf2-setup', 'Setup', 'settings-2', 'Forms, workflows and emails', 200),
+      subgroup('wf2-admin', 'Administration', 'shield-check', 'Monitoring, emails and problems', 300),
+    ]),
+  }),
   Object.freeze({
     id: 'security',
     label: 'Security administration',
