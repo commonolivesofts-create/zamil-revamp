@@ -1,0 +1,117 @@
+# Guide 8 — Integrate a form with V2 (for form development teams)
+
+**Status:** submission is live on TEST (slice E1). Decisions, the approvals portal and emails follow in E2–E5. Your integration code does not change when they arrive.
+
+V2 never writes your business tables. Your module owns its form, its status column and its screens; V2 owns the approval route. The two meet at three points.
+
+```js
+import {
+  formHandlerRegistry,
+  workflowRuntime,
+} from '../../workflow-manager-v2/integration/index.js'
+```
+
+## 1. Register a handler (once, at start-up)
+
+```js
+formHandlerRegistry.register({
+  formCode: 'PERSONNEL_REQUISITION', // the code registered in Guide 1
+
+  // May this user open this record under YOUR record and organization rules?
+  // V2 calls it before showing the record to an approver (E2).
+  canView: async (connection, { userId, recordKey }) => { /* … */ return true },
+
+  // Apply a workflow outcome to YOUR status column, inside V2's transaction.
+  // status: IN_PROCESS | APPROVED | REJECTED | RETURNED | CANCELLED
+  applyStatus: async (connection, { recordKey, status, actorUserId, cycleNo }) => {
+    const stored = { IN_PROCESS: 'Inprocess', APPROVED: 'Approved', REJECTED: 'Rejected' }[status]
+    if (!stored) throw new Error(`Personnel Requisition does not support ${status}`)
+    const result = await connection.execute(
+      `UPDATE xxzpi_per_requisitions_all
+          SET requisition_status = :stored
+        WHERE requisition_id = :id`,
+      { stored, id: Number(recordKey.REQUISITION_ID) },
+    )
+    if (result.rowsAffected !== 1) throw new Error('Requisition not found')
+  },
+})
+```
+
+Rules for `applyStatus`:
+- **Use the connection you are given.** Never commit or roll back; V2's transaction (and yours) does that.
+- **Throw if the change cannot be made.** The whole submission or decision is then refused and nothing is saved. The refusal appears under *Runtime problems* as `STATUS_NOT_APPLIED`.
+- **Update only your own status column.**
+
+Until a handler is registered, the form page's **Go live** stays unavailable.
+
+## 2. Submit through V2 when the form is live
+
+In your existing submit endpoint, inside your transaction, after saving the record:
+
+```js
+await withTransaction(POOLS.LOW, async (connection) => {
+  // … save the requisition as today …
+  if (await workflowRuntime.isLive(connection, 'PERSONNEL_REQUISITION')) {
+    const result = await workflowRuntime.submit(connection, {
+      formCode: 'PERSONNEL_REQUISITION',
+      eventCode: 'SUBMIT', // or 'RESUBMIT' after a rejection
+      recordKey: { REQUISITION_ID: requisitionId }, // exactly the mapping's key columns
+      actorUserId: req.auth.userId,
+    })
+    // result: { instanceId, cycleNo, status: 'IN_PROCESS', alreadySubmitted }
+  } else {
+    // … the existing (legacy) approval flow, unchanged …
+  }
+})
+```
+
+What `submit` does, all inside your transaction:
+1. Reads the record through the form's **published mapping** (read-only).
+2. Picks the one **published workflow** for this form, event, organization and date, and its route.
+3. Resolves every approval level to real people who can sign in.
+4. Writes the request (pinned workflow, mapping and template versions, plus a snapshot), its stages, the first approvers' tasks, FYI recipients and the history.
+5. Calls your `applyStatus(…, 'IN_PROCESS')`.
+
+| Result | Meaning | What your screen should do |
+|---|---|---|
+| `alreadySubmitted: false` | A new approval cycle started. | Show "Submitted for approval". |
+| `alreadySubmitted: true` | The record was already in approval (a double click or a retry); nothing changed. | Same as above. |
+| 409 `WORKFLOW_CANNOT_START` | V2 cannot route it: no published workflow, no matching route, an approver who cannot sign in, a record it cannot read, or your `applyStatus` failed. Recorded for administrators. | Show the message; the record stays as it was. |
+| 409 `ALREADY_IN_APPROVAL` / `ALREADY_APPROVED` / `USE_RESUBMIT` / `NOTHING_TO_RESUBMIT` | The cycle rules (below) refuse it. | Show the message. |
+| 409 `WORKFLOW_NOT_LIVE` | The form is not switched on in V2. | Use the existing flow (`isLive` prevents this). |
+
+**Cycle rules:**
+- A record has **one running cycle** at a time; the database enforces it.
+- After **Rejected**, the record may be corrected and sent with `eventCode: 'RESUBMIT'`, which starts cycle 2 linked to cycle 1, if the form declares *Resubmit*.
+- **Approved** records cannot be submitted again.
+
+## 3. Show the approval history on your form
+
+```js
+const cycles = await workflowRuntime.timeline(connection, {
+  formCode: 'PERSONNEL_REQUISITION',
+  recordKey: { REQUISITION_ID: requisitionId },
+})
+// [{ cycleNo, status, eventCode, submittedAt, submittedByName, reference,
+//    stages:  [{ stageNo, levelName, status }],
+//    tasks:   [{ holderName, originalNumber, status, dueAt }],
+//    actions: [{ actionCode, actorName, toName, comment, actedAt }],
+//    snapshot: { levels: [...] } }]   // the original hierarchy, as resolved at submission
+```
+
+## Single-engine rule
+
+A form/event runs on **one** engine. Before **Go live**:
+- remove (or bypass with `isLive`) the legacy hard-coded approvers for this form;
+- make sure the form is not configured in Workflow Manager V1.
+
+The administrator confirms this when switching the form on. The confirmation is recorded.
+
+## Checklist for the form team
+
+- [ ] Handler registered at start-up; `applyStatus` maps every status the form supports and throws otherwise.
+- [ ] Submit endpoint calls `isLive` and then `submit` inside the same transaction as the save.
+- [ ] Resubmit (if supported) sends `eventCode: 'RESUBMIT'`.
+- [ ] The form's detail page shows `timeline`.
+- [ ] Legacy approval code disabled for this form when it is live.
+- [ ] Tested on TEST with the administrator: *Go live*, submit, and the request appears with the right first approver.

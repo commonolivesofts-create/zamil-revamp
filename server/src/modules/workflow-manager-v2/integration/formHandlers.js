@@ -1,7 +1,7 @@
 /*
  * Form handler registry — the integration contract between Workflow Manager V2 and a business
  * form module. A form team registers exactly one handler per form code when it wires its form to
- * V2 (see docs/workflow-manager-v2/guides/06-FORM-INTEGRATION.md). V2 never writes business
+ * V2 (see docs/workflow-manager-v2/guides/08-FORM-INTEGRATION.md). V2 never writes business
  * tables itself: every source-status change goes through the form's own handler.
  *
  * Handler shape:

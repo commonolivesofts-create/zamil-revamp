@@ -53,3 +53,10 @@ export const sortDir = Joi.string().valid('asc', 'desc').default('asc');
 export const emptyQuerySchema = Joi.object({});
 export const emptyBodySchema = Joi.object({});
 export const rowVersionBodySchema = Joi.object({ rowVersion });
+
+/** GET /exceptions: runtime problems, newest first. */
+export const exceptionListQuerySchema = Joi.object({
+  status: Joi.string().valid('OPEN', 'RESOLVED', 'DISMISSED').optional(),
+  page,
+  pageSize,
+});

@@ -631,3 +631,26 @@ export function readSimulationResult(value) {
     emails: list(value.emails, readSimEmail),
   })
 }
+
+// --- runtime problems (E1) ------------------------------------------------------------------------
+export const EXCEPTION_STATUSES = Object.freeze(['OPEN', 'RESOLVED', 'DISMISSED'])
+
+export function readRuntimeException(value) {
+  check(isObject(value))
+  check(value.recordKey === null || value.recordKey === undefined || isObject(value.recordKey))
+  return Object.freeze({
+    exceptionId: id(value.exceptionId),
+    formId: id(value.formId),
+    formCode: text(value.formCode),
+    formName: text(value.formName),
+    instanceId: optionalId(value.instanceId),
+    eventCode: text(value.eventCode),
+    recordKey: value.recordKey ? Object.freeze({ ...value.recordKey }) : null,
+    errorCode: string(value.errorCode),
+    message: string(value.message),
+    detail: isObject(value.detail) ? structuredClone(value.detail) : null,
+    status: oneOf(EXCEPTION_STATUSES)(value.status),
+    createdAt: instant(value.createdAt),
+    createdByName: text(value.createdByName),
+  })
+}

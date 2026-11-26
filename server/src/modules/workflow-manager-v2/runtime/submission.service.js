@@ -1,0 +1,377 @@
+import {
+  POOLS,
+  withConnection as defaultWithConnection,
+  withTransaction as defaultWithTransaction,
+} from '../../../database/oracle.js';
+import { AppError } from '../../../shared/errors/AppError.js';
+import { logger as defaultLogger } from '../../../shared/logger/index.js';
+import * as defaultDictionary from '../mapping/dictionary.repository.js';
+import * as defaultMappings from '../mapping/mapping.repository.js';
+import { assembleRecord } from '../mapping/mappingModel.js';
+import * as defaultForms from '../forms/forms.repository.js';
+import { formHandlerRegistry } from '../integration/formHandlers.js';
+import { createResolverEngine } from '../resolvers/resolverEngine.js';
+import * as defaultTemplates from '../templates/templates.repository.js';
+import { isUniqueViolation } from '../wf2.errors.js';
+import * as defaultWorkflows from '../workflows/workflows.repository.js';
+import { selectRoute } from '../workflows/workflowModel.js';
+import * as defaultRepository from './runtime.repository.js';
+import {
+  blockingIssues,
+  canonicalKey,
+  effectiveBindings,
+  nextCycle,
+  scopeValueOf,
+  snapshotOf,
+  stagePlan,
+} from './submissionModel.js';
+
+/*
+ * Submission engine (E1). A form module calls submit() inside ITS OWN transaction when the user
+ * submits a record of a form that runs on V2. In that transaction V2:
+ *   1. checks the form is live (active, runtime switched on, handler registered, event declared);
+ *   2. reads the record through the form's published mapping (read-only);
+ *   3. picks the one published binding for the event, scope and moment, and its route;
+ *   4. resolves every level to real people (no guessing — any blocking problem refuses);
+ *   5. writes the cycle (pinned versions + snapshot), its stages, the first stage's tasks and
+ *      FYI recipients, and the history;
+ *   6. sets the form's own status to IN_PROCESS through the form's handler.
+ * The caller commits or rolls back everything together. A double submission returns the running
+ * cycle instead of creating a second (also enforced by ZWF2_UX_INS_ACTIVE).
+ *
+ * A submission V2 cannot route (no binding, no route, an approver who cannot act, a record not
+ * found…) is refused with 409 WORKFLOW_CANNOT_START, and recorded in XX_ZRV_WF2_EXCEPTIONS in a
+ * separate transaction, so administrators see it even though the form's transaction rolls back.
+ * Delegation (E3) and e-mails (E5) are added to this flow in their slices.
+ */
+export function createSubmissionService({
+  repository = defaultRepository,
+  forms = defaultForms,
+  mappings = defaultMappings,
+  dictionary = defaultDictionary,
+  workflows = defaultWorkflows,
+  templates = defaultTemplates,
+  resolver = createResolverEngine(),
+  handlers = formHandlerRegistry,
+  withConnection = defaultWithConnection,
+  withTransaction = defaultWithTransaction,
+  // Records an exception outside the caller's transaction (tests may record in-line).
+  recordException = null,
+  logger = defaultLogger,
+  clock = () => new Date(),
+} = {}) {
+  const cannotStart = (code, message, details = []) =>
+    new AppError(409, 'WORKFLOW_CANNOT_START', message, [{ field: code, message }, ...details]);
+
+  const record =
+    recordException ??
+    (async (exception) => {
+      try {
+        await withTransaction(POOLS.LOW, (c) => repository.insertException(c, exception));
+      } catch (error) {
+        // Never hide the refusal itself because its record could not be written.
+        logger.error(
+          { err: error, code: exception.errorCode },
+          'Workflow V2 exception not recorded',
+        );
+      }
+    });
+
+  /** Throws a refusal and records it as an exception administrators can act on. */
+  async function refuse(context, code, message, detail) {
+    await record({
+      formId: context.formId,
+      eventCode: context.eventCode,
+      keyJson: context.keyJson ?? null,
+      keyHash: context.keyHash ?? null,
+      errorCode: code,
+      message,
+      detail,
+      createdBy: context.actorUserId,
+    });
+    logger.warn({ formId: context.formId, code }, 'Workflow V2 submission refused');
+    throw cannotStart(
+      code,
+      message,
+      (detail?.issues ?? []).map((i) => ({ field: i.code, message: i.message })),
+    );
+  }
+
+  /** Is this form running on V2 (so the form should call submit instead of its old flow)? */
+  async function isLive(c, formCode) {
+    const form = await forms.findFormByCode(c, formCode);
+    return Boolean(form?.isActive && form.runtimeEnabled && handlers.has(formCode));
+  }
+
+  async function submit(c, { formCode, eventCode = 'SUBMIT', recordKey, actorUserId }) {
+    const at = clock();
+    const form = await forms.findFormByCode(c, formCode);
+    const handler = handlers.get(formCode);
+    if (!form || !form.isActive || !form.runtimeEnabled || !handler) {
+      throw new AppError(
+        409,
+        'WORKFLOW_NOT_LIVE',
+        'This form does not run on Workflow Manager V2. Use its existing approval flow.',
+      );
+    }
+    if (!form.triggerEvents.includes(eventCode)) {
+      throw new AppError(
+        409,
+        'WORKFLOW_EVENT_UNKNOWN',
+        `The form does not start approval on ${eventCode}.`,
+      );
+    }
+    const context = { formId: form.formId, eventCode, actorUserId };
+
+    const mapping = await mappings.findPublishedMapping(c, form.formId);
+    if (!mapping)
+      return refuse(context, 'MAPPING_NOT_PUBLISHED', 'The form has no published data mapping.');
+    const key = canonicalKey(mapping.config.main.key, recordKey);
+    if (key.error)
+      throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [
+        { field: 'recordKey', message: key.error },
+      ]);
+    Object.assign(context, { keyJson: key.json, keyHash: key.hash });
+
+    // Idempotency and cycle rules come first: a double submission must not re-read anything.
+    const plan = nextCycle(await repository.listCycles(c, form.formId, key.hash), eventCode);
+    if (plan.existing)
+      return {
+        instanceId: plan.existing.instanceId,
+        cycleNo: plan.existing.cycleNo,
+        status: 'IN_PROCESS',
+        alreadySubmitted: true,
+      };
+    if (plan.refusal) throw new AppError(409, plan.refusal.code, plan.refusal.message);
+
+    const assembled = await assembleRecord(
+      (spec) => dictionary.fetchRows(c, spec),
+      mapping.config,
+      key.key,
+    );
+    if (!assembled.found) return refuse(context, 'RECORD_NOT_FOUND', 'No record has this key.');
+    const recordErrors = assembled.issues.filter((i) => i.severity === 'ERROR');
+    if (recordErrors.length) {
+      return refuse(
+        context,
+        'RECORD_INVALID',
+        'The record could not be read as the mapping requires.',
+        { issues: recordErrors },
+      );
+    }
+
+    const scopeValue = scopeValueOf(mapping.config.scope, assembled.values);
+    const candidates = effectiveBindings(
+      await workflows.publishedBindingsForForms(c, [form.formId]),
+      { eventCode, scopeValue, at },
+    );
+    if (candidates.length !== 1) {
+      return refuse(
+        context,
+        candidates.length ? 'BINDING_AMBIGUOUS' : 'NO_WORKFLOW',
+        candidates.length
+          ? 'More than one published workflow serves this request.'
+          : 'No published workflow serves this form, event and organization now.',
+        { scopeValue, workflows: candidates.map((b) => b.workflowName) },
+      );
+    }
+    const binding = candidates[0];
+    const config = binding.config;
+    const values = Object.fromEntries(
+      config.fields.map((field) => {
+        const raw = assembled.values[binding.fieldMap[field.key]] ?? null;
+        return [field.key, field.type === 'STRING' && typeof raw === 'number' ? String(raw) : raw];
+      }),
+    );
+    const route = selectRoute(config, values);
+    if (!route)
+      return refuse(context, 'NO_ROUTE', 'No route of the workflow matches this request.', {
+        workflow: binding.workflowName,
+      });
+
+    const ctx = { values, fields: config.fields };
+    const levels = await resolver.resolveRoute(c, route, ctx);
+    const blocking = blockingIssues(levels);
+    if (blocking.length) {
+      return refuse(
+        context,
+        'APPROVERS_UNAVAILABLE',
+        'Not every approval level has someone who can act.',
+        {
+          workflow: binding.workflowName,
+          issues: blocking.map((i) => ({ code: i.code, message: `${i.level}: ${i.message}` })),
+        },
+      );
+    }
+    const requesterField = config.fields.find((f) => f.role === 'REQUESTER');
+    const requester = requesterField
+      ? ((await resolver.resolvePeople(c, [{ type: 'REQUESTER' }], ctx)).people[0] ?? null)
+      : null;
+
+    // Template versions are pinned now: a later publication never changes this request's mails.
+    const emails = {};
+    for (const [event, templateCode] of Object.entries(config.emails ?? {})) {
+      const template = await templates.findPublishedByCode(c, templateCode);
+      emails[event] = template?.isActive
+        ? { templateCode, templateVersionId: template.templateVersionId }
+        : null;
+    }
+    const referenceField = mapping.config.fields.find((f) => f.role === 'RECORD_REFERENCE');
+    const reference = (
+      referenceField &&
+      assembled.values[referenceField.key] !== null &&
+      assembled.values[referenceField.key] !== undefined
+        ? String(assembled.values[referenceField.key])
+        : Object.values(key.key).join(' / ')
+    ).slice(0, 200);
+    const stagesPlan = stagePlan(route.levels, levels, at);
+
+    let instanceId;
+    try {
+      instanceId = await repository.insertInstance(c, {
+        formId: form.formId,
+        eventCode,
+        keyJson: key.json,
+        keyHash: key.hash,
+        reference,
+        cycleNo: plan.cycleNo,
+        previousInstanceId: plan.previousInstanceId,
+        bindingId: binding.bindingId,
+        workflowVersionId: binding.workflowVersionId,
+        mappingId: mapping.mappingId,
+        routeId: route.id,
+        scopeValue,
+        currentStageNo: stagesPlan.firstActive,
+        requesterUserId: requester?.userId ?? null,
+        requesterNumber: requester?.employeeNumber ?? null,
+        snapshot: snapshotOf({
+          values,
+          reference,
+          storedStatus: assembled.status?.stored ?? null,
+          route: { id: route.id, name: route.name },
+          levels,
+          requester,
+          emails,
+          versions: {
+            workflowId: binding.workflowId,
+            workflowVersionNo: binding.versionNo,
+            mappingVersionNo: mapping.versionNo,
+          },
+        }),
+        at: at.toISOString(),
+        submittedBy: actorUserId,
+      });
+    } catch (error) {
+      // A concurrent submission of the same record won the race (ZWF2_UX_INS_ACTIVE).
+      if (isUniqueViolation(error))
+        throw new AppError(409, 'ALREADY_IN_APPROVAL', 'This record is already in approval.');
+      throw error;
+    }
+
+    const history = (action) =>
+      repository.insertAction(c, { instanceId, at: at.toISOString(), ...action });
+    await history({
+      actionCode: eventCode === 'RESUBMIT' ? 'RESUBMITTED' : 'SUBMITTED',
+      actorUserId,
+      detail: {
+        cycleNo: plan.cycleNo,
+        workflow: binding.workflowName,
+        version: binding.versionNo,
+        route: route.name,
+      },
+    });
+    for (const stage of stagesPlan.stages) {
+      const active = stage.status === 'ACTIVE';
+      const stageId = await repository.insertStage(c, {
+        instanceId,
+        ...stage,
+        activatedAt: active ? at.toISOString() : null,
+        completedAt: stage.status === 'SKIPPED' ? at.toISOString() : null,
+      });
+      if (stage.status === 'SKIPPED') {
+        await history({
+          stageId,
+          actionCode: 'STAGE_SKIPPED',
+          detail: { level: stage.levelName, reason: 'SAME_AS_PREVIOUS' },
+        });
+      }
+      if (!active) continue;
+      await history({ stageId, actionCode: 'STAGE_ACTIVATED', detail: { level: stage.levelName } });
+      for (const task of stagesPlan.tasks) {
+        const taskId = await repository.insertTask(c, {
+          instanceId,
+          stageId,
+          ...task,
+          assignedAt: at.toISOString(),
+        });
+        await history({
+          stageId,
+          taskId,
+          actionCode: 'TASK_ASSIGNED',
+          toUserId: task.holderUserId,
+        });
+      }
+      for (const fyi of stagesPlan.fyi) {
+        await repository.insertFyi(c, { instanceId, stageId, ...fyi, at: at.toISOString() });
+        await history({
+          stageId,
+          actionCode: 'FYI_ADDED',
+          toUserId: fyi.userId,
+          detail: { employeeNumber: fyi.employeeNumber },
+        });
+      }
+    }
+
+    try {
+      await handler.applyStatus(c, {
+        recordKey: key.key,
+        status: 'IN_PROCESS',
+        actorUserId,
+        cycleNo: plan.cycleNo,
+      });
+    } catch (error) {
+      logger.error({ err: error, formCode }, 'Workflow V2 form status not applied');
+      return refuse(
+        context,
+        'STATUS_NOT_APPLIED',
+        'The form could not be set to "in approval"; nothing was submitted.',
+      );
+    }
+    await history({ actionCode: 'STATUS_APPLIED', actorUserId, detail: { status: 'IN_PROCESS' } });
+    logger.info(
+      { event: 'WF2_SUBMITTED', formCode, instanceId, cycleNo: plan.cycleNo },
+      'Workflow V2 request submitted',
+    );
+    return {
+      instanceId,
+      cycleNo: plan.cycleNo,
+      status: 'IN_PROCESS',
+      alreadySubmitted: false,
+      firstStageNo: stagesPlan.firstActive,
+    };
+  }
+
+  /** Every cycle of a record: stages, tasks and history, for the form's own timeline view. */
+  async function timeline(c, { formCode, recordKey }) {
+    const form = await forms.findFormByCode(c, formCode);
+    if (!form) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Form not found');
+    const mapping = await mappings.findPublishedMapping(c, form.formId);
+    if (!mapping) return [];
+    const key = canonicalKey(mapping.config.main.key, recordKey);
+    if (key.error)
+      throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [
+        { field: 'recordKey', message: key.error },
+      ]);
+    return repository.recordTimeline(c, form.formId, key.hash);
+  }
+
+  return {
+    submit,
+    timeline,
+    isLive,
+    listExceptions: ({ page, pageSize, status }) =>
+      withConnection(POOLS.LOW, (c) =>
+        repository.listExceptions(c, { limit: pageSize, offset: (page - 1) * pageSize, status }),
+      ),
+  };
+}

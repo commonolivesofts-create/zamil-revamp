@@ -25,6 +25,12 @@ export function installWf2(store) {
     templateVersions: [],
     reviews: [],
     delegations: [],
+    instances: [],
+    stages: [],
+    tasks: [],
+    actions: [],
+    fyis: [],
+    exceptions: [],
   };
   const t = () => store.state.wf2; // re-read: a rollback replaces the object
   const newId = () => String(t().nextId++);
@@ -1180,8 +1186,157 @@ export function installWf2(store) {
     },
   });
 
+  // --- runtime (E1) ------------------------------------------------------------------------------
+  const RUNNING = ['IN_PROCESS', 'RETURNED'];
+  const iso = (v) => (v ? new Date(v).toISOString() : null);
+  const runtime = instrumentAll({
+    async listCycles(_c, formId, keyHash) {
+      return t()
+        .instances.filter((i) => i.formId === formId && i.keyHash === keyHash)
+        .sort((a, b) => b.cycleNo - a.cycleNo)
+        .map((i) => ({
+          instanceId: i.instanceId,
+          cycleNo: i.cycleNo,
+          status: i.status,
+          eventCode: i.eventCode,
+        }));
+    },
+    async insertInstance(_c, i) {
+      // ZWF2_UX_INS_ACTIVE and ZWF2_UQ_INS_1.
+      if (
+        t().instances.some(
+          (x) => x.formId === i.formId && x.keyHash === i.keyHash && RUNNING.includes(x.status),
+        )
+      )
+        throw uniqueViolation('ZWF2_UX_INS_ACTIVE');
+      if (
+        t().instances.some(
+          (x) => x.formId === i.formId && x.keyHash === i.keyHash && x.cycleNo === i.cycleNo,
+        )
+      )
+        throw uniqueViolation('ZWF2_UQ_INS_1');
+      const row = {
+        ...structuredClone(i),
+        instanceId: newId(),
+        status: 'IN_PROCESS',
+        rowVersion: 1,
+      };
+      t().instances.push(row);
+      return row.instanceId;
+    },
+    async insertStage(_c, stage) {
+      const row = { ...structuredClone(stage), stageId: newId(), iterationNo: 1, rowVersion: 1 };
+      t().stages.push(row);
+      return row.stageId;
+    },
+    async insertTask(_c, task) {
+      if (
+        t().tasks.some(
+          (x) =>
+            x.status === 'OPEN' &&
+            x.stageId === task.stageId &&
+            x.originalUserId === task.originalUserId,
+        )
+      )
+        throw uniqueViolation('ZWF2_UX_TSK_OPEN');
+      const row = {
+        ...structuredClone(task),
+        taskId: newId(),
+        status: 'OPEN',
+        outcome: null,
+        completedAt: null,
+        rowVersion: 1,
+      };
+      t().tasks.push(row);
+      return row.taskId;
+    },
+    async insertFyi(_c, fyi) {
+      if (
+        t().fyis.some((x) => x.stageId === fyi.stageId && x.employeeNumber === fyi.employeeNumber)
+      )
+        throw uniqueViolation('ZWF2_UQ_FYI_1');
+      t().fyis.push({ ...structuredClone(fyi), fyiId: newId() });
+    },
+    async insertAction(_c, action) {
+      t().actions.push({ ...structuredClone(action), actionId: newId() });
+    },
+    async insertException(_c, e) {
+      const row = {
+        ...structuredClone(e),
+        exceptionId: newId(),
+        status: 'OPEN',
+        createdAt: now().toISOString(),
+      };
+      t().exceptions.push(row);
+      return row.exceptionId;
+    },
+    async recordTimeline(_c, formId, keyHash) {
+      return t()
+        .instances.filter((i) => i.formId === formId && i.keyHash === keyHash)
+        .sort((a, b) => a.cycleNo - b.cycleNo)
+        .map((i) => ({
+          instanceId: i.instanceId,
+          cycleNo: i.cycleNo,
+          eventCode: i.eventCode,
+          status: i.status,
+          previousInstanceId: i.previousInstanceId ?? null,
+          workflowVersionId: i.workflowVersionId,
+          mappingId: i.mappingId,
+          routeId: i.routeId,
+          currentStageNo: i.currentStageNo ?? null,
+          reference: i.reference ?? null,
+          requesterUserId: i.requesterUserId ?? null,
+          requesterNumber: i.requesterNumber ?? null,
+          submittedAt: iso(i.at),
+          submittedBy: i.submittedBy,
+          submittedByName: userName(i.submittedBy),
+          completedAt: null,
+          snapshot: structuredClone(i.snapshot),
+          stages: t()
+            .stages.filter((x) => x.instanceId === i.instanceId)
+            .sort((a, b) => a.stageNo - b.stageNo)
+            .map((x) => ({ ...structuredClone(x) })),
+          tasks: t()
+            .tasks.filter((x) => x.instanceId === i.instanceId)
+            .map((x) => ({ ...structuredClone(x), holderName: userName(x.holderUserId) })),
+          actions: t()
+            .actions.filter((x) => x.instanceId === i.instanceId)
+            .map((x) => ({
+              ...structuredClone(x),
+              actorName: x.actorUserId ? userName(x.actorUserId) : null,
+            })),
+        }));
+    },
+    async listExceptions(_c, { limit, offset, status }) {
+      const items = t()
+        .exceptions.filter((e) => !status || e.status === status)
+        .reverse()
+        .map((e) => {
+          const form = t().forms.find((f) => f.formId === e.formId);
+          return {
+            exceptionId: e.exceptionId,
+            formId: e.formId,
+            formCode: form?.formCode ?? null,
+            formName: form?.formName ?? null,
+            instanceId: e.instanceId ?? null,
+            eventCode: e.eventCode ?? null,
+            recordKey: e.keyJson ? JSON.parse(e.keyJson) : null,
+            errorCode: e.errorCode,
+            message: e.message,
+            detail: e.detail ?? null,
+            status: e.status,
+            createdAt: e.createdAt,
+            createdBy: e.createdBy ?? null,
+            createdByName: e.createdBy ? userName(e.createdBy) : null,
+          };
+        });
+      return { total: items.length, items: items.slice(offset, offset + limit) };
+    },
+  });
+
   return {
     repositories: {
+      runtime,
       delegations,
       forms,
       overview,

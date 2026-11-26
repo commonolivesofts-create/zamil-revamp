@@ -768,3 +768,10 @@ a.zrv-wf2-stat:focus-visible {
   outline-offset: 2px;
   border-radius: 12px;
 }
+
+/* --- runtime problems (E1) --------------------------------------------------------------------- */
+.zrv-wf2-problem-issues {
+  margin: 6px 0 0;
+  padding-inline-start: 18px;
+  font-size: 0.875em;
+}

@@ -179,6 +179,16 @@ export default defineModule({
       name: 'Workflow V2 Recovery',
       description: 'Resolve workflow exceptions, retry failed emails and run reminders.',
       actions: ['MANAGE'],
+      navigation: [
+        page({
+          id: 'wf2-problems',
+          path: '/workflow-manager-v2/problems',
+          title: 'Runtime problems',
+          icon: 'triangle-alert',
+          order: 60,
+          requiredAction: 'MANAGE',
+        }),
+      ],
     },
   ],
 })

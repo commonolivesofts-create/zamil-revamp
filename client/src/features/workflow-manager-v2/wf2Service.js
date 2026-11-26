@@ -8,6 +8,7 @@ import {
   list,
   readColumnValue,
   readDelegation,
+  readRuntimeException,
   readDelegationOptions,
   readDelegationPerson,
   readEmployee,
@@ -373,6 +374,12 @@ export function createWf2Service({ client }) {
         comment,
       })
       return readWorkflowVersionDetail(data)
+    },
+
+    // --- Runtime problems (E1) ---------------------------------------------------------------------
+    async listExceptions({ page, pageSize, status } = {}, { signal } = {}) {
+      const result = await client.get(`${BASE}/exceptions`, { params: query({ page, pageSize, status }), signal })
+      return readPage(result, readRuntimeException)
     },
 
     // --- Delegations (M5): `admin` selects /delegations (anyone's) over /my/delegations -------------

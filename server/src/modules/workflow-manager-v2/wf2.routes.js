@@ -1,9 +1,14 @@
 import { Router } from 'express';
 import { createRequireCsrfToken } from '../../middleware/csrf.js';
 import { validate } from '../../middleware/validate.js';
-import { sendSuccess } from '../../shared/responses/apiResponse.js';
+import { sendPaginated, sendSuccess } from '../../shared/responses/apiResponse.js';
 import { PERMISSIONS } from './wf2.catalog.js';
-import { emptyBodySchema, emptyQuerySchema, rowVersionBodySchema } from './wf2.validation.js';
+import {
+  emptyBodySchema,
+  emptyQuerySchema,
+  exceptionListQuerySchema,
+  rowVersionBodySchema,
+} from './wf2.validation.js';
 import { createFormsController } from './forms/forms.controller.js';
 import { registerMappingRoutes } from './mapping/mapping.routes.js';
 import { registerWorkflowRoutes } from './workflows/workflows.routes.js';
@@ -101,6 +106,16 @@ export function createWf2Router({ services, authenticate, authorize, auditServic
 
   // --- Delegations (M5) -------------------------------------------------------------------------
   registerDelegationRoutes(router, { read, write, P, service: services.delegations });
+
+  // --- Runtime problems (E1): submissions V2 refused, for administrators to fix -----------------
+  router.get(
+    '/exceptions',
+    ...read([P.RECOVERY, 'MANAGE'], { query: exceptionListQuerySchema }),
+    async (req, res) => {
+      const { total, items } = await services.runtime.listExceptions(req.query);
+      sendPaginated(res, items, { page: req.query.page, limit: req.query.pageSize, total });
+    },
+  );
 
   return router;
 }

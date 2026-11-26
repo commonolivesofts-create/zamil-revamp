@@ -232,6 +232,9 @@ export const Wf2MyDelegationsPage = lazy(
 export const Wf2DelegationsPage = lazy(
   () => import('@/features/workflow-manager-v2/pages/Wf2DelegationsPage.jsx'),
 )
+export const Wf2ProblemsPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2ProblemsPage.jsx'),
+)
 export const Wf2MappingPage = lazy(
   () => import('@/features/workflow-manager-v2/pages/Wf2MappingPage.jsx'),
 )

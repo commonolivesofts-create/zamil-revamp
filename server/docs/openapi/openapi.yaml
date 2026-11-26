@@ -13911,6 +13911,59 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/exceptions:
+    get:
+      operationId: wf2ListExceptions
+      tags:
+        - Workflow Manager V2
+      summary: Runtime problems
+      description: Submissions V2 refused (no published workflow, no matching route, an approver who cannot act, a record that cannot be read, a form status that could not be set) and later runtime problems, newest first. Recorded in their own transaction, so they remain although the form's submission rolled back. Requires `WORKFLOW_MANAGER_V2.RECOVERY:MANAGE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2Page'
+        - $ref: '#/components/parameters/Wf2PageSize'
+        - name: status
+          in: query
+          schema:
+            enum:
+              - OPEN
+              - RESOLVED
+              - DISMISSED
+      responses:
+        '200':
+          description: Runtime problems
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                  - pagination
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Wf2Exception'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+                  meta:
+                    $ref: '#/components/schemas/ResponseMeta'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/workflows/{workflowId}/versions/{versionId}/simulate:
     post:
       operationId: wf2SimulateWorkflowVersion
@@ -17268,6 +17321,66 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Wf2Issue'
+    Wf2Exception:
+      type: object
+      properties:
+        exceptionId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        formId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        formCode:
+          type:
+            - string
+            - 'null'
+        formName:
+          type:
+            - string
+            - 'null'
+        instanceId:
+          type:
+            - string
+            - 'null'
+          pattern: ^[1-9][0-9]{0,18}$
+        eventCode:
+          type:
+            - string
+            - 'null'
+        recordKey:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+        errorCode:
+          type: string
+          description: MAPPING_NOT_PUBLISHED, RECORD_NOT_FOUND, RECORD_INVALID, NO_WORKFLOW, BINDING_AMBIGUOUS, NO_ROUTE, APPROVERS_UNAVAILABLE, STATUS_NOT_APPLIED, …
+        message:
+          type: string
+        detail:
+          type:
+            - object
+            - 'null'
+        status:
+          enum:
+            - OPEN
+            - RESOLVED
+            - DISMISSED
+        createdAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        createdBy:
+          type:
+            - string
+            - 'null'
+          pattern: ^[1-9][0-9]{0,18}$
+        createdByName:
+          type:
+            - string
+            - 'null'
     Wf2SimulateRequest:
       allOf:
         - $ref: '#/components/schemas/Wf2ResolveRequest'

@@ -6,6 +6,7 @@ import { createPublication } from './publication/publication.service.js';
 import { createResolverEngine } from './resolvers/resolverEngine.js';
 import { createTemplatesService } from './templates/templates.service.js';
 import { createDelegationsService } from './delegations/delegations.service.js';
+import { createSubmissionService } from './runtime/submission.service.js';
 import {
   createWorkflowCompatibility,
   createWorkflowsService,
@@ -38,6 +39,17 @@ export function createWorkflowManagerV2Router({
   const services = {
     templates,
     delegations: createDelegationsService({ ...common, repository: repositories.delegations }),
+    runtime: createSubmissionService({
+      ...common,
+      repository: repositories.runtime,
+      forms: repositories.forms,
+      mappings: repositories.mappings,
+      dictionary: repositories.dictionary,
+      workflows: repositories.workflows,
+      templates: repositories.templates,
+      resolver: createResolverEngine({ repository: repositories.resolver }),
+      handlers,
+    }),
     overview: createOverviewService({ ...common, repository: repositories.overview }),
     forms: createFormsService({ ...common, repository: repositories.forms, handlers }),
     mappings: createMappingService({
