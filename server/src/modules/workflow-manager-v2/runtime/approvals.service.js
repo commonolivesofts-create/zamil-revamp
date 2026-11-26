@@ -100,6 +100,23 @@ export function createApprovalsService({
   const designOf = (levels, stage) =>
     levels.find((l) => l.id === stage.levelId) ?? levels[stage.stageNo - 1];
 
+  /** The form handler's own access rule for the record (no handler or an error: no link). */
+  async function formAllows(c, instance, actor) {
+    const handler = handlers.get(instance.formCode);
+    if (!handler) return false;
+    try {
+      return (
+        (await handler.canView(c, { userId: actor.userId, recordKey: instance.recordKey })) === true
+      );
+    } catch (error) {
+      logger.warn(
+        { err: error, formCode: instance.formCode },
+        'Workflow V2 form access check failed',
+      );
+      return false;
+    }
+  }
+
   async function requireVisible(c, actor, instanceId) {
     const instance = await repository.findRequest(c, instanceId);
     if (!instance) throw notFound('Request');
@@ -154,7 +171,10 @@ export function createApprovalsService({
     const { snapshot, recordKey, detailRoute, ...summary } = instance;
     return {
       ...summary,
-      recordLink: recordLink(detailRoute, recordKey),
+      // The form decides who may open its record (its own record and organization rules).
+      recordLink: (await formAllows(c, instance, actor))
+        ? recordLink(detailRoute, recordKey)
+        : null,
       fields: config.fields.map((f) => ({
         key: f.key,
         label: f.label,

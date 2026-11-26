@@ -56,7 +56,8 @@ export async function setupLiveForm({
   const handler = {
     formCode: 'PR',
     fail: false,
-    canView: async () => true,
+    hiddenFrom: [],
+    canView: async (_c, { userId }) => !handler.hiddenFrom.includes(userId),
     applyStatus: async (_c, change) => {
       if (handler.fail) throw new Error('form table locked');
       applied.push(change);
