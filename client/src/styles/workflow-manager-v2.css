@@ -1643,18 +1643,6 @@ a.zrv-wf2-stat:focus-visible {
   margin-top: 8px;
 }
 
-@media (max-width: 640px) {
-  .zrv-wf2-list__tools,
-  .zrv-wf2-search {
-    flex: 1 1 100%;
-    max-width: none;
-  }
-  .zrv-wf2-filter,
-  .zrv-wf2-filter .ux-select {
-    flex: 1 1 auto;
-    width: 100%;
-  }
-}
 .zrv-wf2-fine {
   color: var(--wf2-fine);
   font-size: 12px;
@@ -2136,5 +2124,134 @@ a.zrv-wf2-stat:focus-visible {
   .zrv-wf2-flow,
   .zrv-wf2-journey-flow {
     scroll-snap-type: none;
+  }
+}
+
+/* =============================================================================================
+ * U4 — list bar layout: one line when the card is wide; under the title (wrapping only when
+ * needed) when narrow; a tidy two-column grid on phones. Sized by the card, not the window.
+ * =========================================================================================== */
+.zrv-wf2-page .zrv-wf2-list {
+  container-type: inline-size;
+}
+.zrv-wf2-list__bar {
+  flex-wrap: nowrap;
+}
+.zrv-wf2-list__title {
+  flex: none;
+  white-space: nowrap;
+}
+.zrv-wf2-list__tools {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+.zrv-wf2-search {
+  flex: 1 1 220px;
+  min-width: 170px;
+  max-width: 340px;
+}
+.zrv-wf2-filter {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.zrv-wf2-page .zrv-wf2-filter .ux-select {
+  width: auto;
+  min-width: 128px;
+  max-width: 210px;
+  min-height: 36px;
+  height: 36px;
+  padding-block: 0;
+}
+.zrv-wf2-seg {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.zrv-wf2-list__tools .zrv-wf2-check {
+  flex: none;
+  white-space: nowrap;
+}
+
+@container (max-width: 880px) {
+  .zrv-wf2-list__bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .zrv-wf2-list__tools {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .zrv-wf2-search {
+    max-width: none;
+  }
+}
+@container (max-width: 520px) {
+  .zrv-wf2-list__tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .zrv-wf2-search,
+  .zrv-wf2-list__tools > .zrv-wf2-seg {
+    grid-column: 1 / -1;
+  }
+  .zrv-wf2-page .zrv-wf2-filter .ux-select {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+  .zrv-wf2-list__tools > .zrv-wf2-seg {
+    display: flex;
+  }
+  .zrv-wf2-list__tools > .zrv-wf2-seg button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+/* U4 — flow cards fill the row and scroll only when there are many levels */
+.zrv-wf2-fnode,
+.zrv-wf2-jnode {
+  flex: 1 0 200px;
+  width: auto;
+  max-width: 300px;
+}
+.zrv-wf2-fnode--start,
+.zrv-wf2-fnode--end,
+.zrv-wf2-jnode--start,
+.zrv-wf2-jnode--end {
+  flex: 0 0 160px;
+}
+.zrv-wf2-jnode__people li[data-overdue='true'] small {
+  color: var(--wf2-bad-text);
+}
+@media (max-width: 640px) {
+  .zrv-wf2-fnode,
+  .zrv-wf2-jnode,
+  .zrv-wf2-fnode--start,
+  .zrv-wf2-fnode--end,
+  .zrv-wf2-jnode--start,
+  .zrv-wf2-jnode--end {
+    flex: 0 0 auto;
+    max-width: none;
+  }
+}
+.zrv-wf2-fnode,
+.zrv-wf2-jnode {
+  flex-basis: 175px;
+}
+.zrv-wf2-fnode--start,
+.zrv-wf2-fnode--end,
+.zrv-wf2-jnode--start,
+.zrv-wf2-jnode--end {
+  flex-basis: 140px;
+}
+.zrv-wf2-flow,
+.zrv-wf2-journey-flow {
+  gap: 24px;
+}
+@container (max-width: 520px) {
+  .zrv-wf2-list__tools {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

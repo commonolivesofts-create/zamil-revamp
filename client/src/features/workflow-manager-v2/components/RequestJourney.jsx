@@ -29,14 +29,15 @@ const END = {
   RETURNED: ['warn', 'undo-2'],
   IN_PROCESS: ['pending', 'flag'],
 }
-const PERSON_STATE = (state, task) =>
-  state === 'waiting'
-    ? task?.dueAt
-      ? `Waiting · due ${formatInstant(task.dueAt)}`
-      : 'Waiting'
-    : state === 'planned'
-      ? 'Will be asked'
-      : (OUTCOME_LABELS[state] ?? state)
+// In the journey a level that has not started yet is "Not started" (not "Waiting", which is
+// what the person on the current level is doing).
+const JOURNEY_STAGE_LABELS = { ...STAGE_STATUS_LABELS, PENDING: 'Not started', ACTIVE: 'In progress' }
+const PERSON_STATE = (state, task) => {
+  if (state === 'planned') return 'Will be asked'
+  if (state !== 'waiting') return OUTCOME_LABELS[state] ?? state
+  if (!task?.dueAt) return 'Waiting'
+  return Date.parse(task.dueAt) < Date.now() ? `Overdue since ${formatInstant(task.dueAt)}` : `Waiting · due ${formatInstant(task.dueAt)}`
+}
 
 /** Banner: where the request is now and who has to act. */
 export function RequestNow({ request }) {
@@ -67,7 +68,7 @@ export function RequestJourney({ request, renderTaskAction }) {
   const [endTone, endIcon] = END[request.status] ?? END.IN_PROCESS
   return (
     <ol className="zrv-wf2-journey-flow" aria-label="Approval journey">
-      <li className="zrv-wf2-jnode" data-state="done">
+      <li className="zrv-wf2-jnode zrv-wf2-jnode--start" data-state="done">
         <span className="zrv-wf2-jnode__icon" aria-hidden="true">
           <OrvexaIcon name="send" />
         </span>
@@ -87,10 +88,14 @@ export function RequestJourney({ request, renderTaskAction }) {
             {stage.iterationNo > 1 && ` · round ${stage.iterationNo}`}
           </span>
           <b>{stage.levelName}</b>
-          <span className="zrv-wf2-jnode__status">{STAGE_STATUS_LABELS[stage.status] ?? stage.status}</span>
+          <span className="zrv-wf2-jnode__status">{JOURNEY_STAGE_LABELS[stage.status] ?? stage.status}</span>
           <ul className="zrv-wf2-jnode__people">
             {stagePeople(request, stage).map((person) => (
-              <li key={person.key} data-state={person.state}>
+              <li
+                key={person.key}
+                data-state={person.state}
+                data-overdue={person.state === 'waiting' && person.task?.dueAt && Date.parse(person.task.dueAt) < Date.now() ? 'true' : undefined}
+              >
                 <span className="zrv-wf2-jnode__name">
                   {person.name}
                   {person.forName && <small> for {person.forName}</small>}
