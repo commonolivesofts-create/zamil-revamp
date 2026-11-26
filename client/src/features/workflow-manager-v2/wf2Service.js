@@ -28,6 +28,7 @@ import {
   readFormFields,
   readMappingDetail,
   readMappingVersion,
+  readFormCodeOption,
   readModuleOption,
   readOverview,
   readPage,
@@ -128,6 +129,10 @@ export function createWf2Service({ client }) {
     async listModules({ signal } = {}) {
       const { data } = await client.get(`${BASE}/lookups/modules`, { signal })
       return list(data, readModuleOption)
+    },
+    async listFormCodes({ signal } = {}) {
+      const { data } = await client.get(`${BASE}/lookups/form-codes`, { signal })
+      return list(data, readFormCodeOption)
     },
     async createForm(values) {
       const { data } = await client.post(`${BASE}/forms`, values)

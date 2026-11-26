@@ -205,3 +205,54 @@ test('client permission keys equal the backend V2 catalogue and routes', async (
     assert.ok(clientKeys.has(resourceAction), `${key} unknown`)
   }
 })
+
+test('register form: catalogue form codes are matched as you type and fill name and module', async () => {
+  const { matchFormCodes, applyFormCode } = await import('../src/features/workflow-manager-v2/wf2Model.js')
+  const { readFormCodeOption } = await import('../src/features/workflow-manager-v2/wf2Contract.js')
+  const options = [
+    { formCode: 'REQUISITIONS', formName: 'Personal Requisitions', moduleCode: 'HR', moduleName: 'Human Resources', registeredFormId: null },
+    { formCode: 'SICK_LEAVE', formName: 'Sick leave', moduleCode: 'HR_EMPLOYEE_SERVICES', moduleName: 'Employee services', registeredFormId: null },
+    { formCode: 'SICK_LEAVE_REPORT', formName: 'Sick leave report', moduleCode: 'HR_EMPLOYEE_SERVICES', moduleName: 'Employee services', registeredFormId: '4' },
+    { formCode: 'TRANSFER', formName: 'Transfer request', moduleCode: 'HR_EMPLOYEE_SERVICES', moduleName: 'Employee services', registeredFormId: null },
+  ].map(readFormCodeOption)
+
+  assert.deepEqual(matchFormCodes(options, 'sick').map((o) => o.formCode), ['SICK_LEAVE', 'SICK_LEAVE_REPORT'])
+  assert.deepEqual(matchFormCodes(options, 'transfer req').map((o) => o.formCode), ['TRANSFER'])
+  assert.deepEqual(matchFormCodes(options, 'human').map((o) => o.formCode), ['REQUISITIONS'])
+  assert.equal(matchFormCodes(options, '').at(-1).formCode, 'SICK_LEAVE_REPORT', 'registered codes come last')
+  assert.equal(matchFormCodes(options, '', 2).length, 2)
+
+  const empty = { formCode: '', formName: '', moduleCode: '' }
+  const first = applyFormCode(empty, options[1], {}, ['HR', 'HR_EMPLOYEE_SERVICES'])
+  assert.deepEqual(first.values, { formCode: 'SICK_LEAVE', formName: 'Sick leave', moduleCode: 'HR_EMPLOYEE_SERVICES' })
+  // A second pick replaces what was filled automatically…
+  const second = applyFormCode(first.values, options[0], first.auto, ['HR', 'HR_EMPLOYEE_SERVICES'])
+  assert.equal(second.values.formName, 'Personal Requisitions')
+  assert.equal(second.values.moduleCode, 'HR')
+  // …but never what the user typed, and never a module they cannot choose.
+  const typed = applyFormCode({ formCode: '', formName: 'My own name', moduleCode: '' }, options[0], {}, ['HR_EMPLOYEE_SERVICES'])
+  assert.equal(typed.values.formName, 'My own name')
+  assert.equal(typed.values.moduleCode, '')
+})
+
+test('new workflow / template dialogs: codes are suggested from the name and checked live', async () => {
+  const { suggestCode, codeProblem } = await import('../src/features/workflow-manager-v2/wf2Model.js')
+  assert.equal(suggestCode('Sick leave (HR) – approval'), 'SICK_LEAVE_HR_APPROVAL')
+  assert.equal(suggestCode('  2024 budget review '), 'BUDGET_REVIEW')
+  assert.equal(suggestCode(''), '')
+  assert.equal(suggestCode('a'.repeat(100)).length, 80)
+  assert.equal(codeProblem(''), 'Enter a code.')
+  assert.equal(codeProblem('1ABC'), 'Start with a capital letter.')
+  assert.equal(codeProblem('ABC-1'), 'Use capital letters, digits and _ only.')
+  assert.equal(codeProblem('A'.repeat(81)), 'Use at most 80 characters.')
+  assert.equal(codeProblem('PERSONNEL_REQUISITION'), null)
+})
+
+test('form codes lookup reads the catalogue suggestions', async () => {
+  const { service, calls } = serviceWith(
+    async () => success([{ formCode: 'SICK_LEAVE', formName: 'Sick leave', moduleCode: 'HR', moduleName: null, registeredFormId: null }]),
+  )
+  const items = await service.listFormCodes()
+  assert.match(calls[0].url, /\/workflow-v2\/lookups\/form-codes$/)
+  assert.equal(items[0].formName, 'Sick leave')
+})

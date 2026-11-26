@@ -13,7 +13,7 @@ import {
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import Wf2FormEditor from '../components/Wf2FormEditor.jsx'
-import { Callout, FormJourney, LifecycleBadge, ReadinessBadge, Wf2Page } from '../components/Wf2Ui.jsx'
+import { Callout, FormJourney, LifecycleBadge, LookupProblem, ReadinessBadge, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { EVENT_LABELS, PATHS, WF2 } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
@@ -32,6 +32,7 @@ function useModules() {
 function NewForm() {
   const navigate = useNavigate()
   const modules = useModules()
+  const formCodes = useResource('wf2-form-codes', (signal) => wf2Service.listFormCodes({ signal }))
   const action = useWf2Action()
   const save = async (payload) => {
     const outcome = await action.run(() => wf2Service.createForm(payload))
@@ -41,14 +42,16 @@ function NewForm() {
     <Wf2Page
       eyebrow="Workflow Manager V2"
       title="Register form"
-      description="Register an existing form once; mapping and workflows come next."
+      description="Pick the form from the permission catalogue — its name and module fill in for you."
     >
+      <LookupProblem items={[{ resource: formCodes, label: 'the form codes of the permission catalogue' }]} />
       <Panel>
         <ResourceState resource={modules} label="modules" empty="No module is available." isEmpty={() => false} loadingVariant="form">
           {(list) => (
             <Wf2FormEditor
               form={null}
               modules={list}
+              formCodes={formCodes.data ?? []}
               pending={action.pending}
               feedback={action.feedback}
               serverErrors={action.fieldErrors}

@@ -11783,6 +11783,41 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/lookups/form-codes:
+    get:
+      operationId: wf2ListFormCodes
+      tags:
+        - Workflow Manager V2
+      summary: Form codes from the permission catalogue
+      description: Active resources of the permission catalogue offered as form codes when a form is registered, with their business name and module, and the V2 form already registered under the same code (registeredFormId). Codes that do not match the form-code pattern and protected modules are left out. Requires `WORKFLOW_MANAGER_V2.FORMS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: Form code suggestions
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Wf2FormCodeOption'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/forms:
     get:
       operationId: wf2ListForms
@@ -16991,6 +17026,29 @@ components:
         moduleCode:
           type: string
         moduleName:
+          type:
+            - string
+            - 'null'
+    Wf2FormCodeOption:
+      type: object
+      additionalProperties: false
+      required:
+        - formCode
+        - moduleCode
+      properties:
+        formCode:
+          type: string
+        formName:
+          type:
+            - string
+            - 'null'
+        moduleCode:
+          type: string
+        moduleName:
+          type:
+            - string
+            - 'null'
+        registeredFormId:
           type:
             - string
             - 'null'

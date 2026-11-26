@@ -166,6 +166,32 @@ describe('workflow manager V2 — form registry (M1)', () => {
     }
   });
 
+  it('offers catalogue resources as form codes, with their name and module', async () => {
+    const hr = f.store.state.rbac.modules.find((m) => m.moduleCode === 'HR_FORMS');
+    const security = f.store.state.rbac.modules.find(
+      (m) => m.moduleCode === 'SECURITY_ADMINISTRATION',
+    );
+    f.rbac.addResource(hr, 'PERSONNEL_REQUISITION', { resourceName: 'Personnel Requisition' });
+    f.rbac.addResource(hr, 'SICK_LEAVE', { resourceName: 'Sick Leave' });
+    f.rbac.addResource(hr, 'bad-code', { resourceName: 'Not a valid code' });
+    f.rbac.addResource(security, 'ROLES', { resourceName: 'Roles' });
+    const form = await create();
+
+    const res = await f.get('/lookups/form-codes');
+    assert.equal(res.status, 200);
+    const byCode = Object.fromEntries(res.body.data.map((item) => [item.formCode, item]));
+    assert.deepEqual(byCode.SICK_LEAVE, {
+      formCode: 'SICK_LEAVE',
+      formName: 'Sick Leave',
+      moduleCode: 'HR_FORMS',
+      moduleName: 'HR Forms',
+      registeredFormId: null,
+    });
+    assert.equal(byCode.PERSONNEL_REQUISITION.registeredFormId, form.formId);
+    assert.ok(!byCode['bad-code'], 'codes the registry would refuse are not offered');
+    assert.ok(!byCode.ROLES, 'protected modules are hidden');
+  });
+
   it('reports persisted overview counts', async () => {
     await create();
     const res = await f.get('/overview', 'viewer');

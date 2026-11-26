@@ -18,10 +18,11 @@ import { LifecycleBadge, LookupProblem, StepDot, Wf2Feedback, Wf2Page } from '..
 import { ActionsStep, FormsStep, LevelsStep, RoutesStep } from '../designer/DesignerSteps.jsx'
 import HierarchyPreview from '../designer/HierarchyPreview.jsx'
 import WhoApproves from '../designer/WhoApproves.jsx'
+import { NameCodeFields } from '../components/Wf2Fields.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { DESIGN_STEPS, designFindingsByStep, designStepOf } from '../wf2DesignModel.js'
 import { publicationActions } from '../wf2MappingModel.js'
-import { PATHS, WF2 } from '../wf2Model.js'
+import { PATHS, WF2, suggestCode, codeProblem } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 import '@/styles/workflow-manager-v2.css'
 
@@ -74,7 +75,7 @@ export default function Wf2WorkflowPage() {
                   <OrvexaIcon name="arrow-left" className="size-4" /> All workflows
                 </Link>
                 {selected && can(WF2.WORKFLOWS_CREATE) && (
-                  <button type="button" className="btn-secondary" onClick={() => { action.reset(); setCopy({ workflowName: `${wf.workflowName} (copy)`, workflowCode: '', fromVersionId: selected.workflowVersionId }) }}>
+                  <button type="button" className="btn-secondary" onClick={() => { action.reset(); setCopy({ workflowName: `${wf.workflowName} (copy)`, workflowCode: suggestCode(`${wf.workflowName} copy`), codeAuto: true, fromVersionId: selected.workflowVersionId }) }}>
                     <OrvexaIcon name="copy" className="size-4" /> Copy to a new workflow
                   </button>
                 )}
@@ -119,24 +120,25 @@ export default function Wf2WorkflowPage() {
                 confirmLabel="Create copy"
                 pending={action.pending}
                 feedback={action.feedback}
-                confirmDisabled={!copy.workflowName.trim() || !/^[A-Z][A-Z0-9_]{0,79}$/.test(copy.workflowCode)}
+                confirmDisabled={!copy.workflowName.trim() || Boolean(codeProblem(copy.workflowCode))}
                 onClose={() => setCopy(null)}
                 onConfirm={async () => {
-                  const outcome = await action.run(() => wf2Service.cloneWorkflow(wf.workflowId, { ...copy, workflowName: copy.workflowName.trim() }))
+                  const outcome = await action.run(() =>
+                    wf2Service.cloneWorkflow(wf.workflowId, { workflowName: copy.workflowName.trim(), workflowCode: copy.workflowCode.trim(), fromVersionId: copy.fromVersionId }),
+                  )
                   if (outcome.status === 'success') {
                     setCopy(null)
                     navigate(PATHS.workflow(outcome.value.workflowId))
                   }
                 }}
               >
-                <div className="field zrv-admin-field">
-                  <label htmlFor="wf2-copy-name">Name</label>
-                  <input id="wf2-copy-name" className="ux-input" maxLength={200} value={copy.workflowName} onChange={(e) => setCopy({ ...copy, workflowName: e.target.value })} />
-                </div>
-                <div className="field zrv-admin-field">
-                  <label htmlFor="wf2-copy-code">Code (permanent)</label>
-                  <input id="wf2-copy-code" className="ux-input" maxLength={80} value={copy.workflowCode} placeholder="e.g. TRANSFER_APPROVAL" onChange={(e) => setCopy({ ...copy, workflowCode: e.target.value.toUpperCase() })} />
-                </div>
+                <NameCodeFields
+                  prefix="wf2-copy"
+                  value={{ name: copy.workflowName, code: copy.workflowCode, codeAuto: copy.codeAuto }}
+                  codeError={action.fieldErrors.workflowCode}
+                  disabled={action.pending}
+                  onChange={(next) => setCopy({ ...copy, workflowName: next.name, workflowCode: next.code, codeAuto: next.codeAuto })}
+                />
               </ConfirmDialog>
             )}
             {confirmActive && (

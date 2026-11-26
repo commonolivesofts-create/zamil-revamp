@@ -217,6 +217,23 @@ export function installWf2(store) {
         .filter((m) => m.isActive)
         .map((m) => ({ moduleCode: m.moduleCode, moduleName: m.moduleName }));
     },
+    async listFormCodeCandidates() {
+      const resources = store.state.rbac?.resources ?? [];
+      return modules()
+        .filter((m) => m.isActive)
+        .flatMap((m) =>
+          resources
+            .filter((r) => r.moduleId === m.moduleId && r.isActive !== false)
+            .map((r) => ({
+              formCode: r.resourceCode,
+              formName: r.resourceName,
+              moduleCode: m.moduleCode,
+              moduleName: m.moduleName,
+              registeredFormId:
+                t().forms.find((f) => f.formCode === r.resourceCode)?.formId ?? null,
+            })),
+        );
+    },
     async findActiveModule(_c, moduleCode) {
       const m = modules().find((x) => x.moduleCode === moduleCode && x.isActive);
       return m ? { moduleCode: m.moduleCode, moduleName: m.moduleName } : null;

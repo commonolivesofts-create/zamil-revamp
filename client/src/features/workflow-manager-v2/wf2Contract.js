@@ -105,6 +105,18 @@ export function readModuleOption(value) {
   return Object.freeze({ moduleCode: string(value.moduleCode), moduleName: text(value.moduleName) })
 }
 
+/** A permission-catalogue resource offered as a form code when a form is registered. */
+export function readFormCodeOption(value) {
+  check(isObject(value))
+  return Object.freeze({
+    formCode: string(value.formCode),
+    formName: text(value.formName),
+    moduleCode: string(value.moduleCode),
+    moduleName: text(value.moduleName),
+    registeredFormId: optionalId(value.registeredFormId),
+  })
+}
+
 // --- overview ----------------------------------------------------------------------------------
 export function readOverview(value) {
   check(isObject(value) && isObject(value.forms) && isObject(value.workflows))

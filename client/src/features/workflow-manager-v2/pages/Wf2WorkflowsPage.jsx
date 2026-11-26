@@ -12,12 +12,15 @@ import {
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { EmptyState, LifecycleBadge, ListCard, NameCell, RowOpen, SearchBox, Wf2Page } from '../components/Wf2Ui.jsx'
+import { ChoiceCards, NameCodeFields } from '../components/Wf2Fields.jsx'
 import useWf2Action from '../useWf2Action.js'
-import { localName } from '../wf2MappingModel.js'
-import { PAGE_SIZE, PATHS, WF2 } from '../wf2Model.js'
+import { PAGE_SIZE, PATHS, WF2, codeProblem } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 
-const CODE = /^[A-Z][A-Z0-9_]{0,79}$/
+const DESIGN_MODES = [
+  { value: 'STANDARD', title: 'Standard', detail: 'One route: the same levels for every request.', icon: 'list-ordered' },
+  { value: 'ADVANCED', title: 'Advanced', detail: 'Several routes chosen by conditions, such as amount.', icon: 'git-fork' },
+]
 
 // Reusable workflows (GET /workflow-v2/workflows, WORKFLOWS:VIEW) and "New workflow" (CREATE).
 export default function Wf2WorkflowsPage() {
@@ -31,13 +34,13 @@ export default function Wf2WorkflowsPage() {
   const query = { page, pageSize: PAGE_SIZE, search }
   const workflows = useResource(`wf2-workflows:${JSON.stringify(query)}`, (signal) => wf2Service.listWorkflows(query, { signal }))
   const [creating, setCreating] = useState(false)
-  const [values, setValues] = useState({ workflowName: '', workflowCode: '', designMode: 'STANDARD' })
+  const [values, setValues] = useState({ workflowName: '', workflowCode: '', designMode: 'STANDARD', codeAuto: true })
   const action = useWf2Action()
   const startCreate = () => {
     action.reset()
+    setValues({ workflowName: '', workflowCode: '', designMode: 'STANDARD', codeAuto: true })
     setCreating(true)
   }
-  const codeError = values.workflowCode && !CODE.test(values.workflowCode) ? 'Capital letters, digits and _ only, starting with a letter.' : null
 
   return (
     <Wf2Page
@@ -141,47 +144,33 @@ export default function Wf2WorkflowsPage() {
       {creating && (
         <ConfirmDialog
           title="New workflow"
-          description="It starts with one level (the requester's direct supervisor) that you can change in the designer."
+          description="It starts with one level — the requester’s direct supervisor — that you can change in the designer."
           confirmLabel="Create workflow"
           pending={action.pending}
           feedback={action.feedback}
-          confirmDisabled={!values.workflowName.trim() || !CODE.test(values.workflowCode)}
+          confirmDisabled={!values.workflowName.trim() || Boolean(codeProblem(values.workflowCode))}
           onClose={() => setCreating(false)}
           onConfirm={async () => {
-            const outcome = await action.run(() => wf2Service.createWorkflow({ workflowCode: values.workflowCode, workflowName: values.workflowName.trim(), designMode: values.designMode }))
+            const outcome = await action.run(() => wf2Service.createWorkflow({ workflowCode: values.workflowCode.trim(), workflowName: values.workflowName.trim(), designMode: values.designMode }))
             if (outcome.status === 'success') navigate(PATHS.workflow(outcome.value.workflowId))
           }}
         >
-          <div className="field zrv-admin-field">
-            <label htmlFor="wf2-new-name">Name</label>
-            <input
-              id="wf2-new-name"
-              className="ux-input"
-              maxLength={200}
-              value={values.workflowName}
-              onChange={(e) => {
-                const workflowName = e.target.value
-                const suggested = localName(workflowName).replace(/([A-Z])/g, '_$1').toUpperCase().slice(0, 80)
-                setValues((v) => ({ ...v, workflowName, workflowCode: !v.workflowCode || v.codeAuto ? suggested : v.workflowCode, codeAuto: !v.workflowCode || v.codeAuto }))
-              }}
-            />
-          </div>
-          <div className="field zrv-admin-field">
-            <label htmlFor="wf2-new-code">Code (permanent)</label>
-            <input id="wf2-new-code" className="ux-input" maxLength={80} aria-invalid={Boolean(codeError) || undefined} value={values.workflowCode} onChange={(e) => setValues((v) => ({ ...v, workflowCode: e.target.value.toUpperCase(), codeAuto: false }))} />
-            {(codeError || action.fieldErrors.workflowCode) && <small className="zrv-auth-field-error">{codeError || action.fieldErrors.workflowCode}</small>}
-          </div>
-          <fieldset className="field zrv-admin-field">
-            <legend>Design mode</legend>
-            <div className="zrv-wf2-checks">
-              {[['STANDARD', 'Standard — one route'], ['ADVANCED', 'Advanced — conditional routes']].map(([mode, label]) => (
-                <label key={mode} className="zrv-wf2-check">
-                  <input type="radio" name="wf2-new-mode" checked={values.designMode === mode} onChange={() => setValues((v) => ({ ...v, designMode: mode }))} />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <NameCodeFields
+            prefix="wf2-new"
+            value={{ name: values.workflowName, code: values.workflowCode, codeAuto: values.codeAuto }}
+            namePlaceholder="e.g. Personnel requisition approval"
+            codeError={action.fieldErrors.workflowCode}
+            disabled={action.pending}
+            onChange={(next) => setValues((v) => ({ ...v, workflowName: next.name, workflowCode: next.code, codeAuto: next.codeAuto }))}
+          />
+          <ChoiceCards
+            legend="Design mode"
+            single
+            options={DESIGN_MODES}
+            value={values.designMode}
+            disabled={action.pending}
+            onToggle={(designMode) => setValues((v) => ({ ...v, designMode }))}
+          />
         </ConfirmDialog>
       )}
     </Wf2Page>

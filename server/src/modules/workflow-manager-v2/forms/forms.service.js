@@ -5,6 +5,7 @@ import {
 } from '../../../database/oracle.js';
 import { logger as defaultLogger } from '../../../shared/logger/index.js';
 import { PROTECTED_MODULE_CODES } from '../wf2.catalog.js';
+import { CODE } from '../wf2.validation.js';
 import {
   conflict,
   invalid,
@@ -83,6 +84,17 @@ export function createFormsService({
     async listModules() {
       const modules = await read((c) => repository.listActiveModules(c));
       return modules.filter((m) => !PROTECTED_MODULE_CODES.includes(m.moduleCode));
+    },
+
+    /** Catalogue resources offered as form codes (valid codes only, protected modules hidden). */
+    async listFormCodes() {
+      const candidates = await read((c) => repository.listFormCodeCandidates(c));
+      return candidates.filter(
+        (item) =>
+          !PROTECTED_MODULE_CODES.includes(item.moduleCode) &&
+          CODE.test(item.formCode) &&
+          item.formCode.length <= 80,
+      );
     },
 
     async createForm(actor, body) {

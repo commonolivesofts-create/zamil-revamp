@@ -11,13 +11,12 @@ import {
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { EmptyState, FilterSelect, LifecycleBadge, ListCard, NameCell, RowOpen, Wf2Page } from '../components/Wf2Ui.jsx'
+import { LiveField, NameCodeFields } from '../components/Wf2Fields.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { TEMPLATE_EVENTS } from '../wf2Contract.js'
 import { TEMPLATE_EVENT_LABELS } from '../wf2DesignModel.js'
-import { PAGE_SIZE, PATHS, WF2 } from '../wf2Model.js'
+import { PAGE_SIZE, PATHS, WF2, codeProblem } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
-
-const CODE = /^[A-Z][A-Z0-9_]{0,79}$/
 
 // Reusable email templates (GET /workflow-v2/templates, TEMPLATES:VIEW) and "New template".
 export default function Wf2TemplatesPage() {
@@ -32,7 +31,7 @@ export default function Wf2TemplatesPage() {
   const [creating, setCreating] = useState(null)
   const startCreate = () => {
     action.reset()
-    setCreating({ templateName: '', templateCode: '', eventCode: eventCode || 'TASK_ASSIGNED' })
+    setCreating({ templateName: '', templateCode: '', codeAuto: true, eventCode: eventCode || 'TASK_ASSIGNED' })
   }
 
   return (
@@ -130,29 +129,32 @@ export default function Wf2TemplatesPage() {
           confirmLabel="Create template"
           pending={action.pending}
           feedback={action.feedback}
-          confirmDisabled={!creating.templateName.trim() || !CODE.test(creating.templateCode)}
+          confirmDisabled={!creating.templateName.trim() || Boolean(codeProblem(creating.templateCode))}
           onClose={() => setCreating(null)}
           onConfirm={async () => {
-            const outcome = await action.run(() => wf2Service.createTemplate({ ...creating, templateName: creating.templateName.trim() }))
+            const outcome = await action.run(() =>
+              wf2Service.createTemplate({ templateName: creating.templateName.trim(), templateCode: creating.templateCode.trim(), eventCode: creating.eventCode }),
+            )
             if (outcome.status === 'success') navigate(PATHS.template(outcome.value.templateId))
           }}
         >
-          <div className="field zrv-admin-field">
-            <label htmlFor="wf2-tpl-new-name">Name</label>
-            <input id="wf2-tpl-new-name" className="ux-input" maxLength={200} value={creating.templateName} onChange={(e) => setCreating({ ...creating, templateName: e.target.value })} />
-          </div>
-          <div className="field zrv-admin-field">
-            <label htmlFor="wf2-tpl-new-code">Code (permanent)</label>
-            <input id="wf2-tpl-new-code" className="ux-input" maxLength={80} placeholder="e.g. TASK_ASSIGNED_STANDARD" value={creating.templateCode} onChange={(e) => setCreating({ ...creating, templateCode: e.target.value.toUpperCase() })} />
-          </div>
-          <div className="field zrv-admin-field">
-            <label htmlFor="wf2-tpl-new-event">Event</label>
-            <select id="wf2-tpl-new-event" className="ux-select" value={creating.eventCode} onChange={(e) => setCreating({ ...creating, eventCode: e.target.value })}>
-              {TEMPLATE_EVENTS.map((event) => (
-                <option key={event} value={event}>{TEMPLATE_EVENT_LABELS[event]}</option>
-              ))}
-            </select>
-          </div>
+          <NameCodeFields
+            prefix="wf2-tpl-new"
+            value={{ name: creating.templateName, code: creating.templateCode, codeAuto: creating.codeAuto }}
+            namePlaceholder="e.g. Approval needed"
+            codeError={action.fieldErrors.templateCode}
+            disabled={action.pending}
+            onChange={(next) => setCreating({ ...creating, templateName: next.name, templateCode: next.code, codeAuto: next.codeAuto })}
+          />
+          <LiveField id="wf2-tpl-new-event" label="Sent when" required hint="Decides which values and recipients the template can use." valid>
+            {(aria) => (
+              <select {...aria} id="wf2-tpl-new-event" className="ux-select zrv-wf2-lf__control" value={creating.eventCode} disabled={action.pending} onChange={(e) => setCreating({ ...creating, eventCode: e.target.value })}>
+                {TEMPLATE_EVENTS.map((event) => (
+                  <option key={event} value={event}>{TEMPLATE_EVENT_LABELS[event]}</option>
+                ))}
+              </select>
+            )}
+          </LiveField>
         </ConfirmDialog>
       )}
     </Wf2Page>

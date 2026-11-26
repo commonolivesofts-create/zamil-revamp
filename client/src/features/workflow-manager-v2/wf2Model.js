@@ -155,6 +155,75 @@ const CODE = /^[A-Z][A-Z0-9_]*$/
 const SEGMENT = '(?::[A-Za-z][A-Za-z0-9]*|[a-z0-9][a-z0-9-]*)'
 const DETAIL_ROUTE = new RegExp(`^/${SEGMENT}(?:/${SEGMENT})*$`)
 
+/** A permanent code suggested from a name: "Sick leave (HR)" → "SICK_LEAVE_HR". */
+export function suggestCode(name, max = 80) {
+  const code = String(name ?? '')
+    .normalize('NFKD')
+    .replace(/[^A-Za-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .toUpperCase()
+    .replace(/^[^A-Z]+/, '')
+  return code.slice(0, max).replace(/_+$/, '')
+}
+
+/** What is wrong with a permanent code, or null. */
+export function codeProblem(code, max = 80) {
+  const value = String(code ?? '').trim()
+  if (!value) return 'Enter a code.'
+  if (!/^[A-Z]/.test(value)) return 'Start with a capital letter.'
+  if (!CODE.test(value)) return 'Use capital letters, digits and _ only.'
+  if (value.length > max) return `Use at most ${max} characters.`
+  return null
+}
+
+/**
+ * Catalogue form codes matching what is typed (code, business name or module), best first:
+ * code starts with it, code contains it, name contains it, module contains it. Codes already
+ * registered come last. An empty query lists everything (up to `limit`).
+ */
+export function matchFormCodes(options, query, limit = 8) {
+  const q = String(query ?? '').trim().toLowerCase()
+  const rank = (option) => {
+    if (!q) return 0
+    const code = option.formCode.toLowerCase()
+    if (code.startsWith(q)) return 0
+    if (code.includes(q)) return 1
+    if ((option.formName ?? '').toLowerCase().includes(q)) return 2
+    if (`${option.moduleName ?? ''} ${option.moduleCode}`.toLowerCase().includes(q)) return 3
+    return -1
+  }
+  return options
+    .map((option) => ({ option, rank: rank(option) }))
+    .filter((item) => item.rank >= 0)
+    .sort(
+      (a, b) =>
+        Number(Boolean(a.option.registeredFormId)) - Number(Boolean(b.option.registeredFormId)) ||
+        a.rank - b.rank ||
+        a.option.formCode.localeCompare(b.option.formCode),
+    )
+    .slice(0, limit)
+    .map((item) => item.option)
+}
+
+/**
+ * Values after picking a catalogue form code: the code, and the form name and module — unless
+ * the user typed those by hand (`auto` remembers which fields were filled automatically).
+ * The module is only filled when it is one the user may choose.
+ */
+export function applyFormCode(values, option, auto = {}, moduleCodes = []) {
+  const next = { ...values, formCode: option.formCode }
+  const filled = { ...auto }
+  if (option.formName && (!values.formName.trim() || auto.formName)) {
+    next.formName = option.formName.slice(0, 200)
+    filled.formName = true
+  }
+  if (moduleCodes.includes(option.moduleCode) && (!values.moduleCode || auto.moduleCode)) {
+    next.moduleCode = option.moduleCode
+    filled.moduleCode = true
+  }
+  return { values: next, auto: filled }
+}
+
 export function validateForm(values, { isNew }) {
   const errors = {}
   if (isNew) {

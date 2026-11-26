@@ -32,5 +32,8 @@ export function createFormsController({ formsService: service }) {
     async modules(_req, res) {
       sendSuccess(res, await service.listModules());
     },
+    async formCodes(_req, res) {
+      sendSuccess(res, await service.listFormCodes());
+    },
   };
 }

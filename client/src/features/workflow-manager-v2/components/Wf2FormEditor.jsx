@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { fieldProps } from '@/features/security-administration/adminForms.js'
-import { Feedback, Field } from '@/features/security-administration/components/AdminUi.jsx'
+import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+import { Feedback } from '@/features/security-administration/components/AdminUi.jsx'
 import { TRIGGER_EVENTS } from '../wf2Contract.js'
-import { EVENT_LABELS, formPayload, validateForm } from '../wf2Model.js'
+import { EVENT_LABELS, applyFormCode, formPayload, validateForm } from '../wf2Model.js'
+import { ChoiceCards, FormCodeCombobox, FormSection, LiveField } from './Wf2Fields.jsx'
 
 const EMPTY = Object.freeze({
   formCode: '',
@@ -24,126 +25,291 @@ const fromForm = (form) => ({
   triggerEvents: [...form.triggerEvents],
 })
 
-// Register (form = null) or edit a form. The form code is chosen once and never changes.
+const EVENT_OPTIONS = [
+  { value: 'SUBMIT', title: EVENT_LABELS.SUBMIT, detail: 'The form’s Submit button starts approval.', icon: 'send' },
+  { value: 'RESUBMIT', title: EVENT_LABELS.RESUBMIT, detail: 'Submitting again after a rejection starts a new round.', icon: 'rotate-ccw' },
+].filter((option) => TRIGGER_EVENTS.includes(option.value))
+
+const NEXT_STEPS = [
+  ['database', 'Map its data', 'Connect the record and the values rules use.'],
+  ['git-branch', 'Connect a workflow', 'Choose or design the approval route.'],
+  ['rocket', 'Go live', 'Switch approvals on when everything is ready.'],
+]
+
+const initials = (text) =>
+  String(text || '?')
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join('')
+
+// Register (form = null) or edit a form. Fields check themselves as the user types (a problem
+// shows once the field was touched, or after Save). For a new form the code can be picked from
+// the permission catalogue, which also fills the name and module; free text stays allowed.
 // `onSubmit(payload)` performs the request; server field errors arrive through `serverErrors`.
-export default function Wf2FormEditor({ form, modules, pending, feedback, serverErrors = {}, onSubmit, onCancel }) {
+export default function Wf2FormEditor({ form, modules, formCodes = [], pending, feedback, serverErrors = {}, onSubmit, onCancel }) {
   const isNew = !form
   const [values, setValues] = useState(() => (form ? fromForm(form) : { ...EMPTY }))
-  const [errors, setErrors] = useState({})
-  const shown = { ...serverErrors, ...errors }
+  const [touched, setTouched] = useState({})
+  const [submitted, setSubmitted] = useState(false)
+  const [auto, setAuto] = useState({})
+  // Server errors stay until the field is changed.
+  const [cleared, setCleared] = useState({})
+  const live = validateForm(values, { isNew })
+  const errorOf = (name) => live[name] ?? (cleared[name] ? undefined : serverErrors[name])
+  const show = (name) => submitted || touched[name] || Boolean(!cleared[name] && serverErrors[name])
+  const moduleCodes = modules.map((m) => m.moduleCode)
+  const catalogued = formCodes.find((option) => option.formCode === values.formCode.trim())
+  const moduleName = modules.find((m) => m.moduleCode === values.moduleCode)?.moduleName ?? values.moduleCode
 
-  const set = (name) => (event) => {
-    const value = event.target.value
-    setValues((current) => ({ ...current, [name]: name === 'formCode' ? value.toUpperCase() : value }))
-    setErrors((current) => ({ ...current, [name]: undefined }))
+  const change = (name, value) => {
+    setValues((current) => ({ ...current, [name]: value }))
+    setTouched((current) => ({ ...current, [name]: true }))
+    setCleared((current) => ({ ...current, [name]: true }))
+    if (name === 'formName' || name === 'moduleCode') setAuto((current) => ({ ...current, [name]: false }))
   }
-  const toggleEvent = (code) =>
+  const blur = (name) => () => setTouched((current) => ({ ...current, [name]: true }))
+  const pick = (option) => {
+    const result = applyFormCode(values, option, auto, moduleCodes)
+    setValues(result.values)
+    setAuto(result.auto)
+    setTouched((current) => ({ ...current, formCode: true, formName: true, moduleCode: true }))
+    setCleared((current) => ({ ...current, formCode: true, formName: true, moduleCode: true }))
+  }
+  const toggleEvent = (code) => {
     setValues((current) => ({
       ...current,
       triggerEvents: current.triggerEvents.includes(code)
         ? current.triggerEvents.filter((item) => item !== code)
         : TRIGGER_EVENTS.filter((item) => item === code || current.triggerEvents.includes(item)),
     }))
+    setTouched((current) => ({ ...current, triggerEvents: true }))
+  }
 
   const submit = (event) => {
     event.preventDefault()
-    const found = validateForm(values, { isNew })
-    setErrors(found)
-    if (Object.keys(found).length) return
+    setSubmitted(true)
+    const problems = Object.keys(live)
+    if (problems.length) {
+      document.getElementById(`wf2-form-${problems[0]}`)?.focus()
+      return
+    }
     onSubmit(formPayload(values, { isNew }))
   }
 
-  const input = (name, label, { hint, maxLength, placeholder, disabled } = {}) => (
-    <Field id={`wf2-form-${name}`} label={label} hint={hint} error={shown[name]}>
-      <input
-        {...fieldProps(`wf2-form-${name}`, { hint: Boolean(hint), error: shown[name] })}
-        className="ux-input"
-        value={values[name]}
-        maxLength={maxLength}
-        placeholder={placeholder}
-        disabled={disabled || pending}
-        onChange={set(name)}
-      />
-    </Field>
+  const text = (name, label, { required, hint, max, placeholder, multiline, wide, mono } = {}) => (
+    <LiveField
+      id={`wf2-form-${name}`}
+      label={label}
+      required={required}
+      hint={hint}
+      error={errorOf(name)}
+      show={show(name)}
+      count={values[name].length}
+      max={max}
+      valid={required && touched[name] && !errorOf(name)}
+      wide={wide}
+    >
+      {(aria) =>
+        multiline ? (
+          <textarea
+            {...aria}
+            id={`wf2-form-${name}`}
+            className="ux-input zrv-wf2-lf__control"
+            rows={3}
+            maxLength={max}
+            placeholder={placeholder}
+            value={values[name]}
+            disabled={pending}
+            onChange={(e) => change(name, e.target.value)}
+            onBlur={blur(name)}
+          />
+        ) : (
+          <input
+            {...aria}
+            id={`wf2-form-${name}`}
+            className={`ux-input zrv-wf2-lf__control${mono ? ' zrv-wf2-code' : ''}`}
+            maxLength={max}
+            placeholder={placeholder}
+            value={values[name]}
+            disabled={pending}
+            onChange={(e) => change(name, e.target.value)}
+            onBlur={blur(name)}
+          />
+        )
+      }
+    </LiveField>
   )
 
+  const problemCount = Object.keys(live).length
   return (
-    <form onSubmit={submit} noValidate>
-      <Feedback feedback={feedback?.kind === 'success' ? null : feedback} />
-      <div className="zrv-wf2-form-grid">
-        {input('formCode', 'Form code', {
-          hint: isNew ? 'Permanent identifier, e.g. PERSONNEL_REQUISITION. It cannot change later.' : 'Cannot change.',
-          maxLength: 80,
-          disabled: !isNew,
-        })}
-        {input('formName', 'Form name', { maxLength: 200 })}
-        <Field id="wf2-form-moduleCode" label="Module" hint="The application module that owns the form." error={shown.moduleCode}>
-          <select
-            {...fieldProps('wf2-form-moduleCode', { hint: true, error: shown.moduleCode })}
-            className="ux-select"
-            value={values.moduleCode}
-            disabled={pending}
-            onChange={set('moduleCode')}
-          >
-            <option value="">Choose a module</option>
-            {modules.map((module) => (
-              <option key={module.moduleCode} value={module.moduleCode}>
-                {module.moduleName || module.moduleCode}
-              </option>
-            ))}
-            {values.moduleCode && !modules.some((m) => m.moduleCode === values.moduleCode) && (
-              <option value={values.moduleCode}>{values.moduleCode}</option>
-            )}
-          </select>
-        </Field>
-        {input('businessOwner', 'Business owner', { hint: 'Team or person who owns the approval process.', maxLength: 200 })}
-        {input('detailRoute', 'Form page in the application', {
-          hint: 'Optional. For example /hr/requisitions/:requisitionId — used for "Open form" links.',
-          maxLength: 500,
-        })}
-        <fieldset className="zrv-wf2-span field zrv-admin-field" aria-describedby="wf2-form-events-hint">
-          <legend>Events that start approval</legend>
-          <div className="zrv-wf2-checks">
-            {TRIGGER_EVENTS.map((code) => (
-              <label key={code} className="zrv-wf2-check">
-                <input
-                  type="checkbox"
-                  checked={values.triggerEvents.includes(code)}
+    <form className="zrv-wf2-fedit" onSubmit={submit} noValidate>
+      <div className="zrv-wf2-fedit__main">
+        <Feedback feedback={feedback?.kind === 'success' ? null : feedback} />
+
+        <FormSection
+          no="1"
+          title="Which form"
+          hint={isNew ? 'Pick it from the permission catalogue, or type a new code.' : 'The code was fixed at registration.'}
+          pill={
+            catalogued && isNew ? (
+              <span className="zrv-wf2-pill">
+                <OrvexaIcon name="badge-check" className="size-4" /> In the catalogue
+              </span>
+            ) : null
+          }
+        >
+          <div className="zrv-wf2-fgrid">
+            <LiveField
+              id="wf2-form-formCode"
+              label="Form code"
+              required={isNew}
+              hint={
+                !isNew
+                  ? 'Cannot change.'
+                  : catalogued
+                    ? `${catalogued.formName ?? catalogued.formCode} · ${catalogued.moduleName ?? catalogued.moduleCode}`
+                    : 'Permanent. A–Z, 0–9 and _, e.g. SICK_LEAVE.'
+              }
+              error={errorOf('formCode')}
+              show={show('formCode')}
+              valid={isNew && touched.formCode && !errorOf('formCode')}
+            >
+              {(aria) =>
+                isNew ? (
+                  <FormCodeCombobox
+                    id="wf2-form-formCode"
+                    value={values.formCode}
+                    options={formCodes}
+                    disabled={pending}
+                    inputProps={aria}
+                    onChange={(value) => change('formCode', value)}
+                    onPick={pick}
+                    onBlur={blur('formCode')}
+                  />
+                ) : (
+                  <input {...aria} id="wf2-form-formCode" className="ux-input zrv-wf2-lf__control zrv-wf2-code" value={values.formCode} readOnly />
+                )
+              }
+            </LiveField>
+            {text('formName', 'Form name', { required: true, max: 200, placeholder: 'e.g. Personnel Requisition' })}
+            <LiveField
+              id="wf2-form-moduleCode"
+              label="Module"
+              required
+              hint="The application module that owns the form."
+              error={errorOf('moduleCode')}
+              show={show('moduleCode')}
+              valid={touched.moduleCode && !errorOf('moduleCode')}
+            >
+              {(aria) => (
+                <select
+                  {...aria}
+                  id="wf2-form-moduleCode"
+                  className="ux-select zrv-wf2-lf__control"
+                  value={values.moduleCode}
                   disabled={pending}
-                  onChange={() => toggleEvent(code)}
-                />
-                {EVENT_LABELS[code]}
-              </label>
-            ))}
+                  onChange={(e) => change('moduleCode', e.target.value)}
+                  onBlur={blur('moduleCode')}
+                >
+                  <option value="">Choose a module</option>
+                  {modules.map((module) => (
+                    <option key={module.moduleCode} value={module.moduleCode}>
+                      {module.moduleName || module.moduleCode}
+                    </option>
+                  ))}
+                  {values.moduleCode && !moduleCodes.includes(values.moduleCode) && <option value={values.moduleCode}>{values.moduleCode}</option>}
+                </select>
+              )}
+            </LiveField>
           </div>
-          {shown.triggerEvents ? (
-            <small className="zrv-auth-field-error" role="alert">{shown.triggerEvents}</small>
-          ) : (
-            <small id="wf2-form-events-hint" className="zrv-admin-hint">
-              The form&apos;s own Submit button starts approval; Resubmit applies after a rejection.
-            </small>
-          )}
-        </fieldset>
-        <Field id="wf2-form-description" label="Description" error={shown.description} className="zrv-wf2-span">
-          <textarea
-            {...fieldProps('wf2-form-description', { error: shown.description })}
-            className="ux-input"
-            rows={3}
-            maxLength={1000}
-            value={values.description}
+        </FormSection>
+
+        <FormSection no="2" title="Owner and page" hint="Who owns the approval process, and where the form opens.">
+          <div className="zrv-wf2-fgrid zrv-wf2-fgrid--2">
+            {text('businessOwner', 'Business owner', { max: 200, placeholder: 'e.g. HR Recruitment team' })}
+            {text('detailRoute', 'Form page in the application', {
+              max: 500,
+              mono: true,
+              placeholder: '/hr/requisitions/:requisitionId',
+              hint: 'Optional. Used for “Open the form” links.',
+            })}
+          </div>
+        </FormSection>
+
+        <FormSection no="3" title="When approval starts">
+          <ChoiceCards
+            legend="Events"
+            options={EVENT_OPTIONS}
+            value={values.triggerEvents}
+            onToggle={toggleEvent}
             disabled={pending}
-            onChange={set('description')}
+            error={errorOf('triggerEvents')}
+            show={show('triggerEvents')}
           />
-        </Field>
+        </FormSection>
+
+        <FormSection no="4" title="Notes">
+          <div className="zrv-wf2-fgrid zrv-wf2-fgrid--1">
+            {text('description', 'Description', { max: 1000, multiline: true, placeholder: 'What the form is for, and anything approvers should know.' })}
+          </div>
+        </FormSection>
+
+        <div className="zrv-wf2-fedit__actions">
+          <span className={`zrv-wf2-fedit__status${submitted && problemCount ? ' is-bad' : ''}`} role="status">
+            {problemCount
+              ? submitted
+                ? `${problemCount} field${problemCount === 1 ? ' needs' : 's need'} attention`
+                : 'Fields marked * are required'
+              : 'Ready to save'}
+          </span>
+          <button type="button" className="btn-secondary" onClick={onCancel} disabled={pending}>
+            Cancel
+          </button>
+          <button type="submit" className="btn-primary" disabled={pending}>
+            <OrvexaIcon name={isNew ? 'plus' : 'save'} className="size-4" />
+            {pending ? 'Saving…' : isNew ? 'Register form' : 'Save changes'}
+          </button>
+        </div>
       </div>
-      <div className="zrv-wf2-form-actions">
-        <button type="button" className="btn-secondary" onClick={onCancel} disabled={pending}>
-          Cancel
-        </button>
-        <button type="submit" className="btn-primary" disabled={pending}>
-          {pending ? 'Saving…' : isNew ? 'Register form' : 'Save changes'}
-        </button>
-      </div>
+
+      <aside className="zrv-wf2-fedit__side" aria-label="Preview">
+        <span className="zrv-wf2-fedit__eyebrow">Preview</span>
+        <div className="zrv-wf2-fprev">
+          <span className="zrv-wf2-fprev__tile" aria-hidden="true">
+            {values.formName.trim() || values.formCode.trim() ? initials(values.formName || values.formCode) : <OrvexaIcon name="file-text" />}
+          </span>
+          <b className="zrv-wf2-fprev__name">{values.formName.trim() || 'Form name'}</b>
+          <span className="zrv-wf2-fprev__code zrv-wf2-code">{values.formCode.trim() || 'FORM_CODE'}</span>
+          <dl className="zrv-wf2-fprev__facts">
+            <dt>Module</dt>
+            <dd>{values.moduleCode ? moduleName : '—'}</dd>
+            <dt>Owner</dt>
+            <dd>{values.businessOwner.trim() || '—'}</dd>
+            <dt>Starts on</dt>
+            <dd>{values.triggerEvents.length ? values.triggerEvents.map((e) => EVENT_LABELS[e]).join(' · ') : '—'}</dd>
+          </dl>
+        </div>
+        {isNew && (
+          <>
+            <span className="zrv-wf2-fedit__eyebrow">After registering</span>
+            <ol className="zrv-wf2-fnext">
+              {NEXT_STEPS.map(([icon, title, detail]) => (
+                <li key={title}>
+                  <span aria-hidden="true">
+                    <OrvexaIcon name={icon} />
+                  </span>
+                  <div>
+                    <b>{title}</b>
+                    <small>{detail}</small>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+      </aside>
     </form>
   )
 }

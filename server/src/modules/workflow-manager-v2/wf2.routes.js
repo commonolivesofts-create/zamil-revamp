@@ -69,6 +69,7 @@ export function createWf2Router({ services, authenticate, authorize, auditServic
 
   // --- Form registry -----------------------------------------------------------------------------
   router.get('/lookups/modules', ...read([P.FORMS, 'VIEW']), forms.modules);
+  router.get('/lookups/form-codes', ...read([P.FORMS, 'VIEW']), forms.formCodes);
   router.get('/forms', ...read([P.FORMS, 'VIEW'], { query: formListQuerySchema }), forms.listForms);
   router.post(
     '/forms',

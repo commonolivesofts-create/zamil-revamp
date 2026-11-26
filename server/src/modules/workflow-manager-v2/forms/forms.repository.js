@@ -256,6 +256,32 @@ export async function listActiveModules(connection) {
   return result.map((row) => ({ moduleCode: row.MODULE_CODE, moduleName: row.MODULE_NAME }));
 }
 
+/**
+ * Form-code suggestions for "Register form": the active resources of the permission catalogue
+ * (code and business name, with their module), and the V2 form already registered under the
+ * same code, if any. Protected modules are filtered by the service.
+ */
+export async function listFormCodeCandidates(connection) {
+  const result = await rows(
+    connection,
+    `SELECT m.module_code, m.module_name, res.resource_code, res.resource_name,
+            (SELECT f.form_id FROM xx_zrv_wf2_forms f WHERE f.form_code = res.resource_code) AS form_id
+       FROM xx_zrv_resources res
+       JOIN xx_zrv_app_modules m ON m.module_id = res.module_id
+      WHERE res.is_active = 1 AND m.is_active = 1
+      ORDER BY m.display_order, m.module_name, res.resource_name, res.resource_code`,
+    {},
+    { FORM_ID: ID },
+  );
+  return result.map((row) => ({
+    formCode: row.RESOURCE_CODE,
+    formName: row.RESOURCE_NAME,
+    moduleCode: row.MODULE_CODE,
+    moduleName: row.MODULE_NAME,
+    registeredFormId: row.FORM_ID ?? null,
+  }));
+}
+
 export async function findActiveModule(connection, moduleCode) {
   const [row] = await rows(
     connection,
