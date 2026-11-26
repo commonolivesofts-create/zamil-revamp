@@ -3174,3 +3174,63 @@ a.zrv-wf2-stat:focus-visible {
   outline: 2px solid var(--amber-text, var(--amber));
   outline-offset: 2px;
 }
+
+/* callouts: icon tile, optional title, tone; spaced from what precedes them */
+.zrv-wf2-page .zrv-wf2-callout {
+  --callout-tone: var(--primary);
+  --callout-text: var(--primary-text);
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--callout-tone) 28%, var(--line));
+  border-left: 4px solid var(--callout-tone);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--callout-tone) 6%, var(--surface-solid));
+  font-size: 13px;
+  line-height: 1.5;
+}
+.zrv-wf2-page .zrv-wf2-callout[data-tone='warn'] {
+  --callout-tone: var(--amber);
+  --callout-text: var(--amber-text, var(--amber));
+}
+.zrv-wf2-page * + .zrv-wf2-callout,
+.zrv-wf2-page .zrv-wf2-journey + .zrv-wf2-callout {
+  margin-top: 14px;
+}
+.zrv-wf2-page .zrv-wf2-callout__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--callout-tone) 15%, transparent);
+  color: var(--callout-text);
+}
+.zrv-wf2-page .zrv-wf2-callout__icon svg {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  color: inherit;
+}
+.zrv-wf2-callout__body {
+  flex: 1;
+  min-width: 0;
+}
+.zrv-wf2-callout__title {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 800;
+}
+.zrv-wf2-page .zrv-wf2-callout p {
+  margin: 0;
+  color: var(--muted);
+}
+.zrv-wf2-page .zrv-wf2-callout:not(.zrv-wf2-callout--titled) p {
+  color: var(--text);
+}
+.zrv-wf2-page .zrv-wf2-callout:not(.zrv-wf2-callout--titled) {
+  align-items: center;
+}

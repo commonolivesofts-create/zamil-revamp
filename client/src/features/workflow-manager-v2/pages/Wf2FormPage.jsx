@@ -121,11 +121,10 @@ function FormRecord({ formId }) {
           >
             <FormJourney form={record} />
             {!record.handlerRegistered && (
-              <Callout icon="plug">
+              <Callout icon="plug" tone="warn" title="Not connected in code yet">
                 <p>
-                  This form is not yet integrated with Workflow Manager V2 in code. You can map its data and
-                  publish workflows now; the form&apos;s development team connects its Submit button and
-                  status updates before it can go live.
+                  You can map its data and publish workflows now. Before it can go live, the form&apos;s
+                  development team connects its Submit button and status updates to Workflow Manager.
                 </p>
               </Callout>
             )}

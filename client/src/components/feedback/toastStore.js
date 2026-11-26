@@ -18,6 +18,14 @@ const DEFAULT_TITLE = Object.freeze({
 })
 export const TOAST_KINDS = Object.freeze(Object.keys(DEFAULT_DURATION))
 
+const MAX_DETAILS = 5
+const shortList = (details) => {
+  const items = (Array.isArray(details) ? details : []).map(String).filter(Boolean)
+  return items.length > MAX_DETAILS
+    ? [...items.slice(0, MAX_DETAILS - 1), `and ${items.length - (MAX_DETAILS - 1)} more`]
+    : items
+}
+
 export function createToastStore({ now = () => Date.now() } = {}) {
   let toasts = Object.freeze([])
   let sequence = 0
@@ -48,7 +56,7 @@ export function createToastStore({ now = () => Date.now() } = {}) {
       kind: safeKind,
       title: heading,
       message: text,
-      details: Object.freeze((Array.isArray(details) ? details : []).map(String).filter(Boolean).slice(0, 5)),
+      details: Object.freeze(shortList(details)),
       duration: Number.isFinite(duration) && duration >= 0 ? duration : DEFAULT_DURATION[safeKind],
       action: action && typeof action.onClick === 'function' && action.label ? Object.freeze({ ...action }) : null,
       createdAt: at,

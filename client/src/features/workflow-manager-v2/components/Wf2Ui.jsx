@@ -85,11 +85,16 @@ export function FormJourney({ form }) {
   )
 }
 
-export function Callout({ icon = 'info', children }) {
+export function Callout({ icon = 'info', title, tone, children }) {
   return (
-    <div className="zrv-wf2-callout">
-      <OrvexaIcon name={icon} />
-      <div>{children}</div>
+    <div className={`zrv-wf2-callout${title ? ' zrv-wf2-callout--titled' : ''}`} data-tone={tone}>
+      <span className="zrv-wf2-callout__icon" aria-hidden="true">
+        <OrvexaIcon name={icon} />
+      </span>
+      <div className="zrv-wf2-callout__body">
+        {title && <strong className="zrv-wf2-callout__title">{title}</strong>}
+        {children}
+      </div>
     </div>
   )
 }
