@@ -811,3 +811,27 @@ a.zrv-wf2-stat:focus-visible {
   color: var(--danger, #b42318);
   font-weight: 600;
 }
+
+/* --- requests for information (E4) ------------------------------------------------------------- */
+.zrv-wf2-rfis {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.zrv-wf2-rfis > li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.zrv-wf2-rfi-answer {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
+}

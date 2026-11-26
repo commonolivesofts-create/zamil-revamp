@@ -411,6 +411,28 @@ export function createWf2Service({ client }) {
       return readRequest(data)
     },
 
+    // --- Requests for information and FYI (E4) -----------------------------------------------------
+    async askInfo(taskId, { toUserId = null, question, rowVersion }) {
+      const { data } = await client.post(`${BASE}/tasks/${segment(taskId)}/rfi`, {
+        toUserId: toUserId ? segment(toUserId) : null,
+        question,
+        rowVersion: rowVersionOf(rowVersion),
+      })
+      return readRequest(data)
+    },
+    async answerInfo(rfiId, { answer, rowVersion }) {
+      const { data } = await client.post(`${BASE}/rfis/${segment(rfiId)}/answer`, { answer, rowVersion: rowVersionOf(rowVersion) })
+      return readRequest(data)
+    },
+    async withdrawInfo(rfiId, { rowVersion, comment = null }) {
+      const { data } = await client.post(`${BASE}/rfis/${segment(rfiId)}/withdraw`, { rowVersion: rowVersionOf(rowVersion), comment })
+      return readRequest(data)
+    },
+    async markFyiRead(instanceId) {
+      const { data } = await client.post(`${BASE}/requests/${segment(instanceId)}/fyi-read`, {})
+      return readRequest(data)
+    },
+
     // --- Runtime problems (E1) ---------------------------------------------------------------------
     async listExceptions({ page, pageSize, status } = {}, { signal } = {}) {
       const result = await client.get(`${BASE}/exceptions`, { params: query({ page, pageSize, status }), signal })

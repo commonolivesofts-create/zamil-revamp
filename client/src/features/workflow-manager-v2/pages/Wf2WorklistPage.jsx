@@ -21,12 +21,31 @@ import '@/styles/workflow-manager-v2.css'
 
 const EMPTY = {
   APPROVALS: 'Nothing is waiting for your approval.',
+  INFO_REQUESTED: 'Nobody is waiting for information from you.',
+  WAITING_INFO: 'You are not waiting for any information.',
   REQUESTS: 'You have not submitted any request that runs on this workflow engine.',
   FYI: 'Nothing was shared with you for information.',
   HISTORY: 'You have not decided any request yet.',
 }
 
 const isOverdue = (dueAt) => dueAt && Date.parse(dueAt) < Date.now()
+const QUESTION_TABS = ['INFO_REQUESTED', 'WAITING_INFO']
+const COLUMN = {
+  APPROVALS: 'Your step',
+  INFO_REQUESTED: 'Question',
+  WAITING_INFO: 'Your question',
+  REQUESTS: 'Where it is',
+  FYI: 'Where it is',
+  HISTORY: 'Your decision',
+}
+const DATE_COLUMN = {
+  APPROVALS: 'Waiting since',
+  INFO_REQUESTED: 'Asked',
+  WAITING_INFO: 'Asked',
+  REQUESTS: 'Submitted',
+  FYI: 'Shared',
+  HISTORY: 'Decided',
+}
 
 // /workflow-manager-v2/worklist (WORKLIST:VIEW): the signed-in user's approvals, requests, FYI
 // and decisions. Every list shows only the user's own items (checked by the server).
@@ -61,13 +80,13 @@ export default function Wf2WorklistPage() {
                     <tr>
                       <th scope="col">Request</th>
                       <th scope="col">Requester</th>
-                      <th scope="col">{tab === 'APPROVALS' ? 'Your step' : tab === 'HISTORY' ? 'Your decision' : 'Where it is'}</th>
-                      <th scope="col">{tab === 'APPROVALS' ? 'Waiting since' : tab === 'HISTORY' ? 'Decided' : tab === 'FYI' ? 'Shared' : 'Submitted'}</th>
+                      <th scope="col">{COLUMN[tab]}</th>
+                      <th scope="col">{DATE_COLUMN[tab]}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((r) => (
-                      <tr key={`${r.instanceId}:${r.taskId ?? r.informedAt ?? ''}`}>
+                      <tr key={`${r.instanceId}:${r.taskId ?? r.rfiId ?? r.informedAt ?? ''}`}>
                         <td>
                           <Link className="zrv-admin-link" to={PATHS.request(r.instanceId)}>
                             <b>{r.formName}</b> {r.reference ?? ''}
@@ -76,7 +95,14 @@ export default function Wf2WorklistPage() {
                         </td>
                         <td>{r.requesterName ?? '—'}</td>
                         <td>
-                          {tab === 'HISTORY' ? (
+                          {QUESTION_TABS.includes(tab) ? (
+                            <>
+                              <q>{r.question}</q>
+                              <small className="zrv-admin-sub">
+                                {tab === 'INFO_REQUESTED' ? `Asked by ${r.askedByName ?? 'an approver'}` : `Asked ${r.askedToName ?? 'a colleague'}`}
+                              </small>
+                            </>
+                          ) : tab === 'HISTORY' ? (
                             <Badge tone={r.outcome === 'APPROVED' ? 'good' : r.outcome === 'REJECTED' ? 'bad' : 'neutral'}>{OUTCOME_LABELS[r.outcome] ?? r.outcome}</Badge>
                           ) : (
                             <>
@@ -85,11 +111,22 @@ export default function Wf2WorklistPage() {
                                 <small className="zrv-admin-sub">{tab === 'FYI' ? r.fyiLevel : r.currentLevel}</small>
                               )}
                               {r.onBehalfOfName && <small className="zrv-admin-sub">On behalf of {r.onBehalfOfName}</small>}
+                              {tab === 'FYI' && !r.readAt && <Badge tone="warn">New</Badge>}
                             </>
                           )}
                         </td>
                         <td>
-                          {formatInstant(tab === 'APPROVALS' ? r.assignedAt : tab === 'HISTORY' ? r.decidedAt : tab === 'FYI' ? r.informedAt : r.submittedAt)}
+                          {formatInstant(
+                            tab === 'APPROVALS'
+                              ? r.assignedAt
+                              : tab === 'HISTORY'
+                                ? r.decidedAt
+                                : tab === 'FYI'
+                                  ? r.informedAt
+                                  : QUESTION_TABS.includes(tab)
+                                    ? r.askedAt
+                                    : r.submittedAt,
+                          )}
                           {tab === 'APPROVALS' && r.dueAt && (
                             <small className={`zrv-admin-sub${isOverdue(r.dueAt) ? ' zrv-wf2-overdue' : ''}`}>
                               {isOverdue(r.dueAt) ? 'Overdue since ' : 'Due '}

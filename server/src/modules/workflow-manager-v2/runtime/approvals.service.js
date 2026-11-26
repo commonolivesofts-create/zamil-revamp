@@ -6,13 +6,16 @@ import {
 import { AppError } from '../../../shared/errors/AppError.js';
 import { logger as defaultLogger } from '../../../shared/logger/index.js';
 import { formHandlerRegistry } from '../integration/formHandlers.js';
-import { conflict, notFound, stale, withBusyMapping } from '../wf2.errors.js';
+import { conflict, isUniqueViolation, notFound, stale, withBusyMapping } from '../wf2.errors.js';
 import * as defaultWorkflows from '../workflows/workflows.repository.js';
 import {
   DECISIONS,
   OUTCOME_OF,
   TRANSFERS,
   TRANSFER_OUTCOME,
+  rfiAnswerRefusal,
+  rfiCancelRefusal,
+  rfiRefusal,
   transferRefusal,
   activation,
   decisionRefusal,
@@ -93,12 +96,16 @@ export function createApprovalsService({
 
   async function detail(c, actor, instanceId) {
     const instance = await requireVisible(c, actor, instanceId);
-    const [{ config, levels }, stages, tasks, actions] = await Promise.all([
+    const [{ config, levels }, stages, tasks, actions, rfis, unreadFyiIds] = await Promise.all([
       levelDesigns(c, instance),
       repository.listStages(c, instanceId),
       repository.listTasks(c, instanceId),
       repository.listActions(c, instanceId),
+      repository.listRfis(c, instanceId),
+      repository.unreadFyisOf(c, instanceId, actor.userId),
     ]);
+    const openRfi = rfis.find((r) => r.status === 'OPEN') ?? null;
+    const admin = await canRecover(actor);
     const mine = tasks.find((t) => t.status === 'OPEN' && t.holderUserId === actor.userId) ?? null;
     let myTask = null;
     if (mine) {
@@ -120,7 +127,9 @@ export function createApprovalsService({
           (a) => decisions.includes(a) || transfers.includes(a),
         ),
         onBehalfOfUserId: mine.onBehalfOfUserId,
-        waitingForInformation: (await repository.countOpenRfis(c, instanceId)) > 0,
+        waitingForInformation: Boolean(openRfi),
+        canRequestInfo:
+          !openRfi && mine.allowedActions.includes('RFI') && design.actions.includes('RFI'),
       };
     }
     const { snapshot, recordKey, detailRoute, ...summary } = instance;
@@ -139,7 +148,17 @@ export function createApprovalsService({
       actions,
       myTask,
       // Administrators may reassign any open task of a request in approval.
-      canReassignAny: instance.status === 'IN_PROCESS' && (await canRecover(actor)),
+      canReassignAny: instance.status === 'IN_PROCESS' && admin,
+      rfis: rfis.map(({ rowVersion: _r, ...r }) => r),
+      // The open question, with what the signed-in user may do with it.
+      openRfi: openRfi && {
+        rfiId: openRfi.rfiId,
+        rowVersion: openRfi.rowVersion,
+        canAnswer: openRfi.askedToUserId === actor.userId,
+        canWithdraw: openRfi.askedByUserId === actor.userId || admin,
+      },
+      requesterUserId: instance.requesterUserId,
+      unreadFyiIds,
     };
   }
 
@@ -348,6 +367,8 @@ export function createApprovalsService({
     APPROVALS: repository.listOpenTasksFor,
     REQUESTS: repository.listRequestsBy,
     FYI: repository.listFyiFor,
+    INFO_REQUESTED: repository.listRfisAskedTo,
+    WAITING_INFO: repository.listRfisAskedBy,
     HISTORY: repository.listDecidedBy,
   };
 
@@ -451,7 +472,167 @@ export function createApprovalsService({
     return read((c) => detail(c, actor, instanceId));
   }
 
+  /** Locks the request of a task or RFI and returns it fresh. */
+  async function lockRequest(c, instanceId) {
+    const instance = await repository.findRequest(c, instanceId, { forUpdate: true });
+    if (!instance) throw notFound('Request');
+    return instance;
+  }
+  const refuse = (refusal, what) => {
+    if (refusal.code === 'STALE_RECORD') throw stale(what);
+    if (['NOT_YOUR_TASK', 'NOT_ASKED', 'NOT_ASKER'].includes(refusal.code)) {
+      throw new AppError(403, refusal.code, refusal.message);
+    }
+    throw conflict(refusal.code, refusal.message);
+  };
+
+  /**
+   * Ask for information (E4): the holder of an open task asks one person (by default the
+   * requester) a question. The request pauses (no decision or transfer) until it is answered
+   * or withdrawn. One open question per request (also ZWF2_UX_RFI_OPEN).
+   */
+  async function askInfo(actor, taskId, { toUserId, question, rowVersion }) {
+    const stamp = clock().toISOString();
+    const instanceId = await write(async (c) => {
+      const peek = await repository.findTask(c, taskId);
+      if (!peek) throw notFound('Task');
+      const instance = await lockRequest(c, peek.instanceId);
+      const task = await repository.findTask(c, taskId);
+      const stage = (await repository.listStages(c, instance.instanceId)).find(
+        (x) => x.stageId === task.stageId,
+      );
+      const { levels } = await levelDesigns(c, instance);
+      const target = toUserId ?? instance.requesterUserId;
+      const refusal = rfiRefusal({
+        task,
+        instance,
+        actorUserId: actor.userId,
+        design: designOf(levels, stage),
+        openRfi: (await repository.countOpenRfis(c, instance.instanceId)) > 0,
+        toUserId: target,
+        question,
+        rowVersion,
+      });
+      if (refusal) refuse(refusal, 'task');
+      if (!target || !(await delegations.findAccount(c, target))) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [
+          {
+            field: 'toUserId',
+            message: 'Choose a current employee who has an active application account.',
+          },
+        ]);
+      }
+      try {
+        await repository.insertRfi(c, {
+          instanceId: instance.instanceId,
+          taskId,
+          askedByUserId: actor.userId,
+          askedToUserId: target,
+          question: question.trim(),
+          at: stamp,
+        });
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw conflict(
+            'RFI_ALREADY_OPEN',
+            'A request for information is already open on this request.',
+          );
+        }
+        throw error;
+      }
+      await repository.insertAction(c, {
+        instanceId: instance.instanceId,
+        stageId: stage.stageId,
+        taskId,
+        actionCode: 'RFI_REQUESTED',
+        actorUserId: actor.userId,
+        onBehalfOfUserId: task.onBehalfOfUserId,
+        toUserId: target,
+        comment: question.trim(),
+        at: stamp,
+      });
+      return instance.instanceId;
+    });
+    return read((c) => detail(c, actor, instanceId));
+  }
+
+  /** Answer (only the person asked, exactly once); the asking task can then be decided again. */
+  async function answerInfo(actor, rfiId, { answer, rowVersion }) {
+    const stamp = clock().toISOString();
+    const instanceId = await write(async (c) => {
+      const peek = await repository.findRfi(c, rfiId);
+      if (!peek) throw notFound('Request for information');
+      const instance = await lockRequest(c, peek.instanceId);
+      const rfi = await repository.findRfi(c, rfiId);
+      const refusal = rfiAnswerRefusal({ rfi, actorUserId: actor.userId, answer, rowVersion });
+      if (refusal) refuse(refusal, 'request for information');
+      if (
+        !(await repository.answerRfi(c, rfiId, {
+          answer: answer.trim(),
+          actorUserId: actor.userId,
+          rowVersion: rfi.rowVersion,
+          at: stamp,
+        }))
+      ) {
+        throw stale('request for information');
+      }
+      await repository.insertAction(c, {
+        instanceId: instance.instanceId,
+        taskId: rfi.taskId,
+        actionCode: 'RFI_ANSWERED',
+        actorUserId: actor.userId,
+        toUserId: rfi.askedByUserId,
+        comment: answer.trim(),
+        at: stamp,
+      });
+      return instance.instanceId;
+    });
+    return read((c) => detail(c, actor, instanceId));
+  }
+
+  /** Withdraw an open question (the asker, or an administrator when nobody can answer). */
+  async function cancelInfo(actor, rfiId, { rowVersion, comment = null }) {
+    const stamp = clock().toISOString();
+    const asAdmin = await canRecover(actor);
+    const instanceId = await write(async (c) => {
+      const peek = await repository.findRfi(c, rfiId);
+      if (!peek) throw notFound('Request for information');
+      const instance = await lockRequest(c, peek.instanceId);
+      const rfi = await repository.findRfi(c, rfiId);
+      const refusal = rfiCancelRefusal({ rfi, actorUserId: actor.userId, asAdmin, rowVersion });
+      if (refusal) refuse(refusal, 'request for information');
+      if (!(await repository.cancelRfi(c, rfiId, { rowVersion: rfi.rowVersion }))) {
+        throw stale('request for information');
+      }
+      await repository.insertAction(c, {
+        instanceId: instance.instanceId,
+        taskId: rfi.taskId,
+        actionCode: 'RFI_WITHDRAWN',
+        actorUserId: actor.userId,
+        toUserId: rfi.askedToUserId,
+        comment: comment?.trim() || null,
+        at: stamp,
+      });
+      return instance.instanceId;
+    });
+    return read((c) => detail(c, actor, instanceId));
+  }
+
   return {
+    askInfo,
+    answerInfo,
+    cancelInfo,
+    /** Marks the user's FYI items of a request as read. */
+    async markFyiRead(actor, instanceId) {
+      const at = clock().toISOString();
+      await write(async (c) => {
+        await requireVisible(c, actor, instanceId);
+        for (const fyiId of await repository.unreadFyisOf(c, instanceId, actor.userId)) {
+          await repository.markFyiRead(c, fyiId, { userId: actor.userId, at });
+        }
+      });
+      return read((c) => detail(c, actor, instanceId));
+    },
     transfer,
     /** People a task can be passed to (active accounts of current employees). */
     searchPeople: (actor, search) =>

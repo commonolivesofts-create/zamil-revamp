@@ -657,7 +657,7 @@ export function readRuntimeException(value) {
 
 // --- approvals portal (E2) ------------------------------------------------------------------------
 export const REQUEST_STATUSES = Object.freeze(['IN_PROCESS', 'RETURNED', 'APPROVED', 'REJECTED', 'CANCELLED'])
-export const WORKLIST_TABS = Object.freeze(['APPROVALS', 'REQUESTS', 'FYI', 'HISTORY'])
+export const WORKLIST_TABS = Object.freeze(['APPROVALS', 'INFO_REQUESTED', 'WAITING_INFO', 'REQUESTS', 'FYI', 'HISTORY'])
 export const DECISION_ACTIONS = Object.freeze(['APPROVE', 'REJECT', 'RETURN'])
 
 export function readWorklistItem(value) {
@@ -679,8 +679,14 @@ export function readWorklistItem(value) {
     onBehalfOfName: text(value.onBehalfOfName),
     informedAt: instant(value.informedAt),
     fyiLevel: text(value.fyiLevel),
+    readAt: instant(value.readAt),
     outcome: text(value.outcome),
     decidedAt: instant(value.decidedAt),
+    rfiId: optionalId(value.rfiId),
+    askedAt: instant(value.askedAt),
+    question: text(value.question),
+    askedByName: text(value.askedByName),
+    askedToName: text(value.askedToName),
   })
 }
 
@@ -762,6 +768,31 @@ export function readRequest(value) {
       })
     }),
     canReassignAny: value.canReassignAny === true,
+    requesterUserId: optionalId(value.requesterUserId),
+    unreadFyiIds: list(value.unreadFyiIds ?? [], id),
+    rfis: list(value.rfis ?? [], (q) => {
+      check(isObject(q))
+      return Object.freeze({
+        rfiId: id(q.rfiId),
+        askedByName: text(q.askedByName),
+        askedToName: text(q.askedToName),
+        question: string(q.question),
+        answer: text(q.answer),
+        status: oneOf(['OPEN', 'ANSWERED', 'CANCELLED'])(q.status),
+        askedAt: instant(q.askedAt),
+        answeredAt: instant(q.answeredAt),
+      })
+    }),
+    openRfi:
+      value.openRfi === null || value.openRfi === undefined
+        ? null
+        : (check(isObject(value.openRfi)),
+          Object.freeze({
+            rfiId: id(value.openRfi.rfiId),
+            rowVersion: count(value.openRfi.rowVersion),
+            canAnswer: bool(value.openRfi.canAnswer),
+            canWithdraw: bool(value.openRfi.canWithdraw),
+          })),
     myTask:
       myTask === null || myTask === undefined
         ? null
@@ -774,6 +805,7 @@ export function readRequest(value) {
             transfers: list(myTask.transfers ?? [], oneOf(['FORWARD', 'REASSIGN'])),
             commentRequired: list(myTask.commentRequired ?? [], string),
             waitingForInformation: bool(myTask.waitingForInformation),
+            canRequestInfo: myTask.canRequestInfo === true,
           })),
   })
 }

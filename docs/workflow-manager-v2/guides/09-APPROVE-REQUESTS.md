@@ -1,14 +1,16 @@
 # Guide 9 — Approve requests (for approvers and requesters)
 
-**Status:** live on TEST (slices E2 and E3). It covers forms that run on V2, meaning their team integrated them and an administrator switched them on. **Permission:** `WORKLIST:VIEW` (give it to everyone who approves or submits).
+**Status:** live on TEST (slices E2–E4). It covers forms that run on V2, meaning their team integrated them and an administrator switched them on. **Permission:** `WORKLIST:VIEW` (give it to everyone who approves or submits).
 
 Open **Workflow Manager V2 → My approvals**.
 
 | List | Shows |
 |---|---|
 | **My approvals** | Requests waiting for **your** decision, oldest first, with their due date. Overdue ones are marked. |
+| **Information requested from me** | Questions an approver asked **you**. Answer them on the request page. |
+| **Waiting for information** | Questions **you** asked that are not answered yet. |
 | **My requests** | Requests you submitted and where each one is now. |
-| **For my information** | Requests shared with you for information (FYI). You don't need to act. |
+| **For my information** | Requests shared with you for information (FYI). You don't need to act. Unread ones are marked **New**; use **Mark as read** on the request page. |
 | **Decided by me** | Your past decisions. |
 
 ## Decide
@@ -26,6 +28,19 @@ If the request is waiting for you, the **Your decision** panel offers the action
 - **Return for correction** (only where the workflow allows it). The request goes back to the requester.
 
 Your name, the time and your comment are recorded and shown to everyone involved.
+
+## Ask for information
+
+If you need something before deciding, select **Request information…**, where the workflow allows it. Then:
+1. Choose who to ask. Leave it empty to ask the **requester**.
+2. Write the question.
+
+Until it is answered:
+- **The request waits.** Nobody can approve, reject or pass on the task.
+- **Only one question at a time.** You can ask another after the first is answered or withdrawn.
+- **Only the person asked can answer, and only once.** They find it under **Information requested from me**, with an answer box on the request page.
+- **The answer is final.** Once it arrives, you decide as usual. The question and the answer stay in the history for everyone involved.
+- **If nobody can answer** (for example the person left), you can select **Withdraw the question**, and so can an administrator. The request continues.
 
 ## Pass a task on
 
@@ -56,7 +71,7 @@ When someone has an active delegation ([Guide 5](05-DELEGATIONS.md)), their **ne
 
 - **Only the person holding the task can decide.** Someone else, an old link, or a second browser tab where it was already decided gets a clear message, and nothing changes.
 - **Decisions on one request are handled one at a time.** Two approvers on the same "everyone must approve" level cannot overwrite each other.
-- **No decision while information has been requested** from someone. That feature comes in E4.
+- **No decision or transfer while a question is open** on the request.
 - **If the form cannot store the result,** for example because its record is locked, **nothing is saved**. You see a message and can simply try again. Administrators also see the problem under *Runtime problems*.
 - **People were fixed when the request was submitted.** If someone changes job later, the request still goes to the people resolved then. Use Reassign (administrators) to move a waiting task.
 

@@ -476,11 +476,125 @@ export async function isParticipant(connection, instanceId, userId) {
                  AND (t.holder_user_id = :userId OR t.original_user_id = :userId OR t.on_behalf_of_user_id = :userId))
             OR EXISTS (
               SELECT 1 FROM xx_zrv_wf2_fyis y WHERE y.instance_id = :instanceId AND y.user_id = :userId)
+            OR EXISTS (
+              SELECT 1 FROM xx_zrv_wf2_rfis r
+               WHERE r.instance_id = :instanceId AND (r.asked_to_user_id = :userId OR r.asked_by_user_id = :userId))
             THEN 'Y' ELSE 'N' END AS yes
        FROM dual`,
     { instanceId, userId },
   );
   return row.YES === 'Y';
+}
+
+// --- requests for information (E4) -----------------------------------------------------------------
+const RFI_COLUMNS = `r.rfi_id, r.instance_id, r.task_id, r.asked_by_user_id, r.asked_to_user_id, r.question_text,
+       r.answer_text, r.status, r.asked_at, r.answered_at, r.answered_by, r.row_version,
+       ${userName('r.asked_by_user_id')} AS asked_by_name, ${userName('r.asked_to_user_id')} AS asked_to_name`;
+const RFI_FETCH = {
+  RFI_ID: ID,
+  INSTANCE_ID: ID,
+  TASK_ID: ID,
+  ASKED_BY_USER_ID: ID,
+  ASKED_TO_USER_ID: ID,
+  ANSWERED_BY: ID,
+};
+const mapRfi = (r) => ({
+  rfiId: r.RFI_ID,
+  instanceId: r.INSTANCE_ID,
+  taskId: r.TASK_ID,
+  askedByUserId: r.ASKED_BY_USER_ID,
+  askedByName: r.ASKED_BY_NAME ?? null,
+  askedToUserId: r.ASKED_TO_USER_ID,
+  askedToName: r.ASKED_TO_NAME ?? null,
+  question: r.QUESTION_TEXT,
+  answer: r.ANSWER_TEXT ?? null,
+  status: r.STATUS,
+  askedAt: iso(r.ASKED_AT),
+  answeredAt: iso(r.ANSWERED_AT),
+  answeredBy: r.ANSWERED_BY ?? null,
+  rowVersion: r.ROW_VERSION,
+});
+
+export async function insertRfi(connection, r) {
+  const result = await connection.execute(
+    `INSERT INTO xx_zrv_wf2_rfis
+       (instance_id, task_id, asked_by_user_id, asked_to_user_id, question_text, status, asked_at)
+     VALUES (:instanceId, :taskId, :askedBy, :askedTo, :question, 'OPEN', :at)
+     RETURNING rfi_id INTO :id`,
+    {
+      instanceId: r.instanceId,
+      taskId: r.taskId,
+      askedBy: r.askedByUserId,
+      askedTo: r.askedToUserId,
+      question: r.question,
+      at: tsIn(r.at),
+      id: idOut(),
+    },
+  );
+  return result.outBinds.id[0];
+}
+
+export async function findRfi(connection, rfiId) {
+  const [row] = await rows(
+    connection,
+    `SELECT ${RFI_COLUMNS} FROM xx_zrv_wf2_rfis r WHERE r.rfi_id = :rfiId`,
+    { rfiId },
+    RFI_FETCH,
+  );
+  return row ? mapRfi(row) : null;
+}
+
+export async function listRfis(connection, instanceId) {
+  const result = await rows(
+    connection,
+    `SELECT ${RFI_COLUMNS} FROM xx_zrv_wf2_rfis r WHERE r.instance_id = :instanceId ORDER BY r.asked_at, r.rfi_id`,
+    { instanceId },
+    RFI_FETCH,
+  );
+  return result.map(mapRfi);
+}
+
+/** Answers an OPEN request for information exactly once (status and ROW_VERSION checked). */
+export async function answerRfi(connection, rfiId, { answer, actorUserId, rowVersion, at }) {
+  const result = await connection.execute(
+    `UPDATE xx_zrv_wf2_rfis
+        SET answer_text = :answer, status = 'ANSWERED', answered_at = :at, answered_by = :actorUserId,
+            row_version = row_version + 1
+      WHERE rfi_id = :rfiId AND status = 'OPEN' AND row_version = :rowVersion`,
+    { answer, at: tsIn(at), actorUserId, rfiId, rowVersion },
+  );
+  return result.rowsAffected === 1;
+}
+
+export async function cancelRfi(connection, rfiId, { rowVersion }) {
+  const result = await connection.execute(
+    `UPDATE xx_zrv_wf2_rfis SET status = 'CANCELLED', row_version = row_version + 1
+      WHERE rfi_id = :rfiId AND status = 'OPEN' AND row_version = :rowVersion`,
+    { rfiId, rowVersion },
+  );
+  return result.rowsAffected === 1;
+}
+
+/** Marks one FYI item of this user as read (idempotent). */
+export async function markFyiRead(connection, fyiId, { userId, at }) {
+  const result = await connection.execute(
+    `UPDATE xx_zrv_wf2_fyis SET read_at = NVL(read_at, :at)
+      WHERE fyi_id = :fyiId AND user_id = :userId`,
+    { at: tsIn(at), fyiId, userId },
+  );
+  return result.rowsAffected === 1;
+}
+
+/** This user's unread FYI items of one request. */
+export async function unreadFyisOf(connection, instanceId, userId) {
+  const result = await rows(
+    connection,
+    `SELECT fyi_id FROM xx_zrv_wf2_fyis
+      WHERE instance_id = :instanceId AND user_id = :userId AND read_at IS NULL`,
+    { instanceId, userId },
+    { FYI_ID: ID },
+  );
+  return result.map((r) => r.FYI_ID);
 }
 
 // --- worklist ---------------------------------------------------------------------------------------
@@ -569,6 +683,43 @@ export async function listFyiFor(connection, userId, { limit, offset }) {
       informedAt: iso(row.FYI_AT),
       readAt: iso(row.READ_AT),
       fyiLevel: row.FYI_LEVEL ?? null,
+    }),
+  });
+}
+
+/** Open requests for information asked TO the user ("Information requested from me"). */
+export async function listRfisAskedTo(connection, userId, { limit, offset }) {
+  return rfiList(connection, 'r.asked_to_user_id = :userId', userId, { limit, offset });
+}
+
+/** Open requests for information the user asked ("Waiting for information"). */
+export async function listRfisAskedBy(connection, userId, { limit, offset }) {
+  return rfiList(connection, 'r.asked_by_user_id = :userId', userId, { limit, offset });
+}
+
+function rfiList(connection, who, userId, { limit, offset }) {
+  const where = `WHERE ${who} AND r.status = 'OPEN'`;
+  return page(connection, {
+    countSql: `SELECT COUNT(*) AS total FROM xx_zrv_wf2_rfis r ${where}`,
+    listSql: `SELECT ${REQUEST_SUMMARY}, r.rfi_id, r.asked_at AS rfi_asked_at, r.question_text,
+                     ${userName('r.asked_by_user_id')} AS rfi_asked_by_name,
+                     ${userName('r.asked_to_user_id')} AS rfi_asked_to_name
+                FROM xx_zrv_wf2_rfis r
+                JOIN xx_zrv_wf2_instances i ON i.instance_id = r.instance_id
+                JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
+               ${where}
+               ORDER BY r.asked_at, r.rfi_id`,
+    binds: { userId },
+    limit,
+    offset,
+    fetchInfo: { ...INSTANCE_FETCH, RFI_ID: ID },
+    map: (row) => ({
+      ...mapSummary(row),
+      rfiId: row.RFI_ID,
+      askedAt: iso(row.RFI_ASKED_AT),
+      question: row.QUESTION_TEXT,
+      askedByName: row.RFI_ASKED_BY_NAME ?? null,
+      askedToName: row.RFI_ASKED_TO_NAME ?? null,
     }),
   });
 }

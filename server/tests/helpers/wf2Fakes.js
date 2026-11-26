@@ -31,6 +31,7 @@ export function installWf2(store) {
     actions: [],
     fyis: [],
     exceptions: [],
+    rfis: [],
   };
   const t = () => store.state.wf2; // re-read: a rollback replaces the object
   const newId = () => String(t().nextId++);
@@ -1226,6 +1227,35 @@ export function installWf2(store) {
     );
     return { ...summary, currentLevel: current?.levelName ?? null };
   };
+  const rfiView = (r) => ({
+    rfiId: r.rfiId,
+    instanceId: r.instanceId,
+    taskId: r.taskId,
+    askedByUserId: r.askedByUserId,
+    askedByName: userName(r.askedByUserId),
+    askedToUserId: r.askedToUserId,
+    askedToName: userName(r.askedToUserId),
+    question: r.question,
+    answer: r.answer ?? null,
+    status: r.status,
+    askedAt: r.askedAt ?? null,
+    answeredAt: r.answeredAt ?? null,
+    answeredBy: r.answeredBy ?? null,
+    rowVersion: r.rowVersion,
+  });
+  const rfiListOf = (match, { limit, offset }) => {
+    const items = t()
+      .rfis.filter((r) => r.rfiId && r.status === 'OPEN' && match(r))
+      .map((r) => ({
+        ...summaryOf(r.instanceId),
+        rfiId: r.rfiId,
+        askedAt: r.askedAt,
+        question: r.question,
+        askedByName: userName(r.askedByUserId),
+        askedToName: userName(r.askedToUserId),
+      }));
+    return { total: items.length, items: items.slice(offset, offset + limit) };
+  };
   const taskView = (x) => ({
     ...structuredClone(x),
     originalName: userName(x.originalUserId),
@@ -1450,7 +1480,11 @@ export function installWf2(store) {
               x.instanceId === instanceId &&
               [x.holderUserId, x.originalUserId, x.onBehalfOfUserId].includes(userId),
           ) ||
-          t().fyis.some((x) => x.instanceId === instanceId && x.userId === userId)),
+          t().fyis.some((x) => x.instanceId === instanceId && x.userId === userId) ||
+          t().rfis.some(
+            (x) =>
+              x.instanceId === instanceId && [x.askedToUserId, x.askedByUserId].includes(userId),
+          )),
       );
     },
     async listOpenTasksFor(_c, userId, { limit, offset }) {
@@ -1480,7 +1514,7 @@ export function installWf2(store) {
           ...summaryOf(y.instanceId),
           fyiId: y.fyiId,
           informedAt: y.at,
-          readAt: null,
+          readAt: y.readAt ?? null,
           fyiLevel: t().stages.find((x) => x.stageId === y.stageId)?.levelName ?? null,
         }));
       return { total: items.length, items: items.slice(offset, offset + limit) };
@@ -1496,6 +1530,66 @@ export function installWf2(store) {
           decidedAt: x.completedAt,
         }));
       return { total: items.length, items: items.slice(offset, offset + limit) };
+    },
+    async insertRfi(_c, r) {
+      if (t().rfis.some((x) => x.instanceId === r.instanceId && x.status === 'OPEN'))
+        throw uniqueViolation('ZWF2_UX_RFI_OPEN');
+      const row = {
+        ...structuredClone(r),
+        rfiId: newId(),
+        status: 'OPEN',
+        answer: null,
+        askedAt: r.at,
+        answeredAt: null,
+        answeredBy: null,
+        rowVersion: 1,
+      };
+      t().rfis.push(row);
+      return row.rfiId;
+    },
+    async findRfi(_c, rfiId) {
+      const r = t().rfis.find((x) => x.rfiId === rfiId);
+      return r ? rfiView(r) : null;
+    },
+    async listRfis(_c, instanceId) {
+      return t()
+        .rfis.filter((x) => x.instanceId === instanceId && x.rfiId)
+        .map(rfiView);
+    },
+    async answerRfi(_c, rfiId, { answer, actorUserId, rowVersion, at }) {
+      const r = t().rfis.find((x) => x.rfiId === rfiId);
+      if (!r || r.status !== 'OPEN' || r.rowVersion !== rowVersion) return false;
+      Object.assign(r, {
+        answer,
+        status: 'ANSWERED',
+        answeredAt: at,
+        answeredBy: actorUserId,
+        rowVersion: r.rowVersion + 1,
+      });
+      return true;
+    },
+    async cancelRfi(_c, rfiId, { rowVersion }) {
+      const r = t().rfis.find((x) => x.rfiId === rfiId);
+      if (!r || r.status !== 'OPEN' || r.rowVersion !== rowVersion) return false;
+      Object.assign(r, { status: 'CANCELLED', rowVersion: r.rowVersion + 1 });
+      return true;
+    },
+    async markFyiRead(_c, fyiId, { userId, at }) {
+      const y = t().fyis.find((x) => x.fyiId === fyiId && x.userId === userId);
+      if (!y) return false;
+      y.readAt = y.readAt ?? at;
+      return true;
+    },
+    async unreadFyisOf(_c, instanceId, userId) {
+      return t()
+        .fyis.filter((x) => x.instanceId === instanceId && x.userId === userId && !x.readAt)
+        .map((x) => x.fyiId);
+    },
+    async listRfisAskedTo(_c, userId, { limit, offset }) {
+      return rfiListOf((r) => r.askedToUserId === userId, { limit, offset });
+    },
+    async listRfisAskedBy(_c, userId, { limit, offset }) {
+      return rfiListOf((r) => r.askedByUserId === userId, { limit, offset });
     },
     async listExceptions(_c, { limit, offset, status }) {
       const items = t()

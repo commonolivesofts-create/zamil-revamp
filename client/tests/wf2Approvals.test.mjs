@@ -107,3 +107,38 @@ test('transfers: offered actions, administrator flag, history sentences and the 
   assert.deepEqual(JSON.parse(calls[1].init.body), { kind: 'FORWARD', toUserId: '9', comment: 'Please', rowVersion: 1 })
   await assert.rejects(() => service.transfer('4', { kind: 'FORWARD', toUserId: 'x', rowVersion: 1 }))
 })
+
+test('requests for information: readers, sentences and the RFI requests', async () => {
+  const r = readRequest(
+    request({
+      rfis: [{ rfiId: '5', askedByName: 'Mahmood', askedToName: 'Zaid', question: 'Budget?', answer: null, status: 'OPEN', askedAt: '2026-11-26T08:00:00.000Z', answeredAt: null }],
+      openRfi: { rfiId: '5', rowVersion: 1, canAnswer: true, canWithdraw: false },
+      unreadFyiIds: ['8'],
+      myTask: { ...request().myTask, canRequestInfo: false, waitingForInformation: true },
+    }),
+  )
+  assert.equal(r.rfis[0].question, 'Budget?')
+  assert.equal(r.openRfi.canAnswer, true)
+  assert.deepEqual(r.unreadFyiIds, ['8'])
+  assert.equal(r.myTask.canRequestInfo, false)
+  assert.equal(readRequest(request()).openRfi, null)
+  assert.throws(() => readRequest(request({ rfis: [{ rfiId: '5', question: 'x', status: 'LOST' }] })))
+  const item = readWorklistItem({ instanceId: '7', formName: 'PR', formCode: 'PR', cycleNo: 1, status: 'IN_PROCESS', rfiId: '5', question: 'Budget?', askedByName: 'Mahmood', askedAt: '2026-11-26T08:00:00.000Z' })
+  assert.equal(item.question, 'Budget?')
+  assert.equal(describeAction({ actionCode: 'RFI_REQUESTED', actorName: 'Mahmood', toName: 'Zaid' }), 'Information requested by Mahmood from Zaid')
+  assert.equal(describeAction({ actionCode: 'RFI_ANSWERED', actorName: 'Zaid' }), 'Information provided by Zaid')
+
+  const { fetchImpl, calls } = recordingFetch(() => success(request()))
+  const csrfStore = createCsrfStore()
+  csrfStore.setSessionToken(SESSION_TOKEN)
+  const service = createWf2Service({ client: createApiClient({ baseUrl: '/api/v1', fetchImpl, csrfStore, onUnauthorized: () => {} }) })
+  await service.askInfo('4', { question: 'Budget?', rowVersion: 1 })
+  assert.match(calls[0].url, /\/tasks\/4\/rfi$/)
+  assert.deepEqual(JSON.parse(calls[0].init.body), { toUserId: null, question: 'Budget?', rowVersion: 1 })
+  await service.answerInfo('5', { answer: 'Line 4410', rowVersion: 1 })
+  assert.match(calls[1].url, /\/rfis\/5\/answer$/)
+  await service.withdrawInfo('5', { rowVersion: 2, comment: 'Not needed' })
+  assert.match(calls[2].url, /\/rfis\/5\/withdraw$/)
+  await service.markFyiRead('7')
+  assert.match(calls[3].url, /\/requests\/7\/fyi-read$/)
+})

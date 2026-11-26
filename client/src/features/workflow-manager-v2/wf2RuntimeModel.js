@@ -55,6 +55,8 @@ export const OUTCOME_LABELS = Object.freeze({
 
 export const WORKLIST_TAB_LABELS = Object.freeze({
   APPROVALS: 'My approvals',
+  INFO_REQUESTED: 'Information requested from me',
+  WAITING_INFO: 'Waiting for information',
   REQUESTS: 'My requests',
   FYI: 'For my information',
   HISTORY: 'Decided by me',
@@ -95,6 +97,12 @@ export function describeAction(action) {
       return `Forwarded${by} to ${action.toName ?? 'a colleague'}`
     case 'TASK_REASSIGNED':
       return `Reassigned${by} to ${action.toName ?? 'a colleague'}${action.detail?.byAdministrator ? ' (administrator)' : ''}`
+    case 'RFI_REQUESTED':
+      return `Information requested${by} from ${action.toName ?? 'a colleague'}`
+    case 'RFI_ANSWERED':
+      return `Information provided${by}`
+    case 'RFI_WITHDRAWN':
+      return `Request for information withdrawn${by}`
     case 'REQUEST_APPROVED':
       return 'Request approved'
     case 'REQUEST_REJECTED':

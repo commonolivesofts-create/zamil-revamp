@@ -13917,7 +13917,7 @@ paths:
       tags:
         - Workflow Manager V2
       summary: My worklist
-      description: "The signed-in user's own items only. APPROVALS: open tasks they hold (oldest first). REQUESTS: requests they submitted or requested. FYI: requests they were informed about. HISTORY: tasks they decided. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW`."
+      description: "The signed-in user's own items only. APPROVALS: open tasks they hold (oldest first). REQUESTS: requests they submitted or requested. FYI: requests they were informed about. HISTORY: tasks they decided. INFO_REQUESTED: open questions asked to them. WAITING_INFO: open questions they asked. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW`."
       security:
         - sessionCookie: []
       parameters:
@@ -13928,6 +13928,8 @@ paths:
           schema:
             enum:
               - APPROVALS
+              - INFO_REQUESTED
+              - WAITING_INFO
               - REQUESTS
               - FYI
               - HISTORY
@@ -14149,6 +14151,222 @@ paths:
       responses:
         '200':
           description: Forward or reassign a task
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Request'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/tasks/{taskId}/rfi:
+    post:
+      operationId: wf2AskInformation
+      tags:
+        - Workflow Manager V2
+      summary: Ask for information
+      description: 'The holder of an open task, where the level allows RFI, asks one person with an active account a question. The request then pauses: no decision or transfer until the question is answered or withdrawn. One open question per request. 403 NOT_YOUR_TASK; 409 RFI_ALREADY_OPEN, ACTION_NOT_ALLOWED, ASK_SOMEONE_ELSE, TASK_CLOSED, REQUEST_CLOSED, STALE_RECORD. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` and the `X-CSRF-Token` header.'
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - question
+                - rowVersion
+              properties:
+                toUserId:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: ^[1-9][0-9]{0,18}$
+                  description: 'Default: the requester.'
+                question:
+                  type: string
+                  minLength: 1
+                  maxLength: 4000
+                rowVersion:
+                  type: integer
+                  minimum: 1
+      responses:
+        '201':
+          description: Ask for information
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Request'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/rfis/{rfiId}/answer:
+    post:
+      operationId: wf2AnswerInformation
+      tags:
+        - Workflow Manager V2
+      summary: Answer a request for information
+      description: Only the person asked, exactly once. The asking approver can then decide again. 403 NOT_ASKED; 409 RFI_CLOSED, STALE_RECORD. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2RfiId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - answer
+                - rowVersion
+              properties:
+                answer:
+                  type: string
+                  minLength: 1
+                  maxLength: 4000
+                rowVersion:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: Answer a request for information
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Request'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/rfis/{rfiId}/withdraw:
+    post:
+      operationId: wf2WithdrawInformation
+      tags:
+        - Workflow Manager V2
+      summary: Withdraw a request for information
+      description: The approver who asked, or an administrator (RECOVERY:MANAGE) when nobody can answer. 403 NOT_ASKER; 409 RFI_CLOSED, STALE_RECORD. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2RfiId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - rowVersion
+              properties:
+                rowVersion:
+                  type: integer
+                  minimum: 1
+                comment:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 4000
+      responses:
+        '200':
+          description: Withdraw a request for information
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Request'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/requests/{instanceId}/fyi-read:
+    post:
+      operationId: wf2MarkFyiRead
+      tags:
+        - Workflow Manager V2
+      summary: Mark FYI as read
+      description: Marks the signed-in user's FYI items of this request as read (idempotent). Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2InstanceId'
+      responses:
+        '200':
+          description: Mark FYI as read
           headers:
             X-Request-Id:
               $ref: '#/components/headers/RequestId'
@@ -15908,6 +16126,14 @@ components:
       in: path
       required: true
       description: INSTANCE_ID (one approval cycle) as a decimal string.
+      schema:
+        type: string
+        pattern: ^[1-9][0-9]{0,18}$
+    Wf2RfiId:
+      name: rfiId
+      in: path
+      required: true
+      description: RFI_ID as a decimal string.
       schema:
         type: string
         pattern: ^[1-9][0-9]{0,18}$
@@ -17759,6 +17985,62 @@ components:
         canReassignAny:
           type: boolean
           description: The signed-in administrator may reassign any open task of this request.
+        rfis:
+          type: array
+          items:
+            type: object
+            properties:
+              rfiId:
+                type: string
+                pattern: ^[1-9][0-9]{0,18}$
+              askedByName:
+                type:
+                  - string
+                  - 'null'
+              askedToName:
+                type:
+                  - string
+                  - 'null'
+              question:
+                type: string
+              answer:
+                type:
+                  - string
+                  - 'null'
+              status:
+                enum:
+                  - OPEN
+                  - ANSWERED
+                  - CANCELLED
+              askedAt:
+                type:
+                  - string
+                  - 'null'
+                format: date-time
+              answeredAt:
+                type:
+                  - string
+                  - 'null'
+                format: date-time
+        openRfi:
+          type:
+            - object
+            - 'null'
+          properties:
+            rfiId:
+              type: string
+              pattern: ^[1-9][0-9]{0,18}$
+            rowVersion:
+              type: integer
+            canAnswer:
+              type: boolean
+            canWithdraw:
+              type: boolean
+        unreadFyiIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
         myTask:
           type:
             - object
@@ -17784,6 +18066,8 @@ components:
                 enum:
                   - FORWARD
                   - REASSIGN
+            canRequestInfo:
+              type: boolean
             commentRequired:
               type: array
               items:

@@ -172,3 +172,70 @@ export function transferRefusal({
   }
   return null;
 }
+
+/** Requests for information (E4). */
+export const MAX_QUESTION = 4000;
+
+/** Why the holder may not ask for information now, or null. */
+export function rfiRefusal({
+  task,
+  instance,
+  actorUserId,
+  design,
+  openRfi,
+  toUserId,
+  question,
+  rowVersion,
+}) {
+  if (instance.status !== 'IN_PROCESS') {
+    return { code: 'REQUEST_CLOSED', message: 'This request is no longer in approval.' };
+  }
+  if (task.status !== 'OPEN')
+    return { code: 'TASK_CLOSED', message: 'This task has already been completed.' };
+  if (task.holderUserId !== actorUserId) {
+    return {
+      code: 'NOT_YOUR_TASK',
+      message: 'Only the current holder of this task can ask for information.',
+    };
+  }
+  if (rowVersion !== undefined && task.rowVersion !== rowVersion) return { code: 'STALE_RECORD' };
+  if (!task.allowedActions.includes('RFI') || !design.actions.includes('RFI')) {
+    return {
+      code: 'ACTION_NOT_ALLOWED',
+      message: 'Requesting information is not available on this task.',
+    };
+  }
+  if (openRfi) {
+    return {
+      code: 'RFI_ALREADY_OPEN',
+      message: 'A request for information is already open on this request.',
+    };
+  }
+  if (toUserId === actorUserId) {
+    return { code: 'ASK_SOMEONE_ELSE', message: 'Ask someone other than yourself.' };
+  }
+  if (!question?.trim()) return { code: 'QUESTION_REQUIRED', message: 'Write the question.' };
+  return null;
+}
+
+/** Why this user may not answer / withdraw the request for information now, or null. */
+export function rfiAnswerRefusal({ rfi, actorUserId, answer, rowVersion }) {
+  if (rfi.status !== 'OPEN')
+    return { code: 'RFI_CLOSED', message: 'This request for information is already closed.' };
+  if (rfi.askedToUserId !== actorUserId) {
+    return { code: 'NOT_ASKED', message: 'Only the person who was asked can answer.' };
+  }
+  if (rowVersion !== undefined && rfi.rowVersion !== rowVersion) return { code: 'STALE_RECORD' };
+  if (!answer?.trim()) return { code: 'ANSWER_REQUIRED', message: 'Write the answer.' };
+  return null;
+}
+
+export function rfiCancelRefusal({ rfi, actorUserId, asAdmin, rowVersion }) {
+  if (rfi.status !== 'OPEN')
+    return { code: 'RFI_CLOSED', message: 'This request for information is already closed.' };
+  if (rfi.askedByUserId !== actorUserId && !asAdmin) {
+    return { code: 'NOT_ASKER', message: 'Only the approver who asked can withdraw the question.' };
+  }
+  if (rowVersion !== undefined && rfi.rowVersion !== rowVersion) return { code: 'STALE_RECORD' };
+  return null;
+}

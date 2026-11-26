@@ -11,6 +11,7 @@ import {
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
+import { AskInfoDialog, InformationPanel } from '../components/Information.jsx'
 import TransferDialog from '../components/TransferDialog.jsx'
 import { Callout, Wf2Feedback } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
@@ -41,8 +42,10 @@ export default function Wf2RequestPage() {
   const action = useWf2Action()
   // { task, kinds, commentRequired, holderName } while a Forward / Reassign dialog is open.
   const [transfer, setTransfer] = useState(null)
+  const [asking, setAsking] = useState(false)
   const transferred = (message) => {
     setTransfer(null)
+    setAsking(false)
     if (message) action.setFeedback({ kind: 'success', message, details: [] })
     request.reload()
   }
@@ -73,18 +76,39 @@ export default function Wf2RequestPage() {
             {r.route && <span className="zrv-admin-hint">Route: {r.route.name}</span>}
           </div>
 
+          {r.unreadFyiIds.length > 0 && (
+            <Callout icon="info">
+              <p>This request was shared with you for information. You do not need to act.</p>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={action.pending}
+                onClick={async () => {
+                  const outcome = await action.run(() => wf2Service.markFyiRead(r.instanceId))
+                  if (outcome.status !== 'ignored') request.reload()
+                }}
+              >
+                Mark as read
+              </button>
+            </Callout>
+          )}
+          <InformationPanel request={r} action={action} onChanged={() => request.reload()} />
           {r.myTask && (
             <DecisionPanel
               key={`${r.myTask.taskId}:${r.myTask.rowVersion}`}
               task={r.myTask}
               action={action}
               onDecided={() => request.reload()}
+              onAsk={() => setAsking(true)}
               onTransfer={() =>
                 setTransfer({ task: r.myTask, kinds: r.myTask.transfers, commentRequired: r.myTask.commentRequired, holderName: null })
               }
             />
           )}
           {transfer && <TransferDialog {...transfer} onClose={() => setTransfer(null)} onDone={transferred} />}
+          {asking && r.myTask && (
+            <AskInfoDialog task={r.myTask} requesterName={r.requesterName} onClose={() => setAsking(false)} onDone={transferred} />
+          )}
 
           <Panel title="Request details" description="The values the workflow used when the request was submitted.">
             <DetailList
@@ -160,7 +184,7 @@ export default function Wf2RequestPage() {
   )
 }
 
-function DecisionPanel({ task, action, onDecided, onTransfer }) {
+function DecisionPanel({ task, action, onDecided, onTransfer, onAsk }) {
   const [comment, setComment] = useState('')
   const [problem, setProblem] = useState(null)
   const [confirming, setConfirming] = useState(null)
@@ -187,7 +211,7 @@ function DecisionPanel({ task, action, onDecided, onTransfer }) {
     <Panel title={`Your decision — ${task.levelName}`} description="Your decision is recorded with your name and the time. Comments are visible to everyone involved in this request.">
       {task.waitingForInformation ? (
         <Callout icon="message-circle-question">
-          <p>Information has been requested for this request. You can decide once it has been answered.</p>
+          <p>Information has been requested for this request (see above). You can decide once it has been answered or withdrawn.</p>
         </Callout>
       ) : (
         <div className="zrv-wf2-step">
@@ -229,6 +253,11 @@ function DecisionPanel({ task, action, onDecided, onTransfer }) {
                 {action.pending ? 'Saving…' : DECISION_LABELS[d]}
               </button>
             ))}
+            {task.canRequestInfo && (
+              <button type="button" className="btn-secondary" disabled={action.pending} onClick={onAsk}>
+                <OrvexaIcon name="message-circle-question" className="size-4" /> Request information…
+              </button>
+            )}
             {task.transfers.length > 0 && (
               <button type="button" className="btn-secondary" disabled={action.pending} onClick={onTransfer}>
                 <OrvexaIcon name="forward" className="size-4" /> {task.transfers.length > 1 ? 'Forward or reassign…' : `${task.transfers[0] === 'FORWARD' ? 'Forward' : 'Reassign'}…`}
