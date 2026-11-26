@@ -1021,8 +1021,168 @@ export function installWf2(store) {
     },
   });
 
+  // --- delegations (M5) -------------------------------------------------------------------------
+  const ms = (v) => (v instanceof Date ? v.getTime() : Date.parse(v));
+  const phaseOf = (d) =>
+    d.status === 'REVOKED'
+      ? 'REVOKED'
+      : ms(d.endAt) <= Date.now()
+        ? 'EXPIRED'
+        : ms(d.startAt) > Date.now()
+          ? 'UPCOMING'
+          : 'ACTIVE';
+  const delegationView = (d) => ({
+    ...structuredClone(d),
+    delegatorName: userName(d.delegatorUserId),
+    delegateName: userName(d.delegateUserId),
+    createdByName: userName(d.createdBy),
+    revokedByName: d.revokedBy ? userName(d.revokedBy) : null,
+    formName: t().forms.find((f) => f.formId === d.formId)?.formName ?? null,
+    workflowName: t().workflows.find((w) => w.workflowId === d.workflowId)?.workflowName ?? null,
+    phase: phaseOf(d),
+  });
+  const accounts = () =>
+    (store.state.users ?? [])
+      .filter((u) => u.accountStatus === 'ACTIVE')
+      .map((u) => ({
+        u,
+        e: store.state.employees.find((e) => e.employeeNumber === u.employeeNumber),
+      }))
+      .filter(({ e }) => e && e.currentEmployeeFlag !== 'N')
+      .map(({ u, e }) => ({
+        userId: u.userId,
+        employeeNumber: u.employeeNumber,
+        fullName: e.fullName ?? null,
+        jobTitle: e.jobTitle ?? null,
+        department: e.department ?? null,
+      }));
+  const delegations = instrumentAll({
+    async lockForChange() {},
+    async listDelegations(_c, { limit, offset, filters }) {
+      let items = t().delegations.map(delegationView);
+      if (filters.delegatorUserId)
+        items = items.filter((d) => d.delegatorUserId === filters.delegatorUserId);
+      if (filters.delegateUserId)
+        items = items.filter((d) => d.delegateUserId === filters.delegateUserId);
+      if (filters.phase) items = items.filter((d) => d.phase === filters.phase);
+      if (filters.search) {
+        const text = unescapeLike(filters.search);
+        items = items.filter((d) =>
+          [d.delegatorName, d.delegateName].some((n) => (n ?? '').toUpperCase().includes(text)),
+        );
+      }
+      const rank = { ACTIVE: 0, UPCOMING: 1 };
+      items.sort(
+        (a, b) => (rank[a.phase] ?? 2) - (rank[b.phase] ?? 2) || ms(b.endAt) - ms(a.endAt),
+      );
+      return { total: items.length, items: items.slice(offset, offset + limit) };
+    },
+    async findDelegation(_c, delegationId) {
+      const d = t().delegations.find((x) => x.delegationId === delegationId);
+      return d ? delegationView(d) : null;
+    },
+    async liveDelegations() {
+      return t()
+        .delegations.filter((d) => d.status === 'ACTIVE' && ms(d.endAt) > Date.now())
+        .map(delegationView);
+    },
+    async workflowFormPairs() {
+      return t().bindings.map((b) => ({
+        formId: b.formId,
+        workflowId: t().workflowVersions.find((v) => v.workflowVersionId === b.workflowVersionId)
+          ?.workflowId,
+      }));
+    },
+    async insertDelegation(_c, rule) {
+      if (rule.delegatorUserId === rule.delegateUserId)
+        throw oraError(2290, 'ORA-02290: check constraint (XXZP.ZWF2_CK_DLG_1) violated');
+      const at = now();
+      const row = {
+        delegationId: newId(),
+        delegatorUserId: rule.delegatorUserId,
+        delegateUserId: rule.delegateUserId,
+        scopeType: rule.scopeType,
+        formId: rule.formId ?? null,
+        workflowId: rule.workflowId ?? null,
+        allowedActions: [...rule.allowedActions],
+        startAt: new Date(rule.startAt).toISOString(),
+        endAt: new Date(rule.endAt).toISOString(),
+        reason: rule.reason ?? null,
+        status: 'ACTIVE',
+        revokedAt: null,
+        revokedBy: null,
+        revokeReason: null,
+        createdAt: at.toISOString(),
+        createdBy: rule.actorUserId,
+        updatedAt: at.toISOString(),
+        updatedBy: rule.actorUserId,
+        rowVersion: 1,
+      };
+      t().delegations.push(row);
+      return row.delegationId;
+    },
+    async updateDelegation(_c, delegationId, rule) {
+      const d = t().delegations.find((x) => x.delegationId === delegationId);
+      if (!d || d.rowVersion !== rule.rowVersion || d.status !== 'ACTIVE') return false;
+      Object.assign(d, {
+        delegateUserId: rule.delegateUserId,
+        scopeType: rule.scopeType,
+        formId: rule.formId ?? null,
+        workflowId: rule.workflowId ?? null,
+        allowedActions: [...rule.allowedActions],
+        startAt: new Date(rule.startAt).toISOString(),
+        endAt: new Date(rule.endAt).toISOString(),
+        reason: rule.reason ?? null,
+        updatedAt: now().toISOString(),
+        updatedBy: rule.actorUserId,
+        rowVersion: d.rowVersion + 1,
+      });
+      return true;
+    },
+    async revokeDelegation(_c, delegationId, { reason, rowVersion, actorUserId }) {
+      const d = t().delegations.find((x) => x.delegationId === delegationId);
+      if (!d || d.rowVersion !== rowVersion || d.status !== 'ACTIVE') return false;
+      Object.assign(d, {
+        status: 'REVOKED',
+        revokedAt: now().toISOString(),
+        revokedBy: actorUserId,
+        revokeReason: reason ?? null,
+        updatedAt: now().toISOString(),
+        updatedBy: actorUserId,
+        rowVersion: d.rowVersion + 1,
+      });
+      return true;
+    },
+    async searchAccounts(_c, { search, limit }) {
+      const text = search.toUpperCase();
+      return accounts()
+        .filter(
+          (a) => a.employeeNumber === search || (a.fullName ?? '').toUpperCase().includes(text),
+        )
+        .slice(0, limit);
+    },
+    async findAccount(_c, userId) {
+      return accounts().find((a) => a.userId === userId) ?? null;
+    },
+    async scopeOptions() {
+      return {
+        forms: t()
+          .forms.filter((f) => f.isActive)
+          .map((f) => ({ formId: f.formId, formCode: f.formCode, formName: f.formName })),
+        workflows: t()
+          .workflows.filter((w) => w.isActive)
+          .map((w) => ({
+            workflowId: w.workflowId,
+            workflowCode: w.workflowCode,
+            workflowName: w.workflowName,
+          })),
+      };
+    },
+  });
+
   return {
     repositories: {
+      delegations,
       forms,
       overview,
       dictionary,

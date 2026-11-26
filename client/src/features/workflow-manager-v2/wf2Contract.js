@@ -500,3 +500,64 @@ export function readReview(value) {
     actedAt: instant(value.actedAt),
   })
 }
+
+// --- delegations (M5) ---------------------------------------------------------------------------
+export const DELEGATION_SCOPES = Object.freeze(['ALL', 'FORM', 'WORKFLOW'])
+export const DELEGATION_PHASE_CODES = Object.freeze(['UPCOMING', 'ACTIVE', 'EXPIRED', 'REVOKED'])
+export const DELEGATION_ACTION_CODES = Object.freeze(['APPROVE', 'REJECT', 'RETURN', 'FORWARD', 'REASSIGN', 'RFI'])
+
+export function readDelegation(value) {
+  check(isObject(value))
+  return Object.freeze({
+    delegationId: id(value.delegationId),
+    delegatorUserId: id(value.delegatorUserId),
+    delegatorName: text(value.delegatorName),
+    delegateUserId: id(value.delegateUserId),
+    delegateName: text(value.delegateName),
+    scopeType: oneOf(DELEGATION_SCOPES)(value.scopeType),
+    formId: optionalId(value.formId),
+    formName: text(value.formName),
+    workflowId: optionalId(value.workflowId),
+    workflowName: text(value.workflowName),
+    allowedActions: list(value.allowedActions, oneOf(DELEGATION_ACTION_CODES)),
+    startAt: string(instant(value.startAt)),
+    endAt: string(instant(value.endAt)),
+    reason: text(value.reason),
+    phase: oneOf(DELEGATION_PHASE_CODES)(value.phase),
+    revokedAt: instant(value.revokedAt),
+    revokedByName: text(value.revokedByName),
+    revokeReason: text(value.revokeReason),
+    createdAt: instant(value.createdAt),
+    createdBy: optionalId(value.createdBy),
+    createdByName: text(value.createdByName),
+    rowVersion: count(value.rowVersion),
+  })
+}
+
+export function readDelegationPerson(value) {
+  check(isObject(value))
+  return Object.freeze({
+    userId: id(value.userId),
+    employeeNumber: string(value.employeeNumber),
+    fullName: text(value.fullName),
+    jobTitle: text(value.jobTitle),
+    department: text(value.department),
+  })
+}
+
+export function readDelegationOptions(value) {
+  check(isObject(value))
+  return Object.freeze({
+    actions: list(value.actions, oneOf(DELEGATION_ACTION_CODES)),
+    scopeTypes: list(value.scopeTypes, oneOf(DELEGATION_SCOPES)),
+    maxDurationDays: count(value.maxDurationDays),
+    forms: list(value.forms, (f) => {
+      check(isObject(f))
+      return Object.freeze({ formId: id(f.formId), formCode: string(f.formCode), formName: string(f.formName) })
+    }),
+    workflows: list(value.workflows, (w) => {
+      check(isObject(w))
+      return Object.freeze({ workflowId: id(w.workflowId), workflowCode: string(w.workflowCode), workflowName: string(w.workflowName) })
+    }),
+  })
+}

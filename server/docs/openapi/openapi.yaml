@@ -14848,6 +14848,638 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/my/delegations/options:
+    get:
+      operationId: wf2MyDelegationOptions
+      tags:
+        - Workflow Manager V2
+      summary: Delegation actions and scopes
+      description: Allowed actions, scope types, the longest duration and the active forms and workflows a rule can be limited to. Requires `WORKFLOW_MANAGER_V2.MY_DELEGATIONS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: Delegation actions and scopes
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2DelegationOptions'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/my/delegations/people:
+    get:
+      operationId: wf2MyDelegationPeople
+      tags:
+        - Workflow Manager V2
+      summary: Search eligible substitutes
+      description: Current employees with an active application account (name or exact employee number, at most 20). The signed-in user is left out. Requires `WORKFLOW_MANAGER_V2.MY_DELEGATIONS:VIEW` and `WORKFLOW_MANAGER_V2.MY_DELEGATIONS:CREATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: search
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+      responses:
+        '200':
+          description: Search eligible substitutes
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Wf2DelegationPerson'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/my/delegations:
+    get:
+      operationId: wf2MyListDelegations
+      tags:
+        - Workflow Manager V2
+      summary: My delegations
+      description: The signed-in user's own rules (as delegator); another person's rule is reported as not found. Active rules first, then upcoming, then history. TO_ME lists the rules that name the signed-in user as substitute. Requires `WORKFLOW_MANAGER_V2.MY_DELEGATIONS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2Page'
+        - $ref: '#/components/parameters/Wf2PageSize'
+        - name: direction
+          in: query
+          schema:
+            enum:
+              - FROM_ME
+              - TO_ME
+            default: FROM_ME
+        - name: phase
+          in: query
+          schema:
+            enum:
+              - UPCOMING
+              - ACTIVE
+              - EXPIRED
+              - REVOKED
+      responses:
+        '200':
+          description: My delegations
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                  - pagination
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Wf2Delegation'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+                  meta:
+                    $ref: '#/components/schemas/ResponseMeta'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: wf2MyCreateDelegation
+      tags:
+        - Workflow Manager V2
+      summary: Create a delegation
+      description: The signed-in user's own rules (as delegator); another person's rule is reported as not found. The substitute needs an active account. 409 DELEGATION_NOT_VALID with details (SELF_DELEGATION, START_IN_PAST, END_BEFORE_START, END_IN_PAST, TOO_LONG, APPROVE_REQUIRED, OVERLAPPING_RULE, DELEGATION_CYCLE). Applies only to tasks activated after it starts. Requires `WORKFLOW_MANAGER_V2.MY_DELEGATIONS:VIEW` and `WORKFLOW_MANAGER_V2.MY_DELEGATIONS:CREATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2DelegationInput'
+      responses:
+        '201':
+          description: Create a delegation
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Delegation'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/my/delegations/{delegationId}:
+    get:
+      operationId: wf2MyGetDelegation
+      tags:
+        - Workflow Manager V2
+      summary: A delegation
+      description: The signed-in user's own rules (as delegator); another person's rule is reported as not found. Requires `WORKFLOW_MANAGER_V2.MY_DELEGATIONS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2DelegationId'
+      responses:
+        '200':
+          description: A delegation
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Delegation'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: wf2MyUpdateDelegation
+      tags:
+        - Workflow Manager V2
+      summary: Change a delegation
+      description: The signed-in user's own rules (as delegator); another person's rule is reported as not found. An upcoming rule can change freely; a started rule keeps its substitute, scope and start. Expired and revoked rules never change (409 DELEGATION_CLOSED). Re-checked like a new rule; optimistic locking. Requires `WORKFLOW_MANAGER_V2.MY_DELEGATIONS:VIEW` and `WORKFLOW_MANAGER_V2.MY_DELEGATIONS:CREATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2DelegationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2DelegationUpdate'
+      responses:
+        '200':
+          description: Change a delegation
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Delegation'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/my/delegations/{delegationId}/revoke:
+    post:
+      operationId: wf2MyRevokeDelegation
+      tags:
+        - Workflow Manager V2
+      summary: Revoke a delegation
+      description: The signed-in user's own rules (as delegator); another person's rule is reported as not found. Ends an upcoming or active rule now; who and why are kept. Tasks already delegated stay where they are. Requires `WORKFLOW_MANAGER_V2.MY_DELEGATIONS:VIEW` and `WORKFLOW_MANAGER_V2.MY_DELEGATIONS:REVOKE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2DelegationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - rowVersion
+              properties:
+                rowVersion:
+                  type: integer
+                  minimum: 1
+                reason:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 1000
+      responses:
+        '200':
+          description: Revoke a delegation
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Delegation'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/delegations/options:
+    get:
+      operationId: wf2AnyDelegationOptions
+      tags:
+        - Workflow Manager V2
+      summary: Delegation actions and scopes
+      description: Allowed actions, scope types, the longest duration and the active forms and workflows a rule can be limited to. Requires `WORKFLOW_MANAGER_V2.DELEGATION_ADMIN:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: Delegation actions and scopes
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2DelegationOptions'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/delegations/people:
+    get:
+      operationId: wf2AnyDelegationPeople
+      tags:
+        - Workflow Manager V2
+      summary: Search eligible substitutes
+      description: Current employees with an active application account (name or exact employee number, at most 20). Requires `WORKFLOW_MANAGER_V2.DELEGATION_ADMIN:VIEW` and `WORKFLOW_MANAGER_V2.DELEGATION_ADMIN:CREATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: search
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+      responses:
+        '200':
+          description: Search eligible substitutes
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Wf2DelegationPerson'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/delegations:
+    get:
+      operationId: wf2AnyListDelegations
+      tags:
+        - Workflow Manager V2
+      summary: All delegations
+      description: Anyone's rules. Creating, changing or revoking another person's rule needs a reason. Active rules first, then upcoming, then history. search matches the delegator or substitute name. Requires `WORKFLOW_MANAGER_V2.DELEGATION_ADMIN:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2Page'
+        - $ref: '#/components/parameters/Wf2PageSize'
+        - $ref: '#/components/parameters/Wf2Search'
+        - name: delegatorUserId
+          in: query
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
+        - name: delegateUserId
+          in: query
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
+        - name: phase
+          in: query
+          schema:
+            enum:
+              - UPCOMING
+              - ACTIVE
+              - EXPIRED
+              - REVOKED
+      responses:
+        '200':
+          description: All delegations
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                  - pagination
+                  - meta
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Wf2Delegation'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+                  meta:
+                    $ref: '#/components/schemas/ResponseMeta'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: wf2AnyCreateDelegation
+      tags:
+        - Workflow Manager V2
+      summary: Create a delegation
+      description: Anyone's rules. Creating, changing or revoking another person's rule needs a reason. The substitute needs an active account. 409 DELEGATION_NOT_VALID with details (SELF_DELEGATION, START_IN_PAST, END_BEFORE_START, END_IN_PAST, TOO_LONG, APPROVE_REQUIRED, OVERLAPPING_RULE, DELEGATION_CYCLE). Applies only to tasks activated after it starts. Requires `WORKFLOW_MANAGER_V2.DELEGATION_ADMIN:VIEW` and `WORKFLOW_MANAGER_V2.DELEGATION_ADMIN:CREATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2DelegationAdminInput'
+      responses:
+        '201':
+          description: Create a delegation
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Delegation'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/delegations/{delegationId}:
+    get:
+      operationId: wf2AnyGetDelegation
+      tags:
+        - Workflow Manager V2
+      summary: A delegation
+      description: Anyone's rules. Creating, changing or revoking another person's rule needs a reason. Requires `WORKFLOW_MANAGER_V2.DELEGATION_ADMIN:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2DelegationId'
+      responses:
+        '200':
+          description: A delegation
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Delegation'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: wf2AnyUpdateDelegation
+      tags:
+        - Workflow Manager V2
+      summary: Change a delegation
+      description: Anyone's rules. Creating, changing or revoking another person's rule needs a reason. An upcoming rule can change freely; a started rule keeps its substitute, scope and start. Expired and revoked rules never change (409 DELEGATION_CLOSED). Re-checked like a new rule; optimistic locking. Requires `WORKFLOW_MANAGER_V2.DELEGATION_ADMIN:VIEW` and `WORKFLOW_MANAGER_V2.DELEGATION_ADMIN:CREATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2DelegationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2DelegationUpdate'
+      responses:
+        '200':
+          description: Change a delegation
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Delegation'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/delegations/{delegationId}/revoke:
+    post:
+      operationId: wf2AnyRevokeDelegation
+      tags:
+        - Workflow Manager V2
+      summary: Revoke a delegation
+      description: Anyone's rules. Creating, changing or revoking another person's rule needs a reason. Ends an upcoming or active rule now; who and why are kept. Tasks already delegated stay where they are. Requires `WORKFLOW_MANAGER_V2.DELEGATION_ADMIN:VIEW` and `WORKFLOW_MANAGER_V2.DELEGATION_ADMIN:REVOKE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2DelegationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - rowVersion
+              properties:
+                rowVersion:
+                  type: integer
+                  minimum: 1
+                reason:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 1000
+      responses:
+        '200':
+          description: Revoke a delegation
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Delegation'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   # <<< wf2:paths
 components:
   securitySchemes:
@@ -14907,6 +15539,14 @@ components:
       in: path
       required: true
       description: TEMPLATE_VERSION_ID of a version of this template.
+      schema:
+        type: string
+        pattern: ^[1-9][0-9]{0,18}$
+    Wf2DelegationId:
+      name: delegationId
+      in: path
+      required: true
+      description: DELEGATION_ID as a decimal string.
       schema:
         type: string
         pattern: ^[1-9][0-9]{0,18}$
@@ -16881,6 +17521,245 @@ components:
           type: string
         html:
           type: string
+    Wf2DelegationOptions:
+      type: object
+      properties:
+        actions:
+          type: array
+          items:
+            type: string
+        scopeTypes:
+          type: array
+          items:
+            enum:
+              - ALL
+              - FORM
+              - WORKFLOW
+        maxDurationDays:
+          type: integer
+        forms:
+          type: array
+          items:
+            type: object
+            properties:
+              formId:
+                type: string
+                pattern: ^[1-9][0-9]{0,18}$
+              formCode:
+                type: string
+              formName:
+                type: string
+        workflows:
+          type: array
+          items:
+            type: object
+            properties:
+              workflowId:
+                type: string
+                pattern: ^[1-9][0-9]{0,18}$
+              workflowCode:
+                type: string
+              workflowName:
+                type: string
+    Wf2DelegationPerson:
+      type: object
+      properties:
+        userId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        employeeNumber:
+          type: string
+        fullName:
+          type:
+            - string
+            - 'null'
+        jobTitle:
+          type:
+            - string
+            - 'null'
+        department:
+          type:
+            - string
+            - 'null'
+    Wf2Delegation:
+      type: object
+      properties:
+        delegationId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        delegatorUserId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        delegatorName:
+          type:
+            - string
+            - 'null'
+        delegateUserId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        delegateName:
+          type:
+            - string
+            - 'null'
+        scopeType:
+          enum:
+            - ALL
+            - FORM
+            - WORKFLOW
+        formId:
+          type:
+            - string
+            - 'null'
+          pattern: ^[1-9][0-9]{0,18}$
+        formName:
+          type:
+            - string
+            - 'null'
+        workflowId:
+          type:
+            - string
+            - 'null'
+          pattern: ^[1-9][0-9]{0,18}$
+        workflowName:
+          type:
+            - string
+            - 'null'
+        allowedActions:
+          type: array
+          items:
+            type: string
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        reason:
+          type:
+            - string
+            - 'null'
+        status:
+          enum:
+            - ACTIVE
+            - REVOKED
+        phase:
+          enum:
+            - UPCOMING
+            - ACTIVE
+            - EXPIRED
+            - REVOKED
+        revokedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        revokedBy:
+          type:
+            - string
+            - 'null'
+          pattern: ^[1-9][0-9]{0,18}$
+        revokedByName:
+          type:
+            - string
+            - 'null'
+        revokeReason:
+          type:
+            - string
+            - 'null'
+        createdAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        createdBy:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        createdByName:
+          type:
+            - string
+            - 'null'
+        updatedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        rowVersion:
+          type: integer
+    Wf2DelegationInput:
+      type: object
+      additionalProperties: false
+      required:
+        - delegateUserId
+        - scopeType
+        - allowedActions
+        - startAt
+        - endAt
+      properties:
+        delegateUserId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        scopeType:
+          enum:
+            - ALL
+            - FORM
+            - WORKFLOW
+        formId:
+          type:
+            - string
+            - 'null'
+          pattern: ^[1-9][0-9]{0,18}$
+          description: Required for scope FORM, otherwise null.
+        workflowId:
+          type:
+            - string
+            - 'null'
+          pattern: ^[1-9][0-9]{0,18}$
+          description: Required for scope WORKFLOW, otherwise null.
+        allowedActions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            enum:
+              - APPROVE
+              - REJECT
+              - RETURN
+              - FORWARD
+              - REASSIGN
+              - RFI
+          description: Must include APPROVE.
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        reason:
+          type:
+            - string
+            - 'null'
+          maxLength: 1000
+    Wf2DelegationAdminInput:
+      allOf:
+        - $ref: '#/components/schemas/Wf2DelegationInput'
+        - type: object
+          required:
+            - delegatorUserId
+            - reason
+          properties:
+            delegatorUserId:
+              type: string
+              pattern: ^[1-9][0-9]{0,18}$
+    Wf2DelegationUpdate:
+      allOf:
+        - $ref: '#/components/schemas/Wf2DelegationInput'
+        - type: object
+          required:
+            - rowVersion
+          properties:
+            rowVersion:
+              type: integer
+              minimum: 1
     Wf2Overview:
       type: object
       required:

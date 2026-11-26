@@ -7,6 +7,9 @@ import {
   ID_PATTERN,
   list,
   readColumnValue,
+  readDelegation,
+  readDelegationOptions,
+  readDelegationPerson,
   readEmployee,
   readForm,
   readFormFields,
@@ -87,6 +90,7 @@ export function createWf2Service({ client }) {
   const workflowVersion = (workflowId, versionId) => `${workflow(workflowId)}/versions/${segment(versionId)}`
   const template = (templateId) => `${BASE}/templates/${segment(templateId)}`
   const templateVersion = (templateId, versionId) => `${template(templateId)}/versions/${segment(versionId)}`
+  const delegations = (admin) => `${BASE}/${admin ? 'delegations' : 'my/delegations'}`
   const source = (objectName) => `${BASE}/lookups/source-objects/${oracleName(objectName)}`
 
   return Object.freeze({
@@ -363,6 +367,41 @@ export function createWf2Service({ client }) {
         comment,
       })
       return readWorkflowVersionDetail(data)
+    },
+
+    // --- Delegations (M5): `admin` selects /delegations (anyone's) over /my/delegations -------------
+    async delegationOptions(admin, { signal } = {}) {
+      const { data } = await client.get(`${delegations(admin)}/options`, { signal })
+      return readDelegationOptions(data)
+    },
+    async searchDelegationPeople(admin, search, { signal } = {}) {
+      const { data } = await client.get(`${delegations(admin)}/people`, { params: { search }, signal })
+      return list(data, readDelegationPerson)
+    },
+    async listDelegations(admin, { page, pageSize, direction, phase, search } = {}, { signal } = {}) {
+      const result = await client.get(delegations(admin), {
+        params: query(admin ? { page, pageSize, phase, search } : { page, pageSize, direction, phase }),
+        signal,
+      })
+      return readPage(result, readDelegation)
+    },
+    async createDelegation(admin, values) {
+      const { data } = await client.post(delegations(admin), values)
+      return readDelegation(data)
+    },
+    async updateDelegation(admin, delegationId, values, rowVersion) {
+      const { data } = await client.put(`${delegations(admin)}/${segment(delegationId)}`, {
+        ...values,
+        rowVersion: rowVersionOf(rowVersion),
+      })
+      return readDelegation(data)
+    },
+    async revokeDelegation(admin, delegationId, rowVersion, reason = null) {
+      const { data } = await client.post(`${delegations(admin)}/${segment(delegationId)}/revoke`, {
+        rowVersion: rowVersionOf(rowVersion),
+        reason,
+      })
+      return readDelegation(data)
     },
   })
 }

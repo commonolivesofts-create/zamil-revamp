@@ -985,6 +985,8 @@ const WORKFLOW_MANAGER_V2_ROUTES = [
   wf2('wf2-workflow', '/workflow-manager-v2/workflows/:workflowId', 'Workflow', 'git-branch', 'WORKFLOWS:VIEW', false),
   wf2('wf2-templates', '/workflow-manager-v2/templates', 'Email templates', 'mail', 'TEMPLATES:VIEW'),
   wf2('wf2-template', '/workflow-manager-v2/templates/:templateId', 'Email template', 'mail', 'TEMPLATES:VIEW', false),
+  wf2('wf2-my-delegations', '/workflow-manager-v2/my-delegations', 'My delegations', 'user-check', 'MY_DELEGATIONS:VIEW'),
+  wf2('wf2-delegations', '/workflow-manager-v2/delegations', 'All delegations', 'users', 'DELEGATION_ADMIN:VIEW'),
 ]
 // Group order: workspace, human resources, workflow manager, security, account.
 // The Talent Management overview, switched with Performance Appraisal (each

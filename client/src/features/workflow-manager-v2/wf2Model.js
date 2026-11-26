@@ -13,6 +13,8 @@ export const PATHS = Object.freeze({
   templates: `${ROOT}/templates`,
   template: (templateId) => `${ROOT}/templates/${templateId}`,
   workflow: (workflowId) => `${ROOT}/workflows/${workflowId}`,
+  myDelegations: `${ROOT}/my-delegations`,
+  delegations: `${ROOT}/delegations`,
 })
 
 const p = (resource, action) => `WORKFLOW_MANAGER_V2.${resource}:${action}`
@@ -43,6 +45,12 @@ export const WF2 = Object.freeze({
   TEMPLATES_UPDATE: p('TEMPLATES', 'UPDATE'),
   TEMPLATES_DELETE: p('TEMPLATES', 'DELETE'),
   TEMPLATES_RUN: p('TEMPLATES', 'RUN'),
+  MY_DELEGATIONS_VIEW: p('MY_DELEGATIONS', 'VIEW'),
+  MY_DELEGATIONS_CREATE: p('MY_DELEGATIONS', 'CREATE'),
+  MY_DELEGATIONS_REVOKE: p('MY_DELEGATIONS', 'REVOKE'),
+  DELEGATION_ADMIN_VIEW: p('DELEGATION_ADMIN', 'VIEW'),
+  DELEGATION_ADMIN_CREATE: p('DELEGATION_ADMIN', 'CREATE'),
+  DELEGATION_ADMIN_REVOKE: p('DELEGATION_ADMIN', 'REVOKE'),
 })
 
 export const PAGE_SIZE = 20

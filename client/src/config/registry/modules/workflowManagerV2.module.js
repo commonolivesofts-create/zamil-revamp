@@ -137,12 +137,30 @@ export default defineModule({
       name: 'Workflow V2 My Delegations',
       description: 'Manage your own approval delegation rules.',
       actions: ['VIEW', 'CREATE', 'REVOKE'],
+      navigation: [
+        page({
+          id: 'wf2-my-delegations',
+          path: '/workflow-manager-v2/my-delegations',
+          title: 'My delegations',
+          icon: 'user-check',
+          order: 50,
+        }),
+      ],
     },
     {
       code: 'DELEGATION_ADMIN',
       name: 'Workflow V2 Delegation Administration',
       description: 'Manage approval delegation rules on behalf of other users.',
       actions: ['VIEW', 'CREATE', 'REVOKE'],
+      navigation: [
+        page({
+          id: 'wf2-delegations',
+          path: '/workflow-manager-v2/delegations',
+          title: 'All delegations',
+          icon: 'users',
+          order: 51,
+        }),
+      ],
     },
     {
       code: 'WORKLIST',

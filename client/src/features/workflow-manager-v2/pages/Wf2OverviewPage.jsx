@@ -67,7 +67,13 @@ export default function Wf2OverviewPage() {
               to={can(WF2.TEMPLATES_VIEW) ? PATHS.templates : undefined}
             />
             <StatTile icon="clipboard-check" label="Waiting for review" value={data.pendingReviews} meta="Versions in review or approved" />
-            <StatTile icon="user-round-check" label="Active delegations" value={data.delegations.current} />
+            <StatTile
+              icon="user-round-check"
+              label="Delegations"
+              meta="Active now or upcoming"
+              value={data.delegations.current}
+              to={can(WF2.DELEGATION_ADMIN_VIEW) ? PATHS.delegations : can(WF2.MY_DELEGATIONS_VIEW) ? PATHS.myDelegations : undefined}
+            />
           </div>
         )}
       </ResourceState>

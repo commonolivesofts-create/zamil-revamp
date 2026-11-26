@@ -8,6 +8,7 @@ import { createFormsController } from './forms/forms.controller.js';
 import { registerMappingRoutes } from './mapping/mapping.routes.js';
 import { registerWorkflowRoutes } from './workflows/workflows.routes.js';
 import { registerTemplateRoutes } from './templates/templates.routes.js';
+import { registerDelegationRoutes } from './delegations/delegations.routes.js';
 import {
   formCreateBodySchema,
   formIdParams,
@@ -97,6 +98,9 @@ export function createWf2Router({ services, authenticate, authorize, auditServic
 
   // --- Email templates (M4b) --------------------------------------------------------------------
   registerTemplateRoutes(router, { read, write, P, service: services.templates });
+
+  // --- Delegations (M5) -------------------------------------------------------------------------
+  registerDelegationRoutes(router, { read, write, P, service: services.delegations });
 
   return router;
 }
