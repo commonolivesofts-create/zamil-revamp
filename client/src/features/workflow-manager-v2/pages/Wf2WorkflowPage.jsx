@@ -276,7 +276,7 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, onChange
               ))}
             </div>
             <HierarchyPreview config={design.config} designMode={design.designMode} roles={lookups.roles} />
-            <h3 className="zrv-wf2-h3">Who would approve?</h3>
+            <h3 className="zrv-wf2-h3">Who would approve? Simulate a request</h3>
             <WhoApproves workflowId={ids.workflowId} versionId={ids.versionId} config={detail.config} bindings={detail.bindings} dirty={dirty} />
           </div>
         ) : (

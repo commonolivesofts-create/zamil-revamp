@@ -13911,6 +13911,52 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/workflows/{workflowId}/versions/{versionId}/simulate:
+    post:
+      operationId: wf2SimulateWorkflowVersion
+      tags:
+        - Workflow Manager V2
+      summary: Simulate a request
+      description: 'Read only: nothing is saved, no status changes and no e-mail is sent. Everything "who would approve" shows, plus: delegations active at `at` applied to every approver (a form-limited rule only for a real record), the actions offered per level, timings (absolute only for the first level) with the escalation recipient, and every chosen email rendered with the record''s values and its recipients. `at` defaults to now and must lie between yesterday and one year ahead. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW` and the `X-CSRF-Token` header.'
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+        - $ref: '#/components/parameters/Wf2WorkflowVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2SimulateRequest'
+      responses:
+        '200':
+          description: Simulate a request
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2SimulationResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/lookups/template-vocabulary:
     get:
       operationId: wf2TemplateVocabulary
@@ -17222,6 +17268,153 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Wf2Issue'
+    Wf2SimulateRequest:
+      allOf:
+        - $ref: '#/components/schemas/Wf2ResolveRequest'
+        - type: object
+          properties:
+            at:
+              type: string
+              format: date-time
+              description: Moment of the simulated submission (default now).
+    Wf2SimulationResult:
+      allOf:
+        - $ref: '#/components/schemas/Wf2ResolveResult'
+        - type: object
+          properties:
+            at:
+              type: string
+              format: date-time
+            levels:
+              type: array
+              items:
+                type: object
+                properties:
+                  actions:
+                    type: array
+                    items:
+                      type: string
+                  commentRequired:
+                    type: array
+                    items:
+                      type: string
+                  approvers:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Wf2Person'
+                        - type: object
+                          properties:
+                            delegation:
+                              type:
+                                - object
+                                - 'null'
+                              properties:
+                                holderUserId:
+                                  type: string
+                                  pattern: ^[1-9][0-9]{0,18}$
+                                holderName:
+                                  type:
+                                    - string
+                                    - 'null'
+                                chain:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      delegationId:
+                                        type: string
+                                        pattern: ^[1-9][0-9]{0,18}$
+                                      fromName:
+                                        type:
+                                          - string
+                                          - 'null'
+                                      toName:
+                                        type:
+                                          - string
+                                          - 'null'
+                                allowedActions:
+                                  type: array
+                                  items:
+                                    type: string
+                  sla:
+                    type: object
+                    properties:
+                      dueHours:
+                        type:
+                          - integer
+                          - 'null'
+                      reminderEveryHours:
+                        type:
+                          - integer
+                          - 'null'
+                      escalateAfterHours:
+                        type:
+                          - integer
+                          - 'null'
+                      dueAt:
+                        type:
+                          - string
+                          - 'null'
+                      firstReminderAt:
+                        type:
+                          - string
+                          - 'null'
+                      escalationAt:
+                        type:
+                          - string
+                          - 'null'
+                      escalateTo:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Wf2Person'
+            emails:
+              type: array
+              items:
+                type: object
+                properties:
+                  event:
+                    enum:
+                      - SUBMITTED
+                      - TASK_ASSIGNED
+                      - FYI
+                      - REMINDER
+                      - ESCALATED
+                      - TRANSFERRED
+                      - RFI_REQUESTED
+                      - RFI_ANSWERED
+                      - APPROVED
+                      - REJECTED
+                      - RETURNED
+                      - CANCELLED
+                  templateCode:
+                    type: string
+                  versionNo:
+                    type: integer
+                  problem:
+                    type: string
+                    description: Set when the template cannot be used (not published or inactive); nothing is rendered then.
+                  subject:
+                    type: string
+                  text:
+                    type: string
+                  html:
+                    type: string
+                  recipients:
+                    type: object
+                    additionalProperties:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          label:
+                            type: string
+                          people:
+                            type: array
+                            items:
+                              type: string
+                          decidedLater:
+                            type: boolean
     Wf2Template:
       type: object
       properties:

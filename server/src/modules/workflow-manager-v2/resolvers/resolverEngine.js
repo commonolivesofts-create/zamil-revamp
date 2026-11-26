@@ -267,7 +267,13 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
     return levels;
   }
 
-  return { resolveRule, resolveLevel, resolveRoute };
+  /** People of several rules (deduplicated), in public form. */
+  async function resolvePeople(c, rules, ctx) {
+    const result = await resolveRules(c, rules, ctx);
+    return { people: result.people.map(publicPerson), issues: result.issues };
+  }
+
+  return { resolveRule, resolveLevel, resolveRoute, resolvePeople };
 }
 
 export { RESOLVERS };

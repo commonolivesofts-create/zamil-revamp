@@ -244,4 +244,9 @@ export const resolvePreviewBodySchema = Joi.object({
   .xor('formId', 'values')
   .with('formId', 'key');
 
+/** Simulation: the same input plus the moment of submission (default now; up to a year ahead). */
+export const simulateBodySchema = resolvePreviewBodySchema.keys({
+  at: Joi.date().iso(),
+});
+
 export const formFieldsParams = Joi.object({ formId: id.required() });

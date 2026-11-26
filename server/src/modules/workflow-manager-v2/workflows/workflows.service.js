@@ -21,7 +21,15 @@ import { createPublication } from '../publication/publication.service.js';
 import * as defaultDirectory from './directory.repository.js';
 import * as defaultDictionary from '../mapping/dictionary.repository.js';
 import * as defaultTemplates from '../templates/templates.repository.js';
-import { fieldPlaceholders } from '../templates/templateModel.js';
+import { fieldPlaceholders, renderTemplate } from '../templates/templateModel.js';
+import * as defaultDelegations from '../delegations/delegations.repository.js';
+import {
+  contextRecipients,
+  linesTables,
+  simulationContext,
+  slaOf,
+  withDelegations,
+} from '../simulation/simulationModel.js';
 import { assembleRecord } from '../mapping/mappingModel.js';
 import { createResolverEngine } from '../resolvers/resolverEngine.js';
 import { RESOLVERS, resolverCatalog } from './resolverCatalog.js';
@@ -71,6 +79,8 @@ export function createWorkflowsService({
   dictionary = defaultDictionary,
   resolver = createResolverEngine(),
   templates = defaultTemplates,
+  delegations = defaultDelegations,
+  linkBase = null,
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   logger = defaultLogger,
@@ -315,6 +325,79 @@ export function createWorkflowsService({
       const workflow = await requireWorkflow(c, workflowId);
       return { ...workflow, versions: await repository.listVersions(c, workflowId) };
     });
+  }
+
+  /**
+   * Route and people for a real record of a bound form (formId + key, through its published
+   * mapping) or for typed workflow field values. `internal` carries what simulation needs.
+   */
+  async function evaluate(c, version, { formId, key, values: typed }) {
+    const { config } = version;
+    const issues = [];
+    const internal = { binding: null, reference: null, lines: {}, mappingConfig: null };
+    let values = typed ?? {};
+    let record = null;
+    if (formId) {
+      const binding = version.bindings.find((b) => b.formId === formId);
+      if (!binding) throw invalid('formId', 'This form does not use this workflow version.');
+      internal.binding = binding;
+      internal.reference = Object.values(key).join(' / ');
+      const mapping = await mappings.findPublishedMapping(c, formId);
+      if (!mapping)
+        throw conflict('MAPPING_NOT_PUBLISHED', 'The form has no published data mapping.');
+      const assembled = await assembleRecord(
+        (spec) => dictionary.fetchRows(c, spec),
+        mapping.config,
+        key,
+      );
+      record = {
+        found: assembled.found,
+        status: assembled.status,
+        issues: assembled.issues,
+        mappingVersionNo: mapping.versionNo,
+      };
+      if (!assembled.found)
+        return { source: 'RECORD', record, values: {}, route: null, levels: [], issues, internal };
+      internal.lines = assembled.lines;
+      internal.mappingConfig = mapping.config;
+      values = Object.fromEntries(
+        config.fields.map((field) => {
+          const raw = assembled.values[binding.fieldMap[field.key]] ?? null;
+          return [
+            field.key,
+            field.type === 'STRING' && typeof raw === 'number' ? String(raw) : raw,
+          ];
+        }),
+      );
+      issues.push(...assembled.issues.filter((i) => i.severity === 'ERROR'));
+    }
+    const route = selectRoute(config, values);
+    if (!route) {
+      issues.push({
+        severity: 'ERROR',
+        code: 'NO_ROUTE',
+        message: 'No route matches this request; it would stop with an exception.',
+      });
+      return {
+        source: formId ? 'RECORD' : 'VALUES',
+        record,
+        values,
+        route: null,
+        levels: [],
+        issues,
+        internal,
+      };
+    }
+    const levels = await resolver.resolveRoute(c, route, { values, fields: config.fields });
+    return {
+      source: formId ? 'RECORD' : 'VALUES',
+      record,
+      values,
+      route: { id: route.id, name: route.name },
+      levels,
+      issues,
+      internal,
+    };
   }
 
   return {
@@ -575,68 +658,123 @@ export function createWorkflowsService({
      * Who would approve: resolves a version for a real record of a bound form ({ formId, key })
      * or for typed workflow field values ({ values }). Read only.
      */
-    async resolvePreview(workflowId, versionId, { formId, key, values: typed }) {
+    async resolvePreview(workflowId, versionId, input) {
       return read(async (c) => {
         const version = await requireVersion(c, workflowId, versionId);
+        const result = await evaluate(c, version, input);
+        delete result.internal;
+        return result;
+      });
+    },
+
+    /**
+     * Simulation (M6): everything a request would do if submitted at `at` — route, people,
+     * delegations, timings, actions and rendered emails. Read-only: nothing is saved or sent.
+     */
+    async simulate(workflowId, versionId, { at: requestedAt, ...input }) {
+      const at = requestedAt ? new Date(requestedAt) : new Date();
+      const day = 86400000;
+      if (at.getTime() < Date.now() - day || at.getTime() > Date.now() + 366 * day) {
+        throw invalid('at', 'Choose a moment between yesterday and one year from now.');
+      }
+      return read(async (c) => {
+        const version = await requireVersion(c, workflowId, versionId);
+        const { internal, ...result } = await evaluate(c, version, input);
+        if (!result.route) return { ...result, at: at.toISOString(), emails: [] };
         const { config } = version;
-        const issues = [];
-        let values = typed ?? {};
-        let record = null;
-        if (formId) {
-          const binding = version.bindings.find((b) => b.formId === formId);
-          if (!binding) throw invalid('formId', 'This form does not use this workflow version.');
-          const mapping = await mappings.findPublishedMapping(c, formId);
-          if (!mapping)
-            throw conflict('MAPPING_NOT_PUBLISHED', 'The form has no published data mapping.');
-          const assembled = await assembleRecord(
-            (spec) => dictionary.fetchRows(c, spec),
-            mapping.config,
-            key,
-          );
-          record = {
-            found: assembled.found,
-            status: assembled.status,
-            issues: assembled.issues,
-            mappingVersionNo: mapping.versionNo,
-          };
-          if (!assembled.found)
-            return { source: 'RECORD', record, values: {}, route: null, levels: [], issues };
-          values = Object.fromEntries(
-            config.fields.map((field) => {
-              const raw = assembled.values[binding.fieldMap[field.key]] ?? null;
-              return [
-                field.key,
-                field.type === 'STRING' && typeof raw === 'number' ? String(raw) : raw,
-              ];
-            }),
-          );
-          issues.push(...assembled.issues.filter((i) => i.severity === 'ERROR'));
+        const ctx = { values: result.values, fields: config.fields };
+        const routeLevels = config.routes.find((r) => r.id === result.route.id).levels;
+        const rules = [];
+        for (const rule of await delegations.liveDelegations(c)) {
+          // Names come with the rule; look up a missing one so the email shows a person.
+          const delegateName =
+            rule.delegateName ??
+            (await delegations.findAccount(c, rule.delegateUserId))?.fullName ??
+            null;
+          rules.push({ ...rule, delegateName });
         }
-        const route = selectRoute(config, values);
-        if (!route) {
-          issues.push({
-            severity: 'ERROR',
-            code: 'NO_ROUTE',
-            message: 'No route matches this request; it would stop with an exception.',
+        const delegated = withDelegations(result.levels, routeLevels, rules, {
+          formId: input.formId ?? null,
+          workflowId,
+          at,
+        });
+        const firstIndex = delegated.findIndex((l) => !l.skipped);
+        const levels = [];
+        let escalation = [];
+        for (const [i, level] of delegated.entries()) {
+          const sla = routeLevels[i].sla ?? {};
+          const target = sla.escalateTo
+            ? await resolver.resolvePeople(c, [sla.escalateTo], ctx)
+            : { people: [], issues: [] };
+          if (i === firstIndex) escalation = target.people;
+          levels.push({
+            ...level,
+            sla: { ...slaOf(sla, { first: i === firstIndex, at }), escalateTo: target.people },
+            issues: [
+              ...level.issues,
+              ...target.issues.map((x) => ({
+                ...x,
+                severity: 'WARNING',
+                code: `ESCALATION_${x.code}`,
+              })),
+            ],
           });
-          return {
-            source: formId ? 'RECORD' : 'VALUES',
-            record,
-            values,
-            route: null,
-            levels: [],
-            issues,
-          };
         }
-        const levels = await resolver.resolveRoute(c, route, { values, fields: config.fields });
-        return {
-          source: formId ? 'RECORD' : 'VALUES',
-          record,
-          values,
-          route: { id: route.id, name: route.name },
-          levels,
-          issues,
-        };
+        const requester = config.fields.some((f) => f.role === 'REQUESTER')
+          ? ((await resolver.resolvePeople(c, [{ type: 'REQUESTER' }], ctx)).people[0] ?? null)
+          : null;
+        const firstLevel = levels[firstIndex] ?? null;
+        const context = simulationContext({
+          form: internal.binding,
+          reference: internal.reference,
+          requester,
+          firstLevel,
+          firstSla: firstLevel?.sla,
+          fields: result.values,
+          lines: linesTables(internal.mappingConfig, internal.lines),
+          linkBase,
+          at,
+        });
+        const emails = [];
+        for (const [event, templateCode] of Object.entries(config.emails ?? {})) {
+          const template = await templates.findPublishedByCode(c, templateCode);
+          if (!template || !template.isActive) {
+            emails.push({
+              event,
+              templateCode,
+              problem: template
+                ? 'The template is inactive.'
+                : 'The template has no published version.',
+            });
+            continue;
+          }
+          const recipients = {};
+          for (const list of ['to', 'cc', 'bcc']) {
+            const entries = template.config.recipients[list] ?? [];
+            const fixed = entries.filter((r) => r.type !== 'CONTEXT');
+            const fixedPeople = fixed.length
+              ? (await resolver.resolvePeople(c, fixed, ctx)).people.map(
+                  (person) => person.fullName ?? person.employeeNumber,
+                )
+              : [];
+            recipients[list] = [
+              ...entries
+                .filter((r) => r.type === 'CONTEXT')
+                .map((r) => contextRecipients(r.who, { requester, firstLevel, escalation })),
+              ...(fixedPeople.length
+                ? [{ label: 'Fixed recipients', people: fixedPeople, decidedLater: false }]
+                : []),
+            ];
+          }
+          emails.push({
+            event,
+            templateCode,
+            versionNo: template.versionNo,
+            recipients,
+            ...renderTemplate(template.config, context),
+          });
+        }
+        return { ...result, at: at.toISOString(), levels, emails };
       });
     },
 

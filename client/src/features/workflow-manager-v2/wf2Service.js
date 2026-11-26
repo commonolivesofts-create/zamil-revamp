@@ -25,6 +25,7 @@ import {
   readReview,
   readRole,
   readSampleKey,
+  readSimulationResult,
   readSourceDetail,
   readSourceObject,
   readTemplate,
@@ -283,6 +284,11 @@ export function createWf2Service({ client }) {
     async resolveWorkflowVersion(workflowId, versionId, body) {
       const { data } = await client.post(`${workflowVersion(workflowId, versionId)}/resolve`, body)
       return readResolveResult(data)
+    },
+    /** Read-only simulation (M6): nothing is saved or sent. `at` is an optional ISO moment. */
+    async simulateWorkflowVersion(workflowId, versionId, body) {
+      const { data } = await client.post(`${workflowVersion(workflowId, versionId)}/simulate`, body)
+      return readSimulationResult(data)
     },
     async workflowHistory(workflowId, versionId, { signal } = {}) {
       const { data } = await client.get(`${workflowVersion(workflowId, versionId)}/history`, { signal })

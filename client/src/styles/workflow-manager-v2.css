@@ -659,6 +659,21 @@ a.zrv-wf2-stat:focus-visible {
   background: #fff;
 }
 
+/* --- simulation (M6) ------------------------------------------------------------------------- */
+.zrv-wf2-sim-emails {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.zrv-wf2-sim-emails summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 /* --- delegations (M5) ------------------------------------------------------------------------ */
 .zrv-wf2-person {
   display: flex;

@@ -9,6 +9,7 @@ import {
   versionDeleteQuerySchema,
   versionUpdateBodySchema,
   resolvePreviewBodySchema,
+  simulateBodySchema,
   workflowCloneBodySchema,
   workflowCreateBodySchema,
   workflowIdParams,
@@ -134,6 +135,16 @@ export function registerWorkflowRoutes(router, { read, write, P, service }) {
       body: resolvePreviewBodySchema,
     }),
     ok((req) => service.resolvePreview(req.params.workflowId, req.params.versionId, req.body)),
+  );
+  // Simulation (M6): the same evaluation plus delegations, timings, actions and rendered
+  // emails. Read-only — nothing is saved, no status changes, no email is sent.
+  router.post(
+    `${base}/:versionId/simulate`,
+    ...write([VIEW, [P.MAPPINGS, 'VIEW']], {
+      params: workflowVersionParams,
+      body: simulateBodySchema,
+    }),
+    ok((req) => service.simulate(req.params.workflowId, req.params.versionId, req.body)),
   );
   router.get(
     `${base}/:versionId/history`,

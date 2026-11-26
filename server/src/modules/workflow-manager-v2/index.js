@@ -60,6 +60,8 @@ export function createWorkflowManagerV2Router({
       dictionary: repositories.dictionary,
       resolver: createResolverEngine({ repository: repositories.resolver }),
       templates: repositories.templates,
+      delegations: repositories.delegations,
+      linkBase,
       publication,
     }),
   };

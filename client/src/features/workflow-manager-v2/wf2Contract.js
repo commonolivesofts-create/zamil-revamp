@@ -561,3 +561,73 @@ export function readDelegationOptions(value) {
     }),
   })
 }
+
+// --- simulation (M6) -----------------------------------------------------------------------------
+const optionalHours = (value) => (value === null || value === undefined ? null : count(value))
+const names = (value) => list(value, (n) => text(n))
+
+const readDelegationApplied = (value) => {
+  if (value === null || value === undefined) return null
+  check(isObject(value))
+  return Object.freeze({
+    holderUserId: id(value.holderUserId),
+    holderName: text(value.holderName),
+    chain: list(value.chain, (step) => {
+      check(isObject(step))
+      return Object.freeze({ fromName: text(step.fromName), toName: text(step.toName) })
+    }),
+    allowedActions: list(value.allowedActions, string),
+  })
+}
+
+const readSimEmail = (value) => {
+  check(isObject(value))
+  const recipients = isObject(value.recipients) ? value.recipients : {}
+  const readList = (entries) =>
+    list(entries ?? [], (r) => {
+      check(isObject(r))
+      return Object.freeze({ label: string(r.label), people: names(r.people), decidedLater: bool(r.decidedLater) })
+    })
+  return Object.freeze({
+    event: oneOf(TEMPLATE_EVENTS)(value.event),
+    templateCode: string(value.templateCode),
+    versionNo: optionalCount(value.versionNo),
+    problem: text(value.problem),
+    subject: text(value.subject),
+    text: text(value.text),
+    html: text(value.html),
+    recipients: Object.freeze({ to: readList(recipients.to), cc: readList(recipients.cc), bcc: readList(recipients.bcc) }),
+  })
+}
+
+/** The "who would approve" result plus delegations, actions, timings and rendered emails. */
+export function readSimulationResult(value) {
+  const base = readResolveResult(value)
+  check(isObject(value) && Array.isArray(value.emails))
+  return Object.freeze({
+    ...base,
+    at: string(instant(value.at)),
+    levels: Object.freeze(
+      base.levels.map((level, i) => {
+        const raw = value.levels[i]
+        check(isObject(raw) && isObject(raw.sla))
+        return Object.freeze({
+          ...level,
+          approvers: Object.freeze(level.approvers.map((p, j) => Object.freeze({ ...p, delegation: readDelegationApplied(raw.approvers[j].delegation) }))),
+          actions: list(raw.actions, string),
+          commentRequired: list(raw.commentRequired ?? [], string),
+          sla: Object.freeze({
+            dueHours: optionalHours(raw.sla.dueHours),
+            reminderEveryHours: optionalHours(raw.sla.reminderEveryHours),
+            escalateAfterHours: optionalHours(raw.sla.escalateAfterHours),
+            dueAt: text(raw.sla.dueAt),
+            firstReminderAt: text(raw.sla.firstReminderAt),
+            escalationAt: text(raw.sla.escalationAt),
+            escalateTo: list(raw.sla.escalateTo ?? [], readPerson),
+          }),
+        })
+      }),
+    ),
+    emails: list(value.emails, readSimEmail),
+  })
+}
