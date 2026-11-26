@@ -4210,3 +4210,102 @@ html.dark .zrv-wf2-objpick__type[data-type='VIEW'] {
 html.dark .zrv-wf2-type[data-type='DATE'] {
   color: #fcd34d;
 }
+
+/* --- simpler mapping workspace ------------------------------------------------------------ */
+/* the right column scrolls with the page; the save card stays pinned at the top */
+.zrv-wf2-mapside {
+  position: static;
+  max-height: none;
+  overflow: visible;
+}
+.zrv-wf2-mapside__savecard {
+  position: sticky;
+  z-index: 6;
+  top: 12px;
+}
+/* every step visible: a wrapping grid, never a hidden scroller */
+.zrv-wf2-page .zrv-wf2-mapsteps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 4px;
+  overflow: visible;
+}
+.zrv-wf2-page .zrv-wf2-mapsteps .zrv-wf2-tab {
+  min-height: 44px;
+  white-space: normal;
+}
+.zrv-wf2-tab__label {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  text-align: left;
+}
+.zrv-wf2-tab__label small {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+.zrv-wf2-mapmain__count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--primary-text);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.zrv-wf2-mapmain__optional {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* "What to do here" */
+.zrv-wf2-guide {
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--sky, #3b82f6) 25%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--sky, #3b82f6) 6%, var(--surface-solid));
+}
+.zrv-wf2-guide__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sky-text, #1d4ed8);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+html.dark .zrv-wf2-guide__title {
+  color: #93c5fd;
+}
+.zrv-wf2-guide ol {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.zrv-wf2-checklist__where {
+  color: var(--primary-text) !important;
+  font-weight: 650;
+}
+.zrv-wf2-checklist__done summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  color: var(--primary-text);
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.zrv-wf2-page .zrv-wf2-mapsteps {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 560px) {
+  .zrv-wf2-page .zrv-wf2-mapsteps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

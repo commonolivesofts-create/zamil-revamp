@@ -3,13 +3,52 @@
 // editor's config consistent while the user works (e.g. removing a related record also removes
 // the records linked from it and their fields).
 
+// The mapping steps in plain words: what the step is about (`hint`) and what to do (`guide`).
 export const STEPS = Object.freeze([
-  { key: 'record', label: 'Business record', hint: 'The table or view that holds one request, and its key.' },
-  { key: 'related', label: 'Related data', hint: 'Single linked records such as the requester or a department.' },
-  { key: 'lines', label: 'Detail lines', hint: 'Repeating rows, such as items or trainees (Advanced).' },
-  { key: 'fields', label: 'Business fields', hint: 'Values used by conditions, approvers and emails.' },
-  { key: 'status', label: 'Status and scope', hint: 'Stored status values and organization scope.' },
-  { key: 'preview', label: 'Preview', hint: 'Check a real record before review.' },
+  {
+    key: 'record',
+    label: 'Find the record',
+    hint: 'Where is one request of this form stored?',
+    guide: [
+      'Pick the table or view that stores this form — the best match is suggested for you.',
+      'Tick the column that identifies each request, usually its ID.',
+    ],
+  },
+  {
+    key: 'related',
+    label: 'Linked info',
+    optional: true,
+    hint: 'Extra details stored in another table, such as the employee or department.',
+    guide: ['Skip this step if everything you need is already in the record.', 'Otherwise add a link and say which columns match.'],
+  },
+  {
+    key: 'lines',
+    label: 'Repeating rows',
+    optional: true,
+    hint: 'Rows that belong to one request, such as items or trainees.',
+    guide: ['Most forms have none — skip this step.', 'Only available in Advanced mode.'],
+  },
+  {
+    key: 'fields',
+    label: 'Pick the values',
+    hint: 'Which values do approvals and emails need?',
+    guide: [
+      'Tick each value the workflow needs and give it a clear name.',
+      'Mark the requester’s employee number with the Requester role.',
+    ],
+  },
+  {
+    key: 'status',
+    label: 'Status values',
+    hint: 'How does the form store In approval, Approved and Rejected?',
+    guide: ['Pick the status column.', 'Choose the stored value for each outcome.'],
+  },
+  {
+    key: 'preview',
+    label: 'Test it',
+    hint: 'Try it on a real request before sending it for review.',
+    guide: ['Enter the ID of a real request and check the values look right.'],
+  },
 ])
 
 export const ROLE_LABELS = Object.freeze({

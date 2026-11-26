@@ -251,7 +251,11 @@ function Editor({ formId, form, detail, history, canEdit, canDelete, canClone, a
                 aria-current={step === s.key ? 'step' : undefined}
                 onClick={() => setStep(s.key)}
               >
-                <span className="zrv-wf2-tab__no">{stepState(s.key) === 'done' ? <OrvexaIcon name="check" /> : index + 1}</span> {s.label}
+                <span className="zrv-wf2-tab__no">{stepState(s.key) === 'done' ? <OrvexaIcon name="check" /> : index + 1}</span>
+                <span className="zrv-wf2-tab__label">
+                  {s.label}
+                  {s.optional && <small>Optional</small>}
+                </span>
                 <StepDot counts={counts[s.key]} />
               </button>
             ))}
@@ -259,6 +263,10 @@ function Editor({ formId, form, detail, history, canEdit, canDelete, canClone, a
 
           <div className="zrv-wf2-mapmain__head">
             <div>
+              <span className="zrv-wf2-mapmain__count">
+                Step {stepIndex + 1} of {STEPS.length}
+                {current.optional && <span className="zrv-wf2-mapmain__optional">Optional</span>}
+              </span>
               <h2>{current.label}</h2>
               <p>{current.hint}</p>
             </div>
@@ -288,6 +296,17 @@ function Editor({ formId, form, detail, history, canEdit, canDelete, canClone, a
               <OrvexaIcon name="lock" className="size-4" /> Read only — published versions never change. Create a new version to edit.
             </p>
           )}
+
+          <div className="zrv-wf2-guide">
+            <span className="zrv-wf2-guide__title">
+              <OrvexaIcon name="lightbulb" className="size-4" /> What to do here
+            </span>
+            <ol>
+              {current.guide.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ol>
+          </div>
 
           <div className="zrv-wf2-mapmain__body">
             {step === 'preview' ? (

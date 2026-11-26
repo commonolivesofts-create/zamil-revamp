@@ -39,11 +39,13 @@ export default function MappingSidebar({ detail, checks, findings, savedConfig, 
   const fixed = useJustFixed(checks)
   const errors = findings.filter((f) => f.severity === 'ERROR')
   const warnings = findings.filter((f) => f.severity === 'WARNING')
+  const todo = checks.filter((c) => !c.ok)
+  const doneItems = checks.filter((c) => c.ok && !fixed.has(c.id))
   const percent = checks.length ? Math.round((done / checks.length) * 100) : 100
 
   return (
     <aside className="zrv-wf2-mapside" aria-label="Checks and publication">
-      <section className="zrv-wf2-mapside__card">
+      <section className="zrv-wf2-mapside__card zrv-wf2-mapside__savecard">
         <div className="zrv-wf2-mapside__version">
           <div>
             <span className="zrv-wf2-mapside__eyebrow">Version {detail.versionNo}</span>
@@ -69,7 +71,7 @@ export default function MappingSidebar({ detail, checks, findings, savedConfig, 
 
       <section className="zrv-wf2-mapside__card" aria-labelledby="wf2-live-checks">
         <div className="zrv-wf2-mapside__head">
-          <h2 id="wf2-live-checks">Checklist</h2>
+          <h2 id="wf2-live-checks">What is left to do</h2>
           <span className={`zrv-wf2-mapside__score${done === checks.length ? ' is-done' : ''}`}>
             {done} of {checks.length} ready
           </span>
@@ -77,8 +79,13 @@ export default function MappingSidebar({ detail, checks, findings, savedConfig, 
         <div className="zrv-wf2-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label="Mapping completeness">
           <span style={{ width: `${percent}%` }} />
         </div>
+        {todo.length === 0 && (
+          <p className="zrv-wf2-mapside__clean">
+            <OrvexaIcon name="party-popper" /> Everything is filled in. Save, then send it for review.
+          </p>
+        )}
         <ul className="zrv-wf2-checklist">
-          {checks.map((check) => (
+          {[...todo, ...checks.filter((c) => c.ok && fixed.has(c.id))].map((check) => (
             <li key={check.id} className={check.ok ? 'is-ok' : 'is-todo'}>
               <button type="button" onClick={() => onOpen(check.step)}>
                 <span className="zrv-wf2-checklist__mark" aria-hidden="true">
@@ -87,20 +94,40 @@ export default function MappingSidebar({ detail, checks, findings, savedConfig, 
                 <span className="zrv-wf2-checklist__text">
                   <b>{check.label}</b>
                   {!check.ok && check.hint && <small>{check.hint}</small>}
+                  {!check.ok && <small className="zrv-wf2-checklist__where">In “{stepLabel(check.step)}”</small>}
                 </span>
-                {fixed.has(check.id) ? (
-                  <span className="zrv-wf2-checklist__fixed">Fixed</span>
-                ) : (
-                  <span className="zrv-wf2-checklist__step">{stepLabel(check.step)}</span>
-                )}
+                {fixed.has(check.id) && <span className="zrv-wf2-checklist__fixed">Fixed</span>}
                 <span className="sr-only">{check.ok ? ' (done)' : ' (to do)'}</span>
               </button>
             </li>
           ))}
         </ul>
+        {doneItems.length > 0 && (
+          <details className="zrv-wf2-checklist__done">
+            <summary>
+              <OrvexaIcon name="circle-check" className="size-4" /> Done ({doneItems.length})
+            </summary>
+            <ul className="zrv-wf2-checklist">{doneItems.map((check) => (
+            <li key={check.id} className={check.ok ? 'is-ok' : 'is-todo'}>
+              <button type="button" onClick={() => onOpen(check.step)}>
+                <span className="zrv-wf2-checklist__mark" aria-hidden="true">
+                  <OrvexaIcon name={check.ok ? 'check' : 'circle'} />
+                </span>
+                <span className="zrv-wf2-checklist__text">
+                  <b>{check.label}</b>
+                  {!check.ok && check.hint && <small>{check.hint}</small>}
+                  {!check.ok && <small className="zrv-wf2-checklist__where">In “{stepLabel(check.step)}”</small>}
+                </span>
+                {fixed.has(check.id) && <span className="zrv-wf2-checklist__fixed">Fixed</span>}
+                <span className="sr-only">{check.ok ? ' (done)' : ' (to do)'}</span>
+              </button>
+            </li>
+          ))}</ul>
+          </details>
+        )}
 
         <div className="zrv-wf2-mapside__db">
-          <span className="zrv-wf2-mapside__eyebrow">Database checks · last save</span>
+          <span className="zrv-wf2-mapside__eyebrow">Checked against the database when you saved</span>
           {!findings.length ? (
             <p className="zrv-wf2-mapside__clean">
               <OrvexaIcon name="shield-check" /> {dirty ? 'No problems at the last save. Save to check your changes.' : 'No problems against the live database.'}
