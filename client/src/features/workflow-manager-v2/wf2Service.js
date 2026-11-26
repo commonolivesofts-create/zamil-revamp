@@ -396,6 +396,21 @@ export function createWf2Service({ client }) {
       return readRequest(data)
     },
 
+    // --- Transfers (E3) ------------------------------------------------------------------------------
+    async searchTaskPeople(search, { signal } = {}) {
+      const { data } = await client.get(`${BASE}/worklist/people`, { params: { search }, signal })
+      return list(data, readDelegationPerson)
+    },
+    async transfer(taskId, { kind, toUserId, comment = null, rowVersion }) {
+      const { data } = await client.post(`${BASE}/tasks/${segment(taskId)}/transfer`, {
+        kind,
+        toUserId: segment(toUserId),
+        comment,
+        rowVersion: rowVersionOf(rowVersion),
+      })
+      return readRequest(data)
+    },
+
     // --- Runtime problems (E1) ---------------------------------------------------------------------
     async listExceptions({ page, pageSize, status } = {}, { signal } = {}) {
       const result = await client.get(`${BASE}/exceptions`, { params: query({ page, pageSize, status }), signal })

@@ -39,6 +39,11 @@ export const DECISION_LABELS = Object.freeze({
   REJECT: 'Reject',
   RETURN: 'Return for correction',
 })
+export const TRANSFER_LABELS = Object.freeze({ FORWARD: 'Forward', REASSIGN: 'Reassign' })
+export const TRANSFER_HINTS = Object.freeze({
+  FORWARD: 'Pass this task to a colleague at the same level. You no longer hold it afterwards.',
+  REASSIGN: 'Move this task to another person at the same level. They act on behalf of the original approver.',
+})
 export const OUTCOME_LABELS = Object.freeze({
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
@@ -84,6 +89,12 @@ export function describeAction(action) {
       return `Level approved${level}`
     case 'STAGE_REJECTED':
       return `Level rejected${level}`
+    case 'TASK_DELEGATED':
+      return `Delegated to ${action.toName ?? 'a substitute'} (standing delegation)`
+    case 'TASK_FORWARDED':
+      return `Forwarded${by} to ${action.toName ?? 'a colleague'}`
+    case 'TASK_REASSIGNED':
+      return `Reassigned${by} to ${action.toName ?? 'a colleague'}${action.detail?.byAdministrator ? ' (administrator)' : ''}`
     case 'REQUEST_APPROVED':
       return 'Request approved'
     case 'REQUEST_REJECTED':

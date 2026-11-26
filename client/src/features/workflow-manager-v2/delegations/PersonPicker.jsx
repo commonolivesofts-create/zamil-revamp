@@ -5,7 +5,8 @@ import { wf2Service } from '../wf2Service.js'
 
 // Picks a person with an active application account (only they can act on tasks). Searches on
 // demand (button or Enter) by name or exact employee number.
-export default function PersonPicker({ id, label, admin, value, onChange, disabled, error, hint }) {
+// `search(text)` may replace the default (delegation) people search, e.g. for task transfers.
+export default function PersonPicker({ id, label, admin, value, onChange, disabled, error, hint, search: searchPeople }) {
   const [search, setSearch] = useState('')
   const [state, setState] = useState({ pending: false, people: null, error: null })
 
@@ -15,7 +16,7 @@ export default function PersonPicker({ id, label, admin, value, onChange, disabl
     if (search.trim().length < 2) return
     setState({ pending: true, people: null, error: null })
     try {
-      setState({ pending: false, people: await wf2Service.searchDelegationPeople(admin, search.trim()), error: null })
+      setState({ pending: false, people: await (searchPeople ? searchPeople(search.trim()) : wf2Service.searchDelegationPeople(admin, search.trim())), error: null })
     } catch (failure) {
       setState({ pending: false, people: null, error: describeWf2Failure(failure).message })
     }

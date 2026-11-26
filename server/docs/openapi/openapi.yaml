@@ -14065,6 +14065,114 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/worklist/people:
+    get:
+      operationId: wf2WorklistPeople
+      tags:
+        - Workflow Manager V2
+      summary: People a task can be passed to
+      description: Current employees with an active application account, by name or exact employee number (at most 20); the signed-in user is left out. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: search
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+      responses:
+        '200':
+          description: People a task can be passed to
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Wf2DelegationPerson'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/tasks/{taskId}/transfer:
+    post:
+      operationId: wf2TransferTask
+      tags:
+        - Workflow Manager V2
+      summary: Forward or reassign a task
+      description: 'Moves the same task at the same level to another person with an active account. FORWARD: the current holder, where the level allows it. REASSIGN: the holder where the level allows it, or an administrator (RECOVERY:MANAGE) for any open task, always with a comment. The old task closes as FORWARDED/REASSIGNED and the former holder loses it at once; the new holder keeps the original approver (acting on their behalf), the actions and the due times. Never while a request for information is open. 403 NOT_YOUR_TASK; 409 ACTION_NOT_ALLOWED, SAME_HOLDER, COMMENT_REQUIRED, WAITING_FOR_INFORMATION, TASK_CLOSED, REQUEST_CLOSED, STALE_RECORD. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` and the `X-CSRF-Token` header.'
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - kind
+                - toUserId
+                - rowVersion
+              properties:
+                kind:
+                  enum:
+                    - FORWARD
+                    - REASSIGN
+                toUserId:
+                  type: string
+                  pattern: ^[1-9][0-9]{0,18}$
+                comment:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 4000
+                rowVersion:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: Forward or reassign a task
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2Request'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/exceptions:
     get:
       operationId: wf2ListExceptions
@@ -17648,6 +17756,9 @@ components:
           type: array
           items:
             type: object
+        canReassignAny:
+          type: boolean
+          description: The signed-in administrator may reassign any open task of this request.
         myTask:
           type:
             - object
@@ -17667,6 +17778,12 @@ components:
                   - APPROVE
                   - REJECT
                   - RETURN
+            transfers:
+              type: array
+              items:
+                enum:
+                  - FORWARD
+                  - REASSIGN
             commentRequired:
               type: array
               items:

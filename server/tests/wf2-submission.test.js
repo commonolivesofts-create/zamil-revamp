@@ -326,6 +326,7 @@ describe('V2 submit (E1)', () => {
       dictionary: r.dictionary,
       workflows: r.workflows,
       templates: r.templates,
+      delegations: r.delegations,
       resolver: createResolverEngine({ repository: r.resolver }),
       handlers: f.formHandlers,
       withConnection: f.store.db.withConnection,
@@ -463,6 +464,7 @@ describe('V2 submit (E1)', () => {
       dictionary: r.dictionary,
       workflows: r.workflows,
       templates: r.templates,
+      delegations: r.delegations,
       resolver: createResolverEngine({ repository: r.resolver }),
       handlers: f.formHandlers,
       withTransaction: async (pool, work) => {

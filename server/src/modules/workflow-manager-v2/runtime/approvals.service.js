@@ -11,6 +11,9 @@ import * as defaultWorkflows from '../workflows/workflows.repository.js';
 import {
   DECISIONS,
   OUTCOME_OF,
+  TRANSFERS,
+  TRANSFER_OUTCOME,
+  transferRefusal,
   activation,
   decisionRefusal,
   nextStage,
@@ -18,6 +21,8 @@ import {
   stageOutcome,
 } from './decisionModel.js';
 import * as defaultRepository from './runtime.repository.js';
+import * as defaultDelegations from '../delegations/delegations.repository.js';
+import { assignTasks } from './assignment.js';
 
 /*
  * Approvals portal (E2): the worklist, request details and decisions.
@@ -37,8 +42,11 @@ import * as defaultRepository from './runtime.repository.js';
 export function createApprovalsService({
   repository = defaultRepository,
   workflows = defaultWorkflows,
+  delegations = defaultDelegations,
   handlers = formHandlerRegistry,
   canMonitor = async () => false,
+  // Administrators (RECOVERY:MANAGE) may reassign any open task, e.g. when an approver left.
+  canRecover = async () => false,
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   recordException = null,
@@ -75,7 +83,8 @@ export function createApprovalsService({
     if (!instance) throw notFound('Request');
     if (
       !(await repository.isParticipant(c, instanceId, actor.userId)) &&
-      !(await canMonitor(actor))
+      !(await canMonitor(actor)) &&
+      !(await canRecover(actor))
     ) {
       throw notFound('Request'); // no existence oracle for other people's requests
     }
@@ -98,12 +107,18 @@ export function createApprovalsService({
       const decisions = DECISIONS.filter(
         (a) => mine.allowedActions.includes(a) && design.actions.includes(a),
       );
+      const transfers = TRANSFERS.filter(
+        (a) => mine.allowedActions.includes(a) && design.actions.includes(a),
+      );
       myTask = {
         taskId: mine.taskId,
         rowVersion: mine.rowVersion,
         levelName: stage.levelName,
         decisions,
-        commentRequired: (design.commentRequired ?? []).filter((a) => decisions.includes(a)),
+        transfers,
+        commentRequired: (design.commentRequired ?? []).filter(
+          (a) => decisions.includes(a) || transfers.includes(a),
+        ),
         onBehalfOfUserId: mine.onBehalfOfUserId,
         waitingForInformation: (await repository.countOpenRfis(c, instanceId)) > 0,
       };
@@ -120,9 +135,11 @@ export function createApprovalsService({
       route: snapshot.route ?? null,
       originalHierarchy: snapshot.levels ?? [],
       stages,
-      tasks: tasks.map(({ allowedActions: _a, rowVersion: _r, ...t }) => t),
+      tasks: tasks.map(({ allowedActions: _a, ...t }) => t),
       actions,
       myTask,
+      // Administrators may reassign any open task of a request in approval.
+      canReassignAny: instance.status === 'IN_PROCESS' && (await canRecover(actor)),
     };
   }
 
@@ -292,20 +309,17 @@ export function createApprovalsService({
           actionCode: 'STAGE_ACTIVATED',
           detail: { level: next.levelName },
         });
-        for (const t of plan.tasks) {
-          const newTaskId = await repository.insertTask(c, {
-            instanceId: instance.instanceId,
-            stageId: next.stageId,
-            ...t,
-            assignedAt: stamp,
-          });
-          await history({
-            stageId: next.stageId,
-            taskId: newTaskId,
-            actionCode: 'TASK_ASSIGNED',
-            toUserId: t.holderUserId,
-          });
-        }
+        await assignTasks(c, {
+          repository,
+          delegations,
+          history,
+          instanceId: instance.instanceId,
+          stageId: next.stageId,
+          tasks: plan.tasks,
+          formId: instance.formId,
+          workflowId: instance.snapshot.versions?.workflowId ?? null,
+          at,
+        });
         for (const f of plan.fyi) {
           await repository.insertFyi(c, {
             instanceId: instance.instanceId,
@@ -337,7 +351,115 @@ export function createApprovalsService({
     HISTORY: repository.listDecidedBy,
   };
 
+  /**
+   * Forward (holder) or Reassign (holder where the level allows it, or an administrator): the same
+   * task at the same level moves to another person. The old task closes as FORWARDED/REASSIGNED,
+   * a new one opens for the target with the same original approver, actions and due times; the
+   * former holder loses the task immediately. The original hierarchy is never rewritten.
+   */
+  async function transfer(actor, taskId, { kind, toUserId, comment = null, rowVersion }) {
+    const at = clock();
+    const stamp = at.toISOString();
+    const asAdmin = kind === 'REASSIGN' && (await canRecover(actor));
+    const instanceId = await write(async (c) => {
+      const peek = await repository.findTask(c, taskId);
+      if (!peek) throw notFound('Task');
+      const instance = await repository.findRequest(c, peek.instanceId, { forUpdate: true });
+      const task = await repository.findTask(c, taskId);
+      const stages = await repository.listStages(c, instance.instanceId);
+      const stage = stages.find((s) => s.stageId === task.stageId);
+      const { levels } = await levelDesigns(c, instance);
+      const refusal = transferRefusal({
+        task,
+        instance,
+        actorUserId: actor.userId,
+        kind,
+        comment,
+        design: designOf(levels, stage),
+        rowVersion,
+        toUserId,
+        asAdmin,
+        openRfi: (await repository.countOpenRfis(c, instance.instanceId)) > 0,
+      });
+      if (refusal?.code === 'STALE_RECORD') throw stale('task');
+      if (refusal?.code === 'NOT_YOUR_TASK')
+        throw new AppError(403, 'NOT_YOUR_TASK', refusal.message);
+      if (refusal) throw conflict(refusal.code, refusal.message);
+      const target = await delegations.findAccount(c, toUserId);
+      if (!target) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [
+          {
+            field: 'toUserId',
+            message: 'Choose a current employee who has an active application account.',
+          },
+        ]);
+      }
+      const outcome = TRANSFER_OUTCOME[kind];
+      if (
+        !(await repository.completeTask(c, taskId, {
+          outcome,
+          actorUserId: actor.userId,
+          rowVersion: task.rowVersion,
+          at: stamp,
+        }))
+      ) {
+        throw stale('task');
+      }
+      const newTaskId = await repository.insertTask(c, {
+        instanceId: instance.instanceId,
+        stageId: stage.stageId,
+        originalUserId: task.originalUserId,
+        originalNumber: task.originalNumber,
+        holderUserId: toUserId,
+        onBehalfOfUserId: toUserId === task.originalUserId ? null : task.originalUserId,
+        delegationId: null,
+        allowedActions: task.allowedActions,
+        assignedAt: stamp,
+        dueAt: task.dueAt,
+        nextReminderAt: task.nextReminderAt ?? null,
+        escalateAt: task.escalateAt ?? null,
+      });
+      const history = (entry) =>
+        repository.insertAction(c, {
+          instanceId: instance.instanceId,
+          stageId: stage.stageId,
+          at: stamp,
+          ...entry,
+        });
+      await history({
+        taskId,
+        actionCode: kind === 'FORWARD' ? 'TASK_FORWARDED' : 'TASK_REASSIGNED',
+        actorUserId: actor.userId,
+        fromUserId: task.holderUserId,
+        toUserId,
+        onBehalfOfUserId: task.originalUserId,
+        comment: comment?.trim() || null,
+        detail: asAdmin && task.holderUserId !== actor.userId ? { byAdministrator: true } : null,
+      });
+      await history({
+        taskId: newTaskId,
+        actionCode: 'TASK_ASSIGNED',
+        toUserId,
+        onBehalfOfUserId: toUserId === task.originalUserId ? null : task.originalUserId,
+      });
+      return instance.instanceId;
+    });
+    logger.info(
+      { event: `WF2_TASK_${kind}`, taskId, toUserId, actorUserId: actor.userId },
+      'Workflow V2 task transferred',
+    );
+    return read((c) => detail(c, actor, instanceId));
+  }
+
   return {
+    transfer,
+    /** People a task can be passed to (active accounts of current employees). */
+    searchPeople: (actor, search) =>
+      read(async (c) =>
+        (await delegations.searchAccounts(c, { search, limit: 20 })).filter(
+          (p) => p.userId !== actor.userId,
+        ),
+      ),
     worklist(actor, { tab, page, pageSize }) {
       return read((c) =>
         LISTS[tab](c, actor.userId, { limit: pageSize, offset: (page - 1) * pageSize }),

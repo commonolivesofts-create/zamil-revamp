@@ -78,3 +78,32 @@ test('the portal reads worklists and requests and posts decisions with the task 
   assert.equal(calls[2].init.headers.get('X-CSRF-Token'), SESSION_TOKEN)
   await assert.rejects(() => service.decide('../4', { action: 'APPROVE', rowVersion: 1 }))
 })
+
+test('transfers: offered actions, administrator flag, history sentences and the transfer request', async () => {
+  const r = readRequest(
+    request({
+      canReassignAny: true,
+      myTask: { ...request().myTask, transfers: ['FORWARD'] },
+      tasks: [{ ...request().tasks[0], rowVersion: 3 }],
+    }),
+  )
+  assert.deepEqual(r.myTask.transfers, ['FORWARD'])
+  assert.equal(r.canReassignAny, true)
+  assert.equal(r.tasks[0].rowVersion, 3)
+  assert.equal(readRequest(request()).canReassignAny, false)
+  assert.throws(() => readRequest(request({ myTask: { ...request().myTask, transfers: ['DELETE'] } })))
+  assert.equal(describeAction({ actionCode: 'TASK_FORWARDED', actorName: 'Mahmood', toName: 'Carol' }), 'Forwarded by Mahmood to Carol')
+  assert.equal(describeAction({ actionCode: 'TASK_REASSIGNED', actorName: 'Admin', toName: 'Carol', detail: { byAdministrator: true } }), 'Reassigned by Admin to Carol (administrator)')
+  assert.equal(describeAction({ actionCode: 'TASK_DELEGATED', toName: 'Carol' }), 'Delegated to Carol (standing delegation)')
+
+  const { fetchImpl, calls } = recordingFetch((url) => (url.includes('/people') ? success([]) : success(request())))
+  const csrfStore = createCsrfStore()
+  csrfStore.setSessionToken(SESSION_TOKEN)
+  const service = createWf2Service({ client: createApiClient({ baseUrl: '/api/v1', fetchImpl, csrfStore, onUnauthorized: () => {} }) })
+  await service.searchTaskPeople('car')
+  assert.match(calls[0].url, /\/workflow-v2\/worklist\/people\?search=car$/)
+  await service.transfer('4', { kind: 'FORWARD', toUserId: '9', comment: 'Please', rowVersion: 1 })
+  assert.match(calls[1].url, /\/workflow-v2\/tasks\/4\/transfer$/)
+  assert.deepEqual(JSON.parse(calls[1].init.body), { kind: 'FORWARD', toUserId: '9', comment: 'Please', rowVersion: 1 })
+  await assert.rejects(() => service.transfer('4', { kind: 'FORWARD', toUserId: 'x', rowVersion: 1 }))
+})

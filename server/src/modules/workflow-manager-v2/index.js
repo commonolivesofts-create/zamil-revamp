@@ -47,7 +47,12 @@ export function createWorkflowManagerV2Router({
       ...common,
       repository: repositories.runtime,
       workflows: repositories.workflows,
+      delegations: repositories.delegations,
       handlers,
+      canRecover: (actor) => {
+        const [moduleCode, resourceCode] = PERMISSIONS.RECOVERY.split('.');
+        return holds(actor.userId, { moduleCode, resourceCode, actionCode: 'MANAGE' });
+      },
       canMonitor: (actor) => {
         const [moduleCode, resourceCode] = PERMISSIONS.MONITOR.split('.');
         return holds(actor.userId, { moduleCode, resourceCode, actionCode: 'VIEW' });
@@ -61,6 +66,7 @@ export function createWorkflowManagerV2Router({
       dictionary: repositories.dictionary,
       workflows: repositories.workflows,
       templates: repositories.templates,
+      delegations: repositories.delegations,
       resolver: createResolverEngine({ repository: repositories.resolver }),
       handlers,
     }),

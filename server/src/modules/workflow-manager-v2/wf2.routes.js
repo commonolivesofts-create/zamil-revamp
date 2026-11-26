@@ -14,7 +14,7 @@ import { registerMappingRoutes } from './mapping/mapping.routes.js';
 import { registerWorkflowRoutes } from './workflows/workflows.routes.js';
 import { registerTemplateRoutes } from './templates/templates.routes.js';
 import { registerDelegationRoutes } from './delegations/delegations.routes.js';
-import { registerApprovalRoutes } from './runtime/approvals.routes.js';
+import { registerApprovalRoutes, registerTransferRoutes } from './runtime/approvals.routes.js';
 import {
   formCreateBodySchema,
   formIdParams,
@@ -109,6 +109,7 @@ export function createWf2Router({ services, authenticate, authorize, auditServic
   registerDelegationRoutes(router, { read, write, P, service: services.delegations });
 
   // --- Approvals portal (E2) --------------------------------------------------------------------
+  registerTransferRoutes(router, { read, write, P, service: services.approvals });
   registerApprovalRoutes(router, { read, write, P, service: services.approvals });
 
   // --- Runtime problems (E1): submissions V2 refused, for administrators to fix -----------------

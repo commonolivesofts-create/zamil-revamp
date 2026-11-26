@@ -11,6 +11,7 @@ import {
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
+import TransferDialog from '../components/TransferDialog.jsx'
 import { Callout, Wf2Feedback } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { PATHS } from '../wf2Model.js'
@@ -38,6 +39,13 @@ export default function Wf2RequestPage() {
   const { instanceId } = useParams()
   const request = useResource(`wf2-request:${instanceId}`, (signal) => wf2Service.getRequest(instanceId, { signal }))
   const action = useWf2Action()
+  // { task, kinds, commentRequired, holderName } while a Forward / Reassign dialog is open.
+  const [transfer, setTransfer] = useState(null)
+  const transferred = (message) => {
+    setTransfer(null)
+    if (message) action.setFeedback({ kind: 'success', message, details: [] })
+    request.reload()
+  }
 
   return (
     <ResourceState resource={request} label="request" empty="Request not found." notFound="This request does not exist or is not shared with you." loadingVariant="form">
@@ -71,8 +79,12 @@ export default function Wf2RequestPage() {
               task={r.myTask}
               action={action}
               onDecided={() => request.reload()}
+              onTransfer={() =>
+                setTransfer({ task: r.myTask, kinds: r.myTask.transfers, commentRequired: r.myTask.commentRequired, holderName: null })
+              }
             />
           )}
+          {transfer && <TransferDialog {...transfer} onClose={() => setTransfer(null)} onDone={transferred} />}
 
           <Panel title="Request details" description="The values the workflow used when the request was submitted.">
             <DetailList
@@ -102,6 +114,20 @@ export default function Wf2RequestPage() {
                             {t.originalName && t.holderName && t.originalName !== t.holderName && ` (for ${t.originalName})`}
                             {' — '}
                             {t.status === 'OPEN' ? (t.dueAt ? `waiting, due ${formatInstant(t.dueAt)}` : 'waiting') : OUTCOME_LABELS[t.outcome] ?? t.outcome}
+                            {t.status === 'OPEN' && r.canReassignAny && t.rowVersion && (
+                              <>
+                                {' '}
+                                <button
+                                  type="button"
+                                  className="zrv-admin-link"
+                                  onClick={() =>
+                                    setTransfer({ task: t, kinds: ['REASSIGN'], commentRequired: ['REASSIGN'], holderName: t.holderName })
+                                  }
+                                >
+                                  Reassign<span className="sr-only"> the task of {t.holderName}</span>
+                                </button>
+                              </>
+                            )}
                           </li>
                         ))}
                       </ul>
@@ -134,7 +160,7 @@ export default function Wf2RequestPage() {
   )
 }
 
-function DecisionPanel({ task, action, onDecided }) {
+function DecisionPanel({ task, action, onDecided, onTransfer }) {
   const [comment, setComment] = useState('')
   const [problem, setProblem] = useState(null)
   const [confirming, setConfirming] = useState(null)
@@ -203,6 +229,11 @@ function DecisionPanel({ task, action, onDecided }) {
                 {action.pending ? 'Saving…' : DECISION_LABELS[d]}
               </button>
             ))}
+            {task.transfers.length > 0 && (
+              <button type="button" className="btn-secondary" disabled={action.pending} onClick={onTransfer}>
+                <OrvexaIcon name="forward" className="size-4" /> {task.transfers.length > 1 ? 'Forward or reassign…' : `${task.transfers[0] === 'FORWARD' ? 'Forward' : 'Reassign'}…`}
+              </button>
+            )}
           </div>
         </div>
       )}

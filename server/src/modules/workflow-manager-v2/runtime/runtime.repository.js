@@ -279,7 +279,8 @@ export async function listStages(connection, instanceId) {
 
 const TASK_COLUMNS = `t.task_id, t.instance_id, t.stage_id, t.original_user_id, t.original_number,
        t.holder_user_id, t.on_behalf_of_user_id, t.allowed_actions, t.status, t.outcome,
-       t.assigned_at, t.due_at, t.completed_at, t.completed_by, t.row_version,
+       t.assigned_at, t.due_at, t.next_reminder_at, t.escalate_at, t.completed_at, t.completed_by,
+       t.row_version,
        ${userName('t.original_user_id')} AS original_name,
        ${userName('t.holder_user_id')} AS holder_name`;
 const TASK_FETCH = {
@@ -306,6 +307,8 @@ const mapTask = (t) => ({
   outcome: t.OUTCOME ?? null,
   assignedAt: iso(t.ASSIGNED_AT),
   dueAt: iso(t.DUE_AT),
+  nextReminderAt: iso(t.NEXT_REMINDER_AT),
+  escalateAt: iso(t.ESCALATE_AT),
   completedAt: iso(t.COMPLETED_AT),
   completedBy: t.COMPLETED_BY ?? null,
   rowVersion: t.ROW_VERSION,

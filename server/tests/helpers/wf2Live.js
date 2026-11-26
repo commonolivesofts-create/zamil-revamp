@@ -44,7 +44,7 @@ export async function setupLiveForm({
       bader: WORKLIST,
       carol: WORKLIST,
       monitor: ['WORKLIST:VIEW', 'MONITOR:VIEW'],
-      recovery: ['RECOVERY:MANAGE'],
+      recovery: ['WORKLIST:VIEW', 'RECOVERY:MANAGE'],
     },
     handlers: [handler],
   });
@@ -170,6 +170,7 @@ export async function setupLiveForm({
     dictionary: r.dictionary,
     workflows: r.workflows,
     templates: r.templates,
+    delegations: r.delegations,
     resolver: createResolverEngine({ repository: r.resolver }),
     handlers: f.formHandlers,
     withConnection: f.store.db.withConnection,

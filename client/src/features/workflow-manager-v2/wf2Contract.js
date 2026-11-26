@@ -746,6 +746,7 @@ export function readRequest(value) {
         assignedAt: instant(t.assignedAt),
         dueAt: instant(t.dueAt),
         completedAt: instant(t.completedAt),
+        rowVersion: optionalCount(t.rowVersion),
       })
     }),
     actions: list(value.actions, (a) => {
@@ -760,6 +761,7 @@ export function readRequest(value) {
         actedAt: instant(a.actedAt),
       })
     }),
+    canReassignAny: value.canReassignAny === true,
     myTask:
       myTask === null || myTask === undefined
         ? null
@@ -769,6 +771,7 @@ export function readRequest(value) {
             rowVersion: count(myTask.rowVersion),
             levelName: string(myTask.levelName),
             decisions: list(myTask.decisions, oneOf(DECISION_ACTIONS)),
+            transfers: list(myTask.transfers ?? [], oneOf(['FORWARD', 'REASSIGN'])),
             commentRequired: list(myTask.commentRequired ?? [], string),
             waitingForInformation: bool(myTask.waitingForInformation),
           })),

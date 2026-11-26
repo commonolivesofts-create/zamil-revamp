@@ -1,7 +1,14 @@
 import Joi from 'joi';
 import { sendPaginated, sendSuccess } from '../../../shared/responses/apiResponse.js';
-import { id, optionalMultiline, page, pageSize, rowVersion } from '../wf2.validation.js';
-import { DECISIONS } from './decisionModel.js';
+import {
+  id,
+  NO_CONTROL_CHARACTERS,
+  optionalMultiline,
+  page,
+  pageSize,
+  rowVersion,
+} from '../wf2.validation.js';
+import { DECISIONS, TRANSFERS } from './decisionModel.js';
 
 /*
  * Approvals portal routes (E2). WORKLIST:VIEW opens the portal; every item is then checked
@@ -40,6 +47,33 @@ export function registerApprovalRoutes(router, { read, write, P, service }) {
     ...write(VIEW, { params: taskIdParams, body: decisionBodySchema }),
     async (req, res) => {
       sendSuccess(res, await service.decide(req.auth, req.params.taskId, req.body));
+    },
+  );
+}
+
+export const transferBodySchema = Joi.object({
+  kind: Joi.string()
+    .valid(...TRANSFERS)
+    .required(),
+  toUserId: id.required(),
+  comment: optionalMultiline(4000),
+  rowVersion,
+});
+export const peopleQuerySchema = Joi.object({
+  search: Joi.string().trim().min(2).max(100).pattern(NO_CONTROL_CHARACTERS).required(),
+});
+
+/** Forward / Reassign (E3) and the people search used to pick the new holder. */
+export function registerTransferRoutes(router, { read, write, P, service }) {
+  const VIEW = [P.WORKLIST, 'VIEW'];
+  router.get('/worklist/people', ...read(VIEW, { query: peopleQuerySchema }), async (req, res) => {
+    sendSuccess(res, await service.searchPeople(req.auth, req.query.search));
+  });
+  router.post(
+    '/tasks/:taskId/transfer',
+    ...write(VIEW, { params: taskIdParams, body: transferBodySchema }),
+    async (req, res) => {
+      sendSuccess(res, await service.transfer(req.auth, req.params.taskId, req.body));
     },
   );
 }

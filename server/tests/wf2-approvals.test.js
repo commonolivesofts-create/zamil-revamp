@@ -126,7 +126,8 @@ describe('V2 approvals portal (E2)', () => {
     const detail = ok(await f.get(`/requests/${instanceId}`, 'mahmood'));
     assert.equal(detail.recordLink, '/hr/requisitions/1');
     assert.deepEqual(detail.myTask.decisions, ['APPROVE', 'REJECT']);
-    assert.deepEqual(detail.myTask.commentRequired, ['REJECT']);
+    assert.deepEqual(detail.myTask.commentRequired, ['REJECT', 'FORWARD']);
+    assert.deepEqual(detail.myTask.transfers, ['FORWARD']);
     assert.equal(detail.fields[0].value, f.users.zaid.employeeNumber);
     assert.deepEqual(
       detail.originalHierarchy.map((l) => l.skipped),

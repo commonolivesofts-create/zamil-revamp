@@ -16,6 +16,8 @@ import { isUniqueViolation } from '../wf2.errors.js';
 import * as defaultWorkflows from '../workflows/workflows.repository.js';
 import { selectRoute } from '../workflows/workflowModel.js';
 import * as defaultRepository from './runtime.repository.js';
+import * as defaultDelegations from '../delegations/delegations.repository.js';
+import { assignTasks } from './assignment.js';
 import {
   blockingIssues,
   canonicalKey,
@@ -51,6 +53,7 @@ export function createSubmissionService({
   dictionary = defaultDictionary,
   workflows = defaultWorkflows,
   templates = defaultTemplates,
+  delegations = defaultDelegations,
   resolver = createResolverEngine(),
   handlers = formHandlerRegistry,
   withConnection = defaultWithConnection,
@@ -297,20 +300,17 @@ export function createSubmissionService({
       }
       if (!active) continue;
       await history({ stageId, actionCode: 'STAGE_ACTIVATED', detail: { level: stage.levelName } });
-      for (const task of stagesPlan.tasks) {
-        const taskId = await repository.insertTask(c, {
-          instanceId,
-          stageId,
-          ...task,
-          assignedAt: at.toISOString(),
-        });
-        await history({
-          stageId,
-          taskId,
-          actionCode: 'TASK_ASSIGNED',
-          toUserId: task.holderUserId,
-        });
-      }
+      await assignTasks(c, {
+        repository,
+        delegations,
+        history,
+        instanceId,
+        stageId,
+        tasks: stagesPlan.tasks,
+        formId: form.formId,
+        workflowId: binding.workflowId,
+        at,
+      });
       for (const fyi of stagesPlan.fyi) {
         await repository.insertFyi(c, { instanceId, stageId, ...fyi, at: at.toISOString() });
         await history({

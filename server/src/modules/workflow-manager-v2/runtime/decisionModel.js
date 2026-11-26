@@ -116,3 +116,59 @@ export function recordLink(detailRoute, recordKey) {
   if (params.length !== 1 || values.length !== 1) return params.length ? null : detailRoute;
   return detailRoute.replace(params[0], encodeURIComponent(values[0]));
 }
+
+/** Task transfers (E3): Forward by the holder; Reassign by the holder or an administrator. */
+export const TRANSFERS = Object.freeze(['FORWARD', 'REASSIGN']);
+export const TRANSFER_OUTCOME = Object.freeze({ FORWARD: 'FORWARDED', REASSIGN: 'REASSIGNED' });
+
+/**
+ * Why this transfer may not happen now, or null. An administrator (`asAdmin`) may reassign any
+ * open task (for example when the approver left); everyone else must hold the task and the level
+ * must allow the transfer. A task waiting for requested information is never transferred.
+ */
+export function transferRefusal({
+  task,
+  instance,
+  actorUserId,
+  kind,
+  comment,
+  design,
+  openRfi,
+  rowVersion,
+  toUserId,
+  asAdmin = false,
+}) {
+  if (instance.status !== 'IN_PROCESS') {
+    return { code: 'REQUEST_CLOSED', message: 'This request is no longer in approval.' };
+  }
+  if (task.status !== 'OPEN')
+    return { code: 'TASK_CLOSED', message: 'This task has already been completed.' };
+  const admin = asAdmin && kind === 'REASSIGN';
+  if (!admin && task.holderUserId !== actorUserId) {
+    return {
+      code: 'NOT_YOUR_TASK',
+      message: 'Only the current holder of this task can pass it on.',
+    };
+  }
+  if (rowVersion !== undefined && task.rowVersion !== rowVersion) return { code: 'STALE_RECORD' };
+  if (
+    !TRANSFERS.includes(kind) ||
+    (!admin && (!task.allowedActions.includes(kind) || !design.actions.includes(kind)))
+  ) {
+    return { code: 'ACTION_NOT_ALLOWED', message: 'This action is not available on this task.' };
+  }
+  if (toUserId === task.holderUserId) {
+    return { code: 'SAME_HOLDER', message: 'The task is already with this person.' };
+  }
+  if (openRfi) {
+    return {
+      code: 'WAITING_FOR_INFORMATION',
+      message:
+        'A request for information is open; the task cannot be passed on until it is answered.',
+    };
+  }
+  if ((admin || (design.commentRequired ?? []).includes(kind)) && !comment?.trim()) {
+    return { code: 'COMMENT_REQUIRED', message: 'A comment is required for this action.' };
+  }
+  return null;
+}
