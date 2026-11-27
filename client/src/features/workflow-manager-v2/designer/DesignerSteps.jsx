@@ -25,6 +25,8 @@ import { PATHS } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 import ApproverEditor from './ApproverEditor.jsx'
 import ConditionBuilder from './ConditionBuilder.jsx'
+import { IssueList } from './Issues.jsx'
+import { issueTone, issuesAt, useAllIssues } from './designIssues.js'
 
 // The editing steps of the workflow designer. `design` = { designMode, config, bindings } and
 // `onChange(nextDesign)`; `ctx` carries lookups (forms, roles, resolvers) and readOnly.
@@ -44,11 +46,14 @@ function BindingCard({ binding, index, design, onChange, ctx }) {
     update({ fieldMap })
   }
   const name = binding.formName ?? fields.data?.formName ?? `Form ${binding.formId}`
+  const issues = issuesAt(useAllIssues(), `bindings[${index}]`)
+  const rowIssues = (key) => issues.filter((f) => f.path === `bindings[${index}].fieldMap.${key}`)
+  const cardIssues = issues.filter((f) => !f.path.includes('.fieldMap.'))
   const linked = config.fields.filter((f) => binding.fieldMap[f.key]).length
   const suggested = suggestFieldMap(config.fields, formFields)
   const canFill = Object.keys(suggested).filter((key) => !binding.fieldMap[key]).length
   return (
-    <section className="zrv-wf2-fcard" aria-label={name}>
+    <section className="zrv-wf2-fcard" aria-label={name} data-issue={issueTone(issues)}>
       <header className="zrv-wf2-fcard__head">
         <span className="zrv-wf2-fcard__icon" aria-hidden="true">
           <OrvexaIcon name="file-text" />
@@ -75,6 +80,7 @@ function BindingCard({ binding, index, design, onChange, ctx }) {
         )}
       </header>
 
+      <IssueList items={cardIssues} />
       {fields.status === 'ready' && fields.data.mappingVersionNo === null && (
         <p className="zrv-wf2-fcard__warn">
           <OrvexaIcon name="triangle-alert" className="size-4" /> Publish this form&apos;s data mapping first.
@@ -93,8 +99,9 @@ function BindingCard({ binding, index, design, onChange, ctx }) {
       <ul className="zrv-wf2-fmap" aria-label={`Values of ${name}`}>
         {config.fields.map((field) => {
           const target = binding.fieldMap[field.key] ?? ''
+          const problems = rowIssues(field.key)
           return (
-            <li key={field.key} data-ok={target ? 'true' : 'false'}>
+            <li key={field.key} data-ok={target ? 'true' : 'false'} data-issue={issueTone(problems)}>
               <span className="zrv-wf2-fmap__mark" aria-hidden="true">
                 <OrvexaIcon name={target ? 'check' : 'minus'} />
               </span>
@@ -108,6 +115,11 @@ function BindingCard({ binding, index, design, onChange, ctx }) {
                   <option key={f.key} value={f.key}>{f.label}</option>
                 ))}
               </select>
+              {problems.length > 0 && (
+                <div className="zrv-wf2-rowissue">
+                  <IssueList items={problems} />
+                </div>
+              )}
             </li>
           )
         })}
@@ -141,8 +153,12 @@ export function FormsStep({ design, onChange, ctx }) {
     setFields([...config.fields, { key, label: 'New value', type: 'STRING', role: null }])
   }
   const available = ctx.forms.filter((f) => !bindings.some((b) => b.formId === f.formId))
+  const all = useAllIssues()
+  const formIssues = all.filter((f) => f.path === 'bindings')
+  const fieldIssues = issuesAt(all, 'fields')
   return (
     <div className="zrv-wf2-step">
+      <IssueList items={formIssues} />
       {bindings.map((binding, index) => (
         <BindingCard key={`${binding.formId}-${index}`} binding={binding} index={index} design={design} onChange={onChange} ctx={ctx} />
       ))}
@@ -174,15 +190,17 @@ export function FormsStep({ design, onChange, ctx }) {
         </div>
       )}
 
-      <details className="zrv-wf2-more">
+      <details className="zrv-wf2-more" open={fieldIssues.length > 0 || undefined} data-issue={issueTone(fieldIssues)}>
         <summary>Workflow values ({config.fields.length})</summary>
+        <IssueList items={fieldIssues.filter((f) => f.path === 'fields')} />
         <ul className="zrv-wf2-vals" aria-label="Workflow values">
           {config.fields.map((field, index) => {
             const usage = fieldUsage(config, field.key)
             const used = usage.conditions + usage.approvers
             const set = (changes) => setFields(config.fields.map((f, i) => (i === index ? { ...f, ...changes } : changes.role && f.role === changes.role ? { ...f, role: null } : f)))
+            const problems = issuesAt(fieldIssues, `fields[${index}]`)
             return (
-              <li key={field.key}>
+              <li key={field.key} data-issue={issueTone(problems)}>
                 <input className="ux-input" aria-label="Value name" maxLength={120} value={field.label} disabled={ctx.readOnly} onChange={(e) => set({ label: e.target.value })} />
                 <select className="ux-select" aria-label={`Type of ${field.label}`} value={field.type} disabled={ctx.readOnly || used > 0} onChange={(e) => set({ type: e.target.value })}>
                   {Object.entries(TYPE_LABELS).map(([type, label]) => (
@@ -206,6 +224,11 @@ export function FormsStep({ design, onChange, ctx }) {
                     </button>
                   )
                 )}
+                {problems.length > 0 && (
+                  <div className="zrv-wf2-rowissue">
+                    <IssueList items={problems} />
+                  </div>
+                )}
               </li>
             )
           })}
@@ -225,6 +248,7 @@ export function RoutesStep({ design, onChange, ctx }) {
   const { config, designMode } = design
   const setRoutes = (routes) => onChange({ ...design, config: { ...config, routes } })
   const lastIsDefault = !config.routes.at(-1)?.condition
+  const all = useAllIssues()
   return (
     <div className="zrv-wf2-step">
       <fieldset className="field zrv-admin-field">
@@ -258,7 +282,7 @@ export function RoutesStep({ design, onChange, ctx }) {
             </p>
           </Callout>
           {config.routes.map((route, index) => (
-            <section key={route.id} className="zrv-wf2-card" aria-label={route.name}>
+            <section key={route.id} className="zrv-wf2-card" aria-label={route.name} data-issue={issueTone(issuesAt(all, `routes[${index}]`, 'routes'))}>
               <div className="zrv-wf2-card__head">
                 <span className="zrv-wf2-route-no">{index + 1}</span>
                 <input className="ux-input" aria-label="Route name" maxLength={120} value={route.name} disabled={ctx.readOnly} onChange={(e) => setRoutes(config.routes.map((r, i) => (i === index ? { ...r, name: e.target.value } : r)))} />
@@ -276,6 +300,7 @@ export function RoutesStep({ design, onChange, ctx }) {
                   </span>
                 )}
               </div>
+              <IssueList items={issuesAt(all, `routes[${index}]`, 'routes')} />
               {route.condition ? (
                 <>
                   <ConditionBuilder group={route.condition} fields={config.fields} readOnly={ctx.readOnly} onChange={(condition) => setRoutes(config.routes.map((r, i) => (i === index ? { ...r, condition } : r)))} />
@@ -337,11 +362,16 @@ export function LevelsStep({ design, onChange, ctx }) {
   const [routeIndex, setRouteIndex] = useState(0)
   const { route, setLevels, setLevel } = useRouteLevels(design, onChange, routeIndex)
   const { config } = design
+  const all = useAllIssues()
+  const r = config.routes.indexOf(route)
+  // In Standard mode there is no Paths step, so route-wide problems show here.
+  const routeIssues = design.designMode === 'ADVANCED' ? [] : issuesAt(all, `routes[${r}]`, 'routes')
   return (
     <div className="zrv-wf2-step">
       <RoutePicker config={config} routeIndex={routeIndex} onSelect={setRouteIndex} />
+      <IssueList items={routeIssues} />
       {route.levels.map((level, index) => (
-        <section key={level.id} className="zrv-wf2-card" aria-label={level.name}>
+        <section key={level.id} className="zrv-wf2-card" aria-label={level.name} data-issue={issueTone(issuesAt(all, `routes[${r}].levels[${index}]`, 'levels'))}>
           <div className="zrv-wf2-card__head">
             <span className="zrv-wf2-route-no">{index + 1}</span>
             <input className="ux-input" aria-label="Level name" maxLength={120} value={level.name} disabled={ctx.readOnly} onChange={(e) => setLevel(index, { name: e.target.value })} />
@@ -357,6 +387,7 @@ export function LevelsStep({ design, onChange, ctx }) {
               </span>
             )}
           </div>
+          <IssueList items={issuesAt(all, `routes[${r}].levels[${index}]`, 'levels')} />
           <ApproverEditor
             label="Approvers"
             rules={level.approvers}
@@ -422,6 +453,8 @@ export function LevelsStep({ design, onChange, ctx }) {
 export function ActionsStep({ design, onChange, ctx }) {
   const [routeIndex, setRouteIndex] = useState(0)
   const { route, setLevel } = useRouteLevels(design, onChange, routeIndex)
+  const all = useAllIssues()
+  const r = design.config.routes.indexOf(route)
   const { config } = design
   const toggle = (list, item) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item])
   return (
@@ -431,11 +464,12 @@ export function ActionsStep({ design, onChange, ctx }) {
         <p>Every action always offers a comment box; tick where a comment is required.</p>
       </Callout>
       {route.levels.map((level, index) => (
-        <section key={level.id} className="zrv-wf2-card" aria-label={`${level.name} actions`}>
+        <section key={level.id} className="zrv-wf2-card" aria-label={`${level.name} actions`} data-issue={issueTone(issuesAt(all, `routes[${r}].levels[${index}]`, 'actions'))}>
           <div className="zrv-wf2-card__head">
             <span className="zrv-wf2-route-no">{index + 1}</span>
             <b>{level.name}</b>
           </div>
+          <IssueList items={issuesAt(all, `routes[${r}].levels[${index}]`, 'actions')} />
           <div className="ux-table-wrap">
             <table className="ux-table zrv-admin-table">
               <caption className="sr-only">Actions of {level.name}</caption>
@@ -500,6 +534,7 @@ export function ActionsStep({ design, onChange, ctx }) {
 export function EmailsStep({ design, onChange, ctx }) {
   const { config } = design
   const chosen = TEMPLATE_EVENTS.filter((event) => config.emails?.[event]).length
+  const all = useAllIssues()
   const setEmail = (event, code) => {
     const emails = { ...(config.emails ?? {}) }
     if (code) emails[event] = code
@@ -529,13 +564,14 @@ export function EmailsStep({ design, onChange, ctx }) {
           const picked = options.find((t) => t.templateCode === value)
           const state = !value ? 'none' : picked && !picked.publishedVersionNo ? 'draft' : 'on'
           return (
-            <li key={event} className="zrv-wf2-emailrow" data-state={state}>
+            <li key={event} className="zrv-wf2-emailrow" data-state={state} data-issue={issueTone(issuesAt(all, `emails.${event}`))}>
               <span className="zrv-wf2-emailrow__icon" aria-hidden="true">
                 <OrvexaIcon name={state === 'none' ? 'mail-x' : 'mail-check'} />
               </span>
               <div className="zrv-wf2-emailrow__text">
                 <label htmlFor={`wf2-email-${event}`}>{TEMPLATE_EVENT_LABELS[event]}</label>
                 <small>{TEMPLATE_EVENT_HINTS[event]}</small>
+                <IssueList items={issuesAt(all, `emails.${event}`)} />
               </div>
               <select
                 id={`wf2-email-${event}`}

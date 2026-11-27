@@ -15,7 +15,8 @@ import FindingsPanel from '../components/FindingsPanel.jsx'
 import PublicationBar from '../components/PublicationBar.jsx'
 import { LifecycleBadge, LookupProblem, StepDot, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import { ActionsStep, EmailsStep, FormsStep, LevelsStep, RoutesStep } from '../designer/DesignerSteps.jsx'
-import HierarchyPreview from '../designer/HierarchyPreview.jsx'
+import { IssuesProvider } from '../designer/designIssues.js'
+import RouteCard from '../designer/RouteCard.jsx'
 import WhoApproves from '../designer/WhoApproves.jsx'
 import { NameCodeFields } from '../components/Wf2Fields.jsx'
 import useWf2Action from '../useWf2Action.js'
@@ -250,9 +251,12 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
       ? { errors: counts.levels.errors + counts.routes.errors, warnings: counts.levels.warnings + counts.routes.warnings }
       : counts[key]
   const errors = detail.findings.filter((f) => f.severity === 'ERROR').length
+  const canNewVersion = !hasOpenVersion && workflow.isActive && can(WF2.WORKFLOWS_CREATE)
+  const canDeleteDraft = detail.lifecycleState === 'DRAFT' && can(WF2.WORKFLOWS_DELETE)
 
   return (
     <>
+      <IssuesProvider value={detail.findings}>
       <div className="zrv-wf2-mapwork">
         <section className="zrv-admin-panel zrv-wf2-mapmain" aria-label="Workflow designer">
           <Wf2Feedback
@@ -343,16 +347,14 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
           </div>
         </section>
 
-        <aside className="zrv-wf2-mapside" aria-label="Save, route and publication">
-          <section className="zrv-wf2-mapside__card zrv-wf2-mapside__savecard">
-            <div className="zrv-wf2-mapside__version">
-              <div>
-                <span className="zrv-wf2-mapside__eyebrow">Version {detail.versionNo}</span>
-                <LifecycleBadge state={detail.lifecycleState} />
-              </div>
+        <aside className="zrv-wf2-mapside zrv-wf2-designside" aria-label="Save, checks and publication">
+          <section className="zrv-wf2-mapside__card zrv-wf2-mapside__savecard zrv-wf2-designside__save">
+            <div className="zrv-wf2-designside__status">
+              <span className="zrv-wf2-mapside__eyebrow">Version {detail.versionNo}</span>
+              <LifecycleBadge state={detail.lifecycleState} />
               {editable && (
                 <span className={`zrv-wf2-mapside__dirty${dirty ? ' is-dirty' : ''}`}>
-                  <OrvexaIcon name={dirty ? 'circle-dot' : 'cloud-check'} /> {dirty ? 'Unsaved changes' : 'All changes saved'}
+                  <OrvexaIcon name={dirty ? 'circle-dot' : 'cloud-check'} /> {dirty ? 'Unsaved' : 'Saved'}
                 </span>
               )}
             </div>
@@ -364,51 +366,45 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
                 </button>
               </div>
             )}
-            <div className="zrv-wf2-mapside__more">
-              {!hasOpenVersion && workflow.isActive && can(WF2.WORKFLOWS_CREATE) && (
-                <button
-                  type="button"
-                  className="zrv-admin-link"
-                  disabled={action.pending}
-                  onClick={async () => {
-                    const outcome = await action.run(() => wf2Service.createWorkflowVersion(ids.workflowId, ids.versionId))
-                    if (outcome.status === 'success') changed(outcome.value.workflowVersionId, `Version ${outcome.value.versionNo} created as a draft.`)
-                  }}
-                >
-                  <OrvexaIcon name="copy" className="size-4" /> New version
-                </button>
-              )}
-              {detail.lifecycleState === 'DRAFT' && can(WF2.WORKFLOWS_DELETE) && (
-                <button type="button" className="zrv-wf2-remove" disabled={action.pending} onClick={() => setConfirmDelete(true)}>
-                  <OrvexaIcon name="trash-2" className="size-4" /> Delete draft
-                </button>
-              )}
-            </div>
+            {(canNewVersion || canDeleteDraft) && (
+              <div className="zrv-wf2-mapside__more">
+                {canNewVersion && (
+                  <button
+                    type="button"
+                    className="zrv-admin-link"
+                    disabled={action.pending}
+                    onClick={async () => {
+                      const outcome = await action.run(() => wf2Service.createWorkflowVersion(ids.workflowId, ids.versionId))
+                      if (outcome.status === 'success') changed(outcome.value.workflowVersionId, `Version ${outcome.value.versionNo} created as a draft.`)
+                    }}
+                  >
+                    <OrvexaIcon name="copy" className="size-4" /> New version
+                  </button>
+                )}
+                {canDeleteDraft && (
+                  <button type="button" className="zrv-wf2-remove" disabled={action.pending} onClick={() => setConfirmDelete(true)}>
+                    <OrvexaIcon name="trash-2" className="size-4" /> Delete draft
+                  </button>
+                )}
+              </div>
+            )}
           </section>
 
-          <section className="zrv-wf2-mapside__card" aria-labelledby="wf2-route-title">
-            <div className="zrv-wf2-mapside__head">
-              <h2 id="wf2-route-title">Approval route</h2>
-            </div>
-            <div className="zrv-wf2-mapside__route">
-              <HierarchyPreview config={design.config} designMode={design.designMode} roles={lookups.roles} />
-            </div>
-          </section>
-
-          <section className="zrv-wf2-mapside__card" aria-labelledby="wf2-checks-title">
+          <section className="zrv-wf2-mapside__card zrv-wf2-designside__checks" aria-labelledby="wf2-checks-title">
             <div className="zrv-wf2-mapside__head">
               <h2 id="wf2-checks-title">Checks</h2>
               <span className={`zrv-wf2-mapside__score${errors ? '' : ' is-done'}`}>{errors ? `${errors} to fix` : 'Ready'}</span>
             </div>
             {dirty && <p className="zrv-wf2-mapside__note">Save to check your changes.</p>}
-            <FindingsPanel findings={detail.findings} stepOf={stepOf} steps={steps} onOpen={setStep} />
+            <div className="zrv-wf2-designside__scroll">
+              <FindingsPanel findings={detail.findings} stepOf={stepOf} steps={steps} onOpen={setStep} />
+            </div>
           </section>
 
           <section className="zrv-wf2-mapside__card" aria-labelledby="wf2-publish-title">
             <div className="zrv-wf2-mapside__head">
               <h2 id="wf2-publish-title">Review and publish</h2>
             </div>
-            <p className="zrv-wf2-mapside__note">A second person approves it, then it is published. Publishing does not switch the form on.</p>
             <PublicationBar
               actions={publicationActions(detail, { can, userId: user?.id ?? null, keys: PUBLICATION_KEYS })}
               pending={action.pending}
@@ -439,8 +435,17 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
               )}
             </ResourceState>
           </section>
+
+          <section className="zrv-wf2-mapside__card" aria-labelledby="wf2-route-title">
+            <div className="zrv-wf2-mapside__head">
+              <h2 id="wf2-route-title">Approval route</h2>
+              {dirty && <span className="zrv-wf2-designside__live">Live</span>}
+            </div>
+            <RouteCard config={design.config} designMode={design.designMode} roles={lookups.roles} onOpen={setStep} />
+          </section>
         </aside>
       </div>
+      </IssuesProvider>
 
       {confirmDelete && (
         <ConfirmDialog
