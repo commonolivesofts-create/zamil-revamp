@@ -211,6 +211,7 @@ function Editor({ formId, form, detail, history, canEdit, canDelete, canClone, a
   const [config, setConfig] = useState(detail.config)
   const { step, setStep } = carry
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmPublish, setConfirmPublish] = useState(false)
   const dirty = JSON.stringify(config) !== JSON.stringify(detail.config)
   const details = useSourceDetails(objectsOf(config))
   const counts = findingsByStep(detail.findings)
@@ -345,24 +346,52 @@ function Editor({ formId, form, detail, history, canEdit, canDelete, canClone, a
           onOpen={setStep}
           history={history}
           publication={
-            <PublicationBar
-              actions={actions}
-              pending={action.pending}
-              disabled={dirty}
-              note={dirty ? 'Save or discard your changes first.' : undefined}
-              onReload={reload}
-              onAction={async (path, comment) => {
-                const outcome = await action.run(() =>
-                  wf2Service.mappingAction(formId, detail.mappingId, path, { rowVersion: detail.rowVersion, comment }),
-                )
-                if (outcome.status === 'success') changed(detail.mappingId, `Version ${outcome.value.versionNo} is now ${outcome.value.lifecycleState.toLowerCase()}.`)
-                return outcome
-              }}
-            />
+            ['REVIEW', 'APPROVED'].includes(detail.lifecycleState) ? (
+              // Versions sent for review before reviews were dropped can still be finished.
+              <PublicationBar
+                actions={actions}
+                pending={action.pending}
+                disabled={dirty}
+                note={dirty ? 'Save or discard your changes first.' : undefined}
+                onReload={reload}
+                onAction={async (path, comment) => {
+                  const outcome = await action.run(() =>
+                    wf2Service.mappingAction(formId, detail.mappingId, path, { rowVersion: detail.rowVersion, comment }),
+                  )
+                  if (outcome.status === 'success') changed(detail.mappingId, `Version ${outcome.value.versionNo} is now ${outcome.value.lifecycleState.toLowerCase()}.`)
+                  return outcome
+                }}
+              />
+            ) : (
+              <PublishNow
+                state={detail.lifecycleState}
+                canPublish={canEdit}
+                ready={checks.every((c) => c.ok)}
+                dirty={dirty}
+                pending={action.pending}
+                onPublish={() => setConfirmPublish(true)}
+              />
+            )
           }
         />
       </div>
 
+      {confirmPublish && (
+        <ConfirmDialog
+          title={`Publish version ${detail.versionNo}?`}
+          description="It is checked against the database first. Once published it cannot change; workflows can then use its values. To change it later, create a new version."
+          confirmLabel="Publish mapping"
+          pending={action.pending}
+          onClose={() => setConfirmPublish(false)}
+          onConfirm={async () => {
+            const outcome = await action.run(
+              () => wf2Service.mappingAction(formId, detail.mappingId, 'publish-now', { rowVersion: detail.rowVersion, comment: null }),
+            )
+            setConfirmPublish(false)
+            if (outcome.status === 'success') changed(detail.mappingId, `Version ${outcome.value.versionNo} is published. Next, design the workflow.`)
+          }}
+        />
+      )}
       {confirmDelete && (
         <ConfirmDialog
           title={`Delete draft version ${detail.versionNo}?`}
@@ -381,5 +410,37 @@ function Editor({ formId, form, detail, history, canEdit, canDelete, canClone, a
         />
       )}
     </>
+  )
+}
+
+/** Publish card of a data mapping: no review — the person who maps it publishes it. */
+function PublishNow({ state, canPublish, ready, dirty, pending, onPublish }) {
+  if (state === 'PUBLISHED') {
+    return (
+      <div className="zrv-wf2-publishnow is-done">
+        <p>
+          <OrvexaIcon name="circle-check" className="size-4" /> Published. Workflows can use these values now.
+        </p>
+        <Link className="btn-primary" to={PATHS.workflows}>
+          <OrvexaIcon name="git-branch" className="size-4" /> Design the workflow
+        </Link>
+      </div>
+    )
+  }
+  if (state !== 'DRAFT') return <p className="zrv-wf2-mapside__note">This version is retired.</p>
+  const reason = !canPublish
+    ? 'You can view this mapping but not publish it.'
+    : dirty
+      ? 'Save your changes first.'
+      : !ready
+        ? 'Finish the items above first.'
+        : 'Ready. Publishing checks it against the database once more.'
+  return (
+    <div className="zrv-wf2-publishnow">
+      <p>{reason}</p>
+      <button type="button" className="btn-primary" disabled={!canPublish || dirty || !ready || pending} onClick={onPublish}>
+        <OrvexaIcon name="rocket" className="size-4" /> Publish mapping
+      </button>
+    </div>
   )
 }

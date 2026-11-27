@@ -527,6 +527,50 @@ describe('V2 mapping API (M2)', () => {
     assert.equal(f.wf2.state().mappings.length, 0);
   });
 
+  it('publishes a mapping directly — no review — and checks it first', async () => {
+    // A draft with a problem is refused with the problems listed.
+    const config = CONFIG();
+    config.main.keyAttested = false;
+    let mapping = await draft(config);
+    let res = await act(mapping, 'publish-now');
+    assert.equal(res.status, 409);
+    assert.equal(res.body.error.code, 'VERSION_NOT_PUBLISHABLE');
+    assert.equal(res.body.error.details[0].message, 'KEY_NOT_ENFORCED');
+
+    // Fixed: the person who mapped it publishes it straight away.
+    res = await f.send('put', `/forms/${formId}/mappings/${mapping.mappingId}`, {
+      config: CONFIG(),
+      rowVersion: 1,
+    });
+    mapping = res.body.data;
+    res = await act(mapping, 'publish-now');
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.data.lifecycleState, 'PUBLISHED');
+    const history = await f.get(`/forms/${formId}/mappings/${mapping.mappingId}/history`);
+    assert.deepEqual(
+      history.body.data.map((h) => h.action),
+      ['PUBLISH'],
+    );
+
+    // A newer version replaces it the same way; the old one is retired.
+    res = await f.send('post', `/forms/${formId}/mappings`, {
+      cloneFromMappingId: mapping.mappingId,
+    });
+    const next = (await act(res.body.data, 'publish-now')).body.data;
+    assert.equal(next.lifecycleState, 'PUBLISHED');
+    const versions = await f.get(`/forms/${formId}/mappings`);
+    assert.deepEqual(
+      versions.body.data.map((v) => [v.versionNo, v.lifecycleState]),
+      [
+        [2, 'PUBLISHED'],
+        [1, 'RETIRED'],
+      ],
+    );
+    // Only someone who may edit mappings may publish them.
+    res = await f.send('post', `/forms/${formId}/mappings`, { cloneFromMappingId: next.mappingId });
+    assert.equal((await act(res.body.data, 'publish-now', 'viewer')).status, 403);
+  });
+
   it('requires the publication permissions for each step', async () => {
     const mapping = await draft();
     assert.equal((await act(mapping, 'submit', 'viewer')).status, 403);

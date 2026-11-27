@@ -156,9 +156,9 @@ export default function MappingSidebar({ detail, checks, findings, savedConfig, 
 
       <section className="zrv-wf2-mapside__card" aria-labelledby="wf2-publish">
         <div className="zrv-wf2-mapside__head">
-          <h2 id="wf2-publish">Review &amp; publish</h2>
+          <h2 id="wf2-publish">Publish</h2>
         </div>
-        <p className="zrv-wf2-mapside__note">A second person reviews; then it is published. Publishing does not start live approvals.</p>
+        <p className="zrv-wf2-mapside__note">No approval is needed. After publishing, design the workflow that uses these values.</p>
         {publication}
         <details className="zrv-wf2-mapside__history">
           <summary>

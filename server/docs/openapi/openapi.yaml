@@ -12888,6 +12888,52 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/forms/{formId}/mappings/{mappingId}/publish-now:
+    post:
+      operationId: wf2MappingPublishNow
+      tags:
+        - Workflow Manager V2
+      summary: 'Mapping version: publish now (no review)'
+      description: DRAFT → PUBLISHED without a separate review (data mappings are published by the person who maps them). The draft is checked against the live database and the published workflows of the form first; any problem refuses it (409 VERSION_NOT_PUBLISHABLE with the problems). The previously published version is retired and the step is recorded as PUBLISH in the history. Requires `WORKFLOW_MANAGER_V2.MAPPINGS:VIEW` and `WORKFLOW_MANAGER_V2.MAPPINGS:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+        - $ref: '#/components/parameters/Wf2MappingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Mapping version: publish now (no review)'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2MappingDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/forms/{formId}/mappings/{mappingId}/retire:
     post:
       operationId: wf2MappingRetire

@@ -4,9 +4,11 @@
 
 **Permissions:**
 - `WORKFLOWS:VIEW`, `WORKFLOWS:CREATE`, `WORKFLOWS:UPDATE` and `WORKFLOWS:DELETE` (drafts only).
-- `PUBLICATION:*` for review and publication, as in Guide 2.
+- `PUBLICATION:*` for review and publication. Unlike data mappings, a workflow is reviewed by a second person before it is published (Guide 6).
 
-**Before you start:** the form is registered (Guide 1) and its data mapping is **published** (Guide 2).
+**Before you start:** the form is registered (Guide 1) and its data mapping is **published** (Guide 2). The mapping's **Publish** card has a **Design the workflow** button that brings you here.
+
+**What a workflow does not contain:** absences. You only say *who* approves at each level, such as "the requester's supervisor" or "HR manager". If an approver is on leave, they set a delegation themselves under **My delegations** (Guide 5); their tasks and task e-mails then go to their substitute automatically.
 
 ## How a workflow is built
 

@@ -142,66 +142,100 @@ export function RelatedStep({ config, onChange, details, readOnly }) {
     <div className="zrv-wf2-step">
       <Callout>
         <p>
-          Link single records the workflow needs, for example the requester&apos;s employee record
-          (Requested by → Employee number). In Advanced mode a link can start from another link,
-          such as the requester&apos;s supervisor.
+          For example, to use the requester&apos;s department: add linked info, pick the employee
+          table, and match <b>Requested by</b> = <b>Employee number</b>.
         </p>
       </Callout>
       {config.lookups.map((lookup, index) => {
         const parents = [{ id: 'main', label: 'Business record' }, ...config.lookups.slice(0, index)]
         const fromColumns = columnsOf(details, parentObject(lookup.parent))
         const toColumns = columnsOf(details, lookup.object)
+        const fromLabel = parents.find((p) => p.id === lookup.parent)?.label ?? 'Business record'
+        const setPair = (j, changes) => update(lookup.id, { join: lookup.join.map((x, k) => (k === j ? { ...x, ...changes } : x)) })
         return (
-          <section key={lookup.id} className="zrv-wf2-card" aria-label={lookup.label}>
-            <div className="zrv-wf2-form-grid">
-              <div className="field zrv-admin-field">
-                <label htmlFor={`wf2-lk-${lookup.id}-label`}>Name</label>
-                <input id={`wf2-lk-${lookup.id}-label`} className="ux-input" maxLength={120} value={lookup.label} disabled={readOnly} onChange={(e) => update(lookup.id, { label: e.target.value })} />
+          <section key={lookup.id} className="zrv-wf2-linkcard" aria-label={lookup.label}>
+            <header className="zrv-wf2-linkcard__head">
+              <span className="zrv-wf2-linkcard__no" aria-hidden="true">{index + 1}</span>
+              <div className="zrv-wf2-linkcard__title">
+                <b>{lookup.label || `Linked info ${index + 1}`}</b>
+                <small>
+                  From {fromLabel}
+                  {lookup.object ? ` → ${lookup.object}` : ''}
+                </small>
               </div>
-              <div className="field zrv-admin-field">
-                <label htmlFor={`wf2-lk-${lookup.id}-parent`}>Linked from</label>
-                <select id={`wf2-lk-${lookup.id}-parent`} className="ux-select" value={lookup.parent} disabled={readOnly || config.mode === 'SIMPLE'} onChange={(e) => update(lookup.id, { parent: e.target.value, join: [{ parentColumn: '', column: lookup.join[0]?.column ?? '' }] })}>
+              {!readOnly && (
+                <button type="button" className="zrv-wf2-iconbtn zrv-wf2-iconbtn--danger" onClick={() => onChange(removeLookup(config, lookup.id))}>
+                  <OrvexaIcon name="trash-2" className="size-4" /> Remove<span className="sr-only"> {lookup.label}</span>
+                </button>
+              )}
+            </header>
+
+            <div className="zrv-wf2-fgrid zrv-wf2-fgrid--2">
+              <div className="zrv-wf2-lf">
+                <label className="zrv-wf2-lf__label" htmlFor={`wf2-lk-${lookup.id}-label`}>Name</label>
+                <input id={`wf2-lk-${lookup.id}-label`} className="ux-input zrv-wf2-lf__control" maxLength={120} placeholder="e.g. Requester" value={lookup.label} disabled={readOnly} onChange={(e) => update(lookup.id, { label: e.target.value })} />
+              </div>
+              <div className="zrv-wf2-lf">
+                <label className="zrv-wf2-lf__label" htmlFor={`wf2-lk-${lookup.id}-parent`}>Linked from</label>
+                <select id={`wf2-lk-${lookup.id}-parent`} className="ux-select zrv-wf2-lf__control" value={lookup.parent} disabled={readOnly || config.mode === 'SIMPLE'} onChange={(e) => update(lookup.id, { parent: e.target.value, join: [{ parentColumn: '', column: lookup.join[0]?.column ?? '' }] })}>
                   {parents.map((p) => (
                     <option key={p.id} value={p.id}>{p.label}</option>
                   ))}
                 </select>
               </div>
             </div>
-            <ObjectPicker label="Related table or view" value={lookup.object} disabled={readOnly} onChange={(object) => update(lookup.id, { object, join: lookup.join.map((j) => ({ ...j, column: '' })) })} />
+
+            <ObjectPicker label="Table or view with the extra details" value={lookup.object} disabled={readOnly} detail={details.get(lookup.object)?.data} onChange={(object) => update(lookup.id, { object, join: lookup.join.map((j) => ({ ...j, column: '' })) })} />
             <Loading details={details} object={lookup.object} />
-            {lookup.join.map((pair, j) => (
-              <div key={j} className="zrv-wf2-join">
-                <ColumnSelect id={`wf2-lk-${lookup.id}-from-${j}`} columns={fromColumns} value={pair.parentColumn} disabled={readOnly} label={`Link ${j + 1}: column of the linked-from record`} placeholder="Value from the linked-from record" onChange={(value) => update(lookup.id, { join: lookup.join.map((x, k) => (k === j ? { ...x, parentColumn: value } : x)) })} />
-                <OrvexaIcon name="arrow-right" aria-hidden="true" />
-                <ColumnSelect id={`wf2-lk-${lookup.id}-to-${j}`} columns={toColumns} value={pair.column} disabled={readOnly} label={`Link ${j + 1}: matching column`} placeholder="Matches this column" onChange={(value) => update(lookup.id, { join: lookup.join.map((x, k) => (k === j ? { ...x, column: value } : x)) })} />
+
+            {lookup.object && (
+              <div className="zrv-wf2-match">
+                <span className="zrv-wf2-lf__label">How the two records match</span>
+                <div className="zrv-wf2-match__cols" aria-hidden="true">
+                  <span>{fromLabel}</span>
+                  <span />
+                  <span>{lookup.object}</span>
+                  <span />
+                </div>
+                {lookup.join.map((pair, j) => (
+                  <div key={j} className="zrv-wf2-match__row">
+                    <ColumnSelect id={`wf2-lk-${lookup.id}-from-${j}`} columns={fromColumns} value={pair.parentColumn} disabled={readOnly} label={`Match ${j + 1}: column of ${fromLabel}`} placeholder={`Column of ${fromLabel}`} onChange={(value) => setPair(j, { parentColumn: value })} />
+                    <span className="zrv-wf2-match__eq" aria-hidden="true">=</span>
+                    <ColumnSelect id={`wf2-lk-${lookup.id}-to-${j}`} columns={toColumns} value={pair.column} disabled={readOnly} label={`Match ${j + 1}: column of ${lookup.object}`} placeholder="Matching column" onChange={(value) => setPair(j, { column: value })} />
+                    {!readOnly && lookup.join.length > 1 ? (
+                      <button type="button" className="zrv-wf2-iconbtn" aria-label={`Remove match ${j + 1}`} onClick={() => update(lookup.id, { join: lookup.join.filter((_, k) => k !== j) })}>
+                        <OrvexaIcon name="x" className="size-4" />
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+                  </div>
+                ))}
+                {!readOnly && lookup.join.length < 5 && (
+                  <button type="button" className="zrv-admin-link zrv-wf2-match__add" onClick={() => update(lookup.id, { join: [...lookup.join, { parentColumn: '', column: '' }] })}>
+                    <OrvexaIcon name="plus" className="size-4" /> Add another matching column
+                  </button>
+                )}
               </div>
-            ))}
-            <div className="zrv-wf2-row-actions">
-              <label className="zrv-wf2-check">
-                <input type="checkbox" checked={lookup.required} disabled={readOnly} onChange={(e) => update(lookup.id, { required: e.target.checked })} />
-                Required — stop routing when it is missing
-              </label>
-              {!readOnly && lookup.join.length < 5 && (
-                <button type="button" className="zrv-admin-link" onClick={() => update(lookup.id, { join: [...lookup.join, { parentColumn: '', column: '' }] })}>Add matching column</button>
-              )}
-              {!readOnly && lookup.join.length > 1 && (
-                <button type="button" className="zrv-admin-link" onClick={() => update(lookup.id, { join: lookup.join.slice(0, -1) })}>Remove last matching column</button>
-              )}
-              {!readOnly && (
-                <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => onChange(removeLookup(config, lookup.id))}>
-                  Remove {lookup.label}
-                </button>
-              )}
-            </div>
+            )}
+
+            <label className="zrv-wf2-toggle">
+              <input type="checkbox" checked={lookup.required} disabled={readOnly} onChange={(e) => update(lookup.id, { required: e.target.checked })} />
+              <span className="zrv-wf2-toggle__track" aria-hidden="true" />
+              <span>
+                <b>Required</b>
+                <small>Stop the request with a problem when this record is missing.</small>
+              </span>
+            </label>
           </section>
         )
       })}
       {!readOnly && config.lookups.length < 15 && (
         <button type="button" className="btn-secondary" onClick={add}>
-          <OrvexaIcon name="plus" className="size-4" /> Add related record
+          <OrvexaIcon name="plus" className="size-4" /> Add linked info
         </button>
       )}
-      {!config.lookups.length && readOnly && <p className="zrv-admin-hint">No related records.</p>}
+      {!config.lookups.length && <p className="zrv-wf2-empty-line">No linked info — that is fine for most forms.</p>}
     </div>
   )
 }
@@ -258,8 +292,8 @@ export function LinesStep({ config, onChange, details, readOnly }) {
               )}
             </div>
             {!readOnly && (
-              <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => onChange(removeLine(config, line.id))}>
-                Remove {line.label}
+              <button type="button" className="zrv-wf2-iconbtn zrv-wf2-iconbtn--danger" onClick={() => onChange(removeLine(config, line.id))}>
+                <OrvexaIcon name="trash-2" className="size-4" /> Remove<span className="sr-only"> {line.label}</span>
               </button>
             )}
           </section>

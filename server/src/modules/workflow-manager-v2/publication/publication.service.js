@@ -17,6 +17,11 @@ import * as defaultVersions from './versions.repository.js';
  * - Hooks let each object type add rules: beforeSubmit/beforePublish return findings (any ERROR
  *   blocks), beforeRetire may throw.
  * Every transition is recorded in XX_ZRV_WF2_REVIEWS. Callers run it inside their transaction.
+ *
+ * Data mappings skip review (owner decision 2026-11-27): PUBLISH_DIRECT takes a mapping from
+ * DRAFT straight to PUBLISHED after the same checks as publishing (beforePublish), retires the
+ * previously published mapping and is recorded as a PUBLISH review entry. Workflows and email
+ * templates keep the maker/checker review.
  */
 const ACTIONS = Object.freeze({
   SUBMIT: { from: LIFECYCLE.DRAFT, to: LIFECYCLE.REVIEW, stamp: 'SUBMIT' },
@@ -30,6 +35,13 @@ const ACTIONS = Object.freeze({
   },
   PUBLISH: { from: LIFECYCLE.APPROVED, to: LIFECYCLE.PUBLISHED, stamp: 'PUBLISH' },
   RETIRE: { from: LIFECYCLE.PUBLISHED, to: LIFECYCLE.RETIRED, stamp: 'RETIRE' },
+  PUBLISH_DIRECT: {
+    from: LIFECYCLE.DRAFT,
+    to: LIFECYCLE.PUBLISHED,
+    stamp: 'PUBLISH',
+    types: ['MAPPING'],
+    record: 'PUBLISH',
+  },
 });
 export const PUBLICATION_ACTIONS = Object.freeze(Object.keys(ACTIONS));
 
@@ -60,6 +72,7 @@ export function createPublication({ versions = defaultVersions } = {}) {
   ) {
     const rule = ACTIONS[action];
     if (!rule) throw invalid('action', 'UNKNOWN_ACTION');
+    if (rule.types && !rule.types.includes(type)) throw invalid('action', 'UNKNOWN_ACTION');
     const version = await versions.lockVersion(c, type, versionId);
     if (!version) throw notFound('Version');
     if (version.rowVersion !== rowVersion) throw stale('version');
@@ -88,12 +101,15 @@ export function createPublication({ versions = defaultVersions } = {}) {
         );
       }
     }
-    if (action === 'PUBLISH' && hooks.beforePublish) {
+    const publishing = rule.to === LIFECYCLE.PUBLISHED;
+    if (publishing && hooks.beforePublish) {
       const findings = await hooks.beforePublish(c, version);
       if (findings.some((f) => f.severity === 'ERROR')) {
         throw blocked(
           'VERSION_NOT_PUBLISHABLE',
-          'This version can no longer be published as approved.',
+          action === 'PUBLISH'
+            ? 'This version can no longer be published as approved.'
+            : 'Fix the listed problems before publishing.',
           findings,
         );
       }
@@ -101,7 +117,7 @@ export function createPublication({ versions = defaultVersions } = {}) {
     if (action === 'RETIRE' && hooks.beforeRetire) await hooks.beforeRetire(c, version);
 
     let current = rowVersion;
-    if (action === 'PUBLISH') {
+    if (publishing) {
       await versions.retirePublishedSibling(c, type, {
         parentId: version.parentId,
         exceptId: versionId,
@@ -120,7 +136,7 @@ export function createPublication({ versions = defaultVersions } = {}) {
     await versions.insertReview(c, {
       type,
       versionId,
-      action,
+      action: rule.record ?? action,
       from: rule.from,
       to: rule.to,
       sha256: version.configSha256,

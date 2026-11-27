@@ -99,6 +99,23 @@ export function registerMappingRoutes(router, { read, write, P, service }) {
     ...read(VIEW, { params: formMappingParams }),
     ok((req) => service.history(req.params.formId, req.params.mappingId)),
   );
+  // Mappings are published by the person who maps them — no separate review (2026-11-27).
+  router.post(
+    `${base}/:mappingId/publish-now`,
+    ...write([VIEW, [P.MAPPINGS, 'UPDATE']], {
+      params: formMappingParams,
+      body: publicationBodySchema,
+    }),
+    ok((req) =>
+      service.transition(
+        req.auth,
+        req.params.formId,
+        req.params.mappingId,
+        'PUBLISH_DIRECT',
+        req.body,
+      ),
+    ),
+  );
   for (const [path, action, permission] of MAPPING_TRANSITIONS) {
     router.post(
       `${base}/:mappingId/${path}`,

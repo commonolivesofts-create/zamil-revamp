@@ -1,6 +1,8 @@
 # Guide 5 — Delegations (a substitute while you are away)
 
-**Status:** live on TEST (slice M5). The rules are stored and checked now. They take effect on real tasks when live approvals start (slice E3).
+**Status:** live on TEST. Delegations apply to every new approval task.
+
+**Delegations are never part of a workflow.** Whoever designs a workflow only says *who* approves (for example "the requester's supervisor"). Absences are handled by the people themselves: before going on leave, the approver sets a delegation under **My delegations**, and from then on their new tasks — and the task e-mails — go to the substitute.
 
 **Permissions:**
 - **My delegations:** `MY_DELEGATIONS:VIEW`. Creating and changing rules needs `MY_DELEGATIONS:CREATE`; revoking needs `MY_DELEGATIONS:REVOKE`.
@@ -11,6 +13,7 @@
 While you are away, your **new** approval tasks go to a substitute you choose:
 - **The substitute acts in their own name, on your behalf.** The request history shows both names. The substitute gets no other permissions.
 - **Tasks you already have stay with you.** To move one of those, use *Forward* or *Reassign* on the task itself (slice E3).
+- **E-mails go to the substitute.** The "task waiting for you" e-mail, reminders and escalations are sent to the person who holds the task now, not to the person who is away.
 - **Chains are followed.** If your substitute is also away and has a substitute, the task goes on to that person, for at most 5 steps.
 
 ## Set up your own
