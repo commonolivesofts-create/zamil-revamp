@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { Callout } from '../components/Wf2Ui.jsx'
@@ -6,6 +7,7 @@ import { ROLE_LABELS, TYPE_LABELS, localName } from '../wf2MappingModel.js'
 import { TEMPLATE_EVENTS } from '../wf2Contract.js'
 import {
   ACTION_LABELS,
+  TEMPLATE_EVENT_HINTS,
   TEMPLATE_EVENT_LABELS,
   EVENT_LABELS,
   MODE_LABELS,
@@ -19,6 +21,7 @@ import {
   suggestFieldMap,
   typesCompatible,
 } from '../wf2DesignModel.js'
+import { PATHS } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 import ApproverEditor from './ApproverEditor.jsx'
 import ConditionBuilder from './ConditionBuilder.jsx'
@@ -426,43 +429,6 @@ export function ActionsStep({ design, onChange, ctx }) {
       <Callout icon="mail">
         <p>Every action always offers a comment box; tick where a comment is required.</p>
       </Callout>
-      <section className="zrv-wf2-card" aria-label="Emails">
-        <b>Emails</b>
-        <small className="zrv-admin-hint">
-          Choose a published email template for each event. Events without a template send no email; people still see their tasks in the portal.
-        </small>
-        <div className="zrv-wf2-form-grid">
-          {TEMPLATE_EVENTS.map((event) => {
-            const value = config.emails?.[event] ?? ''
-            const options = ctx.templates.filter((t) => t.eventCode === event || t.templateCode === value)
-            return (
-              <div key={event} className="field zrv-admin-field">
-                <label htmlFor={`wf2-email-${event}`}>{TEMPLATE_EVENT_LABELS[event]}</label>
-                <select
-                  id={`wf2-email-${event}`}
-                  className="ux-select"
-                  value={value}
-                  disabled={ctx.readOnly}
-                  onChange={(e) => {
-                    const emails = { ...(config.emails ?? {}) }
-                    if (e.target.value) emails[event] = e.target.value
-                    else delete emails[event]
-                    onChange({ ...design, config: { ...config, emails } })
-                  }}
-                >
-                  <option value="">No email</option>
-                  {options.map((t) => (
-                    <option key={t.templateId} value={t.templateCode}>
-                      {t.templateName}{t.publishedVersionNo ? '' : ' (not published)'}
-                    </option>
-                  ))}
-                  {value && !options.length && <option value={value}>{value}</option>}
-                </select>
-              </div>
-            )
-          })}
-        </div>
-      </section>
       {route.levels.map((level, index) => (
         <section key={level.id} className="zrv-wf2-card" aria-label={`${level.name} actions`}>
           <div className="zrv-wf2-card__head">
@@ -529,3 +495,70 @@ export function ActionsStep({ design, onChange, ctx }) {
   )
 }
 
+// --- 5. Emails ------------------------------------------------------------------------------------
+export function EmailsStep({ design, onChange, ctx }) {
+  const { config } = design
+  const chosen = TEMPLATE_EVENTS.filter((event) => config.emails?.[event]).length
+  const setEmail = (event, code) => {
+    const emails = { ...(config.emails ?? {}) }
+    if (code) emails[event] = code
+    else delete emails[event]
+    onChange({ ...design, config: { ...config, emails } })
+  }
+  return (
+    <div className="zrv-wf2-step">
+      <Callout icon="mail">
+        <p>
+          Pick the email people get at each moment. <b>No email</b> is fine — people still see their tasks in
+          <b> My approvals</b>. Approvers on leave are covered by their own delegations: their emails go to the substitute.
+        </p>
+      </Callout>
+      <div className="zrv-wf2-emailbar">
+        <span>
+          <b>{chosen}</b> of {TEMPLATE_EVENTS.length} moments send an email
+        </span>
+        <Link className="zrv-admin-link" to={PATHS.templates}>
+          <OrvexaIcon name="plus" className="size-4" /> Create or edit email templates
+        </Link>
+      </div>
+      <ul className="zrv-wf2-emails">
+        {TEMPLATE_EVENTS.map((event) => {
+          const value = config.emails?.[event] ?? ''
+          const options = ctx.templates.filter((t) => t.eventCode === event || t.templateCode === value)
+          const picked = options.find((t) => t.templateCode === value)
+          const state = !value ? 'none' : picked && !picked.publishedVersionNo ? 'draft' : 'on'
+          return (
+            <li key={event} className="zrv-wf2-emailrow" data-state={state}>
+              <span className="zrv-wf2-emailrow__icon" aria-hidden="true">
+                <OrvexaIcon name={state === 'none' ? 'mail-x' : 'mail-check'} />
+              </span>
+              <div className="zrv-wf2-emailrow__text">
+                <label htmlFor={`wf2-email-${event}`}>{TEMPLATE_EVENT_LABELS[event]}</label>
+                <small>{TEMPLATE_EVENT_HINTS[event]}</small>
+              </div>
+              <select
+                id={`wf2-email-${event}`}
+                className="ux-select zrv-wf2-lf__control"
+                value={value}
+                disabled={ctx.readOnly}
+                onChange={(e) => setEmail(event, e.target.value)}
+              >
+                <option value="">No email</option>
+                {options.map((t) => (
+                  <option key={t.templateId} value={t.templateCode}>
+                    {t.templateName}
+                    {t.publishedVersionNo ? '' : ' (not published yet)'}
+                  </option>
+                ))}
+                {value && !options.length && <option value={value}>{value}</option>}
+              </select>
+              <span className="zrv-wf2-emailrow__state">
+                {state === 'on' ? 'Sends email' : state === 'draft' ? 'Template not published yet' : options.length ? 'No email' : 'No template for this yet'}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}

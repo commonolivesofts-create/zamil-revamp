@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import useAuth from '@/features/auth/useAuth.js'
 import usePermissions from '@/features/access/usePermissions.js'
 import {
   ConfirmDialog,
@@ -9,7 +8,6 @@ import {
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import PublicationBar from '../components/PublicationBar.jsx'
 import { Callout, LifecycleBadge, StepDot, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import {
   FieldsStep,
@@ -29,20 +27,12 @@ import {
   isEditable,
   liveChecks,
   objectsOf,
-  publicationActions,
 } from '../wf2MappingModel.js'
 import { PATHS, WF2 } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 import '@/styles/workflow-manager-v2.css'
 
 const OPEN = ['DRAFT', 'REVIEW', 'APPROVED']
-const PUBLICATION_KEYS = {
-  SUBMIT: WF2.PUBLICATION_SUBMIT,
-  APPROVE: WF2.PUBLICATION_APPROVE,
-  REJECT: WF2.PUBLICATION_REJECT,
-  RELEASE: WF2.PUBLICATION_RELEASE,
-  CLOSE: WF2.PUBLICATION_CLOSE,
-}
 const STEP_COMPONENTS = {
   record: RecordStep,
   related: RelatedStep,
@@ -178,7 +168,6 @@ function StartMapping({ formId, form, onCreated }) {
 
 function VersionEditor({ formId, form, versionMeta, hasOpenVersion, carry, onChanged }) {
   const { can } = usePermissions()
-  const { user } = useAuth()
   const version = useResource(`wf2-mapping:${versionMeta.mappingId}:${versionMeta.rowVersion}`, (signal) =>
     wf2Service.getMapping(formId, versionMeta.mappingId, { signal }),
   )
@@ -195,9 +184,9 @@ function VersionEditor({ formId, form, versionMeta, hasOpenVersion, carry, onCha
           detail={detail}
           history={history}
           canEdit={isEditable(detail) && can(WF2.MAPPINGS_UPDATE)}
+          canPublish={OPEN.includes(detail.lifecycleState) && can(WF2.MAPPINGS_UPDATE)}
           canDelete={isEditable(detail) && can(WF2.MAPPINGS_DELETE)}
           canClone={!hasOpenVersion && can(WF2.MAPPINGS_CREATE) && form.isActive}
-          actions={publicationActions(detail, { can, userId: user?.id ?? null, keys: PUBLICATION_KEYS })}
           carry={carry}
           onChanged={onChanged}
         />
@@ -206,7 +195,7 @@ function VersionEditor({ formId, form, versionMeta, hasOpenVersion, carry, onCha
   )
 }
 
-function Editor({ formId, form, detail, history, canEdit, canDelete, canClone, actions, carry, onChanged }) {
+function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete, canClone, carry, onChanged }) {
   const action = useWf2Action()
   const [config, setConfig] = useState(detail.config)
   const { step, setStep } = carry
@@ -346,32 +335,14 @@ function Editor({ formId, form, detail, history, canEdit, canDelete, canClone, a
           onOpen={setStep}
           history={history}
           publication={
-            ['REVIEW', 'APPROVED'].includes(detail.lifecycleState) ? (
-              // Versions sent for review before reviews were dropped can still be finished.
-              <PublicationBar
-                actions={actions}
-                pending={action.pending}
-                disabled={dirty}
-                note={dirty ? 'Save or discard your changes first.' : undefined}
-                onReload={reload}
-                onAction={async (path, comment) => {
-                  const outcome = await action.run(() =>
-                    wf2Service.mappingAction(formId, detail.mappingId, path, { rowVersion: detail.rowVersion, comment }),
-                  )
-                  if (outcome.status === 'success') changed(detail.mappingId, `Version ${outcome.value.versionNo} is now ${outcome.value.lifecycleState.toLowerCase()}.`)
-                  return outcome
-                }}
-              />
-            ) : (
-              <PublishNow
-                state={detail.lifecycleState}
-                canPublish={canEdit}
-                ready={checks.every((c) => c.ok)}
-                dirty={dirty}
-                pending={action.pending}
-                onPublish={() => setConfirmPublish(true)}
-              />
-            )
+            <PublishNow
+              state={detail.lifecycleState}
+              canPublish={canPublish}
+              ready={checks.every((c) => c.ok)}
+              dirty={dirty}
+              pending={action.pending}
+              onPublish={() => setConfirmPublish(true)}
+            />
           }
         />
       </div>
@@ -427,10 +398,12 @@ function PublishNow({ state, canPublish, ready, dirty, pending, onPublish }) {
       </div>
     )
   }
-  if (state !== 'DRAFT') return <p className="zrv-wf2-mapside__note">This version is retired.</p>
+  if (!OPEN.includes(state)) return <p className="zrv-wf2-mapside__note">This version is retired.</p>
   const reason = !canPublish
     ? 'You can view this mapping but not publish it.'
-    : dirty
+    : state !== 'DRAFT'
+      ? 'This version was sent for review before reviews were removed. No review is needed now — publish it directly.'
+      : dirty
       ? 'Save your changes first.'
       : !ready
         ? 'Finish the items above first.'

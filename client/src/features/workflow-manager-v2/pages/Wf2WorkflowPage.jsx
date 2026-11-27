@@ -14,7 +14,7 @@ import { useResource } from '@/features/security-administration/useAdminData.js'
 import FindingsPanel from '../components/FindingsPanel.jsx'
 import PublicationBar from '../components/PublicationBar.jsx'
 import { LifecycleBadge, LookupProblem, StepDot, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
-import { ActionsStep, FormsStep, LevelsStep, RoutesStep } from '../designer/DesignerSteps.jsx'
+import { ActionsStep, EmailsStep, FormsStep, LevelsStep, RoutesStep } from '../designer/DesignerSteps.jsx'
 import HierarchyPreview from '../designer/HierarchyPreview.jsx'
 import WhoApproves from '../designer/WhoApproves.jsx'
 import { NameCodeFields } from '../components/Wf2Fields.jsx'
@@ -33,7 +33,7 @@ const PUBLICATION_KEYS = {
   RELEASE: WF2.PUBLICATION_RELEASE,
   CLOSE: WF2.PUBLICATION_CLOSE,
 }
-const STEPS = { forms: FormsStep, routes: RoutesStep, levels: LevelsStep, actions: ActionsStep }
+const STEPS = { forms: FormsStep, routes: RoutesStep, levels: LevelsStep, actions: ActionsStep, emails: EmailsStep }
 const dateInput = (iso) => (iso ? iso.slice(0, 10) : '')
 const isoFromDate = (value) => (value ? new Date(`${value}T00:00:00`).toISOString() : null)
 

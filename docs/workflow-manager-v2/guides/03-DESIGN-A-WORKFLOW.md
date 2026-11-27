@@ -51,10 +51,14 @@ A step is skipped when the same person would approve twice in a row. In V2 this 
    - Allowed actions: Approve, Reject, Request information and Forward.
    - Comments are required on Reject, Return, Forward and Reassign. Request information always needs a question and an answer.
    - Optional: due and reminder hours, and an escalation target. Escalation only informs; it never approves.
-5. **Step 5 — Review and publish:**
+5. **Step 5 — Emails:**
+   - Each moment of a request is one row, with when it is sent and to whom. Pick a published template, or leave **No email** (people still see their tasks in *My approvals*).
+   - **Create or edit email templates** opens the template list (Guide 4). A template marked *not published yet* sends nothing until it is published.
+6. **Step 6 — Simulate, review and publish:**
    - Check the hierarchy picture, then **Save draft**.
    - The **Checks** panel lists problems and notes. On TEST, employee **1190 (AL ESSA, SAAD) has no application account** and is shown as a note: that person cannot act on tasks until an account exists.
-6. **Submit for review.** A different person approves, and an authorized publisher publishes.
+   - **Simulate** a few real requests (Guide 6).
+   - **Submit for review.** A different person approves, and an authorized publisher publishes.
 
 ## Share the workflow with more forms (inheritance)
 

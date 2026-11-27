@@ -11,11 +11,12 @@ const sum = (counts, states) => states.reduce((total, state) => total + (counts[
 
 // The five setup steps, each linked to where it is done (when the user may open it).
 const STEPS = [
-  { title: 'Register the form', detail: 'Name, owner and the events that start approval.', to: PATHS.forms, key: WF2.FORMS_VIEW, link: 'Forms' },
-  { title: 'Map its data', detail: 'Connect the record, requester and the values rules use.', to: PATHS.forms, key: WF2.FORMS_VIEW, link: 'Open a form' },
-  { title: 'Design the workflow', detail: 'Levels, approvers, conditions, actions and emails.', to: PATHS.workflows, key: WF2.WORKFLOWS_VIEW, link: 'Workflows' },
-  { title: 'Simulate and review', detail: 'Try real records; a second person approves.', to: PATHS.workflows, key: WF2.WORKFLOWS_VIEW, link: 'Simulate' },
-  { title: 'Publish and go live', detail: 'Publish, then switch each form on when it is ready.', to: PATHS.forms, key: WF2.FORMS_VIEW, link: 'Go live' },
+  { title: 'Register the form', detail: 'Pick it from the permission catalogue.', to: PATHS.forms, key: WF2.FORMS_VIEW, link: 'Forms' },
+  { title: 'Map its data', detail: 'Find its record and values, then publish — no review needed.', to: PATHS.forms, key: WF2.FORMS_VIEW, link: 'Open a form' },
+  { title: 'Design the workflow', detail: 'Levels, approvers, conditions, actions and timing.', to: PATHS.workflows, key: WF2.WORKFLOWS_VIEW, link: 'Workflows' },
+  { title: 'Choose the emails', detail: 'Which email people get at each moment.', to: PATHS.templates, key: WF2.TEMPLATES_VIEW, link: 'Email templates' },
+  { title: 'Simulate, review, publish', detail: 'Try real requests; a second person approves.', to: PATHS.workflows, key: WF2.WORKFLOWS_VIEW, link: 'Workflows' },
+  { title: 'Go live', detail: 'Switch each form on when it is ready.', to: PATHS.forms, key: WF2.FORMS_VIEW, link: 'Forms' },
 ]
 
 // Shortcuts by role; only the ones the user may open are shown.

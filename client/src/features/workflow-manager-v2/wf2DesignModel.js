@@ -8,7 +8,8 @@ export const DESIGN_STEPS = Object.freeze([
   { key: 'routes', label: 'Routes and conditions', hint: 'Different approval paths for different requests (Advanced).' },
   { key: 'levels', label: 'Approval levels', hint: 'Who approves, in which order, and how parallel approvals count.' },
   { key: 'actions', label: 'Actions and timing', hint: 'Allowed actions, required comments, due times and escalation.' },
-  { key: 'review', label: 'Review and publish', hint: 'Check the full hierarchy, then send it for independent review.' },
+  { key: 'emails', label: 'Emails', hint: 'Which email people receive at each moment of a request.' },
+  { key: 'review', label: 'Simulate, review and publish', hint: 'Try it on real requests, then send it for independent review.' },
 ])
 
 export const MODE_LABELS = Object.freeze({
@@ -43,6 +44,22 @@ export const TEMPLATE_EVENT_LABELS = Object.freeze({
   REJECTED: 'Request rejected',
   RETURNED: 'Returned for correction',
   CANCELLED: 'Request cancelled',
+})
+
+/** When each workflow email is sent, in plain words (Emails step). */
+export const TEMPLATE_EVENT_HINTS = Object.freeze({
+  SUBMITTED: 'To the requester, when the request is submitted.',
+  TASK_ASSIGNED: 'To each approver, when a request waits for them (or their substitute).',
+  FYI: 'To people informed at a level; they do not approve.',
+  REMINDER: 'To an approver who has not acted by the reminder time.',
+  ESCALATED: 'To the escalation contact when a task is overdue.',
+  TRANSFERRED: 'To the new holder when a task is forwarded or reassigned.',
+  RFI_REQUESTED: 'To the person asked for more information.',
+  RFI_ANSWERED: 'To the approver who asked, when the answer arrives.',
+  APPROVED: 'To the requester, when the last level approves.',
+  REJECTED: 'To the requester, when the request is rejected.',
+  RETURNED: 'To the requester, when it is sent back for correction.',
+  CANCELLED: 'To the people involved, when the request is cancelled.',
 })
 
 export const OPERATOR_LABELS = Object.freeze({
@@ -184,7 +201,7 @@ export function importFormFields(config, formFields) {
 export function designStepOf(path) {
   if (path.startsWith('fields') || path.startsWith('bindings')) return 'forms'
   if (/^routes\[\d+\]\.levels\[\d+\]\.(actions|commentRequired|sla)/.test(path)) return 'actions'
-  if (path.startsWith('emails')) return 'actions'
+  if (path.startsWith('emails')) return 'emails'
   if (/^routes\[\d+\]\.levels/.test(path)) return 'levels'
   if (path.startsWith('routes') || path.startsWith('noMatch')) return 'routes'
   return 'review'

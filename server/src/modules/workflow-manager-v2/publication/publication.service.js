@@ -19,7 +19,8 @@ import * as defaultVersions from './versions.repository.js';
  * Every transition is recorded in XX_ZRV_WF2_REVIEWS. Callers run it inside their transaction.
  *
  * Data mappings skip review (owner decision 2026-11-27): PUBLISH_DIRECT takes a mapping from
- * DRAFT straight to PUBLISHED after the same checks as publishing (beforePublish), retires the
+ * DRAFT (or a REVIEW/APPROVED left from before) straight to PUBLISHED after the same checks as
+ * publishing (beforePublish), retires the
  * previously published mapping and is recorded as a PUBLISH review entry. Workflows and email
  * templates keep the maker/checker review.
  */
@@ -35,8 +36,9 @@ const ACTIONS = Object.freeze({
   },
   PUBLISH: { from: LIFECYCLE.APPROVED, to: LIFECYCLE.PUBLISHED, stamp: 'PUBLISH' },
   RETIRE: { from: LIFECYCLE.PUBLISHED, to: LIFECYCLE.RETIRED, stamp: 'RETIRE' },
+  // Also finishes mappings sent for review before reviews were dropped.
   PUBLISH_DIRECT: {
-    from: LIFECYCLE.DRAFT,
+    from: [LIFECYCLE.DRAFT, LIFECYCLE.REVIEW, LIFECYCLE.APPROVED],
     to: LIFECYCLE.PUBLISHED,
     stamp: 'PUBLISH',
     types: ['MAPPING'],
@@ -76,7 +78,8 @@ export function createPublication({ versions = defaultVersions } = {}) {
     const version = await versions.lockVersion(c, type, versionId);
     if (!version) throw notFound('Version');
     if (version.rowVersion !== rowVersion) throw stale('version');
-    if (version.lifecycleState !== rule.from) {
+    const froms = [].concat(rule.from);
+    if (!froms.includes(version.lifecycleState)) {
       throw conflict(
         'INVALID_LIFECYCLE_STATE',
         `This version is ${version.lifecycleState.toLowerCase()}; it cannot be ${action.toLowerCase().replace('_', ' ')}ed now.`,
@@ -125,7 +128,7 @@ export function createPublication({ versions = defaultVersions } = {}) {
       });
     }
     const changed = await versions.transition(c, type, versionId, {
-      from: rule.from,
+      from: version.lifecycleState,
       to: rule.to,
       rowVersion: current,
       actorUserId: actor.userId,
@@ -137,7 +140,7 @@ export function createPublication({ versions = defaultVersions } = {}) {
       type,
       versionId,
       action: rule.record ?? action,
-      from: rule.from,
+      from: version.lifecycleState,
       to: rule.to,
       sha256: version.configSha256,
       comment,

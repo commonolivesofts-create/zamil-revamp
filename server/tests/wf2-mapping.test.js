@@ -571,6 +571,15 @@ describe('V2 mapping API (M2)', () => {
     assert.equal((await act(res.body.data, 'publish-now', 'viewer')).status, 403);
   });
 
+  it('publishes a mapping that was sent for review before reviews were dropped', async () => {
+    let mapping = (await act(await draft(), 'submit')).body.data;
+    assert.equal(mapping.lifecycleState, 'REVIEW');
+    const res = await act(mapping, 'publish-now');
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    mapping = res.body.data;
+    assert.equal(mapping.lifecycleState, 'PUBLISHED');
+  });
+
   it('requires the publication permissions for each step', async () => {
     const mapping = await draft();
     assert.equal((await act(mapping, 'submit', 'viewer')).status, 403);

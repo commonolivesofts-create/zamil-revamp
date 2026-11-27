@@ -10,7 +10,7 @@
 
 ## Part 1 — Who would approve?
 
-Open a workflow version, go to **5. Review and publish**, then **Who would approve?**:
+Open a workflow version, go to **6. Simulate, review and publish**, then **Who would approve?**:
 - **A real record:** choose a bound form, pick one of the *Recent records* (or type its key), and select **Who would approve?**.
 - **Values I type:** enter workflow field values, such as a requester's employee number.
 
@@ -66,7 +66,7 @@ Then:
 
 ## Part 3 — Use templates in a workflow
 
-In the workflow designer, open **4. Actions and timing → Emails** and choose a published template for each event.
+In the workflow designer, open **5. Emails** and choose a published template for each moment (or **No email**).
 
 The checks warn when *Task assigned* or *Information requested* has no email; those people would then see their tasks only in the portal. They report an error when a chosen template:
 - is not published or inactive;

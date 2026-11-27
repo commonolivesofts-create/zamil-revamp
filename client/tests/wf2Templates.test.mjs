@@ -16,8 +16,8 @@ test('sample field values are parsed from name=value lines only', () => {
 
 test('every template event has a business label and email findings open the actions step', () => {
   for (const event of TEMPLATE_EVENTS) assert.ok(TEMPLATE_EVENT_LABELS[event], event)
-  assert.equal(designStepOf('emails.TASK_ASSIGNED'), 'actions')
-  assert.equal(designStepOf('emails'), 'actions')
+  assert.equal(designStepOf('emails.TASK_ASSIGNED'), 'emails')
+  assert.equal(designStepOf('emails'), 'emails')
 })
 
 const versionDetail = (overrides = {}) => ({

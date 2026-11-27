@@ -34,7 +34,7 @@ The fields the workflow uses must exist in the mapping. Give them the **same bus
    - a form/event/scope already served by another published workflow;
    - a workflow field the form cannot supply;
    - a field type the form cannot supply.
-5. **Simulate** a recent record **of the new form** (step 5). Also simulate one record of the old form, to confirm nothing changed for it.
+5. **Simulate** a recent record **of the new form** (step 6). Also simulate one record of the old form, to confirm nothing changed for it.
 6. Submit, review and publish. The old form's running requests keep the version they started with.
 
 ## 4. Emails

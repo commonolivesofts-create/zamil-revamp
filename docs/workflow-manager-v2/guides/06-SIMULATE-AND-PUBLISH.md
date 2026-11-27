@@ -12,7 +12,7 @@ Before a workflow is published, check what a real request would go through, with
 
 ## How
 
-Open the workflow version, go to **5. Review and publish**, then **Who would approve? Simulate a request**:
+Open the workflow version, go to **6. Simulate, review and publish**, then **Who would approve? Simulate a request**:
 
 1. **Choose what to simulate:**
    - **A real record:** pick a bound form and one of its *Recent records*, or type its key.
