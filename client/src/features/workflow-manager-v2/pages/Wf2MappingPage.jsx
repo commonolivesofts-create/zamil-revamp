@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
 import {
@@ -197,6 +197,7 @@ function VersionEditor({ formId, form, versionMeta, hasOpenVersion, carry, onCha
 
 function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete, canClone, carry, onChanged }) {
   const action = useWf2Action()
+  const navigate = useNavigate()
   const [config, setConfig] = useState(detail.config)
   const { step, setStep } = carry
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -342,6 +343,7 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
               dirty={dirty}
               pending={action.pending}
               onPublish={() => setConfirmPublish(true)}
+              formId={formId}
             />
           }
         />
@@ -350,7 +352,7 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
       {confirmPublish && (
         <ConfirmDialog
           title={`Publish version ${detail.versionNo}?`}
-          description="It is checked against the database first. Once published it cannot change; workflows can then use its values. To change it later, create a new version."
+          description="It is checked against the database once more, then you go straight on to design its workflow. A published version cannot change; make a new version to change it later."
           confirmLabel="Publish mapping"
           pending={action.pending}
           onClose={() => setConfirmPublish(false)}
@@ -359,7 +361,8 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
               () => wf2Service.publishMapping(formId, detail.mappingId, detail.rowVersion),
             )
             setConfirmPublish(false)
-            if (outcome.status === 'success') changed(detail.mappingId, `Version ${outcome.value.versionNo} is published. Next, design the workflow.`)
+            // Published: go straight on to the workflow of this form (step by step).
+            if (outcome.status === 'success') navigate(`${PATHS.workflows}?forForm=${encodeURIComponent(formId)}`)
           }}
         />
       )}
@@ -385,15 +388,15 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
 }
 
 /** Publish card of a data mapping: no review — the person who maps it publishes it. */
-function PublishNow({ state, canPublish, ready, dirty, pending, onPublish }) {
+function PublishNow({ state, canPublish, ready, dirty, pending, onPublish, formId }) {
   if (state === 'PUBLISHED') {
     return (
       <div className="zrv-wf2-publishnow is-done">
         <p>
           <OrvexaIcon name="circle-check" className="size-4" /> Published. Workflows can use these values now.
         </p>
-        <Link className="btn-primary" to={PATHS.workflows}>
-          <OrvexaIcon name="git-branch" className="size-4" /> Design the workflow
+        <Link className="btn-primary" to={`${PATHS.workflows}?forForm=${encodeURIComponent(formId)}`}>
+          <OrvexaIcon name="git-branch" className="size-4" /> Next: design the workflow
         </Link>
       </div>
     )

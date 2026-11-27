@@ -4,13 +4,49 @@
 import { localName } from './wf2MappingModel.js'
 
 export const DESIGN_STEPS = Object.freeze([
-  { key: 'forms', label: 'Forms and fields', hint: 'Which forms use this workflow, and the values it works with.' },
-  { key: 'routes', label: 'Routes and conditions', hint: 'Different approval paths for different requests (Advanced).' },
-  { key: 'levels', label: 'Approval levels', hint: 'Who approves, in which order, and how parallel approvals count.' },
-  { key: 'actions', label: 'Actions and timing', hint: 'Allowed actions, required comments, due times and escalation.' },
-  { key: 'emails', label: 'Emails', hint: 'Which email people receive at each moment of a request.' },
-  { key: 'review', label: 'Simulate, review and publish', hint: 'Try it on real requests, then send it for independent review.' },
+  {
+    key: 'forms',
+    label: 'Form',
+    hint: 'Which form uses this workflow.',
+    guide: ['Check the form is listed. It was added for you if you came from the data mapping.', 'Each workflow value should point to a form value. Use “Fill in matching fields” if any are empty.'],
+  },
+  {
+    key: 'routes',
+    label: 'Paths',
+    advanced: true,
+    hint: 'Different approvers for different requests.',
+    guide: ['Add a path for each kind of request, for example “Amount over 50,000”.', 'Keep one default path for everything else.'],
+  },
+  {
+    key: 'levels',
+    label: 'Approvers',
+    hint: 'Who approves, and in which order.',
+    guide: ['Each level is one approval step. Level 1 goes first.', 'Pick who approves: the requester’s manager, a person, or a role.'],
+  },
+  {
+    key: 'actions',
+    label: 'Rules',
+    optional: true,
+    hint: 'What approvers can do, and how long they have.',
+    guide: ['The defaults are fine for most forms.', 'Set a due time if approvals must not wait too long.'],
+  },
+  {
+    key: 'emails',
+    label: 'Emails',
+    optional: true,
+    hint: 'Which email people get, and when.',
+    guide: ['Leave a moment empty to use the standard email.', 'Pick a template only where you want your own text.'],
+  },
+  {
+    key: 'review',
+    label: 'Test and publish',
+    hint: 'Try it on a real request, then publish.',
+    guide: ['Pick a sample request and check who would approve it.', 'Save, then send it for review. A second person approves before it is published.'],
+  },
 ])
+
+/** The designer steps shown for a design mode: Paths only in Advanced mode. */
+export const designSteps = (designMode) => DESIGN_STEPS.filter((s) => !s.advanced || designMode === 'ADVANCED')
 
 export const MODE_LABELS = Object.freeze({
   ANY: 'Any one approver',
@@ -195,6 +231,18 @@ export function importFormFields(config, formFields) {
     .filter((f) => !keys.has(f.key))
     .map((f) => ({ key: f.key, label: f.label, type: f.type, role: f.role && !roles.has(f.role) ? f.role : null }))
   return { ...config, fields: [...config.fields, ...added] }
+}
+
+/**
+ * Links a form to a design that does not use it yet: adds the form (Submit, every organization),
+ * copies in its published values as workflow fields and points each workflow field at the matching
+ * form value. Returns the design unchanged when the form is already linked.
+ */
+export function linkForm(design, form, formFields) {
+  if (design.bindings.some((b) => b.formId === form.formId)) return design
+  const config = importFormFields(design.config, formFields)
+  const binding = { formId: form.formId, formName: form.formName, formCode: form.formCode, eventCode: 'SUBMIT', scopeKey: '*', fieldMap: suggestFieldMap(config.fields, formFields) }
+  return { ...design, config, bindings: [...design.bindings, binding] }
 }
 
 /** Which designer step a server finding path belongs to. */

@@ -4680,3 +4680,50 @@ html.dark .zrv-wf2-guide__title {
   background: var(--surface-solid);
   color: var(--text);
 }
+
+/* Designer in the mapping layout: compact route in the side column, small extras. */
+.zrv-wf2-mapside__route .zrv-wf2-flow {
+  flex-direction: column;
+  gap: 10px;
+  overflow: visible;
+  padding: 0;
+}
+.zrv-wf2-mapside__route .zrv-wf2-fnode {
+  min-width: 0;
+  width: 100%;
+  padding: 8px 10px;
+}
+.zrv-wf2-mapside__route .zrv-wf2-fnode::after,
+.zrv-wf2-mapside__route .zrv-wf2-fnode::before {
+  display: none;
+}
+.zrv-wf2-mapside__route .zrv-wf2-lanes {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.zrv-wf2-mapside__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 10px;
+  font-size: 0.8125rem;
+}
+.zrv-wf2-mapside__more .zrv-admin-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.zrv-wf2-more {
+  margin-top: 14px;
+  border-top: 1px solid var(--zrv-border, var(--ux-border, #e5e7eb));
+  padding-top: 10px;
+}
+.zrv-wf2-more > summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ux-muted, #64748b);
+}
+.zrv-wf2-more[open] > summary {
+  margin-bottom: 10px;
+}

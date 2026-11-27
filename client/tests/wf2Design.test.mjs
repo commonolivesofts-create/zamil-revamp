@@ -161,3 +161,25 @@ test('resolve results keep people, skips and issues and reject malformed answers
   assert.equal(result.levels[1].approvers[0].canAct, false)
   assert.throws(() => readResolveResult({ source: 'GUESS', levels: [], issues: [], values: {} }))
 })
+
+test('designer steps: plain names, Paths only in Advanced mode, Test and publish last', async () => {
+  const { designSteps } = await import('../src/features/workflow-manager-v2/wf2DesignModel.js')
+  assert.deepEqual(designSteps('STANDARD').map((s) => s.label), ['Form', 'Approvers', 'Rules', 'Emails', 'Test and publish'])
+  assert.deepEqual(designSteps('ADVANCED').map((s) => s.key), ['forms', 'routes', 'levels', 'actions', 'emails', 'review'])
+  for (const step of designSteps('ADVANCED')) assert.ok(step.guide.length > 0, step.key)
+})
+
+test('linkForm adds the form, imports its values and points workflow fields at them', async () => {
+  const { linkForm } = await import('../src/features/workflow-manager-v2/wf2DesignModel.js')
+  const design = { designMode: 'STANDARD', config: { fields: [{ key: 'requester', label: 'Requester', type: 'EMPLOYEE', role: 'REQUESTER' }] }, bindings: [] }
+  const form = { formId: '35', formName: 'Personnel Requisition', formCode: 'REQF' }
+  const formFields = [
+    { key: 'requestedBy', label: 'Requested by', type: 'EMPLOYEE', role: 'REQUESTER' },
+    { key: 'department', label: 'Department', type: 'STRING', role: null },
+  ]
+  const linked = linkForm(design, form, formFields)
+  assert.equal(linked.bindings.length, 1)
+  assert.deepEqual(linked.bindings[0], { formId: '35', formName: 'Personnel Requisition', formCode: 'REQF', eventCode: 'SUBMIT', scopeKey: '*', fieldMap: { requester: 'requestedBy', requestedBy: 'requestedBy', department: 'department' } })
+  assert.deepEqual(linked.config.fields.map((f) => f.key), ['requester', 'requestedBy', 'department'])
+  assert.equal(linkForm(linked, form, formFields), linked, 'a linked form is not added twice')
+})

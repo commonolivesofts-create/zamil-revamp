@@ -14,7 +14,8 @@ import { useResource } from '@/features/security-administration/useAdminData.js'
 import { EmptyState, LifecycleBadge, ListCard, NameCell, RowOpen, SearchBox, Wf2Page } from '../components/Wf2Ui.jsx'
 import { ChoiceCards, NameCodeFields } from '../components/Wf2Fields.jsx'
 import useWf2Action from '../useWf2Action.js'
-import { PAGE_SIZE, PATHS, WF2, codeProblem } from '../wf2Model.js'
+import { linkForm } from '../wf2DesignModel.js'
+import { PAGE_SIZE, PATHS, WF2, codeProblem, suggestCode } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 
 const DESIGN_MODES = [
@@ -39,6 +40,18 @@ export default function Wf2WorkflowsPage() {
   const startCreate = () => {
     action.reset()
     setValues({ workflowName: '', workflowCode: '', designMode: 'STANDARD', codeAuto: true })
+    setCreating(true)
+  }
+  // Coming from a published data mapping (?forForm=): open "New workflow" for that form, named
+  // after it. The new workflow is linked to the form before the designer opens.
+  const forFormId = params.get('forForm')
+  const forForm = useResource(forFormId ? `wf2-form:${forFormId}` : null, (signal) => wf2Service.getForm(forFormId, { signal }))
+  const linkedForm = forForm.data ?? null
+  const [openedFor, setOpenedFor] = useState(null)
+  if (linkedForm && openedFor !== linkedForm.formId && can(WF2.WORKFLOWS_CREATE)) {
+    const name = `${linkedForm.formName} approval`
+    setOpenedFor(linkedForm.formId)
+    setValues({ workflowName: name, workflowCode: suggestCode(name), designMode: 'STANDARD', codeAuto: true })
     setCreating(true)
   }
 
@@ -143,14 +156,25 @@ export default function Wf2WorkflowsPage() {
 
       {creating && (
         <ConfirmDialog
-          title="New workflow"
-          description="It starts with one level — the requester’s direct supervisor — that you can change in the designer."
-          confirmLabel="Create workflow"
+          title={linkedForm ? `Workflow for ${linkedForm.formName}` : 'New workflow'}
+          description={
+            linkedForm
+              ? 'The data mapping is published. Name the workflow — it is linked to this form and starts with one approver, the requester’s manager.'
+              : 'It starts with one approver — the requester’s manager. You change it in the next screen.'
+          }
+          confirmLabel={linkedForm ? 'Create and design' : 'Create workflow'}
           pending={action.pending}
           confirmDisabled={!values.workflowName.trim() || Boolean(codeProblem(values.workflowCode))}
-          onClose={() => setCreating(false)}
+          onClose={() => {
+            setCreating(false)
+            if (forFormId) setParams({})
+          }}
           onConfirm={async () => {
-            const outcome = await action.run(() => wf2Service.createWorkflow({ workflowCode: values.workflowCode.trim(), workflowName: values.workflowName.trim(), designMode: values.designMode }))
+            const outcome = await action.run(async () => {
+              const created = await wf2Service.createWorkflow({ workflowCode: values.workflowCode.trim(), workflowName: values.workflowName.trim(), designMode: values.designMode })
+              if (linkedForm) await linkNewWorkflow(created, linkedForm)
+              return created
+            })
             if (outcome.status === 'success') navigate(PATHS.workflow(outcome.value.workflowId))
           }}
         >
@@ -174,4 +198,17 @@ export default function Wf2WorkflowsPage() {
       )}
     </Wf2Page>
   )
+}
+
+/** Links the first draft of a new workflow to the form it was created for (fields and values). */
+async function linkNewWorkflow(created, form) {
+  const first = created.versions[0]
+  if (!first) return
+  const [version, fields] = await Promise.all([
+    wf2Service.getWorkflowVersion(created.workflowId, first.workflowVersionId),
+    wf2Service.formFields(form.formId),
+  ])
+  const design = { designMode: version.designMode, config: version.config, bindings: version.bindings, effectiveFrom: version.effectiveFrom, effectiveTo: version.effectiveTo }
+  const linked = linkForm(design, form, fields.fields ?? [])
+  if (linked !== design) await wf2Service.updateWorkflowVersion(created.workflowId, first.workflowVersionId, linked, version.rowVersion)
 }

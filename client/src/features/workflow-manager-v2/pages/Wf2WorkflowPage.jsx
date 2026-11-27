@@ -19,7 +19,7 @@ import HierarchyPreview from '../designer/HierarchyPreview.jsx'
 import WhoApproves from '../designer/WhoApproves.jsx'
 import { NameCodeFields } from '../components/Wf2Fields.jsx'
 import useWf2Action from '../useWf2Action.js'
-import { DESIGN_STEPS, designFindingsByStep, designStepOf } from '../wf2DesignModel.js'
+import { designFindingsByStep, designStepOf, designSteps } from '../wf2DesignModel.js'
 import { publicationActions } from '../wf2MappingModel.js'
 import { PATHS, WF2, suggestCode, codeProblem } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
@@ -222,7 +222,6 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
   const counts = designFindingsByStep(detail.findings)
   const readOnly = !editable || action.pending
   const ctx = { ...lookups, readOnly }
-  const StepComponent = STEPS[step]
   const ids = { workflowId: workflow.workflowId, versionId: detail.workflowVersionId }
   // After a change the page reloads and this editor is replaced; the message is carried over.
   const changed = (id, message) => {
@@ -236,113 +235,212 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
     if (outcome.status === 'success') changed(ids.versionId, 'Draft saved and checked.')
   }
 
+  const steps = designSteps(design.designMode)
+  const shown = steps.some((s) => s.key === step) ? step : 'levels'
+  const stepIndex = steps.findIndex((s) => s.key === shown)
+  const current = steps[stepIndex]
+  const Current = STEPS[shown]
+  // In Standard mode "Paths" is hidden; its findings are shown under Approvers.
+  const stepOf = (path) => {
+    const key = designStepOf(path)
+    return key === 'routes' && design.designMode !== 'ADVANCED' ? 'levels' : key
+  }
+  const stepCounts = (key) =>
+    key === 'levels' && design.designMode !== 'ADVANCED'
+      ? { errors: counts.levels.errors + counts.routes.errors, warnings: counts.levels.warnings + counts.routes.warnings }
+      : counts[key]
+  const errors = detail.findings.filter((f) => f.severity === 'ERROR').length
+
   return (
     <>
-      <Panel
-        title="Approval route"
-        description={dirty ? 'Includes your unsaved changes.' : 'What happens after a request is submitted, level by level.'}
-      >
-        <HierarchyPreview config={design.config} designMode={design.designMode} roles={lookups.roles} />
-      </Panel>
+      <div className="zrv-wf2-mapwork">
+        <section className="zrv-admin-panel zrv-wf2-mapmain" aria-label="Workflow designer">
+          <Wf2Feedback
+            feedback={confirmDelete ? null : (action.feedback ?? carry.flash)}
+            onDismiss={() => { action.setFeedback(null); carry.setFlash(null) }}
+            onReload={reload}
+            focus
+          />
+          <nav className="zrv-wf2-tabs zrv-wf2-stepper zrv-wf2-mapsteps" aria-label="Designer steps">
+            {steps.map((s, index) => {
+              const c = stepCounts(s.key)
+              return (
+                <button key={s.key} type="button" className="zrv-wf2-tab" data-state={c.errors ? 'todo' : 'none'} aria-current={shown === s.key ? 'step' : undefined} onClick={() => setStep(s.key)}>
+                  <span className="zrv-wf2-tab__no">{index + 1}</span>
+                  <span className="zrv-wf2-tab__label">
+                    {s.label}
+                    {s.optional && <small>Optional</small>}
+                  </span>
+                  <StepDot counts={c} />
+                </button>
+              )
+            })}
+          </nav>
 
-      <Panel
-        title={`Version ${detail.versionNo}`}
-        description={editable ? 'Draft — checked against forms, people and other workflows on every save.' : 'Read only. Published versions never change; start a new version to make changes.'}
-        actions={
-          <>
-            {editable && (
-              <>
-                <button type="button" className="btn-secondary" disabled={!dirty || action.pending} onClick={() => setDesign(initial)}>Discard changes</button>
-                <button type="button" className="btn-primary" disabled={!dirty || action.pending} onClick={save}>{action.pending ? 'Saving…' : 'Save draft'}</button>
-              </>
-            )}
-            {!hasOpenVersion && workflow.isActive && can(WF2.WORKFLOWS_CREATE) && (
-              <button
-                type="button"
-                className="btn-secondary"
-                disabled={action.pending}
-                onClick={async () => {
-                  const outcome = await action.run(() => wf2Service.createWorkflowVersion(ids.workflowId, ids.versionId))
-                  if (outcome.status === 'success') changed(outcome.value.workflowVersionId, `Version ${outcome.value.versionNo} created as a draft.`)
-                }}
-              >
-                <OrvexaIcon name="copy" className="size-4" /> New version from this
-              </button>
-            )}
-            {detail.lifecycleState === 'DRAFT' && can(WF2.WORKFLOWS_DELETE) && (
-              <button type="button" className="btn-secondary zrv-admin-danger" disabled={action.pending} onClick={() => setConfirmDelete(true)}>Delete draft</button>
-            )}
-          </>
-        }
-      >
-        <Wf2Feedback
-          feedback={confirmDelete ? null : (action.feedback ?? carry.flash)}
-          onDismiss={() => { action.setFeedback(null); carry.setFlash(null) }}
-          onReload={reload}
-          focus
-        />
-        <nav className="zrv-wf2-tabs zrv-wf2-stepper" aria-label="Designer steps">
-          {DESIGN_STEPS.map((s, index) => (
-            <button key={s.key} type="button" className="zrv-wf2-tab" aria-current={step === s.key ? 'step' : undefined} onClick={() => setStep(s.key)}>
-              <span className="zrv-wf2-tab__no">{index + 1}</span> {s.label}
-              <StepDot counts={counts[s.key]} />
-            </button>
-          ))}
-        </nav>
-        <p className="zrv-admin-hint">{DESIGN_STEPS.find((s) => s.key === step).hint}</p>
-        {step === 'review' ? (
-          <div className="zrv-wf2-step">
-            <div className="zrv-wf2-form-grid">
-              {[
-                ['effectiveFrom', 'Effective from (optional)'],
-                ['effectiveTo', 'Effective until (optional)'],
-              ].map(([key, label]) => (
-                <div key={key} className="field zrv-admin-field">
-                  <label htmlFor={`wf2-${key}`}>{label}</label>
-                  <input id={`wf2-${key}`} className="ux-input" type="date" value={dateInput(design[key])} disabled={readOnly} onChange={(e) => setDesign({ ...design, [key]: isoFromDate(e.target.value) })} />
-                </div>
-              ))}
+          <div className="zrv-wf2-mapmain__head">
+            <div>
+              <span className="zrv-wf2-mapmain__count">
+                Step {stepIndex + 1} of {steps.length}
+                {current.optional && <span className="zrv-wf2-mapmain__optional">Optional</span>}
+              </span>
+              <h2>{current.label}</h2>
+              <p>{current.hint}</p>
             </div>
-            <h3 className="zrv-wf2-h3">Who would approve? Simulate a request</h3>
-            <WhoApproves workflowId={ids.workflowId} versionId={ids.versionId} config={detail.config} bindings={detail.bindings} dirty={dirty} />
           </div>
-        ) : (
-          <StepComponent design={design} onChange={setDesign} ctx={ctx} />
-        )}
-      </Panel>
-
-      <Panel title="Checks" description={dirty ? 'Showing the checks of the last saved draft.' : 'Design rules, bound forms, people and conflicts with other workflows.'}>
-        <FindingsPanel findings={detail.findings} stepOf={designStepOf} steps={DESIGN_STEPS} onOpen={setStep} />
-      </Panel>
-
-      <Panel title="Review and publication" description="An independent reviewer approves; an authorized publisher publishes. Publishing does not start live approvals — each form is switched on separately.">
-        <PublicationBar
-          actions={publicationActions(detail, { can, userId: user?.id ?? null, keys: PUBLICATION_KEYS })}
-          pending={action.pending}
-          disabled={dirty}
-          note={dirty ? 'Save or discard your changes first.' : undefined}
-          onReload={reload}
-          onAction={async (path, comment) => {
-            const outcome = await action.run(() =>
-              wf2Service.workflowAction(ids.workflowId, ids.versionId, path, { rowVersion: detail.rowVersion, comment }),
-            )
-            if (outcome.status === 'success') changed(ids.versionId, `Version ${outcome.value.versionNo} is now ${outcome.value.lifecycleState.toLowerCase()}.`)
-            return outcome
-          }}
-        />
-        <ResourceState resource={history} label="history" empty="No review activity yet." loadingVariant="inline">
-          {(items) => (
-            <ol className="zrv-wf2-history">
-              {items.map((item) => (
-                <li key={item.reviewId}>
-                  <b>{item.action.replace('_', ' ').toLowerCase()}</b> by {item.actorName ?? 'unknown'} · {formatInstant(item.actedAt)}
-                  {item.comment && <q>{item.comment}</q>}
-                </li>
+          {!editable && (
+            <p className="zrv-wf2-mapmain__readonly">
+              <OrvexaIcon name="lock" className="size-4" /> Read only. A published version never changes; use New version to change it.
+            </p>
+          )}
+          <div className="zrv-wf2-guide">
+            <span className="zrv-wf2-guide__title">
+              <OrvexaIcon name="lightbulb" className="size-4" /> What to do here
+            </span>
+            <ol>
+              {current.guide.map((line) => (
+                <li key={line}>{line}</li>
               ))}
             </ol>
-          )}
-        </ResourceState>
-      </Panel>
+          </div>
+
+          <div className="zrv-wf2-mapmain__body">
+            {shown === 'review' ? (
+              <div className="zrv-wf2-step">
+                <h3 className="zrv-wf2-h3">Who would approve? Try a request</h3>
+                <WhoApproves workflowId={ids.workflowId} versionId={ids.versionId} config={detail.config} bindings={detail.bindings} dirty={dirty} />
+                <details className="zrv-wf2-more">
+                  <summary>Start or end date (optional)</summary>
+                  <div className="zrv-wf2-form-grid">
+                    {[
+                      ['effectiveFrom', 'Starts on'],
+                      ['effectiveTo', 'Ends on'],
+                    ].map(([key, label]) => (
+                      <div key={key} className="field zrv-admin-field">
+                        <label htmlFor={`wf2-${key}`}>{label}</label>
+                        <input id={`wf2-${key}`} className="ux-input" type="date" value={dateInput(design[key])} disabled={readOnly} onChange={(e) => setDesign({ ...design, [key]: isoFromDate(e.target.value) })} />
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              </div>
+            ) : (
+              <Current design={design} onChange={setDesign} ctx={ctx} />
+            )}
+          </div>
+
+          <div className="zrv-wf2-mapmain__nav">
+            <button type="button" className="btn-secondary" disabled={stepIndex <= 0} onClick={() => setStep(steps[stepIndex - 1].key)}>
+              <OrvexaIcon name="arrow-left" className="size-4" /> Back
+            </button>
+            <span>Step {stepIndex + 1} of {steps.length}</span>
+            {stepIndex < steps.length - 1 ? (
+              <button type="button" className="btn-primary" onClick={() => setStep(steps[stepIndex + 1].key)}>
+                Next: {steps[stepIndex + 1].label} <OrvexaIcon name="arrow-right" className="size-4" />
+              </button>
+            ) : (
+              <span />
+            )}
+          </div>
+        </section>
+
+        <aside className="zrv-wf2-mapside" aria-label="Save, route and publication">
+          <section className="zrv-wf2-mapside__card zrv-wf2-mapside__savecard">
+            <div className="zrv-wf2-mapside__version">
+              <div>
+                <span className="zrv-wf2-mapside__eyebrow">Version {detail.versionNo}</span>
+                <LifecycleBadge state={detail.lifecycleState} />
+              </div>
+              {editable && (
+                <span className={`zrv-wf2-mapside__dirty${dirty ? ' is-dirty' : ''}`}>
+                  <OrvexaIcon name={dirty ? 'circle-dot' : 'cloud-check'} /> {dirty ? 'Unsaved changes' : 'All changes saved'}
+                </span>
+              )}
+            </div>
+            {editable && (
+              <div className="zrv-wf2-mapside__save">
+                <button type="button" className="btn-secondary" disabled={!dirty || action.pending} onClick={() => setDesign(initial)}>Discard</button>
+                <button type="button" className="btn-primary" disabled={!dirty || action.pending} onClick={save}>
+                  <OrvexaIcon name="save" className="size-4" /> {action.pending ? 'Saving…' : 'Save draft'}
+                </button>
+              </div>
+            )}
+            <div className="zrv-wf2-mapside__more">
+              {!hasOpenVersion && workflow.isActive && can(WF2.WORKFLOWS_CREATE) && (
+                <button
+                  type="button"
+                  className="zrv-admin-link"
+                  disabled={action.pending}
+                  onClick={async () => {
+                    const outcome = await action.run(() => wf2Service.createWorkflowVersion(ids.workflowId, ids.versionId))
+                    if (outcome.status === 'success') changed(outcome.value.workflowVersionId, `Version ${outcome.value.versionNo} created as a draft.`)
+                  }}
+                >
+                  <OrvexaIcon name="copy" className="size-4" /> New version
+                </button>
+              )}
+              {detail.lifecycleState === 'DRAFT' && can(WF2.WORKFLOWS_DELETE) && (
+                <button type="button" className="zrv-admin-link zrv-admin-danger" disabled={action.pending} onClick={() => setConfirmDelete(true)}>
+                  <OrvexaIcon name="trash-2" className="size-4" /> Delete draft
+                </button>
+              )}
+            </div>
+          </section>
+
+          <section className="zrv-wf2-mapside__card" aria-labelledby="wf2-route-title">
+            <div className="zrv-wf2-mapside__head">
+              <h2 id="wf2-route-title">Approval route</h2>
+            </div>
+            <div className="zrv-wf2-mapside__route">
+              <HierarchyPreview config={design.config} designMode={design.designMode} roles={lookups.roles} />
+            </div>
+          </section>
+
+          <section className="zrv-wf2-mapside__card" aria-labelledby="wf2-checks-title">
+            <div className="zrv-wf2-mapside__head">
+              <h2 id="wf2-checks-title">Checks</h2>
+              <span className={`zrv-wf2-mapside__score${errors ? '' : ' is-done'}`}>{errors ? `${errors} to fix` : 'Ready'}</span>
+            </div>
+            {dirty && <p className="zrv-wf2-mapside__note">Save to check your changes.</p>}
+            <FindingsPanel findings={detail.findings} stepOf={stepOf} steps={steps} onOpen={setStep} />
+          </section>
+
+          <section className="zrv-wf2-mapside__card" aria-labelledby="wf2-publish-title">
+            <div className="zrv-wf2-mapside__head">
+              <h2 id="wf2-publish-title">Review and publish</h2>
+            </div>
+            <p className="zrv-wf2-mapside__note">A second person approves it, then it is published. Publishing does not switch the form on.</p>
+            <PublicationBar
+              actions={publicationActions(detail, { can, userId: user?.id ?? null, keys: PUBLICATION_KEYS })}
+              pending={action.pending}
+              disabled={dirty}
+              note={dirty ? 'Save or discard your changes first.' : undefined}
+              onReload={reload}
+              onAction={async (path, comment) => {
+                const outcome = await action.run(() =>
+                  wf2Service.workflowAction(ids.workflowId, ids.versionId, path, { rowVersion: detail.rowVersion, comment }),
+                )
+                if (outcome.status === 'success') changed(ids.versionId, `Version ${outcome.value.versionNo} is now ${outcome.value.lifecycleState.toLowerCase()}.`)
+                return outcome
+              }}
+            />
+            <ResourceState resource={history} label="history" empty="" isEmpty={(items) => !items.length} loadingVariant="inline">
+              {(items) => (
+                <details className="zrv-wf2-mapside__history">
+                  <summary>History ({items.length})</summary>
+                  <ol>
+                    {items.map((item) => (
+                      <li key={item.reviewId}>
+                        <b>{item.action.replace('_', ' ').toLowerCase()}</b> <small>by {item.actorName ?? 'unknown'} · {formatInstant(item.actedAt)}</small>
+                        {item.comment && <q>{item.comment}</q>}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
+            </ResourceState>
+          </section>
+        </aside>
+      </div>
 
       {confirmDelete && (
         <ConfirmDialog
