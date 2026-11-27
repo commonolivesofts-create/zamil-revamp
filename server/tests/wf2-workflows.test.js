@@ -5,6 +5,8 @@
  */
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
+import Joi from 'joi';
+import { validate } from '../src/middleware/validate.js';
 import {
   defaultDesign,
   defaultLevel,
@@ -21,6 +23,20 @@ import { setupWf2 } from './helpers/wf2Setup.js';
 
 const codes = (findings, severity = 'ERROR') =>
   findings.filter((f) => f.severity === severity).map((f) => f.code);
+
+it('reports the complete nested field path for V2 save errors', () => {
+  const config = defaultDesign();
+  config.routes[0].levels[0].approvers[0].depth = 9;
+  let failure;
+  validate({ body: Joi.object({ config: designSchema }) }, { fullPaths: true })(
+    { body: { config } },
+    {},
+    (error) => {
+      failure = error;
+    },
+  );
+  assert.equal(failure?.details[0]?.field, 'config.routes[0].levels[0].approvers[0].depth');
+});
 
 /** The legacy Personnel Requisition route (REQF), expressed as configuration. */
 const LEGACY_PR_LEVELS = [
@@ -512,6 +528,38 @@ describe('V2 workflow designer API (M3)', () => {
     );
     assert.equal(next.versionNo, 2);
     assert.equal(next.bindings.length, 3);
+  });
+
+  it('lets the designer publish directly, without a review (one-time set-up)', async () => {
+    const form = await formWithMapping('PERSONNEL_REQUISITION', 'XXZP_FORM_A');
+    const { workflow, version } = await newWorkflow('PR_DIRECT');
+    const base = versionPath(workflow.workflowId, version.workflowVersionId);
+    const fieldMap = { requester: 'requesterNumber', division: 'division', amount: 'amount' };
+
+    const empty = await f.send('post', `${base}/publish-now`, { rowVersion: version.rowVersion });
+    assert.equal(empty.status, 409, 'a workflow without a form cannot be published');
+    assert.equal(empty.body.error.code, 'VERSION_NOT_PUBLISHABLE');
+
+    const saved = ok(
+      await save(workflow.workflowId, version, {
+        bindings: [{ formId: form.formId, eventCode: 'SUBMIT', fieldMap }],
+      }),
+    );
+    assert.equal(
+      (await f.send('post', `${base}/publish-now`, { rowVersion: saved.rowVersion }, 'viewer'))
+        .status,
+      403,
+      'publishing needs WORKFLOWS:UPDATE',
+    );
+    const published = ok(
+      await f.send('post', `${base}/publish-now`, { rowVersion: saved.rowVersion }),
+    );
+    assert.equal(published.lifecycleState, 'PUBLISHED', 'the designer alone publishes it');
+    const history = ok(await f.get(`${base}/history`));
+    assert.deepEqual(
+      history.map((h) => h.action),
+      ['PUBLISH'],
+    );
   });
 
   it('refuses a second workflow for the same form, event and scope', async () => {

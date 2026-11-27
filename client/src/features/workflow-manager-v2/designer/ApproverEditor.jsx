@@ -3,6 +3,8 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { Badge } from '@/features/security-administration/components/AdminUi.jsx'
 import { describeApprover, newApprover } from '../wf2DesignModel.js'
 import { wf2Service } from '../wf2Service.js'
+import { issueTone, issuesAt, useAllIssues } from './designIssues.js'
+import { IssueList } from './Issues.jsx'
 
 const EMPLOYEE_FIELD_TYPES = ['STRING', 'NUMBER']
 
@@ -136,23 +138,28 @@ function RuleInputs({ rule, onChange, fields, roles, readOnly, idPrefix }) {
 }
 
 // A list of approver rules (approvers, FYI recipients) with type-specific inputs.
-export default function ApproverEditor({ label, rules, onChange, fields, roles, resolvers, readOnly, max = 20, emptyText }) {
+export default function ApproverEditor({ label, path, rules, onChange, fields, roles, resolvers, readOnly, max = 20, emptyText }) {
   const [type, setType] = useState('SUPERVISOR')
+  const findings = useAllIssues()
+  const listIssues = path ? issuesAt(findings, path) : []
   const update = (index, rule) => onChange(rules.map((r, i) => (i === index ? rule : r)))
   return (
-    <fieldset className="zrv-wf2-rules">
+    <fieldset className="zrv-wf2-rules" data-wf2-path={path} data-issue={issueTone(listIssues)}>
       <legend>{label}</legend>
       {!rules.length && <p className="zrv-admin-hint">{emptyText}</p>}
       <ul>
         {rules.map((rule, index) => {
           const resolver = resolvers.find((r) => r.type === rule.type)
+          const rulePath = path ? (max === 1 ? path : `${path}[${index}]`) : undefined
+          const problems = path ? issuesAt(findings, rulePath) : []
           return (
-            <li key={index} className="zrv-wf2-rule">
+            <li key={index} className="zrv-wf2-rule" data-wf2-path={rulePath} data-issue={issueTone(problems)}>
               <span className="zrv-wf2-rule__type">
                 <Badge tone={resolver?.kind === 'DYNAMIC' ? 'good' : 'neutral'}>{resolver?.kind === 'DYNAMIC' ? 'Dynamic' : 'Fixed'}</Badge>{' '}
                 {resolver?.label ?? rule.type}
               </span>
               <RuleInputs rule={rule} onChange={(next) => update(index, next)} fields={fields} roles={roles} readOnly={readOnly} idPrefix={`${label}-${index}`} />
+              <IssueList items={problems} />
               {!readOnly && (
                 <button type="button" className="zrv-wf2-remove" onClick={() => onChange(rules.filter((_, i) => i !== index))}>
                   Remove<span className="sr-only"> {describeApprover(rule, fields, roles)}</span>

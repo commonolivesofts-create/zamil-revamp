@@ -8,14 +8,7 @@ export const DESIGN_STEPS = Object.freeze([
     key: 'forms',
     label: 'Form',
     hint: 'Which form uses this workflow.',
-    guide: ['Check the form is listed. It was added for you if you came from the data mapping.', 'Each workflow value should point to a form value. Use “Fill in matching fields” if any are empty.'],
-  },
-  {
-    key: 'emails',
-    label: 'Emails',
-    optional: true,
-    hint: 'Which email people get, and when.',
-    guide: ['Templates made for this form are picked for you.', 'Change a moment only if you want a different email, or none.'],
+    guide: ['Check the form is listed. It was added for you if you came from the data mapping.', 'Only values used by this workflow need to be linked. Add more form values here when you need them for rules or approvers.'],
   },
   {
     key: 'routes',
@@ -37,12 +30,18 @@ export const DESIGN_STEPS = Object.freeze([
     hint: 'What approvers can do, and how long they have.',
     guide: ['The defaults are fine for most forms.', 'Set a due time if approvals must not wait too long.'],
   },
-
+  {
+    key: 'emails',
+    label: 'Emails',
+    optional: true,
+    hint: 'Which email people get, and when.',
+    guide: ['Templates made for this form are picked for you.', 'Change a moment only if you want a different email, or none.'],
+  },
   {
     key: 'review',
     label: 'Test and publish',
     hint: 'Try it on a real request, then publish.',
-    guide: ['Pick a sample request and check who would approve it.', 'Save, then send it for review. A second person approves before it is published.'],
+    guide: ['Pick a sample request and check who would approve it.', 'Save, then select Publish at the top. No approval is needed.'],
   },
 ])
 
@@ -194,6 +193,14 @@ export function move(list, index, direction) {
   return next
 }
 
+/** Moves one route or approval level to the position where it was dropped. */
+export function reorder(list, from, to) {
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= list.length || to >= list.length || from === to) return list
+  const next = [...list]
+  next.splice(to, 0, next.splice(from, 1)[0])
+  return next
+}
+
 const usesField = (node, key) => JSON.stringify(node).includes(`"field":"${key}"`)
 
 /** Where a workflow field is used (it cannot be removed while used). */
@@ -224,26 +231,28 @@ export function suggestFieldMap(fields, formFields) {
   )
 }
 
-/** Adds a form's published fields that the workflow does not have yet (same key, type, role). */
-export function importFormFields(config, formFields) {
-  const keys = new Set(config.fields.map((f) => f.key))
-  const roles = new Set(config.fields.map((f) => f.role).filter(Boolean))
-  const added = formFields
-    .filter((f) => !keys.has(f.key))
-    .map((f) => ({ key: f.key, label: f.label, type: f.type, role: f.role && !roles.has(f.role) ? f.role : null }))
-  return { ...config, fields: [...config.fields, ...added] }
-}
-
 /**
- * Links a form to a design that does not use it yet: adds the form (Submit, every organization),
- * copies in its published values as workflow fields and points each workflow field at the matching
- * form value. Returns the design unchanged when the form is already linked.
+ * Links a form and maps only the values already used by this workflow.
+ * Returns the design unchanged when the form is already linked.
  */
 export function linkForm(design, form, formFields) {
   if (design.bindings.some((b) => b.formId === form.formId)) return design
-  const config = importFormFields(design.config, formFields)
-  const binding = { formId: form.formId, formName: form.formName, formCode: form.formCode, eventCode: 'SUBMIT', scopeKey: '*', fieldMap: suggestFieldMap(config.fields, formFields) }
-  return { ...design, config, bindings: [...design.bindings, binding] }
+  const binding = { formId: form.formId, formName: form.formName, formCode: form.formCode, eventCode: 'SUBMIT', scopeKey: '*', fieldMap: suggestFieldMap(design.config.fields, formFields) }
+  return { ...design, bindings: [...design.bindings, binding] }
+}
+
+/** Adds one published form value and links it in a single-form workflow. */
+export function addFormValue(design, bindingIndex, formField) {
+  if (design.bindings.length !== 1 || bindingIndex !== 0 || !['STRING', 'NUMBER', 'DATE'].includes(formField.type)) return design
+  const { config, bindings } = design
+  if (Object.values(bindings[0].fieldMap).includes(formField.key)) return design
+  const key = localName(formField.label || formField.key, config.fields.map((field) => field.key))
+  const role = formField.role && !config.fields.some((field) => field.role === formField.role) ? formField.role : null
+  return {
+    ...design,
+    config: { ...config, fields: [...config.fields, { key, label: formField.label || formField.key, type: formField.type, role }] },
+    bindings: [{ ...bindings[0], fieldMap: { ...bindings[0].fieldMap, [key]: formField.key } }],
+  }
 }
 
 /** The main moments a form usually sends an email for; the others are optional extras. */
@@ -269,6 +278,12 @@ export function designStepOf(path) {
   if (/^routes\[\d+\]\.levels/.test(path)) return 'levels'
   if (path.startsWith('routes') || path.startsWith('noMatch')) return 'routes'
   return 'review'
+}
+
+/** The route containing a finding, if its server path refers to one. */
+export function findingRouteIndex(path) {
+  const match = /^routes\[(\d+)\]/.exec(path)
+  return match ? Number(match[1]) : null
 }
 
 export function designFindingsByStep(findings) {

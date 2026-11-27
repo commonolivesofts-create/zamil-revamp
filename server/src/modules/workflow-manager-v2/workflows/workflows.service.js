@@ -625,7 +625,12 @@ export function createWorkflowsService({
           const findings = await analyze(c, version);
           if (!version.bindings.length) {
             findings.push(
-              finding('ERROR', 'bindings', 'NO_BINDINGS', 'Bind at least one form before review.'),
+              finding(
+                'ERROR',
+                'bindings',
+                'NO_BINDINGS',
+                'Link at least one form before publishing.',
+              ),
             );
           }
           return findings;

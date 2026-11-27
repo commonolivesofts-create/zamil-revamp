@@ -21,7 +21,7 @@ const VALIDATION_OPTIONS = {
  *
  * @param {{ params?: import('joi').Schema, query?: import('joi').Schema, body?: import('joi').Schema }} schemas
  */
-export function validate(schemas) {
+export function validate(schemas, { fullPaths = false } = {}) {
   return (req, _res, next) => {
     const details = [];
 
@@ -31,7 +31,17 @@ export function validate(schemas) {
       if (error) {
         details.push(
           ...error.details.map((detail) => ({
-            field: detail.context?.field || detail.path.join('.') || part,
+            field: fullPaths
+              ? detail.path.reduce(
+                  (path, segment) =>
+                    typeof segment === 'number'
+                      ? `${path}[${segment}]`
+                      : path
+                        ? `${path}.${segment}`
+                        : segment,
+                  '',
+                ) || part
+              : detail.context?.field || detail.path.join('.') || part,
             message: detail.message,
           })),
         );

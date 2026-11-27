@@ -131,6 +131,23 @@ export function registerTemplateRoutes(router, { read, write, P, service }) {
     }),
     ok((req) => service.testSend(req.auth, req.params.templateId, req.params.versionId, req.body)),
   );
+  // Email templates are published by the person who writes them — no separate review (2026-11-27).
+  router.post(
+    `${base}/:versionId/publish-now`,
+    ...write([VIEW, [P.TEMPLATES, 'UPDATE']], {
+      params: templateVersionParams,
+      body: publicationBodySchema,
+    }),
+    ok((req) =>
+      service.transition(
+        req.auth,
+        req.params.templateId,
+        req.params.versionId,
+        'PUBLISH_DIRECT',
+        req.body,
+      ),
+    ),
+  );
   for (const [path, action, permission] of MAPPING_TRANSITIONS) {
     router.post(
       `${base}/:versionId/${path}`,

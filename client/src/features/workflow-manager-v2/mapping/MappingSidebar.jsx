@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
-import { LifecycleBadge } from '../components/Wf2Ui.jsx'
+import { DraftSaveActions, DraftStatus } from '../components/DraftActions.jsx'
 import { STEPS, changedSinceSave, explainNotes, stepOf } from '../wf2MappingModel.js'
 
 const stepLabel = (key) => STEPS.find((s) => s.key === key)?.label ?? ''
@@ -34,7 +34,7 @@ function useJustFixed(checks) {
  * the user edits; a solved item ticks and briefly shows "Fixed"), the database checks of the last
  * save (an item whose part was edited shows "Edited — save to re-check"), and review/publication.
  */
-export default function MappingSidebar({ detail, checks, findings, savedConfig, config, dirty, canEdit, pending, onSave, onDiscard, onOpen, publication, history }) {
+export default function MappingSidebar({ checks, findings, savedConfig, config, dirty, canEdit, pending, onSave, onDiscard, onOpen, publication, history }) {
   const done = checks.filter((c) => c.ok).length
   const fixed = useJustFixed(checks)
   const errors = findings.filter((f) => f.severity === 'ERROR')
@@ -47,26 +47,9 @@ export default function MappingSidebar({ detail, checks, findings, savedConfig, 
     <aside className="zrv-wf2-mapside" aria-label="Checks and publication">
       <section className="zrv-wf2-mapside__card zrv-wf2-mapside__savecard">
         <div className="zrv-wf2-mapside__version">
-          <div>
-            <span className="zrv-wf2-mapside__eyebrow">Version {detail.versionNo}</span>
-            <LifecycleBadge state={detail.lifecycleState} />
-          </div>
-          {canEdit && (
-            <span className={`zrv-wf2-mapside__dirty${dirty ? ' is-dirty' : ''}`}>
-              <OrvexaIcon name={dirty ? 'circle-dot' : 'cloud-check'} /> {dirty ? 'Unsaved changes' : 'All changes saved'}
-            </span>
-          )}
+          {canEdit && <DraftStatus dirty={dirty} />}
         </div>
-        {canEdit && (
-          <div className="zrv-wf2-mapside__save">
-            <button type="button" className="btn-secondary" disabled={!dirty || pending} onClick={onDiscard}>
-              Discard
-            </button>
-            <button type="button" className="btn-primary" disabled={!dirty || pending} onClick={onSave}>
-              <OrvexaIcon name="save" className="size-4" /> {pending ? 'Saving…' : 'Save draft'}
-            </button>
-          </div>
-        )}
+        {canEdit && <DraftSaveActions dirty={dirty} pending={pending} onDiscard={onDiscard} onSave={onSave} />}
       </section>
 
       <section className="zrv-wf2-mapside__card" aria-labelledby="wf2-live-checks">
@@ -81,7 +64,7 @@ export default function MappingSidebar({ detail, checks, findings, savedConfig, 
         </div>
         {todo.length === 0 && (
           <p className="zrv-wf2-mapside__clean">
-            <OrvexaIcon name="party-popper" /> Everything is filled in. Save, then send it for review.
+            <OrvexaIcon name="party-popper" /> Everything is filled in. Save, then publish.
           </p>
         )}
         <ul className="zrv-wf2-checklist">
@@ -196,7 +179,7 @@ export default function MappingSidebar({ detail, checks, findings, savedConfig, 
               ))}
             </ol>
           ) : (
-            <p className="zrv-wf2-mapside__note">{history.status === 'loading' ? 'Loading…' : 'No review activity yet.'}</p>
+            <p className="zrv-wf2-mapside__note">{history.status === 'loading' ? 'Loading…' : 'Not published yet.'}</p>
           )}
         </details>
       </section>

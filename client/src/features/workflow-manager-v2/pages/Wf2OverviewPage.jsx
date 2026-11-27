@@ -9,14 +9,15 @@ import { wf2Service } from '../wf2Service.js'
 
 const sum = (counts, states) => states.reduce((total, state) => total + (counts[state] ?? 0), 0)
 
-// The five setup steps, each linked to where it is done (when the user may open it).
+// The one-time set-up of a form, in order, each linked to where it is done. No step needs
+// someone else's approval.
 const STEPS = [
   { title: 'Register the form', detail: 'Pick it from the permission catalogue.', to: PATHS.forms, key: WF2.FORMS_VIEW, link: 'Forms' },
-  { title: 'Map its data', detail: 'Find its record and values, then publish — no review needed.', to: PATHS.forms, key: WF2.FORMS_VIEW, link: 'Open a form' },
-  { title: 'Design the workflow', detail: 'Levels, approvers, conditions, actions and timing.', to: PATHS.workflows, key: WF2.WORKFLOWS_VIEW, link: 'Workflows' },
-  { title: 'Choose the emails', detail: 'Which email people get at each moment.', to: PATHS.templates, key: WF2.TEMPLATES_VIEW, link: 'Email templates' },
-  { title: 'Simulate, review, publish', detail: 'Try real requests; a second person approves.', to: PATHS.workflows, key: WF2.WORKFLOWS_VIEW, link: 'Workflows' },
-  { title: 'Go live', detail: 'Switch each form on when it is ready.', to: PATHS.forms, key: WF2.FORMS_VIEW, link: 'Forms' },
+  { title: 'Map its data', detail: 'Find its record and values, then publish.', to: PATHS.forms, key: WF2.FORMS_VIEW, link: 'Open a form' },
+  { title: 'Set up the emails', detail: 'Which email people get at each moment.', to: PATHS.templates, key: WF2.TEMPLATES_VIEW, link: 'Email templates' },
+  { title: 'Design the workflow', detail: 'Who approves, in which order.', to: PATHS.workflows, key: WF2.WORKFLOWS_VIEW, link: 'Workflows' },
+  { title: 'Simulate and publish', detail: 'Try a real request, then publish. No approval needed.', to: PATHS.workflows, key: WF2.WORKFLOWS_VIEW, link: 'Workflows' },
+  { title: 'Go live', detail: 'Switch the form on when it is ready.', to: PATHS.forms, key: WF2.FORMS_VIEW, link: 'Forms' },
 ]
 
 // Shortcuts by role; only the ones the user may open are shown.
@@ -67,7 +68,7 @@ export default function Wf2OverviewPage() {
               meta={`${data.templates.versions.PUBLISHED ?? 0} published`}
               to={can(WF2.TEMPLATES_VIEW) ? PATHS.templates : undefined}
             />
-            <StatTile icon="clipboard-check" label="Waiting for review" value={data.pendingReviews} meta="Versions to approve" />
+            <StatTile icon="clipboard-check" label="Left in review" value={data.pendingReviews} meta="From before reviews were removed — publish them" />
             <StatTile
               icon="user-round-check"
               label="Delegations"

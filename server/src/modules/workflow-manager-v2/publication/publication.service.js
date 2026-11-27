@@ -18,11 +18,11 @@ import * as defaultVersions from './versions.repository.js';
  *   blocks), beforeRetire may throw.
  * Every transition is recorded in XX_ZRV_WF2_REVIEWS. Callers run it inside their transaction.
  *
- * Data mappings skip review (owner decision 2026-11-27): PUBLISH_DIRECT takes a mapping from
- * DRAFT (or a REVIEW/APPROVED left from before) straight to PUBLISHED after the same checks as
- * publishing (beforePublish), retires the
- * previously published mapping and is recorded as a PUBLISH review entry. Workflows and email
- * templates keep the maker/checker review.
+ * No reviews (owner decisions 2026-11-27): a form is set up once — register, data mapping, email
+ * templates, workflow, simulate, publish. PUBLISH_DIRECT takes a mapping, workflow or email
+ * template from DRAFT (or a REVIEW/APPROVED left from before) straight to PUBLISHED after the same
+ * checks as publishing (beforePublish), retires the previously published version and is recorded
+ * as a PUBLISH review entry. The review actions stay only to finish versions already in review.
  */
 const ACTIONS = Object.freeze({
   SUBMIT: { from: LIFECYCLE.DRAFT, to: LIFECYCLE.REVIEW, stamp: 'SUBMIT' },
@@ -36,12 +36,12 @@ const ACTIONS = Object.freeze({
   },
   PUBLISH: { from: LIFECYCLE.APPROVED, to: LIFECYCLE.PUBLISHED, stamp: 'PUBLISH' },
   RETIRE: { from: LIFECYCLE.PUBLISHED, to: LIFECYCLE.RETIRED, stamp: 'RETIRE' },
-  // Also finishes mappings sent for review before reviews were dropped.
+  // Also finishes versions sent for review before reviews were dropped.
   PUBLISH_DIRECT: {
     from: [LIFECYCLE.DRAFT, LIFECYCLE.REVIEW, LIFECYCLE.APPROVED],
     to: LIFECYCLE.PUBLISHED,
     stamp: 'PUBLISH',
-    types: ['MAPPING'],
+    types: ['MAPPING', 'WORKFLOW', 'TEMPLATE'],
     record: 'PUBLISH',
   },
 });

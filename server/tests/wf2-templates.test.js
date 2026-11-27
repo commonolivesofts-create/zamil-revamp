@@ -173,6 +173,26 @@ describe('V2 template API (M4b)', () => {
     assert.equal(version.versionNo, 2);
   });
 
+  it('publishes a template directly, without a review', async () => {
+    const template = ok(
+      await f.send('post', '/templates', {
+        templateCode: 'REQUEST_APPROVED',
+        templateName: 'Request approved',
+        eventCode: 'APPROVED',
+      }),
+      201,
+    );
+    const version = template.versions[0];
+    const published = ok(
+      await f.send('post', `${vpath(template.templateId, version.templateVersionId)}/publish-now`, {
+        rowVersion: version.rowVersion,
+      }),
+    );
+    assert.equal(published.lifecycleState, 'PUBLISHED');
+    const list = ok(await f.get('/templates?eventCode=APPROVED'));
+    assert.equal(list[0].publishedVersionNo, 1);
+  });
+
   it('sends a test only to the signed-in user and only with TEMPLATES:RUN', async () => {
     const template = ok(
       await f.send('post', '/templates', {

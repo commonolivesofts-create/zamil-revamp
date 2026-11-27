@@ -11,6 +11,7 @@ import {
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
+import { DraftSaveActions, DraftStatus } from '../components/DraftActions.jsx'
 import FindingsPanel from '../components/FindingsPanel.jsx'
 import PublicationBar from '../components/PublicationBar.jsx'
 import { LifecycleBadge, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
@@ -29,6 +30,8 @@ const KEYS = {
   REJECT: WF2.PUBLICATION_REJECT,
   RELEASE: WF2.PUBLICATION_RELEASE,
   CLOSE: WF2.PUBLICATION_CLOSE,
+  // No reviews: the author publishes (2026-11-27).
+  DIRECT: WF2.TEMPLATES_UPDATE,
 }
 
 // /workflow-manager-v2/templates/:templateId (TEMPLATES:VIEW): versions, editor, preview,
@@ -177,28 +180,22 @@ function Editor({ template, detail, history, hasOpenVersion, vocabulary, resolve
     onChanged(id)
   }
   const reload = () => changed(ids.versionId, null)
+  const save = async () => {
+    const outcome = await action.run(() => wf2Service.updateTemplateVersion(ids.templateId, ids.versionId, config, detail.rowVersion))
+    if (outcome.status === 'success') changed(ids.versionId, 'Draft saved and checked.')
+  }
 
   return (
     <>
       <Panel
-        title={`Version ${detail.versionNo}`}
+        title="Template content"
         description={editable ? 'Draft — checked on every save.' : 'Read only. Published versions never change; start a new version to make changes.'}
         actions={
           <>
             {editable && (
               <>
-                <button type="button" className="btn-secondary" disabled={!dirty || action.pending} onClick={() => setConfig(detail.config)}>Discard changes</button>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  disabled={!dirty || action.pending}
-                  onClick={async () => {
-                    const outcome = await action.run(() => wf2Service.updateTemplateVersion(ids.templateId, ids.versionId, config, detail.rowVersion))
-                    if (outcome.status === 'success') changed(ids.versionId, 'Draft saved and checked.')
-                  }}
-                >
-                  {action.pending ? 'Saving…' : 'Save draft'}
-                </button>
+                <DraftStatus dirty={dirty} />
+                <DraftSaveActions dirty={dirty} pending={action.pending} onDiscard={() => setConfig(detail.config)} onSave={save} />
               </>
             )}
             {!hasOpenVersion && template.isActive && can(WF2.TEMPLATES_CREATE) && (
@@ -243,7 +240,7 @@ function Editor({ template, detail, history, hasOpenVersion, vocabulary, resolve
         <FindingsPanel findings={detail.findings} />
       </Panel>
 
-      <Panel title="Review and publication" description="Workflows use the published version; requests keep the version they started with.">
+      <Panel title="Publish" description="No approval needed. Workflows use the published version; requests keep the version they started with.">
         <PublicationBar
           actions={publicationActions(detail, { can, userId: user?.id ?? null, keys: KEYS })}
           pending={action.pending}
@@ -258,7 +255,7 @@ function Editor({ template, detail, history, hasOpenVersion, vocabulary, resolve
             return outcome
           }}
         />
-        <ResourceState resource={history} label="history" empty="No review activity yet." loadingVariant="inline">
+        <ResourceState resource={history} label="history" empty="Not published yet." loadingVariant="inline">
           {(items) => (
             <ol className="zrv-wf2-history">
               {items.map((item) => (

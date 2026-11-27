@@ -61,6 +61,7 @@ export const PUBLICATION_PATHS = Object.freeze([
   'request-changes',
   'publish',
   'retire',
+  'publish-now',
 ])
 
 // Path identifiers are Oracle NUMBER(19,0) values kept as decimal strings.

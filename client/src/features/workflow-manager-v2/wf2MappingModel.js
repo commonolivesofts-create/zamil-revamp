@@ -46,7 +46,7 @@ export const STEPS = Object.freeze([
   {
     key: 'preview',
     label: 'Test it',
-    hint: 'Try it on a real request before sending it for review.',
+    hint: 'Try it on a real request before publishing.',
     guide: ['Enter the ID of a real request and check the values look right.'],
   },
 ])
@@ -210,6 +210,15 @@ export const isEditable = (version) => version?.lifecycleState === 'DRAFT'
 /** Publication actions offered for a version, given the user's permissions and identity. */
 export function publicationActions(version, { can, userId, keys }) {
   if (!version) return []
+  // Direct mode (keys.DIRECT, no reviews): an open version is published by whoever may edit it;
+  // a version left in review from before is published the same way.
+  if (keys.DIRECT) {
+    if (['DRAFT', 'REVIEW', 'APPROVED'].includes(version.lifecycleState) && can(keys.DIRECT)) {
+      return [{ action: 'publish-now', label: 'Publish', primary: true, confirm: true }]
+    }
+    if (version.lifecycleState === 'PUBLISHED' && can(keys.CLOSE)) return [{ action: 'retire', label: 'Retire', confirm: true, danger: true }]
+    return []
+  }
   const independent = version.createdBy !== userId && version.submittedBy !== userId
   const actions = []
   const add = (action, label, permission, extra = {}) => {

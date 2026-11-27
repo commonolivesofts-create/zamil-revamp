@@ -323,7 +323,6 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
         </section>
 
         <MappingSidebar
-          detail={detail}
           checks={checks}
           findings={detail.findings}
           savedConfig={detail.config}

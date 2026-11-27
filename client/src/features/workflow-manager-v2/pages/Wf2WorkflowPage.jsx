@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import useAuth from '@/features/auth/useAuth.js'
@@ -11,6 +11,7 @@ import {
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
+import { DraftSaveActions, DraftStatus } from '../components/DraftActions.jsx'
 import FindingsPanel from '../components/FindingsPanel.jsx'
 import PublicationBar from '../components/PublicationBar.jsx'
 import { LifecycleBadge, LookupProblem, StepDot, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
@@ -20,7 +21,7 @@ import RouteCard from '../designer/RouteCard.jsx'
 import WhoApproves from '../designer/WhoApproves.jsx'
 import { NameCodeFields } from '../components/Wf2Fields.jsx'
 import useWf2Action from '../useWf2Action.js'
-import { designFindingsByStep, designStepOf, designSteps } from '../wf2DesignModel.js'
+import { designFindingsByStep, designStepOf, designSteps, findingRouteIndex } from '../wf2DesignModel.js'
 import { publicationActions } from '../wf2MappingModel.js'
 import { PATHS, WF2, suggestCode, codeProblem } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
@@ -33,6 +34,8 @@ const PUBLICATION_KEYS = {
   REJECT: WF2.PUBLICATION_REJECT,
   RELEASE: WF2.PUBLICATION_RELEASE,
   CLOSE: WF2.PUBLICATION_CLOSE,
+  // No reviews: the designer publishes (2026-11-27).
+  DIRECT: WF2.WORKFLOWS_UPDATE,
 }
 const STEPS = { forms: FormsStep, routes: RoutesStep, levels: LevelsStep, actions: ActionsStep, emails: EmailsStep }
 const dateInput = (iso) => (iso ? iso.slice(0, 10) : '')
@@ -45,12 +48,16 @@ export default function Wf2WorkflowPage() {
   const [params, setParams] = useSearchParams()
   const workflow = useResource(`wf2-workflow:${workflowId}`, (signal) => wf2Service.getWorkflow(workflowId, { signal }))
   const { can } = usePermissions()
+  const { user } = useAuth()
   const action = useWf2Action()
   const [confirmActive, setConfirmActive] = useState(false)
   const [copy, setCopy] = useState(null)
   // Kept here so they survive the editor's reload after a save: the message and the open step.
   const [flash, setFlash] = useState(null)
   const [step, setStep] = useState('forms')
+  // The editor reports its version and unsaved state so the header can host Publish.
+  const [editorStatus, setEditorStatus] = useState(null)
+  const [confirmPublish, setConfirmPublish] = useState(false)
   const navigate = useNavigate()
 
   return (
@@ -64,6 +71,24 @@ export default function Wf2WorkflowPage() {
           wf.versions[0] ??
           null
         const select = (id) => setParams(id ? { version: id } : {}, { replace: true })
+        // Publish (no review) belongs in the header, next to Activate/Deactivate. The editor
+        // reports the loaded version so we use its current rowVersion and unsaved state.
+        const submitAction =
+          selected && editorStatus?.versionId === selected.workflowVersionId
+            ? publicationActions(selected, { can, userId: user?.id ?? null, keys: PUBLICATION_KEYS }).find((item) => item.action === 'publish-now')
+            : null
+        const submit = async () => {
+          const outcome = await action.run(
+            () => wf2Service.workflowAction(wf.workflowId, selected.workflowVersionId, submitAction.action, { rowVersion: editorStatus.rowVersion }),
+            { success: (value) => `Version ${value.versionNo} is now ${value.lifecycleState.toLowerCase()}.` },
+          )
+          setConfirmPublish(false)
+          if (outcome.status === 'success') {
+            setEditorStatus(null)
+            workflow.reload()
+            select(selected.workflowVersionId)
+          }
+        }
         return (
           <Wf2Page
             eyebrow="Workflow Manager V2 · Workflow"
@@ -82,6 +107,17 @@ export default function Wf2WorkflowPage() {
                 {can(WF2.WORKFLOWS_UPDATE) && (
                   <button type="button" className="btn-secondary" onClick={() => { action.reset(); setConfirmActive(true) }}>
                     {wf.isActive ? 'Deactivate' : 'Activate'}
+                  </button>
+                )}
+                {submitAction && (
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    disabled={editorStatus.dirty || action.pending}
+                    title={editorStatus.dirty ? 'Save or discard your changes first.' : undefined}
+                    onClick={() => setConfirmPublish(true)}
+                  >
+                    <OrvexaIcon name="rocket" className="size-4" /> {submitAction.label}
                   </button>
                 )}
               </>
@@ -105,6 +141,7 @@ export default function Wf2WorkflowPage() {
                 meta={selected}
                 hasOpenVersion={wf.versions.some((v) => OPEN.includes(v.lifecycleState))}
                 carry={{ flash, setFlash, step, setStep }}
+                onEditorStatus={setEditorStatus}
                 onChanged={(id) => {
                   workflow.reload()
                   select(id)
@@ -140,6 +177,16 @@ export default function Wf2WorkflowPage() {
                 />
               </ConfirmDialog>
             )}
+            {confirmPublish && submitAction && (
+              <ConfirmDialog
+                title={`Publish version ${selected.versionNo}?`}
+                description="It is checked once more, then forms linked to it use it. No approval is needed. A published version cannot change; make a new version to change it later. The form still has to be switched on before real requests use it."
+                confirmLabel="Publish"
+                pending={action.pending}
+                onClose={() => setConfirmPublish(false)}
+                onConfirm={submit}
+              />
+            )}
             {confirmActive && (
               <ConfirmDialog
                 title={wf.isActive ? `Deactivate ${wf.workflowCode}?` : `Activate ${wf.workflowCode}?`}
@@ -162,7 +209,7 @@ export default function Wf2WorkflowPage() {
   )
 }
 
-function VersionDesigner({ workflow, meta, hasOpenVersion, carry, onChanged }) {
+function VersionDesigner({ workflow, meta, hasOpenVersion, carry, onEditorStatus, onChanged }) {
   const version = useResource(`wf2-wfv:${meta.workflowVersionId}:${meta.rowVersion}`, (signal) =>
     wf2Service.getWorkflowVersion(workflow.workflowId, meta.workflowVersionId, { signal }),
   )
@@ -196,6 +243,7 @@ function VersionDesigner({ workflow, meta, hasOpenVersion, carry, onChanged }) {
           hasOpenVersion={hasOpenVersion}
           lookups={{ resolvers: resolvers.data ?? [], roles: roles.data ?? [], forms: forms.data?.items ?? [], templates: templates.data?.items ?? [] }}
           carry={carry}
+          onEditorStatus={onEditorStatus}
           onChanged={onChanged}
         />
         </>
@@ -204,7 +252,7 @@ function VersionDesigner({ workflow, meta, hasOpenVersion, carry, onChanged }) {
   )
 }
 
-function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, onChanged }) {
+function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, onEditorStatus, onChanged }) {
   const { can } = usePermissions()
   const { user } = useAuth()
   const action = useWf2Action()
@@ -217,12 +265,22 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
   }
   const [design, setDesign] = useState(initial)
   const { step, setStep } = carry
+  const [routeIndex, setRouteIndex] = useState(0)
+  const [findingPath, setFindingPath] = useState(null)
+  const [saveIssues, setSaveIssues] = useState([])
   const [confirmDelete, setConfirmDelete] = useState(false)
   const editable = detail.lifecycleState === 'DRAFT' && can(WF2.WORKFLOWS_UPDATE)
   const dirty = JSON.stringify(design) !== JSON.stringify(initial)
-  const counts = designFindingsByStep(detail.findings)
+  // Let the page header offer Publish for this version. The rowVersion is the one
+  // loaded by the editor, so a concurrent change is reported instead of silently overwritten.
+  useEffect(() => {
+    onEditorStatus({ versionId: detail.workflowVersionId, rowVersion: detail.rowVersion, dirty })
+  }, [onEditorStatus, detail.workflowVersionId, detail.rowVersion, dirty])
+  useEffect(() => () => onEditorStatus(null), [onEditorStatus])
+  const findings = [...detail.findings, ...saveIssues]
+  const counts = designFindingsByStep(findings)
   const readOnly = !editable || action.pending
-  const ctx = { ...lookups, readOnly }
+  const ctx = { ...lookups, readOnly, routeIndex, setRouteIndex }
   const ids = { workflowId: workflow.workflowId, versionId: detail.workflowVersionId }
   // After a change the page reloads and this editor is replaced; the message is carried over.
   const changed = (id, message) => {
@@ -233,7 +291,19 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
 
   const save = async () => {
     const outcome = await action.run(() => wf2Service.updateWorkflowVersion(ids.workflowId, ids.versionId, design, detail.rowVersion))
-    if (outcome.status === 'success') changed(ids.versionId, 'Draft saved and checked.')
+    if (outcome.status === 'success') {
+      setSaveIssues([])
+      changed(ids.versionId, 'Draft saved and checked.')
+    } else if (outcome.status === 'failed' && outcome.error?.status === 400) {
+      const issues = (outcome.error.details ?? []).map((item) => ({
+        severity: 'ERROR',
+        code: 'INVALID_INPUT',
+        path: String(item.field ?? 'review').replace(/^config\./, ''),
+        message: item.message,
+      }))
+      setSaveIssues(issues)
+      if (issues[0]) openFinding(issues[0].path)
+    }
   }
 
   const steps = designSteps(design.designMode)
@@ -246,17 +316,43 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
     const key = designStepOf(path)
     return key === 'routes' && design.designMode !== 'ADVANCED' ? 'levels' : key
   }
+  const openFinding = (path) => {
+    const route = findingRouteIndex(path)
+    if (route !== null) setRouteIndex(route)
+    setStep(stepOf(path))
+    setFindingPath(path)
+  }
+  useEffect(() => {
+    if (!findingPath) return
+    const frame = requestAnimationFrame(() => {
+      const nodes = [...document.querySelectorAll('[data-wf2-path]')]
+      const target = nodes
+        .filter((node) => findingPath === node.dataset.wf2Path || findingPath.startsWith(`${node.dataset.wf2Path}.`) || findingPath.startsWith(`${node.dataset.wf2Path}[`))
+        .sort((a, b) => b.dataset.wf2Path.length - a.dataset.wf2Path.length)[0]
+      if (target) {
+        target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        const control = target.matches('input, select, button') ? target : target.querySelector('input, select, button')
+        control?.focus({ preventScroll: true })
+      }
+      setFindingPath(null)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [findingPath, shown, routeIndex])
   const stepCounts = (key) =>
     key === 'levels' && design.designMode !== 'ADVANCED'
       ? { errors: counts.levels.errors + counts.routes.errors, warnings: counts.levels.warnings + counts.routes.warnings }
       : counts[key]
-  const errors = detail.findings.filter((f) => f.severity === 'ERROR').length
+  const errors = findings.filter((f) => f.severity === 'ERROR').length
   const canNewVersion = !hasOpenVersion && workflow.isActive && can(WF2.WORKFLOWS_CREATE)
   const canDeleteDraft = detail.lifecycleState === 'DRAFT' && can(WF2.WORKFLOWS_DELETE)
+  const canSubmit = can(WF2.WORKFLOWS_UPDATE)
+  // Publish lives in the page header; the sidebar keeps the remaining actions (Retire).
+  const sidebarActions = publicationActions(detail, { can, userId: user?.id ?? null, keys: PUBLICATION_KEYS })
+    .filter((item) => item.action !== 'publish-now')
 
   return (
     <>
-      <IssuesProvider value={detail.findings}>
+      <IssuesProvider value={findings}>
       <div className="zrv-wf2-mapwork">
         <section className="zrv-admin-panel zrv-wf2-mapmain" aria-label="Workflow designer">
           <Wf2Feedback
@@ -328,7 +424,7 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
                 </details>
               </div>
             ) : (
-              <Current design={design} onChange={setDesign} ctx={ctx} />
+              <Current design={design} onChange={(next) => { setSaveIssues([]); setDesign(next) }} ctx={ctx} />
             )}
           </div>
 
@@ -349,23 +445,12 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
 
         <aside className="zrv-wf2-mapside zrv-wf2-designside" aria-label="Save, checks and publication">
           <section className="zrv-wf2-mapside__card zrv-wf2-mapside__savecard zrv-wf2-designside__save">
-            <div className="zrv-wf2-designside__status">
-              <span className="zrv-wf2-mapside__eyebrow">Version {detail.versionNo}</span>
-              <LifecycleBadge state={detail.lifecycleState} />
-              {editable && (
-                <span className={`zrv-wf2-mapside__dirty${dirty ? ' is-dirty' : ''}`}>
-                  <OrvexaIcon name={dirty ? 'circle-dot' : 'cloud-check'} /> {dirty ? 'Unsaved' : 'Saved'}
-                </span>
-              )}
-            </div>
             {editable && (
-              <div className="zrv-wf2-mapside__save">
-                <button type="button" className="btn-secondary" disabled={!dirty || action.pending} onClick={() => setDesign(initial)}>Discard</button>
-                <button type="button" className="btn-primary" disabled={!dirty || action.pending} onClick={save}>
-                  <OrvexaIcon name="save" className="size-4" /> {action.pending ? 'Saving…' : 'Save draft'}
-                </button>
+              <div className="zrv-wf2-designside__status">
+                <DraftStatus dirty={dirty} />
               </div>
             )}
+            {editable && <DraftSaveActions dirty={dirty} pending={action.pending} onDiscard={() => { setSaveIssues([]); setDesign(initial) }} onSave={save} />}
             {(canNewVersion || canDeleteDraft) && (
               <div className="zrv-wf2-mapside__more">
                 {canNewVersion && (
@@ -397,19 +482,27 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
             </div>
             {dirty && <p className="zrv-wf2-mapside__note">Save to check your changes.</p>}
             <div className="zrv-wf2-designside__scroll">
-              <FindingsPanel findings={detail.findings} stepOf={stepOf} steps={steps} onOpen={setStep} />
+              <FindingsPanel findings={findings} stepOf={stepOf} steps={steps} onOpen={openFinding} />
             </div>
           </section>
 
           <section className="zrv-wf2-mapside__card" aria-labelledby="wf2-publish-title">
             <div className="zrv-wf2-mapside__head">
-              <h2 id="wf2-publish-title">Review and publish</h2>
+              <h2 id="wf2-publish-title">Publish</h2>
             </div>
             <PublicationBar
-              actions={publicationActions(detail, { can, userId: user?.id ?? null, keys: PUBLICATION_KEYS })}
+              actions={sidebarActions}
               pending={action.pending}
               disabled={dirty}
-              note={dirty ? 'Save or discard your changes first.' : undefined}
+              note={
+                !sidebarActions.length && OPEN.includes(detail.lifecycleState) && canSubmit
+                  ? dirty
+                    ? 'Save or discard your changes first, then select Publish at the top of the page.'
+                    : 'Select Publish at the top of the page. No approval is needed.'
+                  : dirty && sidebarActions.length
+                    ? 'Save or discard your changes first.'
+                    : undefined
+              }
               onReload={reload}
               onAction={async (path, comment) => {
                 const outcome = await action.run(() =>

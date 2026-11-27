@@ -274,7 +274,7 @@ const CONFLICTS = Object.freeze({
   OPEN_VERSION_EXISTS: 'Another version of this mapping is still open. Finish or delete it first.',
   VERSION_NOT_EDITABLE: 'Only a draft can be changed. Create a new version instead.',
   INVALID_LIFECYCLE_STATE: 'This version has moved on. Reload to see its current state.',
-  VERSION_NOT_VALID: 'Fix the listed problems before submitting for review.',
+  VERSION_NOT_VALID: 'Fix the listed problems before publishing.',
   VERSION_NOT_PUBLISHABLE: 'This version can no longer be published as approved.',
   MAPPING_INCOMPLETE: 'Complete the mapping before previewing a record.',
   MAPPING_IN_USE: 'Published workflows use this form. Publish a newer mapping instead.',

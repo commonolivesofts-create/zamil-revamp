@@ -151,6 +151,23 @@ export function registerWorkflowRoutes(router, { read, write, P, service }) {
     ...read(VIEW, { params: workflowVersionParams }),
     ok((req) => service.history(req.params.workflowId, req.params.versionId)),
   );
+  // Workflows are published by the person who designs them — no separate review (2026-11-27).
+  router.post(
+    `${base}/:versionId/publish-now`,
+    ...write([VIEW, [P.WORKFLOWS, 'UPDATE']], {
+      params: workflowVersionParams,
+      body: publicationBodySchema,
+    }),
+    ok((req) =>
+      service.transition(
+        req.auth,
+        req.params.workflowId,
+        req.params.versionId,
+        'PUBLISH_DIRECT',
+        req.body,
+      ),
+    ),
+  );
   for (const [path, action, permission] of MAPPING_TRANSITIONS) {
     router.post(
       `${base}/:versionId/${path}`,

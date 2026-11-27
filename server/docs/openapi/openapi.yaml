@@ -13900,6 +13900,52 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/workflows/{workflowId}/versions/{versionId}/publish-now:
+    post:
+      operationId: wf2WorkflowVersionPublishNow
+      tags:
+        - Workflow Manager V2
+      summary: 'Workflow version: publish now (no review)'
+      description: DRAFT → PUBLISHED without a separate review (the person who sets it up publishes it). A version still in REVIEW or APPROVED from before reviews were dropped is published the same way. The same checks as publishing run first; any problem refuses it (409 VERSION_NOT_PUBLISHABLE with the problems). The previously published version is retired and the step is recorded as PUBLISH in the history. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.WORKFLOWS:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+        - $ref: '#/components/parameters/Wf2WorkflowVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Workflow version: publish now (no review)'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2WorkflowVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/workflows/{workflowId}/versions/{versionId}/retire:
     post:
       operationId: wf2WorkflowVersionRetire
@@ -16043,6 +16089,52 @@ paths:
       responses:
         '200':
           description: 'Template version: publish'
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2TemplateVersionDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}/versions/{versionId}/publish-now:
+    post:
+      operationId: wf2TemplateVersionPublishNow
+      tags:
+        - Workflow Manager V2
+      summary: 'Template version: publish now (no review)'
+      description: DRAFT → PUBLISHED without a separate review (the person who sets it up publishes it). A version still in REVIEW or APPROVED from before reviews were dropped is published the same way. The same checks as publishing run first; any problem refuses it (409 VERSION_NOT_PUBLISHABLE with the problems). The previously published version is retired and the step is recorded as PUBLISH in the history. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.TEMPLATES:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+        - $ref: '#/components/parameters/Wf2TemplateVersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Wf2PublicationRequest'
+      responses:
+        '200':
+          description: 'Template version: publish now (no review)'
           headers:
             X-Request-Id:
               $ref: '#/components/headers/RequestId'

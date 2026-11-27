@@ -44,13 +44,13 @@ export function createWf2Router({ services, authenticate, authorize, auditServic
   const read = (access, schemas = {}) => [
     authenticate,
     ...guards(list(access)),
-    validate({ query: emptyQuerySchema, ...schemas }),
+    validate({ query: emptyQuerySchema, ...schemas }, { fullPaths: true }),
   ];
   const write = (access, schemas = {}) => [
     authenticate,
     requireCsrfToken,
     ...guards(list(access)),
-    validate({ query: emptyQuerySchema, body: emptyBodySchema, ...schemas }),
+    validate({ query: emptyQuerySchema, body: emptyBodySchema, ...schemas }, { fullPaths: true }),
   ];
 
   const P = PERMISSIONS;

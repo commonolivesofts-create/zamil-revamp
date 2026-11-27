@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { MULTI_VALUE, NO_VALUE, OPERATORS_BY_TYPE, OPERATOR_LABELS, parseValues } from '../wf2DesignModel.js'
+import { issueTone, issuesAt, useAllIssues } from './designIssues.js'
+import { IssueList } from './Issues.jsx'
 
 const MAX_DEPTH = 3
 
 // Typed rules (field, operator, value) in AND/OR groups, nested at most three levels. No
 // scripting: fields come from the workflow's own fields and operators fit each field's type.
-export default function ConditionBuilder({ group, onChange, fields, readOnly, depth = 1 }) {
+export default function ConditionBuilder({ group, onChange, fields, readOnly, path, depth = 1 }) {
+  const findings = useAllIssues()
   const fieldOf = (key) => fields.find((f) => f.key === key)
   const update = (index, rule) => onChange({ ...group, rules: group.rules.map((r, i) => (i === index ? rule : r)) })
   const remove = (index) => onChange({ ...group, rules: group.rules.filter((_, i) => i !== index) })
@@ -25,10 +28,12 @@ export default function ConditionBuilder({ group, onChange, fields, readOnly, de
       </div>
       <ul>
         {group.rules.map((rule, index) => {
+          const rulePath = `${path}.rules[${index}]`
+          const problems = issuesAt(findings, rulePath)
           if (rule.rules) {
             return (
-              <li key={index} className="zrv-wf2-condition__nested">
-                <ConditionBuilder group={rule} onChange={(next) => update(index, next)} fields={fields} readOnly={readOnly} depth={depth + 1} />
+              <li key={index} className="zrv-wf2-condition__nested" data-wf2-path={rulePath} data-issue={issueTone(problems)}>
+                <ConditionBuilder group={rule} path={rulePath} onChange={(next) => update(index, next)} fields={fields} readOnly={readOnly} depth={depth + 1} />
                 {!readOnly && (
                   <button type="button" className="zrv-wf2-remove" onClick={() => remove(index)}>Remove group</button>
                 )}
@@ -39,8 +44,9 @@ export default function ConditionBuilder({ group, onChange, fields, readOnly, de
           const operators = OPERATORS_BY_TYPE[field?.type ?? 'STRING']
           const inputType = field?.type === 'NUMBER' ? 'number' : field?.type === 'DATE' ? 'date' : 'text'
           return (
-            <li key={index} className="zrv-wf2-condition__rule">
+            <li key={index} className="zrv-wf2-condition__rule" data-wf2-path={rulePath} data-issue={issueTone(problems)}>
               <select
+                data-wf2-path={`${rulePath}.field`}
                 className="ux-select"
                 aria-label="Field"
                 value={rule.field}
@@ -57,6 +63,7 @@ export default function ConditionBuilder({ group, onChange, fields, readOnly, de
                 ))}
               </select>
               <select
+                data-wf2-path={`${rulePath}.operator`}
                 className="ux-select"
                 aria-label="Comparison"
                 value={rule.operator}
@@ -74,6 +81,7 @@ export default function ConditionBuilder({ group, onChange, fields, readOnly, de
               </select>
               {MULTI_VALUE.includes(rule.operator) && (
                 <ValuesInput
+                  path={`${rulePath}.values`}
                   values={rule.values}
                   numeric={field?.type === 'NUMBER'}
                   disabled={readOnly}
@@ -82,6 +90,7 @@ export default function ConditionBuilder({ group, onChange, fields, readOnly, de
               )}
               {!MULTI_VALUE.includes(rule.operator) && !NO_VALUE.includes(rule.operator) && (
                 <input
+                  data-wf2-path={`${rulePath}.value`}
                   className="ux-input"
                   aria-label="Value"
                   type={inputType}
@@ -95,6 +104,7 @@ export default function ConditionBuilder({ group, onChange, fields, readOnly, de
                   <OrvexaIcon name="x" className="size-4" />
                 </button>
               )}
+              <IssueList items={problems} />
             </li>
           )
         })}
@@ -118,7 +128,7 @@ export default function ConditionBuilder({ group, onChange, fields, readOnly, de
 // The typed text is kept as typed (commas, spaces inside values such as "IPP BU"); the parsed list
 // is sent up on every change. When the stored values change from elsewhere (a rule above was
 // removed, the operator changed), the text is re-synced.
-function ValuesInput({ values, numeric, disabled, onChange }) {
+function ValuesInput({ values, numeric, disabled, onChange, path }) {
   const [text, setText] = useState(() => (values ?? []).join(', '))
   const [seen, setSeen] = useState(values)
   if (values !== seen) {
@@ -127,6 +137,7 @@ function ValuesInput({ values, numeric, disabled, onChange }) {
   }
   return (
     <input
+      data-wf2-path={path}
       className="ux-input"
       aria-label="Values, separated by commas"
       placeholder="Value 1, Value 2"

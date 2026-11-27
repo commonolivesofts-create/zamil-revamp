@@ -5413,3 +5413,41 @@ html.dark .zrv-wf2-guide__title {
 .zrv-wf2-more[data-issue='warning'] > summary {
   color: #b45309;
 }
+.zrv-wf2-rule[data-issue='error'],
+.zrv-wf2-rules[data-issue='error'],
+.zrv-wf2-condition__rule[data-issue='error'],
+.zrv-wf2-condition__nested[data-issue='error'] {
+  outline: 1.5px solid var(--danger);
+  outline-offset: 2px;
+}
+.zrv-wf2-rule[data-issue='warning'],
+.zrv-wf2-rules[data-issue='warning'],
+.zrv-wf2-condition__rule[data-issue='warning'],
+.zrv-wf2-condition__nested[data-issue='warning'] {
+  outline: 1.5px solid #f59e0b;
+  outline-offset: 2px;
+}
+.zrv-wf2-rule > .zrv-wf2-issues,
+.zrv-wf2-condition__rule > .zrv-wf2-issues {
+  grid-column: 1 / -1;
+}
+.zrv-wf2-card[data-drag-over='true'] {
+  outline: 2px dashed var(--primary);
+  outline-offset: 3px;
+}
+.zrv-wf2-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: grab;
+}
+.zrv-wf2-drag-handle:active {
+  cursor: grabbing;
+}

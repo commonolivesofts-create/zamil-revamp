@@ -10,12 +10,13 @@ import {
   describeApprover,
   describeCondition,
   designStepOf,
+  findingRouteIndex,
   fieldUsage,
-  importFormFields,
   move,
   newApprover,
   newLevel,
   newRoute,
+  reorder,
   suggestFieldMap,
 } from '../src/features/workflow-manager-v2/wf2DesignModel.js'
 import { SESSION_TOKEN, recordingFetch, success } from './helpers/http.mjs'
@@ -36,6 +37,18 @@ const config = () => ({
     },
   ],
   noMatch: 'EXCEPTION',
+})
+
+test('a workflow finding identifies the route to open', () => {
+  assert.equal(findingRouteIndex('routes[2].levels[1].approvers[0].field'), 2)
+  assert.equal(findingRouteIndex('bindings[0].fieldMap.requester'), null)
+})
+
+test('drag ordering moves a level to its drop position without changing the original list', () => {
+  const original = ['manager', 'hr', 'finance']
+  assert.deepEqual(reorder(original, 0, 2), ['hr', 'finance', 'manager'])
+  assert.deepEqual(original, ['manager', 'hr', 'finance'])
+  assert.equal(reorder(original, 0, 9), original)
 })
 
 test('approvers and conditions are described in business language', () => {
@@ -68,7 +81,7 @@ test('a field in use is reported so it cannot be removed', () => {
   assert.deepEqual(fieldUsage(config(), 'unused'), { conditions: 0, approvers: 0 })
 })
 
-test("importing a form's fields and matching them (shared workflows)", () => {
+test('matching existing workflow values to a form', () => {
   const formFields = [
     { key: 'requesterNumber', label: 'Requested by', type: 'NUMBER', role: 'REQUESTER' },
     { key: 'division', label: 'Division', type: 'STRING', role: 'DIVISION' },
@@ -76,12 +89,6 @@ test("importing a form's fields and matching them (shared workflows)", () => {
     { key: 'jobName', label: 'Job', type: 'STRING', role: null },
   ]
   assert.deepEqual(suggestFieldMap(fields, formFields), { requester: 'requesterNumber', division: 'division', amount: 'budget' })
-  const imported = importFormFields(config(), formFields)
-  assert.deepEqual(imported.fields.map((f) => [f.key, f.role]).slice(3), [
-    ['requesterNumber', null],
-    ['budget', null],
-    ['jobName', null],
-  ], 'new fields never steal a role that is already assigned')
 })
 
 test('server findings point to the designer step that fixes them', () => {
@@ -162,15 +169,15 @@ test('resolve results keep people, skips and issues and reject malformed answers
   assert.throws(() => readResolveResult({ source: 'GUESS', levels: [], issues: [], values: {} }))
 })
 
-test('designer steps: plain names, Emails right after the form, Paths only in Advanced mode', async () => {
+test('designer steps follow the setup decisions, with Paths only in Advanced mode', async () => {
   const { designSteps } = await import('../src/features/workflow-manager-v2/wf2DesignModel.js')
-  assert.deepEqual(designSteps('STANDARD').map((s) => s.label), ['Form', 'Emails', 'Approvers', 'Rules', 'Test and publish'])
-  assert.deepEqual(designSteps('ADVANCED').map((s) => s.key), ['forms', 'emails', 'routes', 'levels', 'actions', 'review'])
+  assert.deepEqual(designSteps('STANDARD').map((s) => s.label), ['Form', 'Approvers', 'Rules', 'Emails', 'Test and publish'])
+  assert.deepEqual(designSteps('ADVANCED').map((s) => s.key), ['forms', 'routes', 'levels', 'actions', 'emails', 'review'])
   for (const step of designSteps('ADVANCED')) assert.ok(step.guide.length > 0, step.key)
 })
 
-test('linkForm adds the form, imports its values and points workflow fields at them', async () => {
-  const { linkForm } = await import('../src/features/workflow-manager-v2/wf2DesignModel.js')
+test('linkForm maps existing workflow values without requiring every form value', async () => {
+  const { linkForm, addFormValue } = await import('../src/features/workflow-manager-v2/wf2DesignModel.js')
   const design = { designMode: 'STANDARD', config: { fields: [{ key: 'requester', label: 'Requester', type: 'EMPLOYEE', role: 'REQUESTER' }] }, bindings: [] }
   const form = { formId: '35', formName: 'Personnel Requisition', formCode: 'REQF' }
   const formFields = [
@@ -179,9 +186,13 @@ test('linkForm adds the form, imports its values and points workflow fields at t
   ]
   const linked = linkForm(design, form, formFields)
   assert.equal(linked.bindings.length, 1)
-  assert.deepEqual(linked.bindings[0], { formId: '35', formName: 'Personnel Requisition', formCode: 'REQF', eventCode: 'SUBMIT', scopeKey: '*', fieldMap: { requester: 'requestedBy', requestedBy: 'requestedBy', department: 'department' } })
-  assert.deepEqual(linked.config.fields.map((f) => f.key), ['requester', 'requestedBy', 'department'])
+  assert.deepEqual(linked.bindings[0], { formId: '35', formName: 'Personnel Requisition', formCode: 'REQF', eventCode: 'SUBMIT', scopeKey: '*', fieldMap: { requester: 'requestedBy' } })
+  assert.deepEqual(linked.config.fields.map((f) => f.key), ['requester'])
   assert.equal(linkForm(linked, form, formFields), linked, 'a linked form is not added twice')
+  const withDepartment = addFormValue(linked, 0, formFields[1])
+  assert.deepEqual(withDepartment.config.fields.map((f) => f.key), ['requester', 'department'])
+  assert.equal(withDepartment.bindings[0].fieldMap.department, 'department')
+  assert.equal(addFormValue(withDepartment, 0, formFields[1]), withDepartment, 'a mapped form value is not added twice')
 })
 
 test('autoEmails picks the active template of each moment, published first, and keeps choices', async () => {
@@ -194,4 +205,21 @@ test('autoEmails picks the active template of each moment, published first, and 
   ]
   const config = autoEmails({ fields: [], emails: { SUBMITTED: 'MINE' } }, templates)
   assert.deepEqual(config.emails, { SUBMITTED: 'MINE', TASK_ASSIGNED: 'LIVE_TASK' })
+})
+
+test('no reviews: an open workflow or template offers only Publish (publish-now); published offers Retire', async () => {
+  const { publicationActions } = await import('../src/features/workflow-manager-v2/wf2MappingModel.js')
+  const keys = { SUBMIT: 's', APPROVE: 'a', REJECT: 'r', RELEASE: 'p', CLOSE: 'c', DIRECT: 'u' }
+  const can = (key) => key !== 'none'
+  for (const lifecycleState of ['DRAFT', 'REVIEW', 'APPROVED']) {
+    assert.deepEqual(
+      publicationActions({ lifecycleState, createdBy: '1', submittedBy: '1' }, { can, userId: '1', keys }).map((a) => a.action),
+      ['publish-now'],
+      lifecycleState,
+    )
+  }
+  assert.deepEqual(publicationActions({ lifecycleState: 'PUBLISHED' }, { can, userId: '1', keys }).map((a) => a.action), ['retire'])
+  assert.deepEqual(publicationActions({ lifecycleState: 'DRAFT' }, { can: () => false, userId: '1', keys }), [])
+  const { PUBLICATION_PATHS } = await import('../src/features/workflow-manager-v2/wf2Service.js')
+  assert.ok(PUBLICATION_PATHS.includes('publish-now'), 'the client lets the publish-now action through')
 })
