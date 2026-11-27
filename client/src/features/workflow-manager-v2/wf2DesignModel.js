@@ -11,6 +11,13 @@ export const DESIGN_STEPS = Object.freeze([
     guide: ['Check the form is listed. It was added for you if you came from the data mapping.', 'Each workflow value should point to a form value. Use “Fill in matching fields” if any are empty.'],
   },
   {
+    key: 'emails',
+    label: 'Emails',
+    optional: true,
+    hint: 'Which email people get, and when.',
+    guide: ['Templates made for this form are picked for you.', 'Change a moment only if you want a different email, or none.'],
+  },
+  {
     key: 'routes',
     label: 'Paths',
     advanced: true,
@@ -30,13 +37,7 @@ export const DESIGN_STEPS = Object.freeze([
     hint: 'What approvers can do, and how long they have.',
     guide: ['The defaults are fine for most forms.', 'Set a due time if approvals must not wait too long.'],
   },
-  {
-    key: 'emails',
-    label: 'Emails',
-    optional: true,
-    hint: 'Which email people get, and when.',
-    guide: ['Leave a moment empty to use the standard email.', 'Pick a template only where you want your own text.'],
-  },
+
   {
     key: 'review',
     label: 'Test and publish',
@@ -243,6 +244,21 @@ export function linkForm(design, form, formFields) {
   const config = importFormFields(design.config, formFields)
   const binding = { formId: form.formId, formName: form.formName, formCode: form.formCode, eventCode: 'SUBMIT', scopeKey: '*', fieldMap: suggestFieldMap(config.fields, formFields) }
   return { ...design, config, bindings: [...design.bindings, binding] }
+}
+
+/** The main moments a form usually sends an email for; the others are optional extras. */
+export const MAIN_EMAIL_EVENTS = Object.freeze(['SUBMITTED', 'TASK_ASSIGNED', 'APPROVED', 'REJECTED', 'RETURNED'])
+
+/**
+ * Picks an email template for every moment that has none yet: the active template of that moment,
+ * a published one first. Moments already chosen (or with no template) are left as they are.
+ */
+export function autoEmails(config, templates) {
+  const emails = { ...(config.emails ?? {}) }
+  for (const t of [...templates].filter((x) => x.isActive).sort((x, y) => Number(Boolean(y.publishedVersionNo)) - Number(Boolean(x.publishedVersionNo)))) {
+    if (!emails[t.eventCode]) emails[t.eventCode] = t.templateCode
+  }
+  return { ...config, emails }
 }
 
 /** Which designer step a server finding path belongs to. */

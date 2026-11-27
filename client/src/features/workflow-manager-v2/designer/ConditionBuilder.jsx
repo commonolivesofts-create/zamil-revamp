@@ -30,7 +30,7 @@ export default function ConditionBuilder({ group, onChange, fields, readOnly, de
               <li key={index} className="zrv-wf2-condition__nested">
                 <ConditionBuilder group={rule} onChange={(next) => update(index, next)} fields={fields} readOnly={readOnly} depth={depth + 1} />
                 {!readOnly && (
-                  <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => remove(index)}>Remove group</button>
+                  <button type="button" className="zrv-wf2-remove" onClick={() => remove(index)}>Remove group</button>
                 )}
               </li>
             )
@@ -91,7 +91,7 @@ export default function ConditionBuilder({ group, onChange, fields, readOnly, de
                 />
               )}
               {!readOnly && group.rules.length > 1 && (
-                <button type="button" className="zrv-admin-link zrv-admin-danger" aria-label="Remove rule" onClick={() => remove(index)}>
+                <button type="button" className="zrv-wf2-remove" aria-label="Remove rule" onClick={() => remove(index)}>
                   <OrvexaIcon name="x" className="size-4" />
                 </button>
               )}

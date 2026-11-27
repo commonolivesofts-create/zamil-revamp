@@ -10,12 +10,13 @@ import {
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
+import FormEmailSetup from '../components/FormEmailSetup.jsx'
 import { EmptyState, FilterSelect, LifecycleBadge, ListCard, NameCell, RowOpen, Wf2Page } from '../components/Wf2Ui.jsx'
 import { LiveField, NameCodeFields } from '../components/Wf2Fields.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { TEMPLATE_EVENTS } from '../wf2Contract.js'
 import { TEMPLATE_EVENT_LABELS } from '../wf2DesignModel.js'
-import { PAGE_SIZE, PATHS, WF2, codeProblem } from '../wf2Model.js'
+import { PAGE_SIZE, PATHS, WF2, codeProblem, suggestCode } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 
 // Reusable email templates (GET /workflow-v2/templates, TEMPLATES:VIEW) and "New template".
@@ -29,10 +30,15 @@ export default function Wf2TemplatesPage() {
   const templates = useResource(`wf2-templates:${JSON.stringify(query)}`, (signal) => wf2Service.listTemplates(query, { signal }))
   const action = useWf2Action()
   const [creating, setCreating] = useState(null)
-  const startCreate = () => {
+  const startCreate = (forEvent) => {
     action.reset()
-    setCreating({ templateName: '', templateCode: '', codeAuto: true, eventCode: eventCode || 'TASK_ASSIGNED' })
+    const event = typeof forEvent === 'string' ? forEvent : eventCode || 'TASK_ASSIGNED'
+    const name = typeof forEvent === 'string' ? TEMPLATE_EVENT_LABELS[event] : ''
+    setCreating({ templateName: name, templateCode: name ? suggestCode(name) : '', codeAuto: true, eventCode: event })
   }
+  // Step 2 of a form's set-up (?forForm=, after its data mapping is published).
+  const forFormId = params.get('forForm')
+  const forForm = useResource(forFormId ? `wf2-form:${forFormId}` : null, (signal) => wf2Service.getForm(forFormId, { signal }))
 
   return (
     <Wf2Page
@@ -41,17 +47,18 @@ export default function Wf2TemplatesPage() {
       description="Reusable English and Arabic emails for each workflow event."
       actions={
         can(WF2.TEMPLATES_CREATE) && (
-          <button type="button" className="btn-primary zrv-wf2-primary-action" onClick={startCreate}>
+          <button type="button" className="btn-primary zrv-wf2-primary-action" onClick={() => startCreate()}>
             <OrvexaIcon name="plus" className="size-4" /> New template
           </button>
         )
       }
     >
+      {forForm.data && <FormEmailSetup form={forForm.data} canCreate={can(WF2.TEMPLATES_CREATE)} onCreate={startCreate} />}
       <ListCard
-        title="Email templates"
+        title={forForm.data ? 'All email templates' : 'Email templates'}
         count={templates.data?.pagination?.total}
         tools={
-          <FilterSelect id="wf2-tpl-event" label="Event" value={eventCode} onChange={(value) => setParams(value ? { event: value } : {})}>
+          <FilterSelect id="wf2-tpl-event" label="Event" value={eventCode} onChange={(value) => setParams({ ...(forFormId ? { forForm: forFormId } : {}), ...(value ? { event: value } : {}) })}>
             <option value="">All events</option>
             {TEMPLATE_EVENTS.map((event) => (
               <option key={event} value={event}>{TEMPLATE_EVENT_LABELS[event]}</option>
@@ -73,7 +80,7 @@ export default function Wf2TemplatesPage() {
                 text="Templates are the messages people receive when a request reaches them, is decided or is late."
                 action={
                   can(WF2.TEMPLATES_CREATE) && (
-                    <button type="button" className="btn-primary" onClick={startCreate}>
+                    <button type="button" className="btn-primary" onClick={() => startCreate()}>
                       <OrvexaIcon name="plus" className="size-4" /> New template
                     </button>
                   )
@@ -134,7 +141,7 @@ export default function Wf2TemplatesPage() {
             const outcome = await action.run(() =>
               wf2Service.createTemplate({ templateName: creating.templateName.trim(), templateCode: creating.templateCode.trim(), eventCode: creating.eventCode }),
             )
-            if (outcome.status === 'success') navigate(PATHS.template(outcome.value.templateId))
+            if (outcome.status === 'success') navigate(`${PATHS.template(outcome.value.templateId)}${forFormId ? `?forForm=${encodeURIComponent(forFormId)}` : ''}`)
           }}
         >
           <NameCodeFields

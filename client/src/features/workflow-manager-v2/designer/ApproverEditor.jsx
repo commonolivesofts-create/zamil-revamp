@@ -154,7 +154,7 @@ export default function ApproverEditor({ label, rules, onChange, fields, roles, 
               </span>
               <RuleInputs rule={rule} onChange={(next) => update(index, next)} fields={fields} roles={roles} readOnly={readOnly} idPrefix={`${label}-${index}`} />
               {!readOnly && (
-                <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => onChange(rules.filter((_, i) => i !== index))}>
+                <button type="button" className="zrv-wf2-remove" onClick={() => onChange(rules.filter((_, i) => i !== index))}>
                   Remove<span className="sr-only"> {describeApprover(rule, fields, roles)}</span>
                 </button>
               )}

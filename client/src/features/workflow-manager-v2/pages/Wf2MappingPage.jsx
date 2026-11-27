@@ -352,7 +352,7 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
       {confirmPublish && (
         <ConfirmDialog
           title={`Publish version ${detail.versionNo}?`}
-          description="It is checked against the database once more, then you go straight on to design its workflow. A published version cannot change; make a new version to change it later."
+          description="It is checked against the database once more, then you go straight on to its emails and workflow. A published version cannot change; make a new version to change it later."
           confirmLabel="Publish mapping"
           pending={action.pending}
           onClose={() => setConfirmPublish(false)}
@@ -361,8 +361,8 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
               () => wf2Service.publishMapping(formId, detail.mappingId, detail.rowVersion),
             )
             setConfirmPublish(false)
-            // Published: go straight on to the workflow of this form (step by step).
-            if (outcome.status === 'success') navigate(`${PATHS.workflows}?forForm=${encodeURIComponent(formId)}`)
+            // Published: go straight on to this form's emails, then its workflow (step by step).
+            if (outcome.status === 'success') navigate(`${PATHS.templates}?forForm=${encodeURIComponent(formId)}`)
           }}
         />
       )}
@@ -395,8 +395,8 @@ function PublishNow({ state, canPublish, ready, dirty, pending, onPublish, formI
         <p>
           <OrvexaIcon name="circle-check" className="size-4" /> Published. Workflows can use these values now.
         </p>
-        <Link className="btn-primary" to={`${PATHS.workflows}?forForm=${encodeURIComponent(formId)}`}>
-          <OrvexaIcon name="git-branch" className="size-4" /> Next: design the workflow
+        <Link className="btn-primary" to={`${PATHS.templates}?forForm=${encodeURIComponent(formId)}`}>
+          <OrvexaIcon name="mail" className="size-4" /> Next: emails
         </Link>
       </div>
     )

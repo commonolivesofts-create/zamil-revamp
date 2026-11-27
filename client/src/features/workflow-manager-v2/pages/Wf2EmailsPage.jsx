@@ -145,7 +145,7 @@ export default function Wf2EmailsPage() {
                               <button type="button" className="zrv-admin-link" disabled={action.pending} onClick={() => run(() => wf2Service.retryEmail(m.outboxId), (r) => (r.status === 'SENT' ? 'E-mail sent.' : 'Sending failed again.'))}>
                                 Retry<span className="sr-only"> {m.subject}</span>
                               </button>
-                              <button type="button" className="zrv-admin-link zrv-admin-danger" disabled={action.pending} onClick={() => run(() => wf2Service.cancelEmail(m.outboxId, m.rowVersion), 'E-mail cancelled; it will not be sent.')}>
+                              <button type="button" className="zrv-wf2-remove" disabled={action.pending} onClick={() => run(() => wf2Service.cancelEmail(m.outboxId, m.rowVersion), 'E-mail cancelled; it will not be sent.')}>
                                 Cancel<span className="sr-only"> {m.subject}</span>
                               </button>
                             </div>

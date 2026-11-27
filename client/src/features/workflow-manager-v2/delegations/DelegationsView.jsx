@@ -171,7 +171,7 @@ export default function DelegationsView({ admin }) {
                               </button>
                             )}
                             {LIVE.includes(r.phase) && canRevoke && (
-                              <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => { action.reset(); setRevokeReason(''); setRevoking(r) }}>
+                              <button type="button" className="zrv-wf2-remove" onClick={() => { action.reset(); setRevokeReason(''); setRevoking(r) }}>
                                 Revoke<span className="sr-only"> delegation to {r.delegateName}</span>
                               </button>
                             )}

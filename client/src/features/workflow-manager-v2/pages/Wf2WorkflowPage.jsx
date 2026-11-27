@@ -379,7 +379,7 @@ function Designer({ workflow, detail, history, hasOpenVersion, lookups, carry, o
                 </button>
               )}
               {detail.lifecycleState === 'DRAFT' && can(WF2.WORKFLOWS_DELETE) && (
-                <button type="button" className="zrv-admin-link zrv-admin-danger" disabled={action.pending} onClick={() => setConfirmDelete(true)}>
+                <button type="button" className="zrv-wf2-remove" disabled={action.pending} onClick={() => setConfirmDelete(true)}>
                   <OrvexaIcon name="trash-2" className="size-4" /> Delete draft
                 </button>
               )}

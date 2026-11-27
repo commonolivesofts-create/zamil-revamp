@@ -14,7 +14,7 @@ import { useResource } from '@/features/security-administration/useAdminData.js'
 import { EmptyState, LifecycleBadge, ListCard, NameCell, RowOpen, SearchBox, Wf2Page } from '../components/Wf2Ui.jsx'
 import { ChoiceCards, NameCodeFields } from '../components/Wf2Fields.jsx'
 import useWf2Action from '../useWf2Action.js'
-import { linkForm } from '../wf2DesignModel.js'
+import { autoEmails, linkForm } from '../wf2DesignModel.js'
 import { PAGE_SIZE, PATHS, WF2, codeProblem, suggestCode } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 
@@ -159,7 +159,7 @@ export default function Wf2WorkflowsPage() {
           title={linkedForm ? `Workflow for ${linkedForm.formName}` : 'New workflow'}
           description={
             linkedForm
-              ? 'The data mapping is published. Name the workflow — it is linked to this form and starts with one approver, the requester’s manager.'
+              ? 'Name it. It is linked to this form, uses its emails, and starts with one approver: the requester’s manager.'
               : 'It starts with one approver — the requester’s manager. You change it in the next screen.'
           }
           confirmLabel={linkedForm ? 'Create and design' : 'Create workflow'}
@@ -200,15 +200,20 @@ export default function Wf2WorkflowsPage() {
   )
 }
 
-/** Links the first draft of a new workflow to the form it was created for (fields and values). */
+/**
+ * Links the first draft of a new workflow to the form it was created for (fields and values) and
+ * picks the email templates set up in the step before. Without TEMPLATES:VIEW emails stay empty.
+ */
 async function linkNewWorkflow(created, form) {
   const first = created.versions[0]
   if (!first) return
-  const [version, fields] = await Promise.all([
+  const [version, fields, templates] = await Promise.all([
     wf2Service.getWorkflowVersion(created.workflowId, first.workflowVersionId),
     wf2Service.formFields(form.formId),
+    wf2Service.listTemplates({ pageSize: 100, status: 'ACTIVE', sortBy: 'TEMPLATE_NAME' }).catch(() => ({ items: [] })),
   ])
   const design = { designMode: version.designMode, config: version.config, bindings: version.bindings, effectiveFrom: version.effectiveFrom, effectiveTo: version.effectiveTo }
   const linked = linkForm(design, form, fields.fields ?? [])
-  if (linked !== design) await wf2Service.updateWorkflowVersion(created.workflowId, first.workflowVersionId, linked, version.rowVersion)
+  const withEmails = { ...linked, config: autoEmails(linked.config, templates.items ?? []) }
+  await wf2Service.updateWorkflowVersion(created.workflowId, first.workflowVersionId, withEmails, version.rowVersion)
 }

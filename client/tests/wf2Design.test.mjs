@@ -162,10 +162,10 @@ test('resolve results keep people, skips and issues and reject malformed answers
   assert.throws(() => readResolveResult({ source: 'GUESS', levels: [], issues: [], values: {} }))
 })
 
-test('designer steps: plain names, Paths only in Advanced mode, Test and publish last', async () => {
+test('designer steps: plain names, Emails right after the form, Paths only in Advanced mode', async () => {
   const { designSteps } = await import('../src/features/workflow-manager-v2/wf2DesignModel.js')
-  assert.deepEqual(designSteps('STANDARD').map((s) => s.label), ['Form', 'Approvers', 'Rules', 'Emails', 'Test and publish'])
-  assert.deepEqual(designSteps('ADVANCED').map((s) => s.key), ['forms', 'routes', 'levels', 'actions', 'emails', 'review'])
+  assert.deepEqual(designSteps('STANDARD').map((s) => s.label), ['Form', 'Emails', 'Approvers', 'Rules', 'Test and publish'])
+  assert.deepEqual(designSteps('ADVANCED').map((s) => s.key), ['forms', 'emails', 'routes', 'levels', 'actions', 'review'])
   for (const step of designSteps('ADVANCED')) assert.ok(step.guide.length > 0, step.key)
 })
 
@@ -182,4 +182,16 @@ test('linkForm adds the form, imports its values and points workflow fields at t
   assert.deepEqual(linked.bindings[0], { formId: '35', formName: 'Personnel Requisition', formCode: 'REQF', eventCode: 'SUBMIT', scopeKey: '*', fieldMap: { requester: 'requestedBy', requestedBy: 'requestedBy', department: 'department' } })
   assert.deepEqual(linked.config.fields.map((f) => f.key), ['requester', 'requestedBy', 'department'])
   assert.equal(linkForm(linked, form, formFields), linked, 'a linked form is not added twice')
+})
+
+test('autoEmails picks the active template of each moment, published first, and keeps choices', async () => {
+  const { autoEmails } = await import('../src/features/workflow-manager-v2/wf2DesignModel.js')
+  const templates = [
+    { templateCode: 'DRAFT_TASK', eventCode: 'TASK_ASSIGNED', isActive: true, publishedVersionNo: null },
+    { templateCode: 'LIVE_TASK', eventCode: 'TASK_ASSIGNED', isActive: true, publishedVersionNo: 1 },
+    { templateCode: 'OLD_DONE', eventCode: 'APPROVED', isActive: false, publishedVersionNo: 2 },
+    { templateCode: 'NEW_SUBMIT', eventCode: 'SUBMITTED', isActive: true, publishedVersionNo: 1 },
+  ]
+  const config = autoEmails({ fields: [], emails: { SUBMITTED: 'MINE' } }, templates)
+  assert.deepEqual(config.emails, { SUBMITTED: 'MINE', TASK_ASSIGNED: 'LIVE_TASK' })
 })

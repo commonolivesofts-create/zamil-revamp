@@ -52,7 +52,17 @@ export default function Wf2TemplatePage() {
           t.versions.find((v) => v.lifecycleState === 'PUBLISHED') ??
           t.versions[0] ??
           null
-        const select = (id) => setParams(id ? { version: id } : {}, { replace: true })
+        const select = (id) =>
+          setParams(
+            (current) => {
+              const next = new URLSearchParams(current)
+              if (id) next.set('version', id)
+              else next.delete('version')
+              return next
+            },
+            { replace: true },
+          )
+        const forForm = params.get('forForm')
         return (
           <Wf2Page
             eyebrow={`Workflow Manager V2 · Email template · ${TEMPLATE_EVENT_LABELS[t.eventCode]}`}
@@ -60,8 +70,8 @@ export default function Wf2TemplatePage() {
             description={t.description || `Code ${t.templateCode}`}
             actions={
               <>
-                <Link className="btn-secondary" to={PATHS.templates}>
-                  <OrvexaIcon name="arrow-left" className="size-4" /> All templates
+                <Link className="btn-secondary" to={forForm ? `${PATHS.templates}?forForm=${encodeURIComponent(forForm)}` : PATHS.templates}>
+                  <OrvexaIcon name="arrow-left" className="size-4" /> {forForm ? 'Back to the form’s emails' : 'All templates'}
                 </Link>
                 {can(WF2.TEMPLATES_UPDATE) && (
                   <button type="button" className="btn-secondary" onClick={() => { action.reset(); setToggle(true) }}>

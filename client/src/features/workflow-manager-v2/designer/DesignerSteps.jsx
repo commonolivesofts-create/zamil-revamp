@@ -31,7 +31,7 @@ import ConditionBuilder from './ConditionBuilder.jsx'
 
 const hours = (value) => (value === '' || value === null ? null : Math.max(1, Math.min(2160, Number.parseInt(value, 10) || 1)))
 
-// --- 1. Forms and fields -------------------------------------------------------------------------
+// --- 1. Form ----------------------------------------------------------------------------------------
 function BindingCard({ binding, index, design, onChange, ctx }) {
   const fields = useResource(`wf2-form-fields:${binding.formId}`, (signal) => wf2Service.formFields(binding.formId, { signal }))
   const formFields = fields.data?.fields ?? []
@@ -43,68 +43,91 @@ function BindingCard({ binding, index, design, onChange, ctx }) {
     else delete fieldMap[key]
     update({ fieldMap })
   }
+  const name = binding.formName ?? fields.data?.formName ?? `Form ${binding.formId}`
+  const linked = config.fields.filter((f) => binding.fieldMap[f.key]).length
+  const suggested = suggestFieldMap(config.fields, formFields)
+  const canFill = Object.keys(suggested).filter((key) => !binding.fieldMap[key]).length
   return (
-    <section className="zrv-wf2-card" aria-label={binding.formName ?? binding.formId}>
-      <div className="zrv-wf2-card__head">
-        <b>{binding.formName ?? fields.data?.formName ?? `Form ${binding.formId}`}</b>
-        <span className="zrv-wf2-row-actions">
-          <select className="ux-select" aria-label="Event" value={binding.eventCode} disabled={ctx.readOnly} onChange={(e) => update({ eventCode: e.target.value })}>
+    <section className="zrv-wf2-fcard" aria-label={name}>
+      <header className="zrv-wf2-fcard__head">
+        <span className="zrv-wf2-fcard__icon" aria-hidden="true">
+          <OrvexaIcon name="file-text" />
+        </span>
+        <div className="zrv-wf2-fcard__title">
+          <b>{name}</b>
+          <small>
+            {binding.formCode ? `${binding.formCode} · ` : ''}
+            {linked} of {config.fields.length} values linked
+          </small>
+        </div>
+        <label className="zrv-wf2-fcard__event">
+          <span>Starts on</span>
+          <select className="ux-select" value={binding.eventCode} disabled={ctx.readOnly} onChange={(e) => update({ eventCode: e.target.value })}>
             {Object.entries(EVENT_LABELS).map(([code, label]) => (
               <option key={code} value={code}>{label}</option>
             ))}
           </select>
-          <input className="ux-input zrv-wf2-input--short" aria-label="Organization scope" title="'*' = every organization" maxLength={400} value={binding.scopeKey} disabled={ctx.readOnly} onChange={(e) => update({ scopeKey: e.target.value })} onBlur={(e) => update({ scopeKey: e.target.value.trim() || '*' })} />
-          {!ctx.readOnly && (
-            <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => onChange({ ...design, bindings: bindings.filter((_, i) => i !== index) })}>
-              Remove<span className="sr-only"> {binding.formName ?? 'this form'} from the workflow</span>
-            </button>
-          )}
-        </span>
-      </div>
-      {fields.status === 'ready' && fields.data.mappingVersionNo === null && (
-        <p className="zrv-auth-field-error">This form has no published data mapping yet.</p>
-      )}
-      {fields.status === 'loading' && <p className="zrv-admin-hint">Reading the form&apos;s fields…</p>}
-      <div className="ux-table-wrap">
-        <table className="ux-table zrv-admin-table">
-          <caption className="sr-only">Field map</caption>
-          <thead>
-            <tr>
-              <th scope="col">Workflow field</th>
-              <th scope="col">Comes from this form&apos;s field</th>
-            </tr>
-          </thead>
-          <tbody>
-            {config.fields.map((field) => (
-              <tr key={field.key}>
-                <td>
-                  {field.label} <small className="zrv-admin-sub">{TYPE_LABELS[field.type]}</small>
-                </td>
-                <td>
-                  <select className="ux-select" aria-label={`Form field for ${field.label}`} value={binding.fieldMap[field.key] ?? ''} disabled={ctx.readOnly} onChange={(e) => setTarget(field.key, e.target.value)}>
-                    <option value="">Not mapped</option>
-                    {formFields.filter((f) => typesCompatible(field.type, f.type)).map((f) => (
-                      <option key={f.key} value={f.key}>
-                        {f.label}{f.role ? ` · ${ROLE_LABELS[f.role]}` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!ctx.readOnly && formFields.length > 0 && (
-        <div className="zrv-wf2-row-actions">
-          <button type="button" className="zrv-admin-link" onClick={() => update({ fieldMap: { ...binding.fieldMap, ...suggestFieldMap(config.fields, formFields) } })}>
-            Match fields automatically
+        </label>
+        {!ctx.readOnly && (
+          <button type="button" className="zrv-wf2-remove" aria-label={`Remove ${name} from this workflow`} onClick={() => onChange({ ...design, bindings: bindings.filter((_, i) => i !== index) })}>
+            <OrvexaIcon name="trash-2" className="size-4" /> Remove
           </button>
-          <button type="button" className="zrv-admin-link" onClick={() => onChange({ ...design, config: importFormFields(config, formFields) })}>
-            Add this form&apos;s fields to the workflow
+        )}
+      </header>
+
+      {fields.status === 'ready' && fields.data.mappingVersionNo === null && (
+        <p className="zrv-wf2-fcard__warn">
+          <OrvexaIcon name="triangle-alert" className="size-4" /> Publish this form&apos;s data mapping first.
+        </p>
+      )}
+      {!ctx.readOnly && canFill > 0 && (
+        <div className="zrv-wf2-fcard__auto">
+          <OrvexaIcon name="sparkles" className="size-4" />
+          <span>{canFill} value{canFill === 1 ? '' : 's'} can be linked automatically.</span>
+          <button type="button" className="btn-secondary" onClick={() => update({ fieldMap: { ...binding.fieldMap, ...suggested } })}>
+            Link them
           </button>
         </div>
       )}
+
+      <ul className="zrv-wf2-fmap" aria-label={`Values of ${name}`}>
+        {config.fields.map((field) => {
+          const target = binding.fieldMap[field.key] ?? ''
+          return (
+            <li key={field.key} data-ok={target ? 'true' : 'false'}>
+              <span className="zrv-wf2-fmap__mark" aria-hidden="true">
+                <OrvexaIcon name={target ? 'check' : 'minus'} />
+              </span>
+              <span className="zrv-wf2-fmap__name">
+                {field.label}
+                <small>{TYPE_LABELS[field.type]}</small>
+              </span>
+              <select className="ux-select" aria-label={`Form value for ${field.label}`} value={target} disabled={ctx.readOnly} onChange={(e) => setTarget(field.key, e.target.value)}>
+                <option value="">Not linked</option>
+                {formFields.filter((f) => typesCompatible(field.type, f.type)).map((f) => (
+                  <option key={f.key} value={f.key}>{f.label}</option>
+                ))}
+              </select>
+            </li>
+          )
+        })}
+      </ul>
+
+      <details className="zrv-wf2-more">
+        <summary>More options</summary>
+        <div className="zrv-wf2-fcard__options">
+          <label className="field zrv-admin-field">
+            <span>Organizations</span>
+            <input className="ux-input" maxLength={400} value={binding.scopeKey} disabled={ctx.readOnly} placeholder="*" onChange={(e) => update({ scopeKey: e.target.value })} onBlur={(e) => update({ scopeKey: e.target.value.trim() || '*' })} />
+            <small className="zrv-admin-hint">* means every organization.</small>
+          </label>
+          {!ctx.readOnly && formFields.length > 0 && (
+            <button type="button" className="btn-secondary" onClick={() => onChange({ ...design, config: importFormFields(config, formFields) })}>
+              <OrvexaIcon name="download" className="size-4" /> Copy all form values into the workflow
+            </button>
+          )}
+        </div>
+      </details>
     </section>
   )
 }
@@ -114,29 +137,25 @@ export function FormsStep({ design, onChange, ctx }) {
   const [formId, setFormId] = useState('')
   const setFields = (fields) => onChange({ ...design, config: { ...config, fields } })
   const addField = () => {
-    const key = localName('New field', config.fields.map((f) => f.key))
-    setFields([...config.fields, { key, label: 'New field', type: 'STRING', role: null }])
+    const key = localName('New value', config.fields.map((f) => f.key))
+    setFields([...config.fields, { key, label: 'New value', type: 'STRING', role: null }])
   }
+  const available = ctx.forms.filter((f) => !bindings.some((b) => b.formId === f.formId))
   return (
     <div className="zrv-wf2-step">
-      <Callout>
-        <p>
-          A workflow works with its own <b>workflow fields</b>. Every form that uses it maps its own
-          fields onto them — so one workflow can serve several forms (for example Personnel
-          Requisition and Transfer Request) without being copied.
-        </p>
-      </Callout>
-
-      <h3 className="zrv-wf2-h3">Forms using this workflow</h3>
       {bindings.map((binding, index) => (
         <BindingCard key={`${binding.formId}-${index}`} binding={binding} index={index} design={design} onChange={onChange} ctx={ctx} />
       ))}
-      {!bindings.length && <p className="zrv-admin-hint">No form uses this workflow yet.</p>}
-      {!ctx.readOnly && (
-        <div className="zrv-wf2-rule__add">
+      {!bindings.length && (
+        <p className="zrv-wf2-empty-line">
+          <OrvexaIcon name="file-plus" className="size-4" /> No form uses this workflow yet. Add one below.
+        </p>
+      )}
+      {!ctx.readOnly && available.length > 0 && (
+        <div className="zrv-wf2-addrow">
           <select className="ux-select" aria-label="Form to add" value={formId} onChange={(e) => setFormId(e.target.value)}>
-            <option value="">Choose a form</option>
-            {ctx.forms.map((f) => (
+            <option value="">{bindings.length ? 'Add another form…' : 'Choose a form…'}</option>
+            {available.map((f) => (
               <option key={f.formId} value={f.formId}>{f.formName} ({f.formCode})</option>
             ))}
           </select>
@@ -150,71 +169,53 @@ export function FormsStep({ design, onChange, ctx }) {
               setFormId('')
             }}
           >
-            <OrvexaIcon name="plus" className="size-4" /> Use for this form
+            <OrvexaIcon name="plus" className="size-4" /> Add
           </button>
         </div>
       )}
 
-      <h3 className="zrv-wf2-h3">Workflow fields</h3>
-      <div className="ux-table-wrap">
-        <table className="ux-table zrv-admin-table">
-          <caption className="sr-only">Workflow fields</caption>
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Type</th>
-              <th scope="col">Business role</th>
-              <th scope="col"><span className="sr-only">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {config.fields.map((field, index) => {
-              const usage = fieldUsage(config, field.key)
-              const used = usage.conditions + usage.approvers
-              const set = (changes) => setFields(config.fields.map((f, i) => (i === index ? { ...f, ...changes } : changes.role && f.role === changes.role ? { ...f, role: null } : f)))
-              return (
-                <tr key={field.key}>
-                  <td>
-                    <input className="ux-input" aria-label="Field name" maxLength={120} value={field.label} disabled={ctx.readOnly} onChange={(e) => set({ label: e.target.value })} />
-                    <small className="zrv-admin-sub zrv-wf2-code">{field.key}</small>
-                  </td>
-                  <td>
-                    <select className="ux-select" aria-label="Field type" value={field.type} disabled={ctx.readOnly || used > 0} onChange={(e) => set({ type: e.target.value })}>
-                      {Object.entries(TYPE_LABELS).map(([type, label]) => (
-                        <option key={type} value={type}>{label}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <select className="ux-select" aria-label="Business role" value={field.role ?? ''} disabled={ctx.readOnly} onChange={(e) => set({ role: e.target.value || null })}>
-                      <option value="">No role</option>
-                      {Object.entries(ROLE_LABELS).map(([role, label]) => (
-                        <option key={role} value={role}>{label}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    {used > 0 ? (
-                      <small className="zrv-admin-sub">Used by {used} rule{used === 1 ? '' : 's'}</small>
-                    ) : (
-                      !ctx.readOnly && (
-                        <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => setFields(config.fields.filter((_, i) => i !== index))}>
-                          Remove<span className="sr-only"> field {field.label}</span>
-                        </button>
-                      )
-                    )}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-      {!ctx.readOnly && (
-        <button type="button" className="btn-secondary zrv-wf2-align-start" onClick={addField}>
-          <OrvexaIcon name="plus" className="size-4" /> Add workflow field
-        </button>
-      )}
+      <details className="zrv-wf2-more">
+        <summary>Workflow values ({config.fields.length})</summary>
+        <ul className="zrv-wf2-vals" aria-label="Workflow values">
+          {config.fields.map((field, index) => {
+            const usage = fieldUsage(config, field.key)
+            const used = usage.conditions + usage.approvers
+            const set = (changes) => setFields(config.fields.map((f, i) => (i === index ? { ...f, ...changes } : changes.role && f.role === changes.role ? { ...f, role: null } : f)))
+            return (
+              <li key={field.key}>
+                <input className="ux-input" aria-label="Value name" maxLength={120} value={field.label} disabled={ctx.readOnly} onChange={(e) => set({ label: e.target.value })} />
+                <select className="ux-select" aria-label={`Type of ${field.label}`} value={field.type} disabled={ctx.readOnly || used > 0} onChange={(e) => set({ type: e.target.value })}>
+                  {Object.entries(TYPE_LABELS).map(([type, label]) => (
+                    <option key={type} value={type}>{label}</option>
+                  ))}
+                </select>
+                <select className="ux-select" aria-label={`Meaning of ${field.label}`} value={field.role ?? ''} disabled={ctx.readOnly} onChange={(e) => set({ role: e.target.value || null })}>
+                  <option value="">No special meaning</option>
+                  {Object.entries(ROLE_LABELS).map(([role, label]) => (
+                    <option key={role} value={role}>{label}</option>
+                  ))}
+                </select>
+                {used > 0 ? (
+                  <span className="zrv-wf2-vals__used" title={`Used by ${used} rule${used === 1 ? '' : 's'}`}>
+                    <OrvexaIcon name="lock" className="size-4" /> In use
+                  </span>
+                ) : (
+                  !ctx.readOnly && (
+                    <button type="button" className="zrv-wf2-remove zrv-wf2-remove--icon" aria-label={`Remove ${field.label}`} title="Remove" onClick={() => setFields(config.fields.filter((_, i) => i !== index))}>
+                      <OrvexaIcon name="trash-2" className="size-4" />
+                    </button>
+                  )
+                )}
+              </li>
+            )
+          })}
+        </ul>
+        {!ctx.readOnly && (
+          <button type="button" className="zrv-admin-link zrv-wf2-vals__add" onClick={addField}>
+            <OrvexaIcon name="plus" className="size-4" /> Add a value
+          </button>
+        )}
+      </details>
     </div>
   )
 }
@@ -270,7 +271,7 @@ export function RoutesStep({ design, onChange, ctx }) {
                       <OrvexaIcon name="arrow-down" className="size-4" />
                     </button>
                     {config.routes.length > 1 && (
-                      <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => setRoutes(config.routes.filter((_, i) => i !== index))}>Remove<span className="sr-only"> route {route.name}</span></button>
+                      <button type="button" className="zrv-wf2-remove" onClick={() => setRoutes(config.routes.filter((_, i) => i !== index))}>Remove<span className="sr-only"> route {route.name}</span></button>
                     )}
                   </span>
                 )}
@@ -352,7 +353,7 @@ export function LevelsStep({ design, onChange, ctx }) {
                 <button type="button" className="zrv-admin-link" disabled={index === route.levels.length - 1} aria-label={`Move ${level.name} down`} onClick={() => setLevels(move(route.levels, index, 1))}>
                   <OrvexaIcon name="arrow-down" className="size-4" />
                 </button>
-                <button type="button" className="zrv-admin-link zrv-admin-danger" onClick={() => setLevels(route.levels.filter((_, i) => i !== index))}>Remove<span className="sr-only"> level {level.name}</span></button>
+                <button type="button" className="zrv-wf2-remove" onClick={() => setLevels(route.levels.filter((_, i) => i !== index))}>Remove<span className="sr-only"> level {level.name}</span></button>
               </span>
             )}
           </div>

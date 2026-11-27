@@ -4727,3 +4727,350 @@ html.dark .zrv-wf2-guide__title {
 .zrv-wf2-more[open] > summary {
   margin-bottom: 10px;
 }
+
+/* --- One remove/delete look across V2: quiet red text button, tinted on hover ----------------- */
+.zrv-wf2-page .zrv-wf2-remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: none;
+  color: var(--danger-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.zrv-wf2-page .zrv-wf2-remove:hover:not(:disabled),
+.zrv-wf2-page .zrv-wf2-remove:focus-visible {
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+}
+.zrv-wf2-page .zrv-wf2-remove:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.zrv-wf2-page .zrv-wf2-remove--icon {
+  width: 34px;
+  padding: 0;
+  justify-content: center;
+}
+
+/* --- Designer, step "Form": form card, value links, add row, workflow values ---------------- */
+.zrv-wf2-fcard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-solid);
+}
+.zrv-wf2-fcard__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+.zrv-wf2-fcard__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary-text);
+}
+.zrv-wf2-fcard__icon svg {
+  width: 19px;
+  height: 19px;
+}
+.zrv-wf2-fcard__title {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  min-width: 0;
+}
+.zrv-wf2-fcard__title small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.zrv-wf2-fcard__event {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.zrv-wf2-fcard__event .ux-select {
+  width: auto;
+  min-width: 120px;
+}
+.zrv-wf2-fcard__warn,
+.zrv-wf2-fcard__auto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+}
+.zrv-wf2-fcard__warn {
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+  color: var(--danger-text);
+}
+.zrv-wf2-fcard__auto {
+  background: color-mix(in srgb, var(--primary) 9%, transparent);
+}
+.zrv-wf2-fcard__auto span {
+  flex: 1 1 auto;
+}
+.zrv-wf2-fcard__auto .btn-secondary {
+  min-height: 30px;
+  padding: 3px 12px;
+}
+.zrv-wf2-fcard__options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.zrv-wf2-fcard__options .field {
+  flex: 0 1 260px;
+  margin: 0;
+}
+.zrv-wf2-fmap,
+.zrv-wf2-vals {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-wf2-fmap li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--surface-muted, color-mix(in srgb, var(--line) 30%, transparent));
+}
+.zrv-wf2-fmap__mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+  color: var(--muted);
+}
+.zrv-wf2-fmap li[data-ok='true'] .zrv-wf2-fmap__mark {
+  background: var(--primary);
+  color: #fff;
+}
+.zrv-wf2-fmap__mark svg {
+  width: 13px;
+  height: 13px;
+}
+.zrv-wf2-fmap__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+.zrv-wf2-fmap__name small {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.75rem;
+}
+.zrv-wf2-addrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.zrv-wf2-empty-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.zrv-wf2-vals li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr) 70px;
+  align-items: center;
+  gap: 8px;
+}
+.zrv-wf2-vals li > :last-child {
+  justify-self: end;
+}
+.zrv-wf2-vals__used {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+.zrv-wf2-vals__add {
+  margin-top: 10px;
+}
+@container (max-width: 560px) {
+  .zrv-wf2-fmap li {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+  .zrv-wf2-fmap li .ux-select {
+    grid-column: 2;
+  }
+  .zrv-wf2-vals li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.zrv-wf2-mapmain__body {
+  container-type: inline-size;
+}
+
+/* --- Form set-up step 2: emails (between data mapping and workflow) ------------------------- */
+.zrv-wf2-setmail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.zrv-wf2-setflow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.zrv-wf2-setflow li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line) 40%, transparent);
+  color: var(--muted);
+}
+.zrv-wf2-setflow li > span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-solid);
+  font-size: 0.75rem;
+}
+.zrv-wf2-setflow li > span svg {
+  width: 13px;
+  height: 13px;
+}
+.zrv-wf2-setflow li[data-state='done'] > span,
+.zrv-wf2-setflow li[data-state='current'] > span {
+  background: var(--primary);
+  color: #fff;
+}
+.zrv-wf2-setflow li[data-state='current'] {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary-text);
+}
+.zrv-wf2-setmail__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.zrv-wf2-page .zrv-wf2-setmail__head h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.zrv-wf2-setmail__head p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.zrv-wf2-setmail__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-wf2-setmail__row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.zrv-wf2-setmail__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+  color: var(--muted);
+}
+.zrv-wf2-setmail__row[data-state='on'] .zrv-wf2-setmail__icon {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary-text);
+}
+.zrv-wf2-setmail__icon svg {
+  width: 17px;
+  height: 17px;
+}
+.zrv-wf2-setmail__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.zrv-wf2-setmail__text small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.zrv-wf2-setmail__pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.zrv-wf2-setmail__row .btn-secondary {
+  min-height: 32px;
+  padding: 4px 12px;
+}
+@media (max-width: 560px) {
+  .zrv-wf2-setmail__row {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+  .zrv-wf2-setmail__row > :last-child {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
