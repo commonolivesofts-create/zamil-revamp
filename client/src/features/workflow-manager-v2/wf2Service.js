@@ -211,6 +211,14 @@ export function createWf2Service({ client }) {
       return list(data, readReview)
     },
     /** action: one of PUBLICATION_PATHS. */
+    /** Publishes a data mapping directly (no review): DRAFT — or an old REVIEW/APPROVED — → PUBLISHED. */
+    async publishMapping(formId, mappingId, rowVersion) {
+      const { data } = await client.post(`${mapping(formId, mappingId)}/publish-now`, {
+        rowVersion: rowVersionOf(rowVersion),
+        comment: null,
+      })
+      return readMappingDetail(data)
+    },
     async mappingAction(formId, mappingId, action, { rowVersion, comment = null }) {
       if (!PUBLICATION_PATHS.includes(action)) {
         throw new ApiError('The selected action is invalid.', { code: 'INVALID_REQUEST' })

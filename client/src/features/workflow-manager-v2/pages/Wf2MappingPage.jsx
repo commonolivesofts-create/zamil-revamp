@@ -356,7 +356,7 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
           onClose={() => setConfirmPublish(false)}
           onConfirm={async () => {
             const outcome = await action.run(
-              () => wf2Service.mappingAction(formId, detail.mappingId, 'publish-now', { rowVersion: detail.rowVersion, comment: null }),
+              () => wf2Service.publishMapping(formId, detail.mappingId, detail.rowVersion),
             )
             setConfirmPublish(false)
             if (outcome.status === 'success') changed(detail.mappingId, `Version ${outcome.value.versionNo} is published. Next, design the workflow.`)

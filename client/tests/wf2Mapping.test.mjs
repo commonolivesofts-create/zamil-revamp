@@ -222,3 +222,23 @@ test('data mapping: database notes are explained in plain words, named and shown
   assert.match(notes[3].text, /leading zeros/)
   assert.deepEqual(notes.map((n) => n.step), ['record', 'related', 'related', 'related'])
 })
+
+test('data mapping: Publish mapping calls the direct publish route', async () => {
+  const { createApiClient } = await import('../src/services/api/apiClient.js')
+  const { createCsrfStore } = await import('../src/services/api/csrfStore.js')
+  const { createWf2Service } = await import('../src/features/workflow-manager-v2/wf2Service.js')
+  const calls = []
+  const csrfStore = createCsrfStore()
+  csrfStore.setSessionToken('t'.repeat(43))
+  const client = createApiClient({
+    baseUrl: '/api/v1',
+    csrfStore,
+    fetchImpl: async (url, init) => {
+      calls.push({ url: String(url), body: JSON.parse(init.body) })
+      return new Response(JSON.stringify({ success: true, data: null }), { status: 500, headers: { 'content-type': 'application/json' } })
+    },
+  })
+  await assert.rejects(createWf2Service({ client }).publishMapping('35', '36', 6))
+  assert.match(calls[0].url, /\/workflow-v2\/forms\/35\/mappings\/36\/publish-now$/)
+  assert.deepEqual(calls[0].body, { rowVersion: 6, comment: null })
+})
