@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import { LifecycleBadge } from '../components/Wf2Ui.jsx'
-import { STEPS, changedSinceSave, stepOf } from '../wf2MappingModel.js'
+import { STEPS, changedSinceSave, explainNotes, stepOf } from '../wf2MappingModel.js'
 
 const stepLabel = (key) => STEPS.find((s) => s.key === key)?.label ?? ''
 
@@ -38,7 +38,7 @@ export default function MappingSidebar({ detail, checks, findings, savedConfig, 
   const done = checks.filter((c) => c.ok).length
   const fixed = useJustFixed(checks)
   const errors = findings.filter((f) => f.severity === 'ERROR')
-  const warnings = findings.filter((f) => f.severity === 'WARNING')
+  const notes = explainNotes(findings.filter((f) => f.severity === 'WARNING'), savedConfig)
   const todo = checks.filter((c) => !c.ok)
   const doneItems = checks.filter((c) => c.ok && !fixed.has(c.id))
   const percent = checks.length ? Math.round((done / checks.length) * 100) : 100
@@ -128,28 +128,49 @@ export default function MappingSidebar({ detail, checks, findings, savedConfig, 
 
         <div className="zrv-wf2-mapside__db">
           <span className="zrv-wf2-mapside__eyebrow">Checked against the database when you saved</span>
-          {!findings.length ? (
+          {!errors.length && (
             <p className="zrv-wf2-mapside__clean">
-              <OrvexaIcon name="shield-check" /> {dirty ? 'No problems at the last save. Save to check your changes.' : 'No problems against the live database.'}
+              <OrvexaIcon name="shield-check" />{' '}
+              {dirty ? 'No problems at the last save. Save to check your changes.' : 'No problems against the live database.'}
             </p>
-          ) : (
-            <ul className="zrv-wf2-dbchecks">
-              {[...errors, ...warnings].map((finding, index) => {
-                const edited = dirty && changedSinceSave(finding.path, savedConfig, config)
-                const tone = edited ? 'edited' : finding.severity === 'ERROR' ? 'error' : 'warning'
-                return (
-                  <li key={`${finding.path}-${finding.code}-${index}`} data-tone={tone}>
-                    <button type="button" onClick={() => onOpen(stepOf(finding.path))}>
-                      <OrvexaIcon name={edited ? 'pencil-line' : tone === 'error' ? 'circle-alert' : 'triangle-alert'} />
-                      <span>
-                        {finding.message}
-                        {edited && <small>Edited — save to re-check</small>}
-                      </span>
+          )}
+          {errors.length > 0 && (
+            <>
+              <span className="zrv-wf2-mapside__subhead is-bad">Problems to fix ({errors.length})</span>
+              <ul className="zrv-wf2-dbchecks">
+                {errors.map((finding, index) => {
+                  const edited = dirty && changedSinceSave(finding.path, savedConfig, config)
+                  return (
+                    <li key={`${finding.path}-${finding.code}-${index}`} data-tone={edited ? 'edited' : 'error'}>
+                      <button type="button" onClick={() => onOpen(stepOf(finding.path))}>
+                        <OrvexaIcon name={edited ? 'pencil-line' : 'circle-alert'} />
+                        <span>
+                          {finding.message}
+                          {edited && <small>Edited — save to re-check</small>}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          )}
+          {notes.length > 0 && (
+            <details className="zrv-wf2-notes">
+              <summary>
+                <OrvexaIcon name="info" className="size-4" /> Good to know ({notes.length})
+                <small>Does not stop publishing</small>
+              </summary>
+              <ul>
+                {notes.map((note) => (
+                  <li key={note.key}>
+                    <button type="button" onClick={() => onOpen(note.step)}>
+                      {note.text}
                     </button>
                   </li>
-                )
-              })}
-            </ul>
+                ))}
+              </ul>
+            </details>
           )}
         </div>
       </section>

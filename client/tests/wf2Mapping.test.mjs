@@ -200,3 +200,25 @@ test('data mapping: the live checklist updates as the mapping is edited', async 
   assert.equal(changedSinceSave('fields[0].label', done, done), false)
   assert.equal(changedSinceSave('lookups[0].object', withLookup, { ...withLookup, lookups: [{ ...withLookup.lookups[0], object: 'EMP' }] }), true)
 })
+
+test('data mapping: database notes are explained in plain words, named and shown once', async () => {
+  const { explainNotes } = await import('../src/features/workflow-manager-v2/wf2MappingModel.js')
+  const config = { lookups: [{ label: 'Requester', object: 'XX_DIGI_EMP_MASTER' }, { label: 'Supervisor', object: 'XX_DIGI_EMP_MASTER' }], lines: [] }
+  const note = (path, code, message = '') => ({ severity: 'WARNING', path, code, message })
+  const notes = explainNotes(
+    [
+      note('main.key', 'KEY_ATTESTED'),
+      note('lookups[0].join', 'LOOKUP_NOT_ENFORCED_UNIQUE', 'XX_DIGI_EMP_MASTER does not enforce one row per EMPLOYEE_NUMBER; …'),
+      note('lookups[1].join', 'LOOKUP_NOT_ENFORCED_UNIQUE', 'XX_DIGI_EMP_MASTER does not enforce one row per EMPLOYEE_ID; …'),
+      note('lookups[1].join', 'LOOKUP_NOT_ENFORCED_UNIQUE', 'XX_DIGI_EMP_MASTER does not enforce one row per EMPLOYEE_ID; …'),
+      note('lookups[0].join[0]', 'JOIN_CONVERTS'),
+    ],
+    config,
+  )
+  assert.equal(notes.length, 4, 'the repeated note is shown once')
+  assert.match(notes[0].text, /^You confirmed the record key yourself/)
+  assert.match(notes[1].text, /^“Requester”: the table does not guarantee one row per EMPLOYEE_NUMBER/)
+  assert.match(notes[2].text, /^“Supervisor”: .* EMPLOYEE_ID/)
+  assert.match(notes[3].text, /leading zeros/)
+  assert.deepEqual(notes.map((n) => n.step), ['record', 'related', 'related', 'related'])
+})

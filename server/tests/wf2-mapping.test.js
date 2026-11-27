@@ -425,6 +425,27 @@ describe('V2 mapping API (M2)', () => {
     assert.equal(badShape.status, 400);
   });
 
+  it('reports a link that finds no match in the latest records (wrong matching column)', async () => {
+    const mapping = await draft();
+    assert.ok(!codes(mapping.findings, 'ERROR').includes('LOOKUP_NEVER_MATCHES'));
+    const wrong = CONFIG();
+    // An employee *number* matched to the person id: valid columns, but nothing ever matches.
+    wrong.lookups[0].join = [{ parentColumn: 'REQUESTED_BY', column: 'PERSON_ID' }];
+    const saved = await f.send('put', `/forms/${formId}/mappings/${mapping.mappingId}`, {
+      config: wrong,
+      rowVersion: 1,
+    });
+    assert.equal(saved.status, 200);
+    const problem = saved.body.data.findings.find((x) => x.code === 'LOOKUP_NEVER_MATCHES');
+    assert.ok(problem, JSON.stringify(saved.body.data.findings));
+    assert.equal(problem.severity, 'ERROR');
+    assert.equal(problem.path, 'lookups[0].join');
+    assert.match(
+      problem.message,
+      /^Requester: none of the \d+ latest records finds a match \(REQUESTED_BY = PERSON_ID\)/,
+    );
+  });
+
   it('previews a real record and lists sample keys', async () => {
     const mapping = await draft();
     const samples = await f.get(`/forms/${formId}/mappings/${mapping.mappingId}/sample-keys`);

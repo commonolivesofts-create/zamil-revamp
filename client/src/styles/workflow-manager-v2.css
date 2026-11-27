@@ -4625,3 +4625,58 @@ html.dark .zrv-wf2-guide__title {
     grid-column: 2;
   }
 }
+
+/* database checks: problems vs notes */
+.zrv-wf2-mapside__subhead {
+  font-size: 12px;
+  font-weight: 800;
+}
+.zrv-wf2-mapside__subhead.is-bad {
+  color: var(--danger-text, var(--danger));
+}
+.zrv-wf2-notes {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.zrv-wf2-notes summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 7px 10px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.zrv-wf2-notes summary small {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 600;
+}
+.zrv-wf2-notes ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0 6px 6px;
+  list-style: none;
+}
+.zrv-wf2-notes button {
+  width: 100%;
+  padding: 6px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+}
+.zrv-wf2-notes button:hover {
+  background: var(--surface-solid);
+  color: var(--text);
+}

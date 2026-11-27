@@ -365,3 +365,41 @@ export function changedSinceSave(path, saved, current) {
   if (!path) return false
   return JSON.stringify(valueAt(saved, path)) !== JSON.stringify(valueAt(current, path))
 }
+
+/**
+ * Database notes (warnings) in plain words, naming the link they belong to, each shown once.
+ * Notes never stop publishing. Returns [{ key, step, text }].
+ */
+export function explainNotes(findings, config) {
+  const linkName = (path) => {
+    const match = /^(lookups|lines)\[(\d+)\]/.exec(path ?? '')
+    if (!match) return null
+    const item = config?.[match[1]]?.[Number(match[2])]
+    return item?.label || item?.object || null
+  }
+  const column = (message, fallback) => /one row per ([A-Z0-9_$#]+)/.exec(message ?? '')?.[1] ?? fallback
+  const seen = new Set()
+  const out = []
+  for (const finding of findings) {
+    const link = linkName(finding.path)
+    const named = link ? `“${link}”: ` : ''
+    let text
+    switch (finding.code) {
+      case 'KEY_ATTESTED':
+        text = 'You confirmed the record key yourself, because the database does not enforce it. Nothing to do.'
+        break
+      case 'LOOKUP_NOT_ENFORCED_UNIQUE':
+        text = `${named}the table does not guarantee one row per ${column(finding.message, 'matching column')}. If a request ever matches two rows, it stops with a clear problem instead of guessing. Nothing to do.`
+        break
+      case 'JOIN_CONVERTS':
+        text = `${named}a number is compared with text. This only matters if numbers are stored with leading zeros (such as 02280). Nothing to do otherwise.`
+        break
+      default:
+        text = `${named}${finding.message}`
+    }
+    if (seen.has(text)) continue
+    seen.add(text)
+    out.push({ key: `${finding.path}|${finding.code}`, step: stepOf(finding.path ?? ''), text })
+  }
+  return out
+}

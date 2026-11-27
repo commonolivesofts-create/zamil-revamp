@@ -52,6 +52,8 @@ const DICTIONARY_ERRORS = new Set([
 
 export const sha256 = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
+const SAMPLE_SIZE = 5;
+
 export function createMappingService({
   repository = defaultRepository,
   dictionary = defaultDictionary,
@@ -81,7 +83,60 @@ export function createMappingService({
   }
 
   async function validate(c, config) {
-    return validateMapping(config, await snapshot(c, config), { isAllowedObject });
+    const findings = validateMapping(config, await snapshot(c, config), { isAllowedObject });
+    return [...findings, ...(await sampleLinks(c, config, findings))];
+  }
+
+  /**
+   * Tries the links on the latest few records of the form. A link that finds no row in any of
+   * them is almost always matched on the wrong columns (for example an employee *number* matched
+   * to the employee *id*); it is reported on save instead of failing every live request later.
+   * Skipped while the record or links have errors; never blocks a save when the sample cannot be
+   * read.
+   */
+  async function sampleLinks(c, config, findings) {
+    if (!config.lookups?.length || !config.main?.object || !config.main.key?.length) return [];
+    const broken = (f) =>
+      f.severity === 'ERROR' && (f.path.startsWith('main') || f.path.startsWith('lookups'));
+    if (findings.some(broken)) return [];
+    try {
+      const rows = await dictionary.sampleKeys(c, {
+        owner: OWNER,
+        object: config.main.object,
+        keyColumns: config.main.key,
+        labelColumns: [],
+        limit: SAMPLE_SIZE,
+      });
+      if (!rows.length) return [];
+      const tally = new Map(config.lookups.map((l) => [l.id, { tried: 0, notFound: 0 }]));
+      for (const row of rows) {
+        const key = Object.fromEntries(config.main.key.map((k) => [k, plain(row[k])]));
+        const record = await assembleRecord((spec) => dictionary.fetchRows(c, spec), config, key);
+        for (const lookup of config.lookups) {
+          const issue = record.issues.find((i) => i.source === lookup.id);
+          // An empty linking value says nothing about the columns; only real lookups count.
+          if (issue?.code === 'LOOKUP_MISSING') continue;
+          const counts = tally.get(lookup.id);
+          counts.tried += 1;
+          if (issue?.code === 'LOOKUP_NOT_FOUND') counts.notFound += 1;
+        }
+      }
+      return config.lookups.flatMap((lookup, index) => {
+        const { tried, notFound } = tally.get(lookup.id);
+        if (!tried || notFound < tried) return [];
+        const pairs = lookup.join.map((j) => `${j.parentColumn} = ${j.column}`).join(', ');
+        return [
+          {
+            severity: lookup.required ? 'ERROR' : 'WARNING',
+            path: `lookups[${index}].join`,
+            code: 'LOOKUP_NEVER_MATCHES',
+            message: `${lookup.label || lookup.id}: none of the ${tried} latest records finds a match (${pairs}). Check the matching columns.`,
+          },
+        ];
+      });
+    } catch {
+      return [];
+    }
   }
 
   async function requireForm(c, formId, options) {
