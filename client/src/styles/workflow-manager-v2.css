@@ -7623,3 +7623,54 @@ html.dark .zrv-wf2-guide__title {
   width: 24px;
   height: 24px;
 }
+
+/* Responsive, no horizontal overflow. */
+.zrv-wf2-person {
+  flex: 1 1 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+.zrv-wf2-person__avatar {
+  flex: 0 0 auto;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.zrv-wf2-person__text {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow: hidden;
+}
+.zrv-wf2-person__text b,
+.zrv-wf2-person__text small {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
+}
+.zrv-wf2-person__change {
+  flex: none;
+}
+@media (max-width: 640px) {
+  .zrv-wf2-mapwork {
+    gap: 12px;
+  }
+  .zrv-wf2-agraph__node {
+    padding: 10px 11px;
+  }
+  .zrv-wf2-agraph__panel .zrv-wf2-rule__add .zrv-wf2-rule__typepick {
+    width: 100%;
+  }
+  .zrv-wf2-pathbar__name {
+    width: 100px;
+  }
+  .zrv-wf2-person__label {
+    display: none;
+  }
+}

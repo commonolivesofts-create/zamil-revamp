@@ -100,7 +100,7 @@ export default function SearchSelect({ value, onChange, options, placeholder = '
           <div
             ref={panel}
             className="zrv-wf2-select__panel"
-            style={{ position: 'fixed', top: rect.bottom + 4, left: rect.left, right: 'auto', width: Math.max(rect.width, 200) }}
+            style={{ position: 'fixed', top: rect.bottom + 4, left: Math.min(rect.left, window.innerWidth - Math.max(rect.width, 200) - 12), right: 'auto', width: Math.max(rect.width, 200) }}
           >
             {searchable && items.length > 5 && (
               <div className="zrv-wf2-select__search">
