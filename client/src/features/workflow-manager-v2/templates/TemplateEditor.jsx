@@ -4,7 +4,6 @@ import usePermissions from '@/features/access/usePermissions.js'
 import ApproverEditor from '../designer/ApproverEditor.jsx'
 import SearchSelect from '../components/SearchSelect.jsx'
 import FindingsPanel from '../components/FindingsPanel.jsx'
-import { parseSampleFields } from '../wf2DesignModel.js'
 import { WF2, describeWf2Failure } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 import { Wf2Feedback } from '../components/Wf2Ui.jsx'
@@ -44,7 +43,8 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
   const { can } = usePermissions()
   const [language, setLanguage] = useState('en')
   const [placeholder, setPlaceholder] = useState('')
-  const [samples, setSamples] = useState('')
+  // Named sample values, prefilled from the defaults below. Editing a row updates the preview live.
+  const [samples, setSamples] = useState({})
   const [preview, setPreview] = useState({ pending: false, email: null, error: null })
   const [sendState, setSendState] = useState(null)
   const focused = useRef({ part: 'body', element: null })
@@ -67,7 +67,14 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
   const setRecipients = (list, context, fixed) =>
     onChange({ ...config, recipients: { ...config.recipients, [list]: [...context.map((who) => ({ type: 'CONTEXT', who })), ...fixed] } })
 
-  const sampleValues = { ...SAMPLES, ...Object.fromEntries(Object.entries(parseSampleFields(samples)).map(([key, value]) => [`field.${key}`, value])) }
+  const usedTokens = [...new Set(
+    ['en', 'ar'].flatMap((lang) => [...String(config.subject[lang] ?? '').matchAll(TOKEN), ...String(config.body[lang] ?? '').matchAll(TOKEN)].map((match) => match[1])),
+  )]
+  const sampleRows = usedTokens.length ? usedTokens : ['form.name', 'request.reference', 'requester.name', 'level.name']
+  const sampleValues = { ...SAMPLES, ...samples }
+  const fieldSamples = () => Object.fromEntries(
+    Object.entries(samples).filter(([key]) => key.startsWith('field.')).map(([key, value]) => [key.slice(6), value]),
+  )
   const render = (text) => String(text ?? '').replace(TOKEN, (_, name) => sampleValues[name] ?? `{{${name}}}`)
   const renderedSubject = render(config.subject[language])
   const renderedBody = render(config.body[language])
@@ -80,7 +87,7 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
   const runPreview = async () => {
     setPreview({ pending: true, email: null, error: null })
     try {
-      setPreview({ pending: false, email: await wf2Service.previewTemplate(ids.templateId, ids.versionId, parseSampleFields(samples)), error: null })
+      setPreview({ pending: false, email: await wf2Service.previewTemplate(ids.templateId, ids.versionId, fieldSamples()), error: null })
     } catch (error) {
       setPreview({ pending: false, email: null, error: describeWf2Failure(error) })
     }
@@ -88,7 +95,7 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
   const testSend = async () => {
     setSendState({ kind: 'pending' })
     try {
-      const result = await wf2Service.testSendTemplate(ids.templateId, ids.versionId, parseSampleFields(samples))
+      const result = await wf2Service.testSendTemplate(ids.templateId, ids.versionId, fieldSamples())
       setSendState({
         kind: 'success',
         message: result.redirectedToTestMailbox ? 'Test e-mail sent to the approved test mailbox (TEST environment).' : 'Test e-mail sent to your own address.',
@@ -222,10 +229,24 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
               )) : <p className="is-empty">Write a message to see it here.</p>}
             </div>
           </div>
-          <label className="zrv-wf2-tplfield zrv-wf2-tplsamples">
-            <span>Sample values <small>field=value, one per line</small></span>
-            <textarea rows={2} placeholder={'division=IPP BU\namount=45000'} value={samples} onChange={(event) => setSamples(event.target.value)} />
-          </label>
+          <div className="zrv-wf2-tplsamples">
+            <div className="zrv-wf2-tplsamples__head">
+              <span>Sample values</span>
+              <small>edit any value — the preview updates as you type</small>
+            </div>
+            <div className="zrv-wf2-tplsamples__list">
+              {sampleRows.map((name) => (
+                <label key={name}>
+                  <span title={name}>{name.startsWith('field.') ? name.slice(6) : name}</span>
+                  <input
+                    value={samples[name] ?? SAMPLES[name] ?? ''}
+                    placeholder="Enter a sample value"
+                    onChange={(event) => setSamples((current) => ({ ...current, [name]: event.target.value }))}
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
           <div className="zrv-wf2-row-actions">
             <button type="button" className="btn-secondary" disabled={preview.pending || dirty || readOnly} onClick={runPreview}>
               <OrvexaIcon name="eye" className="size-4" /> {preview.pending ? 'Rendering…' : 'Saved preview'}
