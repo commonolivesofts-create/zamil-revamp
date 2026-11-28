@@ -19,6 +19,9 @@ import {
   describeCondition,
   fieldUsage,
   addFormValue,
+  bindingGroups,
+  setFormEvents,
+  updateFormBindings,
   linkForm,
   newLevel,
   newRoute,
@@ -112,12 +115,21 @@ function useDragReorder(items, onReorder) {
 }
 
 // --- 1. Form ----------------------------------------------------------------------------------------
-function BindingCard({ binding, index, design, onChange, ctx }) {
+function BindingCard({ group, design, onChange, ctx }) {
+  const index = group.indices[0]
+  const binding = design.bindings[index]
   const [selectedValue, setSelectedValue] = useState('')
   const fields = useResource(`wf2-form-fields:${binding.formId}`, (signal) => wf2Service.formFields(binding.formId, { signal }))
   const formFields = fields.data?.fields ?? []
   const { config, bindings } = design
-  const update = (changes) => onChange({ ...design, bindings: bindings.map((b, i) => (i === index ? { ...b, ...changes } : b)) })
+  // A form bound on several events (submit, resubmit) keeps one set of values for all of them.
+  const update = (changes) => onChange(updateFormBindings(design, binding.formId, changes))
+  const events = group.indices.map((i) => bindings[i].eventCode)
+  const toggleEvent = (code) => {
+    const next = events.includes(code) ? events.filter((e) => e !== code) : [...events, code]
+    const ordered = Object.keys(EVENT_LABELS).filter((e) => next.includes(e))
+    if (ordered.length) onChange(setFormEvents(design, binding.formId, ordered))
+  }
   const setTarget = (key, target) => {
     const fieldMap = { ...binding.fieldMap }
     if (target) fieldMap[key] = target
@@ -125,13 +137,14 @@ function BindingCard({ binding, index, design, onChange, ctx }) {
     update({ fieldMap })
   }
   const name = binding.formName ?? fields.data?.formName ?? `Form ${binding.formId}`
-  const issues = issuesAt(useAllIssues(), `bindings[${index}]`)
-  const rowIssues = (key) => issues.filter((f) => f.path === `bindings[${index}].fieldMap.${key}`)
+  const all = useAllIssues()
+  const issues = group.indices.flatMap((i) => issuesAt(all, `bindings[${i}]`))
+  const rowIssues = (key) => issues.filter((f) => group.indices.some((i) => f.path === `bindings[${i}].fieldMap.${key}`))
   const cardIssues = issues.filter((f) => !f.path.includes('.fieldMap.'))
   const linked = config.fields.filter((f) => binding.fieldMap[f.key]).length
   const suggested = suggestFieldMap(config.fields, formFields)
   const canFill = Object.keys(suggested).filter((key) => !binding.fieldMap[key]).length
-  const extraValues = design.bindings.length === 1
+  const extraValues = bindingGroups(design.bindings).length === 1
     ? formFields.filter((field) => ['STRING', 'NUMBER', 'DATE'].includes(field.type) && !Object.values(binding.fieldMap).includes(field.key))
     : []
   return (
@@ -147,16 +160,22 @@ function BindingCard({ binding, index, design, onChange, ctx }) {
             {linked} of {config.fields.length} values linked
           </small>
         </div>
-        <label className="zrv-wf2-fcard__event">
-          <span>Starts on</span>
-          <select className="ux-select" value={binding.eventCode} disabled={ctx.readOnly} onChange={(e) => update({ eventCode: e.target.value })}>
-            {Object.entries(EVENT_LABELS).map(([code, label]) => (
-              <option key={code} value={code}>{label}</option>
-            ))}
-          </select>
-        </label>
+        <fieldset className="zrv-wf2-fcard__events">
+          <legend>Starts on</legend>
+          {Object.entries(EVENT_LABELS).map(([code, label]) => (
+            <label key={code} className="zrv-wf2-check" title={events.length === 1 && events[0] === code ? 'At least one event is needed.' : undefined}>
+              <input
+                type="checkbox"
+                checked={events.includes(code)}
+                disabled={ctx.readOnly || (events.length === 1 && events[0] === code)}
+                onChange={() => toggleEvent(code)}
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
         {!ctx.readOnly && (
-          <button type="button" className="zrv-wf2-remove" aria-label={`Remove ${name} from this workflow`} onClick={() => onChange({ ...design, bindings: bindings.filter((_, i) => i !== index) })}>
+          <button type="button" className="zrv-wf2-remove" aria-label={`Remove ${name} from this workflow`} onClick={() => onChange({ ...design, bindings: bindings.filter((b) => b.formId !== binding.formId) })}>
             <OrvexaIcon name="trash-2" className="size-4" /> Remove
           </button>
         )}
@@ -335,8 +354,8 @@ export function FormsStep({ design, onChange, ctx }) {
         {formError && <span role="alert" className="zrv-auth-field-error">{formError}</span>}
       </div>
       <IssueList items={formIssues} />
-      {bindings.map((binding, index) => (
-        <BindingCard key={`${binding.formId}-${index}`} binding={binding} index={index} design={design} onChange={onChange} ctx={ctx} />
+      {bindingGroups(bindings).map((group) => (
+        <BindingCard key={group.formId} group={group} design={design} onChange={onChange} ctx={ctx} />
       ))}
 
       <details className="zrv-wf2-more" open={fieldIssues.length > 0 || undefined} data-issue={issueTone(fieldIssues)} data-wf2-path="fields">

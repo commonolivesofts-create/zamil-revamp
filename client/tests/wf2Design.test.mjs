@@ -197,6 +197,30 @@ test('linkForm maps existing workflow values without requiring every form value'
   assert.equal(addFormValue(withDepartment, 0, formFields[1]), withDepartment, 'a mapped form value is not added twice')
 })
 
+test('a form is linked on every event it starts approval on, with one shared set of values', async () => {
+  const { linkForm, addFormValue, bindingGroups, setFormEvents, updateFormBindings } = await import('../src/features/workflow-manager-v2/wf2DesignModel.js')
+  const design = { designMode: 'STANDARD', config: { fields: [{ key: 'requester', label: 'Requester', type: 'EMPLOYEE', role: 'REQUESTER' }] }, bindings: [] }
+  const form = { formId: '35', formName: 'Personal Requisitions', formCode: 'REQUISITIONS', triggerEvents: ['SUBMIT', 'RESUBMIT'] }
+  const formFields = [
+    { key: 'requestedBy', label: 'Requested by', type: 'EMPLOYEE', role: 'REQUESTER' },
+    { key: 'deptName', label: 'Department', type: 'STRING', role: null },
+  ]
+  const linked = linkForm(design, form, formFields)
+  assert.deepEqual(linked.bindings.map((b) => b.eventCode), ['SUBMIT', 'RESUBMIT'], 'resubmitted requests are routed too')
+  assert.deepEqual(bindingGroups(linked.bindings), [{ formId: '35', indices: [0, 1] }], 'shown as one form card')
+  // Values and organizations stay the same on every event of the form.
+  const scoped = updateFormBindings(linked, '35', { scopeKey: 'HR' })
+  assert.deepEqual(scoped.bindings.map((b) => b.scopeKey), ['HR', 'HR'])
+  const withDept = addFormValue(linked, 0, formFields[1])
+  assert.ok(withDept.bindings.every((b) => b.fieldMap.department === 'deptName'))
+  // Unticking an event keeps the other; the last event cannot be removed; ticking copies values.
+  const submitOnly = setFormEvents(withDept, '35', ['SUBMIT'])
+  assert.deepEqual(submitOnly.bindings.map((b) => b.eventCode), ['SUBMIT'])
+  assert.equal(setFormEvents(submitOnly, '35', []), submitOnly)
+  const both = setFormEvents(submitOnly, '35', ['SUBMIT', 'RESUBMIT'])
+  assert.deepEqual(both.bindings[1].fieldMap, both.bindings[0].fieldMap)
+})
+
 test('autoEmails picks the active template of each moment, published first, and keeps choices', async () => {
   const { autoEmails } = await import('../src/features/workflow-manager-v2/wf2DesignModel.js')
   const templates = [

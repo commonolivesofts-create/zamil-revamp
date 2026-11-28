@@ -245,21 +245,58 @@ export function suggestFieldMap(fields, formFields) {
  */
 export function linkForm(design, form, formFields) {
   if (design.bindings.some((b) => b.formId === form.formId)) return design
-  const binding = { formId: form.formId, formName: form.formName, formCode: form.formCode, eventCode: 'SUBMIT', scopeKey: '*', fieldMap: suggestFieldMap(design.config.fields, formFields) }
-  return { ...design, bindings: [...design.bindings, binding] }
+  // One binding per event the form starts approval on (submit, and resubmit after rejection),
+  // so every submission of the form finds this workflow.
+  const events = form.triggerEvents?.length ? form.triggerEvents : ['SUBMIT']
+  const fieldMap = suggestFieldMap(design.config.fields, formFields)
+  const added = events.map((eventCode) => ({ formId: form.formId, formName: form.formName, formCode: form.formCode, eventCode, scopeKey: '*', fieldMap: { ...fieldMap } }))
+  return { ...design, bindings: [...design.bindings, ...added] }
 }
 
-/** Adds one published form value and links it in a single-form workflow. */
+/** The bindings grouped by form, in first-appearance order: [{ formId, indices }]. */
+export function bindingGroups(bindings) {
+  const groups = []
+  bindings.forEach((binding, index) => {
+    const group = groups.find((g) => g.formId === binding.formId)
+    if (group) group.indices.push(index)
+    else groups.push({ formId: binding.formId, indices: [index] })
+  })
+  return groups
+}
+
+/** Applies `changes` (field map, organizations) to every binding of one form, so they stay alike. */
+export function updateFormBindings(design, formId, changes) {
+  return { ...design, bindings: design.bindings.map((b) => (b.formId === formId ? { ...b, ...changes } : b)) }
+}
+
+/**
+ * Sets the events a form starts this workflow on. The form's first binding is the pattern for the
+ * others (same values and organizations). At least one event stays.
+ */
+export function setFormEvents(design, formId, events) {
+  const mine = design.bindings.filter((b) => b.formId === formId)
+  if (!mine.length || !events.length) return design
+  const pattern = mine[0]
+  const kept = design.bindings.filter((b) => b.formId !== formId)
+  const at = design.bindings.findIndex((b) => b.formId === formId)
+  const rebuilt = events.map((eventCode) => mine.find((b) => b.eventCode === eventCode) ?? { ...pattern, mappingId: null, eventCode })
+  const before = kept.filter((b) => design.bindings.indexOf(b) < at)
+  const after = kept.filter((b) => design.bindings.indexOf(b) > at)
+  return { ...design, bindings: [...before, ...rebuilt, ...after] }
+}
+
+/** Adds one published form value and links it in a single-form workflow (all its events). */
 export function addFormValue(design, bindingIndex, formField) {
-  if (design.bindings.length !== 1 || bindingIndex !== 0 || !['STRING', 'NUMBER', 'DATE'].includes(formField.type)) return design
   const { config, bindings } = design
-  if (Object.values(bindings[0].fieldMap).includes(formField.key)) return design
+  const formId = bindings[bindingIndex]?.formId
+  if (!formId || bindings.some((b) => b.formId !== formId) || !['STRING', 'NUMBER', 'DATE'].includes(formField.type)) return design
+  if (Object.values(bindings[bindingIndex].fieldMap).includes(formField.key)) return design
   const key = localName(formField.label || formField.key, config.fields.map((field) => field.key))
   const role = formField.role && !config.fields.some((field) => field.role === formField.role) ? formField.role : null
   return {
     ...design,
     config: { ...config, fields: [...config.fields, { key, label: formField.label || formField.key, type: formField.type, role }] },
-    bindings: [{ ...bindings[0], fieldMap: { ...bindings[0].fieldMap, [key]: formField.key } }],
+    bindings: bindings.map((b) => ({ ...b, fieldMap: { ...b.fieldMap, [key]: formField.key } })),
   }
 }
 

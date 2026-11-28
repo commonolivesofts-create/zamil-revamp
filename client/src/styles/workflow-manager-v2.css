@@ -8762,3 +8762,27 @@ html.dark .zrv-wf2-guide__title {
   color: var(--muted);
   font-size: 12px;
 }
+/* Events a form starts the workflow on (submit, resubmit after rejection). */
+.zrv-wf2-fcard__events {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 0.8125rem;
+}
+.zrv-wf2-fcard__events legend {
+  float: left;
+  margin-right: 4px;
+  padding: 0;
+  color: var(--muted);
+}
+.zrv-wf2-fcard__events .zrv-wf2-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  white-space: nowrap;
+}

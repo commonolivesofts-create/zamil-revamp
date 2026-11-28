@@ -486,9 +486,12 @@ describe('V2 workflow designer API (M3)', () => {
     assert.deepEqual(codes(saved.findings), []);
     assert.deepEqual(
       codes(saved.findings, 'WARNING'),
-      ['EMPLOYEE_NO_ACCOUNT', 'NO_EMAIL_FOR_EVENT'],
-      'the legacy HR manager has no account yet; no email templates chosen',
+      ['EMPLOYEE_NO_ACCOUNT', 'EVENT_NOT_BOUND', 'NO_EMAIL_FOR_EVENT'],
+      'the legacy HR manager has no account yet; form B misses resubmit; no email templates chosen',
     );
+    const unbound = saved.findings.find((x) => x.code === 'EVENT_NOT_BOUND');
+    assert.equal(unbound.path, 'bindings[2]', 'only form B (bound to submit only) is flagged');
+    assert.match(unbound.message, /resubmit after rejection/);
 
     const base = versionPath(workflow.workflowId, version.workflowVersionId);
     assert.equal(

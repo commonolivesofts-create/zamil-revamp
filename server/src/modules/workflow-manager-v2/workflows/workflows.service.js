@@ -58,6 +58,7 @@ import {
  *     mapping version each binding was checked against.
  */
 const finding = (severity, path, code, message) => ({ severity, path, code, message });
+const EVENT_WORDS = Object.freeze({ SUBMIT: 'submit', RESUBMIT: 'resubmit after rejection' });
 
 const plainBindings = (bindings) =>
   bindings.map(({ formId, eventCode, scopeKey, fieldMap }) => ({
@@ -223,6 +224,31 @@ export function createWorkflowsService({
 
     // Other published workflows serving the same form/event/scope in overlapping dates.
     const published = await repository.publishedBindingsForForms(c, formIds);
+
+    // Every event the form starts approval on needs a workflow, or that submission is refused.
+    for (const formId of formIds) {
+      const form = formsById.get(formId);
+      if (!form) continue;
+      const first = bindings.findIndex((b) => b.formId === formId);
+      const missing = (form.triggerEvents ?? []).filter(
+        (event) =>
+          !bindings.some((b) => b.formId === formId && b.eventCode === event) &&
+          !published.some(
+            (o) =>
+              o.workflowId !== version.workflowId && o.formId === formId && o.eventCode === event,
+          ),
+      );
+      if (missing.length) {
+        findings.push(
+          finding(
+            'WARNING',
+            `bindings[${first}]`,
+            'EVENT_NOT_BOUND',
+            `${form.formName} also starts approval on ${missing.map((e) => EVENT_WORDS[e] ?? e.toLowerCase()).join(' and ')}, but no workflow serves it: those submissions would be refused. Tick it under "Starts on".`,
+          ),
+        );
+      }
+    }
     bindings.forEach((binding, i) => {
       for (const other of published) {
         if (other.workflowId === version.workflowId) continue; // superseded by this publication
