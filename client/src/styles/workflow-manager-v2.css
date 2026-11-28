@@ -6292,7 +6292,19 @@ html.dark .zrv-wf2-guide__title {
   font-size: 10px;
 }
 .zrv-wf2-tplformpick__select {
-  flex: 0 1 260px;
+  flex: 0 1 220px;
+}
+.zrv-wf2-tplformpick {
+  gap: 7px;
+  padding: 6px 8px;
+}
+.zrv-wf2-tplformpick__icon {
+  width: 24px;
+  height: 24px;
+}
+.zrv-wf2-tplformpick .zrv-wf2-select__button {
+  min-height: 30px;
+  font-size: 11px;
 }
 .zrv-wf2-tplcomposer {
   grid-template-columns: 170px minmax(0, 1fr);

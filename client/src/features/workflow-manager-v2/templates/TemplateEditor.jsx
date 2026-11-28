@@ -354,15 +354,15 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
                     <span>Choose a data mapping above to see its columns.</span>
                   </div>
                 )}
-                {mapping.status === 'success' && !mappedFields.length && (
+                {mapping.status === 'ready' && !mappedFields.length && (
                   <div className="zrv-wf2-tplpalette__state">
                     <OrvexaIcon name="database" className="size-4" />
                     <span>No published mapping columns for this form.</span>
                   </div>
                 )}
-                {mapping.status === 'success' && mappedFields.length > 0 && (
+                {mapping.status === 'ready' && mappedFields.length > 0 && (
                   <div className="zrv-wf2-tplpalette__group">
-                    <span>{mapping.data?.formName} columns</span>
+                    <span>{forms.data?.items?.find((form) => form.formId === selectedFormId)?.formName ?? 'Mapped'} columns</span>
                     {mappedFields.map((field) => (
                       <button
                         key={field.key}
