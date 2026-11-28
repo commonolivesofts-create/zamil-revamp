@@ -6072,6 +6072,43 @@ html.dark .zrv-wf2-guide__title {
 .zrv-wf2-email__frame--live {
   min-height: 420px;
 }
+
+/* Template workspace accents follow the Zamil white + light green palette (no yellow). */
+.zrv-wf2-tplbar {
+  border-color: color-mix(in srgb, var(--mint) 30%, var(--line));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--mint) 8%, var(--surface-solid)), var(--surface-solid));
+}
+.zrv-wf2-tplframe .zrv-wf2-cardhead__icon[data-tone='accent'] {
+  background: color-mix(in srgb, var(--mint) 16%, var(--surface-solid));
+  color: var(--mint-text, var(--primary-text));
+}
+.zrv-wf2-tpllangs button[aria-pressed='true'] {
+  background: var(--mint);
+  color: #fff;
+}
+.zrv-wf2-tplpalette__group button:hover {
+  border-color: var(--mint);
+  box-shadow: 0 8px 16px -10px var(--mint);
+}
+.zrv-wf2-msgdrop.is-over {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mint) 18%, transparent);
+}
+.zrv-wf2-msgdrop.is-dropped {
+  animation-name: wf2-drop-pop-green;
+}
+@keyframes wf2-drop-pop-green {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--mint) 35%, transparent); }
+  35% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--mint) 18%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.zrv-wf2-msgdrop__tag {
+  background: color-mix(in srgb, var(--mint) 14%, transparent);
+  color: var(--mint-text, var(--primary-text));
+}
+.zrv-wf2-tplmail__subject b {
+  color: var(--mint-text, var(--primary-text));
+}
 @media (max-width: 900px) {
   .zrv-wf2-tplcomposer {
     grid-template-columns: minmax(0, 1fr);

@@ -217,40 +217,49 @@ export function validateTemplate(config, eventCode, fields = null) {
 // --- rendering ------------------------------------------------------------------------------------
 // One shared, self-contained shell for every workflow email. Only constant brand markup goes here;
 // template content is rendered separately and is always escaped before it is placed inside.
+// White + light green Zamil palette; dark green is used sparingly for the logotype and tables.
 const BRAND = Object.freeze({
   green: '#0b4a36',
-  gold: '#e2a214',
-  bg: '#f3f4f6',
-  ink: '#101828',
-  muted: '#667085',
-  line: '#eaecf0',
+  light: '#63ad7b',
+  pale: '#e9f5ee',
+  bg: '#f4f7f5',
+  ink: '#18231d',
+  muted: '#5c6b63',
+  line: '#e3ece7',
 })
 const wrapEmailHtml = (content) =>
   '<div style="background:' +
   BRAND.bg +
   ';padding:24px 12px;font-family:Segoe UI,Arial,sans-serif">' +
-  '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e4e7ec;border-radius:12px">' +
-  '<tr><td style="background:' +
-  BRAND.green +
-  ';padding:16px 20px">' +
+  '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid ' +
+  BRAND.line +
+  ';border-radius:12px">' +
+  '<tr><td style="padding:18px 20px;background:#ffffff;border-bottom:3px solid ' +
+  BRAND.light +
+  '">' +
   '<table role="presentation" cellpadding="0" cellspacing="0"><tr>' +
   '<td style="width:36px;height:36px;background:' +
-  BRAND.gold +
-  ';border-radius:8px;color:' +
+  BRAND.pale +
+  ';border:1px solid ' +
+  BRAND.light +
+  ';border-radius:10px;color:' +
   BRAND.green +
   ';font-size:14px;font-weight:800;text-align:center;vertical-align:middle">ZP</td>' +
-  '<td style="padding-left:10px;color:#ffffff;font-size:15px;font-weight:700;vertical-align:middle">Zamil Plastics' +
-  '<span style="font-weight:400;color:#cfe8dc"> · Zamil Digitalization</span></td>' +
+  '<td style="padding-left:10px;color:' +
+  BRAND.green +
+  ';font-size:15px;font-weight:700;vertical-align:middle">Zamil Plastics' +
+  '<span style="font-weight:400;color:' +
+  BRAND.muted +
+  '"> · Zamil Digitalization</span></td>' +
   '</tr></table></td></tr>' +
-  '<tr><td style="height:4px;background:' +
-  BRAND.gold +
-  ';font-size:0;line-height:0">&nbsp;</td></tr>' +
   '<tr><td style="padding:20px;color:' +
   BRAND.ink +
   ';font-size:14px;line-height:1.5">' +
   content +
   '</td></tr>' +
-  '<tr><td style="padding:12px 20px;background:#f9fafb;border-top:1px solid ' +
+  '<tr><td style="padding:12px 20px;background:' +
+  BRAND.bg +
+  ';border-top:1px solid ' +
   BRAND.line +
   ';color:' +
   BRAND.muted +
@@ -296,7 +305,7 @@ export function renderTemplate(config, context, { test = false } = {}) {
   const tableHtml = (table) =>
     `<table style="border-collapse:collapse;width:100%;margin:10px 0 14px;font-size:12.5px;border:1px solid #d0d5dd"><caption style="text-align:start;font-weight:700;color:#0b4a36;padding:4px 0">${escapeHtml(table.label)}</caption>` +
     `<thead><tr>${table.columns.map((c) => `<th style="background:#0b4a36;color:#ffffff;border:1px solid #0b4a36;padding:6px 8px;text-align:start">${escapeHtml(c)}</th>`).join('')}</tr></thead>` +
-    `<tbody>${table.rows.map((row, index) => `<tr style="background:${index % 2 ? '#f9fafb' : '#ffffff'}">${row.map((v) => `<td style="border:1px solid #e4e7ec;padding:6px 8px">${escapeHtml(plainValue(v))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    `<tbody>${table.rows.map((row, index) => `<tr style="background:${index % 2 ? '#f4f7f5' : '#ffffff'}">${row.map((v) => `<td style="border:1px solid #e3ece7;padding:6px 8px">${escapeHtml(plainValue(v))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   const linesText = () => tablesText(allTables());
   const linesHtml = () => allTables().map(tableHtml).join('');
   const historyText = () => tablesText(context.history ?? []);
@@ -350,7 +359,7 @@ export function renderTemplate(config, context, { test = false } = {}) {
     '\n\nThis message was sent by the Zamil Digitalization workflow. Links require sign-in.';
   const content =
     (test
-      ? '<p style="padding:8px 12px;background:#fef0c7;border-radius:6px">Test message — not a real request.</p>'
+      ? '<p style="padding:8px 12px;background:#e9f5ee;border-left:3px solid #63ad7b;border-radius:6px;color:#0b4a36">Test message — not a real request.</p>'
       : '') +
     sections
       .map(

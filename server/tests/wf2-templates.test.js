@@ -101,6 +101,7 @@ describe('V2 template rules and rendering', () => {
     assert.ok(html.includes('Basic salary') && html.includes('5000'), 'authored table rendered');
     assert.ok(html.includes('Approval history') && html.includes('SUBMITTED'), 'history table rendered');
     assert.ok(html.includes('background:#0b4a36'), 'tables use the shared brand colour');
+    assert.ok(!html.includes('#e2a214') && !html.includes('#fef0c7'), 'no yellow in the Zamil theme');
     assert.ok(text.includes('Costs') && text.includes('Basic salary | 5000 | Per month'));
   });
 });
