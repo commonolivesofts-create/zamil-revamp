@@ -20,6 +20,8 @@ A template has an **event** (Task assigned, Approved, Rejected, Reminder, FYI, â
 
 **Rule of thumb:** if a placeholder would be blank or wrong for one of the forms, don't put it in a shared template. Use `{{lines}}` for a form-specific detail block, or make a second template for that form.
 
+**Naming:** name a template after the form it belongs to, e.g. `Personal requisition - task assigned` / `PR_TASK_ASSIGNED`; name genuinely shared templates `Workflow - task assigned (shared)` / `WF_TASK_ASSIGNED`. The prefix (`PR_`, `IV_`, `WF_`) makes ownership obvious. Codes are permanent, so choose the prefix before publishing.
+
 ## 2. What the legacy recruitment forms actually did
 
 Read-only analysis of `C:\xampp\htdocs\zpil_codebase` (root + `pmform_codebase`):

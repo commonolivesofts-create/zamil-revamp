@@ -82,14 +82,14 @@ Use these names and codes (codes are permanent, uppercase with underscores, maxi
 
 | Event | Template **name** to type | Template **code** to type | Use the format from |
 |---|---|---|---|
-| Task assigned | `WF Task assigned - shared` | `WF_TASK_ASSIGNED` | *Task assigned (`TASK_ASSIGNED`)* below |
-| Approved | `WF Request approved - shared` | `WF_APPROVED` | *Request approved (`APPROVED`)* below |
-| Rejected | `WF Request rejected - shared` | `WF_REJECTED` | *Rejected (`REJECTED`)* below |
-| Reminder | `WF Reminder - shared` | `WF_REMINDER` | *Reminder (`REMINDER`)* below |
-| Information requested | `WF Information requested - shared` | `WF_RFI_REQUESTED` | *Information requested (`RFI_REQUESTED`)* below |
-| FYI | `WF FYI - shared` | `WF_FYI` | *FYI (`FYI`)* below |
+| Task assigned | `Personal requisition - task assigned` | `PR_TASK_ASSIGNED` | *Task assigned (`TASK_ASSIGNED`)* below |
+| Approved | `Personal requisition - approved` | `PR_APPROVED` | *Request approved (`APPROVED`)* below |
+| Rejected | `Personal requisition - rejected` | `PR_REJECTED` | *Rejected (`REJECTED`)* below |
+| Reminder | `Personal requisition - reminder` | `PR_REMINDER` | *Reminder (`REMINDER`)* below |
+| Information requested | `Personal requisition - information requested` | `PR_RFI_REQUESTED` | *Information requested (`RFI_REQUESTED`)* below |
+| FYI | `Personal requisition - FYI` | `PR_FYI` | *FYI (`FYI`)* below |
 
-These are **shared** templates: they use only common placeholders, so you can select the same codes in the interview, orientation and other workflows. If approvers need requisition-specific fields (job, department), make a second template named `WF Task assigned - Personal requisition` with code `WF_TASK_ASSIGNED_PR` and add `{{field.jobName}}` / `{{field.department}}` using **Insert a value** — see [Guide 11](11-EMAIL-STRATEGY-AND-REUSE.md). Pick that one in this workflow instead of the shared one.
+The `PR_` prefix makes it obvious these templates belong to the Personal requisition workflow. If approvers need requisition-specific fields (job, department), add `{{field.jobName}}` / `{{field.department}}` with **Insert a value** to the relevant template. To reuse a template in another form later, either keep its placeholders generic and also create a shared `WF ...` template, or copy it with a new code (for example `IV_TASK_ASSIGNED` for interview) — see [Guide 11](11-EMAIL-STRATEGY-AND-REUSE.md). Codes cannot be changed after publishing, so choose the prefix before you create it.
 
 ### 6. Save, check, simulate, publish
 1. **Save draft** — the checks run on every save.
