@@ -113,16 +113,6 @@ export default function Wf2TemplatePage() {
             }
           >
             <Wf2Feedback feedback={toggle ? null : action.feedback} />
-            <div className="zrv-wf2-versions-bar">
-              <ActiveBadge active={t.isActive} />
-              <nav className="zrv-wf2-versions" aria-label="Versions">
-                {t.versions.map((v) => (
-                  <button key={v.templateVersionId} type="button" className="zrv-wf2-version" aria-current={v.templateVersionId === selected?.templateVersionId ? 'true' : undefined} onClick={() => { setFlash(null); select(v.templateVersionId) }}>
-                    Version {v.versionNo} <LifecycleBadge state={v.lifecycleState} />
-                  </button>
-                ))}
-              </nav>
-            </div>
             {selected && (
               <VersionEditor
                 key={`${selected.templateVersionId}:${selected.rowVersion}`}
@@ -131,6 +121,7 @@ export default function Wf2TemplatePage() {
                 hasOpenVersion={t.versions.some((v) => OPEN.includes(v.lifecycleState))}
                 carry={{ flash, setFlash }}
                 onEditorStatus={setEditorStatus}
+                onSelectVersion={(id) => { setFlash(null); select(id) }}
                 onChanged={(id) => {
                   template.reload()
                   select(id)
@@ -170,7 +161,7 @@ export default function Wf2TemplatePage() {
   )
 }
 
-function VersionEditor({ template, meta, hasOpenVersion, carry, onEditorStatus, onChanged }) {
+function VersionEditor({ template, meta, hasOpenVersion, carry, onEditorStatus, onSelectVersion, onChanged }) {
   const version = useResource(`wf2-tplv:${meta.templateVersionId}:${meta.rowVersion}`, (signal) =>
     wf2Service.getTemplateVersion(template.templateId, meta.templateVersionId, { signal }),
   )
@@ -192,6 +183,7 @@ function VersionEditor({ template, meta, hasOpenVersion, carry, onEditorStatus, 
               roles={roles.data ?? []}
               carry={carry}
               onEditorStatus={onEditorStatus}
+              onSelectVersion={onSelectVersion}
               onChanged={onChanged}
             />
           )}
@@ -201,7 +193,7 @@ function VersionEditor({ template, meta, hasOpenVersion, carry, onEditorStatus, 
   )
 }
 
-function Editor({ template, detail, hasOpenVersion, vocabulary, resolvers, roles, carry, onEditorStatus, onChanged }) {
+function Editor({ template, detail, hasOpenVersion, vocabulary, resolvers, roles, carry, onEditorStatus, onSelectVersion, onChanged }) {
   const { can } = usePermissions()
   const action = useWf2Action()
   const [config, setConfig] = useState(detail.config)
@@ -234,9 +226,27 @@ function Editor({ template, detail, hasOpenVersion, vocabulary, resolvers, roles
     <>
       <div className="zrv-wf2-tplframe">
         <div className="zrv-wf2-tplbar">
-          <div>
-            <b>Template content</b>
-            <small>{editable ? 'Draft — checked on every save.' : 'Read only. Published versions never change; start a new version to make changes.'}</small>
+          <div className="zrv-wf2-tplbar__info">
+            <div>
+              <b>Template content</b>
+              <small>{editable ? 'Draft — checked on every save.' : 'Read only. Published versions never change; start a new version to make changes.'}</small>
+            </div>
+            <div className="zrv-wf2-tplbar__meta">
+              <ActiveBadge active={template.isActive} />
+              <nav className="zrv-wf2-versions zrv-wf2-tplversions" aria-label="Versions">
+                {template.versions.map((version) => (
+                  <button
+                    key={version.templateVersionId}
+                    type="button"
+                    className="zrv-wf2-version"
+                    aria-current={version.templateVersionId === detail.templateVersionId ? 'true' : undefined}
+                    onClick={() => onSelectVersion(version.templateVersionId)}
+                  >
+                    V{version.versionNo} <LifecycleBadge state={version.lifecycleState} />
+                  </button>
+                ))}
+              </nav>
+            </div>
           </div>
           <div className="zrv-wf2-tplbar__actions">
           <>

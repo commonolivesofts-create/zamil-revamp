@@ -5608,6 +5608,31 @@ html.dark .zrv-wf2-guide__title {
   align-items: center;
   gap: 6px;
 }
+.zrv-wf2-tplbar__info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.zrv-wf2-tplbar__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.zrv-wf2-tplversions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+}
+.zrv-wf2-tplversions .zrv-wf2-version {
+  padding: 3px 8px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 750;
+}
 .zrv-wf2-tplwork {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
