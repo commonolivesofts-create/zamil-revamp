@@ -170,8 +170,10 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
   const [samples, setSamples] = useState(() => Object.fromEntries(FIELD_ITEMS.map(([key]) => [`field.${key}`, SAMPLES[`field.${key}`]])))
   // The preview is rendered by the server's mail renderer — identical to a delivered email.
   const [live, setLive] = useState({ pending: true, email: null, error: null })
+  const [frameHeight, setFrameHeight] = useState(260)
   const [sendState, setSendState] = useState(null)
   const liveSeq = useRef(0)
+  const frameRef = useRef(null)
   const [dragOver, setDragOver] = useState(false)
   const [dropped, setDropped] = useState(false)
   const focused = useRef('body')
@@ -438,7 +440,19 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
             {live.email && (
               <>
                 <p className="zrv-wf2-tplmail__subject"><b>Subject</b> {live.email.subject}</p>
-                <iframe title="Live email preview" sandbox="" srcDoc={live.email.html} className="zrv-wf2-email__frame zrv-wf2-email__frame--live" />
+                <iframe
+                  ref={frameRef}
+                  title="Live email preview"
+                  sandbox="allow-same-origin"
+                  scrolling="no"
+                  srcDoc={live.email.html}
+                  className="zrv-wf2-email__frame zrv-wf2-email__frame--live"
+                  style={{ height: frameHeight }}
+                  onLoad={() => {
+                    const height = frameRef.current?.contentDocument?.body?.scrollHeight
+                    if (height) setFrameHeight(Math.max(260, height + 24))
+                  }}
+                />
               </>
             )}
           </div>

@@ -6216,6 +6216,50 @@ html.dark .zrv-wf2-guide__title {
 .zrv-wf2-tplsamples__list {
   max-height: 130px;
 }
+
+/* Clean SaaS layout: no nested scrollbars, a calm 70/30 split. */
+.zrv-wf2-tplwork {
+  grid-template-columns: minmax(0, 7fr) minmax(290px, 3fr);
+  gap: 12px;
+}
+.zrv-wf2-tplmain {
+  min-width: 0;
+}
+.zrv-wf2-tplside {
+  position: sticky;
+  top: 12px;
+  max-height: none;
+  overflow: visible;
+  min-width: 0;
+}
+.zrv-wf2-tplcomposer {
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 8px;
+}
+.zrv-wf2-tplpalette {
+  max-height: 320px;
+  overflow: auto;
+}
+.zrv-wf2-tplsamples__list {
+  max-height: 130px;
+  overflow: auto;
+}
+.zrv-wf2-email__frame--live {
+  min-height: 260px;
+  overflow: hidden;
+}
+.zrv-wf2-tables__sheet {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+@media (max-width: 1020px) {
+  .zrv-wf2-tplwork {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .zrv-wf2-tplside {
+    position: static;
+  }
+}
 @media (max-width: 900px) {
   .zrv-wf2-tplcomposer {
     grid-template-columns: minmax(0, 1fr);
