@@ -78,7 +78,7 @@ export default function Wf2TemplatePage() {
             : null
         const publish = async () => {
           const outcome = await action.run(
-            () => wf2Service.templateAction(template.templateId, selected.templateVersionId, publishAction.action, { rowVersion: editorStatus.rowVersion, comment: null }),
+            () => wf2Service.templateAction(t.templateId, selected.templateVersionId, publishAction.action, { rowVersion: editorStatus.rowVersion, comment: null }),
             { success: (value) => `Version ${value.versionNo} is now ${value.lifecycleState.toLowerCase()}.` },
           )
           setConfirmPublish(false)
