@@ -83,13 +83,8 @@ export default function Wf2TemplatePage() {
           )
           setConfirmPublish(false)
           if (outcome.status === 'success') {
-            setEditorStatus(null)
-            if (forForm) {
-              navigate(`${PATHS.templates}?forForm=${encodeURIComponent(forForm)}`)
-              return
-            }
-            template.reload()
-            select(selected.templateVersionId)
+            // Return to the list so another template can be created straight away.
+            navigate(forForm ? `${PATHS.templates}?forForm=${encodeURIComponent(forForm)}` : PATHS.templates)
           }
         }
         return (
