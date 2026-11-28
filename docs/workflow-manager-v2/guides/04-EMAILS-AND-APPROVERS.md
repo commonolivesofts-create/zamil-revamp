@@ -52,7 +52,7 @@ Approvers must have an active application account; otherwise they could not act.
 - Returned
 - Cancelled
 
-The editor shows a **value palette** to the left of the message: request values, approval values, and — when you arrived from a form's email setup — the **exact columns selected in that form's published data mapping** (with the Oracle column name under each business label). **Drag a value into the message** (or click it) to insert it where you want. **Add table here** inserts `{{lines}}` at the cursor and opens a small editable grid for columns and rows. The right-hand **Live preview** is rendered by the same server renderer used for real delivery, so its branded layout, tables and history match the email that will be sent.
+The editor shows a **value palette** to the left of the message: request values, approval values, and — when you arrived from a form's email setup — the **exact columns selected in that form's published data mapping** (with the Oracle column name under each business label). **Drag a value into the message** (or click it) to insert it where you want. *Author-owned detail tables are temporarily unavailable; the server still renders mapped detail lines and `{{history}}`.* The right-hand **Live preview** is rendered by the same server renderer used for real delivery, so its branded layout, tables and history match the email that will be sent.
 
 Then:
 

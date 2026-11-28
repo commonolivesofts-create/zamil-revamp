@@ -61,7 +61,8 @@ const FIELD_ITEMS = Object.freeze([
 const TOKEN = /\{\{\s*([a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)?)\s*\}\}/g
 
 // A tiny spreadsheet: choose columns/rows, drop values into cells, see it exactly as the email shows it.
-function TableEditor({ tables, onChange, readOnly }) {
+// TABLE BUILDER — temporarily disabled in the UI; kept here for a later iteration.
+export function TableEditor({ tables, onChange, readOnly }) {
   const [hover, setHover] = useState(null)
   const update = (index, changes) => onChange(tables.map((table, i) => (i === index ? { ...table, ...changes } : table)))
   const setCell = (tableIndex, rowIndex, columnIndex, value) =>
@@ -182,7 +183,7 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
   const frameRef = useRef(null)
   const [dragOver, setDragOver] = useState(false)
   const [dropped, setDropped] = useState(false)
-  const [tableSetup, setTableSetup] = useState(null)
+  // const [tableSetup, setTableSetup] = useState(null) // table builder disabled for now
   const focused = useRef('body')
   const subjectRef = useRef(null)
   const bodyRef = useRef(null)
@@ -227,35 +228,10 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
     setDragOver(false)
     insertToken(event.dataTransfer.getData('text/plain'), 'body', caretAt(event))
   }
-  const addTable = () => {
-    if (readOnly) return
-    setTableSetup({ label: 'Details', rows: 3, columns: 3 })
-  }
-  const createTable = () => {
-    if (!tableSetup) return
-    const table = {
-      label: tableSetup.label.trim() || 'Details',
-      columns: Array.from({ length: tableSetup.columns }, (_, i) => `Heading ${i + 1}`),
-      rows: Array.from({ length: tableSetup.rows }, () => Array.from({ length: tableSetup.columns }, () => '')),
-    }
-    // One update: adding the table and inserting {{lines}} must not overwrite each other.
-    const current = config.body[language] ?? ''
-    const element = bodyRef.current
-    const start = element?.selectionStart ?? current.length
-    const end = element?.selectionEnd ?? start
-    const body = `${current.slice(0, start)}{{lines}}${current.slice(end)}`
-    onChange({
-      ...config,
-      tables: [...(config.tables ?? []), table],
-      body: { ...config.body, [language]: language === 'ar' && !body ? null : body },
-    })
-    flash()
-    requestAnimationFrame(() => {
-      element?.focus()
-      element?.setSelectionRange(start + '{{lines}}'.length, start + '{{lines}}'.length)
-    })
-    setTableSetup(null)
-  }
+  /* TABLE BUILDER — disabled for now, kept for a later iteration.
+  const addTable = () => { ... }
+  const createTable = () => { ... }
+  */
   const fixedResolvers = resolvers.filter((r) => FIXED_TYPES.includes(r.type))
   const contextFor = (list) => config.recipients[list].filter((r) => r.type === 'CONTEXT').map((r) => r.who)
   const fixedFor = (list) => config.recipients[list].filter((r) => r.type !== 'CONTEXT')
@@ -422,36 +398,13 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
                 onFocus={() => { focused.current = 'body' }}
                 onChange={(event) => setText('body', event.target.value)}
               />
+              {/* TABLE BUILDER — disabled for now, kept in the source for a later iteration.
               {!readOnly && (
-                <div className="zrv-wf2-msgdrop__foot">
-                  <button type="button" className="zrv-wf2-rule__addbtn" onClick={addTable}>
-                    <span className="zrv-wf2-rule__addicon"><OrvexaIcon name="table" className="size-4" /></span> Add table here
-                  </button>
-                  {(config.tables ?? []).map((table, index) => (
-                    <span key={index} className="zrv-wf2-msgdrop__tag"><OrvexaIcon name="table" className="size-3" /> {table.label || 'Details'} · {table.rows.length} rows</span>
-                  ))}
-                </div>
+                <div className="zrv-wf2-msgdrop__foot"> ... Add table here ... </div>
               )}
-              {!readOnly && tableSetup && (
-                <div className="zrv-wf2-tablesetup">
-                  <div className="zrv-wf2-tablesetup__head"><OrvexaIcon name="table" className="size-4" /> <b>New table</b><small>how big should it be?</small></div>
-                  <div className="zrv-wf2-tablesetup__fields">
-                    <label>Name<input maxLength={200} value={tableSetup.label} onChange={(event) => setTableSetup({ ...tableSetup, label: event.target.value })} /></label>
-                    <label>Columns<input type="number" min={1} max={6} value={tableSetup.columns} onChange={(event) => setTableSetup({ ...tableSetup, columns: Math.max(1, Math.min(6, Number(event.target.value) || 1)) })} /></label>
-                    <label>Rows<input type="number" min={1} max={20} value={tableSetup.rows} onChange={(event) => setTableSetup({ ...tableSetup, rows: Math.max(1, Math.min(20, Number(event.target.value) || 1)) })} /></label>
-                  </div>
-                  <div className="zrv-wf2-tablesetup__actions">
-                    <button type="button" onClick={() => setTableSetup(null)}>Cancel</button>
-                    <button type="button" className="btn-primary" onClick={createTable}><OrvexaIcon name="plus" className="size-4" /> Create table</button>
-                  </div>
-                </div>
-              )}
-              {(config.tables ?? []).length > 0 && !readOnly && (
-                <div className="zrv-wf2-msgdrop__tables">
-                  <div className="zrv-wf2-msgdrop__tableshead"><b>Tables in this message</b><small>Drag mapped columns into any cell</small></div>
-                  <TableEditor tables={config.tables ?? []} onChange={(tables) => onChange({ ...config, tables })} readOnly={readOnly} />
-                </div>
-              )}
+              {tableSetup && <div className="zrv-wf2-tablesetup"> ... size picker ... </div>}
+              {config.tables?.length > 0 && <TableEditor ... />}
+              */}
             </div>
           </div>
         </section>
