@@ -4,6 +4,7 @@ import usePermissions from '@/features/access/usePermissions.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import ApproverEditor from '../designer/ApproverEditor.jsx'
 import FindingsPanel from '../components/FindingsPanel.jsx'
+import SearchSelect from '../components/SearchSelect.jsx'
 import { WF2, describeWf2Failure } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 import { Wf2Feedback } from '../components/Wf2Ui.jsx'
@@ -158,12 +159,17 @@ function TableEditor({ tables, onChange, readOnly }) {
 // Compact two-column editor: write on the left, live preview and checks on the right.
 export default function TemplateEditor({ ids, eventCode, config, onChange, readOnly, vocabulary, resolvers, roles, dirty, findings, formId }) {
   const { can } = usePermissions()
+  // Auto-set from the guided flow; otherwise the author picks the form here.
+  const [selectedFormId, setSelectedFormId] = useState(formId ?? '')
+  const forms = useResource(can(WF2.FORMS_VIEW) ? 'wf2-tpl-forms' : null, (signal) =>
+    wf2Service.listForms({ pageSize: 100, status: 'ACTIVE', sortBy: 'FORM_NAME' }, { signal }),
+  )
   // The published data mapping's selected columns become draggable form values here.
-  const mapping = useResource(formId ? `wf2-tpl-mapping:${formId}` : null, async (signal) => {
-    const versions = await wf2Service.listMappings(formId, { signal })
+  const mapping = useResource(selectedFormId ? `wf2-tpl-mapping:${selectedFormId}` : null, async (signal) => {
+    const versions = await wf2Service.listMappings(selectedFormId, { signal })
     const published = versions.find((version) => version.lifecycleState === 'PUBLISHED')
     if (!published) return null
-    return wf2Service.getMapping(formId, published.mappingId, { signal })
+    return wf2Service.getMapping(selectedFormId, published.mappingId, { signal })
   })
   const [language, setLanguage] = useState('en')
   // Named sample values, prefilled from the defaults below. Editing a row updates the preview live.
@@ -299,6 +305,27 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
                 <button key={code} type="button" aria-pressed={language === code} onClick={() => setLanguage(code)}>{label}</button>
               ))}
             </div>
+          </div>
+          <div className="zrv-wf2-tplformpick">
+            <span className="zrv-wf2-tplformpick__icon" aria-hidden="true"><OrvexaIcon name="database" /></span>
+            <div className="zrv-wf2-tplformpick__text">
+              <b>Data mapping</b>
+              <small>{selectedFormId ? 'Columns from this form’s published mapping' : 'Choose a form to see its mapped columns'}</small>
+            </div>
+            <SearchSelect
+              className="zrv-wf2-tplformpick__select"
+              ariaLabel="Form data mapping"
+              placeholder="No form (sample columns)"
+              value={selectedFormId}
+              disabled={readOnly}
+              options={[
+                { value: '', label: 'No form (sample columns)' },
+                ...(forms.data?.items ?? [])
+                  .filter((form) => form.publishedMappingNo !== null)
+                  .map((form) => ({ value: form.formId, label: `${form.formName} (${form.formCode})` })),
+              ]}
+              onChange={setSelectedFormId}
+            />
           </div>
           <label className="zrv-wf2-tplfield">
             <span>Subject</span>
