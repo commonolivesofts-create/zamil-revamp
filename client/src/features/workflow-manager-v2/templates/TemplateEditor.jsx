@@ -183,6 +183,7 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
   const frameRef = useRef(null)
   const [dragOver, setDragOver] = useState(false)
   const [dropped, setDropped] = useState(false)
+  const [showCommon, setShowCommon] = useState(false)
   // const [tableSetup, setTableSetup] = useState(null) // table builder disabled for now
   const focused = useRef('body')
   const subjectRef = useRef(null)
@@ -191,6 +192,9 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
 
   // The side column is intentionally limited to the selected form's mapped columns.
   const mappedFields = mapping.data?.config?.fields ?? []
+  // Event placeholders are available in a compact strip above the message, not in that column.
+  const commonNames = ['form.name', 'request.reference', 'requester.name', 'requester.number', 'level.name', 'task.assignee', 'task.dueAt', 'action.actor', 'action.comment', 'link.task', 'link.form', 'history']
+  const commonValues = vocabulary.placeholders.filter((p) => p.events.includes(eventCode) && commonNames.includes(p.name))
   const setText = (part, value) => onChange({ ...config, [part]: { ...config[part], [language]: language === 'ar' && !value ? null : value } })
   const flash = () => {
     setDropped(true)
@@ -390,6 +394,18 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
                 <span>Message</span>
                 <small>{readOnly ? 'Published version — read only' : 'Drag a value here, or click one'}</small>
               </div>
+              {!readOnly && (
+                <div className="zrv-wf2-common">
+                  <button type="button" className="zrv-wf2-common__toggle" aria-expanded={showCommon} onClick={() => setShowCommon((was) => !was)}>
+                    <OrvexaIcon name="braces" className="size-3" /> Common values <small>{showCommon ? 'hide' : 'show'}</small>
+                  </button>
+                  {showCommon && commonValues.map((item) => (
+                    <button key={item.name} type="button" className="zrv-wf2-common__chip" title={`Insert {{${item.name}}}`} onClick={() => insertToken(`{{${item.name}}}`, 'body')}>
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               {readOnly ? (
                 <div className="zrv-wf2-tplreadonly" dir={language === 'ar' ? 'rtl' : 'ltr'}>
                   {String(config.body[language] ?? '').split(/\n\s*\n/).map((part, index) => (

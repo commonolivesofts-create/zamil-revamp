@@ -57,7 +57,7 @@ The editor shows a **value palette** to the left of the message: request values,
 Then:
 
 1. **Subject and message.** Write the English text and, optionally, Arabic. Use **Insert a value** to add placeholders such as *Form name*, *Request reference*, *Requester name*, *Approval level*, *Comment of this action*, *Information requested*, *Link to the task* or *Detail lines*.
-   - Workflow fields are written as `{{field.division}}`. A workflow can only use a template whose fields it has.
+   - Workflow fields are written as `{{field.division}}`. A workflow can only use a template whose fields it has. The left palette lists only the selected form's mapped columns; event values such as `{{form.name}}`, `{{action.actor}}` and `{{history}}` are available from the **Common values** strip above the message, or you can type them directly.
    - `{{lines}}` renders the **Detail tables** you author in the template (columns and rows) and the form's mapped detail lines.
    - `{{history}}` renders the request's **approval history** as a table (last 5 actions: when, who, action, comment). It is filled from real request actions; previews show sample rows.
    - Text is plain: a blank line starts a paragraph, and anything that looks like HTML is shown as text.

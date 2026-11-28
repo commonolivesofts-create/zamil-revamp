@@ -6421,6 +6421,39 @@ html.dark .zrv-wf2-guide__title {
 .zrv-wf2-tplreadonly p:last-child {
   margin-bottom: 0;
 }
+.zrv-wf2-common {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.zrv-wf2-common__toggle,
+.zrv-wf2-common__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-solid);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.zrv-wf2-common__toggle {
+  border-color: color-mix(in srgb, var(--mint) 35%, var(--line));
+  color: var(--mint-text, var(--primary-text));
+}
+.zrv-wf2-common__toggle small {
+  font-weight: 500;
+}
+.zrv-wf2-common__chip:hover,
+.zrv-wf2-common__toggle:hover {
+  border-color: var(--mint);
+  color: var(--text);
+}
 .zrv-wf2-tplpalette {
   max-height: 320px;
   overflow: auto;
