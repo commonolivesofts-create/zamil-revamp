@@ -59,6 +59,25 @@ describe('V2 template rules and rendering', () => {
     ]);
   });
 
+  it('warns when the same recipient is listed twice', () => {
+    const config = CONFIG();
+    config.recipients = {
+      to: [{ type: 'CONTEXT', who: 'REQUESTER' }],
+      cc: [
+        { type: 'CONTEXT', who: 'REQUESTER' },
+        { type: 'CONTEXT', who: 'PRIOR_APPROVERS' },
+      ],
+      bcc: [],
+    };
+    const duplicate = validateTemplate(config, 'APPROVED').filter(
+      (f) => f.code === 'RECIPIENT_DUPLICATE',
+    );
+    assert.deepEqual(
+      duplicate.map((f) => [f.path, f.message]),
+      [['recipients.cc[0]', 'The requester is already in TO. Keep each recipient once.']],
+    );
+  });
+
   it('renders bilingual, escaped messages in a fixed layout', () => {
     const context = sampleContext({
       fields: { division: '<img src=x onerror=alert(1)>' },
@@ -99,9 +118,15 @@ describe('V2 template rules and rendering', () => {
     ];
     const { html, text } = renderTemplate(config, sampleContext(), { test: true });
     assert.ok(html.includes('Basic salary') && html.includes('5000'), 'authored table rendered');
-    assert.ok(html.includes('Approval history') && html.includes('SUBMITTED'), 'history table rendered');
+    assert.ok(
+      html.includes('Approval history') && html.includes('SUBMITTED'),
+      'history table rendered',
+    );
     assert.ok(html.includes('background:#0b4a36'), 'tables use the shared brand colour');
-    assert.ok(!html.includes('#e2a214') && !html.includes('#fef0c7'), 'no yellow in the Zamil theme');
+    assert.ok(
+      !html.includes('#e2a214') && !html.includes('#fef0c7'),
+      'no yellow in the Zamil theme',
+    );
     assert.ok(text.includes('Costs') && text.includes('Basic salary | 5000 | Per month'));
   });
 });

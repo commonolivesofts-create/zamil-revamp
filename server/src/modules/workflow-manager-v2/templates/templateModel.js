@@ -201,6 +201,29 @@ export function validateTemplate(config, eventCode, fields = null) {
       }
     });
   }
+  // The same people twice (in To and CC, or twice in one list) get one e-mail but read sloppy.
+  const seen = new Map();
+  for (const [list, rules] of [
+    ['to', to],
+    ['cc', cc],
+    ['bcc', bcc],
+  ]) {
+    rules.forEach((rule, i) => {
+      const key = JSON.stringify(rule);
+      if (seen.has(key)) {
+        const label =
+          rule.type === 'CONTEXT' ? CONTEXT_RECIPIENTS[rule.who].label : 'This recipient';
+        findings.push(
+          finding(
+            'WARNING',
+            `recipients.${list}[${i}]`,
+            'RECIPIENT_DUPLICATE',
+            `${label} is already in ${seen.get(key).toUpperCase()}. Keep each recipient once.`,
+          ),
+        );
+      } else seen.set(key, list);
+    });
+  }
   if (!config.subject.ar !== !config.body.ar) {
     findings.push(
       finding(
@@ -226,7 +249,7 @@ const BRAND = Object.freeze({
   ink: '#18231d',
   muted: '#5c6b63',
   line: '#e3ece7',
-})
+});
 const wrapEmailHtml = (content) =>
   '<div style="background:' +
   BRAND.bg +
@@ -402,9 +425,9 @@ export function sampleContext({
     },
     fields,
     links: { task: `${base}/workflow-manager-v2`, form: `${base}/workflow-manager-v2` },
-    lines:
-      lines ??
-      [{ label: 'Detail lines', columns: ['Item', 'Quantity'], rows: [['Sample item', 1]] }],
+    lines: lines ?? [
+      { label: 'Detail lines', columns: ['Item', 'Quantity'], rows: [['Sample item', 1]] },
+    ],
     history: history ?? [
       {
         label: 'Approval history',
