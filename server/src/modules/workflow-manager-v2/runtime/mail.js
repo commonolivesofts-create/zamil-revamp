@@ -26,7 +26,7 @@ const STATUS_TEXT = {
 };
 
 /** Template context with the request's real values (templateModel.renderTemplate). */
-export function runtimeContext(instance, values, linkBase) {
+export function runtimeContext(instance, values, linkBase, history = []) {
   const base = linkBase ? linkBase.replace(/\/+$/, '') : '';
   const snapshot = instance.snapshot ?? {};
   const formLink = recordLink(instance.detailRoute, instance.recordKey);
@@ -54,6 +54,7 @@ export function runtimeContext(instance, values, linkBase) {
       form: base && formLink ? `${base}${formLink}` : '',
     },
     lines: snapshot.lines ?? [],
+    history,
   };
 }
 
@@ -174,7 +175,27 @@ export function createMailer({
     if (!pin?.templateVersionId) return [];
     const version = await templates.findVersion(c, pin.templateVersionId);
     if (!version) return [];
-    const message = renderTemplate(version.config, runtimeContext(instance, values, linkBase));
+    // History is a best-effort enrichment: a missing log must never block the email.
+    let history = [];
+    try {
+      const actions = await repository.listActions(c, instance.instanceId);
+      if (actions.length)
+        history = [
+          {
+            label: 'Approval history',
+            columns: ['When', 'Who', 'Action', 'Comment'],
+            rows: actions.slice(-5).map((action) => [
+              fmt(action.actedAt),
+              action.actorName ?? action.toName ?? '',
+              action.actionCode ?? '',
+              action.comment ?? '',
+            ]),
+          },
+        ];
+    } catch {
+      // The message still renders with the other request values.
+    }
+    const message = renderTemplate(version.config, runtimeContext(instance, values, linkBase, history));
     const recipients = [];
     for (const list of ['to', 'cc', 'bcc']) {
       for (const rule of version.config.recipients?.[list] ?? []) {

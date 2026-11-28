@@ -62,6 +62,19 @@ export const templateConfigSchema = Joi.object({
     ar: Joi.string().trim().max(20000).pattern(MULTILINE).allow(null, '').empty('').default(null),
   }).required(),
   recipients: Joi.object({ to: recipients, cc: recipients, bcc: recipients }).required(),
+  // Author-owned detail tables: rendered by {{lines}} as label + columns + rows.
+  tables: Joi.array()
+    .items(
+      Joi.object({
+        label: Joi.string().trim().min(1).max(200).required(),
+        columns: Joi.array().items(Joi.string().trim().min(1).max(200).required()).min(1).max(6).required(),
+        rows: Joi.array()
+          .items(Joi.array().items(Joi.string().trim().max(500).allow('').required()).max(6))
+          .max(20),
+      }),
+    )
+    .max(5)
+    .default([]),
 });
 
 export const templateIdParams = Joi.object({ templateId: id.required() });

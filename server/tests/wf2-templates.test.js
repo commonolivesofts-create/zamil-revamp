@@ -83,6 +83,26 @@ describe('V2 template rules and rendering', () => {
     assert.ok(text.includes('Sample item | 1'));
     assert.ok(text.includes('Links require sign-in'));
   });
+
+  it('renders authored detail tables and the approval history table', () => {
+    const config = CONFIG();
+    config.body.en = 'Details\n\n{{lines}}\n\nHistory\n\n{{history}}';
+    config.tables = [
+      {
+        label: 'Costs',
+        columns: ['Item', 'Value', 'Note'],
+        rows: [
+          ['Basic salary', '5000', 'Per month'],
+          ['Housing', '1500', ''],
+        ],
+      },
+    ];
+    const { html, text } = renderTemplate(config, sampleContext(), { test: true });
+    assert.ok(html.includes('Basic salary') && html.includes('5000'), 'authored table rendered');
+    assert.ok(html.includes('Approval history') && html.includes('SUBMITTED'), 'history table rendered');
+    assert.ok(html.includes('background:#0b4a36'), 'tables use the shared brand colour');
+    assert.ok(text.includes('Costs') && text.includes('Basic salary | 5000 | Per month'));
+  });
 });
 
 describe('V2 template API (M4b)', () => {

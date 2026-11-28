@@ -209,7 +209,9 @@ Details: {{lines}}
 Open the form: {{link.form}}
 ```
 
-**Available placeholders:** `form.name`, `form.code`, `request.reference`, `request.status`, `request.submittedAt`, `requester.name`, `requester.number`, `level.name`, `task.assignee`, `task.dueAt`, `action.name`, `action.actor`, `action.comment`, `rfi.question`, `rfi.answer`, `link.task`, `link.form`, `lines`. Only use placeholders valid for the chosen event — the checks report unknown or out-of-context ones.
+**Available placeholders:** `form.name`, `form.code`, `request.reference`, `request.status`, `request.submittedAt`, `requester.name`, `requester.number`, `level.name`, `task.assignee`, `task.dueAt`, `action.name`, `action.actor`, `action.comment`, `rfi.question`, `rfi.answer`, `link.task`, `link.form`, `lines`, `history`. Only use placeholders valid for the chosen event — the checks report unknown or out-of-context ones.
+
+**Tables in an email:** open **Detail tables** in the template editor, add a table with up to 6 columns and 20 rows (columns separated by commas, one row per line with `|` between values), then put `{{lines}}` where you want it in the message. Put `{{history}}` in the message to show the last 5 approval actions as a table — approvers see exactly who acted and what they commented before them.
 
 ## Share the workflow with another form
 

@@ -56,6 +56,8 @@ Then:
 
 1. **Subject and message.** Write the English text and, optionally, Arabic. Use **Insert a value** to add placeholders such as *Form name*, *Request reference*, *Requester name*, *Approval level*, *Comment of this action*, *Information requested*, *Link to the task* or *Detail lines*.
    - Workflow fields are written as `{{field.division}}`. A workflow can only use a template whose fields it has.
+   - `{{lines}}` renders the **Detail tables** you author in the template (columns and rows) and the form's mapped detail lines.
+   - `{{history}}` renders the request's **approval history** as a table (last 5 actions: when, who, action, comment). It is filled from real request actions; previews show sample rows.
    - Text is plain: a blank line starts a paragraph, and anything that looks like HTML is shown as text.
 2. **Recipients (To / CC / BCC).**
    - **People of the event:** the requester, the current approvers, the FYI recipients, the person who acted, the person asked for information, and so on. Only the ones that exist for the chosen event are offered.

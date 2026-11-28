@@ -35,8 +35,37 @@ const SAMPLES = Object.freeze({
   'link.task': 'Open the task',
   'link.form': 'Open the form',
   lines: 'Job title: HR Officer\nDepartment: Human Resources',
+  history: '2026-11-25 09:30 | Sample Requester | SUBMITTED | Request submitted\n2026-11-25 10:05 | Sample Approver | APPROVED | Looks good',
 })
 const TOKEN = /\{\{\s*([a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)?)\s*\}\}/g
+
+// Author-owned tables: columns are comma separated, one row per line with "|" between values.
+function TableEditor({ tables, onChange, readOnly }) {
+  const update = (index, changes) => onChange(tables.map((table, i) => (i === index ? { ...table, ...changes } : table)))
+  return (
+    <div className="zrv-wf2-tables">
+      {tables.map((table, index) => (
+        <div key={index} className="zrv-wf2-tables__item">
+          <div className="zrv-wf2-tables__head">
+            <input className="ux-input" aria-label="Table title" placeholder="Table title" maxLength={200} value={table.label} disabled={readOnly} onChange={(event) => update(index, { label: event.target.value })} />
+            {!readOnly && (
+              <button type="button" className="zrv-wf2-remove zrv-wf2-remove--icon" aria-label="Remove this table" title="Remove table" onClick={() => onChange(tables.filter((_, i) => i !== index))}>
+                <OrvexaIcon name="trash-2" className="size-4" />
+              </button>
+            )}
+          </div>
+          <input className="ux-input" aria-label="Table columns" placeholder="Columns: Item, Value, Note" value={table.columns.join(', ')} disabled={readOnly} onChange={(event) => update(index, { columns: event.target.value.split(',').map((value) => value.trim()).filter(Boolean) })} />
+          <textarea className="ux-input" aria-label="Table rows" rows={5} placeholder={'One row per line, values separated by |'} value={table.rows.map((row) => row.join(' | ')).join('\n')} disabled={readOnly} onChange={(event) => update(index, { rows: event.target.value.split('\n').filter((line) => line.trim()).map((line) => line.split('|').map((value) => value.trim())) })} />
+        </div>
+      ))}
+      {!readOnly && tables.length < 5 && (
+        <button type="button" className="zrv-wf2-rule__addbtn" onClick={() => onChange([...tables, { label: 'Details', columns: ['Item', 'Value', 'Note'], rows: [] }])}>
+          <span className="zrv-wf2-rule__addicon"><OrvexaIcon name="plus" className="size-4" /></span> Add table
+        </button>
+      )}
+    </div>
+  )
+}
 
 // Compact two-column editor: write on the left, live preview and checks on the right.
 export default function TemplateEditor({ ids, eventCode, config, onChange, readOnly, vocabulary, resolvers, roles, dirty, findings }) {
@@ -203,6 +232,15 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
                   />
                 </fieldset>
               ))}
+            </div>
+          </details>
+        </section>
+
+        <section className="zrv-wf2-mapside__card">
+          <details className="zrv-wf2-tplrecip">
+            <summary><OrvexaIcon name="table" className="size-4" /> Detail tables <small>rendered where you use {'{{lines}}'}</small></summary>
+            <div className="zrv-wf2-tplrecip__body">
+              <TableEditor tables={config.tables ?? []} onChange={(tables) => onChange({ ...config, tables })} readOnly={readOnly} />
             </div>
           </details>
         </section>

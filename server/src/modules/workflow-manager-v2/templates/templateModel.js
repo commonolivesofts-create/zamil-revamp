@@ -83,6 +83,7 @@ export const PLACEHOLDERS = Object.freeze({
   },
   'link.form': { label: 'Link to the form (sign-in required)', events: ALL },
   lines: { label: 'Detail lines (tables)', events: ALL },
+  history: { label: 'Approval history (table)', events: ALL },
 });
 
 const TOKEN = /\{\{\s*([a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)?)\s*\}\}/g;
@@ -160,9 +161,14 @@ export function validateTemplate(config, eventCode, fields = null) {
           ),
         );
       }
-      if (name === 'lines' && path.startsWith('subject')) {
+      if ((name === 'lines' || name === 'history') && path.startsWith('subject')) {
         findings.push(
-          finding('ERROR', path, 'LINES_IN_SUBJECT', '{{lines}} can only be used in the body.'),
+          finding(
+            'ERROR',
+            path,
+            name === 'lines' ? 'LINES_IN_SUBJECT' : 'HISTORY_IN_SUBJECT',
+            `{{${name}}} can only be used in the body.`,
+          ),
         );
       }
     }
@@ -275,25 +281,26 @@ export function renderTemplate(config, context, { test = false } = {}) {
   };
   const subjectOf = (text) =>
     (text ?? '')
-      .replace(TOKEN, (_, name) => (name === 'lines' ? '' : valueOf(name)))
+      .replace(TOKEN, (_, name) => (name === 'lines' || name === 'history' ? '' : valueOf(name)))
       .replace(/\s+/g, ' ')
       .trim();
-  const linesText = () =>
-    (context.lines ?? [])
+  // Authored tables (config.tables) and the request's mapped detail lines share one renderer.
+  const allTables = () => [...(config.tables ?? []), ...(context.lines ?? [])];
+  const tablesText = (tables) =>
+    tables
       .map(
         (table) =>
           `${table.label}\n${[table.columns, ...table.rows].map((row) => row.map(plainValue).join(' | ')).join('\n')}`,
       )
       .join('\n\n');
-  const linesHtml = () =>
-    (context.lines ?? [])
-      .map(
-        (table) =>
-          `<table style="border-collapse:collapse;margin:8px 0;font-size:13px"><caption style="text-align:start;font-weight:700;padding:4px 0">${escapeHtml(table.label)}</caption>` +
-          `<thead><tr>${table.columns.map((c) => `<th style="border:1px solid #d0d5dd;padding:4px 8px;text-align:start">${escapeHtml(c)}</th>`).join('')}</tr></thead>` +
-          `<tbody>${table.rows.map((row) => `<tr>${row.map((v) => `<td style="border:1px solid #d0d5dd;padding:4px 8px">${escapeHtml(plainValue(v))}</td>`).join('')}</tr>`).join('')}</tbody></table>`,
-      )
-      .join('');
+  const tableHtml = (table) =>
+    `<table style="border-collapse:collapse;width:100%;margin:10px 0 14px;font-size:12.5px;border:1px solid #d0d5dd"><caption style="text-align:start;font-weight:700;color:#0b4a36;padding:4px 0">${escapeHtml(table.label)}</caption>` +
+    `<thead><tr>${table.columns.map((c) => `<th style="background:#0b4a36;color:#ffffff;border:1px solid #0b4a36;padding:6px 8px;text-align:start">${escapeHtml(c)}</th>`).join('')}</tr></thead>` +
+    `<tbody>${table.rows.map((row, index) => `<tr style="background:${index % 2 ? '#f9fafb' : '#ffffff'}">${row.map((v) => `<td style="border:1px solid #e4e7ec;padding:6px 8px">${escapeHtml(plainValue(v))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const linesText = () => tablesText(allTables());
+  const linesHtml = () => allTables().map(tableHtml).join('');
+  const historyText = () => tablesText(context.history ?? []);
+  const historyHtml = () => (context.history ?? []).map(tableHtml).join('');
   const linkHtml = (name) => {
     const url = valueOf(name);
     if (!/^https?:\/\//i.test(url)) return escapeHtml(url);
@@ -301,7 +308,11 @@ export function renderTemplate(config, context, { test = false } = {}) {
     return `<a href="${escapeHtml(url)}">${label}</a>`;
   };
   const bodyText = (text) =>
-    (text ?? '').replace(TOKEN, (_, name) => (name === 'lines' ? linesText() : valueOf(name)));
+    (text ?? '').replace(TOKEN, (_, name) => {
+      if (name === 'lines') return linesText();
+      if (name === 'history') return historyText();
+      return valueOf(name);
+    });
   const bodyHtml = (text) =>
     (text ?? '')
       .split(/\n\s*\n/)
@@ -314,9 +325,11 @@ export function renderTemplate(config, context, { test = false } = {}) {
           html +=
             name === 'lines'
               ? linesHtml()
-              : name.startsWith('link.')
-                ? linkHtml(name)
-                : escapeHtml(valueOf(name));
+              : name === 'history'
+                ? historyHtml()
+                : name.startsWith('link.')
+                  ? linkHtml(name)
+                  : escapeHtml(valueOf(name));
           last = match.index + match[0].length;
         }
         html += escapeHtml(paragraph.slice(last)).replace(/\n/g, '<br>');
@@ -379,5 +392,15 @@ export function sampleContext({
     fields,
     links: { task: `${base}/workflow-manager-v2`, form: `${base}/workflow-manager-v2` },
     lines: [{ label: 'Detail lines', columns: ['Item', 'Quantity'], rows: [['Sample item', 1]] }],
+    history: [
+      {
+        label: 'Approval history',
+        columns: ['When', 'Who', 'Action', 'Comment'],
+        rows: [
+          ['2026-11-25 09:30', 'Sample Requester', 'SUBMITTED', 'Request submitted'],
+          ['2026-11-25 10:05', 'Sample Approver', 'APPROVED', 'Looks good'],
+        ],
+      },
+    ],
   };
 }
