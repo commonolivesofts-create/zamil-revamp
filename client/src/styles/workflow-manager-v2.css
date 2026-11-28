@@ -8334,3 +8334,168 @@ html.dark .zrv-wf2-guide__title {
     display: none;
   }
 }
+
+/* =============================================================================================
+ * Guided set-up trail: register → map data → emails → workflow → test & publish → go live,
+ * shown on every page of a form's set-up so the steps read as one process.
+ * =========================================================================================== */
+.zrv-wf2-trail {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-solid);
+  container-type: inline-size;
+}
+.zrv-wf2-trail__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.zrv-wf2-trail__form {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zrv-wf2-trail__count {
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.zrv-wf2-trail__steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-wf2-trail__steps > li > a,
+.zrv-wf2-trail__steps > li > span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+.zrv-wf2-trail__steps > li > a:hover {
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--line));
+  background: color-mix(in srgb, var(--primary) 5%, transparent);
+}
+.zrv-wf2-trail__no {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+}
+.zrv-wf2-trail__no svg {
+  width: 14px;
+  height: 14px;
+}
+.zrv-wf2-trail__label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.zrv-wf2-trail__label small {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+.zrv-wf2-trail li[data-state='done'] > * {
+  color: var(--success, #16a34a);
+}
+.zrv-wf2-trail li[data-state='done'] .zrv-wf2-trail__no {
+  background: color-mix(in srgb, var(--success, #16a34a) 15%, transparent);
+}
+.zrv-wf2-trail li[data-state='current'] > * {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--line));
+  color: var(--primary-text);
+}
+.zrv-wf2-trail li[data-state='current'] .zrv-wf2-trail__no {
+  background: var(--primary);
+  color: #fff;
+}
+.zrv-wf2-trail li[data-state='pending'] > * {
+  opacity: 0.65;
+}
+.zrv-wf2-trail li[data-here='true'] > * {
+  border-width: 2px;
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  opacity: 1;
+}
+@container (max-width: 760px) {
+  .zrv-wf2-trail__steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (max-width: 420px) {
+  .zrv-wf2-trail__steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Next-step card on the form page. */
+.zrv-wf2-nextstep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+}
+.zrv-wf2-nextstep p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.zrv-wf2-nextstep__list {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-wf2-nextstep__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.zrv-wf2-navpublish {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.zrv-wf2-navpublish small {
+  color: var(--muted);
+  font-size: 12px;
+}

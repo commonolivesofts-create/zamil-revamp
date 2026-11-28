@@ -13149,6 +13149,12 @@ paths:
         - $ref: '#/components/parameters/Wf2Search'
         - $ref: '#/components/parameters/Wf2ActiveStatus'
         - $ref: '#/components/parameters/Wf2SortDir'
+        - name: formId
+          in: query
+          description: Only workflows with a version (draft or published) linked to this form.
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]{0,18}$'
         - name: sortBy
           in: query
           schema:
@@ -15381,6 +15387,69 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '409':
           $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/preview-draft:
+    post:
+      operationId: wf2PreviewTemplateDraft
+      tags:
+        - Workflow Manager V2
+      summary: Preview an unsaved template draft
+      description: Renders the editor's current, unsaved template content exactly as a delivered email, with the given sample values and history rows. All values are escaped; nothing is stored or sent. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - config
+              properties:
+                config:
+                  $ref: '#/components/schemas/Wf2TemplateConfig'
+                fields:
+                  type: object
+                  additionalProperties:
+                    oneOf:
+                      - type: string
+                        maxLength: 500
+                      - type: number
+                history:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: array
+                    minItems: 4
+                    maxItems: 4
+                    items:
+                      type: string
+                      maxLength: 500
+      responses:
+        '200':
+          description: Preview an unsaved template draft
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2RenderedEmail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
         '500':
           $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/templates/{templateId}:

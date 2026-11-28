@@ -3,17 +3,16 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { TEMPLATE_EVENTS } from '../wf2Contract.js'
 import { MAIN_EMAIL_EVENTS, TEMPLATE_EVENT_HINTS, TEMPLATE_EVENT_LABELS } from '../wf2DesignModel.js'
-import { PATHS } from '../wf2Model.js'
+import { PATHS, setupWorkflowOf } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
+import SetupTrail from './SetupTrail.jsx'
 import { LifecycleBadge } from './Wf2Ui.jsx'
-
-const FLOW = ['Data mapping', 'Emails', 'Workflow']
 
 /**
  * Step 2 of a form's set-up (after its data mapping is published, before its workflow): which
  * email goes out at each moment. Templates are shared by moment; the new workflow picks them up.
  */
-export default function FormEmailSetup({ form, canCreate, onCreate }) {
+export default function FormEmailSetup({ form, workflows = [], canCreate, onCreate }) {
   const templates = useResource('wf2-setup-templates', (signal) =>
     wf2Service.listTemplates({ pageSize: 100, status: 'ACTIVE', sortBy: 'TEMPLATE_NAME' }, { signal }),
   )
@@ -21,7 +20,11 @@ export default function FormEmailSetup({ form, canCreate, onCreate }) {
   const forEvent = (event) => items.find((t) => t.eventCode === event && t.publishedVersionNo) ?? items.find((t) => t.eventCode === event)
   const ready = MAIN_EMAIL_EVENTS.filter((event) => forEvent(event)).length
   const extra = TEMPLATE_EVENTS.filter((event) => !MAIN_EMAIL_EVENTS.includes(event))
-  const next = `${PATHS.workflows}?forForm=${encodeURIComponent(form.formId)}`
+  // Continue with the form's workflow when it has one (never a second, duplicate workflow).
+  const linked = setupWorkflowOf(workflows)
+  const next = linked
+    ? `${PATHS.workflow(linked.workflowId)}?forForm=${encodeURIComponent(form.formId)}`
+    : `${PATHS.workflows}?forForm=${encodeURIComponent(form.formId)}`
 
   const row = (event) => {
     const t = forEvent(event)
@@ -51,14 +54,9 @@ export default function FormEmailSetup({ form, canCreate, onCreate }) {
   }
 
   return (
+    <>
+    <SetupTrail form={form} workflows={workflows} here="emails" />
     <section className="zrv-admin-panel zrv-wf2-setmail" aria-labelledby="wf2-setmail-title">
-      <ol className="zrv-wf2-setflow" aria-label="Form set-up">
-        {FLOW.map((label, index) => (
-          <li key={label} data-state={index === 0 ? 'done' : index === 1 ? 'current' : 'next'}>
-            <span aria-hidden="true">{index === 0 ? <OrvexaIcon name="check" /> : index + 1}</span> {label}
-          </li>
-        ))}
-      </ol>
       <header className="zrv-wf2-setmail__head">
         <div>
           <h2 id="wf2-setmail-title">Emails for {form.formName}</h2>
@@ -67,7 +65,7 @@ export default function FormEmailSetup({ form, canCreate, onCreate }) {
           </p>
         </div>
         <Link className="btn-primary" to={next}>
-          Next: design the workflow <OrvexaIcon name="arrow-right" className="size-4" />
+          {linked ? 'Next: continue the workflow' : 'Next: design the workflow'} <OrvexaIcon name="arrow-right" className="size-4" />
         </Link>
       </header>
       {templates.status === 'loading' ? (
@@ -82,5 +80,6 @@ export default function FormEmailSetup({ form, canCreate, onCreate }) {
         </>
       )}
     </section>
+    </>
   )
 }

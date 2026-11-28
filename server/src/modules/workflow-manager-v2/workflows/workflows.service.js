@@ -431,12 +431,12 @@ export function createWorkflowsService({
     },
 
     // --- workflows -----------------------------------------------------------------------------------
-    listWorkflows({ page, pageSize, search, sortBy, sortDir, status }) {
+    listWorkflows({ page, pageSize, search, sortBy, sortDir, status, formId }) {
       return read((c) =>
         repository.listWorkflows(c, {
           limit: pageSize,
           offset: (page - 1) * pageSize,
-          filters: { search: searchPattern(search), status },
+          filters: { search: searchPattern(search), status, formId },
           sortBy,
           sortDir,
         }),

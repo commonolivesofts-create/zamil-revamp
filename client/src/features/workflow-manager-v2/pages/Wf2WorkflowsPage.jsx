@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
 import { checkSearch } from '@/features/security-administration/adminForms.js'
@@ -11,11 +11,13 @@ import {
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
+import SetupTrail from '../components/SetupTrail.jsx'
+import useFormSetup from '../useFormSetup.js'
 import { EmptyState, LifecycleBadge, ListCard, NameCell, RowOpen, SearchBox, Wf2Page } from '../components/Wf2Ui.jsx'
 import { ChoiceCards, NameCodeFields } from '../components/Wf2Fields.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { autoEmails, linkForm } from '../wf2DesignModel.js'
-import { PAGE_SIZE, PATHS, WF2, codeProblem, suggestCode } from '../wf2Model.js'
+import { PAGE_SIZE, PATHS, WF2, codeProblem, setupWorkflowOf, suggestCode } from '../wf2Model.js'
 import { rememberForm } from '../wf2RecentForms.js'
 import { wf2Service } from '../wf2Service.js'
 
@@ -43,13 +45,18 @@ export default function Wf2WorkflowsPage() {
     setValues({ workflowName: '', workflowCode: '', designMode: 'STANDARD', codeAuto: true })
     setCreating(true)
   }
-  // Coming from a published data mapping (?forForm=): open "New workflow" for that form, named
-  // after it. The new workflow is linked to the form before the designer opens.
+  // Coming from the form's set-up (?forForm=): continue with the form's workflow when it has one,
+  // otherwise open "New workflow" named after it, linked to the form before the designer opens.
   const forFormId = params.get('forForm')
-  const forForm = useResource(forFormId ? `wf2-form:${forFormId}` : null, (signal) => wf2Service.getForm(forFormId, { signal }))
-  const linkedForm = forForm.data ?? null
+  const setup = useFormSetup(forFormId)
+  const linkedForm = setup.form.data ?? null
+  // The form already has a workflow: continue with it instead of creating a duplicate.
+  const existing = linkedForm && setup.workflows.status === 'ready' ? setupWorkflowOf(setup.items) : null
   const [openedFor, setOpenedFor] = useState(null)
-  if (linkedForm && openedFor !== linkedForm.formId && can(WF2.WORKFLOWS_CREATE)) {
+  if (existing) {
+    return <Navigate replace to={`${PATHS.workflow(existing.workflowId)}?forForm=${encodeURIComponent(linkedForm.formId)}`} />
+  }
+  if (linkedForm && ['ready', 'error'].includes(setup.workflows.status) && openedFor !== linkedForm.formId && can(WF2.WORKFLOWS_CREATE)) {
     const name = `${linkedForm.formName} approval`
     setOpenedFor(linkedForm.formId)
     setValues({ workflowName: name, workflowCode: suggestCode(name), designMode: 'STANDARD', codeAuto: true })
@@ -69,6 +76,7 @@ export default function Wf2WorkflowsPage() {
         )
       }
     >
+      {linkedForm && <SetupTrail form={linkedForm} workflows={setup.items} here="workflow" />}
       <ListCard
         title="Workflows"
         count={workflows.data?.pagination?.total}

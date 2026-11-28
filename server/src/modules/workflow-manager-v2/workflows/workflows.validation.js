@@ -182,6 +182,7 @@ export const workflowListQuerySchema = Joi.object({
   pageSize,
   search,
   status: activeStatus,
+  formId: id,
   sortBy: Joi.string()
     .valid('WORKFLOW_CODE', 'WORKFLOW_NAME', 'UPDATED_AT')
     .default('WORKFLOW_NAME'),

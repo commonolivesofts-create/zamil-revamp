@@ -34,7 +34,7 @@ export const DESIGN_STEPS = Object.freeze([
     key: 'review',
     label: 'Test and publish',
     hint: 'Try it on a real request, then publish.',
-    guide: ['Pick a sample request and check who would approve it.', 'Save, then select Publish at the top. No approval is needed.'],
+    guide: ['Pick a sample request and check who would approve it.', 'Save, then select Publish. No approval is needed.'],
   },
 ])
 

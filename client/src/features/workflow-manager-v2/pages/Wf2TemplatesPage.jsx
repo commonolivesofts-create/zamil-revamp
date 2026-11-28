@@ -11,6 +11,7 @@ import {
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import FormEmailSetup from '../components/FormEmailSetup.jsx'
+import useFormSetup from '../useFormSetup.js'
 import { EmptyState, FilterSelect, LifecycleBadge, ListCard, NameCell, RowOpen, Wf2Page } from '../components/Wf2Ui.jsx'
 import { LiveField, NameCodeFields } from '../components/Wf2Fields.jsx'
 import useWf2Action from '../useWf2Action.js'
@@ -38,7 +39,8 @@ export default function Wf2TemplatesPage() {
   }
   // Step 2 of a form's set-up (?forForm=, after its data mapping is published).
   const forFormId = params.get('forForm')
-  const forForm = useResource(forFormId ? `wf2-form:${forFormId}` : null, (signal) => wf2Service.getForm(forFormId, { signal }))
+  const setup = useFormSetup(forFormId)
+  const forForm = setup.form
 
   return (
     <Wf2Page
@@ -53,7 +55,7 @@ export default function Wf2TemplatesPage() {
         )
       }
     >
-      {forForm.data && <FormEmailSetup form={forForm.data} canCreate={can(WF2.TEMPLATES_CREATE)} onCreate={startCreate} />}
+      {forForm.data && <FormEmailSetup form={forForm.data} workflows={setup.items} canCreate={can(WF2.TEMPLATES_CREATE)} onCreate={startCreate} />}
       <ListCard
         title={forForm.data ? 'All email templates' : 'Email templates'}
         count={templates.data?.pagination?.total}
@@ -124,7 +126,7 @@ export default function Wf2TemplatesPage() {
                   </tbody>
                 </table>
               </div>
-              <Pagination pagination={pagination} onPage={(p) => setParams({ ...(eventCode ? { event: eventCode } : {}), page: String(p) })} disabled={templates.refreshing} label="Template pages" />
+              <Pagination pagination={pagination} onPage={(p) => setParams({ ...(forFormId ? { forForm: forFormId } : {}), ...(eventCode ? { event: eventCode } : {}), page: String(p) })} disabled={templates.refreshing} label="Template pages" />
             </>
           )}
         </ResourceState>

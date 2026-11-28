@@ -248,9 +248,9 @@ export function createWf2Service({ client }) {
       const { data } = await client.get(`${BASE}/lookups/form-fields/${segment(formId)}`, { signal })
       return readFormFields(data)
     },
-    async listWorkflows({ page, pageSize, search, status, sortBy, sortDir } = {}, { signal } = {}) {
+    async listWorkflows({ page, pageSize, search, status, sortBy, sortDir, formId } = {}, { signal } = {}) {
       const result = await client.get(`${BASE}/workflows`, {
-        params: query({ page, pageSize, search, status, sortBy, sortDir }),
+        params: query({ page, pageSize, search, status, sortBy, sortDir, formId }),
         signal,
       })
       return readPage(result, readWorkflow)

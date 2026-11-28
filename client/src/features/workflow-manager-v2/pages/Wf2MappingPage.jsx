@@ -8,6 +8,8 @@ import {
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
+import SetupTrail from '../components/SetupTrail.jsx'
+import useFormSetup from '../useFormSetup.js'
 import { Callout, LifecycleBadge, StepDot, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import {
   FieldsStep,
@@ -48,7 +50,8 @@ const STEP_COMPONENTS = {
 export default function Wf2MappingPage() {
   const { formId } = useParams()
   const [params, setParams] = useSearchParams()
-  const form = useResource(`wf2-form:${formId}`, (signal) => wf2Service.getForm(formId, { signal }))
+  const setup = useFormSetup(formId)
+  const form = setup.form
   const versions = useResource(`wf2-mappings:${formId}`, (signal) => wf2Service.listMappings(formId, { signal }))
   // Kept here so they survive the editor's reload after a save: the message and the open step.
   const [flash, setFlash] = useState(null)
@@ -77,6 +80,7 @@ export default function Wf2MappingPage() {
             </Link>
           }
         >
+          <SetupTrail form={record} workflows={setup.items} here="mapping" />
           <ResourceState resource={versions} label="mapping versions" empty="" isEmpty={() => false} loadingVariant="content" skeletonPageChrome={false}>
             {() =>
               list.length ? (
@@ -104,7 +108,7 @@ export default function Wf2MappingPage() {
                       carry={{ flash, setFlash, step, setStep }}
                       onChanged={(mappingId) => {
                         versions.reload()
-                        form.reload()
+                        setup.reload()
                         select(mappingId)
                       }}
                     />

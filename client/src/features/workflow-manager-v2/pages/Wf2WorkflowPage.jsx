@@ -12,6 +12,8 @@ import {
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { DraftSaveActions, DraftStatus } from '../components/DraftActions.jsx'
 import FindingsPanel from '../components/FindingsPanel.jsx'
+import SetupTrail from '../components/SetupTrail.jsx'
+import useFormSetup from '../useFormSetup.js'
 import { LifecycleBadge, LookupProblem, StepDot, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import { ActionsStep, ApprovalStep, EmailsStep, FormsStep } from '../designer/DesignerSteps.jsx'
 import { IssuesProvider } from '../designer/designIssues.js'
@@ -68,7 +70,11 @@ export default function Wf2WorkflowPage() {
   const [copy, setCopy] = useState(null)
   // Kept here so they survive the editor's reload after a save: the message and the open step.
   const [flash, setFlash] = useState(null)
-  const [step, setStep] = useState('forms')
+  // ?step= opens a designer step directly (the set-up trail opens "Test and publish" this way).
+  const [step, setStep] = useState(() => params.get('step') || 'forms')
+  // Arriving from a form's set-up (?forForm=): show its trail and return to it after publishing.
+  const forFormId = params.get('forForm')
+  const setup = useFormSetup(forFormId)
   const [confirmCopy, setConfirmCopy] = useState(false)
   // The editor reports its version and unsaved state so the header can host Publish.
   const [editorStatus, setEditorStatus] = useState(null)
@@ -143,6 +149,12 @@ export default function Wf2WorkflowPage() {
           if (outcome.status === 'success') {
             setPublishFindings(null)
             setEditorStatus(null)
+            if (forFormId) {
+              // Published from the set-up flow: back to the form, whose last step is Go live.
+              setup.reload()
+              navigate(PATHS.form(forFormId))
+              return
+            }
             workflow.reload()
             select(selected.workflowVersionId)
           } else if (outcome.status === 'failed' && ['VERSION_NOT_VALID', 'VERSION_NOT_PUBLISHABLE'].includes(outcome.error?.code)) {
@@ -164,9 +176,15 @@ export default function Wf2WorkflowPage() {
             description={wf.description || `Code ${wf.workflowCode}`}
             actions={
               <>
-                <button type="button" className="btn-secondary" onClick={() => navigate(PATHS.workflows)}>
-                  <OrvexaIcon name="arrow-left" className="size-4" /> All workflows
-                </button>
+                {forFormId ? (
+                  <button type="button" className="btn-secondary" onClick={() => navigate(PATHS.form(forFormId))}>
+                    <OrvexaIcon name="arrow-left" className="size-4" /> Form set-up
+                  </button>
+                ) : (
+                  <button type="button" className="btn-secondary" onClick={() => navigate(PATHS.workflows)}>
+                    <OrvexaIcon name="arrow-left" className="size-4" /> All workflows
+                  </button>
+                )}
                 {selected && can(WF2.WORKFLOWS_CREATE) && (
                   <button type="button" className="btn-secondary" onClick={() => hasUnsavedChanges ? setConfirmCopy(true) : copySelected()}>
                     <OrvexaIcon name="copy" className="size-4" /> Copy to a new workflow
@@ -192,6 +210,7 @@ export default function Wf2WorkflowPage() {
             }
           >
             <Wf2Feedback feedback={confirmActive ? null : action.feedback} />
+            {setup.form.data && <SetupTrail form={setup.form.data} workflows={setup.items} here={step === 'review' ? 'publish' : 'workflow'} />}
             {selected ? (
               <VersionDesigner
                 key={`${selected.workflowVersionId}:${selected.rowVersion}`}
@@ -199,7 +218,22 @@ export default function Wf2WorkflowPage() {
                 meta={selected}
                 publicationFindings={currentPublishFindings}
                 hasOpenVersion={wf.versions.some((v) => OPEN.includes(v.lifecycleState))}
-                carry={{ flash, setFlash, step, setStep, connectedFormId: params.get('forForm') }}
+                carry={{
+                  flash,
+                  setFlash,
+                  step,
+                  setStep,
+                  connectedFormId: forFormId,
+                  // The last step offers Publish too, so the flow ends where the user is.
+                  publish: submitAction
+                    ? {
+                        label: submitAction.label,
+                        blocked: editorStatus.dirty ? 'Save your changes first.' : editorStatus.errors > 0 ? 'Fix the listed problems first.' : null,
+                        pending: action.pending,
+                        open: () => setConfirmPublish(true),
+                      }
+                    : null,
+                }}
                 onEditorStatus={setEditorStatus}
                 onSelectVersion={chooseVersion}
                 onChanged={(id) => {
@@ -266,7 +300,7 @@ export default function Wf2WorkflowPage() {
             {confirmPublish && submitAction && (
               <ConfirmDialog
                 title={`Publish version ${selected.versionNo}?`}
-                description="It is checked once more, then forms linked to it use it. No approval is needed. A published version cannot change; make a new version to change it later. The form still has to be switched on before real requests use it."
+                description={`It is checked once more, then forms linked to it use it. No approval is needed. A published version cannot change; make a new version to change it later.${forFormId ? ' Next you return to the form to switch it on (Go live).' : ' The form still has to be switched on before real requests use it.'}`}
                 confirmLabel="Publish"
                 pending={action.pending}
                 onClose={() => setConfirmPublish(false)}
@@ -550,6 +584,13 @@ function Designer({ workflow, detail, publicationFindings, hasOpenVersion, looku
               <button type="button" className="btn-primary" onClick={() => setStep(steps[stepIndex + 1].key)}>
                 Next: {steps[stepIndex + 1].label} <OrvexaIcon name="arrow-right" className="size-4" />
               </button>
+            ) : carry.publish ? (
+              <span className="zrv-wf2-navpublish">
+                {carry.publish.blocked && <small>{carry.publish.blocked}</small>}
+                <button type="button" className="btn-primary" disabled={Boolean(carry.publish.blocked) || carry.publish.pending} onClick={carry.publish.open}>
+                  <OrvexaIcon name="rocket" className="size-4" /> {carry.publish.label}
+                </button>
+              </span>
             ) : (
               <span />
             )}

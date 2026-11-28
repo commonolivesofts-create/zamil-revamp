@@ -11,10 +11,13 @@ import {
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
+import SetupTrail from '../components/SetupTrail.jsx'
+import useFormSetup from '../useFormSetup.js'
 import Wf2FormEditor, { Wf2FormEditorSkeleton } from '../components/Wf2FormEditor.jsx'
-import { Callout, FormJourney, LifecycleBadge, LookupProblem, ReadinessBadge, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
+import { Callout, LifecycleBadge, LookupProblem, ReadinessBadge, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
-import { EVENT_LABELS, PATHS, WF2 } from '../wf2Model.js'
+import { EVENT_LABELS, PATHS, WF2, nextSetupStep } from '../wf2Model.js'
+import { rememberForm } from '../wf2RecentForms.js'
 import { wf2Service } from '../wf2Service.js'
 
 // /workflow-manager-v2/forms/new (FORMS:CREATE) registers a form; /forms/:formId shows it with
@@ -34,8 +37,14 @@ function NewForm() {
   const formCodes = useResource('wf2-form-codes', (signal) => wf2Service.listFormCodes({ signal }))
   const action = useWf2Action()
   const save = async (payload) => {
-    const outcome = await action.run(() => wf2Service.createForm(payload))
-    if (outcome.status === 'success') navigate(PATHS.form(outcome.value.formId), { replace: true })
+    const outcome = await action.run(() => wf2Service.createForm(payload), {
+      success: (saved) => `${saved.formName} registered. Next: map its data.`,
+    })
+    // Straight on to step 2 of the set-up: the data mapping.
+    if (outcome.status === 'success') {
+      rememberForm(outcome.value.formId)
+      navigate(PATHS.mapping(outcome.value.formId), { replace: true })
+    }
   }
   return (
     <Wf2Page
@@ -69,7 +78,8 @@ function NewForm() {
 
 function FormRecord({ formId }) {
   const { can } = usePermissions()
-  const form = useResource(`wf2-form:${formId}`, (signal) => wf2Service.getForm(formId, { signal }))
+  const setup = useFormSetup(formId)
+  const form = setup.form
   const modules = useModules()
   const action = useWf2Action()
   const [mode, setMode] = useState(null) // null | 'edit' | 'toggle' | 'runtime'
@@ -83,7 +93,7 @@ function FormRecord({ formId }) {
   }
   const finish = (outcome) => {
     if (outcome.status === 'success') close()
-    if (outcome.status !== 'ignored') form.reload()
+    if (outcome.status !== 'ignored') setup.reload()
   }
 
   return (
@@ -108,9 +118,10 @@ function FormRecord({ formId }) {
         >
           {!mode && <Wf2Feedback feedback={action.feedback} />}
 
+          <SetupTrail form={record} workflows={setup.items} here="register" />
           <Panel
-            title="Setup progress"
-            description="What is done and what comes next for this form."
+            title="Set-up"
+            description="Each step opens the next one. You can come back to any finished step."
             actions={
               can(WF2.MAPPINGS_VIEW) && (
                 <Link className="btn-secondary" to={PATHS.mapping(record.formId)}>
@@ -119,7 +130,30 @@ function FormRecord({ formId }) {
               )
             }
           >
-            <FormJourney form={record} />
+            <NextStep
+              form={record}
+              workflows={setup.items}
+              canGoLive={can(WF2.RUNTIME_ACTIVATE)}
+              onGoLive={() => { action.reset(); setMode('runtime') }}
+            />
+            {setup.items.length > 0 && (
+              <ul className="zrv-wf2-nextstep__list" aria-label="Workflows of this form">
+                {setup.items.map((wf) => (
+                  <li key={wf.workflowId}>
+                    <span>
+                      <OrvexaIcon name="git-branch" className="size-4" /> <b>{wf.workflowName}</b>{' '}
+                      {wf.publishedVersionNo ? `· v${wf.publishedVersionNo} live` : ''}
+                    </span>
+                    <span>
+                      <LifecycleBadge state={wf.latestState} />{' '}
+                      <Link className="zrv-admin-link" to={`${PATHS.workflow(wf.workflowId)}?forForm=${encodeURIComponent(record.formId)}`}>
+                        Open
+                      </Link>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {!record.handlerRegistered && (
               <Callout icon="plug" tone="warn" title="Not connected in code yet">
                 <p>
@@ -247,5 +281,54 @@ function FormRecord({ formId }) {
         </Wf2Page>
       )}
     </ResourceState>
+  )
+}
+
+const NEXT_TEXT = {
+  mapping: 'Connect the form to its record and the values approvals and emails use.',
+  emails: 'Pick the email for each moment. Optional — you can skip to the workflow.',
+  workflow: 'Choose who approves, in which order. The form and its emails are linked for you.',
+  publish: 'Try the workflow on a real request, then publish it. No review is needed.',
+  live: 'Everything is published. Switch the form on so new submissions use the workflow.',
+}
+
+/** The one thing to do next for this form, as a single call to action. */
+function NextStep({ form, workflows, canGoLive, onGoLive }) {
+  const next = nextSetupStep(form, workflows)
+  if (!next) {
+    return (
+      <div className="zrv-wf2-nextstep">
+        <div>
+          <b><OrvexaIcon name="circle-check" className="size-4" /> Set-up complete — this form is live.</b>
+          <p>New submissions follow its published workflow. Publish a new version any time to change it.</p>
+        </div>
+      </div>
+    )
+  }
+  const live = next.key === 'live'
+  return (
+    <div className="zrv-wf2-nextstep">
+      <div>
+        <b>Next: {next.label}</b>
+        <p>
+          {live && !form.handlerRegistered
+            ? 'Published. The form’s development team connects its Submit button; then you can go live.'
+            : NEXT_TEXT[next.key]}
+        </p>
+      </div>
+      {live ? (
+        form.handlerRegistered && canGoLive && (
+          <button type="button" className="btn-primary" onClick={onGoLive}>
+            <OrvexaIcon name="zap" className="size-4" /> Go live
+          </button>
+        )
+      ) : (
+        next.to && (
+          <Link className="btn-primary" to={next.to}>
+            {next.action} <OrvexaIcon name="arrow-right" className="size-4" />
+          </Link>
+        )
+      )}
+    </div>
   )
 }

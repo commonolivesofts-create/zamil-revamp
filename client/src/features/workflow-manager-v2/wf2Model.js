@@ -141,6 +141,49 @@ export function formJourney(form) {
   }))
 }
 
+const OPEN_STATES = ['DRAFT', 'REVIEW', 'APPROVED']
+
+/** The workflow a form's set-up continues with: its published one first, then an open draft. */
+export function setupWorkflowOf(workflows = []) {
+  return (
+    workflows.find((wf) => wf.publishedVersionNo) ??
+    workflows.find((wf) => OPEN_STATES.includes(wf.latestState)) ??
+    workflows[0] ??
+    null
+  )
+}
+
+/**
+ * The one guided set-up of a form, as six ordered steps — register, map data, emails, workflow,
+ * test and publish, go live — each done, current or pending, with the page it opens (`to`) and
+ * the call to action of the current step (`action`). `workflows` are the workflows linked to
+ * the form (any version). Pending steps after the current one have no link yet.
+ */
+export function setupSteps(form, workflows = []) {
+  const q = `?forForm=${encodeURIComponent(form.formId)}`
+  const wf = setupWorkflowOf(workflows)
+  const mapped = form.publishedMappingNo !== null && form.publishedMappingNo !== undefined
+  const published = form.publishedWorkflowCount > 0
+  const workflowTo = wf ? `${PATHS.workflow(wf.workflowId)}${q}` : `${PATHS.workflows}${q}`
+  const steps = [
+    { key: 'register', label: 'Register', action: 'Open the form', to: PATHS.form(form.formId), done: true },
+    { key: 'mapping', label: 'Map data', action: 'Map its data', to: PATHS.mapping(form.formId), done: mapped },
+    { key: 'emails', label: 'Emails', action: 'Set up its emails', to: `${PATHS.templates}${q}`, done: mapped && (Boolean(wf) || published), optional: true },
+    { key: 'workflow', label: 'Workflow', action: wf ? 'Continue the workflow' : 'Design the workflow', to: workflowTo, done: Boolean(wf) || published },
+    { key: 'publish', label: 'Test & publish', action: 'Test and publish', to: `${workflowTo}${wf ? '&step=review' : ''}`, done: published },
+    { key: 'live', label: 'Go live', action: form.handlerRegistered ? 'Go live' : 'Waiting for integration', to: PATHS.form(form.formId), done: Boolean(form.runtimeEnabled) },
+  ]
+  const current = steps.findIndex((step) => !step.done)
+  return steps.map((step, index) => ({
+    ...step,
+    state: step.done ? 'done' : index === current ? 'current' : 'pending',
+    to: step.done || index <= current || current === -1 ? step.to : null,
+  }))
+}
+
+/** The current step of a form's set-up, or null when it is live. */
+export const nextSetupStep = (form, workflows) => setupSteps(form, workflows).find((step) => step.state === 'current') ?? null
+
 export function readinessOf(form) {
   if (!form.isActive) return { label: 'Inactive', tone: 'neutral' }
   if (form.runtimeEnabled) return { label: 'Live', tone: 'good' }

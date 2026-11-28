@@ -50,7 +50,7 @@ const mapWorkflow = (row) => ({
   updatedByName: row.UPDATED_BY_NAME ?? null,
 });
 
-function filters({ search, status }) {
+function filters({ search, status, formId }) {
   const where = [];
   const binds = {};
   if (search) {
@@ -62,6 +62,15 @@ function filters({ search, status }) {
   if (status) {
     where.push('w.is_active = :isActive');
     binds.isActive = status === 'ACTIVE' ? 'Y' : 'N';
+  }
+  if (formId) {
+    // Workflows with any version (draft or published) linked to this form.
+    where.push(
+      `EXISTS (SELECT 1 FROM xx_zrv_wf2_bindings b
+                 JOIN xx_zrv_wf2_workflow_versions v ON v.workflow_version_id = b.workflow_version_id
+                WHERE v.workflow_id = w.workflow_id AND b.form_id = :formId)`,
+    );
+    binds.formId = formId;
   }
   return { clause: where.length ? `WHERE ${where.join(' AND ')}` : '', binds };
 }

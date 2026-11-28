@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import useAuth from '@/features/auth/useAuth.js'
 import usePermissions from '@/features/access/usePermissions.js'
@@ -11,6 +11,8 @@ import {
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { DraftSaveActions, DraftStatus } from '../components/DraftActions.jsx'
+import SetupTrail from '../components/SetupTrail.jsx'
+import useFormSetup from '../useFormSetup.js'
 import { LifecycleBadge, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import TemplateEditor from '../templates/TemplateEditor.jsx'
 import useWf2Action from '../useWf2Action.js'
@@ -45,6 +47,9 @@ export default function Wf2TemplatePage() {
   const [flash, setFlash] = useState(null)
   const [editorStatus, setEditorStatus] = useState(null)
   const [confirmPublish, setConfirmPublish] = useState(false)
+  const navigate = useNavigate()
+  // Opened from a form's set-up (?forForm=): show its trail and return to its emails afterwards.
+  const setup = useFormSetup(params.get('forForm'))
 
   return (
     <ResourceState resource={template} label="template" empty="Template not found." notFound="This template does not exist." loadingVariant="form">
@@ -79,6 +84,10 @@ export default function Wf2TemplatePage() {
           setConfirmPublish(false)
           if (outcome.status === 'success') {
             setEditorStatus(null)
+            if (forForm) {
+              navigate(`${PATHS.templates}?forForm=${encodeURIComponent(forForm)}`)
+              return
+            }
             template.reload()
             select(selected.templateVersionId)
           }
@@ -113,6 +122,7 @@ export default function Wf2TemplatePage() {
             }
           >
             <Wf2Feedback feedback={toggle ? null : action.feedback} />
+            {setup.form.data && <SetupTrail form={setup.form.data} workflows={setup.items} here="emails" />}
             {selected && (
               <VersionEditor
                 key={`${selected.templateVersionId}:${selected.rowVersion}`}
