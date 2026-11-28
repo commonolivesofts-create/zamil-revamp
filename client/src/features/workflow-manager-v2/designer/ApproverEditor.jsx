@@ -40,15 +40,24 @@ function EmployeePicker({ onPick, disabled }) {
     const onKey = (event) => {
       if (event.key === 'Escape') close()
     }
+    // Scrolling inside the panel must not close it; follow the trigger on page scroll instead.
+    const reposition = (event) => {
+      if (event?.target && panel.current?.contains(event.target)) return
+      if (!trigger.current) return
+      const next = trigger.current.getBoundingClientRect()
+      setRect((current) =>
+        current && Math.abs(current.top - next.top) < 1 && Math.abs(current.left - next.left) < 1 ? current : next,
+      )
+    }
     document.addEventListener('pointerdown', dismiss)
     window.addEventListener('keydown', onKey)
-    window.addEventListener('scroll', close, true)
-    window.addEventListener('resize', close)
+    window.addEventListener('scroll', reposition, true)
+    window.addEventListener('resize', reposition)
     return () => {
       document.removeEventListener('pointerdown', dismiss)
       window.removeEventListener('keydown', onKey)
-      window.removeEventListener('scroll', close, true)
-      window.removeEventListener('resize', close)
+      window.removeEventListener('scroll', reposition, true)
+      window.removeEventListener('resize', reposition)
     }
   }, [open])
 

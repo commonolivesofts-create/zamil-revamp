@@ -44,8 +44,15 @@ export default function SearchSelect({ value, onChange, options, placeholder = '
     const dismiss = (event) => {
       if (!root.current?.contains(event.target) && !panel.current?.contains(event.target)) close()
     }
-    // A fixed panel cannot follow a scrolled/scaled anchor; close instead of drifting.
-    const reposition = () => close()
+    // Keep the panel open while it or the page scrolls; follow the anchor instead of closing.
+    const reposition = (event) => {
+      if (event?.target && panel.current?.contains(event.target)) return
+      if (!button.current) return
+      const next = button.current.getBoundingClientRect()
+      setRect((current) =>
+        current && Math.abs(current.top - next.top) < 1 && Math.abs(current.left - next.left) < 1 ? current : next,
+      )
+    }
     document.addEventListener('pointerdown', dismiss)
     window.addEventListener('scroll', reposition, true)
     window.addEventListener('resize', reposition)

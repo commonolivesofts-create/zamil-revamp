@@ -78,6 +78,8 @@ describe('V2 template rules and rendering', () => {
     );
     assert.ok(html.includes('dir="rtl"') && html.includes('lang="ar"'));
     assert.ok(html.includes('<table'), 'detail lines render as a table');
+    assert.ok(html.includes('Zamil Plastics') && html.includes('>ZP<'), 'shared branded header');
+    assert.ok(html.includes('background:#0b4a36'), 'consistent brand bar');
     assert.ok(text.includes('Sample item | 1'));
     assert.ok(text.includes('Links require sign-in'));
   });

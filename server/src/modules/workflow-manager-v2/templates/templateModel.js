@@ -209,6 +209,48 @@ export function validateTemplate(config, eventCode, fields = null) {
 }
 
 // --- rendering ------------------------------------------------------------------------------------
+// One shared, self-contained shell for every workflow email. Only constant brand markup goes here;
+// template content is rendered separately and is always escaped before it is placed inside.
+const BRAND = Object.freeze({
+  green: '#0b4a36',
+  gold: '#e2a214',
+  bg: '#f3f4f6',
+  ink: '#101828',
+  muted: '#667085',
+  line: '#eaecf0',
+})
+const wrapEmailHtml = (content) =>
+  '<div style="background:' +
+  BRAND.bg +
+  ';padding:24px 12px;font-family:Segoe UI,Arial,sans-serif">' +
+  '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e4e7ec;border-radius:12px">' +
+  '<tr><td style="background:' +
+  BRAND.green +
+  ';padding:16px 20px">' +
+  '<table role="presentation" cellpadding="0" cellspacing="0"><tr>' +
+  '<td style="width:36px;height:36px;background:' +
+  BRAND.gold +
+  ';border-radius:8px;color:' +
+  BRAND.green +
+  ';font-size:14px;font-weight:800;text-align:center;vertical-align:middle">ZP</td>' +
+  '<td style="padding-left:10px;color:#ffffff;font-size:15px;font-weight:700;vertical-align:middle">Zamil Plastics' +
+  '<span style="font-weight:400;color:#cfe8dc"> · Zamil Digitalization</span></td>' +
+  '</tr></table></td></tr>' +
+  '<tr><td style="height:4px;background:' +
+  BRAND.gold +
+  ';font-size:0;line-height:0">&nbsp;</td></tr>' +
+  '<tr><td style="padding:20px;color:' +
+  BRAND.ink +
+  ';font-size:14px;line-height:1.5">' +
+  content +
+  '</td></tr>' +
+  '<tr><td style="padding:12px 20px;background:#f9fafb;border-top:1px solid ' +
+  BRAND.line +
+  ';color:' +
+  BRAND.muted +
+  ';font-size:12px">This message was sent by the Zamil Digitalization workflow. Links require sign-in.</td></tr>' +
+  '</table></div>';
+
 export const escapeHtml = (value) =>
   String(value).replace(
     /[&<>"']/g,
@@ -293,8 +335,7 @@ export function renderTemplate(config, context, { test = false } = {}) {
   const text =
     sections.map((s) => bodyText(s.body)).join('\n\n— — —\n\n') +
     '\n\nThis message was sent by the Zamil Digitalization workflow. Links require sign-in.';
-  const html =
-    '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;line-height:1.5;color:#101828">' +
+  const content =
     (test
       ? '<p style="padding:8px 12px;background:#fef0c7;border-radius:6px">Test message — not a real request.</p>'
       : '') +
@@ -303,8 +344,9 @@ export function renderTemplate(config, context, { test = false } = {}) {
         (s) =>
           `<div dir="${s.dir}" lang="${s.lang}" style="margin-bottom:16px">${bodyHtml(s.body)}</div>`,
       )
-      .join('<hr style="border:0;border-top:1px solid #eaecf0">') +
-    '<p style="color:#667085;font-size:12px">This message was sent by the Zamil Digitalization workflow. Links require sign-in.</p></div>';
+      .join('<hr style="border:0;border-top:1px solid #eaecf0">');
+  // The same branded shell is used by previews, test sends and delivered requests.
+  const html = wrapEmailHtml(content);
   return { subject, text, html };
 }
 
