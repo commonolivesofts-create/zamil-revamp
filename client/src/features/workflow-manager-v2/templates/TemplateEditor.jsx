@@ -367,19 +367,25 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
                 {mapping.status === 'ready' && mappedFields.length > 0 && (
                   <div className="zrv-wf2-tplpalette__group">
                     <span>{forms.data?.items?.find((form) => form.formId === selectedFormId)?.formName ?? 'Mapped'} columns</span>
-                    {mappedFields.map((field) => (
-                      <button
-                        key={field.key}
-                        type="button"
-                        draggable
-                        title={`Drag or click to add {{field.${field.key}}}`}
-                        onDragStart={(event) => { event.dataTransfer.setData('text/plain', `{{field.${field.key}}}`); event.dataTransfer.effectAllowed = 'copy' }}
-                        onClick={() => insertToken(`{{field.${field.key}}}`, 'body')}
-                      >
-                        <OrvexaIcon name="grip-vertical" className="size-3" />
-                        <span>{field.label}{field.column && <small>{field.column}</small>}</span>
-                      </button>
-                    ))}
+                    {mappedFields.map((field) => {
+                      // The workflow always exposes its Requester as `requester`, even when the
+                      // data mapping calls the same column `requestedBy`.
+                      const key = field.role === 'REQUESTER' ? 'requester' : field.key
+                      const token = `{{field.${key}}}`
+                      return (
+                        <button
+                          key={field.key}
+                          type="button"
+                          draggable
+                          title={`Drag or click to add ${token}`}
+                          onDragStart={(event) => { event.dataTransfer.setData('text/plain', token); event.dataTransfer.effectAllowed = 'copy' }}
+                          onClick={() => insertToken(token, 'body')}
+                        >
+                          <OrvexaIcon name="grip-vertical" className="size-3" />
+                          <span>{field.label}{field.column && <small>{field.column}</small>}</span>
+                        </button>
+                      )
+                    })}
                   </div>
                 )}
               </div>
