@@ -334,10 +334,13 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
             {!readOnly && (
               <div className="zrv-wf2-tplpalette" aria-label="Mapped columns">
                 {mapping.status === 'loading' && (
-                  <div className="zrv-wf2-tplpalette__state">
-                    <span className="zrv-wf2-picker__spin" />
-                    <span>Loading mapped columns…</span>
-                  </div>
+                  <>
+                    <div className="zrv-wf2-tplpalette__state">
+                      <span className="zrv-wf2-picker__spin" />
+                      <span>Loading mapped columns…</span>
+                    </div>
+                    {[0, 1, 2, 3].map((item) => <span key={item} className="zrv-wf2-tplpalette__skeleton" />)}
+                  </>
                 )}
                 {mapping.status === 'error' && (
                   <div className="zrv-wf2-tplpalette__state">
