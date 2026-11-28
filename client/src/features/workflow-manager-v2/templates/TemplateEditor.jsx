@@ -330,7 +330,7 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
               onChange={(event) => setText('subject', event.target.value)}
             />
           </label>
-          <div className="zrv-wf2-tplcomposer">
+          <div className={`zrv-wf2-tplcomposer${readOnly ? ' is-readonly' : ''}`}>
             {!readOnly && (
               <div className="zrv-wf2-tplpalette" aria-label="Mapped columns">
                 {mapping.status === 'loading' && (
@@ -386,18 +386,28 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
               onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDragOver(false) }}
               onDrop={onValueDrop}
             >
-              <div className="zrv-wf2-msgdrop__head"><span>Message</span><small>Drag a value here, or click one</small></div>
-              <textarea
-                ref={bodyRef}
-                className="ux-input zrv-wf2-textarea"
-                dir={language === 'ar' ? 'rtl' : 'ltr'}
-                rows={7}
-                maxLength={20000}
-                value={config.body[language] ?? ''}
-                disabled={readOnly}
-                onFocus={() => { focused.current = 'body' }}
-                onChange={(event) => setText('body', event.target.value)}
-              />
+              <div className="zrv-wf2-msgdrop__head">
+                <span>Message</span>
+                <small>{readOnly ? 'Published version — read only' : 'Drag a value here, or click one'}</small>
+              </div>
+              {readOnly ? (
+                <div className="zrv-wf2-tplreadonly" dir={language === 'ar' ? 'rtl' : 'ltr'}>
+                  {String(config.body[language] ?? '').split(/\n\s*\n/).map((part, index) => (
+                    <p key={index}>{part}</p>
+                  ))}
+                </div>
+              ) : (
+                <textarea
+                  ref={bodyRef}
+                  className="ux-input zrv-wf2-textarea"
+                  dir={language === 'ar' ? 'rtl' : 'ltr'}
+                  rows={7}
+                  maxLength={20000}
+                  value={config.body[language] ?? ''}
+                  onFocus={() => { focused.current = 'body' }}
+                  onChange={(event) => setText('body', event.target.value)}
+                />
+              )}
               {/* TABLE BUILDER — disabled for now, kept in the source for a later iteration.
               {!readOnly && (
                 <div className="zrv-wf2-msgdrop__foot"> ... Add table here ... </div>

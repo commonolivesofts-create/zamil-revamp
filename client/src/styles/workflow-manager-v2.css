@@ -6400,6 +6400,27 @@ html.dark .zrv-wf2-guide__title {
   grid-template-columns: 170px minmax(0, 1fr);
   gap: 8px;
 }
+.zrv-wf2-tplcomposer.is-readonly {
+  grid-template-columns: minmax(0, 1fr);
+}
+.zrv-wf2-tplreadonly {
+  min-height: 120px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-2) 35%, var(--surface-solid));
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.zrv-wf2-tplreadonly p {
+  margin: 0 0 10px;
+}
+.zrv-wf2-tplreadonly p:last-child {
+  margin-bottom: 0;
+}
 .zrv-wf2-tplpalette {
   max-height: 320px;
   overflow: auto;
