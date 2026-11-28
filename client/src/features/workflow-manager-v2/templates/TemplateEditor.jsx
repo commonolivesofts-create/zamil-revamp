@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
 import ApproverEditor from '../designer/ApproverEditor.jsx'
-import SearchSelect from '../components/SearchSelect.jsx'
 import FindingsPanel from '../components/FindingsPanel.jsx'
 import { WF2, describeWf2Failure } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
@@ -36,7 +35,27 @@ const SAMPLES = Object.freeze({
   'link.form': 'Open the form',
   lines: 'Job title: HR Officer\nDepartment: Human Resources',
   history: '2026-11-25 09:30 | Sample Requester | SUBMITTED | Request submitted\n2026-11-25 10:05 | Sample Approver | APPROVED | Looks good',
+  'field.jobTitle': 'HR Officer',
+  'field.department': 'Human Resources',
+  'field.division': 'IPP BU',
+  'field.amount': '45000',
+  'field.requester': '2172',
+  'field.budget': 'IPP-100',
+  'field.candidate': 'Sample Candidate',
+  'field.startDate': '2026-12-01',
 })
+
+// Common workflow values shown as draggable cards beside the message.
+const FIELD_ITEMS = Object.freeze([
+  ['jobTitle', 'Job title'],
+  ['department', 'Department'],
+  ['division', 'Division'],
+  ['amount', 'Amount'],
+  ['requester', 'Requester'],
+  ['budget', 'Budget'],
+  ['candidate', 'Candidate'],
+  ['startDate', 'Start date'],
+])
 const TOKEN = /\{\{\s*([a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)?)\s*\}\}/g
 
 // Author-owned tables: columns are comma separated, one row per line with "|" between values.
@@ -71,24 +90,66 @@ function TableEditor({ tables, onChange, readOnly }) {
 export default function TemplateEditor({ ids, eventCode, config, onChange, readOnly, vocabulary, resolvers, roles, dirty, findings }) {
   const { can } = usePermissions()
   const [language, setLanguage] = useState('en')
-  const [placeholder, setPlaceholder] = useState('')
   // Named sample values, prefilled from the defaults below. Editing a row updates the preview live.
-  const [samples, setSamples] = useState({})
+  const [samples, setSamples] = useState(() => Object.fromEntries(FIELD_ITEMS.map(([key]) => [`field.${key}`, SAMPLES[`field.${key}`]])))
   const [preview, setPreview] = useState({ pending: false, email: null, error: null })
   const [sendState, setSendState] = useState(null)
-  const focused = useRef({ part: 'body', element: null })
+  const [dragOver, setDragOver] = useState(false)
+  const [dropped, setDropped] = useState(false)
+  const focused = useRef('body')
+  const subjectRef = useRef(null)
+  const bodyRef = useRef(null)
+  const flashTimer = useRef(0)
 
   const available = vocabulary.placeholders.filter((p) => p.events.includes(eventCode))
+  const paletteGroups = [
+    ['Request', available.filter((p) => /^(form|request|requester)\./.test(p.name))],
+    ['Approval', available.filter((p) => /^(level|task|link\.task)/.test(p.name))],
+    ['Actions', available.filter((p) => /^(action|rfi|lines|history|link\.form)/.test(p.name))],
+    ['Form values', FIELD_ITEMS.map(([key, label]) => ({ name: `field.${key}`, label }))],
+  ]
   const setText = (part, value) => onChange({ ...config, [part]: { ...config[part], [language]: language === 'ar' && !value ? null : value } })
-  const insert = () => {
-    if (!placeholder) return
-    const token = `{{${placeholder}}}`
-    const { part, element } = focused.current
+  const flash = () => {
+    setDropped(true)
+    window.clearTimeout(flashTimer.current)
+    flashTimer.current = window.setTimeout(() => setDropped(false), 650)
+  }
+  const insertToken = (token, part = focused.current, position = null) => {
+    if (!token || readOnly) return
+    const element = part === 'subject' ? subjectRef.current : bodyRef.current
     const current = config[part][language] ?? ''
-    const start = element?.selectionStart ?? current.length
-    const end = element?.selectionEnd ?? current.length
+    const start = position ?? element?.selectionStart ?? current.length
+    const end = position ?? element?.selectionEnd ?? current.length
     setText(part, `${current.slice(0, start)}${token}${current.slice(end)}`)
-    setPlaceholder('')
+    flash()
+    requestAnimationFrame(() => {
+      element?.focus()
+      element?.setSelectionRange(start + token.length, start + token.length)
+    })
+  }
+  const caretAt = (event) => {
+    const element = bodyRef.current
+    if (!element) return null
+    if (document.caretPositionFromPoint) {
+      const position = document.caretPositionFromPoint(event.clientX, event.clientY)
+      if (position?.offsetNode && element.contains(position.offsetNode)) return position.offset
+    }
+    if (document.caretRangeFromPoint) {
+      const range = document.caretRangeFromPoint(event.clientX, event.clientY)
+      if (range && element.contains(range.startContainer)) return range.startOffset
+    }
+    return null
+  }
+  const onValueDrop = (event) => {
+    event.preventDefault()
+    setDragOver(false)
+    insertToken(event.dataTransfer.getData('text/plain'), 'body', caretAt(event))
+  }
+  const addTable = () => {
+    if (readOnly) return
+    const tables = [...(config.tables ?? []), { label: 'Details', columns: ['Item', 'Value', 'Note'], rows: [] }]
+    onChange({ ...config, tables })
+    insertToken('{{lines}}', 'body')
   }
   const fixedResolvers = resolvers.filter((r) => FIXED_TYPES.includes(r.type))
   const contextFor = (list) => config.recipients[list].filter((r) => r.type === 'CONTEXT').map((r) => r.who)
@@ -154,42 +215,77 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
           <label className="zrv-wf2-tplfield">
             <span>Subject</span>
             <input
+              ref={subjectRef}
               className="ux-input"
               dir={language === 'ar' ? 'rtl' : 'ltr'}
               maxLength={300}
               value={config.subject[language] ?? ''}
               disabled={readOnly}
-              onFocus={(event) => { focused.current = { part: 'subject', element: event.target } }}
+              onFocus={() => { focused.current = 'subject' }}
               onChange={(event) => setText('subject', event.target.value)}
             />
           </label>
-          <label className="zrv-wf2-tplfield">
-            <span>Message</span>
-            <textarea
-              className="ux-input zrv-wf2-textarea"
-              dir={language === 'ar' ? 'rtl' : 'ltr'}
-              rows={7}
-              maxLength={20000}
-              value={config.body[language] ?? ''}
-              disabled={readOnly}
-              onFocus={(event) => { focused.current = { part: 'body', element: event.target } }}
-              onChange={(event) => setText('body', event.target.value)}
-            />
-          </label>
-          {!readOnly && (
-            <div className="zrv-wf2-tplinsert">
-              <SearchSelect
-                className="zrv-wf2-tplinsert__pick"
-                ariaLabel="Insert a value"
-                placeholder="Insert a value…"
-                value={placeholder}
-                options={[{ value: '', label: 'Insert a value…' }, ...available.map((p) => ({ value: p.name, label: p.label }))]}
-                onChange={setPlaceholder}
+          <div className="zrv-wf2-tplcomposer">
+            {!readOnly && (
+              <div className="zrv-wf2-tplpalette" aria-label="Values you can add">
+                {paletteGroups.map(([title, items]) => (
+                  items.length > 0 && (
+                    <div key={title} className="zrv-wf2-tplpalette__group">
+                      <span>{title}</span>
+                      {items.map((item) => (
+                        <button
+                          key={item.name}
+                          type="button"
+                          draggable
+                          title={`Drag or click to add {{${item.name}}}`}
+                          onDragStart={(event) => { event.dataTransfer.setData('text/plain', `{{${item.name}}}`); event.dataTransfer.effectAllowed = 'copy' }}
+                          onClick={() => insertToken(`{{${item.name}}}`, 'body')}
+                        >
+                          <OrvexaIcon name="grip-vertical" className="size-3" /> {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  )
+                ))}
+              </div>
+            )}
+            <div
+              className={`zrv-wf2-msgdrop${dragOver ? ' is-over' : ''}${dropped ? ' is-dropped' : ''}`}
+              onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; setDragOver(true) }}
+              onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDragOver(false) }}
+              onDrop={onValueDrop}
+            >
+              <div className="zrv-wf2-msgdrop__head"><span>Message</span><small>Drag a value here, or click one</small></div>
+              <textarea
+                ref={bodyRef}
+                className="ux-input zrv-wf2-textarea"
+                dir={language === 'ar' ? 'rtl' : 'ltr'}
+                rows={7}
+                maxLength={20000}
+                value={config.body[language] ?? ''}
+                disabled={readOnly}
+                onFocus={() => { focused.current = 'body' }}
+                onChange={(event) => setText('body', event.target.value)}
               />
-              <button type="button" className="zrv-wf2-rule__addbtn" disabled={!placeholder} onClick={insert}>
-                <span className="zrv-wf2-rule__addicon"><OrvexaIcon name="plus" className="size-4" /></span> Insert
-              </button>
+              {!readOnly && (
+                <div className="zrv-wf2-msgdrop__foot">
+                  <button type="button" className="zrv-wf2-rule__addbtn" onClick={addTable}>
+                    <span className="zrv-wf2-rule__addicon"><OrvexaIcon name="table" className="size-4" /></span> Add table here
+                  </button>
+                  {(config.tables ?? []).map((table, index) => (
+                    <span key={index} className="zrv-wf2-msgdrop__tag"><OrvexaIcon name="table" className="size-3" /> {table.label || 'Details'} · {table.rows.length} rows</span>
+                  ))}
+                </div>
+              )}
             </div>
+          </div>
+          {(config.tables ?? []).length > 0 && !readOnly && (
+            <details className="zrv-wf2-tplrecip zrv-wf2-tpltables">
+              <summary><OrvexaIcon name="table" className="size-4" /> Edit tables <small>columns and rows</small></summary>
+              <div className="zrv-wf2-tplrecip__body">
+                <TableEditor tables={config.tables ?? []} onChange={(tables) => onChange({ ...config, tables })} readOnly={readOnly} />
+              </div>
+            </details>
           )}
         </section>
 
@@ -236,14 +332,6 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
           </details>
         </section>
 
-        <section className="zrv-wf2-mapside__card">
-          <details className="zrv-wf2-tplrecip">
-            <summary><OrvexaIcon name="table" className="size-4" /> Detail tables <small>rendered where you use {'{{lines}}'}</small></summary>
-            <div className="zrv-wf2-tplrecip__body">
-              <TableEditor tables={config.tables ?? []} onChange={(tables) => onChange({ ...config, tables })} readOnly={readOnly} />
-            </div>
-          </details>
-        </section>
       </div>
 
       <aside className="zrv-wf2-mapside zrv-wf2-tplside">

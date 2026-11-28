@@ -52,6 +52,8 @@ Approvers must have an active application account; otherwise they could not act.
 - Returned
 - Cancelled
 
+The editor shows a **value palette** to the left of the message: request values, approval values and common form columns. **Drag a value into the message** (or click it) to insert it where you want. **Add table here** inserts `{{lines}}` at the cursor and opens the table editor inline; edit columns and rows there.
+
 Then:
 
 1. **Subject and message.** Write the English text and, optionally, Arabic. Use **Insert a value** to add placeholders such as *Form name*, *Request reference*, *Requester name*, *Approval level*, *Comment of this action*, *Information requested*, *Link to the task* or *Detail lines*.
