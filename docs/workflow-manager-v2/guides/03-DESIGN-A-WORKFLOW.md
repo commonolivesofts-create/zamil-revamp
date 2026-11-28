@@ -76,7 +76,20 @@ Important UI distinctions:
 3. Optional: set a due time, reminder and escalation under **Timing and escalation**. Escalation informs only — it never approves.
 
 ### 5. Emails step
-Pick a **published** template for each moment. At minimum set **Task assigned** and **Request approved**; add **Rejected** and **Reminder** for a complete experience. A template marked *not published yet* sends nothing until published. **Send a test to me** previews the real rendered text.
+Create the templates first in **Email templates → New template**, publish them, then come back here and pick one for each moment. A template marked *not published yet* sends nothing. **Send a test to me** previews the real rendered text.
+
+Use these names and codes (codes are permanent, uppercase with underscores, maximum 80 characters):
+
+| Event | Template **name** to type | Template **code** to type | Use the format from |
+|---|---|---|---|
+| Task assigned | `WF Task assigned - shared` | `WF_TASK_ASSIGNED` | *Task assigned (`TASK_ASSIGNED`)* below |
+| Approved | `WF Request approved - shared` | `WF_APPROVED` | *Request approved (`APPROVED`)* below |
+| Rejected | `WF Request rejected - shared` | `WF_REJECTED` | *Rejected (`REJECTED`)* below |
+| Reminder | `WF Reminder - shared` | `WF_REMINDER` | *Reminder (`REMINDER`)* below |
+| Information requested | `WF Information requested - shared` | `WF_RFI_REQUESTED` | *Information requested (`RFI_REQUESTED`)* below |
+| FYI | `WF FYI - shared` | `WF_FYI` | *FYI (`FYI`)* below |
+
+These are **shared** templates: they use only common placeholders, so you can select the same codes in the interview, orientation and other workflows. If approvers need requisition-specific fields (job, department), make a second template named `WF Task assigned - Personal requisition` with code `WF_TASK_ASSIGNED_PR` and add `{{field.jobName}}` / `{{field.department}}` using **Insert a value** — see [Guide 11](11-EMAIL-STRATEGY-AND-REUSE.md). Pick that one in this workflow instead of the shared one.
 
 ### 6. Save, check, simulate, publish
 1. **Save draft** — the checks run on every save.
