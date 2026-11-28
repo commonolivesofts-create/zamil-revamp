@@ -623,6 +623,35 @@ function createBackendRequisitionService({ client }) {
     async deleteDraft(requisitionId) {
       await client.delete(`${REQUISITIONS_BASE}/${segment(requisitionId)}`)
     },
+    // Workflow Manager V2: submit (or resubmit after rejection), then the saved record again.
+    async submitForApproval(requisitionId) {
+      const result = await client.post(`${REQUISITIONS_BASE}/${segment(requisitionId)}/submit`, {})
+      const outcome = result.data ?? {}
+      return { record: await getById(requisitionId), resumed: outcome.resumed === true, eventCode: outcome.eventCode ?? 'SUBMIT' }
+    },
+    async getApproval(requisitionId, { signal } = {}) {
+      const result = await client.get(`${REQUISITIONS_BASE}/${segment(requisitionId)}/approval`, { signal })
+      if (!result.data || typeof result.data.live !== 'boolean' || !Array.isArray(result.data.cycles)) {
+        throw new ApiError('The server returned an unexpected approval history.', { code: 'INVALID_RESPONSE' })
+      }
+      return Object.freeze({
+        live: result.data.live,
+        cycles: result.data.cycles.map((cycle) =>
+          Object.freeze({
+            cycleNo: Number(cycle.cycleNo),
+            eventCode: String(cycle.eventCode ?? 'SUBMIT'),
+            status: String(cycle.status ?? ''),
+            currentStageNo: cycle.currentStageNo ?? null,
+            submittedAt: cycle.submittedAt ?? null,
+            submittedByName: cycle.submittedByName ?? null,
+            completedAt: cycle.completedAt ?? null,
+            stages: (cycle.stages ?? []).map((stage) => Object.freeze({ ...stage })),
+            tasks: (cycle.tasks ?? []).map((task) => Object.freeze({ ...task })),
+            actions: (cycle.actions ?? []).map((action) => Object.freeze({ ...action })),
+          }),
+        ),
+      })
+    },
     async searchReplacementEmployees(search, { signal } = {}) {
       const result = await client.get(`${REQUISITIONS_BASE}/lookups/replacement-for`, {
         params: { search },

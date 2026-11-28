@@ -5248,6 +5248,87 @@ paths:
           description: Requisition not found.
         '409':
           description: Not approved, stale expected status or action unavailable for the current status.
+  /api/v1/hr/requisitions/{requisitionId}/submit:
+    post:
+      operationId: submitRequisitionForApproval
+      tags: [HR Requisitions]
+      summary: Submit a requisition for approval (Workflow Manager V2)
+      description: >-
+        Requires requisition UPDATE permission and CSRF; only the requester or HR may submit.
+        A Draft requisition is submitted (a returned one continues its approval cycle); a Rejected
+        one is resubmitted as a new cycle. The published workflow resolves the approvers and the
+        status becomes Inprocess in the same transaction; e-mails are sent after the commit.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/RequisitionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Submitted (or already in approval after a retry).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          requisitionId: { type: string }
+                          requisitionStatus: { type: string, enum: [Inprocess] }
+                          eventCode: { type: string, enum: [SUBMIT, RESUBMIT] }
+                          cycleNo: { type: [integer, 'null'] }
+                          resumed: { type: boolean }
+                          alreadySubmitted: { type: boolean }
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Missing permission, or the caller is neither the requester nor HR (NOT_REQUESTER).
+        '404':
+          description: Requisition not found.
+        '409':
+          description: >-
+            Already in approval or approved (CANNOT_SUBMIT_STATUS), approvals not switched on
+            (APPROVAL_NOT_LIVE), or the workflow cannot route it (WORKFLOW_CANNOT_START).
+  /api/v1/hr/requisitions/{requisitionId}/approval:
+    get:
+      operationId: getRequisitionApproval
+      tags: [HR Requisitions]
+      summary: Approval history of a requisition (Workflow Manager V2)
+      description: >-
+        Requires requisition VIEW permission and the same record scope as reading the requisition.
+        Returns whether approvals are live and every approval cycle with its levels, tasks and actions.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/RequisitionId'
+      responses:
+        '200':
+          description: Approval cycles, newest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          live: { type: boolean }
+                          cycles:
+                            type: array
+                            items: { type: object }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          description: Requisition not found.
   /api/v1/hr/requisitions/{requisitionId}:
     get:
       operationId: getRequisition

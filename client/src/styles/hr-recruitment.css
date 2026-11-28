@@ -7757,3 +7757,82 @@
 .zrv-hr-is-bad > .zrv-hr-field-capacity {
   color: var(--danger, #b42318);
 }
+
+/* Approval progress (Workflow Manager V2) beside the requisition. */
+.zrv-hr-approval {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-solid);
+  font-size: 13px;
+}
+.zrv-hr-approval__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.zrv-hr-approval__head .zrv-hr-pill {
+  margin-left: auto;
+}
+.zrv-hr-approval__summary,
+.zrv-hr-approval__muted {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.zrv-hr-approval__levels {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-hr-approval__levels li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--muted);
+}
+.zrv-hr-approval__levels li > span {
+  display: grid;
+  min-width: 0;
+}
+.zrv-hr-approval__levels li b {
+  color: var(--text);
+  font-weight: 650;
+}
+.zrv-hr-approval__levels li[data-state='done'] > svg {
+  color: var(--success, #16a34a);
+}
+.zrv-hr-approval__levels li[data-state='current'] > svg {
+  color: var(--primary-text);
+}
+.zrv-hr-approval__levels li[data-state='stopped'] > svg {
+  color: var(--danger, #dc2626);
+}
+.zrv-hr-approval__levels li[data-state='skipped'] {
+  opacity: 0.6;
+}
+.zrv-hr-approval__history summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.zrv-hr-approval__history ul {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-hr-approval__history li small {
+  display: block;
+  color: var(--muted);
+}
+.zrv-hr-approval__history q {
+  display: block;
+  margin-top: 2px;
+  font-style: italic;
+}

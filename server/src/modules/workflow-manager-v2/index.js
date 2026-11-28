@@ -17,6 +17,35 @@ import {
 } from './workflows/workflows.service.js';
 
 /**
+ * The submission runtime forms call (isLive, submit, sendQueued, timeline), with the
+ * application's mail delivery and link base. Form modules get this instance from the API
+ * composition, so their submissions send the queued e-mails with working links.
+ */
+export function createWorkflowRuntime({
+  db = {},
+  repositories = {},
+  handlers,
+  delivery,
+  linkBase = null,
+}) {
+  return createSubmissionService({
+    withConnection: db.withConnection,
+    withTransaction: db.withTransaction,
+    repository: repositories.runtime,
+    forms: repositories.forms,
+    mappings: repositories.mappings,
+    dictionary: repositories.dictionary,
+    workflows: repositories.workflows,
+    templates: repositories.templates,
+    delegations: repositories.delegations,
+    resolver: createResolverEngine({ repository: repositories.resolver }),
+    handlers,
+    delivery,
+    linkBase,
+  });
+}
+
+/**
  * Composes Workflow Manager V2 for the API router. `deps` lets tests substitute repositories
  * (deps.wf2Repositories.<area>) and the connection/transaction helpers.
  */
@@ -74,20 +103,7 @@ export function createWorkflowManagerV2Router({
         return holds(actor.userId, { moduleCode, resourceCode, actionCode: 'VIEW' });
       },
     }),
-    runtime: createSubmissionService({
-      ...common,
-      repository: repositories.runtime,
-      forms: repositories.forms,
-      mappings: repositories.mappings,
-      dictionary: repositories.dictionary,
-      workflows: repositories.workflows,
-      templates: repositories.templates,
-      delegations: repositories.delegations,
-      resolver: createResolverEngine({ repository: repositories.resolver }),
-      handlers,
-      delivery,
-      linkBase,
-    }),
+    runtime: createWorkflowRuntime({ db, repositories, handlers, delivery, linkBase }),
     overview: createOverviewService({ ...common, repository: repositories.overview }),
     forms: createFormsService({ ...common, repository: repositories.forms, handlers }),
     mappings: createMappingService({

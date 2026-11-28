@@ -117,6 +117,18 @@ export function createRequisitionRouter({
     }),
     controller.changeRecruitmentStatus,
   );
+  // Workflow Manager V2: submit (or resubmit after rejection) and the approval history.
+  router.post(
+    '/:requisitionId/submit',
+    ...guard('UPDATE'),
+    validate({ params: requisitionIdParams, query: emptyQuerySchema, body: emptyBodySchema }),
+    controller.submit,
+  );
+  router.get(
+    '/:requisitionId/approval',
+    ...read('VIEW', { params: requisitionIdParams }),
+    controller.approval,
+  );
   router.put(
     '/:requisitionId',
     ...guard('UPDATE'),

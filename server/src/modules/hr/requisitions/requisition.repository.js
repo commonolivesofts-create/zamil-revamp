@@ -611,3 +611,20 @@ export async function listFilterOptions(connection, { scopeUserId }) {
     reasons: await distinct('REASON_OF_REQ'),
   };
 }
+
+// --- Approval status (Workflow Manager V2 handler) ----------------------------------------------
+
+/**
+ * Writes the approval status chosen by the workflow (README §11 values: Draft, Inprocess,
+ * Approved, Rejected). Runs on the workflow's connection, inside its transaction.
+ */
+export async function setRequisitionStatus(connection, { requisitionId, status }) {
+  const result = await connection.execute(
+    `UPDATE XXZPI_PER_REQUISITIONS_ALL
+        SET REQUISITION_STATUS = :status,
+            LAST_UPDATE_DATE = SYSDATE
+      WHERE REQUISITION_ID = :requisitionId`,
+    { status, requisitionId },
+  );
+  return result.rowsAffected === 1;
+}

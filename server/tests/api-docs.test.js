@@ -308,6 +308,8 @@ describe('API documentation', () => {
       ['get', '/lookups/filter-options'],
       ['get', '/{requisitionId}'],
       ['post', '/{requisitionId}/recruitment-status'],
+      ['post', '/{requisitionId}/submit'],
+      ['get', '/{requisitionId}/approval'],
       ['put', '/{requisitionId}'],
       ['delete', '/{requisitionId}'],
       ['post', '/{requisitionId}/attachments'],

@@ -32,6 +32,7 @@ import { createContractorEmployeeRouter } from '../modules/hr/contractor-employe
 import { createContractorEmployeeService } from '../modules/hr/contractor-employees/contractorEmployee.service.js';
 import { createRequisitionRouter } from '../modules/hr/requisitions/requisition.routes.js';
 import { createRequisitionService } from '../modules/hr/requisitions/requisition.service.js';
+import { registerRequisitionWorkflow } from '../modules/hr/requisitions/requisition.workflow.js';
 import { createTransferRequestRouter } from '../modules/hr/transfer-requests/transferRequest.routes.js';
 import { createTransferRequestService } from '../modules/hr/transfer-requests/transferRequest.service.js';
 import { createPerformanceAppraisalRouter } from '../modules/hr/performance-appraisals/performanceAppraisal.routes.js';
@@ -97,7 +98,10 @@ import { createWorkflowManagerRouter } from '../modules/workflow-manager/workflo
 import { createWorkflowManagerService } from '../modules/workflow-manager/workflowManager.service.js';
 import { createSourceMappingService } from '../modules/workflow-manager/sourceMapping.service.js';
 import { createDictionaryService } from '../modules/workflow-manager/mapping/dictionary.service.js';
-import { createWorkflowManagerV2Router } from '../modules/workflow-manager-v2/index.js';
+import {
+  createWorkflowManagerV2Router,
+  createWorkflowRuntime,
+} from '../modules/workflow-manager-v2/index.js';
 
 /**
  * Versioned business API (/api/v1). `deps` lets tests substitute repositories and the
@@ -253,7 +257,21 @@ export function createApiRouter(appConfig, deps = {}) {
     withTransaction: db.withTransaction,
   });
 
+  // Personal Requisition is integrated with Workflow Manager V2: its handler is registered in
+  // the application registry (tests that bring their own registry are left untouched), and its
+  // submissions use a runtime with the real mail delivery.
+  const wf2Runtime =
+    deps.wf2Runtime ??
+    createWorkflowRuntime({
+      db,
+      repositories: deps.wf2Repositories,
+      handlers: deps.wf2FormHandlers,
+      delivery,
+      linkBase: appConfig.links?.baseUrl ?? null,
+    });
+  if (!deps.wf2FormHandlers) registerRequisitionWorkflow({ runtime: wf2Runtime });
   const requisitionService = createRequisitionService({
+    workflowRuntime: wf2Runtime,
     countsCache,
     auditService,
     repository: deps.requisitionRepository,
