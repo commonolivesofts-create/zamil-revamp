@@ -2,7 +2,7 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 
 // Shared by every version editor of Workflow Manager V2 (workflow, mapping, template).
 // Keeping the wording, button order and disabled states here makes all three editors behave
-// the same way: Discard on the left (secondary), Save draft on the right (primary).
+// the same way: an optional leading action, then Discard (secondary), Save draft (primary).
 
 /** Unsaved / saved indicator shown next to the version badge. */
 export function DraftStatus({ dirty }) {
@@ -14,16 +14,27 @@ export function DraftStatus({ dirty }) {
   )
 }
 
-/** Discard + Save draft actions of a draft version. */
-export function DraftSaveActions({ dirty, pending, onDiscard, onSave, saveLabel = 'Save draft' }) {
+/**
+ * Draft actions. `leading` renders an extra action (Delete draft) in the same row as
+ * Discard and Save draft; `canEdit` hides the save actions on a read-only draft.
+ */
+export function DraftSaveActions({ dirty, pending, onDiscard, onSave, saveLabel = 'Save draft', leading = null, canEdit = true }) {
+  const classes = ['zrv-wf2-mapside__save']
+  if (leading) classes.push('has-leading')
+  if (!canEdit) classes.push('no-edit')
   return (
-    <div className="zrv-wf2-mapside__save">
-      <button type="button" className="btn-secondary" disabled={!dirty || pending} onClick={onDiscard}>
-        Discard
-      </button>
-      <button type="button" className="btn-primary" disabled={!dirty || pending} onClick={onSave}>
-        <OrvexaIcon name="save" className="size-4" /> {pending ? 'Saving…' : saveLabel}
-      </button>
+    <div className={classes.join(' ')}>
+      {leading}
+      {canEdit && (
+        <>
+          <button type="button" className="btn-secondary" disabled={!dirty || pending} onClick={onDiscard}>
+            Discard
+          </button>
+          <button type="button" className="btn-primary" disabled={!dirty || pending} onClick={onSave}>
+            <OrvexaIcon name="save" className="size-4" /> {pending ? 'Saving…' : saveLabel}
+          </button>
+        </>
+      )}
     </div>
   )
 }

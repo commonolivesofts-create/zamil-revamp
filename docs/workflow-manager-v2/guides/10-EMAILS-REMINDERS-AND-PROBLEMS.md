@@ -17,7 +17,7 @@
 
 ## How workflow emails work
 
-1. **Chosen per workflow.** In the workflow designer (step 4, *Emails*), a published template is chosen for each event ([Guide 4](04-EMAILS-AND-APPROVERS.md)). An event without a template sends nothing; people still see their tasks under *My approvals*.
+1. **Chosen per workflow.** In the workflow designer's **Emails** step, a published template is chosen for each event ([Guide 4](04-EMAILS-AND-APPROVERS.md)). An event without a template sends nothing; people still see their tasks under *My approvals*.
 2. **Locked at submission.** When a request is submitted, it keeps the template versions published at that moment. Publishing a new template version later affects only new requests.
 3. **Written together with the step, sent right after it.** Each step (submission, decision, forward, question, answer, reminder) writes its emails in the same transaction:
    - one email per recipient address;
@@ -55,7 +55,7 @@ People without an email address in the employee master are skipped.
 
 ## Reminders and escalation
 
-The time limits come from the workflow level ([Guide 3](03-DESIGN-A-WORKFLOW.md), step 4): *due after*, *remind every*, *escalate after* and *escalate to*.
+The time limits come from **Rules** in the workflow designer ([Guide 3](03-DESIGN-A-WORKFLOW.md)): *due after*, *remind every*, *escalate after* and *escalate to*.
 
 When the reminders and escalations run:
 - **Reminders:** a task whose reminder time has passed sends the **Reminder** email to its holder. The next reminder is scheduled *remind every* hours later.

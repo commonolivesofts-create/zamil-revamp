@@ -63,12 +63,13 @@ export class ApiError extends Error {
 }
 
 export function isGlobalDataLoadFailure(error) {
+  // Only transport/server failures are connection problems. A plain Error thrown by a caller
+  // (for example a coding mistake in a loader) must not be reported as "unable to connect".
   return (
     error?.code === 'NETWORK_ERROR' ||
     error?.code === 'TIMEOUT' ||
     error?.code === 'INVALID_RESPONSE' ||
-    error?.status >= 500 ||
-    (error instanceof Error && !error.code && !error.status && error.name !== 'AbortError')
+    error?.status >= 500
   )
 }
 

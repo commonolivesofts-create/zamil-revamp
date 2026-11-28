@@ -16,6 +16,7 @@ import { ChoiceCards, NameCodeFields } from '../components/Wf2Fields.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { autoEmails, linkForm } from '../wf2DesignModel.js'
 import { PAGE_SIZE, PATHS, WF2, codeProblem, suggestCode } from '../wf2Model.js'
+import { rememberForm } from '../wf2RecentForms.js'
 import { wf2Service } from '../wf2Service.js'
 
 const DESIGN_MODES = [
@@ -175,7 +176,10 @@ export default function Wf2WorkflowsPage() {
               if (linkedForm) await linkNewWorkflow(created, linkedForm)
               return created
             })
-            if (outcome.status === 'success') navigate(PATHS.workflow(outcome.value.workflowId))
+            if (outcome.status === 'success') {
+              if (linkedForm) rememberForm(linkedForm.formId)
+              navigate(linkedForm ? `${PATHS.workflow(outcome.value.workflowId)}?forForm=${encodeURIComponent(linkedForm.formId)}` : PATHS.workflow(outcome.value.workflowId))
+            }
           }}
         >
           <NameCodeFields

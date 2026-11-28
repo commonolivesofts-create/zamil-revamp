@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
+import SearchSelect from '../components/SearchSelect.jsx'
 import { Callout } from '../components/Wf2Ui.jsx'
+import { rememberForm, recentFormIds } from '../wf2RecentForms.js'
 import { ROLE_LABELS, TYPE_LABELS, localName } from '../wf2MappingModel.js'
 import { TEMPLATE_EVENTS } from '../wf2Contract.js'
 import {
@@ -13,11 +15,11 @@ import {
   EVENT_LABELS,
   MODE_LABELS,
   REJECTION_LABELS,
+  describeApprover,
   describeCondition,
   fieldUsage,
   addFormValue,
   linkForm,
-  move,
   newLevel,
   newRoute,
   reorder,
@@ -39,33 +41,73 @@ const hours = (value) => (value === '' || value === null ? null : Math.max(1, Ma
 function useDragReorder(items, onReorder) {
   const [dragging, setDragging] = useState(null)
   const [over, setOver] = useState(null)
+  const [announcement, setAnnouncement] = useState('')
+  const activeDrag = useRef(null)
+  const hoveredIndex = useRef(null)
+  const latest = useRef({ items, onReorder })
+  useEffect(() => {
+    latest.current = { items, onReorder }
+    hoveredIndex.current = over
+  }, [items, onReorder, over])
+
+  useEffect(() => {
+    if (dragging === null) return undefined
+    const targetAt = (event) => {
+      const row = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-wf2-sortable-index]')
+      return row ? Number(row.dataset.wf2SortableIndex) : null
+    }
+    const onPointerMove = (event) => {
+      if (event.pointerId !== activeDrag.current?.pointerId) return
+      const target = targetAt(event)
+      if (target !== null) {
+        hoveredIndex.current = target
+        setOver(target)
+      }
+    }
+    const finish = (event, cancelled = false) => {
+      const drag = activeDrag.current
+      if (event.pointerId !== drag?.pointerId) return
+      const target = cancelled ? null : targetAt(event) ?? hoveredIndex.current
+      if (target !== null && target !== drag.from && target >= 0 && target < latest.current.items.length) {
+        const itemName = latest.current.items[drag.from]?.name ?? 'Item'
+        latest.current.onReorder(reorder(latest.current.items, drag.from, target))
+        setAnnouncement(`${itemName} moved to position ${target + 1} of ${latest.current.items.length}.`)
+      }
+      activeDrag.current = null
+      hoveredIndex.current = null
+      setDragging(null)
+      setOver(null)
+    }
+    const onPointerUp = (event) => finish(event)
+    const onPointerCancel = (event) => finish(event, true)
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerCancel)
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('pointercancel', onPointerCancel)
+    }
+  }, [dragging])
+
   return {
     over,
+    announcement,
     handle: (index) => ({
-      draggable: true,
-      onDragStart: (event) => {
-        event.dataTransfer.effectAllowed = 'move'
-        event.dataTransfer.setData('text/plain', String(index))
+      onPointerDown: (event) => {
+        if (event.button !== 0 || !event.isPrimary) return
+        activeDrag.current = { from: index, pointerId: event.pointerId }
+        hoveredIndex.current = null
+        setAnnouncement('')
         setDragging(index)
-      },
-      onDragEnd: () => { setDragging(null); setOver(null) },
-    }),
-    target: (index) => ({
-      onDragOver: (event) => {
-        if (dragging === null) return
-        event.preventDefault()
-        event.dataTransfer.dropEffect = 'move'
-        setOver(index)
-      },
-      onDrop: (event) => {
-        if (dragging === null) return
-        event.preventDefault()
-        onReorder(reorder(items, dragging, index))
-        setDragging(null)
         setOver(null)
       },
-      onDragLeave: () => { if (over === index) setOver(null) },
     }),
+    moveTo: (from, to, name) => {
+      if (from === to || to < 0 || to >= items.length) return
+      onReorder(reorder(items, from, to))
+      setAnnouncement(`${name} moved to position ${to + 1} of ${items.length}.`)
+    },
   }
 }
 
@@ -154,12 +196,14 @@ function BindingCard({ binding, index, design, onChange, ctx }) {
                 {field.label}
                 <small>{TYPE_LABELS[field.type]}</small>
               </span>
-              <select className="ux-select" aria-label={`Form value for ${field.label}`} value={target} disabled={ctx.readOnly} onChange={(e) => setTarget(field.key, e.target.value)}>
-                <option value="">Not linked</option>
-                {formFields.filter((f) => typesCompatible(field.type, f.type)).map((f) => (
-                  <option key={f.key} value={f.key}>{f.label}</option>
-                ))}
-              </select>
+              <SearchSelect
+                ariaLabel={`Form value for ${field.label}`}
+                placeholder="Not linked"
+                value={target}
+                disabled={ctx.readOnly}
+                options={[{ value: '', label: 'Not linked' }, ...formFields.filter((f) => typesCompatible(field.type, f.type)).map((f) => ({ value: f.key, label: f.label }))]}
+                onChange={(next) => setTarget(field.key, next)}
+              />
               {problems.length > 0 && (
                 <div className="zrv-wf2-rowissue">
                   <IssueList items={problems} />
@@ -172,10 +216,13 @@ function BindingCard({ binding, index, design, onChange, ctx }) {
 
       {!ctx.readOnly && extraValues.length > 0 && (
         <div className="zrv-wf2-addrow">
-          <select className="ux-select" aria-label="Form value to use in this workflow" value={selectedValue} onChange={(e) => setSelectedValue(e.target.value)}>
-            <option value="">Use another form value…</option>
-            {extraValues.map((field) => <option key={field.key} value={field.key}>{field.label}</option>)}
-          </select>
+          <SearchSelect
+            ariaLabel="Form value to use in this workflow"
+            placeholder="Use another form value…"
+            value={selectedValue}
+            options={[{ value: '', label: 'Use another form value…' }, ...extraValues.map((field) => ({ value: field.key, label: field.label }))]}
+            onChange={setSelectedValue}
+          />
           <button type="button" className="btn-secondary" disabled={!selectedValue} onClick={() => {
             const field = extraValues.find((item) => item.key === selectedValue)
             if (field) onChange(addFormValue(design, index, field))
@@ -202,53 +249,95 @@ function BindingCard({ binding, index, design, onChange, ctx }) {
 
 export function FormsStep({ design, onChange, ctx }) {
   const { config, bindings } = design
-  const [formId, setFormId] = useState('')
-  const candidateFields = useResource(formId ? `wf2-form-fields:${formId}` : null, (signal) => wf2Service.formFields(formId, { signal }))
+  const available = ctx.forms.filter((f) => !bindings.some((b) => b.formId === f.formId))
+  // Arriving from the data-mapping → emails → workflow flow preselects that form.
+  const [formId, setFormId] = useState(() => (ctx.connectedFormId && available.some((f) => f.formId === ctx.connectedFormId) ? ctx.connectedFormId : ''))
+  const [adding, setAdding] = useState(null)
+  const [formError, setFormError] = useState('')
   const setFields = (fields) => onChange({ ...design, config: { ...config, fields } })
   const addField = () => {
     const key = localName('New value', config.fields.map((f) => f.key))
     setFields([...config.fields, { key, label: 'New value', type: 'STRING', role: null }])
   }
-  const available = ctx.forms.filter((f) => !bindings.some((b) => b.formId === f.formId))
   const all = useAllIssues()
   const formIssues = all.filter((f) => f.path === 'bindings')
   const fieldIssues = issuesAt(all, 'fields')
+  const recent = recentFormIds()
+  const suggestions = [...available]
+    .filter((form) => form.publishedMappingNo !== null)
+    .sort((a, b) => {
+      const rank = (form) => {
+        const index = recent.indexOf(form.formId)
+        return index < 0 ? recent.length + 1 : index
+      }
+      return rank(a) - rank(b) || String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? ''))
+    })
+    .slice(0, 3)
+  const addForm = async (form) => {
+    if (!form || ctx.readOnly || adding) return
+    setAdding(form.formId)
+    setFormError('')
+    try {
+      const fields = await wf2Service.formFields(form.formId)
+      if (fields.mappingVersionNo === null) {
+        setFormError('Publish this form’s data mapping before adding it.')
+        return
+      }
+      onChange(linkForm(design, form, fields.fields ?? []))
+      rememberForm(form.formId)
+      setFormId('')
+    } catch {
+      setFormError('Could not load this form’s values. Retry, or publish its data mapping first.')
+    } finally {
+      setAdding(null)
+    }
+  }
+  const connected = ctx.forms.find((f) => f.formId === ctx.connectedFormId)
+  const connectedAdded = Boolean(connected && bindings.some((b) => b.formId === connected.formId))
   return (
     <div className="zrv-wf2-step">
+      <div className="zrv-wf2-formpick">
+        <div className="zrv-wf2-formpick__label">
+          <span className="zrv-wf2-formpick__icon" aria-hidden="true"><OrvexaIcon name="file-plus" /></span>
+          <div>
+            <b>{bindings.length ? 'Add another form' : 'Choose a form to start this workflow'}</b>
+            <small>Requests from this form follow the approval steps you set below.</small>
+          </div>
+        </div>
+        {connectedAdded && (
+          <p className="zrv-wf2-connected"><OrvexaIcon name="link" className="size-4" /> {connected.formName} was selected for you from the setup flow.</p>
+        )}
+        {!ctx.readOnly && available.length > 0 && (
+          <div className="zrv-wf2-formpick__control">
+            <SearchSelect
+              className="zrv-wf2-formpick__select"
+              ariaLabel="Form to add"
+              placeholder={bindings.length ? 'Search forms to add…' : 'Search forms — personal requisition, leave, visa…'}
+              value={formId}
+              options={[{ value: '', label: bindings.length ? 'Add another form…' : 'Choose a form…' }, ...available.map((f) => ({ value: f.formId, label: `${f.formName} (${f.formCode})` }))]}
+              onChange={setFormId}
+            />
+            <button type="button" className="btn-primary zrv-wf2-formpick__add" disabled={!formId || Boolean(adding)} onClick={() => addForm(available.find((f) => f.formId === formId))}>
+              <OrvexaIcon name="plus" className="size-4" /> {adding ? 'Adding…' : 'Add form'}
+            </button>
+          </div>
+        )}
+        {suggestions.length > 0 && !ctx.readOnly && (
+          <div className="zrv-wf2-formpick__suggest">
+            <span><OrvexaIcon name="sparkles" className="size-4" /> Suggested for you</span>
+            {suggestions.map((form) => (
+              <button key={form.formId} type="button" disabled={Boolean(adding)} onClick={() => addForm(form)}>
+                {form.formName} <small>{form.formCode}</small> <OrvexaIcon name="plus" className="size-4" />
+              </button>
+            ))}
+          </div>
+        )}
+        {formError && <span role="alert" className="zrv-auth-field-error">{formError}</span>}
+      </div>
       <IssueList items={formIssues} />
       {bindings.map((binding, index) => (
         <BindingCard key={`${binding.formId}-${index}`} binding={binding} index={index} design={design} onChange={onChange} ctx={ctx} />
       ))}
-      {!bindings.length && (
-        <p className="zrv-wf2-empty-line">
-          <OrvexaIcon name="file-plus" className="size-4" /> No form uses this workflow yet. Add one below.
-        </p>
-      )}
-      {!ctx.readOnly && available.length > 0 && (
-        <div className="zrv-wf2-addrow">
-          <select className="ux-select" aria-label="Form to add" value={formId} onChange={(e) => setFormId(e.target.value)}>
-            <option value="">{bindings.length ? 'Add another form…' : 'Choose a form…'}</option>
-            {available.map((f) => (
-              <option key={f.formId} value={f.formId}>{f.formName} ({f.formCode})</option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className="btn-secondary"
-            disabled={!formId || candidateFields.status !== 'ready' || candidateFields.data.mappingVersionNo === null}
-            onClick={() => {
-              const form = ctx.forms.find((f) => f.formId === formId)
-              if (!form) return
-              onChange(linkForm(design, form, candidateFields.data.fields ?? []))
-              setFormId('')
-            }}
-          >
-            <OrvexaIcon name="plus" className="size-4" /> Add
-          </button>
-          {candidateFields.status === 'error' && <span role="alert">Could not load this form&apos;s values. <button type="button" className="zrv-admin-link" onClick={candidateFields.reload}>Retry</button></span>}
-          {candidateFields.status === 'ready' && candidateFields.data.mappingVersionNo === null && <span role="alert">Publish this form&apos;s data mapping before adding it.</span>}
-        </div>
-      )}
 
       <details className="zrv-wf2-more" open={fieldIssues.length > 0 || undefined} data-issue={issueTone(fieldIssues)} data-wf2-path="fields">
         <summary>Workflow values ({config.fields.length})</summary>
@@ -314,50 +403,62 @@ export function RoutesStep({ design, onChange, ctx }) {
   const drag = useDragReorder(config.routes, setRoutes)
   const lastIsDefault = !config.routes.at(-1)?.condition
   const all = useAllIssues()
+  const fieldSuggestions = config.fields.filter((field) => ['NUMBER', 'DATE', 'STRING'].includes(field.type)).slice(0, 3)
+  const addCondition = (index, field) => {
+    const operator = field.type === 'NUMBER' ? 'GREATER_THAN' : 'EQUALS'
+    setRoutes(config.routes.map((route, i) => (i === index ? { ...route, condition: { op: 'AND', rules: [{ field: field.key, operator, value: '' }] } } : route)))
+  }
   return (
     <div className="zrv-wf2-step">
-      <fieldset className="field zrv-admin-field">
-        <legend>Design mode</legend>
-        <div className="zrv-wf2-checks">
+      <div className="zrv-wf2-routepick">
+        <div className="zrv-wf2-routepick__label">
+          <span className="zrv-wf2-routepick__icon" aria-hidden="true"><OrvexaIcon name="git-fork" /></span>
+          <div>
+            <b>How should requests be routed?</b>
+            <small>One path for everything, or conditions that send different requests to different approvers.</small>
+          </div>
+        </div>
+        <div className="zrv-wf2-routepick__modes" role="group" aria-label="Design mode">
           {[
-            ['STANDARD', 'Standard', 'One route for every request.'],
-            ['ADVANCED', 'Advanced', 'Different routes chosen by conditions, checked in order.'],
-          ].map(([mode, title, hint]) => (
-            <label key={mode} className="zrv-wf2-check zrv-wf2-check--card">
-              <input type="radio" name="wf2-design-mode" checked={designMode === mode} disabled={ctx.readOnly} onChange={() => onChange({ ...design, designMode: mode })} />
-              <span>
-                <b>{title}</b>
-                <small>{hint}</small>
-              </span>
-            </label>
+            ['STANDARD', 'Standard', 'Same approvers for every request', 'list-ordered'],
+            ['ADVANCED', 'Advanced', 'Different approvers by condition', 'git-fork'],
+          ].map(([mode, title, hint, icon]) => (
+            <button key={mode} type="button" aria-pressed={designMode === mode} disabled={ctx.readOnly} onClick={() => onChange({ ...design, designMode: mode })}>
+              <OrvexaIcon name={icon} className="size-4" />
+              <span><b>{title}</b><small>{hint}</small></span>
+            </button>
           ))}
         </div>
-      </fieldset>
+      </div>
       {designMode === 'STANDARD' ? (
-        <Callout>
-          <p>Every request follows one route. Switch to Advanced to route, for example, Production and Shared Services differently.</p>
+        <Callout icon="git-fork">
+          <p>
+            Every request follows one route. To add conditions such as <b>= is</b>, <b>&gt; more than</b> or <b>&lt; less than</b>, switch to Advanced — then different requests can follow different approvers.
+          </p>
+          {!ctx.readOnly && (
+            <button type="button" className="btn-secondary zrv-wf2-align-start" onClick={() => onChange({ ...design, designMode: 'ADVANCED' })}>
+              <OrvexaIcon name="git-fork" className="size-4" /> Switch to Advanced
+            </button>
+          )}
         </Callout>
       ) : (
         <>
-          <Callout>
-            <p>
-              Routes are checked from top to bottom and the <b>first match</b> is used. Make the last
-              route the default (no condition), or requests matching no route stop with an exception
-              for an administrator to resolve — never an automatic approval.
-            </p>
-          </Callout>
+          <p className="sr-only" role="status" aria-live="polite">{drag.announcement}</p>
+          <p className="zrv-wf2-routehint">
+            <OrvexaIcon name="info" className="size-4" /> Paths are checked top to bottom — the <b>first match</b> wins. Keep the last path with no condition as the default.
+          </p>
           {config.routes.map((route, index) => (
-            <section key={route.id} className="zrv-wf2-card" aria-label={route.name} data-issue={issueTone(issuesAt(all, `routes[${index}]`, 'routes'))} data-wf2-path={`routes[${index}]`} data-drag-over={drag.over === index || undefined} {...drag.target(index)}>
+            <section key={route.id} className="zrv-wf2-card" aria-label={route.name} data-wf2-sortable-index={index} data-issue={issueTone(issuesAt(all, `routes[${index}]`, 'routes'))} data-wf2-path={`routes[${index}]`} data-drag-over={drag.over === index || undefined}>
               <div className="zrv-wf2-card__head">
                 <span className="zrv-wf2-route-no">{index + 1}</span>
                 <input className="ux-input" aria-label="Route name" maxLength={120} value={route.name} disabled={ctx.readOnly} onChange={(e) => setRoutes(config.routes.map((r, i) => (i === index ? { ...r, name: e.target.value } : r)))} />
                 {!ctx.readOnly && (
                   <span className="zrv-wf2-row-actions">
-                    <button type="button" className="zrv-wf2-drag-handle" aria-label={`Drag ${route.name} to reorder paths`} title="Drag to reorder" {...drag.handle(index)}><OrvexaIcon name="grip-vertical" className="size-4" /></button>
-                    <button type="button" className="zrv-admin-link" disabled={index === 0} aria-label={`Move ${route.name} up`} onClick={() => setRoutes(move(config.routes, index, -1))}>
+                    <button type="button" className="zrv-wf2-drag-handle" aria-label={`Drag ${route.name} to reorder paths`} title="Drag to reorder; arrow buttons also work" {...drag.handle(index)}><OrvexaIcon name="grip-vertical" className="size-4" /></button>
+                    <button type="button" className="zrv-admin-link" disabled={index === 0} aria-label={`Move ${route.name} up`} onClick={() => drag.moveTo(index, index - 1, route.name)}>
                       <OrvexaIcon name="arrow-up" className="size-4" />
                     </button>
-                    <button type="button" className="zrv-admin-link" disabled={index === config.routes.length - 1} aria-label={`Move ${route.name} down`} onClick={() => setRoutes(move(config.routes, index, 1))}>
+                    <button type="button" className="zrv-admin-link" disabled={index === config.routes.length - 1} aria-label={`Move ${route.name} down`} onClick={() => drag.moveTo(index, index + 1, route.name)}>
                       <OrvexaIcon name="arrow-down" className="size-4" />
                     </button>
                     {config.routes.length > 1 && (
@@ -377,14 +478,21 @@ export function RoutesStep({ design, onChange, ctx }) {
                   )}
                 </>
               ) : (
-                <p className="zrv-admin-hint">
-                  Default route — used for {describeCondition(null).toLowerCase()}.{' '}
-                  {!ctx.readOnly && (
-                    <button type="button" className="zrv-admin-link" onClick={() => setRoutes(config.routes.map((r, i) => (i === index ? { ...r, condition: newRoute(config).condition } : r)))}>
-                      Add a condition
-                    </button>
-                  )}
-                </p>
+                <div className="zrv-wf2-route-suggest">
+                  <p><OrvexaIcon name="sparkles" className="size-4" /> Quick conditions <small>default path — used for {describeCondition(null).toLowerCase()}</small></p>
+                  <div>
+                    {fieldSuggestions.map((field) => (
+                      <button key={field.key} type="button" disabled={ctx.readOnly} onClick={() => addCondition(index, field)}>
+                        {field.label} <small>{field.type === 'NUMBER' ? '> more than' : '= is'}</small> <OrvexaIcon name="plus" className="size-4" />
+                      </button>
+                    ))}
+                    {!ctx.readOnly && (
+                      <button type="button" onClick={() => setRoutes(config.routes.map((r, i) => (i === index ? { ...r, condition: newRoute(config).condition } : r)))}>
+                        Build a condition <OrvexaIcon name="chevron-right" className="size-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
               )}
               <small className="zrv-admin-sub">{route.levels.length} approval level{route.levels.length === 1 ? '' : 's'} — edit them in the next step.</small>
             </section>
@@ -401,7 +509,305 @@ export function RoutesStep({ design, onChange, ctx }) {
   )
 }
 
-// --- 3. Approval levels ---------------------------------------------------------------------------
+// --- 3. Approval graph --------------------------------------------------------------------------
+/** A vertical flow: Submitted → each approval level → Approved. Levels are dragged to reorder. */
+function ApprovalGraph({ design, onChange, ctx }) {
+  const { config } = design
+  const { routeIndex } = ctx
+  const route = config.routes[Math.min(routeIndex, config.routes.length - 1)]
+  const r = config.routes.indexOf(route)
+  const setLevels = (levels) =>
+    onChange({ ...design, config: { ...config, routes: config.routes.map((item, i) => (i === r ? { ...item, levels } : item)) } })
+  const setLevelsCapped = (levels) => setLevels(levels.slice(0, 20))
+  const setLevel = (index, changes) => setLevels(route.levels.map((level, i) => (i === index ? { ...level, ...changes } : level)))
+  const drag = useDragReorder(route?.levels ?? [], setLevelsCapped)
+  // No level is expanded on load — the user chooses which one to set up.
+  const [openLevel, setOpenLevel] = useState(-1)
+  const all = useAllIssues()
+  if (!route) return null
+  return (
+    <div className="zrv-wf2-agraph">
+      <p className="sr-only" role="status" aria-live="polite">{drag.announcement}</p>
+      <div className="zrv-wf2-agraph__caption"><OrvexaIcon name="route" className="size-4" /> How a request moves <small>top to bottom</small></div>
+      <div className="zrv-wf2-agraph__end is-start">
+        <OrvexaIcon name="send" className="size-4" /> <b>Submitted</b> <small>by the requester</small>
+      </div>
+      {route.levels.map((level, index) => {
+        const levelPath = `routes[${r}].levels[${index}]`
+        const problems = issuesAt(all, levelPath, 'levels')
+        return (
+          <div key={level.id} id={`wf2-level-${level.id}`} className="zrv-wf2-agraph__step" data-wf2-sortable-index={index} data-wf2-path={levelPath} data-issue={issueTone(problems)} data-drag-over={drag.over === index || undefined}>
+            <span className="zrv-wf2-agraph__connector" aria-hidden="true" />
+            <div className="zrv-wf2-agraph__node" data-kind={level.approvers[0]?.type ?? 'EMPTY'}>
+              <div className="zrv-wf2-agraph__nodehead">
+                <span className="zrv-wf2-agraph__num">{index + 1}</span>
+                <input className="ux-input" aria-label="Level name" maxLength={120} value={level.name} disabled={ctx.readOnly} onChange={(event) => setLevel(index, { name: event.target.value })} />
+                <span className="zrv-wf2-agraph__mode">{MODE_LABELS[level.mode]}</span>
+                {!ctx.readOnly && (
+                  <span className="zrv-wf2-row-actions">
+                    <button type="button" className="zrv-wf2-drag-handle" aria-label={`Drag ${level.name} to reorder`} title="Drag to reorder" {...drag.handle(index)}><OrvexaIcon name="grip-vertical" className="size-4" /></button>
+                    <button type="button" className="zrv-admin-link" disabled={index === 0} aria-label={`Move ${level.name} up`} onClick={() => drag.moveTo(index, index - 1, level.name)}><OrvexaIcon name="arrow-up" className="size-4" /></button>
+                    <button type="button" className="zrv-admin-link" disabled={index === route.levels.length - 1} aria-label={`Move ${level.name} down`} onClick={() => drag.moveTo(index, index + 1, level.name)}><OrvexaIcon name="arrow-down" className="size-4" /></button>
+                    <button type="button" className="zrv-wf2-remove" onClick={() => setLevels(route.levels.filter((_, i) => i !== index))}>Remove<span className="sr-only"> {level.name}</span></button>
+                  </span>
+                )}
+              </div>
+              <div className="zrv-wf2-agraph__who">
+                {level.approvers.length ? (
+                  level.approvers.map((rule, k) => (
+                    <span key={k} className="zrv-wf2-agraph__chip"><OrvexaIcon name="user" className="size-3" /> {describeApprover(rule, config.fields, ctx.roles)}</span>
+                  ))
+                ) : (
+                  <span className="is-empty">No approver yet</span>
+                )}
+                <button type="button" className="zrv-wf2-agraph__edit" onClick={() => setOpenLevel(openLevel === index ? -1 : index)}>
+                  {openLevel === index ? 'Done' : level.approvers.length ? 'Edit approvers' : 'Choose approvers'}
+                </button>
+              </div>
+              <IssueList items={problems} />
+              {openLevel === index && (
+                <div className="zrv-wf2-agraph__panel">
+                  <div className="zrv-wf2-agraph__edithint">
+                    <span className="zrv-wf2-agraph__edithint-tag"><OrvexaIcon name="list-ordered" className="size-4" /> Level {index + 1}</span>
+                    <span className="zrv-wf2-agraph__edithint-text"><b>Same-level approvers.</b> Adding here adds another person to this level. Use “Add approval level” below for the next step.</span>
+                  </div>
+                  <ApproverEditor
+                    label={`Level ${index + 1} approvers`}
+                    addLabel="Add person to this level"
+                    path={`${levelPath}.approvers`}
+                    rules={level.approvers}
+                    onChange={(approvers) => setLevel(index, { approvers })}
+                    fields={config.fields}
+                    roles={ctx.roles}
+                    resolvers={ctx.resolvers}
+                    readOnly={ctx.readOnly}
+                    emptyText="Add at least one approver."
+                  />
+                  <div className="zrv-wf2-agraph__options">
+                    <label>How many must approve?
+                      <select className="ux-select" value={level.mode} disabled={ctx.readOnly} onChange={(event) => setLevel(index, { mode: event.target.value, quorum: event.target.value === 'QUORUM' ? level.quorum ?? 2 : null })}>
+                        {Object.entries(MODE_LABELS).map(([mode, label]) => <option key={mode} value={mode}>{label}</option>)}
+                      </select>
+                    </label>
+                    {level.mode === 'QUORUM' && (
+                      <label>Approvals needed
+                        <input className="ux-input" type="number" min={2} max={50} value={level.quorum ?? 2} disabled={ctx.readOnly} onChange={(event) => setLevel(index, { quorum: Math.max(1, Math.min(50, Number.parseInt(event.target.value, 10) || 2)) })} />
+                      </label>
+                    )}
+                  </div>
+                  <details className="zrv-wf2-more">
+                    <summary>More options (FYI, rejection, skip)</summary>
+                    {level.mode !== 'ANY' && (
+                      <label>When rejections stop approval
+                        <select className="ux-select" value={level.rejectionPolicy} disabled={ctx.readOnly} onChange={(event) => setLevel(index, { rejectionPolicy: event.target.value })}>
+                          {Object.entries(REJECTION_LABELS).map(([policy, label]) => <option key={policy} value={policy}>{label}</option>)}
+                        </select>
+                      </label>
+                    )}
+                    <label className="zrv-wf2-check zrv-wf2-align-start">
+                      <input type="checkbox" checked={level.skipIfSameAsPrevious} disabled={ctx.readOnly} onChange={(event) => setLevel(index, { skipIfSameAsPrevious: event.target.checked })} />
+                      Skip this level when its approver already approved the previous level
+                    </label>
+                    <ApproverEditor
+                      label={`Level ${index + 1} FYI (information only)`}
+                      addLabel="Add person to inform"
+                      path={`${levelPath}.fyi`}
+                      rules={level.fyi}
+                      onChange={(fyi) => setLevel(index, { fyi })}
+                      fields={config.fields}
+                      roles={ctx.roles}
+                      resolvers={ctx.resolvers}
+                      readOnly={ctx.readOnly}
+                      emptyText="Nobody is informed at this level. FYI recipients never vote or block approval."
+                    />
+                  </details>
+                </div>
+              )}
+            </div>
+          </div>
+        )
+      })}
+      <span className="zrv-wf2-agraph__connector" aria-hidden="true" />
+      {!ctx.readOnly && route.levels.length < 20 && (
+        <button type="button" className="zrv-wf2-agraph__add" onClick={() => setLevelsCapped([...route.levels, newLevel(route.levels, `Level ${route.levels.length + 1}`)])}>
+          <OrvexaIcon name="plus" className="size-4" /> Add approval level
+        </button>
+      )}
+      <span className="zrv-wf2-agraph__connector" aria-hidden="true" />
+      <div className="zrv-wf2-agraph__end is-end">
+        <OrvexaIcon name="flag" className="size-4" /> <b>Approved</b> <small>form updated · requester told</small>
+      </div>
+    </div>
+  )
+}
+
+// --- 3b. Approval: one path = one condition + its ordered levels ----------------------------------
+export function ApprovalStep({ design, onChange, ctx }) {
+  const { config } = design
+  const { routeIndex, setRouteIndex } = ctx
+  // The server ties mode to the route shape: STANDARD = exactly one unconditional route.
+  const updateRoutes = (routes, mode = design.designMode ?? 'STANDARD') => onChange({ ...design, designMode: mode, config: { ...config, routes } })
+  const setRoutes = (routes) => updateRoutes(routes)
+  const drag = useDragReorder(config.routes, setRoutes)
+  const index = Math.min(routeIndex, config.routes.length - 1)
+  const route = config.routes[index]
+  const all = useAllIssues()
+  const fieldSuggestions = config.fields.filter((field) => ['NUMBER', 'DATE', 'STRING'].includes(field.type)).slice(0, 3)
+  if (!route) return <p className="zrv-admin-hint">No approval path yet. Add one below.</p>
+  // One route with no condition is the server's representation of a simple approval — no paths.
+  const simple = config.routes.length === 1 && !config.routes[0].condition
+  const makeSimple = () => {
+    if (simple || ctx.readOnly) return
+    const levels = config.routes.flatMap((item) => item.levels)
+    const taken = []
+    const merged = levels.length
+      ? levels.map((level) => {
+          const id = localName(level.id, taken)
+          taken.push(id)
+          return { ...level, id }
+        })
+      : [newLevel([], 'Level 1')]
+    updateRoutes([{ ...config.routes[0], name: 'Approval', condition: null, levels: merged.slice(0, 20) }], 'STANDARD')
+    setRouteIndex(0)
+  }
+  const makePaths = () => {
+    if (!simple || ctx.readOnly) return
+    updateRoutes([config.routes[0], newRoute(config)], 'ADVANCED')
+    setRouteIndex(1)
+  }
+  const setCondition = (condition) => updateRoutes(config.routes.map((r, i) => (i === index ? { ...r, condition } : r)), 'ADVANCED')
+  const addCondition = (field) => {
+    const operator = field.type === 'NUMBER' ? 'GREATER_THAN' : 'EQUALS'
+    setCondition({ op: 'AND', rules: [{ field: field.key, operator, value: '' }] })
+  }
+  return (
+    <div className="zrv-wf2-step">
+      <p className="sr-only" role="status" aria-live="polite">{drag.announcement}</p>
+      <div className="zrv-wf2-approvalpick">
+        <span className="zrv-wf2-approvalpick__icon" aria-hidden="true"><OrvexaIcon name={simple ? 'list-ordered' : 'git-fork'} /></span>
+        <div>
+          <b>Set up approval</b>
+          <small>{simple ? 'Every request follows these approval levels in order. No paths or conditions needed.' : 'Each path says when it applies and who approves. The first matching path is used; a path with no condition is the default.'}</small>
+        </div>
+        <div className="zrv-wf2-approvalpick__modes" role="group" aria-label="Approval type">
+          <button type="button" aria-pressed={simple} disabled={ctx.readOnly || simple} onClick={makeSimple}>
+            <OrvexaIcon name="list-ordered" className="size-4" /> No paths
+          </button>
+          <button type="button" aria-pressed={!simple} disabled={ctx.readOnly} onClick={makePaths}>
+            <OrvexaIcon name="git-fork" className="size-4" /> Conditional paths
+          </button>
+        </div>
+      </div>
+      {simple ? (
+        <p className="zrv-wf2-routehint">
+          <OrvexaIcon name="info" className="size-4" /> Simple approval — add the levels below in the order they should act. Choose <b>Conditional paths</b> if different requests need different approvers.
+        </p>
+      ) : (
+        <>
+      <p className="zrv-wf2-routehint">
+        <OrvexaIcon name="info" className="size-4" /> Paths are checked top to bottom — the <b>first match</b> wins. Rename each path so people know what it is for, and keep the <b>default path (no condition) last</b> so nothing falls through.
+      </p>
+      <div className="zrv-wf2-pathbar" role="group" aria-label="Approval paths">
+        {config.routes.map((item, i) => (
+          <span key={item.id} className="zrv-wf2-pathbar__item" data-wf2-sortable-index={i} data-drag-over={drag.over === i || undefined} data-issue={issueTone(issuesAt(all, `routes[${i}]`))}>
+            <button type="button" className="zrv-wf2-pathbar__pick" aria-label={`Edit path ${i + 1}`} aria-pressed={i === index} onClick={() => setRouteIndex(i)}>
+              <b>{i + 1}</b>
+            </button>
+            <input
+              className="zrv-wf2-pathbar__name"
+              aria-label={`Name of path ${i + 1}`}
+              title="Rename this path"
+              maxLength={120}
+              value={item.name}
+              disabled={ctx.readOnly}
+              onChange={(event) => updateRoutes(config.routes.map((route, j) => (j === i ? { ...route, name: event.target.value } : route)))}
+            />
+            <small>{item.condition ? 'condition' : 'default'}</small>
+            {!ctx.readOnly && (
+              <span className="zrv-wf2-row-actions">
+                <button type="button" className="zrv-wf2-drag-handle" aria-label={`Drag ${item.name} to reorder paths`} title="Drag to reorder" {...drag.handle(i)}>
+                  <OrvexaIcon name="grip-vertical" className="size-4" />
+                </button>
+                {config.routes.length > 1 && (
+                  <button type="button" className="zrv-wf2-remove zrv-wf2-remove--icon" aria-label={`Remove path ${item.name}`} title="Remove path" onClick={() => {
+                    const next = config.routes.filter((_, j) => j !== i)
+                    updateRoutes(next, 'ADVANCED')
+                    setRouteIndex(Math.min(index, next.length - 1))
+                  }}>
+                    <OrvexaIcon name="trash-2" className="size-4" />
+                  </button>
+                )}
+              </span>
+            )}
+          </span>
+        ))}
+        {!ctx.readOnly && config.routes.length < 20 && (
+          <button type="button" className="zrv-wf2-pathbar__add" onClick={() => { updateRoutes([...config.routes, newRoute(config)], 'ADVANCED'); setRouteIndex(config.routes.length) }}>
+            <OrvexaIcon name="plus" className="size-4" /> Add path
+          </button>
+        )}
+      </div>
+      <div className="zrv-wf2-approval-cond">
+        <div className="zrv-wf2-approval-cond__head">
+          <span><OrvexaIcon name="filter" className="size-4" /> When does “{route.name}” apply?</span>
+          <span className={`zrv-wf2-pill${route.condition ? '' : ' is-done'}`}>{route.condition ? 'Condition' : 'Default path'}</span>
+        </div>
+        {route.condition ? (
+          <>
+            <p className="zrv-wf2-condition__plain">Use this path when {describeCondition(route.condition, config.fields)}.</p>
+            <ConditionBuilder group={route.condition} path={`routes[${index}].condition`} fields={config.fields} readOnly={ctx.readOnly} onChange={setCondition} />
+            {!ctx.readOnly && (
+              <button type="button" className="zrv-admin-link zrv-wf2-align-start" onClick={() => setCondition(null)}>
+                No condition — use this as the default path
+              </button>
+            )}
+          </>
+        ) : (
+          <div className="zrv-wf2-route-suggest">
+            <p><OrvexaIcon name="sparkles" className="size-4" /> Quick conditions <small>leave empty to use this path for every other request</small></p>
+            <div>
+              {fieldSuggestions.map((field) => (
+                <button key={field.key} type="button" disabled={ctx.readOnly} onClick={() => addCondition(field)}>
+                  {field.label} <small>{field.type === 'NUMBER' ? '> more than' : '= is'}</small> <OrvexaIcon name="plus" className="size-4" />
+                </button>
+              ))}
+              {!ctx.readOnly && (
+                <button type="button" onClick={() => setCondition(newRoute(config).condition)}>
+                  Build a condition <OrvexaIcon name="chevron-right" className="size-4" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+        </>
+      )}
+      <ApprovalGraph design={design} onChange={onChange} ctx={ctx} />
+    </div>
+  )
+}
+
+/** The approval order as one compact line: Submit → 1 … n → Approved. Click a level to jump to it. */
+function LevelFlow({ levels, onPick }) {
+  return (
+    <div className="zrv-wf2-flowstrip" role="group" aria-label="Approval order">
+      <span className="zrv-wf2-flowstrip__edge">Submit</span>
+      {levels.map((level, index) => (
+        <span key={level.id} className="zrv-wf2-flowstrip__part">
+          <span className="zrv-wf2-flowstrip__arrow" aria-hidden="true">→</span>
+          <button type="button" onClick={() => onPick(index)} title={`Edit ${level.name}`}>
+            <b>{index + 1}</b> {level.name}
+          </button>
+        </span>
+      ))}
+      <span className="zrv-wf2-flowstrip__part">
+        <span className="zrv-wf2-flowstrip__arrow" aria-hidden="true">→</span>
+        <span className="zrv-wf2-flowstrip__edge is-last">Approved</span>
+      </span>
+    </div>
+  )
+}
+
 function RoutePicker({ config, routeIndex, onSelect }) {
   if (config.routes.length < 2) return null
   return (
@@ -441,15 +847,19 @@ function EmailRows({ events, config, setEmail, ctx, findings }) {
           <small>{TEMPLATE_EVENT_HINTS[event]}</small>
           <IssueList items={problems} />
         </div>
-        <select id={`wf2-email-${event}`} className="ux-select zrv-wf2-lf__control" value={value} disabled={ctx.readOnly} onChange={(e) => setEmail(event, e.target.value)}>
-          <option value="">No email</option>
-          {options.map((template) => (
-            <option key={template.templateId} value={template.templateCode}>
-              {template.templateName}{template.publishedVersionNo ? '' : ' (not published yet)'}
-            </option>
-          ))}
-          {value && !options.length && <option value={value}>{value}</option>}
-        </select>
+        <SearchSelect
+          id={`wf2-email-${event}`}
+          ariaLabel={`Email template for ${TEMPLATE_EVENT_LABELS[event]}`}
+          placeholder="No email"
+          value={value}
+          disabled={ctx.readOnly}
+          options={[
+            { value: '', label: 'No email' },
+            ...options.map((template) => ({ value: template.templateCode, label: `${template.templateName}${template.publishedVersionNo ? '' : ' (not published yet)'}` })),
+            ...(value && !options.length ? [{ value, label: value }] : []),
+          ]}
+          onChange={(next) => setEmail(event, next)}
+        />
         <span className="zrv-wf2-emailrow__state">
           {state === 'on' ? 'Sends email' : state === 'draft' ? 'Template not published yet' : options.length ? 'No email' : 'No template for this yet'}
         </span>
@@ -465,11 +875,12 @@ export function LevelsStep({ design, onChange, ctx }) {
   const { config } = design
   const all = useAllIssues()
   const r = config.routes.indexOf(route)
-  // In Standard mode there is no Paths step, so route-wide problems show here.
-  const routeIssues = design.designMode === 'ADVANCED' ? [] : issuesAt(all, `routes[${r}]`, 'routes')
+  const routeIssues = issuesAt(all, `routes[${r}]`, 'routes')
   return (
     <div className="zrv-wf2-step">
-      <RoutePicker config={config} routeIndex={routeIndex} onSelect={setRouteIndex} />
+      <p className="sr-only" role="status" aria-live="polite">{drag.announcement}</p>
+      {!ctx.hideRoutePicker && <RoutePicker config={config} routeIndex={routeIndex} onSelect={setRouteIndex} />}
+      <LevelFlow levels={route.levels} onPick={(index) => document.getElementById(`wf2-level-${route.levels[index]?.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })} />
       <IssueList items={routeIssues} />
       {route.levels.map((level, index) => {
         const levelPath = `routes[${r}].levels[${index}]`
@@ -479,17 +890,17 @@ export function LevelsStep({ design, onChange, ctx }) {
           ...issuesAt(all, `${levelPath}.fyi`),
         ]
         return (
-        <section key={level.id} className="zrv-wf2-card" aria-label={level.name} data-issue={issueTone(issuesAt(all, levelPath, 'levels'))} data-wf2-path={levelPath} data-drag-over={drag.over === index || undefined} {...drag.target(index)}>
+        <section key={level.id} id={`wf2-level-${level.id}`} className="zrv-wf2-card" aria-label={level.name} data-wf2-sortable-index={index} data-issue={issueTone(issuesAt(all, levelPath, 'levels'))} data-wf2-path={levelPath} data-drag-over={drag.over === index || undefined}>
           <div className="zrv-wf2-card__head">
             <span className="zrv-wf2-route-no">{index + 1}</span>
             <input className="ux-input" aria-label="Level name" maxLength={120} value={level.name} disabled={ctx.readOnly} onChange={(e) => setLevel(index, { name: e.target.value })} />
             {!ctx.readOnly && (
               <span className="zrv-wf2-row-actions">
-                <button type="button" className="zrv-wf2-drag-handle" aria-label={`Drag ${level.name} to reorder approval levels`} title="Drag to reorder" {...drag.handle(index)}><OrvexaIcon name="grip-vertical" className="size-4" /></button>
-                <button type="button" className="zrv-admin-link" disabled={index === 0} aria-label={`Move ${level.name} up`} onClick={() => setLevels(move(route.levels, index, -1))}>
+                <button type="button" className="zrv-wf2-drag-handle" aria-label={`Drag ${level.name} to reorder approval levels`} title="Drag to reorder; arrow buttons also work" {...drag.handle(index)}><OrvexaIcon name="grip-vertical" className="size-4" /></button>
+                <button type="button" className="zrv-admin-link" disabled={index === 0} aria-label={`Move ${level.name} up`} onClick={() => drag.moveTo(index, index - 1, level.name)}>
                   <OrvexaIcon name="arrow-up" className="size-4" />
                 </button>
-                <button type="button" className="zrv-admin-link" disabled={index === route.levels.length - 1} aria-label={`Move ${level.name} down`} onClick={() => setLevels(move(route.levels, index, 1))}>
+                <button type="button" className="zrv-admin-link" disabled={index === route.levels.length - 1} aria-label={`Move ${level.name} down`} onClick={() => drag.moveTo(index, index + 1, level.name)}>
                   <OrvexaIcon name="arrow-down" className="size-4" />
                 </button>
                 <button type="button" className="zrv-wf2-remove" onClick={() => setLevels(route.levels.filter((_, i) => i !== index))}>Remove<span className="sr-only"> level {level.name}</span></button>
@@ -559,7 +970,7 @@ export function LevelsStep({ design, onChange, ctx }) {
       })}
       {!ctx.readOnly && route.levels.length < 20 && (
         <button type="button" className="btn-secondary zrv-wf2-align-start" onClick={() => setLevels([...route.levels, newLevel(route.levels, `Level ${route.levels.length + 1}`)])}>
-          <OrvexaIcon name="plus" className="size-4" /> Add level
+          <OrvexaIcon name="plus" className="size-4" /> Add next approval level
         </button>
       )}
     </div>
@@ -577,7 +988,8 @@ export function ActionsStep({ design, onChange, ctx }) {
   return (
     <div className="zrv-wf2-step">
       <RoutePicker config={config} routeIndex={routeIndex} onSelect={setRouteIndex} />
-      <Callout icon="mail">
+      <LevelFlow levels={route.levels} onPick={(index) => document.getElementById(`wf2-level-${route.levels[index]?.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })} />
+      <Callout icon="info">
         <p>Every action always offers a comment box; tick where a comment is required.</p>
       </Callout>
       {route.levels.map((level, index) => {
@@ -586,7 +998,7 @@ export function ActionsStep({ design, onChange, ctx }) {
         const slaIssues = issuesAt(all, slaPath, 'actions')
         const configured = Boolean(level.sla.dueHours || level.sla.reminderEveryHours || level.sla.escalateAfterHours || level.sla.escalateTo)
         return (
-        <section key={level.id} className="zrv-wf2-card" aria-label={`${level.name} actions`} data-issue={issueTone(issuesAt(all, levelPath, 'actions'))} data-wf2-path={levelPath}>
+        <section key={level.id} id={`wf2-level-${level.id}`} className="zrv-wf2-card" aria-label={`${level.name} actions`} data-issue={issueTone(issuesAt(all, levelPath, 'actions'))} data-wf2-path={levelPath}>
           <div className="zrv-wf2-card__head">
             <span className="zrv-wf2-route-no">{index + 1}</span>
             <b>{level.name}</b>

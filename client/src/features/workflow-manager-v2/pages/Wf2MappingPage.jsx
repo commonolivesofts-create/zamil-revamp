@@ -29,6 +29,7 @@ import {
   objectsOf,
 } from '../wf2MappingModel.js'
 import { PATHS, WF2 } from '../wf2Model.js'
+import { rememberForm } from '../wf2RecentForms.js'
 import { wf2Service } from '../wf2Service.js'
 import '@/styles/workflow-manager-v2.css'
 
@@ -361,7 +362,10 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
             )
             setConfirmPublish(false)
             // Published: go straight on to this form's emails, then its workflow (step by step).
-            if (outcome.status === 'success') navigate(`${PATHS.templates}?forForm=${encodeURIComponent(formId)}`)
+            if (outcome.status === 'success') {
+              rememberForm(formId)
+              navigate(`${PATHS.templates}?forForm=${encodeURIComponent(formId)}`)
+            }
           }}
         />
       )}

@@ -169,11 +169,13 @@ test('resolve results keep people, skips and issues and reject malformed answers
   assert.throws(() => readResolveResult({ source: 'GUESS', levels: [], issues: [], values: {} }))
 })
 
-test('designer steps follow the setup decisions, with Paths only in Advanced mode', async () => {
+test('designer steps combine paths and approvers into one Approval step', async () => {
   const { designSteps } = await import('../src/features/workflow-manager-v2/wf2DesignModel.js')
-  assert.deepEqual(designSteps('STANDARD').map((s) => s.label), ['Form', 'Approvers', 'Rules', 'Emails', 'Test and publish'])
-  assert.deepEqual(designSteps('ADVANCED').map((s) => s.key), ['forms', 'routes', 'levels', 'actions', 'emails', 'review'])
-  for (const step of designSteps('ADVANCED')) assert.ok(step.guide.length > 0, step.key)
+  const keys = ['forms', 'levels', 'actions', 'emails', 'review']
+  assert.deepEqual(designSteps('STANDARD').map((s) => s.key), keys)
+  assert.deepEqual(designSteps('ADVANCED').map((s) => s.key), keys)
+  assert.equal(designSteps('STANDARD')[1].label, 'Approval')
+  for (const step of designSteps('STANDARD')) assert.ok(step.guide.length > 0, step.key)
 })
 
 test('linkForm maps existing workflow values without requiring every form value', async () => {

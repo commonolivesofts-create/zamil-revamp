@@ -25,14 +25,14 @@ Record each step as **Pass** or **Fail**, with a note or screenshot for every Fa
 |---|---|---|---|
 | U-01 | Open *Workflow Manager V2* as the administrator. Open the senior developer's *Workflow Manager* (V1) too. | Both menus exist separately; V1 screens behave as before. | |
 | U-02 | *Forms → Register form*: `PERSONNEL_REQUISITION`, Human Resources, events Submit and Resubmit, route `/hr/recruitment/requisition/:requisitionId` ([Guide 1](../guides/01-REGISTER-A-FORM.md)). | Registered once; registering the same code again is refused. | |
-| U-03 | *Data mapping* as in [Guide 2](../guides/02-MAP-FORM-DATA.md). Preview a recent record. Submit for review. | The preview shows requester 2172 and supervisor MAHMOOD. Notes appear for text matching and the unenforced key. No privacy or classification fields. | |
+| U-03 | *Data mapping* as in [Guide 2](../guides/02-MAP-FORM-DATA.md). Preview a recent record. | The preview shows requester 2172 and supervisor MAHMOOD. Notes appear for text matching and the unenforced key. No privacy or classification fields. | |
 | U-04 | With nothing left to do and the draft saved, the person who mapped it selects **Publish mapping**. Then try publishing a draft that still has a problem. | Published directly — no review. The draft with a problem is refused and its problems are listed. | |
 | U-05 | *Workflows → New workflow* "HR standard approval", Standard mode ([Guide 3](../guides/03-DESIGN-A-WORKFLOW.md)). Levels: direct supervisor; supervisor's supervisor; 2280 with "skip if same approver"; FYI: requester. Allow Return on level 2. Due 48 h, remind every 24 h, escalate after 72 h to 2280. | Checks show no errors. The hierarchy picture matches. | |
 | U-06 | Step 5 → **Who would approve?** for a recent record. | 1653 → 2280 → 2280 *skipped*. Adding a level with 1190 shows "no application account". | |
 | U-07 | *Email templates*: create *Task assigned*, *Request approved*, *Request rejected*, *Information requested*, *Reminder* ([Guide 4](../guides/04-EMAILS-AND-APPROVERS.md)). **Send a test to me**. Publish. Choose them in workflow step 4. | The test arrives in the test mailbox marked [TEST], with escaped values. | |
 | U-08 | As 1653, *My delegations*: substitute 2502, all forms, for 2 days. Then as 2502, try delegating back to 1653 ([Guide 5](../guides/05-DELEGATIONS.md)). | Saved. The return delegation is refused as a circle. | |
 | U-09 | **Simulate** a recent record. | Shows the substitute for 1653, timings, actions and the rendered emails. *Monitoring* shows no new request; nothing is emailed. | |
-| U-10 | Submit, review and publish the workflow. Then try to edit the published version. | Published. Editing is impossible; *New version from this* creates a draft. | |
+| U-10 | Fix workflow check errors, simulate it, then publish. Try to edit the published version. | Published. Editing is impossible; *New version from this* creates a draft. | |
 | U-11 | Revoke the delegation from U-08 (or keep it to test RUN-05 in U-17). | Revoked, with who and when. | |
 
 ## Part B — Live approvals

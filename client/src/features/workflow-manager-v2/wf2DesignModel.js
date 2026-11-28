@@ -11,17 +11,10 @@ export const DESIGN_STEPS = Object.freeze([
     guide: ['Check the form is listed. It was added for you if you came from the data mapping.', 'Only values used by this workflow need to be linked. Add more form values here when you need them for rules or approvers.'],
   },
   {
-    key: 'routes',
-    label: 'Paths',
-    advanced: true,
-    hint: 'Different approvers for different requests.',
-    guide: ['Add a path for each kind of request, for example “Amount over 50,000”.', 'Keep one default path for everything else.'],
-  },
-  {
     key: 'levels',
-    label: 'Approvers',
-    hint: 'Who approves, and in which order.',
-    guide: ['Each level is one approval step. Level 1 goes first.', 'Pick who approves: the requester’s manager, a person, or a role.'],
+    label: 'Approval',
+    hint: 'Each path: when it applies, who approves, and in what order.',
+    guide: ['Pick a path, then set its condition (or leave it as the default).', 'Add approval levels in order — the first level acts first.', 'Drag a path or a level to change the order.'],
   },
   {
     key: 'actions',
@@ -45,8 +38,8 @@ export const DESIGN_STEPS = Object.freeze([
   },
 ])
 
-/** The designer steps shown for a design mode: Paths only in Advanced mode. */
-export const designSteps = (designMode) => DESIGN_STEPS.filter((s) => !s.advanced || designMode === 'ADVANCED')
+/** The designer steps. Paths and approvers are one step: each path carries its own levels. */
+export const designSteps = () => DESIGN_STEPS
 
 export const MODE_LABELS = Object.freeze({
   ANY: 'Any one approver',
@@ -111,6 +104,21 @@ export const OPERATOR_LABELS = Object.freeze({
   IS_EMPTY: 'is empty',
   IS_NOT_EMPTY: 'is filled in',
 })
+/** Familiar symbols shown beside the plain-language operator in the condition builder. */
+export const OPERATOR_SYMBOLS = Object.freeze({
+  EQUALS: '=',
+  NOT_EQUALS: '≠',
+  IN: '∈',
+  NOT_IN: '∉',
+  CONTAINS: '⊃',
+  GREATER_THAN: '>',
+  GREATER_OR_EQUAL: '≥',
+  LESS_THAN: '<',
+  LESS_OR_EQUAL: '≤',
+  IS_EMPTY: '—',
+  IS_NOT_EMPTY: '✓',
+})
+
 export const OPERATORS_BY_TYPE = Object.freeze({
   STRING: ['EQUALS', 'NOT_EQUALS', 'IN', 'NOT_IN', 'CONTAINS', 'IS_EMPTY', 'IS_NOT_EMPTY'],
   NUMBER: ['EQUALS', 'NOT_EQUALS', 'IN', 'NOT_IN', 'GREATER_THAN', 'GREATER_OR_EQUAL', 'LESS_THAN', 'LESS_OR_EQUAL', 'IS_EMPTY', 'IS_NOT_EMPTY'],
@@ -172,7 +180,7 @@ export function newLevel(levels, name = 'New level') {
   }
 }
 
-export function newRoute(config, name = 'New route') {
+export function newRoute(config, name = 'New path') {
   const firstField = config.fields[0]
   return {
     id: localName(name, config.routes.map((r) => r.id)),
@@ -287,8 +295,14 @@ export function findingRouteIndex(path) {
 }
 
 export function designFindingsByStep(findings) {
-  const out = Object.fromEntries(DESIGN_STEPS.map((s) => [s.key, { errors: 0, warnings: 0 }]))
-  for (const f of findings) out[designStepOf(f.path)][f.severity === 'ERROR' ? 'errors' : 'warnings'] += 1
+  // Paths is folded into the Approval step, but its findings still need a bucket so they are
+  // counted (and shown merged into Approval) instead of being lost or crashing the caller.
+  const keys = [...new Set([...DESIGN_STEPS.map((s) => s.key), 'routes'])]
+  const out = Object.fromEntries(keys.map((key) => [key, { errors: 0, warnings: 0 }]))
+  for (const f of findings) {
+    const bucket = out[designStepOf(f.path)] ?? out.levels
+    bucket[f.severity === 'ERROR' ? 'errors' : 'warnings'] += 1
+  }
   return out
 }
 

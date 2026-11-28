@@ -28,20 +28,20 @@ The fields the workflow uses must exist in the mapping. Give them the **same bus
 ## 3. Add the form to the workflow (reuse)
 
 1. Open the workflow, select its **published** version, then **New version from this**.
-2. In **1. Forms and fields**, choose the new form, then **Use for this form**. Event: Submit (add Resubmit if the form allows it).
-3. Select **Match fields automatically**. Fields match by name, then by business role. Map anything still marked *Not mapped*.
+2. In **Form**, choose the new form and select **Add**. Event: Submit (add Resubmit if the form allows it).
+3. The designer links matching workflow values by name or business role. Map anything still marked *Not linked*.
 4. **Save draft.** The checks refuse:
    - a form/event/scope already served by another published workflow;
    - a workflow field the form cannot supply;
    - a field type the form cannot supply.
-5. **Simulate** a recent record **of the new form** (step 6). Also simulate one record of the old form, to confirm nothing changed for it.
-6. Submit, review and publish. The old form's running requests keep the version they started with.
+5. In **Test and publish**, simulate a recent record **of the new form**. Also simulate one record of the old form, to confirm nothing changed for it.
+6. Fix errors shown in **Checks**, then **Publish** when ready. The old form's running requests keep the version they started with.
 
 ## 4. Emails
 
 Templates are shared too. A template that uses only general values, such as *Form name* and *Request reference*, works for every form.
 
-A template that uses `{{field.…}}` values works only in workflows that have those fields; the checks tell you when one doesn't. If the new form needs different wording, create a new template and choose it in step 4 of a **copied** workflow. Templates are chosen per workflow, not per form.
+A template that uses `{{field.…}}` values works only in workflows that have those fields; the checks tell you when one doesn't. If the new form needs different wording, create a new template and choose it in **Emails** of a **copied** workflow. Templates are chosen per workflow, not per form.
 
 ## 5. Go live (after integration, E1+)
 

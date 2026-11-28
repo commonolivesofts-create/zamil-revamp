@@ -6,7 +6,7 @@ V2 lets a trained business administrator give an existing form an approval route
 |---|---|---|
 | 1 | [Register a form](01-REGISTER-A-FORM.md) | Tell V2 the form exists. |
 | 2 | [Map a form's data](02-MAP-FORM-DATA.md) | Connect V2 to the form's Oracle record (read-only). |
-| 3 | [Design a workflow](03-DESIGN-A-WORKFLOW.md) | Build the approval route and share it between forms. |
+| 3 | [Design a workflow](03-DESIGN-A-WORKFLOW.md) | Build the approval route, approve levels, **paths** and ready-to-use **email formats**; then share it between forms. |
 | 4 | [Emails and approvers](04-EMAILS-AND-APPROVERS.md) | Check who approves, and write the email templates. |
 | 5 | [Delegations](05-DELEGATIONS.md) | Name a substitute while someone is away. |
 | 6 | [Simulate and publish](06-SIMULATE-AND-PUBLISH.md) | See exactly what a request would do, then publish. |
@@ -44,9 +44,9 @@ Allow about an hour, plus the reviewer's time. Each step links to the guide with
 | 1 | Forms → Register form | Code `PERSONNEL_REQUISITION`, module Human Resources, events Submit (+ Resubmit). [Guide 1](01-REGISTER-A-FORM.md) | *Setup progress* shows **Registered**. |
 | 2 | Form → Data mapping | Record `XXZPI_PER_REQUISITIONS_ALL`, key `REQUISITION_ID` (confirm it — the table has no enforced key), requester and supervisor links, business fields, status values `Draft / Inprocess / Approved / Rejected`. [Guide 2](02-MAP-FORM-DATA.md) | Preview of a recent record shows the right requester; **Publish mapping** done (no review needed). |
 | 3 | Email templates | At least *Task assigned* and *Request approved*; optionally *Rejected*. Preview, *Send a test to me*, publish. [Guide 4](04-EMAILS-AND-APPROVERS.md) | Templates show a published version. |
-| 4 | Workflows → New workflow | *HR standard approval*, Standard. Use for Personnel Requisition, match fields, four levels (direct supervisor, supervisor's supervisor, 2280, 1190) with the duplicate skip, actions and comments (steps 1–4), then the email for each moment (step 5). [Guide 3](03-DESIGN-A-WORKFLOW.md) | **Checks** show no errors. |
-| 5 | Workflow → step 6 | **Simulate** on two or three recent records, including one from another division. Read the problems. [Guide 6](06-SIMULATE-AND-PUBLISH.md) | Every level resolves to people who can act — or the problems are accepted and owned (see below). |
-| 6 | Workflow → Review and publication | Submit; a reviewer approves; a publisher publishes. | Version 1 **Published**; the form shows **Workflow published**. |
+| 4 | Workflows → New workflow | *Personal requisition approval*, Standard → **No paths**. Add four approval levels in the graph (direct supervisor, supervisor's supervisor, 2280, 1190), then choose actions and emails. [Guide 3](03-DESIGN-A-WORKFLOW.md) | **Checks** show no errors. |
+| 5 | Workflow → Test and publish | **Simulate** on two or three recent records, including one from another division. Read the problems. [Guide 6](06-SIMULATE-AND-PUBLISH.md) | Every level resolves to people who can act — or the problems are accepted and owned (see below). |
+| 6 | Workflow → Publish | Fix errors, then publish the ready version. | Version 1 **Published**; the form shows **Workflow published**. |
 | 7 | (later, E1+) | The HR form team integrates the form; then *Go live* on the form page, confirming that no other engine handles it. | Setup progress shows **Live**. |
 
 ### Problems you will meet on TEST, and what they mean

@@ -1,91 +1,216 @@
-# Guide 3 — Design a workflow and share it between forms
+# Guide 3 — Design the Personal Requisition workflow
 
-**Screens:** *Workflow Manager V2 → Workflows* (`/workflow-manager-v2/workflows`). **Status:** live on TEST (slice M3).
+**Screen:** *Workflow Manager V2 → Workflows* (`/workflow-manager-v2/workflows`).
+**Open it from:** the published data mapping's **Next: emails** / **Next: design the workflow** hand-off, or **New workflow** on the workflows list. When you arrive from that hand-off, the form is selected for you automatically.
 
-**Permissions:**
-- `WORKFLOWS:VIEW`, `WORKFLOWS:CREATE`, `WORKFLOWS:UPDATE` and `WORKFLOWS:DELETE` (drafts only).
-- `PUBLICATION:*` for review and publication. Unlike data mappings, a workflow is reviewed by a second person before it is published (Guide 6).
+**Permissions:** `WORKFLOWS:VIEW`, `WORKFLOWS:CREATE`, `WORKFLOWS:UPDATE`, `WORKFLOWS:DELETE` (drafts only). Publishing is a header action beside **Deactivate** and requires `WORKFLOWS:UPDATE`.
 
-**Before you start:** the form is registered (Guide 1) and its data mapping is **published** (Guide 2). The mapping's **Publish** card has a **Design the workflow** button that brings you here.
+**Before you start:** the form is registered (Guide 1) and its data mapping is published (Guide 2). A form with no published mapping cannot be added to a workflow.
 
-**What a workflow does not contain:** absences. You only say *who* approves at each level, such as "the requester's supervisor" or "HR manager". If an approver is on leave, they set a delegation themselves under **My delegations** (Guide 5); their tasks and task e-mails then go to their substitute automatically.
+## The words on the screen
 
-## How a workflow is built
-
-| Part | What it is |
+| Term | Meaning |
 |---|---|
-| **Workflow fields** | The workflow's own values, such as Requester, Division and Amount. Conditions and dynamic approvers use only these. |
-| **Forms using this workflow** | Each form maps its own fields onto the workflow fields, so one workflow can serve several forms. |
-| **Routes** | **Standard:** one route for every request. **Advanced:** routes are checked top to bottom and the first match wins. The last route may be the default; otherwise a request that matches no route stops with an exception. It is never approved automatically. |
-| **Levels** | Run in order. Several approvers in one level work in parallel:<ul><li>**Any one approver**</li><li>**Everyone must approve**</li><li>**A set number must approve** (quorum)</li></ul> |
-| **Approvers** | **Fixed:** named employee, application role, approver list (lookup).<br>**Dynamic:** supervisor chain (depth 1–5) of an employee field, employee held in a field, the requester. |
-| **FYI** | Information only. FYI recipients never vote and never block approval. |
+| **Form** (step 1) | The form whose submitted requests will follow this workflow. Its published mapping supplies the values your rules and approvers use. |
+| **Approval** (step 2) | Both **paths** and **approval levels** in one place. See *No paths* and *Conditional paths* below. |
+| **Level** | One approval step. Level 1 acts first, then level 2, and so on. |
+| **Approver** | Who acts at a level: supervisor chain, named employee, role, requester, field value or lookup list. |
+| **FYI** | Informed only. FYI recipients never vote and never block the request. |
+| **Path** | A complete approval chain with its own condition. Used only in *Conditional paths* mode. |
+| **Rules** (step 3) | What approvers may do (approve, reject, return, forward, RFI) and optional timing. |
+| **Emails** (step 4) | Which published email template is sent at each moment. |
+| **Test and publish** (step 5) | Simulate real requests, clear **Checks**, then publish. |
 
-## Worked example: the Personnel Requisition route
+## No paths vs Conditional paths
 
-The legacy system hard-codes this route:
-1. Direct supervisor.
-2. The supervisor's supervisor.
-3. Employee 2280.
-4. Employee 1190.
+**No paths (use this for Personal Requisition).** Every request follows the same levels:
+```
+Submit → Direct supervisor → Supervisor's supervisor → HR (2280) → HR manager (1190) → Approved
+```
 
-A step is skipped when the same person would approve twice in a row. In V2 this is configuration.
+**Conditional paths** are only for when different requests need different approvers:
+```
+1. High value   (Amount > 50,000) → Direct supervisor → Finance manager → CFO
+2. IT requests  (Department = IT) → IT manager → HR (2280)
+3. Main route   (no condition)    → Direct supervisor → Supervisor's supervisor → HR → HR manager
+```
+Paths are checked **top to bottom** and the **first match** wins. Keep the path with **no condition last** as the default so nothing falls through. If nothing matches and there is no default, the request stops as an exception — it is **never** automatically approved.
 
-1. **Workflows → New workflow.** Name *HR standard approval*. The code fills in as `HR_STANDARD_APPROVAL`. Choose **Standard**.
-2. **Step 1 — Forms and fields:**
-   - Choose **Personnel Requisition** and select **Use for this form**. Event: Submit. Scope `*` means every organization.
-   - Select **Add this form's fields to the workflow**, then **Match fields automatically**.
-   - Make sure the field with the **Requester** role is mapped to *Requested by*. A form's number field may feed a text workflow field; employee numbers are numbers in some tables and text in others.
-   - Add Personnel Requisition again with event **Resubmit** if rejected requisitions may be resubmitted.
-3. **Step 3 — Approval levels:**
+Inside a condition, **All** means every rule must be true; **Any** means at least one. Rename a path by clicking its name in the path bar; drag it (or use the arrows) to change the order. **Add path** creates a whole new chain. **Add approval level** adds the next step inside the selected path.
 
-   | Level | Approver |
-   |---|---|
-   | Direct supervisor | Supervisor chain → Direct supervisor of Requester |
-   | Supervisor's supervisor | Supervisor chain → Supervisor's supervisor of Requester |
-   | HR | Named employee → search `2280` |
-   | HR manager | Named employee → search `1190`; FYI: The requester |
+## Worked example — Personal Requisition, end to end
 
-   Keep **"Skip this level when its approver already approved the previous level"** ticked. This reproduces the legacy duplicate skip.
-4. **Step 4 — Actions and timing:**
-   - Allowed actions: Approve, Reject, Request information and Forward.
-   - Comments are required on Reject, Return, Forward and Reassign. Request information always needs a question and an answer.
-   - Optional: due and reminder hours, and an escalation target. Escalation only informs; it never approves.
-5. **Step 5 — Emails:**
-   - Each moment of a request is one row, with when it is sent and to whom. Pick a published template, or leave **No email** (people still see their tasks in *My approvals*).
-   - **Create or edit email templates** opens the template list (Guide 4). A template marked *not published yet* sends nothing until it is published.
-6. **Step 6 — Simulate, review and publish:**
-   - Check the hierarchy picture, then **Save draft**.
-   - The **Checks** panel lists problems and notes. On TEST, employee **1190 (AL ESSA, SAAD) has no application account** and is shown as a note: that person cannot act on tasks until an account exists.
-   - **Simulate** a few real requests (Guide 6).
-   - **Submit for review.** A different person approves, and an authorized publisher publishes.
+The legacy system hard-codes this chain: direct supervisor → supervisor's supervisor → employee `2280` → employee `1190`, skipping a level when the same person would approve twice. In V2 it is configuration.
 
-## Share the workflow with more forms (inheritance)
+### 1. Create the workflow
+1. **Workflows → New workflow.**
+2. Name: **Personal requisition approval**. The code fills in as `PERSONNEL_REQUISITION_APPROVAL`.
+3. Choose **Standard**, then create. If you came from the mapping hand-off, the form is already linked and the Form step opens with a green confirmation.
 
-Open the published workflow and select **New version from this**. Then, in step 1:
-1. Choose another form, for example *Transfer Request*, and select **Use for this form**.
-2. Select **Match fields automatically**. Fields match by the same name first, then by the same business role (Requester, Division, Amount…).
-3. Fill in any field still marked *Not mapped*. Every workflow field must be mapped for every form.
+### 2. Form step
+1. In **Choose a form to start this workflow**, search for **Personnel Requisition** (or click the **Suggested for you** chip if it appears) and select **Add**.
+2. Set the event to **Submit** and leave scope `*` (every organization).
+3. Check **Requester** is linked to the form's *Requested by* field. A number field may feed a text workflow field — employee numbers differ across tables.
+4. Use **Use another form value** only if a rule or approver needs it. The designer creates and links the value in one step.
 
-Send the new version for review and publish it. Both forms now use the same approval route. Requests that already started keep the version they began with.
+### 3. Approval step — No paths
+The step opens in **No paths** mode. Build the chain in the graph:
 
-Need different logic for one form? Use **Copy to a new workflow** on the workflow page instead of changing the shared one. The copy gets its own code; bindings stay with the original.
+| Level | Name | Approver | How to set it |
+|---|---|---|---|
+| 1 | Direct supervisor | Direct supervisor of Requester | **Choose approvers → Supervisor chain**: select *Direct supervisor* and field *Requester*. |
+| 2 | Supervisor's supervisor | Supervisor's supervisor of Requester | **Add approval level**, then **Supervisor chain**: *Supervisor's supervisor* of *Requester*. |
+| 3 | HR | Employee `2280` | **Add approval level**, then approver type **Named employee** → search `2280` → pick the person. |
+| 4 | HR manager | Employee `1190` | **Add approval level**, **Named employee** → `1190`. In **More options**, add the requester as **FYI**. |
 
-## Rules that protect you
+Important UI distinctions:
+- **Add person to this level** = another approver at the *same* level (two people who can each approve).
+- **Add approval level** = the *next* step in the chain.
+- Drag a level (or use ↑/↓) to change the order; the numbers update automatically.
+- Keep **“Skip this level when its approver already approved the previous level”** ticked. This reproduces the legacy duplicate skip (often needed for `2280`).
+- Use **Find in Approvers** in the **Checks** card to jump straight to a field with a problem.
 
-- **One workflow per form, event and scope.** If another published workflow already serves *Personnel Requisition / Submit*, publishing is refused with *"already served by the published workflow…"*. Scopes such as `IPP BU` versus `*` overlap.
-- **Published versions never change.** Changes go into a new version that passes review again.
-- **Mapping changes are checked too.** A new data-mapping version cannot be published if it drops a field that a published workflow uses (*"Workflow … v1: map the workflow field …"*).
-- **Publishing a workflow does not start live approvals.** Each form is switched on separately (*Go live*) after its development team has integrated it.
+### 4. Rules step
+1. Allowed actions: **Approve, Reject, Request information, Forward**. Keep the defaults unless the form needs more.
+2. Comments are required on Reject, Return, Forward and Reassign. RFI always needs a question and answer.
+3. Optional: set a due time, reminder and escalation under **Timing and escalation**. Escalation informs only — it never approves.
+
+### 5. Emails step
+Pick a **published** template for each moment. At minimum set **Task assigned** and **Request approved**; add **Rejected** and **Reminder** for a complete experience. A template marked *not published yet* sends nothing until published. **Send a test to me** previews the real rendered text.
+
+### 6. Save, check, simulate, publish
+1. **Save draft** — the checks run on every save.
+2. Read the **Checks** card. Errors block publishing; notes do not. On TEST, `1190 (AL ESSA, SAAD)` may be reported as having no application account — that person cannot act until an account exists.
+3. **Find in [step]** opens the exact input that caused a finding and focuses it.
+4. **Simulate** two or three recent requests, including one from another division (Guide 6). Check that each level resolves to a real person who can act.
+5. When **Checks** show **Ready**, select **Publish** in the page header, then confirm. Publishing pins the version; running requests keep the version they started with. The form still has to be switched on (*Go live*) before real requests use V2.
+
+## Email format — ready-to-use templates
+
+Create each as an email template for its event, publish it, then select it in the Emails step. Placeholders use double braces, e.g. `{{requester.name}}`. Insert them with **Insert a value** so the names are always valid.
+
+### Task assigned (`TASK_ASSIGNED`)
+**Subject**
+```
+Action needed: {{form.name}} {{request.reference}} — {{level.name}}
+```
+**Body**
+```
+Hello {{task.assignee}},
+
+You have a {{form.name}} request waiting for your approval.
+
+Request: {{request.reference}}
+Requester: {{requester.name}} ({{requester.number}})
+Submitted: {{request.submittedAt}}
+Approval level: {{level.name}}
+Due: {{task.dueAt}}
+
+Open the task: {{link.task}}
+
+Blank line between paragraphs is intentional.
+```
+
+### Request approved (`APPROVED`)
+**Subject**
+```
+Approved: {{form.name}} {{request.reference}}
+```
+**Body**
+```
+Hello {{requester.name}},
+
+Your {{form.name}} request {{request.reference}} has been approved.
+
+Status: {{request.status}}
+Approved by: {{action.actor}}
+Comment: {{action.comment}}
+
+View the request: {{link.form}}
+```
+
+### Rejected (`REJECTED`)
+**Subject**
+```
+Rejected: {{form.name}} {{request.reference}}
+```
+**Body**
+```
+Hello {{requester.name}},
+
+Your {{form.name}} request {{request.reference}} was rejected.
+
+Rejected by: {{action.actor}}
+Reason: {{action.comment}}
+
+View the request: {{link.form}}
+```
+
+### Reminder (`REMINDER`)
+**Subject**
+```
+Reminder: approval pending — {{form.name}} {{request.reference}}
+```
+**Body**
+```
+Hello {{task.assignee}},
+
+The task at level {{level.name}} for {{form.name}} {{request.reference}} is still waiting for you.
+Due: {{task.dueAt}}
+
+Open the task: {{link.task}}
+```
+
+### Information requested (`RFI_REQUESTED`)
+**Subject**
+```
+Information requested: {{form.name}} {{request.reference}}
+```
+**Body**
+```
+Hello,
+
+A question was raised on {{form.name}} {{request.reference}}.
+
+Question: {{rfi.question}}
+Asked by: {{action.actor}}
+
+Answer here: {{link.task}}
+```
+
+### FYI (`FYI`)
+**Subject**
+```
+For information: {{form.name}} {{request.reference}}
+```
+**Body**
+```
+Hello,
+
+You are receiving this for information only — no action is needed.
+
+Request: {{request.reference}}
+Level: {{level.name}}
+Details: {{lines}}
+
+Open the form: {{link.form}}
+```
+
+**Available placeholders:** `form.name`, `form.code`, `request.reference`, `request.status`, `request.submittedAt`, `requester.name`, `requester.number`, `level.name`, `task.assignee`, `task.dueAt`, `action.name`, `action.actor`, `action.comment`, `rfi.question`, `rfi.answer`, `link.task`, `link.form`, `lines`. Only use placeholders valid for the chosen event — the checks report unknown or out-of-context ones.
+
+## Share the workflow with another form
+
+Open the published workflow → **New version from this** → Form step → choose the next form → **Add**. Matching values link automatically by name or business role; fill any remaining *Not linked* value. Save, clear checks, simulate, publish. Requests already running keep their original version. To give one form different logic, use **Copy to a new workflow** instead.
 
 ## Troubleshooting
 
 | Message | What to do |
 |---|---|
-| One workflow field must carry the Requester role | Give the requester's employee-number field the Requester role in step 1. |
+| One workflow field must carry the Requester role | Give the requester's employee-number field the **Requester** role in step 1. |
 | … has no published data mapping yet | Publish the form's mapping first (Guide 2). |
-| Map the workflow field … | Fill in the field map for that form in step 1. |
-| … can never be used / … can never be chosen | A route without a condition, or a duplicate condition, hides the routes after it. Reorder the routes or change the conditions. |
-| A quorum needs at least 2 approvals / … only N approvers are configured | Lower the number, add approvers, or use a role or approver list. |
-| Employee … is not a current employee | Choose a current employee. |
-| Role … does not exist / approver list … does not exist | Choose an existing role or lookup type. |
+| Map the workflow field … | Fill the field map for that form in step 1. |
+| … can never be used / … can never be chosen | A route without a condition, or a duplicate condition, hides later routes. Reorder or change conditions. |
+| A quorum needs at least 2 approvals | Lower the number, add approvers, or use a role/lookup list. |
+| Employee … is not a current employee | Pick a current employee; for HR use `2280` / `1190` if present on TEST. |
+| Role … / approver list … does not exist | Choose an existing role or lookup type. |
+| `{{name}} is not a known placeholder` | Use one of the placeholders listed above, inserted via **Insert a value**. |
