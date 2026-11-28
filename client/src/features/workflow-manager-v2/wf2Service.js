@@ -65,13 +65,16 @@ export const PUBLICATION_PATHS = Object.freeze([
 ])
 
 // Path identifiers are Oracle NUMBER(19,0) values kept as decimal strings.
-export function segment(value) {
+export function segment(value, label = 'record') {
   // IDs are decimal strings on the wire. Some callers hold a numeric ID (URL parsing,
   // optimistic responses), so normalise it here instead of failing the whole action.
   if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return String(value)
   const text = typeof value === 'string' ? value.trim() : ''
   if (!ID_PATTERN.test(text)) {
-    throw new ApiError('The selected record is invalid.', { code: 'INVALID_ID' })
+    throw new ApiError('The selected record is invalid.', {
+      code: 'INVALID_ID',
+      details: [{ detail: `Invalid ${label}: ${String(value)}` }],
+    })
   }
   return text
 }
@@ -103,13 +106,13 @@ export function rowVersionOf(rowVersion) {
 }
 
 export function createWf2Service({ client }) {
-  const form = (formId) => `${BASE}/forms/${segment(formId)}`
+  const form = (formId) => `${BASE}/forms/${segment(formId, 'form')}`
   const mappings = (formId) => `${form(formId)}/mappings`
-  const mapping = (formId, mappingId) => `${mappings(formId)}/${segment(mappingId)}`
-  const workflow = (workflowId) => `${BASE}/workflows/${segment(workflowId)}`
-  const workflowVersion = (workflowId, versionId) => `${workflow(workflowId)}/versions/${segment(versionId)}`
-  const template = (templateId) => `${BASE}/templates/${segment(templateId)}`
-  const templateVersion = (templateId, versionId) => `${template(templateId)}/versions/${segment(versionId)}`
+  const mapping = (formId, mappingId) => `${mappings(formId)}/${segment(mappingId, 'mapping')}`
+  const workflow = (workflowId) => `${BASE}/workflows/${segment(workflowId, 'workflow')}`
+  const workflowVersion = (workflowId, versionId) => `${workflow(workflowId)}/versions/${segment(versionId, 'workflow version')}`
+  const template = (templateId) => `${BASE}/templates/${segment(templateId, 'template')}`
+  const templateVersion = (templateId, versionId) => `${template(templateId)}/versions/${segment(versionId, 'template version')}`
   const delegations = (admin) => `${BASE}/${admin ? 'delegations' : 'my/delegations'}`
   const source = (objectName) => `${BASE}/lookups/source-objects/${oracleName(objectName)}`
 
