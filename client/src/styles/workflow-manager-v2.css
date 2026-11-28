@@ -6194,6 +6194,28 @@ html.dark .zrv-wf2-guide__title {
 .zrv-wf2-tplmail__subject b {
   color: var(--mint-text, var(--primary-text));
 }
+
+/* Compact live preview card — all content visible in one calm frame. */
+.zrv-wf2-tpllive {
+  gap: 8px;
+  padding: 12px;
+}
+.zrv-wf2-tplmail {
+  gap: 5px;
+  padding: 6px;
+}
+.zrv-wf2-tplmail__subject {
+  padding: 6px 8px;
+  font-size: 11px;
+}
+.zrv-wf2-email__frame--live {
+  min-height: 0;
+  height: 300px;
+  border-radius: 10px;
+}
+.zrv-wf2-tplsamples__list {
+  max-height: 130px;
+}
 @media (max-width: 900px) {
   .zrv-wf2-tplcomposer {
     grid-template-columns: minmax(0, 1fr);

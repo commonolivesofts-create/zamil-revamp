@@ -253,14 +253,20 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
     const sequence = ++liveSeq.current
     const timer = window.setTimeout(async () => {
       try {
-        const email = await wf2Service.previewDraftTemplate(config, fieldSamples())
+        const values = { ...SAMPLES, ...samples }
+        const history = [
+          [values['request.submittedAt'], values['requester.name'], 'SUBMITTED', `${values['form.name']} submitted`],
+          [values['request.submittedAt'], values['level.name'], 'TASK_ASSIGNED', `Assigned to ${values['task.assignee']}`],
+          [values['task.dueAt'], values['action.actor'], values['action.name'], values['action.comment']],
+        ]
+        const email = await wf2Service.previewDraftTemplate(config, fieldSamples(), history)
         if (sequence === liveSeq.current) setLive({ pending: false, email, error: null })
       } catch (error) {
         if (sequence === liveSeq.current) setLive({ pending: false, email: null, error: describeWf2Failure(error) })
       }
     }, 250)
     return () => window.clearTimeout(timer)
-  }, [config, fieldSamples])
+  }, [config, fieldSamples, samples])
 
   const testSend = async () => {
     setSendState({ kind: 'pending' })

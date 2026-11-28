@@ -141,8 +141,15 @@ export function createTemplatesService({
   }
 
   return {
-    previewDraft({ config, fields }) {
-      return renderTemplate(config, sampleContext({ fields, linkBase, lines: config.tables?.length ? [] : undefined }), { test: false });
+    previewDraft({ config, fields, history }) {
+      const historyTables = history?.length
+        ? [{ label: 'Approval history', columns: ['When', 'Who', 'Action', 'Comment'], rows: history }]
+        : undefined;
+      return renderTemplate(
+        config,
+        sampleContext({ fields, linkBase, lines: config.tables?.length ? [] : undefined, history: historyTables }),
+        { test: false },
+      );
     },
     listTemplates({ page, pageSize, search, status, eventCode, sortBy, sortDir }) {
       return read((c) =>

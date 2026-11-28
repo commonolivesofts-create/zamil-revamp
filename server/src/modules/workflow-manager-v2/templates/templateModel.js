@@ -379,6 +379,7 @@ export function sampleContext({
   fields = {},
   linkBase = null,
   lines,
+  history,
 } = {}) {
   const base = linkBase ? linkBase.replace(/\/+$/, '') : 'https://app.example.invalid';
   return {
@@ -404,7 +405,7 @@ export function sampleContext({
     lines:
       lines ??
       [{ label: 'Detail lines', columns: ['Item', 'Quantity'], rows: [['Sample item', 1]] }],
-    history: [
+    history: history ?? [
       {
         label: 'Approval history',
         columns: ['When', 'Who', 'Action', 'Comment'],

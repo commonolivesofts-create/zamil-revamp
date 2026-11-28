@@ -83,6 +83,10 @@ export const templateDraftPreviewBodySchema = Joi.object({
   fields: Joi.object()
     .pattern(/^[a-z][a-zA-Z0-9]{0,39}$/, Joi.alternatives(Joi.string().max(500), Joi.number()))
     .default({}),
+  // Live history rows built from the editor's current sample values.
+  history: Joi.array()
+    .items(Joi.array().items(Joi.string().max(500).allow('')).length(4))
+    .max(20),
 });
 
 export const templateIdParams = Joi.object({ templateId: id.required() });
