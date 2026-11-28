@@ -6,7 +6,7 @@
 - Approver preview: `WORKFLOWS:VIEW` plus `MAPPINGS:VIEW` (it reads business data).
 - Templates: `TEMPLATES:VIEW/CREATE/UPDATE/DELETE`.
 - Test emails: `TEMPLATES:RUN`.
-- Publication: `PUBLICATION:*`.
+- Publishing a workflow version: `WORKFLOWS:UPDATE` (the **Publish** button in the page header).
 
 ## Part 1 — Who would approve?
 
@@ -62,7 +62,7 @@ Then:
    - **Fixed people:** a named employee, a role or an approver list, for example a standing CC on final approval as the legacy requisition did.
 3. **Save draft**, then **Preview**. You can give sample values such as `division=IPP BU`. Sample request values are clearly fictional.
 4. **Send a test to me** sends the preview, marked **[TEST]**, only to **your own** address. On TEST it goes to the approved test mailbox instead. Other people are never e-mailed.
-5. **Submit for review**. A different person approves, and a publisher publishes.
+5. **Publish** the template when its preview is correct. Only published templates can be selected in a workflow.
 
 ## Part 3 — Use templates in a workflow
 
