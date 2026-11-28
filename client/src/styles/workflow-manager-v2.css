@@ -684,7 +684,7 @@ a.zrv-wf2-stat:focus-visible {
   border-radius: 12px;
 }
 .zrv-wf2-person > span {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
 }
 .zrv-wf2-people {
@@ -7624,9 +7624,9 @@ html.dark .zrv-wf2-guide__title {
   height: 24px;
 }
 
-/* Responsive, no horizontal overflow. */
+/* Responsive, no horizontal overflow; the chip only takes the space its content needs. */
 .zrv-wf2-person {
-  flex: 1 1 100%;
+  flex: 0 1 auto;
   max-width: 100%;
   min-width: 0;
   overflow: hidden;
@@ -7642,9 +7642,10 @@ html.dark .zrv-wf2-guide__title {
   line-height: 1.4;
 }
 .zrv-wf2-person__text {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
 }
 .zrv-wf2-person__text b,
