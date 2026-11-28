@@ -7550,3 +7550,76 @@ html.dark .zrv-wf2-guide__title {
   border-color: var(--primary);
   color: var(--primary-text);
 }
+
+/* Roomy selected person — full names visible, no cramped pill. */
+.zrv-wf2-person {
+  gap: 12px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.zrv-wf2-person__avatar {
+  width: 36px;
+  height: 36px;
+}
+.zrv-wf2-person__text {
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.zrv-wf2-person__text b {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  line-height: 1.35;
+  word-break: break-word;
+}
+.zrv-wf2-person__text small {
+  white-space: normal;
+}
+.zrv-wf2-person__label {
+  line-height: 1.2;
+}
+.zrv-wf2-person__change {
+  align-self: center;
+}
+
+/* Single-row selected person: compact height, full name on the line. */
+.zrv-wf2-person {
+  gap: 8px;
+  min-height: 34px;
+  padding: 3px 8px;
+  border-radius: 10px;
+}
+.zrv-wf2-person__avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 11px;
+}
+.zrv-wf2-person__text {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+}
+.zrv-wf2-person__label,
+.zrv-wf2-person__text b,
+.zrv-wf2-person__text small {
+  white-space: nowrap;
+}
+.zrv-wf2-person__label {
+  font-size: 9px;
+}
+.zrv-wf2-person__text b {
+  font-size: 12px;
+}
+.zrv-wf2-person__text small {
+  color: var(--muted);
+  font-size: 10px;
+}
+.zrv-wf2-person__change {
+  width: 24px;
+  height: 24px;
+}

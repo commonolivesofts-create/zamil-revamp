@@ -139,7 +139,7 @@ function RuleInputs({ rule, onChange, fields, roles, readOnly, idPrefix, path })
           <span className="zrv-wf2-person__text">
             <span className="zrv-wf2-person__label"><OrvexaIcon name="circle-check" className="size-3" /> Named employee</span>
             <b title={rule.displayName || rule.employeeNumber}>{rule.displayName || rule.employeeNumber}</b>
-            <small>Employee {rule.employeeNumber}</small>
+            <small>#{rule.employeeNumber}</small>
           </span>
           {!readOnly && (
             <button type="button" className="zrv-wf2-person__change" aria-label="Change employee" title="Change employee" onClick={() => onChange({ ...rule, employeeNumber: '', displayName: '' })}>
