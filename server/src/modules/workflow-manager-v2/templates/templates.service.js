@@ -35,7 +35,7 @@ import { renderTemplate, sampleContext, validateTemplate } from './templateModel
 const STARTER = Object.freeze({
   subject: { en: '{{form.name}} {{request.reference}}', ar: null },
   body: {
-    en: 'Dear colleague,\n\n{{form.name}} {{request.reference}} from {{requester.name}} needs your attention.\n\n{{link.task}}',
+    en: 'Dear colleague,\n\n{{form.name}} {{request.reference}} from {{requester.name}} needs your attention.\n\n{{link.task}}\n\nApproval history\n\n{{history}}',
     ar: null,
   },
   recipients: { to: [{ type: 'CONTEXT', who: 'TASK_ASSIGNEES' }], cc: [], bcc: [] },
@@ -135,13 +135,14 @@ export function createTemplatesService({
   }
 
   function render(template, version, fields, { test }) {
-    const context = sampleContext({ fields, linkBase });
+    // Authored tables replace the generic sample detail lines in previews.
+    const context = sampleContext({ fields, linkBase, lines: version.config.tables?.length ? [] : undefined });
     return renderTemplate(version.config, context, { test });
   }
 
   return {
     previewDraft({ config, fields }) {
-      return renderTemplate(config, sampleContext({ fields, linkBase }), { test: false });
+      return renderTemplate(config, sampleContext({ fields, linkBase, lines: config.tables?.length ? [] : undefined }), { test: false });
     },
     listTemplates({ page, pageSize, search, status, eventCode, sortBy, sortDir }) {
       return read((c) =>

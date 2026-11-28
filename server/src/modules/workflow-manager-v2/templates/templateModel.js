@@ -378,6 +378,7 @@ export function sampleContext({
   formCode = 'PERSONNEL_REQUISITION',
   fields = {},
   linkBase = null,
+  lines,
 } = {}) {
   const base = linkBase ? linkBase.replace(/\/+$/, '') : 'https://app.example.invalid';
   return {
@@ -400,7 +401,9 @@ export function sampleContext({
     },
     fields,
     links: { task: `${base}/workflow-manager-v2`, form: `${base}/workflow-manager-v2` },
-    lines: [{ label: 'Detail lines', columns: ['Item', 'Quantity'], rows: [['Sample item', 1]] }],
+    lines:
+      lines ??
+      [{ label: 'Detail lines', columns: ['Item', 'Quantity'], rows: [['Sample item', 1]] }],
     history: [
       {
         label: 'Approval history',

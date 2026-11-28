@@ -121,6 +121,10 @@ Due: {{task.dueAt}}
 
 Open the task: {{link.task}}
 
+Approval history
+
+{{history}}
+
 Blank line between paragraphs is intentional.
 ```
 
@@ -140,6 +144,10 @@ Approved by: {{action.actor}}
 Comment: {{action.comment}}
 
 View the request: {{link.form}}
+
+Approval history
+
+{{history}}
 ```
 
 ### Rejected (`REJECTED`)

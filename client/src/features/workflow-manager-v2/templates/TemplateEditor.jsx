@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
@@ -59,50 +59,95 @@ const FIELD_ITEMS = Object.freeze([
 ])
 const TOKEN = /\{\{\s*([a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)?)\s*\}\}/g
 
-// Inline table builder: a real grid with editable headers and cells, not a text mini-language.
+// A tiny spreadsheet: choose columns/rows, drop values into cells, see it exactly as the email shows it.
 function TableEditor({ tables, onChange, readOnly }) {
+  const [hover, setHover] = useState(null)
   const update = (index, changes) => onChange(tables.map((table, i) => (i === index ? { ...table, ...changes } : table)))
   const setCell = (tableIndex, rowIndex, columnIndex, value) =>
     update(tableIndex, {
       rows: tables[tableIndex].rows.map((row, ri) => (ri === rowIndex ? row.map((cell, ci) => (ci === columnIndex ? value : cell)) : row)),
     })
+  const setColumns = (index, count) => {
+    const table = tables[index]
+    const columns = Array.from({ length: count }, (_, i) => table.columns[i] ?? `Heading ${i + 1}`)
+    update(index, { columns, rows: table.rows.map((row) => columns.map((_, i) => row[i] ?? '')) })
+  }
+  const setRows = (index, count) => {
+    const table = tables[index]
+    const rows = Array.from({ length: count }, (_, i) => table.rows[i] ?? table.columns.map(() => ''))
+    update(index, { rows })
+  }
+  const dropIntoCell = (event, tableIndex, rowIndex, columnIndex) => {
+    event.preventDefault()
+    const token = event.dataTransfer.getData('text/plain')
+    setHover(null)
+    if (!token) return
+    const current = tables[tableIndex].rows[rowIndex][columnIndex] ?? ''
+    setCell(tableIndex, rowIndex, columnIndex, `${current}${current ? ' ' : ''}${token}`)
+  }
   return (
     <div className="zrv-wf2-tables">
       {tables.map((table, index) => (
         <div key={index} className="zrv-wf2-tables__item">
           <div className="zrv-wf2-tables__head">
-            <input className="ux-input" aria-label="Table title" placeholder="Table title" maxLength={200} value={table.label} disabled={readOnly} onChange={(event) => update(index, { label: event.target.value })} />
-            <span className="zrv-wf2-tables__size">{table.columns.length} columns · {table.rows.length} rows</span>
+            <span className="zrv-wf2-tables__badge">Table {index + 1}</span>
+            <input className="ux-input" aria-label="Table name" placeholder="Table name, e.g. Cost breakdown" maxLength={200} value={table.label} disabled={readOnly} onChange={(event) => update(index, { label: event.target.value })} />
             {!readOnly && (
               <button type="button" className="zrv-wf2-remove zrv-wf2-remove--icon" aria-label="Remove this table" title="Remove table" onClick={() => onChange(tables.filter((_, i) => i !== index))}>
                 <OrvexaIcon name="trash-2" className="size-4" />
               </button>
             )}
           </div>
-          <div className="zrv-wf2-tables__grid" style={{ gridTemplateColumns: `repeat(${table.columns.length}, minmax(80px, 1fr))` }}>
-            {table.columns.map((column, columnIndex) => (
-              <input key={`h${columnIndex}`} className="is-head" aria-label={`Column ${columnIndex + 1}`} placeholder={`Column ${columnIndex + 1}`} value={column} disabled={readOnly} onChange={(event) => update(index, { columns: table.columns.map((value, ci) => (ci === columnIndex ? event.target.value : value)) })} />
-            ))}
-            {table.rows.map((row, rowIndex) =>
-              table.columns.map((_, columnIndex) => (
-                <input key={`${rowIndex}-${columnIndex}`} aria-label={`Row ${rowIndex + 1} column ${columnIndex + 1}`} placeholder="—" value={row[columnIndex] ?? ''} disabled={readOnly} onChange={(event) => setCell(index, rowIndex, columnIndex, event.target.value)} />
-              )),
-            )}
-          </div>
           {!readOnly && (
-            <div className="zrv-wf2-tables__foot">
-              <button type="button" onClick={() => update(index, { rows: [...table.rows, table.columns.map(() => '')] })} disabled={table.rows.length >= 20}>
-                <OrvexaIcon name="plus" className="size-3" /> Row
-              </button>
-              <button type="button" onClick={() => update(index, { columns: [...table.columns, `Column ${table.columns.length + 1}`], rows: table.rows.map((row) => [...row, '']) })} disabled={table.columns.length >= 6}>
-                <OrvexaIcon name="plus" className="size-3" /> Column
-              </button>
+            <div className="zrv-wf2-tables__counts">
+              <label>Columns <select value={table.columns.length} onChange={(event) => setColumns(index, Number(event.target.value))}>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+              <label>Rows <select value={table.rows.length} onChange={(event) => setRows(index, Number(event.target.value))}>{Array.from({ length: 20 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+              <span>Drag a value from the palette into any cell.</span>
             </div>
           )}
+          <div className="zrv-wf2-tables__sheet" style={{ gridTemplateColumns: `26px repeat(${table.columns.length}, minmax(90px, 1fr))` }}>
+            <span className="zrv-wf2-tables__corner">#</span>
+            {table.columns.map((column, columnIndex) => (
+              <input key={`h${columnIndex}`} className="is-head" aria-label={`Heading ${columnIndex + 1}`} placeholder={`Heading ${columnIndex + 1}`} value={column} disabled={readOnly} onChange={(event) => update(index, { columns: table.columns.map((value, ci) => (ci === columnIndex ? event.target.value : value)) })} />
+            ))}
+            {table.rows.map((row, rowIndex) => (
+              <Fragment key={rowIndex}>
+                <span className="zrv-wf2-tables__rowno">{rowIndex + 1}</span>
+                {table.columns.map((_, columnIndex) => {
+                  const key = `${rowIndex}-${columnIndex}`
+                  return (
+                    <input
+                      key={key}
+                      className={hover === key ? 'is-drop' : ''}
+                      aria-label={`Row ${rowIndex + 1}, ${table.columns[columnIndex] || `column ${columnIndex + 1}`}`}
+                      placeholder="Type here"
+                      value={row[columnIndex] ?? ''}
+                      disabled={readOnly}
+                      onChange={(event) => setCell(index, rowIndex, columnIndex, event.target.value)}
+                      onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; setHover(key) }}
+                      onDragLeave={() => setHover(null)}
+                      onDrop={(event) => dropIntoCell(event, index, rowIndex, columnIndex)}
+                    />
+                  )
+                })}
+              </Fragment>
+            ))}
+          </div>
+          <details className="zrv-wf2-tables__preview" open>
+            <summary>Preview as the email will show it</summary>
+            <table>
+              <thead><tr>{table.columns.map((column, ci) => <th key={ci}>{column || `Heading ${ci + 1}`}</th>)}</tr></thead>
+              <tbody>
+                {table.rows.map((row, ri) => (
+                  <tr key={ri}>{table.columns.map((_, ci) => <td key={ci}>{row[ci] || '—'}</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
         </div>
       ))}
       {!readOnly && tables.length < 5 && (
-        <button type="button" className="zrv-wf2-rule__addbtn" onClick={() => onChange([...tables, { label: 'Details', columns: ['Item', 'Value', 'Note'], rows: [['', '', ''], ['', '', '']] }])}>
+        <button type="button" className="zrv-wf2-rule__addbtn" onClick={() => onChange([...tables, { label: 'Details', columns: ['Item', 'Value', 'Note'], rows: [['', '', ''], ['', '', ''], ['', '', '']] }])}>
           <span className="zrv-wf2-rule__addicon"><OrvexaIcon name="plus" className="size-4" /></span> Add another table
         </button>
       )}
@@ -185,7 +230,7 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
   }
   const addTable = () => {
     if (readOnly) return
-    const tables = [...(config.tables ?? []), { label: 'Details', columns: ['Item', 'Value', 'Note'], rows: [['', '', ''], ['', '', '']] }]
+    const tables = [...(config.tables ?? []), { label: 'Details', columns: ['Item', 'Value', 'Note'], rows: [['', '', ''], ['', '', ''], ['', '', '']] }]
     onChange({ ...config, tables })
     insertToken('{{lines}}', 'body')
   }
