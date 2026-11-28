@@ -5,6 +5,7 @@ import { MAPPING_TRANSITIONS } from '../mapping/mapping.routes.js';
 import { CONTEXT_RECIPIENTS, PLACEHOLDERS, TEMPLATE_EVENTS } from './templateModel.js';
 import {
   templateCreateBodySchema,
+  templateDraftPreviewBodySchema,
   templateIdParams,
   templateListQuerySchema,
   templatePreviewBodySchema,
@@ -116,6 +117,12 @@ export function registerTemplateRoutes(router, { read, write, P, service }) {
     `${base}/:versionId/history`,
     ...read(VIEW, { params: templateVersionParams }),
     ok((req) => service.history(req.params.templateId, req.params.versionId)),
+  );
+  // Live editor draft: renders the exact same branded HTML as a delivered email.
+  router.post(
+    '/templates/preview-draft',
+    ...write(VIEW, { body: templateDraftPreviewBodySchema }),
+    ok((req) => service.previewDraft(req.body)),
   );
   // POST because sample values travel in the body; it renders only.
   router.post(

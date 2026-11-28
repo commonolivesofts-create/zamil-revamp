@@ -77,6 +77,14 @@ export const templateConfigSchema = Joi.object({
     .default([]),
 });
 
+/** Render an unsaved editor draft; the same renderer as preview / test-send / delivery. */
+export const templateDraftPreviewBodySchema = Joi.object({
+  config: templateConfigSchema.required(),
+  fields: Joi.object()
+    .pattern(/^[a-z][a-zA-Z0-9]{0,39}$/, Joi.alternatives(Joi.string().max(500), Joi.number()))
+    .default({}),
+});
+
 export const templateIdParams = Joi.object({ templateId: id.required() });
 export const templateVersionParams = Joi.object({
   templateId: id.required(),

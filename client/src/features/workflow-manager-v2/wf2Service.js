@@ -369,6 +369,10 @@ export function createWf2Service({ client }) {
         params: { rowVersion: rowVersionOf(rowVersion) },
       })
     },
+    async previewDraftTemplate(config, fields = {}) {
+      const { data } = await client.post(`${BASE}/templates/preview-draft`, { config, fields })
+      return readRenderedEmail(data)
+    },
     async previewTemplate(templateId, versionId, fields = {}) {
       const { data } = await client.post(`${templateVersion(templateId, versionId)}/preview`, { fields })
       return readRenderedEmail(data)

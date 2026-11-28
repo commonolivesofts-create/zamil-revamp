@@ -140,6 +140,9 @@ export function createTemplatesService({
   }
 
   return {
+    previewDraft({ config, fields }) {
+      return renderTemplate(config, sampleContext({ fields, linkBase }), { test: false });
+    },
     listTemplates({ page, pageSize, search, status, eventCode, sortBy, sortDir }) {
       return read((c) =>
         repository.listTemplates(c, {

@@ -120,6 +120,7 @@ export default function Wf2TemplatePage() {
                 meta={selected}
                 hasOpenVersion={t.versions.some((v) => OPEN.includes(v.lifecycleState))}
                 carry={{ flash, setFlash }}
+                formId={forForm}
                 onEditorStatus={setEditorStatus}
                 onSelectVersion={(id) => { setFlash(null); select(id) }}
                 onChanged={(id) => {
@@ -161,7 +162,7 @@ export default function Wf2TemplatePage() {
   )
 }
 
-function VersionEditor({ template, meta, hasOpenVersion, carry, onEditorStatus, onSelectVersion, onChanged }) {
+function VersionEditor({ template, meta, hasOpenVersion, carry, formId, onEditorStatus, onSelectVersion, onChanged }) {
   const version = useResource(`wf2-tplv:${meta.templateVersionId}:${meta.rowVersion}`, (signal) =>
     wf2Service.getTemplateVersion(template.templateId, meta.templateVersionId, { signal }),
   )
@@ -182,6 +183,7 @@ function VersionEditor({ template, meta, hasOpenVersion, carry, onEditorStatus, 
               resolvers={resolvers.data ?? []}
               roles={roles.data ?? []}
               carry={carry}
+              formId={formId}
               onEditorStatus={onEditorStatus}
               onSelectVersion={onSelectVersion}
               onChanged={onChanged}
@@ -193,7 +195,7 @@ function VersionEditor({ template, meta, hasOpenVersion, carry, onEditorStatus, 
   )
 }
 
-function Editor({ template, detail, hasOpenVersion, vocabulary, resolvers, roles, carry, onEditorStatus, onSelectVersion, onChanged }) {
+function Editor({ template, detail, hasOpenVersion, vocabulary, resolvers, roles, carry, formId, onEditorStatus, onSelectVersion, onChanged }) {
   const { can } = usePermissions()
   const action = useWf2Action()
   const [config, setConfig] = useState(detail.config)
@@ -292,6 +294,7 @@ function Editor({ template, detail, hasOpenVersion, vocabulary, resolvers, roles
           roles={roles}
           dirty={dirty}
           findings={detail.findings}
+          formId={formId}
         />
       </div>
       {confirmDelete && (

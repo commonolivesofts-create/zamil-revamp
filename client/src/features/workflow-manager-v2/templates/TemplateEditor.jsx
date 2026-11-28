@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
+import { useResource } from '@/features/security-administration/useAdminData.js'
 import ApproverEditor from '../designer/ApproverEditor.jsx'
 import FindingsPanel from '../components/FindingsPanel.jsx'
 import { WF2, describeWf2Failure } from '../wf2Model.js'
@@ -58,28 +59,51 @@ const FIELD_ITEMS = Object.freeze([
 ])
 const TOKEN = /\{\{\s*([a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)?)\s*\}\}/g
 
-// Author-owned tables: columns are comma separated, one row per line with "|" between values.
+// Inline table builder: a real grid with editable headers and cells, not a text mini-language.
 function TableEditor({ tables, onChange, readOnly }) {
   const update = (index, changes) => onChange(tables.map((table, i) => (i === index ? { ...table, ...changes } : table)))
+  const setCell = (tableIndex, rowIndex, columnIndex, value) =>
+    update(tableIndex, {
+      rows: tables[tableIndex].rows.map((row, ri) => (ri === rowIndex ? row.map((cell, ci) => (ci === columnIndex ? value : cell)) : row)),
+    })
   return (
     <div className="zrv-wf2-tables">
       {tables.map((table, index) => (
         <div key={index} className="zrv-wf2-tables__item">
           <div className="zrv-wf2-tables__head">
             <input className="ux-input" aria-label="Table title" placeholder="Table title" maxLength={200} value={table.label} disabled={readOnly} onChange={(event) => update(index, { label: event.target.value })} />
+            <span className="zrv-wf2-tables__size">{table.columns.length} columns · {table.rows.length} rows</span>
             {!readOnly && (
               <button type="button" className="zrv-wf2-remove zrv-wf2-remove--icon" aria-label="Remove this table" title="Remove table" onClick={() => onChange(tables.filter((_, i) => i !== index))}>
                 <OrvexaIcon name="trash-2" className="size-4" />
               </button>
             )}
           </div>
-          <input className="ux-input" aria-label="Table columns" placeholder="Columns: Item, Value, Note" value={table.columns.join(', ')} disabled={readOnly} onChange={(event) => update(index, { columns: event.target.value.split(',').map((value) => value.trim()).filter(Boolean) })} />
-          <textarea className="ux-input" aria-label="Table rows" rows={5} placeholder={'One row per line, values separated by |'} value={table.rows.map((row) => row.join(' | ')).join('\n')} disabled={readOnly} onChange={(event) => update(index, { rows: event.target.value.split('\n').filter((line) => line.trim()).map((line) => line.split('|').map((value) => value.trim())) })} />
+          <div className="zrv-wf2-tables__grid" style={{ gridTemplateColumns: `repeat(${table.columns.length}, minmax(80px, 1fr))` }}>
+            {table.columns.map((column, columnIndex) => (
+              <input key={`h${columnIndex}`} className="is-head" aria-label={`Column ${columnIndex + 1}`} placeholder={`Column ${columnIndex + 1}`} value={column} disabled={readOnly} onChange={(event) => update(index, { columns: table.columns.map((value, ci) => (ci === columnIndex ? event.target.value : value)) })} />
+            ))}
+            {table.rows.map((row, rowIndex) =>
+              table.columns.map((_, columnIndex) => (
+                <input key={`${rowIndex}-${columnIndex}`} aria-label={`Row ${rowIndex + 1} column ${columnIndex + 1}`} placeholder="—" value={row[columnIndex] ?? ''} disabled={readOnly} onChange={(event) => setCell(index, rowIndex, columnIndex, event.target.value)} />
+              )),
+            )}
+          </div>
+          {!readOnly && (
+            <div className="zrv-wf2-tables__foot">
+              <button type="button" onClick={() => update(index, { rows: [...table.rows, table.columns.map(() => '')] })} disabled={table.rows.length >= 20}>
+                <OrvexaIcon name="plus" className="size-3" /> Row
+              </button>
+              <button type="button" onClick={() => update(index, { columns: [...table.columns, `Column ${table.columns.length + 1}`], rows: table.rows.map((row) => [...row, '']) })} disabled={table.columns.length >= 6}>
+                <OrvexaIcon name="plus" className="size-3" /> Column
+              </button>
+            </div>
+          )}
         </div>
       ))}
       {!readOnly && tables.length < 5 && (
-        <button type="button" className="zrv-wf2-rule__addbtn" onClick={() => onChange([...tables, { label: 'Details', columns: ['Item', 'Value', 'Note'], rows: [] }])}>
-          <span className="zrv-wf2-rule__addicon"><OrvexaIcon name="plus" className="size-4" /></span> Add table
+        <button type="button" className="zrv-wf2-rule__addbtn" onClick={() => onChange([...tables, { label: 'Details', columns: ['Item', 'Value', 'Note'], rows: [['', '', ''], ['', '', '']] }])}>
+          <span className="zrv-wf2-rule__addicon"><OrvexaIcon name="plus" className="size-4" /></span> Add another table
         </button>
       )}
     </div>
@@ -87,13 +111,22 @@ function TableEditor({ tables, onChange, readOnly }) {
 }
 
 // Compact two-column editor: write on the left, live preview and checks on the right.
-export default function TemplateEditor({ ids, eventCode, config, onChange, readOnly, vocabulary, resolvers, roles, dirty, findings }) {
+export default function TemplateEditor({ ids, eventCode, config, onChange, readOnly, vocabulary, resolvers, roles, dirty, findings, formId }) {
   const { can } = usePermissions()
+  // The published data mapping's selected columns become draggable form values here.
+  const mapping = useResource(formId ? `wf2-tpl-mapping:${formId}` : null, async (signal) => {
+    const versions = await wf2Service.listMappings(formId, { signal })
+    const published = versions.find((version) => version.lifecycleState === 'PUBLISHED')
+    if (!published) return null
+    return wf2Service.getMapping(formId, published.mappingId, { signal })
+  })
   const [language, setLanguage] = useState('en')
   // Named sample values, prefilled from the defaults below. Editing a row updates the preview live.
   const [samples, setSamples] = useState(() => Object.fromEntries(FIELD_ITEMS.map(([key]) => [`field.${key}`, SAMPLES[`field.${key}`]])))
-  const [preview, setPreview] = useState({ pending: false, email: null, error: null })
+  // The preview is rendered by the server's mail renderer — identical to a delivered email.
+  const [live, setLive] = useState({ pending: true, email: null, error: null })
   const [sendState, setSendState] = useState(null)
+  const liveSeq = useRef(0)
   const [dragOver, setDragOver] = useState(false)
   const [dropped, setDropped] = useState(false)
   const focused = useRef('body')
@@ -106,7 +139,12 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
     ['Request', available.filter((p) => /^(form|request|requester)\./.test(p.name))],
     ['Approval', available.filter((p) => /^(level|task|link\.task)/.test(p.name))],
     ['Actions', available.filter((p) => /^(action|rfi|lines|history|link\.form)/.test(p.name))],
-    ['Form values', FIELD_ITEMS.map(([key, label]) => ({ name: `field.${key}`, label }))],
+    [
+      mapping.data?.formName ? `${mapping.data.formName} columns` : 'Form values',
+      mapping.data?.config?.fields?.length
+        ? mapping.data.config.fields.map((field) => ({ name: `field.${field.key}`, label: field.label, column: field.column }))
+        : FIELD_ITEMS.map(([key, label]) => ({ name: `field.${key}`, label })),
+    ],
   ]
   const setText = (part, value) => onChange({ ...config, [part]: { ...config[part], [language]: language === 'ar' && !value ? null : value } })
   const flash = () => {
@@ -147,7 +185,7 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
   }
   const addTable = () => {
     if (readOnly) return
-    const tables = [...(config.tables ?? []), { label: 'Details', columns: ['Item', 'Value', 'Note'], rows: [] }]
+    const tables = [...(config.tables ?? []), { label: 'Details', columns: ['Item', 'Value', 'Note'], rows: [['', '', ''], ['', '', '']] }]
     onChange({ ...config, tables })
     insertToken('{{lines}}', 'body')
   }
@@ -161,27 +199,24 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
     ['en', 'ar'].flatMap((lang) => [...String(config.subject[lang] ?? '').matchAll(TOKEN), ...String(config.body[lang] ?? '').matchAll(TOKEN)].map((match) => match[1])),
   )]
   const sampleRows = usedTokens.length ? usedTokens : ['form.name', 'request.reference', 'requester.name', 'level.name']
-  const sampleValues = { ...SAMPLES, ...samples }
-  const fieldSamples = () => Object.fromEntries(
-    Object.entries(samples).filter(([key]) => key.startsWith('field.')).map(([key, value]) => [key.slice(6), value]),
+  const fieldSamples = useCallback(
+    () => Object.fromEntries(Object.entries(samples).filter(([key]) => key.startsWith('field.')).map(([key, value]) => [key.slice(6), value])),
+    [samples],
   )
-  const render = (text) => String(text ?? '').replace(TOKEN, (_, name) => sampleValues[name] ?? `{{${name}}}`)
-  const renderedSubject = render(config.subject[language])
-  const renderedBody = render(config.body[language])
-  const paragraphs = renderedBody.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean)
-  const recipientsLabel = vocabulary.contextRecipients
-    .filter((r) => contextFor('to').includes(r.who) || fixedFor('to').length)
-    .map((r) => r.label)
-    .join(', ') || (fixedFor('to').length ? 'Fixed recipients' : 'People of the event')
+  // Debounced server render: the exact branded HTML, tables and history used for delivery.
+  useEffect(() => {
+    const sequence = ++liveSeq.current
+    const timer = window.setTimeout(async () => {
+      try {
+        const email = await wf2Service.previewDraftTemplate(config, fieldSamples())
+        if (sequence === liveSeq.current) setLive({ pending: false, email, error: null })
+      } catch (error) {
+        if (sequence === liveSeq.current) setLive({ pending: false, email: null, error: describeWf2Failure(error) })
+      }
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [config, fieldSamples])
 
-  const runPreview = async () => {
-    setPreview({ pending: true, email: null, error: null })
-    try {
-      setPreview({ pending: false, email: await wf2Service.previewTemplate(ids.templateId, ids.versionId, fieldSamples()), error: null })
-    } catch (error) {
-      setPreview({ pending: false, email: null, error: describeWf2Failure(error) })
-    }
-  }
   const testSend = async () => {
     setSendState({ kind: 'pending' })
     try {
@@ -241,12 +276,15 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
                           onDragStart={(event) => { event.dataTransfer.setData('text/plain', `{{${item.name}}}`); event.dataTransfer.effectAllowed = 'copy' }}
                           onClick={() => insertToken(`{{${item.name}}}`, 'body')}
                         >
-                          <OrvexaIcon name="grip-vertical" className="size-3" /> {item.label}
+                          <OrvexaIcon name="grip-vertical" className="size-3" />
+                          <span>{item.label}{item.column && <small>{item.column}</small>}</span>
                         </button>
                       ))}
                     </div>
                   )
                 ))}
+                {mapping.status === 'loading' && <p className="zrv-admin-hint">Loading mapped columns…</p>}
+                {mapping.status === 'error' && <p className="zrv-auth-field-error">Could not load the form&apos;s mapped columns.</p>}
               </div>
             )}
             <div
@@ -344,16 +382,14 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
             </div>
           </div>
           <div className="zrv-wf2-tplmail">
-            <div className="zrv-wf2-tplmail__head">
-              <span>From</span><b>Workflow Manager V2</b>
-              <span>To</span><b>{recipientsLabel}</b>
-              <span>Subject</span><b>{renderedSubject || '—'}</b>
-            </div>
-            <div className="zrv-wf2-tplmail__body">
-              {paragraphs.length ? paragraphs.map((part, index) => (
-                <p key={index}>{part}</p>
-              )) : <p className="is-empty">Write a message to see it here.</p>}
-            </div>
+            {live.pending && !live.email && <p className="is-empty">Rendering the email…</p>}
+            {live.error && <p className="zrv-auth-field-error" role="alert">{live.error.message}</p>}
+            {live.email && (
+              <>
+                <p className="zrv-wf2-tplmail__subject"><b>Subject</b> {live.email.subject}</p>
+                <iframe title="Live email preview" sandbox="" srcDoc={live.email.html} className="zrv-wf2-email__frame zrv-wf2-email__frame--live" />
+              </>
+            )}
           </div>
           <div className="zrv-wf2-tplsamples">
             <div className="zrv-wf2-tplsamples__head">
@@ -374,24 +410,14 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
             </div>
           </div>
           <div className="zrv-wf2-row-actions">
-            <button type="button" className="btn-secondary" disabled={preview.pending || dirty || readOnly} onClick={runPreview}>
-              <OrvexaIcon name="eye" className="size-4" /> {preview.pending ? 'Rendering…' : 'Saved preview'}
-            </button>
             {can(WF2.TEMPLATES_RUN) && (
-              <button type="button" className="btn-secondary" disabled={sendState?.kind === 'pending' || sendState?.kind === 'unknown'} onClick={testSend}>
+              <button type="button" className="btn-secondary" disabled={dirty || readOnly || sendState?.kind === 'pending' || sendState?.kind === 'unknown'} onClick={testSend}>
                 <OrvexaIcon name="send" className="size-4" /> {sendState?.kind === 'pending' ? 'Sending…' : 'Send a test to me'}
               </button>
             )}
           </div>
-          {dirty && <p className="zrv-wf2-mapside__note">Save to render the saved version and send a test.</p>}
+          {dirty && <p className="zrv-wf2-mapside__note">The live preview already shows your changes. Save before sending a test.</p>}
           {sendState && sendState.kind !== 'pending' && <Wf2Feedback feedback={sendState} />}
-          {preview.error && <p className="zrv-auth-field-error" role="alert">{preview.error.message}</p>}
-          {preview.email && (
-            <div className="zrv-wf2-email">
-              <p><b>Subject:</b> {preview.email.subject}</p>
-              <iframe title="Email preview" sandbox="" srcDoc={preview.email.html} className="zrv-wf2-email__frame" />
-            </div>
-          )}
         </section>
 
         <section className="zrv-wf2-mapside__card">
