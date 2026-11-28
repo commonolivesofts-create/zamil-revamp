@@ -7370,3 +7370,183 @@ html.dark .zrv-wf2-guide__title {
   background: color-mix(in srgb, var(--cyan) 16%, var(--surface-solid));
   color: var(--cyan-text, var(--primary-text));
 }
+
+/* --- Named employee picker: compact trigger, top-layer search panel --------------------------- */
+.zrv-wf2-epick__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px dashed color-mix(in srgb, var(--primary) 45%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--primary) 6%, var(--surface-solid));
+  color: var(--primary-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.18s, background-color 0.18s;
+}
+.zrv-wf2-epick__trigger:hover:not(:disabled) {
+  border-style: solid;
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface-solid));
+}
+.zrv-wf2-epick__trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.zrv-wf2-epick__panel {
+  z-index: 2147483600;
+  max-width: calc(100vw - 24px);
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--line));
+  border-radius: 14px;
+  background: var(--surface-solid);
+  box-shadow: 0 24px 54px -20px rgb(15 23 42 / 45%), 0 0 0 1px var(--glow);
+  animation: wf2-panel-in 0.18s ease both;
+}
+.zrv-wf2-epick__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-2) 40%, var(--surface-solid));
+}
+.zrv-wf2-epick__head > svg {
+  flex: none;
+  color: var(--primary-text);
+}
+.zrv-wf2-epick__head input {
+  width: 100%;
+  min-height: 34px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+.zrv-wf2-epick__close {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.zrv-wf2-epick__close:hover {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger-text);
+}
+.zrv-wf2-epick__body {
+  max-height: 300px;
+  margin-top: 6px;
+  padding: 2px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.zrv-wf2-epick__body > p {
+  margin: 8px;
+}
+.zrv-wf2-epick__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.zrv-wf2-epick__results {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-wf2-epick__results button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.zrv-wf2-epick__results button:hover,
+.zrv-wf2-epick__results button:focus-visible {
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--line));
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface-solid));
+}
+
+/* Selected employee — a settled, professional confirmation chip. */
+.zrv-wf2-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--mint) 38%, var(--line));
+  border-radius: 12px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--mint) 10%, var(--surface-solid)), var(--surface-solid));
+  box-shadow: 0 10px 20px -16px var(--mint);
+}
+.zrv-wf2-person__avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--mint), var(--cyan, var(--mint)));
+}
+.zrv-wf2-person__text {
+  gap: 1px;
+  min-width: 0;
+}
+.zrv-wf2-person__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mint-text, var(--primary-text));
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.zrv-wf2-person__text b {
+  font-size: 12.5px;
+}
+.zrv-wf2-person__text small {
+  font-size: 10.5px;
+}
+.zrv-wf2-person__change {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-solid);
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.18s, color 0.18s;
+}
+.zrv-wf2-person__change:hover {
+  border-color: var(--primary);
+  color: var(--primary-text);
+}

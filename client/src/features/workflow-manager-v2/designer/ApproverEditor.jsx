@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { Badge } from '@/features/security-administration/components/AdminUi.jsx'
 import SearchSelect from '../components/SearchSelect.jsx'
@@ -8,13 +9,52 @@ import { issueTone, issuesAt, useAllIssues } from './designIssues.js'
 import { IssueList } from './Issues.jsx'
 
 const EMPLOYEE_FIELD_TYPES = ['STRING', 'NUMBER']
+const EMPLOYEE_IDLE = { status: 'idle', items: [], error: null }
 
-// Find a current employee by name or number; shows whether they can act in the application.
-function EmployeeSearch({ onPick, disabled }) {
+// A clean picker: a compact trigger in the rule row, with the search panel opened at top layer.
+function EmployeePicker({ onPick, disabled }) {
+  const [open, setOpen] = useState(false)
+  const [rect, setRect] = useState(null)
   const [text, setText] = useState('')
   const [state, setState] = useState({ status: 'idle', items: [], error: null })
+  const trigger = useRef(null)
+  const panel = useRef(null)
+  const input = useRef(null)
+
+  const close = () => {
+    setOpen(false)
+    setText('')
+    setState(EMPLOYEE_IDLE)
+  }
+  const openPanel = () => {
+    if (trigger.current) setRect(trigger.current.getBoundingClientRect())
+    setOpen(true)
+  }
+
+  useEffect(() => {
+    if (!open) return undefined
+    input.current?.focus()
+    const dismiss = (event) => {
+      if (!trigger.current?.contains(event.target) && !panel.current?.contains(event.target)) close()
+    }
+    const onKey = (event) => {
+      if (event.key === 'Escape') close()
+    }
+    document.addEventListener('pointerdown', dismiss)
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [open])
+
   // Search as you type; the latest query wins and a late response never replaces it.
   useEffect(() => {
+    if (!open) return undefined
     const term = text.trim()
     if (term.length < 2) return undefined
     let live = true
@@ -23,53 +63,67 @@ function EmployeeSearch({ onPick, disabled }) {
       try {
         const items = await wf2Service.searchEmployees(term)
         if (live) setState({ status: 'ready', items, error: null })
-      } catch (error) {
-        if (live) setState({ status: 'error', items: [], error })
+      } catch {
+        if (live) setState({ status: 'error', items: [], error: null })
       }
     }, 300)
     return () => {
       live = false
       window.clearTimeout(timer)
     }
-  }, [text])
+  }, [open, text])
+
+  const pick = (person) => {
+    onPick(person)
+    close()
+  }
+
   return (
-    <div className="zrv-wf2-picker">
-      <div className="zrv-wf2-picker__search">
-        <OrvexaIcon name="search" className="size-4" />
-        <input
-          className="ux-input"
-          aria-label="Employee name or number"
-          placeholder="Search a person by name or number…"
-          maxLength={100}
-          value={text}
-          disabled={disabled}
-          onChange={(e) => setText(e.target.value)}
-        />
-        {state.status === 'loading' && <span className="zrv-wf2-picker__spin" aria-label="Searching" />}
-      </div>
-      {text.trim().length < 2 && <p className="zrv-admin-hint">Type at least two characters to find a person.</p>}
-      {state.status === 'error' && <p className="zrv-auth-field-error" role="alert">The search failed. Try again.</p>}
-      {state.status === 'ready' &&
-        (state.items.length ? (
-          <ul className="zrv-wf2-picker__results" aria-label="Employees">
-            {state.items.map((person) => (
-              <li key={person.employeeNumber}>
-                <button type="button" onClick={() => onPick(person)}>
-                  <span className="zrv-wf2-picker__avatar" aria-hidden="true">{person.fullName?.slice(0, 1) ?? '?'}</span>
-                  <span className="zrv-wf2-picker__text">
-                    <b>{person.fullName} <span className="zrv-wf2-code">{person.employeeNumber}</span></b>
-                    <small>{[person.jobTitle, person.department].filter(Boolean).join(' · ')}</small>
-                  </span>
-                  {!person.hasAccount && <Badge tone="warn">No app account</Badge>}
-                  <OrvexaIcon name="plus" className="zrv-wf2-picker__pick" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="zrv-admin-hint" role="status">No current employee matches “{text.trim()}”.</p>
-        ))}
-    </div>
+    <>
+      <button ref={trigger} type="button" className="zrv-wf2-epick__trigger" disabled={disabled} onClick={() => (open ? close() : openPanel())}>
+        <OrvexaIcon name="user-plus" className="size-4" /> Choose a person
+      </button>
+      {open && rect && typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={panel}
+            className="zrv-wf2-epick__panel"
+            style={{ position: 'fixed', top: rect.bottom + 6, left: Math.min(rect.left, window.innerWidth - 350), width: Math.max(rect.width, 340) }}
+          >
+            <div className="zrv-wf2-epick__head">
+              <OrvexaIcon name="search" className="size-4" />
+              <input ref={input} value={text} aria-label="Employee name or number" placeholder="Search by name or employee number…" maxLength={100} onChange={(event) => { setText(event.target.value); if (event.target.value.trim().length < 2) setState(EMPLOYEE_IDLE) }} />
+              <button type="button" className="zrv-wf2-epick__close" aria-label="Close employee search" title="Close" onClick={close}>
+                <OrvexaIcon name="x" className="size-4" />
+              </button>
+            </div>
+            <div className="zrv-wf2-epick__body">
+              {text.trim().length < 2 && <p className="zrv-admin-hint">Type at least two characters to find a person.</p>}
+              {state.status === 'loading' && <p className="zrv-wf2-epick__status"><span className="zrv-wf2-picker__spin" /> Searching…</p>}
+              {state.status === 'error' && <p className="zrv-auth-field-error" role="alert">The search failed. Try again.</p>}
+              {state.status === 'ready' && !state.items.length && <p className="zrv-admin-hint" role="status">No current employee matches “{text.trim()}”.</p>}
+              {state.status === 'ready' && state.items.length > 0 && (
+                <ul className="zrv-wf2-epick__results" aria-label="Employees">
+                  {state.items.map((person) => (
+                    <li key={person.employeeNumber}>
+                      <button type="button" onClick={() => pick(person)}>
+                        <span className="zrv-wf2-picker__avatar" aria-hidden="true">{person.fullName?.slice(0, 1) ?? '?'}</span>
+                        <span className="zrv-wf2-picker__text">
+                          <b>{person.fullName} <span className="zrv-wf2-code">{person.employeeNumber}</span></b>
+                          <small>{[person.jobTitle, person.department].filter(Boolean).join(' · ')}</small>
+                        </span>
+                        {!person.hasAccount && <Badge tone="warn">No app account</Badge>}
+                        <OrvexaIcon name="plus" className="zrv-wf2-picker__pick" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   )
 }
 
@@ -83,17 +137,18 @@ function RuleInputs({ rule, onChange, fields, roles, readOnly, idPrefix, path })
         <span className="zrv-wf2-person">
           <span className="zrv-wf2-person__avatar" aria-hidden="true">{(rule.displayName || rule.employeeNumber).slice(0, 1)}</span>
           <span className="zrv-wf2-person__text">
-            <b title={rule.displayName || rule.employeeNumber}>{rule.displayName || 'Named employee'}</b>
+            <span className="zrv-wf2-person__label"><OrvexaIcon name="circle-check" className="size-3" /> Named employee</span>
+            <b title={rule.displayName || rule.employeeNumber}>{rule.displayName || rule.employeeNumber}</b>
             <small>Employee {rule.employeeNumber}</small>
           </span>
           {!readOnly && (
             <button type="button" className="zrv-wf2-person__change" aria-label="Change employee" title="Change employee" onClick={() => onChange({ ...rule, employeeNumber: '', displayName: '' })}>
-              <OrvexaIcon name="repeat" className="size-4" /> Change
+              <OrvexaIcon name="repeat" className="size-4" />
             </button>
           )}
         </span>
       ) : (
-        <EmployeeSearch disabled={readOnly} onPick={(p) => onChange({ ...rule, employeeNumber: p.employeeNumber, displayName: p.fullName ?? '' })} />
+        <EmployeePicker disabled={readOnly} onPick={(p) => onChange({ ...rule, employeeNumber: p.employeeNumber, displayName: p.fullName ?? '' })} />
       )
     case 'ROLE':
       return (
