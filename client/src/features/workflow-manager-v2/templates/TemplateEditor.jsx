@@ -103,7 +103,7 @@ function TableEditor({ tables, onChange, readOnly }) {
             <div className="zrv-wf2-tables__counts">
               <label>Columns <select value={table.columns.length} onChange={(event) => setColumns(index, Number(event.target.value))}>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
               <label>Rows <select value={table.rows.length} onChange={(event) => setRows(index, Number(event.target.value))}>{Array.from({ length: 20 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
-              <span>Drag a value from the palette into any cell.</span>
+              <span>Rename the green headings, then drag mapped columns into the cells.</span>
             </div>
           )}
           <div className="zrv-wf2-tables__sheet" style={{ gridTemplateColumns: `26px repeat(${table.columns.length}, minmax(90px, 1fr))` }}>
@@ -238,8 +238,22 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
       columns: Array.from({ length: tableSetup.columns }, (_, i) => `Heading ${i + 1}`),
       rows: Array.from({ length: tableSetup.rows }, () => Array.from({ length: tableSetup.columns }, () => '')),
     }
-    onChange({ ...config, tables: [...(config.tables ?? []), table] })
-    insertToken('{{lines}}', 'body')
+    // One update: adding the table and inserting {{lines}} must not overwrite each other.
+    const current = config.body[language] ?? ''
+    const element = bodyRef.current
+    const start = element?.selectionStart ?? current.length
+    const end = element?.selectionEnd ?? start
+    const body = `${current.slice(0, start)}{{lines}}${current.slice(end)}`
+    onChange({
+      ...config,
+      tables: [...(config.tables ?? []), table],
+      body: { ...config.body, [language]: language === 'ar' && !body ? null : body },
+    })
+    flash()
+    requestAnimationFrame(() => {
+      element?.focus()
+      element?.setSelectionRange(start + '{{lines}}'.length, start + '{{lines}}'.length)
+    })
     setTableSetup(null)
   }
   const fixedResolvers = resolvers.filter((r) => FIXED_TYPES.includes(r.type))
