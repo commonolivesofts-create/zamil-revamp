@@ -187,18 +187,8 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
   const bodyRef = useRef(null)
   const flashTimer = useRef(0)
 
-  const available = vocabulary.placeholders.filter((p) => p.events.includes(eventCode))
-  const paletteGroups = [
-    ['Request', available.filter((p) => /^(form|request|requester)\./.test(p.name))],
-    ['Approval', available.filter((p) => /^(level|task|link\.task)/.test(p.name))],
-    ['Actions', available.filter((p) => /^(action|rfi|lines|history|link\.form)/.test(p.name))],
-    [
-      mapping.data?.formName ? `${mapping.data.formName} columns` : 'Form values',
-      mapping.data?.config?.fields?.length
-        ? mapping.data.config.fields.map((field) => ({ name: `field.${field.key}`, label: field.label, column: field.column }))
-        : FIELD_ITEMS.map(([key, label]) => ({ name: `field.${key}`, label })),
-    ],
-  ]
+  // The side column is intentionally limited to the selected form's mapped columns.
+  const mappedFields = mapping.data?.config?.fields ?? []
   const setText = (part, value) => onChange({ ...config, [part]: { ...config[part], [language]: language === 'ar' && !value ? null : value } })
   const flash = () => {
     setDropped(true)
@@ -342,29 +332,49 @@ export default function TemplateEditor({ ids, eventCode, config, onChange, readO
           </label>
           <div className="zrv-wf2-tplcomposer">
             {!readOnly && (
-              <div className="zrv-wf2-tplpalette" aria-label="Values you can add">
-                {paletteGroups.map(([title, items]) => (
-                  items.length > 0 && (
-                    <div key={title} className="zrv-wf2-tplpalette__group">
-                      <span>{title}</span>
-                      {items.map((item) => (
-                        <button
-                          key={item.name}
-                          type="button"
-                          draggable
-                          title={`Drag or click to add {{${item.name}}}`}
-                          onDragStart={(event) => { event.dataTransfer.setData('text/plain', `{{${item.name}}}`); event.dataTransfer.effectAllowed = 'copy' }}
-                          onClick={() => insertToken(`{{${item.name}}}`, 'body')}
-                        >
-                          <OrvexaIcon name="grip-vertical" className="size-3" />
-                          <span>{item.label}{item.column && <small>{item.column}</small>}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )
-                ))}
-                {mapping.status === 'loading' && <p className="zrv-admin-hint">Loading mapped columns…</p>}
-                {mapping.status === 'error' && <p className="zrv-auth-field-error">Could not load the form&apos;s mapped columns.</p>}
+              <div className="zrv-wf2-tplpalette" aria-label="Mapped columns">
+                {mapping.status === 'loading' && (
+                  <div className="zrv-wf2-tplpalette__state">
+                    <span className="zrv-wf2-picker__spin" />
+                    <span>Loading mapped columns…</span>
+                  </div>
+                )}
+                {mapping.status === 'error' && (
+                  <div className="zrv-wf2-tplpalette__state">
+                    <OrvexaIcon name="triangle-alert" className="size-4" />
+                    <span>Could not load the mapping. Try again.</span>
+                  </div>
+                )}
+                {mapping.status === 'idle' && (
+                  <div className="zrv-wf2-tplpalette__state">
+                    <OrvexaIcon name="database" className="size-4" />
+                    <span>Choose a data mapping above to see its columns.</span>
+                  </div>
+                )}
+                {mapping.status === 'success' && !mappedFields.length && (
+                  <div className="zrv-wf2-tplpalette__state">
+                    <OrvexaIcon name="database" className="size-4" />
+                    <span>No published mapping columns for this form.</span>
+                  </div>
+                )}
+                {mapping.status === 'success' && mappedFields.length > 0 && (
+                  <div className="zrv-wf2-tplpalette__group">
+                    <span>{mapping.data?.formName} columns</span>
+                    {mappedFields.map((field) => (
+                      <button
+                        key={field.key}
+                        type="button"
+                        draggable
+                        title={`Drag or click to add {{field.${field.key}}}`}
+                        onDragStart={(event) => { event.dataTransfer.setData('text/plain', `{{field.${field.key}}}`); event.dataTransfer.effectAllowed = 'copy' }}
+                        onClick={() => insertToken(`{{field.${field.key}}}`, 'body')}
+                      >
+                        <OrvexaIcon name="grip-vertical" className="size-3" />
+                        <span>{field.label}{field.column && <small>{field.column}</small>}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             <div

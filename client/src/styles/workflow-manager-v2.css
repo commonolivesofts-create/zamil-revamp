@@ -6041,6 +6041,19 @@ html.dark .zrv-wf2-guide__title {
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
+.zrv-wf2-tplpalette__state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.zrv-wf2-tplpalette__state svg {
+  flex: none;
+  color: var(--mint-text, var(--primary-text));
+}
 .zrv-wf2-tplpalette__group button {
   display: flex;
   align-items: center;
