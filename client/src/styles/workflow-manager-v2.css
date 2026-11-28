@@ -5575,6 +5575,199 @@ html.dark .zrv-wf2-guide__title {
   gap: 6px;
   margin-left: auto;
 }
+
+/* --- Email template workspace: compact writer + live preview ----------------------------------- */
+.zrv-wf2-tplframe {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.zrv-wf2-tplbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--line));
+  border-radius: 14px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 7%, var(--surface-solid)), var(--surface-solid));
+}
+.zrv-wf2-tplbar b {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+}
+.zrv-wf2-tplbar small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.zrv-wf2-tplbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.zrv-wf2-tplwork {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+  gap: 14px;
+}
+.zrv-wf2-tplmain {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.zrv-wf2-tplside {
+  position: sticky;
+  top: 12px;
+  gap: 12px;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.zrv-wf2-tplwrite {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+.zrv-wf2-tpllangs {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-solid);
+}
+.zrv-wf2-tpllangs button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.zrv-wf2-tpllangs button[aria-pressed='true'] {
+  background: var(--primary);
+  color: #fff;
+}
+.zrv-wf2-tplfield {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.zrv-wf2-tplfield > span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 750;
+}
+.zrv-wf2-tplfield > span small {
+  font-weight: 500;
+}
+.zrv-wf2-tplfield .ux-input {
+  min-height: 34px;
+  font-size: 12.5px;
+}
+.zrv-wf2-tplfield textarea.ux-input {
+  min-height: 120px;
+  padding: 9px 10px;
+  line-height: 1.55;
+  resize: vertical;
+}
+.zrv-wf2-tplinsert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.zrv-wf2-tplinsert__pick {
+  flex: 0 1 260px;
+}
+.zrv-wf2-tplrecip summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 750;
+}
+.zrv-wf2-tplrecip summary small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.zrv-wf2-tplrecip__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+.zrv-wf2-tplmail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-2) 40%, var(--surface-solid));
+}
+.zrv-wf2-tplmail__head {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 4px 8px;
+  font-size: 11.5px;
+}
+.zrv-wf2-tplmail__head span {
+  color: var(--muted);
+  font-weight: 700;
+}
+.zrv-wf2-tplmail__head b {
+  overflow-wrap: anywhere;
+}
+.zrv-wf2-tplmail__body {
+  max-height: 280px;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-solid);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  scrollbar-width: thin;
+}
+.zrv-wf2-tplmail__body p {
+  margin: 0 0 8px;
+}
+.zrv-wf2-tplmail__body p:last-child {
+  margin-bottom: 0;
+}
+.zrv-wf2-tplmail__body .is-empty {
+  color: var(--muted);
+}
+.zrv-wf2-tplsamples textarea {
+  min-height: 56px;
+}
+@media (max-width: 1100px) {
+  .zrv-wf2-tplwork {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .zrv-wf2-tplside {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
 .zrv-wf2-cardlabel {
   display: block;
   margin-bottom: 7px;

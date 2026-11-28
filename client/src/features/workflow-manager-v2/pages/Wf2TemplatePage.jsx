@@ -1,9 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import useAuth from '@/features/auth/useAuth.js'
 import usePermissions from '@/features/access/usePermissions.js'
-import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   ActiveBadge,
   ConfirmDialog,
@@ -12,8 +11,6 @@ import {
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { DraftSaveActions, DraftStatus } from '../components/DraftActions.jsx'
-import FindingsPanel from '../components/FindingsPanel.jsx'
-import PublicationBar from '../components/PublicationBar.jsx'
 import { LifecycleBadge, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import TemplateEditor from '../templates/TemplateEditor.jsx'
 import useWf2Action from '../useWf2Action.js'
@@ -40,11 +37,14 @@ export default function Wf2TemplatePage() {
   const { templateId } = useParams()
   const [params, setParams] = useSearchParams()
   const { can } = usePermissions()
+  const { user } = useAuth()
   const template = useResource(`wf2-template:${templateId}`, (signal) => wf2Service.getTemplate(templateId, { signal }))
   const action = useWf2Action()
   const [toggle, setToggle] = useState(false)
   // Kept here so it survives the editor's reload after a save.
   const [flash, setFlash] = useState(null)
+  const [editorStatus, setEditorStatus] = useState(null)
+  const [confirmPublish, setConfirmPublish] = useState(false)
 
   return (
     <ResourceState resource={template} label="template" empty="Template not found." notFound="This template does not exist." loadingVariant="form">
@@ -66,6 +66,23 @@ export default function Wf2TemplatePage() {
             { replace: true },
           )
         const forForm = params.get('forForm')
+        // Publish sits in the header beside Activate/Deactivate, like the workflow page.
+        const publishAction =
+          selected && editorStatus?.versionId === selected.templateVersionId
+            ? publicationActions(selected, { can, userId: user?.id ?? null, keys: KEYS }).find((item) => item.action === 'publish-now')
+            : null
+        const publish = async () => {
+          const outcome = await action.run(
+            () => wf2Service.templateAction(template.templateId, selected.templateVersionId, publishAction.action, { rowVersion: editorStatus.rowVersion, comment: null }),
+            { success: (value) => `Version ${value.versionNo} is now ${value.lifecycleState.toLowerCase()}.` },
+          )
+          setConfirmPublish(false)
+          if (outcome.status === 'success') {
+            setEditorStatus(null)
+            template.reload()
+            select(selected.templateVersionId)
+          }
+        }
         return (
           <Wf2Page
             eyebrow={`Workflow Manager V2 · Email template · ${TEMPLATE_EVENT_LABELS[t.eventCode]}`}
@@ -79,6 +96,17 @@ export default function Wf2TemplatePage() {
                 {can(WF2.TEMPLATES_UPDATE) && (
                   <button type="button" className="btn-secondary" onClick={() => { action.reset(); setToggle(true) }}>
                     {t.isActive ? 'Deactivate' : 'Activate'}
+                  </button>
+                )}
+                {publishAction && (
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    disabled={editorStatus.dirty || editorStatus.errors > 0 || action.pending}
+                    title={editorStatus.dirty ? 'Save or discard your changes first.' : editorStatus.errors > 0 ? 'Fix the listed problems before publishing.' : undefined}
+                    onClick={() => setConfirmPublish(true)}
+                  >
+                    <OrvexaIcon name="rocket" className="size-4" /> {publishAction.label}
                   </button>
                 )}
               </>
@@ -102,6 +130,7 @@ export default function Wf2TemplatePage() {
                 meta={selected}
                 hasOpenVersion={t.versions.some((v) => OPEN.includes(v.lifecycleState))}
                 carry={{ flash, setFlash }}
+                onEditorStatus={setEditorStatus}
                 onChanged={(id) => {
                   template.reload()
                   select(id)
@@ -109,6 +138,16 @@ export default function Wf2TemplatePage() {
               />
             )}
             {!t.versions.length && <Panel><p className="zrv-admin-state">This template has no versions.</p></Panel>}
+            {confirmPublish && selected && (
+              <ConfirmDialog
+                title={`Publish version ${selected.versionNo}?`}
+                description="It is checked once more, then workflows can use it. Published versions cannot change; make a new version to change it later."
+                confirmLabel="Publish"
+                pending={action.pending}
+                onClose={() => setConfirmPublish(false)}
+                onConfirm={publish}
+              />
+            )}
             {toggle && (
               <ConfirmDialog
                 title={t.isActive ? `Deactivate ${t.templateCode}?` : `Activate ${t.templateCode}?`}
@@ -131,12 +170,9 @@ export default function Wf2TemplatePage() {
   )
 }
 
-function VersionEditor({ template, meta, hasOpenVersion, carry, onChanged }) {
+function VersionEditor({ template, meta, hasOpenVersion, carry, onEditorStatus, onChanged }) {
   const version = useResource(`wf2-tplv:${meta.templateVersionId}:${meta.rowVersion}`, (signal) =>
     wf2Service.getTemplateVersion(template.templateId, meta.templateVersionId, { signal }),
-  )
-  const history = useResource(`wf2-tplv-history:${meta.templateVersionId}:${meta.rowVersion}`, (signal) =>
-    wf2Service.templateHistory(template.templateId, meta.templateVersionId, { signal }),
   )
   const vocabulary = useResource('wf2-template-vocabulary', (signal) => wf2Service.templateVocabulary({ signal }))
   const resolvers = useResource('wf2-resolvers', (signal) => wf2Service.resolvers({ signal }))
@@ -150,12 +186,12 @@ function VersionEditor({ template, meta, hasOpenVersion, carry, onChanged }) {
               key={detail.rowVersion}
               template={template}
               detail={detail}
-              history={history}
               hasOpenVersion={hasOpenVersion}
               vocabulary={words}
               resolvers={resolvers.data ?? []}
               roles={roles.data ?? []}
               carry={carry}
+              onEditorStatus={onEditorStatus}
               onChanged={onChanged}
             />
           )}
@@ -165,15 +201,24 @@ function VersionEditor({ template, meta, hasOpenVersion, carry, onChanged }) {
   )
 }
 
-function Editor({ template, detail, history, hasOpenVersion, vocabulary, resolvers, roles, carry, onChanged }) {
+function Editor({ template, detail, hasOpenVersion, vocabulary, resolvers, roles, carry, onEditorStatus, onChanged }) {
   const { can } = usePermissions()
-  const { user } = useAuth()
   const action = useWf2Action()
   const [config, setConfig] = useState(detail.config)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const editable = detail.lifecycleState === 'DRAFT' && can(WF2.TEMPLATES_UPDATE)
   const dirty = JSON.stringify(config) !== JSON.stringify(detail.config)
   const ids = { templateId: template.templateId, versionId: detail.templateVersionId }
+  // The header needs the loaded version, its row version and its unsaved/error state.
+  useEffect(() => {
+    onEditorStatus({
+      versionId: detail.templateVersionId,
+      rowVersion: detail.rowVersion,
+      dirty,
+      errors: detail.findings.filter((finding) => finding.severity === 'ERROR').length,
+    })
+  }, [onEditorStatus, detail.templateVersionId, detail.rowVersion, detail.findings, dirty])
+  useEffect(() => () => onEditorStatus(null), [onEditorStatus])
   // After a change the page reloads and this editor is replaced; the message is carried over.
   const changed = (id, message) => {
     carry.setFlash(message ? { kind: 'success', message, details: [] } : null)
@@ -187,10 +232,13 @@ function Editor({ template, detail, history, hasOpenVersion, vocabulary, resolve
 
   return (
     <>
-      <Panel
-        title="Template content"
-        description={editable ? 'Draft — checked on every save.' : 'Read only. Published versions never change; start a new version to make changes.'}
-        actions={
+      <div className="zrv-wf2-tplframe">
+        <div className="zrv-wf2-tplbar">
+          <div>
+            <b>Template content</b>
+            <small>{editable ? 'Draft — checked on every save.' : 'Read only. Published versions never change; start a new version to make changes.'}</small>
+          </div>
+          <div className="zrv-wf2-tplbar__actions">
           <>
             {editable && (
               <>
@@ -215,8 +263,8 @@ function Editor({ template, detail, history, hasOpenVersion, vocabulary, resolve
               <button type="button" className="btn-secondary zrv-admin-danger" disabled={action.pending} onClick={() => setConfirmDelete(true)}>Delete draft</button>
             )}
           </>
-        }
-      >
+          </div>
+        </div>
         <Wf2Feedback
           feedback={confirmDelete ? null : (action.feedback ?? carry.flash)}
           onDismiss={() => { action.setFeedback(null); carry.setFlash(null) }}
@@ -233,41 +281,9 @@ function Editor({ template, detail, history, hasOpenVersion, vocabulary, resolve
           resolvers={resolvers}
           roles={roles}
           dirty={dirty}
+          findings={detail.findings}
         />
-      </Panel>
-
-      <Panel title="Checks" description={dirty ? 'Showing the checks of the last saved draft.' : 'Placeholders, recipients and people.'}>
-        <FindingsPanel findings={detail.findings} />
-      </Panel>
-
-      <Panel title="Publish" description="No approval needed. Workflows use the published version; requests keep the version they started with.">
-        <PublicationBar
-          actions={publicationActions(detail, { can, userId: user?.id ?? null, keys: KEYS })}
-          pending={action.pending}
-          disabled={dirty}
-          note={dirty ? 'Save or discard your changes first.' : undefined}
-          onReload={reload}
-          onAction={async (path, comment) => {
-            const outcome = await action.run(() =>
-              wf2Service.templateAction(ids.templateId, ids.versionId, path, { rowVersion: detail.rowVersion, comment }),
-            )
-            if (outcome.status === 'success') changed(ids.versionId, `Version ${outcome.value.versionNo} is now ${outcome.value.lifecycleState.toLowerCase()}.`)
-            return outcome
-          }}
-        />
-        <ResourceState resource={history} label="history" empty="Not published yet." loadingVariant="inline">
-          {(items) => (
-            <ol className="zrv-wf2-history">
-              {items.map((item) => (
-                <li key={item.reviewId}>
-                  <b>{item.action.replace('_', ' ').toLowerCase()}</b> by {item.actorName ?? 'unknown'} · {formatInstant(item.actedAt)}
-                  {item.comment && <q>{item.comment}</q>}
-                </li>
-              ))}
-            </ol>
-          )}
-        </ResourceState>
-      </Panel>
+      </div>
       {confirmDelete && (
         <ConfirmDialog
           title={`Delete draft version ${detail.versionNo}?`}
