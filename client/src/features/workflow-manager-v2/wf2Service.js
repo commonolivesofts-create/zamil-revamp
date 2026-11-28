@@ -66,10 +66,14 @@ export const PUBLICATION_PATHS = Object.freeze([
 
 // Path identifiers are Oracle NUMBER(19,0) values kept as decimal strings.
 export function segment(value) {
-  if (typeof value !== 'string' || !ID_PATTERN.test(value)) {
+  // IDs are decimal strings on the wire. Some callers hold a numeric ID (URL parsing,
+  // optimistic responses), so normalise it here instead of failing the whole action.
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return String(value)
+  const text = typeof value === 'string' ? value.trim() : ''
+  if (!ID_PATTERN.test(text)) {
     throw new ApiError('The selected record is invalid.', { code: 'INVALID_ID' })
   }
-  return value
+  return text
 }
 
 const ORACLE_NAME = /^[A-Z][A-Z0-9_$#]{0,127}$/
