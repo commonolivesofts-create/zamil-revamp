@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
-import { APPROVED_TEST_RECIPIENT, loadConfig } from '../src/config/index.js';
+import {
+  APPROVED_TEST_RECIPIENT,
+  USER_CREATION_TEST_RECIPIENT,
+  loadConfig,
+} from '../src/config/index.js';
 import { DeliveryUnavailable } from '../src/modules/notifications/delivery.js';
 import {
   buildLink,
@@ -363,6 +367,40 @@ describe('SMTP configuration', () => {
     assert.equal(smtp.testRecipientOverride, APPROVED_TEST_RECIPIENT);
     assert.equal(smtp.from.address, 'noreply@example.invalid');
     assert.equal(links.PASSWORD_SETUP, '/password/setup');
+  });
+
+  it('sends workflow e-mails to their own approved test mailbox, never in production', async () => {
+    assert.equal(
+      load({ SMTP_WORKFLOW_TEST_RECIPIENT: USER_CREATION_TEST_RECIPIENT }).smtp
+        .workflowTestRecipient,
+      USER_CREATION_TEST_RECIPIENT,
+    );
+    assert.throws(
+      () => load({ SMTP_WORKFLOW_TEST_RECIPIENT: 'someone.else@example.invalid' }),
+      /SMTP_WORKFLOW_TEST_RECIPIENT/,
+    );
+    assert.throws(
+      () =>
+        load({
+          NODE_ENV: 'production',
+          AUTH_ALLOWED_ORIGINS: 'https://revamp.example.invalid',
+          SMTP_TEST_RECIPIENT_OVERRIDE: undefined,
+          SMTP_WORKFLOW_TEST_RECIPIENT: USER_CREATION_TEST_RECIPIENT,
+        }),
+      /SMTP_WORKFLOW_TEST_RECIPIENT/,
+    );
+    const { channel, transport } = delivery({
+      smtp: smtpConfig({ workflowTestRecipient: USER_CREATION_TEST_RECIPIENT }),
+    });
+    const sent = await channel.deliverWorkflowMessage({
+      to: 'approver@example.invalid',
+      subject: 'Approval needed',
+      text: 't',
+      html: '<p>t</p>',
+    });
+    assert.deepEqual(sent, { address: USER_CREATION_TEST_RECIPIENT, redirected: true });
+    assert.equal(transport.sent[0].to, USER_CREATION_TEST_RECIPIENT);
+    assert.equal(transport.sent[0].subject, '[TEST] Approval needed');
   });
 
   it('refuses unsafe or incomplete settings at startup', () => {
