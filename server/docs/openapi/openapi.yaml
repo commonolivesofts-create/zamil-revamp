@@ -7376,7 +7376,7 @@ paths:
     get:
       operationId: getPerformanceAppraisalEmployee
       tags: [HR Performance Appraisals]
-      summary: Resolve eligible employee form fields and reject duplicate appraisals
+      summary: Resolve eligible employee form fields by name or employee number and reject duplicates
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: name, in: path, required: true, schema: { type: string } }

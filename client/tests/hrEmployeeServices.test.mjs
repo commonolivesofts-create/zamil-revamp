@@ -2288,7 +2288,7 @@ test('backend appraisal adapter uses eligible employee snapshots and creates the
         return { data: [{ name: 'Eligible Employee', number: '204' }] }
       if (path.endsWith('/lookups/requestor'))
         return { data: { fullName: 'Current Appraiser', employeeNumber: '900' } }
-      if (path.endsWith('/lookups/employees/Eligible%20Employee'))
+      if (path.endsWith('/lookups/employees/204'))
         return {
           data: {
             personId: '3204',
@@ -2355,8 +2355,22 @@ test('backend appraisal adapter uses eligible employee snapshots and creates the
     'the dropdown loads eligible names without calling every detail lookup',
   )
   assert.equal(calls.filter(([, path]) => path.includes('/lookups/employees/')).length, 0)
+  assert.deepEqual(
+    team.members.map((item) => [item.name, item.employeeNumber]),
+    [['Eligible Employee', '204']],
+  )
+  const search = (term) => {
+    const normalized = term.trim().toLocaleLowerCase()
+    return team.members.filter(
+      (item) =>
+        item.name.toLocaleLowerCase().includes(normalized) ||
+        item.employeeNumber.toLocaleLowerCase().includes(normalized),
+    )
+  }
+  assert.equal(search('eligible')[0].employeeNumber, '204')
+  assert.equal(search('204')[0].name, 'Eligible Employee')
   const selectedEmployee = await services.performance.employee(
-    team.members[0].name,
+    team.members[0].employeeNumber,
     String(new Date().getFullYear()),
   )
   assert.equal(selectedEmployee.personId, '3204', 'employee details load only after selection')
@@ -2395,6 +2409,7 @@ test('backend appraisal adapter uses eligible employee snapshots and creates the
 
 test('appraisal page: compact frame, radio groups for ratings, development tabs, signatures and the report page', async () => {
   const page = (await read(`${FEATURE}performance/AppraisalPage.jsx`)).replace(/\s+/g, ' ')
+  const text = await read(`${FEATURE}hrEmployeeServicesText.js`)
   assert.match(page, /<RecruitmentShell current="appraisal" flow=\{false\} compact /)
   assert.match(page, /breadcrumb=\{C\.performanceBreadcrumb\}/)
   assert.match(
@@ -2445,9 +2460,19 @@ test('appraisal page: compact frame, radio groups for ratings, development tabs,
     /<EmployeePicker id="ap-employee"[^>]*searchService=\{searchEmployees\}/,
     'employee selection uses the searchable picker',
   )
+  assert.match(text, /employee: 'Employee name or number'/)
+  assert.match(page, /placeholder=\{T\.employeeStep\.employeePlaceholder\}/)
+  assert.match(page, /noResults=\{\s*members\.length \? T\.employeeStep\.noEmployeeMatch : T\.employeeStep\.noEligibleEmployees/)
+  assert.match(page, /disabled=\{Boolean\(saved\) \|\| teamLoading\}/)
+  assert.match(page, /loading=\{teamLoading\}/)
   assert.match(
     page,
-    /const matches = term \? members\.filter/,
+    /member\.name\.toLocaleLowerCase\(\)\.includes\(term\) \|\|\s*member\.employeeNumber\.toLocaleLowerCase\(\)\.includes\(term\)/,
     'employee matches include name and employee number',
+  )
+  assert.match(
+    page,
+    /selectedEmployee\.employeeNumber \|\| selectedEmployee\.name/,
+    'employee detail lookup uses the unique number when available',
   )
 })

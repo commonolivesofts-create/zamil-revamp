@@ -2,7 +2,12 @@
 // to the existing /hr/requisitions API by hrRecruitmentService.js.
 import { REQUISITION_TEXT } from '../hrRecruitmentText.js'
 import { daysBetween } from '../shared/hrFormat.js'
-import { normalizeNotes, normalizeShortText, textLimitError } from '../shared/formValidation.js'
+import {
+  normalizeDigits,
+  normalizeNotes,
+  normalizeShortText,
+  textLimitError,
+} from '../shared/formValidation.js'
 
 export const REQUISITION_STATUSES = Object.freeze(['Draft', 'Inprocess', 'Approved', 'Rejected'])
 export const REASONS = Object.freeze(['REPLACEMENT', 'ADDITION'])
@@ -158,19 +163,30 @@ export function requisitionFieldIssues(form) {
   check(0, 'departmentId', 'Department', form.departmentName, 150)
   check(0, 'sectionId', 'Section', form.sectionName, 150)
   check(0, 'remark', 'Remark', form.remark, 1000, true)
+  const remark = normalizeNotes(form.remark)
+  if (remark && [...remark.replace(/\s/gu, '')].length < 4) {
+    issues.push({
+      step: 0,
+      key: 'remark',
+      message: 'Enter at least 4 non-whitespace characters for the remark.',
+    })
+  }
   if (form.reason === 'REPLACEMENT')
     check(1, 'replacementFor', 'Replacement for', form.replacementFor, 1000)
   if (form.reason === 'ADDITION')
     check(1, 'additionReason', 'Reason for addition', form.additionReason, 1000, true)
+  const budgetedSalary = normalizeDigits(form.budgetedSalary).trim()
   if (
     form.budgeted === 'yes' &&
-    form.budgetedSalary !== '' &&
-    !/^\d+(?:\.\d{1,2})?$/.test(String(form.budgetedSalary).trim())
+    budgetedSalary !== '' &&
+    (!/^\d+(?:\.\d{1,2})?$/.test(budgetedSalary) ||
+      !Number.isFinite(Number(budgetedSalary)) ||
+      Number(budgetedSalary) <= 0)
   ) {
     issues.push({
       step: 1,
       key: 'budgetedSalary',
-      message: 'Enter a nonnegative salary with up to two decimal places.',
+      message: 'Enter a salary greater than 0 with up to two decimal places.',
     })
   }
   check(2, 'skills', 'Skills and knowledge', form.skills, 2000)
@@ -209,7 +225,10 @@ export function requisitionChecks(form) {
             step: 1,
             key: 'budgetedSalary',
             label: label.budgetedSalary,
-            ok: String(form.budgetedSalary).trim() !== '',
+            ok: (() => {
+              const value = normalizeDigits(form.budgetedSalary).trim()
+              return /^\d+(?:\.\d{1,2})?$/.test(value) && Number(value) > 0
+            })(),
           },
         ]
       : []),

@@ -22,6 +22,26 @@ const requiredText = (max) =>
 const date = Joi.string().isoDate();
 const yn = Joi.string().valid('Y', 'N');
 const experienceRange = Joi.string().valid('0 - 2', '2 - 5', '5 - 10', '> 10');
+const positiveMoney = Joi.number()
+  .positive()
+  .custom((value, helpers) =>
+    Math.abs(value * 100 - Math.round(value * 100)) < 1e-8
+      ? value
+      : helpers.error('number.precision', { limit: 2 }),
+  )
+  .messages({
+    'number.positive': '{{#label}} must be greater than 0',
+    'number.precision': '{{#label}} must have no more than {{#limit}} decimal places',
+  });
+const remarkText = dbText(1000, { multiline: true })
+  .custom((value, helpers) => {
+    if (value && [...value.replace(/\s/gu, '')].length < 4)
+      return helpers.error('remark.minCharacters', { limit: 4 });
+    return value;
+  })
+  .messages({
+    'remark.minCharacters': '{{#label}} must contain at least 4 non-whitespace characters',
+  });
 
 export const emptyQuerySchema = Joi.object({});
 export const emptyBodySchema = Joi.object({});
@@ -53,7 +73,11 @@ const writeFields = {
     otherwise: dbText(1000, { multiline: true }),
   }),
   budgeted: yn.default('N'),
-  budgetedSal: Joi.number().min(0).default(0),
+  budgetedSal: Joi.when('budgeted', {
+    is: 'Y',
+    then: positiveMoney.required(),
+    otherwise: Joi.number().min(0).empty('').default(0),
+  }),
   highSchool: yn.default('N'),
   diploma: yn.default('N'),
   higherDiploma: yn.default('N'),
@@ -63,7 +87,7 @@ const writeFields = {
   workExp: experienceRange.default('0 - 2'),
   skills: dbText(2000),
   other: dbText(2000, { multiline: true }),
-  remark: dbText(1000, { multiline: true }),
+  remark: remarkText,
   totalPackage: Joi.number().min(0).allow(null).optional(),
 };
 

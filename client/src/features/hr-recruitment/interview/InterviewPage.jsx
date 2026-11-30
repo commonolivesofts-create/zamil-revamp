@@ -35,6 +35,8 @@ import {
   BANDS,
   COMP_KEYS,
   HR_FIELDS,
+  INTERVIEW_DATE_YEAR_MAX,
+  INTERVIEW_DATE_YEAR_MIN,
   INTERVIEW_VALIDATION_FIELDS,
   SCORE_MAX,
   SPEC_KEYS,
@@ -268,6 +270,8 @@ function InterviewEditor({ lookups, lookupStatus, lookupGlobalError, reloadLooku
         ? 'Whole number from 18 to 70'
         : key === 'relevantExperienceYears'
           ? 'Whole number from 0 to 50'
+          : ['expectedBasic', 'expectedTotal', 'currentBasic', 'currentTotal'].includes(key)
+            ? 'Greater than 0, up to two decimal places'
           : type === 'number'
             ? 'Nonnegative amount, up to two decimal places'
             : undefined
@@ -342,8 +346,22 @@ function InterviewEditor({ lookups, lookupStatus, lookupGlobalError, reloadLooku
                   ? 24
                   : ({ requisitionNumber: 50, location: 100, major: 100 }[key] ?? 200)
             }
-            min={key === 'candidateAge' ? 18 : undefined}
-            max={key === 'candidateAge' ? 70 : undefined}
+            min={
+              type === 'date'
+                ? `${INTERVIEW_DATE_YEAR_MIN}-01-01`
+                : key === 'candidateAge'
+                  ? 18
+                  : ['expectedBasic', 'expectedTotal', 'currentBasic', 'currentTotal'].includes(key)
+                    ? 0.01
+                    : undefined
+            }
+            max={
+              type === 'date'
+                ? `${INTERVIEW_DATE_YEAR_MAX}-12-31`
+                : key === 'candidateAge'
+                  ? 70
+                  : undefined
+            }
           />
         )}
       </HrField>

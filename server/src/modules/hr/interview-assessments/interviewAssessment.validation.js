@@ -40,6 +40,21 @@ const isoDate = Joi.string()
     return value;
   })
   .messages({ 'date.invalid': '{{#label}} must be a real calendar date in YYYY-MM-DD format' });
+const INTERVIEW_DATE_YEAR_MIN = 1900;
+const INTERVIEW_DATE_YEAR_MAX = 2100;
+const interviewDate = isoDate
+  .custom((value, helpers) => {
+    const year = Number(value.slice(0, 4));
+    return year >= INTERVIEW_DATE_YEAR_MIN && year <= INTERVIEW_DATE_YEAR_MAX
+      ? value
+      : helpers.error('date.range', {
+          min: INTERVIEW_DATE_YEAR_MIN,
+          max: INTERVIEW_DATE_YEAR_MAX,
+        });
+  })
+  .messages({
+    'date.range': '{{#label}} year must be between {{#min}} and {{#max}}',
+  });
 
 export const listQuerySchema = Joi.object({
   page,
@@ -74,7 +89,19 @@ export const countsBody = countsBodySchema(listQuerySchema, [
 
 // Ratings are "1"–"5" or "N/A"; empty is accepted and stored as '-' (README §1.2, §9).
 const rating = Joi.string().valid('1', '2', '3', '4', '5', 'N/A').allow('').optional();
-const amount = Joi.number().min(0).optional();
+const amount = Joi.number()
+  .positive()
+  .custom((value, helpers) =>
+    Math.abs(value * 100 - Math.round(value * 100)) < 1e-8
+      ? value
+      : helpers.error('number.precision', { limit: 2 }),
+  )
+  .allow(null)
+  .optional()
+  .messages({
+    'number.positive': '{{#label}} must be greater than 0',
+    'number.precision': '{{#label}} must have no more than {{#limit}} decimal places',
+  });
 const count = Joi.number().integer().min(0).optional();
 // APP_BU_INFO payroll BUs and their labels (README §1.1). APP_BU_INFO does not exist in the ADW
 // schema, so the spec's fixed values are served from here by GET /lookups/payroll-units.
@@ -150,9 +177,9 @@ export const writeBodySchema = Joi.object({
   nationality: text(100),
   materialStatus: Joi.string().valid('Single', 'Married').allow('').optional(),
   age: Joi.number().integer().min(18).max(70).optional(),
-  interviewDate: isoDate,
+  interviewDate: interviewDate.required(),
   interviewTime: text(20),
-  interviewType: Joi.string().valid('Personal', 'Online').allow('').optional(),
+  interviewType: Joi.string().valid('Personal', 'Online').required(),
   secondaryEducation: Joi.string()
     .valid('Secondary Education', 'Diploma', 'Degree', 'Masters Degree')
     .allow('')
@@ -163,9 +190,9 @@ export const writeBodySchema = Joi.object({
   relevantYearsExperience: Joi.number().integer().min(0).max(50).optional(),
   location: text(100),
   currentEmployer: text(200),
-  joining: isoDate,
+  joining: interviewDate.allow(null),
   major: text(100),
-  division: Joi.string().valid('Food', 'Non-Food').allow('').optional(),
+  division: Joi.string().valid('Food', 'Non-Food').required(),
   curSalBasic: amount,
   expSalBasic: amount,
   curSalTotal: amount,
