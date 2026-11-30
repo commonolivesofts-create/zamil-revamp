@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { Badge } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
@@ -535,11 +536,106 @@ export function StatusStep({ config, onChange, details, readOnly }) {
   )
 }
 
+// One input for both jobs: type a key or pick a recent record from the same dropdown.
+function SampleKeyCombobox({ samples, loading, value, onChange, onPick, disabled, keyColumns }) {
+  const [open, setOpen] = useState(false)
+  const [rect, setRect] = useState(null)
+  const [active, setActive] = useState(0)
+  const root = useRef(null)
+  const input = useRef(null)
+  const panel = useRef(null)
+  const term = value.trim().toLowerCase()
+  const shown = term ? samples.filter((sample) => `${sample.reference ?? ''} ${Object.values(sample.key).join(' ')}`.toLowerCase().includes(term)) : samples
+
+  const close = () => {
+    setOpen(false)
+    setActive(0)
+  }
+  const openPanel = () => {
+    if (input.current) setRect(input.current.getBoundingClientRect())
+    setOpen(true)
+  }
+  useEffect(() => {
+    if (!open) return undefined
+    const dismiss = (event) => {
+      if (!root.current?.contains(event.target) && !panel.current?.contains(event.target)) close()
+    }
+    const onKey = (event) => {
+      if (event.key === 'Escape') close()
+    }
+    const reposition = (event) => {
+      if (event?.target && panel.current?.contains(event.target)) return
+      if (!input.current) return
+      const next = input.current.getBoundingClientRect()
+      setRect((current) => (current && Math.abs(current.top - next.top) < 1 ? current : next))
+    }
+    document.addEventListener('pointerdown', dismiss)
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', reposition, true)
+    window.addEventListener('resize', reposition)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', reposition, true)
+      window.removeEventListener('resize', reposition)
+    }
+  }, [open])
+
+  return (
+    <div className="zrv-wf2-keycombo" ref={root}>
+      <div className="zrv-wf2-keycombo__input" onClick={() => input.current?.focus()}>
+        <OrvexaIcon name="search" className="size-4" />
+        <input
+          ref={input}
+          className="ux-input"
+          value={value}
+          disabled={disabled}
+          placeholder={keyColumns.length > 1 ? 'Type key values, separated by /' : 'Type a key or choose a recent record'}
+          aria-label="Record key or recent record"
+          onFocus={openPanel}
+          onChange={(event) => { onChange(event.target.value); setActive(0) }}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowDown') { event.preventDefault(); setActive((n) => Math.min(n + 1, shown.length - 1)) }
+            else if (event.key === 'ArrowUp') { event.preventDefault(); setActive((n) => Math.max(n - 1, 0)) }
+            else if (event.key === 'Enter' && open && shown[active]) { event.preventDefault(); onPick(shown[active]); close() }
+          }}
+        />
+        {loading && <span className="zrv-wf2-picker__spin" />}
+        <OrvexaIcon name="chevron-down" className="size-4" />
+      </div>
+      {open && rect && typeof document !== 'undefined' && createPortal(
+        <div
+          ref={panel}
+          className="zrv-wf2-epick__panel"
+          style={{ position: 'fixed', top: rect.bottom + 6, left: Math.min(rect.left, window.innerWidth - 350), width: Math.max(rect.width, 340) }}
+        >
+          <div className="zrv-wf2-epick__body">
+            {loading && <p className="zrv-wf2-epick__status"><span className="zrv-wf2-picker__spin" /> Loading recent records…</p>}
+            {!loading && !shown.length && <p className="zrv-admin-hint">{term ? `Use “${value}” as the key.` : 'No recent records found.'}</p>}
+            {shown.map((sample, index) => (
+              <button key={index} type="button" className={`zrv-wf2-keycombo__option${index === active ? ' is-active' : ''}`} onClick={() => { onPick(sample); close() }}>
+                <span className="zrv-wf2-picker__avatar" aria-hidden="true">{(sample.reference ?? '?').slice(0, 1)}</span>
+                <span className="zrv-wf2-picker__text">
+                  <b>{sample.reference ?? Object.values(sample.key).join(' / ')}</b>
+                  <small>{Object.values(sample.key).join(' / ')}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </div>
+  )
+}
+
 // --- 6. Preview ----------------------------------------------------------------------------------
-export function PreviewStep({ formId, version, config, dirty }) {
-  const samples = useResource(dirty ? null : `wf2-samples:${version.mappingId}:${version.rowVersion}`, (signal) =>
+export function PreviewStep({ formId, version, config, dirty, samples: prefetched }) {
+  // Normally prefetched by the page while earlier steps are being filled in.
+  const ownSamples = useResource(prefetched || dirty ? null : `wf2-samples:${version.mappingId}:${version.rowVersion}`, (signal) =>
     wf2Service.sampleKeys(formId, version.mappingId, { signal }),
   )
+  const samples = prefetched ?? ownSamples
   const [key, setKey] = useState(() => Object.fromEntries(config.main.key.map((k) => [k, ''])))
   const [result, setResult] = useState(null)
   const [state, setState] = useState({ pending: false, error: null })
@@ -561,45 +657,50 @@ export function PreviewStep({ formId, version, config, dirty }) {
     }
   }
   const headerFields = config.fields.filter((f) => !config.lines.some((l) => l.id === f.source))
+  const keyText = config.main.key.map((column) => key[column] ?? '').join(' / ')
+  const setKeyText = (text) => {
+    const parts = text.split(/\s*\/\s*|\s*,\s*/)
+    setKey(Object.fromEntries(config.main.key.map((column, index) => [column, parts[index] ?? ''])))
+  }
+  const pickSample = (sample) => {
+    const next = Object.fromEntries(Object.entries(sample.key).map(([column, value]) => [column, String(value ?? '')]))
+    setKey(next)
+    run(next)
+  }
 
   return (
     <div className="zrv-wf2-step">
-      {samples.status === 'ready' && samples.data.length > 0 && (
-        <div className="field zrv-admin-field">
-          <label htmlFor="wf2-sample">Recent records</label>
-          <select
-            id="wf2-sample"
-            className="ux-select"
-            defaultValue=""
-            onChange={(e) => {
-              const sample = samples.data[Number(e.target.value)]
-              if (!sample) return
-              const next = Object.fromEntries(Object.entries(sample.key).map(([k, v]) => [k, String(v ?? '')]))
-              setKey(next)
-              run(next)
-            }}
-          >
-            <option value="">Choose a record</option>
-            {samples.data.map((sample, index) => (
-              <option key={index} value={index}>
-                {sample.reference ?? Object.values(sample.key).join(' / ')}
-              </option>
+      <div className="field zrv-admin-field">
+        <label htmlFor="wf2-sample">Record to preview</label>
+        <SampleKeyCombobox
+          samples={samples.data ?? []}
+          loading={samples.status === 'loading'}
+          value={keyText}
+          onChange={setKeyText}
+          onPick={pickSample}
+          disabled={state.pending}
+          keyColumns={config.main.key}
+        />
+        <small className="zrv-admin-hint">Type a key, or start typing a name and pick a recent record.</small>
+      </div>
+      {samples.status === 'error' && <p className="zrv-auth-field-error">Recent records could not be loaded — you can still type a key.</p>}
+      {config.main.key.length > 1 && (
+        <details className="zrv-wf2-more">
+          <summary>Edit all key columns</summary>
+          <div className="zrv-wf2-form-grid">
+            {config.main.key.map((column) => (
+              <div key={column} className="field zrv-admin-field">
+                <label htmlFor={`wf2-key-${column}`}>{column}</label>
+                <input id={`wf2-key-${column}`} className="ux-input" maxLength={200} value={key[column] ?? ''} onChange={(e) => setKey({ ...key, [column]: e.target.value })} />
+              </div>
             ))}
-          </select>
-        </div>
-      )}
-      <form className="zrv-wf2-form-grid" onSubmit={(e) => { e.preventDefault(); run() }}>
-        {config.main.key.map((column) => (
-          <div key={column} className="field zrv-admin-field">
-            <label htmlFor={`wf2-key-${column}`}>{column}</label>
-            <input id={`wf2-key-${column}`} className="ux-input" maxLength={200} value={key[column] ?? ''} onChange={(e) => setKey({ ...key, [column]: e.target.value })} />
           </div>
-        ))}
-        <div className="zrv-wf2-form-actions zrv-wf2-form-actions--start">
-          <button type="submit" className="btn-primary" disabled={state.pending || config.main.key.some((k) => !String(key[k] ?? '').trim())}>
-            {state.pending ? 'Reading…' : 'Preview record'}
-          </button>
-        </div>
+        </details>
+      )}
+      <form className="zrv-wf2-form-actions zrv-wf2-form-actions--start" onSubmit={(e) => { e.preventDefault(); run() }}>
+        <button type="submit" className="btn-primary" disabled={state.pending || config.main.key.some((k) => !String(key[k] ?? '').trim())}>
+          {state.pending ? 'Reading…' : 'Preview record'}
+        </button>
       </form>
       {state.error && <p className="zrv-auth-field-error" role="alert">{state.error.message}</p>}
       {result && !result.found && <p className="zrv-admin-state" role="status">No record has this key.</p>}

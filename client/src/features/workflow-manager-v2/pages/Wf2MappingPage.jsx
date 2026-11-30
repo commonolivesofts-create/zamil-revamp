@@ -208,6 +208,10 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [confirmPublish, setConfirmPublish] = useState(false)
   const dirty = JSON.stringify(config) !== JSON.stringify(detail.config)
+  // Load sample records while the user works through the earlier steps, so the Test tab is ready.
+  const samples = useResource(dirty ? null : `wf2-samples:${detail.mappingId}:${detail.rowVersion}`, (signal) =>
+    wf2Service.sampleKeys(formId, detail.mappingId, { signal }),
+  )
   const details = useSourceDetails(objectsOf(config))
   const counts = findingsByStep(detail.findings)
   const StepComponent = STEP_COMPONENTS[step]
@@ -306,7 +310,7 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
 
           <div className="zrv-wf2-mapmain__body">
             {step === 'preview' ? (
-              <PreviewStep formId={formId} version={detail} config={config} dirty={dirty} />
+              <PreviewStep formId={formId} version={detail} config={config} dirty={dirty} samples={samples} />
             ) : (
               <StepComponent config={config} onChange={setConfig} details={details} readOnly={readOnly} form={form} />
             )}

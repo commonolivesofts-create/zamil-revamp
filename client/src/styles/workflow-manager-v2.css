@@ -6400,6 +6400,60 @@ html.dark .zrv-wf2-guide__title {
   grid-template-columns: 170px minmax(0, 1fr);
   gap: 8px;
 }
+.zrv-wf2-samples-loading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.zrv-wf2-keycombo {
+  position: relative;
+}
+.zrv-wf2-keycombo__input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--surface-2) 30%, var(--surface-solid));
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+.zrv-wf2-keycombo__input:focus-within {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mint) 14%, transparent);
+}
+.zrv-wf2-keycombo__input > svg,
+.zrv-wf2-keycombo__input .zrv-wf2-picker__spin {
+  flex: none;
+  color: var(--muted);
+}
+.zrv-wf2-keycombo__input input {
+  width: 100%;
+  min-height: 38px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+.zrv-wf2-keycombo__option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.zrv-wf2-keycombo__option.is-active,
+.zrv-wf2-keycombo__option:hover {
+  background: color-mix(in srgb, var(--mint) 10%, var(--surface-solid));
+}
 .zrv-wf2-tplcomposer.is-readonly {
   grid-template-columns: minmax(0, 1fr);
 }
