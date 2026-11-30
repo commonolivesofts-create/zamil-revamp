@@ -399,6 +399,8 @@ const CONFLICTS = Object.freeze({
   TEMPLATE_CODE_EXISTS: 'A template with this code already exists.',
   TEMPLATE_INACTIVE: 'Activate the template first.',
   TEMPLATE_ACTIVE: 'Deactivate the template before deleting it.',
+  FORM_ACTIVE: 'Deactivate the form before deleting it.',
+  WORKFLOW_ACTIVE: 'Deactivate the workflow before deleting it.',
   TEMPLATE_NOT_VALID: 'Fix the template problems before sending a test.',
   NO_EMAIL_ADDRESS: 'Your employee record has no e-mail address for a test message.',
   DELIVERY_UNAVAILABLE: 'The test e-mail could not be sent. Try again later.',

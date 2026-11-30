@@ -12307,6 +12307,43 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: wf2DeleteForm
+      tags:
+        - Workflow Manager V2
+      summary: Delete a deactivated form
+      description: >-
+        Removes a deactivated form that no approval request ever used, with its data mapping versions, workflow bindings and form-scoped delegation rules; its code becomes free. A used form is kept. Requires `WORKFLOW_MANAGER_V2.FORMS:DEACTIVATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2FormId'
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          formId: { type: string }
+                          deleted: { type: boolean, enum: [true] }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Missing permission or CSRF token.
+        '404':
+          description: Form not found.
+        '409':
+          description: >-
+            Still active (FORM_ACTIVE), or used by approval requests and kept for the
+            approval history (FORM_IN_USE).
   /api/v1/workflow-v2/forms/{formId}/activate:
     post:
       operationId: wf2ActivateForm
@@ -13622,6 +13659,43 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: wf2DeleteWorkflow
+      tags:
+        - Workflow Manager V2
+      summary: Delete a deactivated workflow
+      description: >-
+        Removes a deactivated workflow that no approval request ever used, with all its versions, their bindings and workflow-scoped delegation rules; its code becomes free. A used workflow is kept. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW` and `WORKFLOW_MANAGER_V2.WORKFLOWS:DELETE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2WorkflowId'
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          workflowId: { type: string }
+                          deleted: { type: boolean, enum: [true] }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Missing permission or CSRF token.
+        '404':
+          description: Workflow not found.
+        '409':
+          description: >-
+            Still active (WORKFLOW_ACTIVE), or used by approval requests and kept for the
+            approval history (WORKFLOW_IN_USE).
   /api/v1/workflow-v2/workflows/{workflowId}/activate:
     post:
       operationId: wf2ActivateWorkflow

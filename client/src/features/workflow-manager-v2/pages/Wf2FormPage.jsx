@@ -99,12 +99,13 @@ function NewForm() {
 }
 
 function FormRecord({ formId }) {
+  const navigate = useNavigate()
   const { can } = usePermissions()
   const setup = useFormSetup(formId)
   const form = setup.form
   const modules = useModules()
   const action = useWf2Action()
-  const [mode, setMode] = useState(null) // null | 'edit' | 'toggle' | 'runtime'
+  const [mode, setMode] = useState(null) // null | 'edit' | 'toggle' | 'runtime' | 'delete'
   const [confirmed, setConfirmed] = useState(false)
   const [note, setNote] = useState('')
 
@@ -241,6 +242,19 @@ function FormRecord({ formId }) {
                       {record.isActive ? 'Deactivate' : 'Activate'}
                     </button>
                   )}
+                  {!record.isActive && can(WF2.FORMS_DEACTIVATE) && (
+                    <button
+                      type="button"
+                      className="btn-secondary zrv-admin-danger"
+                      title="Permanently delete this form and free its code."
+                      onClick={() => {
+                        action.reset()
+                        setMode('delete')
+                      }}
+                    >
+                      <OrvexaIcon name="trash-2" className="size-4" /> Delete form
+                    </button>
+                  )}
                   {can(record.runtimeEnabled ? WF2.RUNTIME_DEACTIVATE : WF2.RUNTIME_ACTIVATE) && (
                     <button
                       type="button"
@@ -323,6 +337,23 @@ function FormRecord({ formId }) {
                   ),
                 )
               }
+            />
+          )}
+
+          {mode === 'delete' && (
+            <ConfirmDialog
+              title={`Delete ${record.formCode}?`}
+              description={`This permanently removes ${record.formName} with its data mapping, its workflow bindings and its delegation rules. The code ${record.formCode} becomes available again, and this cannot be undone. A form already used by approval requests cannot be deleted; it stays deactivated for the approval history.`}
+              confirmLabel="Delete form"
+              danger
+              pending={action.pending}
+              onClose={close}
+              onConfirm={async () => {
+                const outcome = await action.run(() => wf2Service.deleteForm(record.formId), {
+                  success: 'Form deleted.',
+                })
+                if (outcome.status === 'success') navigate(PATHS.forms)
+              }}
             />
           )}
 

@@ -179,6 +179,25 @@ export function installWf2(store) {
       });
       return true;
     },
+    async countFormRequests(_c, formId) {
+      return t().instances.filter((i) => i.formId === formId).length;
+    },
+    async deleteForm(_c, formId) {
+      const f = formRow(formId);
+      if (!f || f.isActive || f.runtimeEnabled) return false;
+      const mappingIds = t()
+        .mappings.filter((m) => m.formId === formId)
+        .map((m) => m.mappingId);
+      t().reviews = t().reviews.filter(
+        (r) => !(r.type === 'MAPPING' && mappingIds.includes(r.versionId)),
+      );
+      t().bindings = t().bindings.filter((b) => b.formId !== formId);
+      t().delegations = t().delegations.filter((d) => d.formId !== formId);
+      t().exceptions = t().exceptions.filter((e) => !(e.formId === formId && !e.instanceId));
+      t().mappings = t().mappings.filter((m) => m.formId !== formId);
+      t().forms = t().forms.filter((x) => x !== f);
+      return true;
+    },
     async setFormActive(_c, formId, { isActive, rowVersion, actorUserId }) {
       const f = formRow(formId);
       if (!f || f.rowVersion !== rowVersion) return false;
@@ -651,6 +670,24 @@ export function installWf2(store) {
         updatedBy: actorUserId,
         rowVersion: w.rowVersion + 1,
       });
+      return true;
+    },
+    async countWorkflowRequests(_c, workflowId) {
+      const ids = versionsOf(workflowId).map((v) => v.workflowVersionId);
+      return t().instances.filter((i) => ids.includes(i.workflowVersionId)).length;
+    },
+    async deleteWorkflow(_c, workflowId) {
+      const w = workflowRow(workflowId);
+      if (!w || w.isActive) return false;
+      const ids = versionsOf(workflowId).map((v) => v.workflowVersionId);
+      t().reviews = t().reviews.filter(
+        (r) => !(r.type === 'WORKFLOW' && ids.includes(r.versionId)),
+      );
+      t().bindings = t().bindings.filter((b) => !ids.includes(b.workflowVersionId));
+      t().delegations = t().delegations.filter((d) => d.workflowId !== workflowId);
+      for (const v of t().workflowVersions) if (ids.includes(v.clonedFromId)) v.clonedFromId = null;
+      t().workflowVersions = t().workflowVersions.filter((v) => !ids.includes(v.workflowVersionId));
+      t().workflows = t().workflows.filter((x) => x !== w);
       return true;
     },
     async setWorkflowActive(_c, workflowId, { isActive, rowVersion, actorUserId }) {

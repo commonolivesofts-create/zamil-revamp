@@ -23,6 +23,9 @@ export function createFormsController({ formsService: service }) {
     async deactivateForm(req, res) {
       sendSuccess(res, await service.setFormActive(req.auth, req.params.formId, false, req.body));
     },
+    async deleteForm(req, res) {
+      sendSuccess(res, await service.deleteForm(req.auth, req.params.formId));
+    },
     async enableRuntime(req, res) {
       sendSuccess(res, await service.setRuntime(req.auth, req.params.formId, true, req.body));
     },

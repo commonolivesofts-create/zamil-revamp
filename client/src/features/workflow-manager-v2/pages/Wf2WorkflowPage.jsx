@@ -81,6 +81,7 @@ export default function Wf2WorkflowPage() {
   const { user } = useAuth()
   const action = useWf2Action()
   const [confirmActive, setConfirmActive] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [copy, setCopy] = useState(null)
   // Kept here so they survive the editor's reload after a save: the message and the open step.
   const [flash, setFlash] = useState(null)
@@ -273,6 +274,20 @@ export default function Wf2WorkflowPage() {
                     {wf.isActive ? 'Deactivate' : 'Activate'}
                   </button>
                 )}
+                {!wf.isActive && can(WF2.WORKFLOWS_DELETE) && (
+                  <button
+                    type="button"
+                    className="btn-secondary zrv-admin-danger"
+                    disabled={action.pending}
+                    title="Permanently delete this workflow and free its code."
+                    onClick={() => {
+                      action.reset()
+                      setConfirmDelete(true)
+                    }}
+                  >
+                    <OrvexaIcon name="trash-2" className="size-4" /> Delete workflow
+                  </button>
+                )}
                 {submitAction && (
                   <button
                     type="button"
@@ -449,6 +464,22 @@ export default function Wf2WorkflowPage() {
                   )
                   if (outcome.status === 'success') setConfirmActive(false)
                   if (outcome.status !== 'ignored') workflow.reload()
+                }}
+              />
+            )}
+            {confirmDelete && (
+              <ConfirmDialog
+                title={`Delete ${wf.workflowCode}?`}
+                description={`This permanently removes ${wf.workflowName} and all ${wf.versions?.length ?? 0} of its versions, with their form bindings. The code ${wf.workflowCode} becomes available again, and this cannot be undone. A workflow already used by approval requests cannot be deleted; it stays deactivated for the approval history.`}
+                confirmLabel="Delete workflow"
+                danger
+                pending={action.pending}
+                onClose={() => setConfirmDelete(false)}
+                onConfirm={async () => {
+                  const outcome = await action.run(() => wf2Service.deleteWorkflow(wf.workflowId), {
+                    success: 'Workflow deleted.',
+                  })
+                  if (outcome.status === 'success') navigate(PATHS.workflows)
                 }}
               />
             )}

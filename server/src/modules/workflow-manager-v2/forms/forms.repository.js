@@ -291,3 +291,43 @@ export async function findActiveModule(connection, moduleCode) {
   );
   return row ? { moduleCode: row.MODULE_CODE, moduleName: row.MODULE_NAME } : null;
 }
+
+/** How many approval requests (instances) this form has: a used form keeps its history. */
+export async function countFormRequests(connection, formId) {
+  const [row] = await rows(
+    connection,
+    'SELECT COUNT(*) AS n FROM xx_zrv_wf2_instances WHERE form_id = :formId',
+    { formId },
+  );
+  return Number(row.N);
+}
+
+/**
+ * Deletes a deactivated form that no request ever used, with its own set-up: data mapping
+ * versions (and their review log), workflow bindings, form-scoped delegation rules and refused-
+ * submission logs. The row is locked and checked in the same transaction. False when the form is
+ * missing, active or live; the caller checks for requests first.
+ */
+export async function deleteForm(connection, formId) {
+  const [form] = await rows(
+    connection,
+    `SELECT form_id FROM xx_zrv_wf2_forms
+      WHERE form_id = :formId AND is_active = 'N' AND runtime_enabled = 'N' FOR UPDATE WAIT 5`,
+    { formId },
+  );
+  if (!form) return false;
+  const steps = [
+    `DELETE FROM xx_zrv_wf2_reviews
+      WHERE object_type = 'MAPPING'
+        AND object_version_id IN (SELECT mapping_id FROM xx_zrv_wf2_form_mappings WHERE form_id = :formId)`,
+    'DELETE FROM xx_zrv_wf2_bindings WHERE form_id = :formId',
+    'DELETE FROM xx_zrv_wf2_delegations WHERE form_id = :formId',
+    'DELETE FROM xx_zrv_wf2_exceptions WHERE form_id = :formId AND instance_id IS NULL',
+    'DELETE FROM xx_zrv_wf2_form_mappings WHERE form_id = :formId',
+  ];
+  for (const sql of steps) await connection.execute(sql, { formId });
+  const result = await connection.execute('DELETE FROM xx_zrv_wf2_forms WHERE form_id = :formId', {
+    formId,
+  });
+  return result.rowsAffected === 1;
+}

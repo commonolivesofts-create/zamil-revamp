@@ -169,6 +169,9 @@ export function createWf2Service({ client }) {
       })
       return readForm(data)
     },
+    async deleteForm(formId) {
+      await client.delete(form(formId))
+    },
     async setFormRuntime(formId, enabled, { rowVersion, confirmation = false, note = null }) {
       const body = { rowVersion: rowVersionOf(rowVersion), note }
       if (enabled) body.confirmation = confirmation === true
@@ -302,6 +305,9 @@ export function createWf2Service({ client }) {
         rowVersion: rowVersionOf(rowVersion),
       })
       return readWorkflowDetail(data)
+    },
+    async deleteWorkflow(workflowId) {
+      await client.delete(workflow(workflowId))
     },
     async setWorkflowActive(workflowId, active, rowVersion) {
       const { data } = await client.post(

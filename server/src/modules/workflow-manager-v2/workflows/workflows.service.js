@@ -556,6 +556,31 @@ export function createWorkflowsService({
       return getWorkflow(workflowId);
     },
 
+    /**
+     * Deletes a deactivated workflow that no approval request ever used, with all its versions
+     * and bindings. A used workflow is kept for the approval history.
+     */
+    async deleteWorkflow(actor, workflowId) {
+      await write(async (c) => {
+        const workflow = await requireWorkflow(c, workflowId, { forUpdate: true });
+        if (workflow.isActive) {
+          throw conflict('WORKFLOW_ACTIVE', 'Deactivate the workflow before deleting it.');
+        }
+        const requests = await repository.countWorkflowRequests(c, workflowId);
+        if (requests) {
+          throw conflict(
+            'WORKFLOW_IN_USE',
+            `This workflow was used by ${requests} approval request${requests === 1 ? '' : 's'}, so it is kept for the approval history. It stays deactivated.`,
+          );
+        }
+        if (!(await repository.deleteWorkflow(c, workflowId))) {
+          throw conflict('WORKFLOW_ACTIVE', 'Deactivate the workflow before deleting it.');
+        }
+      });
+      audit('WF2_WORKFLOW_DELETED', { workflowId, actorUserId: actor.userId });
+      return { workflowId, deleted: true };
+    },
+
     /** Copies a version's design into a new workflow (for diverging logic; bindings are not copied). */
     async cloneWorkflow(actor, workflowId, { workflowCode, workflowName, fromVersionId }) {
       const newId = await write(async (c) => {

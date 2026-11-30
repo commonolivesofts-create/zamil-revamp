@@ -83,6 +83,12 @@ export function registerWorkflowRoutes(router, { read, write, P, service }) {
       ok((req) => service.setWorkflowActive(req.auth, req.params.workflowId, active, req.body)),
     );
   }
+  // A deactivated workflow that no request used can be removed with all its versions.
+  router.delete(
+    '/workflows/:workflowId',
+    ...write([VIEW, [P.WORKFLOWS, 'DELETE']], { params: workflowIdParams }),
+    ok((req) => service.deleteWorkflow(req.auth, req.params.workflowId)),
+  );
   router.post(
     '/workflows/:workflowId/clone',
     ...write([VIEW, [P.WORKFLOWS, 'CREATE']], {

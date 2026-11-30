@@ -112,6 +112,12 @@ export function createWf2Router({ services, authenticate, authorize, auditServic
     ...write([P.FORMS, 'DEACTIVATE'], { params: formIdParams, body: rowVersionBodySchema }),
     forms.deactivateForm,
   );
+  // A deactivated form that no request used can be removed (its code becomes free again).
+  router.delete(
+    '/forms/:formId',
+    ...write([P.FORMS, 'DEACTIVATE'], { params: formIdParams }),
+    forms.deleteForm,
+  );
   router.post(
     '/forms/:formId/runtime/enable',
     ...write([P.FORM_RUNTIME, 'ACTIVATE'], { params: formIdParams, body: formRuntimeBodySchema }),

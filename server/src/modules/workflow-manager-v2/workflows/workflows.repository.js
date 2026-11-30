@@ -439,3 +439,45 @@ export async function publishedBindingsForForms(connection, formIds) {
     config: JSON.parse(row.CONFIG_JSON),
   }));
 }
+
+/** How many approval requests ran on any version of this workflow. */
+export async function countWorkflowRequests(connection, workflowId) {
+  const [row] = await rows(
+    connection,
+    `SELECT COUNT(*) AS n FROM xx_zrv_wf2_instances i
+       JOIN xx_zrv_wf2_workflow_versions v ON v.workflow_version_id = i.workflow_version_id
+      WHERE v.workflow_id = :workflowId`,
+    { workflowId },
+  );
+  return Number(row.N);
+}
+
+/**
+ * Deletes a deactivated workflow that no request ever used, with all its versions, their
+ * bindings and review log, and workflow-scoped delegation rules. Copies made from its versions
+ * keep their design (their "copied from" link is cleared). False when missing or active.
+ */
+export async function deleteWorkflow(connection, workflowId) {
+  const [workflow] = await rows(
+    connection,
+    `SELECT workflow_id FROM xx_zrv_wf2_workflows
+      WHERE workflow_id = :workflowId AND is_active = 'N' FOR UPDATE WAIT 5`,
+    { workflowId },
+  );
+  if (!workflow) return false;
+  const versions =
+    'SELECT workflow_version_id FROM xx_zrv_wf2_workflow_versions WHERE workflow_id = :workflowId';
+  const steps = [
+    `DELETE FROM xx_zrv_wf2_reviews WHERE object_type = 'WORKFLOW' AND object_version_id IN (${versions})`,
+    `DELETE FROM xx_zrv_wf2_bindings WHERE workflow_version_id IN (${versions})`,
+    'DELETE FROM xx_zrv_wf2_delegations WHERE workflow_id = :workflowId',
+    `UPDATE xx_zrv_wf2_workflow_versions SET cloned_from_id = NULL WHERE cloned_from_id IN (${versions})`,
+    'DELETE FROM xx_zrv_wf2_workflow_versions WHERE workflow_id = :workflowId',
+  ];
+  for (const sql of steps) await connection.execute(sql, { workflowId });
+  const result = await connection.execute(
+    'DELETE FROM xx_zrv_wf2_workflows WHERE workflow_id = :workflowId',
+    { workflowId },
+  );
+  return result.rowsAffected === 1;
+}

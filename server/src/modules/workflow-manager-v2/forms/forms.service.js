@@ -169,6 +169,32 @@ export function createFormsService({
       return getForm(formId);
     },
 
+    /**
+     * Deletes a deactivated form that no approval request ever used, with its data mapping,
+     * bindings and form-scoped delegation rules. A used form is kept for the approval history.
+     */
+    async deleteForm(actor, formId) {
+      await write(async (c) => {
+        const form = await repository.findForm(c, formId, { forUpdate: true });
+        if (!form) throw notFound('Form');
+        if (form.isActive || form.runtimeEnabled) {
+          throw conflict('FORM_ACTIVE', 'Deactivate the form before deleting it.');
+        }
+        const requests = await repository.countFormRequests(c, formId);
+        if (requests) {
+          throw conflict(
+            'FORM_IN_USE',
+            `This form was used by ${requests} approval request${requests === 1 ? '' : 's'}, so it is kept for the approval history. It stays deactivated.`,
+          );
+        }
+        if (!(await repository.deleteForm(c, formId))) {
+          throw conflict('FORM_ACTIVE', 'Deactivate the form before deleting it.');
+        }
+      });
+      audit('WF2_FORM_DELETED', { formId, actorUserId: actor.userId });
+      return { formId, deleted: true };
+    },
+
     /** Switches live execution of a form on (with the single-engine confirmation) or off. */
     async setRuntime(actor, formId, enabled, { rowVersion, confirmation, note }) {
       await write(async (c) => {
