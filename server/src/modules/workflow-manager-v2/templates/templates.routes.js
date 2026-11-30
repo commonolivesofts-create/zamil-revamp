@@ -7,6 +7,7 @@ import {
   templateCreateBodySchema,
   templateDeleteQuerySchema,
   templateDraftPreviewBodySchema,
+  templateFormQuerySchema,
   templateIdParams,
   templateListQuerySchema,
   templatePreviewBodySchema,
@@ -100,17 +101,18 @@ export function registerTemplateRoutes(router, { read, write, P, service }) {
   );
   router.get(
     `${base}/:versionId`,
-    ...read(VIEW, { params: templateVersionParams }),
-    ok((req) => service.getVersion(req.params.templateId, req.params.versionId)),
+    ...read(VIEW, { params: templateVersionParams, query: templateFormQuerySchema }),
+    ok((req) => service.getVersion(req.params.templateId, req.params.versionId, req.query.formId)),
   );
   router.put(
     `${base}/:versionId`,
     ...write([VIEW, [P.TEMPLATES, 'UPDATE']], {
       params: templateVersionParams,
+      query: templateFormQuerySchema,
       body: templateVersionUpdateBodySchema,
     }),
     ok((req) =>
-      service.updateVersion(req.auth, req.params.templateId, req.params.versionId, req.body),
+      service.updateVersion(req.auth, req.params.templateId, req.params.versionId, req.body, req.query.formId),
     ),
   );
   router.delete(
@@ -153,6 +155,7 @@ export function registerTemplateRoutes(router, { read, write, P, service }) {
     `${base}/:versionId/publish-now`,
     ...write([VIEW, [P.TEMPLATES, 'UPDATE']], {
       params: templateVersionParams,
+      query: templateFormQuerySchema,
       body: publicationBodySchema,
     }),
     ok((req) =>
@@ -162,6 +165,7 @@ export function registerTemplateRoutes(router, { read, write, P, service }) {
         req.params.versionId,
         'PUBLISH_DIRECT',
         req.body,
+        req.query.formId,
       ),
     ),
   );

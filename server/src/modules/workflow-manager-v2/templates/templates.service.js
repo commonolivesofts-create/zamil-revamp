@@ -18,8 +18,9 @@ import { AppError } from '../../../shared/errors/AppError.js';
 import { sha256 } from '../mapping/mapping.service.js';
 import { createPublication } from '../publication/publication.service.js';
 import * as defaultDirectory from '../workflows/directory.repository.js';
+import * as defaultWorkflows from '../workflows/workflows.repository.js';
 import * as defaultRepository from './templates.repository.js';
-import { renderTemplate, sampleContext, validateTemplate } from './templateModel.js';
+import { fieldPlaceholders, renderTemplate, sampleContext, validateTemplate } from './templateModel.js';
 
 /*
  * Workflow Manager V2 email templates (A07): reusable, versioned EN/AR templates under the same
@@ -44,6 +45,7 @@ const STARTER = Object.freeze({
 export function createTemplatesService({
   repository = defaultRepository,
   directory = defaultDirectory,
+  workflows = defaultWorkflows,
   publication = createPublication(),
   delivery = createUnconfiguredDelivery(),
   linkBase = null,
@@ -69,9 +71,27 @@ export function createTemplatesService({
     return version;
   }
 
-  /** Template checks plus directory checks of fixed recipients. */
-  async function analyze(c, template, config) {
+  /**
+   * Template checks plus directory checks of fixed recipients. When the editor is opened from a
+   * form's set-up, `formId` lets us check {{field.*}} against that workflow's field contract too —
+   * so an unknown field is reported while the template is being written, not only later in the
+   * workflow designer.
+   */
+  async function analyze(c, template, config, formId = null) {
     const findings = validateTemplate(config, template.eventCode);
+    if (formId) {
+      const keys = new Set(await workflows.findFieldKeysByFormId(c, formId));
+      for (const key of fieldPlaceholders(config)) {
+        if (!keys.has(key)) {
+          findings.push({
+            severity: 'ERROR',
+            path: 'body',
+            code: 'TEMPLATE_FIELD_UNKNOWN',
+            message: `{{field.${key}}} is not a field of the ${template.eventCode.toLowerCase().replace(/_/g, ' ')} workflow. Add it in the workflow's Form tab, or use a common value.`,
+          });
+        }
+      }
+    }
     const fixed = ['to', 'cc', 'bcc'].flatMap((list) =>
       config.recipients[list].map((rule, i) => ({ rule, path: `recipients.${list}[${i}]` })),
     );
@@ -117,13 +137,13 @@ export function createTemplatesService({
     return findings;
   }
 
-  async function detail(c, templateId, versionId) {
+  async function detail(c, templateId, versionId, formId = null) {
     const template = await requireTemplate(c, templateId);
     const version = await requireVersion(c, templateId, versionId);
     return {
       ...version,
       eventCode: template.eventCode,
-      findings: await analyze(c, template, version.config),
+      findings: await analyze(c, template, version.config, formId),
     };
   }
 
@@ -262,8 +282,8 @@ export function createTemplatesService({
       return { templateId, deleted: true };
     },
 
-    getVersion(templateId, versionId) {
-      return read((c) => detail(c, templateId, versionId));
+    getVersion(templateId, versionId, formId = null) {
+      return read((c) => detail(c, templateId, versionId, formId));
     },
 
     async createVersion(actor, templateId, { cloneFromVersionId }) {
@@ -290,7 +310,7 @@ export function createTemplatesService({
       return read((c) => detail(c, templateId, versionId));
     },
 
-    async updateVersion(actor, templateId, versionId, { config, rowVersion }) {
+    async updateVersion(actor, templateId, versionId, { config, rowVersion }, formId = null) {
       await write(async (c) => {
         const version = await requireVersion(c, templateId, versionId);
         if (version.lifecycleState !== 'DRAFT') {
@@ -311,7 +331,7 @@ export function createTemplatesService({
         }
       });
       audit('WF2_TEMPLATE_VERSION_UPDATED', { templateId, versionId, actorUserId: actor.userId });
-      return read((c) => detail(c, templateId, versionId));
+      return read((c) => detail(c, templateId, versionId, formId));
     },
 
     async deleteVersion(actor, templateId, versionId, { rowVersion }) {
@@ -325,11 +345,11 @@ export function createTemplatesService({
       return { templateVersionId: versionId, deleted: true };
     },
 
-    async transition(actor, templateId, versionId, action, { rowVersion, comment }) {
+    async transition(actor, templateId, versionId, action, { rowVersion, comment }, formId = null) {
       await write(async (c) => {
         const template = await requireTemplate(c, templateId, { forUpdate: true });
         const version = await requireVersion(c, templateId, versionId);
-        const check = () => analyze(c, template, version.config);
+        const check = () => analyze(c, template, version.config, formId);
         await publication.transition(c, {
           type: 'TEMPLATE',
           versionId,
@@ -341,7 +361,7 @@ export function createTemplatesService({
         });
       });
       audit(`WF2_TEMPLATE_${action}`, { templateId, versionId, actorUserId: actor.userId });
-      return read((c) => detail(c, templateId, versionId));
+      return read((c) => detail(c, templateId, versionId, formId));
     },
 
     async history(templateId, versionId) {

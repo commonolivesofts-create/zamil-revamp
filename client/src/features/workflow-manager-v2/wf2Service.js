@@ -368,15 +368,18 @@ export function createWf2Service({ client }) {
       })
       return readTemplateVersionDetail(data)
     },
-    async getTemplateVersion(templateId, versionId, { signal } = {}) {
-      const { data } = await client.get(templateVersion(templateId, versionId), { signal })
+    async getTemplateVersion(templateId, versionId, { formId, signal } = {}) {
+      const { data } = await client.get(templateVersion(templateId, versionId), {
+        params: query({ formId }),
+        signal,
+      })
       return readTemplateVersionDetail(data)
     },
-    async updateTemplateVersion(templateId, versionId, config, rowVersion) {
+    async updateTemplateVersion(templateId, versionId, config, rowVersion, formId) {
       const { data } = await client.put(templateVersion(templateId, versionId), {
         config,
         rowVersion: rowVersionOf(rowVersion),
-      })
+      }, { params: query({ formId }) })
       return readTemplateVersionDetail(data)
     },
     async deleteTemplateVersion(templateId, versionId, rowVersion) {
@@ -400,14 +403,14 @@ export function createWf2Service({ client }) {
       const { data } = await client.get(`${templateVersion(templateId, versionId)}/history`, { signal })
       return list(data, readReview)
     },
-    async templateAction(templateId, versionId, action, { rowVersion, comment = null }) {
+    async templateAction(templateId, versionId, action, { rowVersion, comment = null, formId }) {
       if (!PUBLICATION_PATHS.includes(action)) {
         throw new ApiError('The selected action is invalid.', { code: 'INVALID_REQUEST' })
       }
       const { data } = await client.post(`${templateVersion(templateId, versionId)}/${action}`, {
         rowVersion: rowVersionOf(rowVersion),
         comment,
-      })
+      }, { params: query({ formId }) })
       return readTemplateVersionDetail(data)
     },
     async workflowAction(workflowId, versionId, action, { rowVersion, comment = null }) {

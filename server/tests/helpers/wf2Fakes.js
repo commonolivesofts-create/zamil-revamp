@@ -590,6 +590,18 @@ export function installWf2(store) {
   });
   const isoOrNull = (value) => (value ? new Date(value).toISOString() : null);
   const workflows = instrumentAll({
+    async findFieldKeysByFormId(_c, formId) {
+      const bound = t()
+        .bindings.filter((b) => b.formId === formId)
+        .map((b) => t().workflowVersions.find((v) => v.workflowVersionId === b.workflowVersionId))
+        .filter(Boolean)
+        .sort(
+          (a, b) =>
+            (a.lifecycleState === 'PUBLISHED' ? 0 : 1) - (b.lifecycleState === 'PUBLISHED' ? 0 : 1) ||
+            b.versionNo - a.versionNo,
+        );
+      return (bound[0]?.config?.fields ?? []).map((field) => field.key);
+    },
     async listWorkflows(_c, { limit, offset, filters: f }) {
       let items = [...t().workflows];
       if (f.search) {

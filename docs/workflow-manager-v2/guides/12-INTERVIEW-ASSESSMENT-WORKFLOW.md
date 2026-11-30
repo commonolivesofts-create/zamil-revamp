@@ -68,15 +68,17 @@ If you cannot expose that employee number, decide now to use **Requester** (the 
 
 **4. Pick the values.** Tick these columns and give them the business names/roles:
 
-| From | Column | Business name | Role |
-|---|---|---|---|
-| Business record | `CANDIDATE_NAME` | Candidate | — |
-| Business record | `POSITION_NAME` | Position | — |
-| Business record | `ATTRIBUTE4` | Requisition number | Record reference |
-| Business record | `INTERVIEW_DATE` | Interview date | — |
-| Business record | `INTERVIEW_TYPE` | Interview type | — |
-| Requester employee | `EMPLOYEE_NUMBER` | Requisition requester | **Requester (employee number)** |
-| Requester employee | `DIVISION` | Division | Division |
+| From | Column | Business name | Workflow field key | Role |
+|---|---|---|---|---|
+| Business record | `CANDIDATE_NAME` | Candidate name | `candidateName` | — |
+| Business record | `POSITION_NAME` | Position name | `positionName` | — |
+| Business record | `ATTRIBUTE4` | Requisition no | `requisitionNo` | Record reference |
+| Business record | `INTERVIEW_DATE` | Interview date | `interviewDate` | — |
+| Business record | `INTERVIEW_TYPE` | Interview type | `interviewType` | — |
+| Requester employee | `EMPLOYEE_NUMBER` | Requisition requester | `requisitionRequester` | **Requester (employee number)** |
+| Requester employee | `DIVISION` | Division | `division` | Division |
+
+The **business name becomes the field key** (`candidateName`, `positionName`, …). Use these exact keys in the workflow's Form tab and in `{{field.*}}` placeholders — `{{field.candidateName}}` is only valid if `candidateName` was added as a workflow value. The template editor now reports *“not a field of this workflow”* while you write it.
 
 The **Requester** role on the employee number is essential: the approver type “Supervisor chain” and “Employee from field” start from it.
 

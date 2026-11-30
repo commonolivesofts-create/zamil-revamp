@@ -238,6 +238,27 @@ export async function findVersion(connection, versionId) {
   };
 }
 
+/**
+ * Field keys available to a form's workflow (published version first, otherwise the newest).
+ * Used to check {{field.*}} placeholders while an email template is being written, before the
+ * workflow designer runs its own checks.
+ */
+export async function findFieldKeysByFormId(connection, formId) {
+  const result = await rows(
+    connection,
+    `SELECT v.config_json
+       FROM xx_zrv_wf2_bindings b
+       JOIN xx_zrv_wf2_workflow_versions v ON v.workflow_version_id = b.workflow_version_id
+      WHERE b.form_id = :formId
+      ORDER BY CASE v.lifecycle_state WHEN 'PUBLISHED' THEN 0 ELSE 1 END, v.version_no DESC`,
+    { formId },
+    { CONFIG_JSON: CLOB },
+  );
+  if (!result.length) return [];
+  const config = JSON.parse(result[0].CONFIG_JSON);
+  return (config.fields ?? []).map((field) => field.key);
+}
+
 export async function insertVersion(
   connection,
   {

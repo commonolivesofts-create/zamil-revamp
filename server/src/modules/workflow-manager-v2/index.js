@@ -82,6 +82,7 @@ export function createWorkflowManagerV2Router({
     ...common,
     repository: repositories.templates,
     directory: repositories.directory,
+    workflows: repositories.workflows,
     publication,
     delivery,
     linkBase,

@@ -79,7 +79,7 @@ export default function Wf2TemplatePage() {
             : null
         const publish = async () => {
           const outcome = await action.run(
-            () => wf2Service.templateAction(t.templateId, selected.templateVersionId, publishAction.action, { rowVersion: editorStatus.rowVersion, comment: null }),
+            () => wf2Service.templateAction(t.templateId, selected.templateVersionId, publishAction.action, { rowVersion: editorStatus.rowVersion, comment: null, formId: forForm }),
             { success: (value) => `Version ${value.versionNo} is now ${value.lifecycleState.toLowerCase()}.` },
           )
           setConfirmPublish(false)
@@ -201,7 +201,7 @@ export default function Wf2TemplatePage() {
 
 function VersionEditor({ template, meta, hasOpenVersion, carry, formId, onEditorStatus, onSelectVersion, onChanged }) {
   const version = useResource(`wf2-tplv:${meta.templateVersionId}:${meta.rowVersion}`, (signal) =>
-    wf2Service.getTemplateVersion(template.templateId, meta.templateVersionId, { signal }),
+    wf2Service.getTemplateVersion(template.templateId, meta.templateVersionId, { formId, signal }),
   )
   const vocabulary = useResource('wf2-template-vocabulary', (signal) => wf2Service.templateVocabulary({ signal }))
   const resolvers = useResource('wf2-resolvers', (signal) => wf2Service.resolvers({ signal }))
@@ -257,7 +257,7 @@ function Editor({ template, detail, hasOpenVersion, vocabulary, resolvers, roles
   }
   const reload = () => changed(ids.versionId, null)
   const save = async () => {
-    const outcome = await action.run(() => wf2Service.updateTemplateVersion(ids.templateId, ids.versionId, config, detail.rowVersion))
+    const outcome = await action.run(() => wf2Service.updateTemplateVersion(ids.templateId, ids.versionId, config, detail.rowVersion, formId))
     if (outcome.status === 'success') changed(ids.versionId, 'Draft saved and checked.')
   }
 

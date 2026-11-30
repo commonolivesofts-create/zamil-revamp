@@ -128,6 +128,10 @@ export const templateUpdateBodySchema = Joi.object({
 });
 
 export const templateVersionCreateBodySchema = Joi.object({ cloneFromVersionId: id.required() });
+/** The editor passes ?forForm= so {{field.*}} can be checked against that workflow's fields. */
+export const templateFormQuerySchema = Joi.object({
+  formId: Joi.string().pattern(/^[1-9][0-9]{0,18}$/).optional(),
+});
 export const templateVersionUpdateBodySchema = Joi.object({
   config: templateConfigSchema.required(),
   rowVersion,

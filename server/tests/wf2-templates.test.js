@@ -357,6 +357,79 @@ describe('V2 template API (M4b)', () => {
     );
   });
 
+  it('reports unknown {{field.*}} in the template editor when opened from a form', async () => {
+    const form = ok(
+      await f.send('post', '/forms', {
+        formCode: 'INTERVIEW_ASSESSMENT',
+        formName: 'Interview assessment',
+        moduleCode: 'HR_FORMS',
+        triggerEvents: ['SUBMIT'],
+      }),
+      201,
+    );
+    const workflow = ok(
+      await f.send('post', '/workflows', { workflowCode: 'IV', workflowName: 'IV workflow' }),
+      201,
+    );
+    const draft = workflow.versions[0];
+    const wpath = `/workflows/${workflow.workflowId}/versions/${draft.workflowVersionId}`;
+    const current = ok(await f.get(wpath));
+    ok(
+      await f.send('put', wpath, {
+        designMode: current.designMode,
+        config: {
+          ...current.config,
+          fields: [{ key: 'candidate', label: 'Candidate', type: 'STRING', role: null }],
+        },
+        bindings: [{ formId: form.formId, eventCode: 'SUBMIT', fieldMap: {} }],
+        effectiveFrom: null,
+        effectiveTo: null,
+        rowVersion: current.rowVersion,
+      }),
+    );
+
+    const template = ok(
+      await f.send('post', '/templates', {
+        templateCode: 'IV_SUBMITTED',
+        templateName: 'Interview - submitted',
+        eventCode: 'SUBMITTED',
+      }),
+      201,
+    );
+    const version = template.versions[0];
+    const bad = CONFIG();
+    bad.body.en = 'Hello {{field.candidateName}}';
+    bad.subject.en = '{{field.candidateName}}';
+    ok(
+      await f.send('put', vpath(template.templateId, version.templateVersionId), {
+        config: bad,
+        rowVersion: version.rowVersion,
+      }),
+    );
+    const checked = ok(
+      await f.get(`${vpath(template.templateId, version.templateVersionId)}?formId=${form.formId}`),
+    );
+    assert.ok(codes(checked.findings, 'ERROR').includes('TEMPLATE_FIELD_UNKNOWN'));
+    assert.ok(
+      checked.findings.some((f) => f.message.includes('field.candidateName')),
+      'names the offending placeholder',
+    );
+
+    const good = CONFIG();
+    good.body.en = 'Hello {{field.candidate}}';
+    good.subject.en = '{{field.candidate}}';
+    ok(
+      await f.send('put', vpath(template.templateId, version.templateVersionId), {
+        config: good,
+        rowVersion: checked.rowVersion,
+      }),
+    );
+    const clean = ok(
+      await f.get(`${vpath(template.templateId, version.templateVersionId)}?formId=${form.formId}`),
+    );
+    assert.ok(!codes(clean.findings, 'ERROR').includes('TEMPLATE_FIELD_UNKNOWN'));
+  });
+
   it('checks the email templates a workflow chooses', async () => {
     const template = ok(
       await f.send('post', '/templates', {
