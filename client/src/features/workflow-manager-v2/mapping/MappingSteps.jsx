@@ -129,11 +129,17 @@ export function RelatedStep({ config, onChange, details, readOnly }) {
   const update = (id, changes) =>
     onChange({ ...config, lookups: config.lookups.map((l) => (l.id === id ? { ...l, ...changes } : l)) })
   const add = () => {
-    const label = 'Related record'
+    // A second linked record can start from the first one; that needs Advanced mode.
+    const label = config.lookups.length ? `Linked record ${config.lookups.length + 1}` : 'Related record'
     const lookupId = localName(label, [...config.lookups.map((l) => l.id), ...config.lines.map((l) => l.id)])
     onChange({
       ...config,
-      lookups: [...config.lookups, { id: lookupId, label, parent: 'main', object: '', join: [{ parentColumn: '', column: '' }], required: true }],
+      mode: config.lookups.length ? 'ADVANCED' : config.mode,
+      // Chain the second (and later) linked records from the previous one by default.
+      lookups: [
+        ...config.lookups,
+        { id: lookupId, label, parent: config.lookups.at(-1)?.id ?? 'main', object: '', join: [{ parentColumn: '', column: '' }], required: true },
+      ],
     })
   }
   const parentObject = (parent) => (parent === 'main' ? config.main.object : config.lookups.find((l) => l.id === parent)?.object)
@@ -147,7 +153,13 @@ export function RelatedStep({ config, onChange, details, readOnly }) {
         </p>
       </Callout>
       {config.lookups.map((lookup, index) => {
-        const parents = [{ id: 'main', label: 'Business record' }, ...config.lookups.slice(0, index)]
+        const parents = [
+          { id: 'main', label: 'Business record' },
+          ...config.lookups.slice(0, index).map((earlier, i) => ({
+            id: earlier.id,
+            label: `${i + 1} · ${earlier.label || earlier.object || `Linked record ${i + 1}`}`,
+          })),
+        ]
         const fromColumns = columnsOf(details, parentObject(lookup.parent))
         const toColumns = columnsOf(details, lookup.object)
         const fromLabel = parents.find((p) => p.id === lookup.parent)?.label ?? 'Business record'
@@ -176,12 +188,28 @@ export function RelatedStep({ config, onChange, details, readOnly }) {
                 <input id={`wf2-lk-${lookup.id}-label`} className="ux-input zrv-wf2-lf__control" maxLength={120} placeholder="e.g. Requester" value={lookup.label} disabled={readOnly} onChange={(e) => update(lookup.id, { label: e.target.value })} />
               </div>
               <div className="zrv-wf2-lf">
-                <label className="zrv-wf2-lf__label" htmlFor={`wf2-lk-${lookup.id}-parent`}>Linked from</label>
-                <select id={`wf2-lk-${lookup.id}-parent`} className="ux-select zrv-wf2-lf__control" value={lookup.parent} disabled={readOnly || config.mode === 'SIMPLE'} onChange={(e) => update(lookup.id, { parent: e.target.value, join: [{ parentColumn: '', column: lookup.join[0]?.column ?? '' }] })}>
+                <label className="zrv-wf2-lf__label" htmlFor={`wf2-lk-${lookup.id}-parent`}>Start from</label>
+                <select
+                  id={`wf2-lk-${lookup.id}-parent`}
+                  className="ux-select zrv-wf2-lf__control"
+                  value={lookup.parent}
+                  disabled={readOnly}
+                  onChange={(e) => {
+                    const parent = e.target.value
+                    onChange({
+                      ...config,
+                      mode: parent === 'main' ? config.mode : 'ADVANCED',
+                      lookups: config.lookups.map((l) =>
+                        l.id === lookup.id ? { ...l, parent, join: [{ parentColumn: '', column: l.join[0]?.column ?? '' }] } : l,
+                      ),
+                    })
+                  }}
+                >
                   {parents.map((p) => (
                     <option key={p.id} value={p.id}>{p.label}</option>
                   ))}
                 </select>
+                <small className="zrv-admin-hint">Business record, or a record you linked above. The table itself is chosen below.</small>
               </div>
             </div>
 
