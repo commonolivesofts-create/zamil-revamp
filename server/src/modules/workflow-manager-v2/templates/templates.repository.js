@@ -156,12 +156,14 @@ export async function setTemplateActive(
  * — not a rowVersion — decides whether deletion is allowed.
  */
 export async function deleteTemplate(connection, templateId) {
-  const parent = await connection.execute(
+  // A SELECT ... FOR UPDATE reports rowsAffected = 0 in node-oracledb, so check the fetched rows.
+  const [parent] = await rows(
+    connection,
     `SELECT template_id FROM xx_zrv_wf2_templates
       WHERE template_id = :templateId AND is_active = 'N' FOR UPDATE WAIT 5`,
     { templateId },
   );
-  if (!parent.rowsAffected) return false;
+  if (!parent) return false;
   await connection.execute(
     `DELETE FROM xx_zrv_wf2_template_versions WHERE template_id = :templateId`,
     { templateId },
