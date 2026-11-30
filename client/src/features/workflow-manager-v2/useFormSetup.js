@@ -10,20 +10,34 @@ import { wf2Service } from './wf2Service.js'
  */
 export function useFormSetup(formId) {
   const { can } = usePermissions()
-  const form = useResource(formId ? `wf2-form:${formId}` : null, (signal) => wf2Service.getForm(formId, { signal }))
-  const workflows = useResource(formId && can(WF2.WORKFLOWS_VIEW) ? `wf2-form-workflows:${formId}` : null, (signal) =>
-    wf2Service.listWorkflows({ formId, pageSize: 100, sortBy: 'UPDATED_AT', sortDir: 'desc' }, { signal }),
+  const form = useResource(formId ? `wf2-form:${formId}` : null, (signal) =>
+    wf2Service.getForm(formId, { signal }),
+  )
+  const workflows = useResource(
+    formId && can(WF2.WORKFLOWS_VIEW) ? `wf2-form-workflows:${formId}` : null,
+    (signal) =>
+      wf2Service.listWorkflows(
+        { formId, pageSize: 100, sortBy: 'UPDATED_AT', sortDir: 'desc' },
+        { signal },
+      ),
   )
   const workflowItems = workflows.data?.items ?? []
   const setupWorkflow = setupWorkflowOf(workflowItems)
   // Whether THIS form's workflow actually uses email templates, not whether any exist globally.
   const workflowEmails = useResource(
-    setupWorkflow ? `wf2-setup-emails:${setupWorkflow.workflowId}:${setupWorkflow.publishedVersionNo ?? setupWorkflow.latestVersionNo ?? 'latest'}` : null,
+    setupWorkflow
+      ? `wf2-setup-emails:${setupWorkflow.workflowId}:${setupWorkflow.publishedVersionNo ?? setupWorkflow.latestVersionNo ?? 'latest'}`
+      : null,
     async (signal) => {
       const detail = await wf2Service.getWorkflow(setupWorkflow.workflowId, { signal })
-      const version = detail.versions.find((item) => item.lifecycleState === 'PUBLISHED') ?? detail.versions[0]
+      const version =
+        detail.versions.find((item) => item.lifecycleState === 'PUBLISHED') ?? detail.versions[0]
       if (!version) return false
-      const loaded = await wf2Service.getWorkflowVersion(setupWorkflow.workflowId, version.workflowVersionId, { signal })
+      const loaded = await wf2Service.getWorkflowVersion(
+        setupWorkflow.workflowId,
+        version.workflowVersionId,
+        { signal },
+      )
       return Object.values(loaded.config?.emails ?? {}).some(Boolean)
     },
   )
@@ -32,7 +46,12 @@ export function useFormSetup(formId) {
     workflows,
     items: workflowItems,
     emailsConfigured: workflowEmails.data === true,
-    ready: Boolean(form.data) && (workflows.status === 'idle' || workflows.status === 'success' || workflows.status === 'error' || Boolean(workflows.data)),
+    ready:
+      Boolean(form.data) &&
+      (workflows.status === 'idle' ||
+        workflows.status === 'success' ||
+        workflows.status === 'error' ||
+        Boolean(workflows.data)),
     reload: () => {
       form.reload()
       if (workflows.status !== 'idle') workflows.reload()

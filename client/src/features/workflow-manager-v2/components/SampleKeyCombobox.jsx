@@ -4,7 +4,15 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 
 // One input for both jobs: type a key or pick a recent record from the same dropdown.
 // Shared by the data-mapping preview and the workflow "Who would approve?" preview.
-export default function SampleKeyCombobox({ samples, loading, value, onChange, onPick, disabled, keyColumns }) {
+export default function SampleKeyCombobox({
+  samples,
+  loading,
+  value,
+  onChange,
+  onPick,
+  disabled,
+  keyColumns,
+}) {
   const [open, setOpen] = useState(false)
   const [rect, setRect] = useState(null)
   const [active, setActive] = useState(0)
@@ -12,7 +20,13 @@ export default function SampleKeyCombobox({ samples, loading, value, onChange, o
   const input = useRef(null)
   const panel = useRef(null)
   const term = value.trim().toLowerCase()
-  const shown = term ? samples.filter((sample) => `${sample.reference ?? ''} ${Object.values(sample.key).join(' ')}`.toLowerCase().includes(term)) : samples
+  const shown = term
+    ? samples.filter((sample) =>
+        `${sample.reference ?? ''} ${Object.values(sample.key).join(' ')}`
+          .toLowerCase()
+          .includes(term),
+      )
+    : samples
 
   const close = () => {
     setOpen(false)
@@ -57,41 +71,82 @@ export default function SampleKeyCombobox({ samples, loading, value, onChange, o
           className="ux-input"
           value={value}
           disabled={disabled}
-          placeholder={keyColumns.length > 1 ? 'Type key values, separated by /' : 'Type a key or choose a recent record'}
+          placeholder={
+            keyColumns.length > 1
+              ? 'Type key values, separated by /'
+              : 'Type a key or choose a recent record'
+          }
           aria-label="Record key or recent record"
           onFocus={openPanel}
-          onChange={(event) => { onChange(event.target.value); setActive(0) }}
+          onChange={(event) => {
+            onChange(event.target.value)
+            setActive(0)
+          }}
           onKeyDown={(event) => {
-            if (event.key === 'ArrowDown') { event.preventDefault(); setActive((n) => Math.min(n + 1, shown.length - 1)) }
-            else if (event.key === 'ArrowUp') { event.preventDefault(); setActive((n) => Math.max(n - 1, 0)) }
-            else if (event.key === 'Enter' && open && shown[active]) { event.preventDefault(); onPick(shown[active]); close() }
+            if (event.key === 'ArrowDown') {
+              event.preventDefault()
+              setActive((n) => Math.min(n + 1, shown.length - 1))
+            } else if (event.key === 'ArrowUp') {
+              event.preventDefault()
+              setActive((n) => Math.max(n - 1, 0))
+            } else if (event.key === 'Enter' && open && shown[active]) {
+              event.preventDefault()
+              onPick(shown[active])
+              close()
+            }
           }}
         />
         {loading && <span className="zrv-wf2-picker__spin" />}
         <OrvexaIcon name="chevron-down" className="size-4" />
       </div>
-      {open && rect && typeof document !== 'undefined' && createPortal(
-        <div
-          ref={panel}
-          className="zrv-wf2-epick__panel"
-          style={{ position: 'fixed', top: rect.bottom + 6, left: Math.min(rect.left, window.innerWidth - 350), width: Math.max(rect.width, 340) }}
-        >
-          <div className="zrv-wf2-epick__body">
-            {loading && <p className="zrv-wf2-epick__status"><span className="zrv-wf2-picker__spin" /> Loading recent records…</p>}
-            {!loading && !shown.length && <p className="zrv-admin-hint">{term ? `Use “${value}” as the key.` : 'No recent records found.'}</p>}
-            {shown.map((sample, index) => (
-              <button key={index} type="button" className={`zrv-wf2-keycombo__option${index === active ? ' is-active' : ''}`} onClick={() => { onPick(sample); close() }}>
-                <span className="zrv-wf2-picker__avatar" aria-hidden="true">{(sample.reference ?? '?').slice(0, 1)}</span>
-                <span className="zrv-wf2-picker__text">
-                  <b>{sample.reference ?? Object.values(sample.key).join(' / ')}</b>
-                  <small>{Object.values(sample.key).join(' / ')}</small>
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>,
-        document.body,
-      )}
+      {open &&
+        rect &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={panel}
+            className="zrv-wf2-epick__panel"
+            style={{
+              position: 'fixed',
+              top: rect.bottom + 6,
+              left: Math.min(rect.left, window.innerWidth - 350),
+              width: Math.max(rect.width, 340),
+            }}
+          >
+            <div className="zrv-wf2-epick__body">
+              {loading && (
+                <p className="zrv-wf2-epick__status">
+                  <span className="zrv-wf2-picker__spin" /> Loading recent records…
+                </p>
+              )}
+              {!loading && !shown.length && (
+                <p className="zrv-admin-hint">
+                  {term ? `Use “${value}” as the key.` : 'No recent records found.'}
+                </p>
+              )}
+              {shown.map((sample, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  className={`zrv-wf2-keycombo__option${index === active ? ' is-active' : ''}`}
+                  onClick={() => {
+                    onPick(sample)
+                    close()
+                  }}
+                >
+                  <span className="zrv-wf2-picker__avatar" aria-hidden="true">
+                    {(sample.reference ?? '?').slice(0, 1)}
+                  </span>
+                  <span className="zrv-wf2-picker__text">
+                    <b>{sample.reference ?? Object.values(sample.key).join(' / ')}</b>
+                    <small>{Object.values(sample.key).join(' / ')}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

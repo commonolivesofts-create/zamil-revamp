@@ -26,19 +26,36 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
   // Already loading since the designer opened, so the preview does not appear blank for seconds.
   const item = probe?.data?.[formId] ?? null
   const published = item?.mapping ?? null
-  const samples = { status: probe?.status ?? 'loading', data: item?.samples ?? [], reload: probe?.reload }
+  const samples = {
+    status: probe?.status ?? 'loading',
+    data: item?.samples ?? [],
+    reload: probe?.reload,
+  }
   const mappingDetail = { data: item?.detail ?? null }
 
-  const lookupProblem = <LookupProblem items={[{ resource: probe ?? { status: 'idle' }, label: 'recent records' }]} />
-  if (!allowed) return <p className="zrv-admin-hint">Previewing approvers reads business data and needs the data-mapping permission.</p>
-  if (dirty) return <p className="zrv-admin-hint">Save the draft first; the preview uses the saved version.</p>
+  const lookupProblem = (
+    <LookupProblem items={[{ resource: probe ?? { status: 'idle' }, label: 'recent records' }]} />
+  )
+  if (!allowed)
+    return (
+      <p className="zrv-admin-hint">
+        Previewing approvers reads business data and needs the data-mapping permission.
+      </p>
+    )
+  if (dirty)
+    return (
+      <p className="zrv-admin-hint">Save the draft first; the preview uses the saved version.</p>
+    )
 
   const run = async (body, kind) => {
     setState({ pending: kind, result: null, kind: null, error: null })
     try {
       const result =
         kind === 'simulate'
-          ? await wf2Service.simulateWorkflowVersion(workflowId, versionId, { ...body, ...(fromLocalInput(at) ? { at: fromLocalInput(at) } : {}) })
+          ? await wf2Service.simulateWorkflowVersion(workflowId, versionId, {
+              ...body,
+              ...(fromLocalInput(at) ? { at: fromLocalInput(at) } : {}),
+            })
           : await wf2Service.resolveWorkflowVersion(workflowId, versionId, body)
       setState({ pending: null, result, kind, error: null })
     } catch (error) {
@@ -57,11 +74,22 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
   })
   const buttons = (disabled, body) => (
     <div className="zrv-wf2-form-actions zrv-wf2-form-actions--start">
-      <button type="button" className="btn-secondary" disabled={Boolean(state.pending) || disabled} onClick={() => run(body(), 'resolve')}>
+      <button
+        type="button"
+        className="btn-secondary"
+        disabled={Boolean(state.pending) || disabled}
+        onClick={() => run(body(), 'resolve')}
+      >
         {state.pending === 'resolve' ? 'Resolving…' : 'Who would approve?'}
       </button>
-      <button type="button" className="btn-primary" disabled={Boolean(state.pending) || disabled} onClick={() => run(body(), 'simulate')}>
-        <OrvexaIcon name="play" className="size-4" /> {state.pending === 'simulate' ? 'Simulating…' : 'Simulate'}
+      <button
+        type="button"
+        className="btn-primary"
+        disabled={Boolean(state.pending) || disabled}
+        onClick={() => run(body(), 'simulate')}
+      >
+        <OrvexaIcon name="play" className="size-4" />{' '}
+        {state.pending === 'simulate' ? 'Simulating…' : 'Simulate'}
       </button>
     </div>
   )
@@ -71,7 +99,9 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
     setKeyText(Object.fromEntries(keyColumns.map((column, index) => [column, parts[index] ?? ''])))
   }
   const pickSample = (sample) => {
-    const next = Object.fromEntries(Object.entries(sample.key).map(([column, value]) => [column, String(value ?? '')]))
+    const next = Object.fromEntries(
+      Object.entries(sample.key).map(([column, value]) => [column, String(value ?? '')]),
+    )
     setKeyText(next)
     run({ formId, key: next }, 'resolve')
   }
@@ -80,11 +110,22 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
     <div className="zrv-wf2-step">
       <div className="zrv-wf2-checks" role="radiogroup" aria-label="Preview with">
         <label className="zrv-wf2-check">
-          <input type="radio" name="wf2-who-mode" checked={mode === 'record'} disabled={!forms.length} onChange={() => setMode('record')} />
+          <input
+            type="radio"
+            name="wf2-who-mode"
+            checked={mode === 'record'}
+            disabled={!forms.length}
+            onChange={() => setMode('record')}
+          />
           A real record
         </label>
         <label className="zrv-wf2-check">
-          <input type="radio" name="wf2-who-mode" checked={mode === 'values'} onChange={() => setMode('values')} />
+          <input
+            type="radio"
+            name="wf2-who-mode"
+            checked={mode === 'values'}
+            onChange={() => setMode('values')}
+          />
           Values I type
         </label>
       </div>
@@ -95,9 +136,19 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
           <div className="zrv-wf2-form-grid">
             <div className="field zrv-admin-field">
               <label htmlFor="wf2-who-form">Form</label>
-              <select id="wf2-who-form" className="ux-select" value={formId} onChange={(e) => { setFormId(e.target.value); setKeyText({}) }}>
+              <select
+                id="wf2-who-form"
+                className="ux-select"
+                value={formId}
+                onChange={(e) => {
+                  setFormId(e.target.value)
+                  setKeyText({})
+                }}
+              >
                 {forms.map((b) => (
-                  <option key={b.formId} value={b.formId}>{b.formName ?? b.formCode ?? b.formId}</option>
+                  <option key={b.formId} value={b.formId}>
+                    {b.formName ?? b.formCode ?? b.formId}
+                  </option>
                 ))}
               </select>
             </div>
@@ -105,9 +156,17 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
           {probe?.status === 'ready' && !published && (
             <p className="zrv-auth-field-error">This form has no published data mapping.</p>
           )}
-          <form className="zrv-wf2-previewbar" onSubmit={(e) => { e.preventDefault(); run({ formId, key: keyText }, 'resolve') }}>
+          <form
+            className="zrv-wf2-previewbar"
+            onSubmit={(e) => {
+              e.preventDefault()
+              run({ formId, key: keyText }, 'resolve')
+            }}
+          >
             <div className="zrv-wf2-previewbar__head">
-              <span className="zrv-wf2-previewbar__icon" aria-hidden="true"><OrvexaIcon name="search" /></span>
+              <span className="zrv-wf2-previewbar__icon" aria-hidden="true">
+                <OrvexaIcon name="search" />
+              </span>
               <div>
                 <b>Record to preview</b>
                 <small>Type a key, or start typing a name and pick a recent record.</small>
@@ -123,11 +182,30 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
                 disabled={Boolean(state.pending)}
                 keyColumns={keyColumns}
               />
-              <button type="submit" className="btn-secondary" disabled={Boolean(state.pending) || !keyColumns.length || keyColumns.some((k) => !String(keyText[k] ?? '').trim())}>
-                <OrvexaIcon name="eye" className="size-4" /> {state.pending === 'resolve' ? 'Resolving…' : 'Who would approve?'}
+              <button
+                type="submit"
+                className="btn-secondary"
+                disabled={
+                  Boolean(state.pending) ||
+                  !keyColumns.length ||
+                  keyColumns.some((k) => !String(keyText[k] ?? '').trim())
+                }
+              >
+                <OrvexaIcon name="eye" className="size-4" />{' '}
+                {state.pending === 'resolve' ? 'Resolving…' : 'Who would approve?'}
               </button>
-              <button type="button" className="btn-primary" disabled={Boolean(state.pending) || !keyColumns.length || keyColumns.some((k) => !String(keyText[k] ?? '').trim())} onClick={() => run({ formId, key: keyText }, 'simulate')}>
-                <OrvexaIcon name="play" className="size-4" /> {state.pending === 'simulate' ? 'Simulating…' : 'Simulate'}
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={
+                  Boolean(state.pending) ||
+                  !keyColumns.length ||
+                  keyColumns.some((k) => !String(keyText[k] ?? '').trim())
+                }
+                onClick={() => run({ formId, key: keyText }, 'simulate')}
+              >
+                <OrvexaIcon name="play" className="size-4" />{' '}
+                {state.pending === 'simulate' ? 'Simulating…' : 'Simulate'}
               </button>
             </div>
             {keyColumns.length > 1 && (
@@ -137,7 +215,13 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
                   {keyColumns.map((column) => (
                     <div key={column} className="field zrv-admin-field">
                       <label htmlFor={`wf2-who-key-${column}`}>{column}</label>
-                      <input id={`wf2-who-key-${column}`} className="ux-input" maxLength={200} value={keyText[column] ?? ''} onChange={(e) => setKeyText({ ...keyText, [column]: e.target.value })} />
+                      <input
+                        id={`wf2-who-key-${column}`}
+                        className="ux-input"
+                        maxLength={200}
+                        value={keyText[column] ?? ''}
+                        onChange={(e) => setKeyText({ ...keyText, [column]: e.target.value })}
+                      />
                     </div>
                   ))}
                 </div>
@@ -164,16 +248,30 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
       <div className="zrv-wf2-form-grid">
         <div className="field zrv-admin-field">
           <label htmlFor="wf2-who-at">Submitted at (simulation, optional)</label>
-          <input id="wf2-who-at" type="datetime-local" className="ux-input" value={at} onChange={(e) => setAt(e.target.value)} />
-          <small className="zrv-admin-hint">Empty means now. Pick a later moment to see delegations that start then.</small>
+          <input
+            id="wf2-who-at"
+            type="datetime-local"
+            className="ux-input"
+            value={at}
+            onChange={(e) => setAt(e.target.value)}
+          />
+          <small className="zrv-admin-hint">
+            Empty means now. Pick a later moment to see delegations that start then.
+          </small>
         </div>
       </div>
       {mode === 'values' && buttons(false, typedBody)}
 
-      {state.error && <p className="zrv-auth-field-error" role="alert">{state.error.message}</p>}
+      {state.error && (
+        <p className="zrv-auth-field-error" role="alert">
+          {state.error.message}
+        </p>
+      )}
       {/* Always mounted, so screen readers announce each new result. */}
       <div aria-live="polite" aria-busy={Boolean(state.pending) || undefined}>
-        {state.result && <ResolveResult result={state.result} simulated={state.kind === 'simulate'} />}
+        {state.result && (
+          <ResolveResult result={state.result} simulated={state.kind === 'simulate'} />
+        )}
       </div>
     </div>
   )
@@ -182,7 +280,9 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
 function IssueList({ issues }) {
   if (!issues.length) return null
   return (
-    <ul className={`zrv-wf2-findings__list zrv-wf2-findings__list--${issues.some((i) => i.severity === 'ERROR') ? 'error' : 'warning'}`}>
+    <ul
+      className={`zrv-wf2-findings__list zrv-wf2-findings__list--${issues.some((i) => i.severity === 'ERROR') ? 'error' : 'warning'}`}
+    >
       {issues.map((issue, index) => (
         <li key={index}>
           <OrvexaIcon name={issue.severity === 'ERROR' ? 'circle-alert' : 'triangle-alert'} />
@@ -197,48 +297,87 @@ const hours = (n) => (n % 24 === 0 ? `${n / 24} day${n === 24 ? '' : 's'}` : `${
 
 function Timing({ sla }) {
   const parts = []
-  if (sla.dueHours) parts.push(`due ${hours(sla.dueHours)} after arrival${sla.dueAt ? ` (${sla.dueAt})` : ''}`)
-  if (sla.reminderEveryHours) parts.push(`reminder every ${hours(sla.reminderEveryHours)}${sla.firstReminderAt ? ` (first ${sla.firstReminderAt})` : ''}`)
+  if (sla.dueHours)
+    parts.push(`due ${hours(sla.dueHours)} after arrival${sla.dueAt ? ` (${sla.dueAt})` : ''}`)
+  if (sla.reminderEveryHours)
+    parts.push(
+      `reminder every ${hours(sla.reminderEveryHours)}${sla.firstReminderAt ? ` (first ${sla.firstReminderAt})` : ''}`,
+    )
   if (sla.escalateAfterHours) {
     const to = sla.escalateTo.map((p) => p.fullName ?? p.employeeNumber).join(', ')
-    parts.push(`escalates after ${hours(sla.escalateAfterHours)}${to ? ` to ${to}` : ''}${sla.escalationAt ? ` (${sla.escalationAt})` : ''}`)
+    parts.push(
+      `escalates after ${hours(sla.escalateAfterHours)}${to ? ` to ${to}` : ''}${sla.escalationAt ? ` (${sla.escalationAt})` : ''}`,
+    )
   }
-  return <small><OrvexaIcon name="clock" className="size-4" /> {parts.length ? parts.join('; ') : 'No time limit'}</small>
+  return (
+    <small>
+      <OrvexaIcon name="clock" className="size-4" />{' '}
+      {parts.length ? parts.join('; ') : 'No time limit'}
+    </small>
+  )
 }
 
 function ResolveResult({ result, simulated }) {
-  if (result.record && !result.record.found) return <p className="zrv-admin-state" role="status">No record has this key.</p>
-  const blocking = [...result.issues, ...result.levels.flatMap((l) => l.issues)].filter((i) => i.severity === 'ERROR').length
+  if (result.record && !result.record.found)
+    return (
+      <p className="zrv-admin-state" role="status">
+        No record has this key.
+      </p>
+    )
+  const blocking = [...result.issues, ...result.levels.flatMap((l) => l.issues)].filter(
+    (i) => i.severity === 'ERROR',
+  ).length
   return (
     <div className="zrv-wf2-who">
       {simulated && (
         <p className="zrv-admin-hint">
-          <OrvexaIcon name="shield-check" className="size-4" /> Simulation as if submitted at {new Date(result.at).toLocaleString()}. Nothing was saved, no status changed and no email was sent.
+          <OrvexaIcon name="shield-check" className="size-4" /> Simulation as if submitted at{' '}
+          {new Date(result.at).toLocaleString()}. Nothing was saved, no status changed and no email
+          was sent.
         </p>
       )}
       <p>
         {result.route ? (
-          <>Route: <b>{result.route.name}</b></>
+          <>
+            Route: <b>{result.route.name}</b>
+          </>
         ) : (
           <b>No route matches.</b>
         )}{' '}
-        {blocking ? <Badge tone="bad">{blocking} problem{blocking === 1 ? '' : 's'} would stop this request</Badge> : <Badge tone="good">Ready to route</Badge>}
+        {blocking ? (
+          <Badge tone="bad">
+            {blocking} problem{blocking === 1 ? '' : 's'} would stop this request
+          </Badge>
+        ) : (
+          <Badge tone="good">Ready to route</Badge>
+        )}
       </p>
       <IssueList issues={result.issues} />
       <ol className="zrv-wf2-hierarchy__levels">
         {result.levels.map((level) => (
           <li key={level.levelId} className={level.skipped ? 'is-skipped' : undefined}>
             <b>
-              {level.levelName} {level.skipped && <Badge tone="neutral">Skipped — same approver as the previous level</Badge>}
+              {level.levelName}{' '}
+              {level.skipped && (
+                <Badge tone="neutral">Skipped — same approver as the previous level</Badge>
+              )}
             </b>
             <ul className="zrv-wf2-chips">
               {level.approvers.map((p) => (
                 <li key={p.employeeNumber} className={p.canAct ? undefined : 'is-warn'}>
-                  {p.fullName ?? p.employeeNumber} ({p.employeeNumber}){!p.canAct && ' — no app account'}
+                  {p.fullName ?? p.employeeNumber} ({p.employeeNumber})
+                  {!p.canAct && ' — no app account'}
                   {p.delegation && (
                     <>
-                      {' '}→ <b>{p.delegation.holderName ?? 'substitute'}</b> (substitute
-                      {p.delegation.chain.length > 1 ? `, via ${p.delegation.chain.slice(0, -1).map((s) => s.toName).join(' → ')}` : ''})
+                      {' '}
+                      → <b>{p.delegation.holderName ?? 'substitute'}</b> (substitute
+                      {p.delegation.chain.length > 1
+                        ? `, via ${p.delegation.chain
+                            .slice(0, -1)
+                            .map((s) => s.toName)
+                            .join(' → ')}`
+                        : ''}
+                      )
                     </>
                   )}
                 </li>
@@ -246,19 +385,35 @@ function ResolveResult({ result, simulated }) {
             </ul>
             {level.approvers.some((p) => p.delegation) && (
               <small>
-                The substitute may: {level.approvers.find((p) => p.delegation).delegation.allowedActions.map((a) => ACTION_LABELS[a] ?? a).join(', ')}
+                The substitute may:{' '}
+                {level.approvers
+                  .find((p) => p.delegation)
+                  .delegation.allowedActions.map((a) => ACTION_LABELS[a] ?? a)
+                  .join(', ')}
               </small>
             )}
-            {level.approvers.length > 1 && <small>{MODE_LABELS[level.mode]}{level.mode === 'QUORUM' ? ` (${level.quorum})` : ''}</small>}
+            {level.approvers.length > 1 && (
+              <small>
+                {MODE_LABELS[level.mode]}
+                {level.mode === 'QUORUM' ? ` (${level.quorum})` : ''}
+              </small>
+            )}
             {level.fyi.length > 0 && (
               <small>
-                <Badge tone="neutral">FYI</Badge> {level.fyi.map((p) => p.fullName ?? p.employeeNumber).join(', ')}
+                <Badge tone="neutral">FYI</Badge>{' '}
+                {level.fyi.map((p) => p.fullName ?? p.employeeNumber).join(', ')}
               </small>
             )}
             {simulated && !level.skipped && (
               <>
                 <small>
-                  Actions: {level.actions.map((a) => `${ACTION_LABELS[a] ?? a}${level.commentRequired.includes(a) ? ' (comment required)' : ''}`).join(', ')}
+                  Actions:{' '}
+                  {level.actions
+                    .map(
+                      (a) =>
+                        `${ACTION_LABELS[a] ?? a}${level.commentRequired.includes(a) ? ' (comment required)' : ''}`,
+                    )
+                    .join(', ')}
                 </small>
                 <Timing sla={level.sla} />
               </>
@@ -273,14 +428,16 @@ function ResolveResult({ result, simulated }) {
 }
 
 function Emails({ emails }) {
-  if (!emails.length) return <p className="zrv-admin-hint">No emails are chosen for this workflow (step 4).</p>
+  if (!emails.length)
+    return <p className="zrv-admin-hint">No emails are chosen for this workflow (step 4).</p>
   return (
     <section className="zrv-wf2-sim-emails" aria-label="Emails">
       <b>Emails</b>
       {emails.map((email) => (
         <details key={email.event} className="zrv-wf2-card">
           <summary>
-            {TEMPLATE_EVENT_LABELS[email.event]} — <span className="zrv-wf2-code">{email.templateCode}</span>
+            {TEMPLATE_EVENT_LABELS[email.event]} —{' '}
+            <span className="zrv-wf2-code">{email.templateCode}</span>
             {email.problem ? <Badge tone="bad">{email.problem}</Badge> : <> · {email.subject}</>}
           </summary>
           {!email.problem && (
@@ -290,13 +447,21 @@ function Emails({ emails }) {
                   <p key={list}>
                     <b>{list.toUpperCase()}:</b>{' '}
                     {email.recipients[list]
-                      .map((r) => `${r.label}${r.decidedLater ? ' (decided when it happens)' : r.people.length ? ` — ${r.people.join(', ')}` : ' — nobody'}`)
+                      .map(
+                        (r) =>
+                          `${r.label}${r.decidedLater ? ' (decided when it happens)' : r.people.length ? ` — ${r.people.join(', ')}` : ' — nobody'}`,
+                      )
                       .join('; ')}
                   </p>
                 ) : null,
               )}
               {/* Rendered server-side with every value escaped; shown in a sandbox without scripts. */}
-              <iframe title={`Email: ${TEMPLATE_EVENT_LABELS[email.event]}`} sandbox="" srcDoc={email.html} className="zrv-wf2-email__frame" />
+              <iframe
+                title={`Email: ${TEMPLATE_EVENT_LABELS[email.event]}`}
+                sandbox=""
+                srcDoc={email.html}
+                className="zrv-wf2-email__frame"
+              />
             </div>
           )}
         </details>

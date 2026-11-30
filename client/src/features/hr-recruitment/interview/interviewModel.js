@@ -401,11 +401,12 @@ export function validateInterview(form) {
               ? 'Enter whole years of experience from 0 to 50.'
               : ['expectedBasic', 'expectedTotal', 'currentBasic', 'currentTotal'].includes(key)
                 ? 'Enter a salary greater than 0 with up to two decimal places.'
-              : 'Enter a nonnegative amount with up to two decimal places.'
+                : 'Enter a nonnegative amount with up to two decimal places.'
       }
     }
     if (value && type === 'date' && !isReasonableInterviewDate(value))
-      errors[key] = `Choose a valid date from ${INTERVIEW_DATE_YEAR_MIN} through ${INTERVIEW_DATE_YEAR_MAX}.`
+      errors[key] =
+        `Choose a valid date from ${INTERVIEW_DATE_YEAR_MIN} through ${INTERVIEW_DATE_YEAR_MAX}.`
   }
   const amount = (key) => (String(form[key] ?? '').trim() === '' ? null : Number(form[key]))
   if (

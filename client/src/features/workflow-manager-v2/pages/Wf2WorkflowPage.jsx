@@ -14,7 +14,13 @@ import { DraftSaveActions, DraftStatus } from '../components/DraftActions.jsx'
 import FindingsPanel from '../components/FindingsPanel.jsx'
 import SetupTrail from '../components/SetupTrail.jsx'
 import useFormSetup from '../useFormSetup.js'
-import { LifecycleBadge, LookupProblem, StepDot, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
+import {
+  LifecycleBadge,
+  LookupProblem,
+  StepDot,
+  Wf2Feedback,
+  Wf2Page,
+} from '../components/Wf2Ui.jsx'
 import { ActionsStep, ApprovalStep, EmailsStep, FormsStep } from '../designer/DesignerSteps.jsx'
 import { IssuesProvider } from '../designer/designIssues.js'
 import RouteCard from '../designer/RouteCard.jsx'
@@ -22,7 +28,12 @@ import WhoApproves from '../designer/WhoApproves.jsx'
 import useWhoProbe from '../designer/useWhoProbe.js'
 import { NameCodeFields } from '../components/Wf2Fields.jsx'
 import useWf2Action from '../useWf2Action.js'
-import { designFindingsByStep, designStepOf, designSteps, findingRouteIndex } from '../wf2DesignModel.js'
+import {
+  designFindingsByStep,
+  designStepOf,
+  designSteps,
+  findingRouteIndex,
+} from '../wf2DesignModel.js'
 import { publicationActions } from '../wf2MappingModel.js'
 import { PATHS, WF2, suggestCode, codeProblem } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
@@ -63,7 +74,9 @@ function CardHead({ icon, tone = 'primary', id, title, subtitle, aside }) {
 export default function Wf2WorkflowPage() {
   const { workflowId } = useParams()
   const [params, setParams] = useSearchParams()
-  const workflow = useResource(`wf2-workflow:${workflowId}`, (signal) => wf2Service.getWorkflow(workflowId, { signal }))
+  const workflow = useResource(`wf2-workflow:${workflowId}`, (signal) =>
+    wf2Service.getWorkflow(workflowId, { signal }),
+  )
   const { can } = usePermissions()
   const { user } = useAuth()
   const action = useWf2Action()
@@ -120,7 +133,13 @@ export default function Wf2WorkflowPage() {
   }, [hasUnsavedChanges])
 
   return (
-    <ResourceState resource={workflow} label="workflow" empty="Workflow not found." notFound="This workflow does not exist." loadingVariant="form">
+    <ResourceState
+      resource={workflow}
+      label="workflow"
+      empty="Workflow not found."
+      notFound="This workflow does not exist."
+      loadingVariant="form"
+    >
       {(wf) => {
         const requested = params.get('version')
         const selected =
@@ -129,7 +148,10 @@ export default function Wf2WorkflowPage() {
           wf.versions.find((v) => v.lifecycleState === 'PUBLISHED') ??
           wf.versions[0] ??
           null
-        const currentPublishFindings = selected && publishFindings?.versionId === selected.workflowVersionId ? publishFindings.items : []
+        const currentPublishFindings =
+          selected && publishFindings?.versionId === selected.workflowVersionId
+            ? publishFindings.items
+            : []
         const select = (id) =>
           setParams(
             (current) => {
@@ -142,7 +164,12 @@ export default function Wf2WorkflowPage() {
           )
         const copySelected = () => {
           action.reset()
-          setCopy({ workflowName: `${wf.workflowName} (copy)`, workflowCode: suggestCode(`${wf.workflowName} copy`), codeAuto: true, fromVersionId: selected.workflowVersionId })
+          setCopy({
+            workflowName: `${wf.workflowName} (copy)`,
+            workflowCode: suggestCode(`${wf.workflowName} copy`),
+            codeAuto: true,
+            fromVersionId: selected.workflowVersionId,
+          })
         }
         const chooseVersion = (versionId) => {
           if (versionId !== selected.workflowVersionId) {
@@ -154,12 +181,25 @@ export default function Wf2WorkflowPage() {
         // reports the loaded version so we use its current rowVersion and unsaved state.
         const submitAction =
           selected && editorStatus?.versionId === selected.workflowVersionId
-            ? publicationActions(selected, { can, userId: user?.id ?? null, keys: PUBLICATION_KEYS }).find((item) => item.action === 'publish-now')
+            ? publicationActions(selected, {
+                can,
+                userId: user?.id ?? null,
+                keys: PUBLICATION_KEYS,
+              }).find((item) => item.action === 'publish-now')
             : null
         const submit = async () => {
           const outcome = await action.run(
-            () => wf2Service.workflowAction(wf.workflowId, selected.workflowVersionId, submitAction.action, { rowVersion: editorStatus.rowVersion }),
-            { success: (value) => `Version ${value.versionNo} is now ${value.lifecycleState.toLowerCase()}.` },
+            () =>
+              wf2Service.workflowAction(
+                wf.workflowId,
+                selected.workflowVersionId,
+                submitAction.action,
+                { rowVersion: editorStatus.rowVersion },
+              ),
+            {
+              success: (value) =>
+                `Version ${value.versionNo} is now ${value.lifecycleState.toLowerCase()}.`,
+            },
           )
           setConfirmPublish(false)
           if (outcome.status === 'success') {
@@ -173,7 +213,10 @@ export default function Wf2WorkflowPage() {
             }
             workflow.reload()
             select(selected.workflowVersionId)
-          } else if (outcome.status === 'failed' && ['VERSION_NOT_VALID', 'VERSION_NOT_PUBLISHABLE'].includes(outcome.error?.code)) {
+          } else if (
+            outcome.status === 'failed' &&
+            ['VERSION_NOT_VALID', 'VERSION_NOT_PUBLISHABLE'].includes(outcome.error?.code)
+          ) {
             const items = (Array.isArray(outcome.error.details) ? outcome.error.details : [])
               .filter((item) => typeof item.path === 'string' && typeof item.message === 'string')
               .map((item) => ({
@@ -193,21 +236,40 @@ export default function Wf2WorkflowPage() {
             actions={
               <>
                 {forFormId ? (
-                  <button type="button" className="btn-secondary" onClick={() => navigate(PATHS.form(forFormId))}>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => navigate(PATHS.form(forFormId))}
+                  >
                     <OrvexaIcon name="arrow-left" className="size-4" /> Form set-up
                   </button>
                 ) : (
-                  <button type="button" className="btn-secondary" onClick={() => navigate(PATHS.workflows)}>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => navigate(PATHS.workflows)}
+                  >
                     <OrvexaIcon name="arrow-left" className="size-4" /> All workflows
                   </button>
                 )}
                 {selected && can(WF2.WORKFLOWS_CREATE) && (
-                  <button type="button" className="btn-secondary" onClick={() => hasUnsavedChanges ? setConfirmCopy(true) : copySelected()}>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => (hasUnsavedChanges ? setConfirmCopy(true) : copySelected())}
+                  >
                     <OrvexaIcon name="copy" className="size-4" /> Copy to a new workflow
                   </button>
                 )}
                 {can(WF2.WORKFLOWS_UPDATE) && (
-                  <button type="button" className="btn-secondary" onClick={() => { action.reset(); setConfirmActive(true) }}>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => {
+                      action.reset()
+                      setConfirmActive(true)
+                    }}
+                  >
                     {wf.isActive ? 'Deactivate' : 'Activate'}
                   </button>
                 )}
@@ -216,7 +278,13 @@ export default function Wf2WorkflowPage() {
                     type="button"
                     className="btn-primary"
                     disabled={editorStatus.dirty || editorStatus.errors > 0 || action.pending}
-                    title={editorStatus.dirty ? 'Save or discard your changes first.' : editorStatus.errors > 0 ? 'Fix the listed problems before publishing.' : undefined}
+                    title={
+                      editorStatus.dirty
+                        ? 'Save or discard your changes first.'
+                        : editorStatus.errors > 0
+                          ? 'Fix the listed problems before publishing.'
+                          : undefined
+                    }
                     onClick={() => setConfirmPublish(true)}
                   >
                     <OrvexaIcon name="rocket" className="size-4" /> {submitAction.label}
@@ -226,7 +294,14 @@ export default function Wf2WorkflowPage() {
             }
           >
             <Wf2Feedback feedback={confirmActive ? null : action.feedback} />
-            {setup.form.data && <SetupTrail form={setup.form.data} workflows={setup.items} emailsConfigured={setup.emailsConfigured} here="workflow" />}
+            {setup.form.data && (
+              <SetupTrail
+                form={setup.form.data}
+                workflows={setup.items}
+                emailsConfigured={setup.emailsConfigured}
+                here="workflow"
+              />
+            )}
             {selected ? (
               <VersionDesigner
                 key={`${selected.workflowVersionId}:${selected.rowVersion}`}
@@ -244,7 +319,11 @@ export default function Wf2WorkflowPage() {
                   publish: submitAction
                     ? {
                         label: submitAction.label,
-                        blocked: editorStatus.dirty ? 'Save your changes first.' : editorStatus.errors > 0 ? 'Fix the listed problems first.' : null,
+                        blocked: editorStatus.dirty
+                          ? 'Save your changes first.'
+                          : editorStatus.errors > 0
+                            ? 'Fix the listed problems first.'
+                            : null,
                         pending: action.pending,
                         open: () => setConfirmPublish(true),
                       }
@@ -263,7 +342,9 @@ export default function Wf2WorkflowPage() {
                 }}
               />
             ) : (
-              <Panel><p className="zrv-admin-state">This workflow has no versions.</p></Panel>
+              <Panel>
+                <p className="zrv-admin-state">This workflow has no versions.</p>
+              </Panel>
             )}
             {copy && (
               <ConfirmDialog
@@ -271,11 +352,17 @@ export default function Wf2WorkflowPage() {
                 description="The design of the selected version is copied into a new, independent workflow. Form bindings are not copied, so the original keeps serving its forms."
                 confirmLabel="Create copy"
                 pending={action.pending}
-                confirmDisabled={!copy.workflowName.trim() || Boolean(codeProblem(copy.workflowCode))}
+                confirmDisabled={
+                  !copy.workflowName.trim() || Boolean(codeProblem(copy.workflowCode))
+                }
                 onClose={() => setCopy(null)}
                 onConfirm={async () => {
                   const outcome = await action.run(() =>
-                    wf2Service.cloneWorkflow(wf.workflowId, { workflowName: copy.workflowName.trim(), workflowCode: copy.workflowCode.trim(), fromVersionId: copy.fromVersionId }),
+                    wf2Service.cloneWorkflow(wf.workflowId, {
+                      workflowName: copy.workflowName.trim(),
+                      workflowCode: copy.workflowCode.trim(),
+                      fromVersionId: copy.fromVersionId,
+                    }),
                   )
                   if (outcome.status === 'success') {
                     setCopy(null)
@@ -286,17 +373,32 @@ export default function Wf2WorkflowPage() {
               >
                 <NameCodeFields
                   prefix="wf2-copy"
-                  value={{ name: copy.workflowName, code: copy.workflowCode, codeAuto: copy.codeAuto }}
+                  value={{
+                    name: copy.workflowName,
+                    code: copy.workflowCode,
+                    codeAuto: copy.codeAuto,
+                  }}
                   codeError={action.fieldErrors.workflowCode}
                   disabled={action.pending}
-                  onChange={(next) => setCopy({ ...copy, workflowName: next.name, workflowCode: next.code, codeAuto: next.codeAuto })}
+                  onChange={(next) =>
+                    setCopy({
+                      ...copy,
+                      workflowName: next.name,
+                      workflowCode: next.code,
+                      codeAuto: next.codeAuto,
+                    })
+                  }
                 />
               </ConfirmDialog>
             )}
             {blocker.state === 'blocked' && (
               <ConfirmDialog
                 title="Discard unsaved changes?"
-                description={editorStatus?.dirty ? 'Your unsaved edits will be discarded if you continue.' : 'Your changes are saved. Continue to the page you selected.'}
+                description={
+                  editorStatus?.dirty
+                    ? 'Your unsaved edits will be discarded if you continue.'
+                    : 'Your changes are saved. Continue to the page you selected.'
+                }
                 confirmLabel={editorStatus?.dirty ? 'Discard and continue' : 'Continue'}
                 pending={Boolean(editorStatus?.pending)}
                 onClose={() => blocker.reset()}
@@ -310,7 +412,10 @@ export default function Wf2WorkflowPage() {
                 confirmLabel="Continue to copy"
                 pending={Boolean(editorStatus?.pending)}
                 onClose={() => setConfirmCopy(false)}
-                onConfirm={() => { setConfirmCopy(false); copySelected() }}
+                onConfirm={() => {
+                  setConfirmCopy(false)
+                  copySelected()
+                }}
               />
             )}
             {confirmPublish && submitAction && (
@@ -325,14 +430,23 @@ export default function Wf2WorkflowPage() {
             )}
             {confirmActive && (
               <ConfirmDialog
-                title={wf.isActive ? `Deactivate ${wf.workflowCode}?` : `Activate ${wf.workflowCode}?`}
-                description={wf.isActive ? 'A workflow with a published version cannot be deactivated; retire that version first.' : 'The workflow can again receive new versions.'}
+                title={
+                  wf.isActive ? `Deactivate ${wf.workflowCode}?` : `Activate ${wf.workflowCode}?`
+                }
+                description={
+                  wf.isActive
+                    ? 'A workflow with a published version cannot be deactivated; retire that version first.'
+                    : 'The workflow can again receive new versions.'
+                }
                 confirmLabel={wf.isActive ? 'Deactivate' : 'Activate'}
                 danger={wf.isActive}
                 pending={action.pending}
                 onClose={() => setConfirmActive(false)}
                 onConfirm={async () => {
-                  const outcome = await action.run(() => wf2Service.setWorkflowActive(wf.workflowId, !wf.isActive, wf.rowVersion), { success: 'Workflow updated.' })
+                  const outcome = await action.run(
+                    () => wf2Service.setWorkflowActive(wf.workflowId, !wf.isActive, wf.rowVersion),
+                    { success: 'Workflow updated.' },
+                  )
                   if (outcome.status === 'success') setConfirmActive(false)
                   if (outcome.status !== 'ignored') workflow.reload()
                 }}
@@ -345,7 +459,16 @@ export default function Wf2WorkflowPage() {
   )
 }
 
-function VersionDesigner({ workflow, meta, publicationFindings, hasOpenVersion, carry, onEditorStatus, onSelectVersion, onChanged }) {
+function VersionDesigner({
+  workflow,
+  meta,
+  publicationFindings,
+  hasOpenVersion,
+  carry,
+  onEditorStatus,
+  onSelectVersion,
+  onChanged,
+}) {
   const version = useResource(`wf2-wfv:${meta.workflowVersionId}:${meta.rowVersion}`, (signal) =>
     wf2Service.getWorkflowVersion(workflow.workflowId, meta.workflowVersionId, { signal }),
   )
@@ -353,40 +476,66 @@ function VersionDesigner({ workflow, meta, publicationFindings, hasOpenVersion, 
   const roles = useResource('wf2-roles', (signal) => wf2Service.listRoles({ signal }))
   const { can } = usePermissions()
   const templates = useResource(can(WF2.TEMPLATES_VIEW) ? 'wf2-active-templates' : null, (signal) =>
-    wf2Service.listTemplates({ pageSize: 100, status: 'ACTIVE', sortBy: 'TEMPLATE_NAME' }, { signal }),
+    wf2Service.listTemplates(
+      { pageSize: 100, status: 'ACTIVE', sortBy: 'TEMPLATE_NAME' },
+      { signal },
+    ),
   )
-  const forms = useResource('wf2-active-forms', (signal) => wf2Service.listForms({ pageSize: 100, status: 'ACTIVE', sortBy: 'FORM_NAME' }, { signal }))
+  const forms = useResource('wf2-active-forms', (signal) =>
+    wf2Service.listForms({ pageSize: 100, status: 'ACTIVE', sortBy: 'FORM_NAME' }, { signal }),
+  )
   return (
-    <ResourceState resource={version} label="workflow version" empty="" isEmpty={() => false} loadingVariant="form">
+    <ResourceState
+      resource={version}
+      label="workflow version"
+      empty=""
+      isEmpty={() => false}
+      loadingVariant="form"
+    >
       {(detail) => (
         <>
-        <LookupProblem
-          items={[
-            { resource: resolvers, label: 'approver types' },
-            { resource: roles, label: 'roles' },
-            { resource: forms, label: 'forms' },
-            { resource: templates, label: 'email templates' },
-          ]}
-        />
-        <Designer
-          key={detail.rowVersion}
-          workflow={workflow}
-          detail={detail}
-          publicationFindings={publicationFindings}
-          hasOpenVersion={hasOpenVersion}
-          lookups={{ resolvers: resolvers.data ?? [], roles: roles.data ?? [], forms: forms.data?.items ?? [], templates: templates.data?.items ?? [] }}
-          carry={carry}
-          onEditorStatus={onEditorStatus}
-          onSelectVersion={onSelectVersion}
-          onChanged={onChanged}
-        />
+          <LookupProblem
+            items={[
+              { resource: resolvers, label: 'approver types' },
+              { resource: roles, label: 'roles' },
+              { resource: forms, label: 'forms' },
+              { resource: templates, label: 'email templates' },
+            ]}
+          />
+          <Designer
+            key={detail.rowVersion}
+            workflow={workflow}
+            detail={detail}
+            publicationFindings={publicationFindings}
+            hasOpenVersion={hasOpenVersion}
+            lookups={{
+              resolvers: resolvers.data ?? [],
+              roles: roles.data ?? [],
+              forms: forms.data?.items ?? [],
+              templates: templates.data?.items ?? [],
+            }}
+            carry={carry}
+            onEditorStatus={onEditorStatus}
+            onSelectVersion={onSelectVersion}
+            onChanged={onChanged}
+          />
         </>
       )}
     </ResourceState>
   )
 }
 
-function Designer({ workflow, detail, publicationFindings, hasOpenVersion, lookups, carry, onEditorStatus, onSelectVersion, onChanged }) {
+function Designer({
+  workflow,
+  detail,
+  publicationFindings,
+  hasOpenVersion,
+  lookups,
+  carry,
+  onEditorStatus,
+  onSelectVersion,
+  onChanged,
+}) {
   const { can } = usePermissions()
   const action = useWf2Action()
   const initial = {
@@ -414,11 +563,23 @@ function Designer({ workflow, detail, publicationFindings, hasOpenVersion, looku
   // Let the page header offer Publish for this version. The rowVersion is the one
   // loaded by the editor, so a concurrent change is reported instead of silently overwritten.
   useEffect(() => {
-    onEditorStatus({ versionId: detail.workflowVersionId, rowVersion: detail.rowVersion, dirty, errors, pending: action.pending })
+    onEditorStatus({
+      versionId: detail.workflowVersionId,
+      rowVersion: detail.rowVersion,
+      dirty,
+      errors,
+      pending: action.pending,
+    })
   }, [onEditorStatus, detail.workflowVersionId, detail.rowVersion, dirty, errors, action.pending])
   useEffect(() => () => onEditorStatus(null), [onEditorStatus])
   const readOnly = !editable || action.pending
-  const ctx = { ...lookups, readOnly, routeIndex, setRouteIndex, connectedFormId: carry.connectedFormId }
+  const ctx = {
+    ...lookups,
+    readOnly,
+    routeIndex,
+    setRouteIndex,
+    connectedFormId: carry.connectedFormId,
+  }
   const ids = { workflowId: workflow.workflowId, versionId: detail.workflowVersionId }
   // After a change the page reloads and this editor is replaced; the message is carried over.
   const changed = (id, message) => {
@@ -428,7 +589,9 @@ function Designer({ workflow, detail, publicationFindings, hasOpenVersion, looku
   const reload = () => changed(ids.versionId, null)
 
   const save = async () => {
-    const outcome = await action.run(() => wf2Service.updateWorkflowVersion(ids.workflowId, ids.versionId, design, detail.rowVersion))
+    const outcome = await action.run(() =>
+      wf2Service.updateWorkflowVersion(ids.workflowId, ids.versionId, design, detail.rowVersion),
+    )
     if (outcome.status === 'success') {
       setSaveIssues([])
       changed(ids.versionId, 'Draft saved and checked.')
@@ -454,13 +617,17 @@ function Designer({ workflow, detail, publicationFindings, hasOpenVersion, looku
     const key = designStepOf(path)
     return key === 'routes' ? 'levels' : key
   }, [])
-  const openFinding = useCallback((path) => {
-    const route = findingRouteIndex(path)
-    // The design on screen may have fewer routes than the saved checks refer to.
-    if (route !== null) setRouteIndex(Math.min(route, Math.max(design.config.routes.length - 1, 0)))
-    setStep(stepOf(path))
-    setFindingPath(path)
-  }, [design.config.routes.length, setRouteIndex, setStep, stepOf])
+  const openFinding = useCallback(
+    (path) => {
+      const route = findingRouteIndex(path)
+      // The design on screen may have fewer routes than the saved checks refer to.
+      if (route !== null)
+        setRouteIndex(Math.min(route, Math.max(design.config.routes.length - 1, 0)))
+      setStep(stepOf(path))
+      setFindingPath(path)
+    },
+    [design.config.routes.length, setRouteIndex, setStep, stepOf],
+  )
   // A publish attempt is a one-off event: don't jump the user again when only the
   // route count (and therefore openFinding) changes during normal editing.
   const focusPublishedFinding = useEffectEvent((path) => openFinding(path))
@@ -474,13 +641,19 @@ function Designer({ workflow, detail, publicationFindings, hasOpenVersion, looku
     const focusIt = () => {
       const nodes = [...document.querySelectorAll('[data-wf2-path]')]
       const matches = nodes.filter(
-        (node) => findingPath === node.dataset.wf2Path || findingPath.startsWith(`${node.dataset.wf2Path}.`) || findingPath.startsWith(`${node.dataset.wf2Path}[`),
+        (node) =>
+          findingPath === node.dataset.wf2Path ||
+          findingPath.startsWith(`${node.dataset.wf2Path}.`) ||
+          findingPath.startsWith(`${node.dataset.wf2Path}[`),
       )
       const control =
-        matches.find((node) => node.dataset.wf2Path === findingPath && node.matches('input, select, textarea')) ??
-        matches.sort((a, b) => b.dataset.wf2Path.length - a.dataset.wf2Path.length)[0]
+        matches.find(
+          (node) => node.dataset.wf2Path === findingPath && node.matches('input, select, textarea'),
+        ) ?? matches.sort((a, b) => b.dataset.wf2Path.length - a.dataset.wf2Path.length)[0]
       if (control) {
-        const input = control.matches('input, select, textarea, button') ? control : control.querySelector('input, select, textarea, button')
+        const input = control.matches('input, select, textarea, button')
+          ? control
+          : control.querySelector('input, select, textarea, button')
         if (input && !input.disabled) {
           input.focus({ preventScroll: true })
           input.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -489,7 +662,10 @@ function Designer({ workflow, detail, publicationFindings, hasOpenVersion, looku
         }
         control.classList.add('is-finding-target')
         window.clearTimeout(highlightTimer.current)
-        highlightTimer.current = window.setTimeout(() => control.classList.remove('is-finding-target'), 4000)
+        highlightTimer.current = window.setTimeout(
+          () => control.classList.remove('is-finding-target'),
+          4000,
+        )
       }
       setFindingPath(null)
     }
@@ -505,7 +681,9 @@ function Designer({ workflow, detail, publicationFindings, hasOpenVersion, looku
     const routes = counts.routes ?? { errors: 0, warnings: 0 }
     return { errors: own.errors + routes.errors, warnings: own.warnings + routes.warnings }
   }
-  const checkPercent = findings.length ? Math.round(((findings.length - errors) / findings.length) * 100) : 100
+  const checkPercent = findings.length
+    ? Math.round(((findings.length - errors) / findings.length) * 100)
+    : 100
   const levelCount = design.config.routes.reduce((total, route) => total + route.levels.length, 0)
   const canNewVersion = !hasOpenVersion && workflow.isActive && can(WF2.WORKFLOWS_CREATE)
   const canDeleteDraft = detail.lifecycleState === 'DRAFT' && can(WF2.WORKFLOWS_DELETE)
@@ -513,198 +691,321 @@ function Designer({ workflow, detail, publicationFindings, hasOpenVersion, looku
   return (
     <>
       <IssuesProvider value={findings}>
-      <nav className="zrv-wf2-tabs zrv-wf2-stepper zrv-wf2-designersteps" aria-label="Designer steps">
-        {steps.map((s, index) => {
-          const c = stepCounts(s.key)
-          return (
-            <button key={s.key} type="button" className="zrv-wf2-tab" data-state={c.errors ? 'todo' : 'none'} aria-current={shown === s.key ? 'step' : undefined} onClick={() => { setStep(s.key); setShowGuide(false) }}>
-              <span className="zrv-wf2-tab__no">{index + 1}</span>
-              <span className="zrv-wf2-tab__label">
-                {s.label}
-                {s.optional && <small>Optional</small>}
-              </span>
-              <StepDot counts={c} />
-            </button>
-          )
-        })}
-      </nav>
-      <div className="zrv-wf2-mapwork">
-        <section className="zrv-admin-panel zrv-wf2-mapmain" aria-label="Workflow designer">
-          <Wf2Feedback
-            feedback={confirmDelete ? null : (action.feedback ?? carry.flash)}
-            onDismiss={() => { action.setFeedback(null); carry.setFlash(null) }}
-            onReload={reload}
-            focus
-          />
-          <div className="zrv-wf2-mapmain__head">
-            <div>
-              <span className="zrv-wf2-mapmain__count">
-                Step {stepIndex + 1} of {steps.length}
-                {current.optional && <span className="zrv-wf2-mapmain__optional">Optional</span>}
-              </span>
-              <h2>{current.label}</h2>
-              <p>{current.hint}</p>
-            </div>
-            <div className="zrv-wf2-help">
-              <button type="button" className="zrv-wf2-help__trigger" aria-label="What to do here" aria-expanded={showGuide} title="What to do here" onClick={() => setShowGuide((was) => !was)}>
-                <OrvexaIcon name="lightbulb" className="size-4" />
+        <nav
+          className="zrv-wf2-tabs zrv-wf2-stepper zrv-wf2-designersteps"
+          aria-label="Designer steps"
+        >
+          {steps.map((s, index) => {
+            const c = stepCounts(s.key)
+            return (
+              <button
+                key={s.key}
+                type="button"
+                className="zrv-wf2-tab"
+                data-state={c.errors ? 'todo' : 'none'}
+                aria-current={shown === s.key ? 'step' : undefined}
+                onClick={() => {
+                  setStep(s.key)
+                  setShowGuide(false)
+                }}
+              >
+                <span className="zrv-wf2-tab__no">{index + 1}</span>
+                <span className="zrv-wf2-tab__label">
+                  {s.label}
+                  {s.optional && <small>Optional</small>}
+                </span>
+                <StepDot counts={c} />
               </button>
-              {showGuide && (
-                <div className="zrv-wf2-help__pop" role="tooltip">
-                  <strong>What to do here</strong>
-                  <ol>
-                    {current.guide.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ol>
-                  <button type="button" onClick={() => setShowGuide(false)}>Got it</button>
-                </div>
-              )}
-            </div>
-          </div>
-          {!editable && (
-            <p className="zrv-wf2-mapmain__readonly">
-              <OrvexaIcon name="lock" className="size-4" /> Read only. A published version never changes; use New version to change it.
-            </p>
-          )}
-
-          <div className="zrv-wf2-mapmain__body">
-            {shown === 'review' ? (
-              <div className="zrv-wf2-step">
-                <WhoApproves workflowId={ids.workflowId} versionId={ids.versionId} config={detail.config} bindings={detail.bindings} dirty={dirty} probe={whoProbe} />
-                <details className="zrv-wf2-more">
-                  <summary>Start or end date (optional)</summary>
-                  <div className="zrv-wf2-form-grid">
-                    {[
-                      ['effectiveFrom', 'Starts on'],
-                      ['effectiveTo', 'Ends on'],
-                    ].map(([key, label]) => (
-                      <div key={key} className="field zrv-admin-field">
-                        <label htmlFor={`wf2-${key}`}>{label}</label>
-                        <input id={`wf2-${key}`} className="ux-input" type="date" value={dateInput(design[key])} disabled={readOnly} onChange={(e) => setDesign({ ...design, [key]: isoFromDate(e.target.value) })} />
-                      </div>
-                    ))}
-                  </div>
-                </details>
-              </div>
-            ) : (
-              <Current design={design} onChange={(next) => { setSaveIssues([]); setDesign(next) }} ctx={ctx} />
-            )}
-          </div>
-
-          <div className="zrv-wf2-mapmain__nav">
-            <button type="button" className="btn-secondary" disabled={stepIndex <= 0} onClick={() => setStep(steps[stepIndex - 1].key)}>
-              <OrvexaIcon name="arrow-left" className="size-4" /> Back
-            </button>
-            <span>Step {stepIndex + 1} of {steps.length}</span>
-            {stepIndex < steps.length - 1 ? (
-              <button type="button" className="btn-primary" onClick={() => setStep(steps[stepIndex + 1].key)}>
-                Next: {steps[stepIndex + 1].label} <OrvexaIcon name="arrow-right" className="size-4" />
-              </button>
-            ) : carry.publish ? (
-              <span className="zrv-wf2-navpublish">
-                {carry.publish.blocked && <small>{carry.publish.blocked}</small>}
-                <button type="button" className="btn-primary" disabled={Boolean(carry.publish.blocked) || carry.publish.pending} onClick={carry.publish.open}>
-                  <OrvexaIcon name="rocket" className="size-4" /> {carry.publish.label}
-                </button>
-              </span>
-            ) : (
-              <span />
-            )}
-          </div>
-        </section>
-
-        <aside className="zrv-wf2-mapside zrv-wf2-designside" aria-label="Save, checks and publication">
-          <section className="zrv-wf2-mapside__card zrv-wf2-mapside__savecard zrv-wf2-designside__save zrv-wf2-statuscard" aria-label="Workflow status and draft actions">
-            <CardHead
-              icon="activity"
-              title="Workflow status"
-              subtitle={workflow.isActive ? 'Available for new requests' : 'Paused for new requests'}
-              aside={<ActiveBadge active={workflow.isActive} />}
+            )
+          })}
+        </nav>
+        <div className="zrv-wf2-mapwork">
+          <section className="zrv-admin-panel zrv-wf2-mapmain" aria-label="Workflow designer">
+            <Wf2Feedback
+              feedback={confirmDelete ? null : (action.feedback ?? carry.flash)}
+              onDismiss={() => {
+                action.setFeedback(null)
+                carry.setFlash(null)
+              }}
+              onReload={reload}
+              focus
             />
-            <div className="zrv-wf2-statuscard__versions">
-              <span className="zrv-wf2-cardlabel">Versions</span>
-              <nav className="zrv-wf2-versions" aria-label="Versions">
-                {workflow.versions.map((v) => (
-                  <button key={v.workflowVersionId} type="button" className="zrv-wf2-version" aria-current={v.workflowVersionId === detail.workflowVersionId ? 'true' : undefined} onClick={() => onSelectVersion(v.workflowVersionId)}>
-                    Version {v.versionNo} <LifecycleBadge state={v.lifecycleState} />
-                  </button>
-                ))}
-              </nav>
-            </div>
-            {editable && (
-              <div className="zrv-wf2-designside__status">
-                <DraftStatus dirty={dirty} />
+            <div className="zrv-wf2-mapmain__head">
+              <div>
+                <span className="zrv-wf2-mapmain__count">
+                  Step {stepIndex + 1} of {steps.length}
+                  {current.optional && <span className="zrv-wf2-mapmain__optional">Optional</span>}
+                </span>
+                <h2>{current.label}</h2>
+                <p>{current.hint}</p>
               </div>
-            )}
-            {(editable || canDeleteDraft) && (
-              <DraftSaveActions
-                dirty={dirty}
-                pending={action.pending}
-                canEdit={editable}
-                onDiscard={() => { setSaveIssues([]); setDesign(initial) }}
-                onSave={save}
-                leading={
-                  canDeleteDraft ? (
-                    <button type="button" className="zrv-wf2-remove zrv-wf2-remove--button" disabled={action.pending} onClick={() => setConfirmDelete(true)}>
-                      <OrvexaIcon name="trash-2" className="size-4" /> Delete draft
-                    </button>
-                  ) : null
-                }
-              />
-            )}
-            {canNewVersion && (
-              <div className="zrv-wf2-mapside__more">
+              <div className="zrv-wf2-help">
                 <button
                   type="button"
-                  className="zrv-admin-link"
-                  disabled={action.pending}
-                  onClick={async () => {
-                    const outcome = await action.run(() => wf2Service.createWorkflowVersion(ids.workflowId, ids.versionId))
-                    if (outcome.status === 'success') changed(outcome.value.workflowVersionId, `Version ${outcome.value.versionNo} created as a draft.`)
-                  }}
+                  className="zrv-wf2-help__trigger"
+                  aria-label="What to do here"
+                  aria-expanded={showGuide}
+                  title="What to do here"
+                  onClick={() => setShowGuide((was) => !was)}
                 >
-                  <OrvexaIcon name="copy" className="size-4" /> New version
+                  <OrvexaIcon name="lightbulb" className="size-4" />
                 </button>
+                {showGuide && (
+                  <div className="zrv-wf2-help__pop" role="tooltip">
+                    <strong>What to do here</strong>
+                    <ol>
+                      {current.guide.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ol>
+                    <button type="button" onClick={() => setShowGuide(false)}>
+                      Got it
+                    </button>
+                  </div>
+                )}
               </div>
+            </div>
+            {!editable && (
+              <p className="zrv-wf2-mapmain__readonly">
+                <OrvexaIcon name="lock" className="size-4" /> Read only. A published version never
+                changes; use New version to change it.
+              </p>
             )}
+
+            <div className="zrv-wf2-mapmain__body">
+              {shown === 'review' ? (
+                <div className="zrv-wf2-step">
+                  <WhoApproves
+                    workflowId={ids.workflowId}
+                    versionId={ids.versionId}
+                    config={detail.config}
+                    bindings={detail.bindings}
+                    dirty={dirty}
+                    probe={whoProbe}
+                  />
+                  <details className="zrv-wf2-more">
+                    <summary>Start or end date (optional)</summary>
+                    <div className="zrv-wf2-form-grid">
+                      {[
+                        ['effectiveFrom', 'Starts on'],
+                        ['effectiveTo', 'Ends on'],
+                      ].map(([key, label]) => (
+                        <div key={key} className="field zrv-admin-field">
+                          <label htmlFor={`wf2-${key}`}>{label}</label>
+                          <input
+                            id={`wf2-${key}`}
+                            className="ux-input"
+                            type="date"
+                            value={dateInput(design[key])}
+                            disabled={readOnly}
+                            onChange={(e) =>
+                              setDesign({ ...design, [key]: isoFromDate(e.target.value) })
+                            }
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                </div>
+              ) : (
+                <Current
+                  design={design}
+                  onChange={(next) => {
+                    setSaveIssues([])
+                    setDesign(next)
+                  }}
+                  ctx={ctx}
+                />
+              )}
+            </div>
+
+            <div className="zrv-wf2-mapmain__nav">
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={stepIndex <= 0}
+                onClick={() => setStep(steps[stepIndex - 1].key)}
+              >
+                <OrvexaIcon name="arrow-left" className="size-4" /> Back
+              </button>
+              <span>
+                Step {stepIndex + 1} of {steps.length}
+              </span>
+              {stepIndex < steps.length - 1 ? (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => setStep(steps[stepIndex + 1].key)}
+                >
+                  Next: {steps[stepIndex + 1].label}{' '}
+                  <OrvexaIcon name="arrow-right" className="size-4" />
+                </button>
+              ) : carry.publish ? (
+                <span className="zrv-wf2-navpublish">
+                  {carry.publish.blocked && <small>{carry.publish.blocked}</small>}
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    disabled={Boolean(carry.publish.blocked) || carry.publish.pending}
+                    onClick={carry.publish.open}
+                  >
+                    <OrvexaIcon name="rocket" className="size-4" /> {carry.publish.label}
+                  </button>
+                </span>
+              ) : (
+                <span />
+              )}
+            </div>
           </section>
 
-          <section className="zrv-wf2-mapside__card zrv-wf2-designside__checks" aria-labelledby="wf2-checks-title">
-            <CardHead
-              id="wf2-checks-title"
-              icon={errors ? 'shield-alert' : 'shield-check'}
-              tone={errors ? 'warn' : 'good'}
-              title="Checks"
-              subtitle={errors ? 'Fix these before publishing' : 'Everything looks good'}
-              aside={<span className={`zrv-wf2-mapside__score${errors ? '' : ' is-done'}`}>{errors ? `${errors} to fix` : 'Ready'}</span>}
-            />
-            <div className="zrv-wf2-checkmeter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={checkPercent} aria-label="Checks readiness">
-              <span style={{ width: `${checkPercent}%` }} />
-            </div>
-            {dirty && <p className="zrv-wf2-mapside__note">Save to check your changes.</p>}
-            <div className="zrv-wf2-designside__scroll">
-              <FindingsPanel findings={findings} stepOf={stepOf} steps={steps} onOpen={openFinding} />
-            </div>
-          </section>
+          <aside
+            className="zrv-wf2-mapside zrv-wf2-designside"
+            aria-label="Save, checks and publication"
+          >
+            <section
+              className="zrv-wf2-mapside__card zrv-wf2-mapside__savecard zrv-wf2-designside__save zrv-wf2-statuscard"
+              aria-label="Workflow status and draft actions"
+            >
+              <CardHead
+                icon="activity"
+                title="Workflow status"
+                subtitle={
+                  workflow.isActive ? 'Available for new requests' : 'Paused for new requests'
+                }
+                aside={<ActiveBadge active={workflow.isActive} />}
+              />
+              <div className="zrv-wf2-statuscard__versions">
+                <span className="zrv-wf2-cardlabel">Versions</span>
+                <nav className="zrv-wf2-versions" aria-label="Versions">
+                  {workflow.versions.map((v) => (
+                    <button
+                      key={v.workflowVersionId}
+                      type="button"
+                      className="zrv-wf2-version"
+                      aria-current={
+                        v.workflowVersionId === detail.workflowVersionId ? 'true' : undefined
+                      }
+                      onClick={() => onSelectVersion(v.workflowVersionId)}
+                    >
+                      Version {v.versionNo} <LifecycleBadge state={v.lifecycleState} />
+                    </button>
+                  ))}
+                </nav>
+              </div>
+              {editable && (
+                <div className="zrv-wf2-designside__status">
+                  <DraftStatus dirty={dirty} />
+                </div>
+              )}
+              {(editable || canDeleteDraft) && (
+                <DraftSaveActions
+                  dirty={dirty}
+                  pending={action.pending}
+                  canEdit={editable}
+                  onDiscard={() => {
+                    setSaveIssues([])
+                    setDesign(initial)
+                  }}
+                  onSave={save}
+                  leading={
+                    canDeleteDraft ? (
+                      <button
+                        type="button"
+                        className="zrv-wf2-remove zrv-wf2-remove--button"
+                        disabled={action.pending}
+                        onClick={() => setConfirmDelete(true)}
+                      >
+                        <OrvexaIcon name="trash-2" className="size-4" /> Delete draft
+                      </button>
+                    ) : null
+                  }
+                />
+              )}
+              {canNewVersion && (
+                <div className="zrv-wf2-mapside__more">
+                  <button
+                    type="button"
+                    className="zrv-admin-link"
+                    disabled={action.pending}
+                    onClick={async () => {
+                      const outcome = await action.run(() =>
+                        wf2Service.createWorkflowVersion(ids.workflowId, ids.versionId),
+                      )
+                      if (outcome.status === 'success')
+                        changed(
+                          outcome.value.workflowVersionId,
+                          `Version ${outcome.value.versionNo} created as a draft.`,
+                        )
+                    }}
+                  >
+                    <OrvexaIcon name="copy" className="size-4" /> New version
+                  </button>
+                </div>
+              )}
+            </section>
 
-          <section className="zrv-wf2-mapside__card zrv-wf2-routecard" aria-labelledby="wf2-route-title">
-            <CardHead
-              id="wf2-route-title"
-              icon="route"
-              tone="accent"
-              title="Approval route"
-              subtitle="Updates as you edit the design"
-              aside={dirty && <span className="zrv-wf2-designside__live">Live</span>}
-            />
-            <RouteCard config={design.config} designMode={design.designMode} roles={lookups.roles} onOpen={setStep} />
-            <p className="zrv-wf2-routecard__foot">
-              <OrvexaIcon name="info" className="size-4" />
-              {levelCount} approval level{levelCount === 1 ? '' : 's'} · select a level to edit it
-            </p>
-          </section>
-        </aside>
-      </div>
+            <section
+              className="zrv-wf2-mapside__card zrv-wf2-designside__checks"
+              aria-labelledby="wf2-checks-title"
+            >
+              <CardHead
+                id="wf2-checks-title"
+                icon={errors ? 'shield-alert' : 'shield-check'}
+                tone={errors ? 'warn' : 'good'}
+                title="Checks"
+                subtitle={errors ? 'Fix these before publishing' : 'Everything looks good'}
+                aside={
+                  <span className={`zrv-wf2-mapside__score${errors ? '' : ' is-done'}`}>
+                    {errors ? `${errors} to fix` : 'Ready'}
+                  </span>
+                }
+              />
+              <div
+                className="zrv-wf2-checkmeter"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={checkPercent}
+                aria-label="Checks readiness"
+              >
+                <span style={{ width: `${checkPercent}%` }} />
+              </div>
+              {dirty && <p className="zrv-wf2-mapside__note">Save to check your changes.</p>}
+              <div className="zrv-wf2-designside__scroll">
+                <FindingsPanel
+                  findings={findings}
+                  stepOf={stepOf}
+                  steps={steps}
+                  onOpen={openFinding}
+                />
+              </div>
+            </section>
+
+            <section
+              className="zrv-wf2-mapside__card zrv-wf2-routecard"
+              aria-labelledby="wf2-route-title"
+            >
+              <CardHead
+                id="wf2-route-title"
+                icon="route"
+                tone="accent"
+                title="Approval route"
+                subtitle="Updates as you edit the design"
+                aside={dirty && <span className="zrv-wf2-designside__live">Live</span>}
+              />
+              <RouteCard
+                config={design.config}
+                designMode={design.designMode}
+                roles={lookups.roles}
+                onOpen={setStep}
+              />
+              <p className="zrv-wf2-routecard__foot">
+                <OrvexaIcon name="info" className="size-4" />
+                {levelCount} approval level{levelCount === 1 ? '' : 's'} · select a level to edit it
+              </p>
+            </section>
+          </aside>
+        </div>
       </IssuesProvider>
 
       {confirmDelete && (
@@ -716,7 +1017,9 @@ function Designer({ workflow, detail, publicationFindings, hasOpenVersion, looku
           pending={action.pending}
           onClose={() => setConfirmDelete(false)}
           onConfirm={async () => {
-            const outcome = await action.run(() => wf2Service.deleteWorkflowVersion(ids.workflowId, ids.versionId, detail.rowVersion))
+            const outcome = await action.run(() =>
+              wf2Service.deleteWorkflowVersion(ids.workflowId, ids.versionId, detail.rowVersion),
+            )
             if (outcome.status === 'success') {
               setConfirmDelete(false)
               onChanged(null)

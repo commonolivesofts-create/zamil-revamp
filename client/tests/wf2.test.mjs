@@ -5,7 +5,11 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { ApiError, createApiClient } from '../src/services/api/apiClient.js'
 import { createCsrfStore } from '../src/services/api/csrfStore.js'
-import { readForm, readOverview, readPage } from '../src/features/workflow-manager-v2/wf2Contract.js'
+import {
+  readForm,
+  readOverview,
+  readPage,
+} from '../src/features/workflow-manager-v2/wf2Contract.js'
 import { createWf2Service } from '../src/features/workflow-manager-v2/wf2Service.js'
 import {
   PATHS,
@@ -60,7 +64,12 @@ function serviceWith(responder) {
   const { fetchImpl, calls } = recordingFetch(responder)
   const csrfStore = createCsrfStore()
   csrfStore.setSessionToken(SESSION_TOKEN)
-  const client = createApiClient({ baseUrl: '/api/v1', fetchImpl, csrfStore, onUnauthorized: () => {} })
+  const client = createApiClient({
+    baseUrl: '/api/v1',
+    fetchImpl,
+    csrfStore,
+    onUnauthorized: () => {},
+  })
   return { service: createWf2Service({ client }), calls }
 }
 const body = (call) => (call.init.body === undefined ? undefined : JSON.parse(call.init.body))
@@ -77,7 +86,10 @@ test('readForm keeps documented fields and rejects malformed responses', () => {
     { publishedWorkflowCount: -1 },
     { handlerRegistered: 'yes' },
   ]) {
-    assert.throws(() => readForm(form(bad)), (error) => error instanceof ApiError && error.code === 'INVALID_RESPONSE')
+    assert.throws(
+      () => readForm(form(bad)),
+      (error) => error instanceof ApiError && error.code === 'INVALID_RESPONSE',
+    )
   }
 })
 
@@ -98,9 +110,24 @@ test('readOverview and readPage validate their shapes', () => {
 // -------------------------------------------------------------------------------------- service
 test('service calls the V2 prefix, never the V1 Workflow Manager API', async () => {
   const { service, calls } = serviceWith(() =>
-    success([form()], 200, { pagination: { page: 1, limit: 20, total: 1, totalPages: 1, hasNextPage: false, hasPreviousPage: false } }),
+    success([form()], 200, {
+      pagination: {
+        page: 1,
+        limit: 20,
+        total: 1,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      },
+    }),
   )
-  const page = await service.listForms({ page: 1, pageSize: 20, search: 'req', moduleCode: '', status: undefined })
+  const page = await service.listForms({
+    page: 1,
+    pageSize: 20,
+    search: 'req',
+    moduleCode: '',
+    status: undefined,
+  })
   assert.equal(page.items.length, 1)
   const url = new URL(calls[0].url, 'http://x')
   assert.equal(url.pathname, '/api/v1/workflow-v2/forms')
@@ -109,7 +136,9 @@ test('service calls the V2 prefix, never the V1 Workflow Manager API', async () 
 })
 
 test('state changes send the CSRF token and the row version', async () => {
-  const { service, calls } = serviceWith(() => success(form({ runtimeEnabled: true, rowVersion: 2 })))
+  const { service, calls } = serviceWith(() =>
+    success(form({ runtimeEnabled: true, rowVersion: 2 })),
+  )
   await service.setFormRuntime('7', true, { rowVersion: 1, confirmation: true, note: 'cutover' })
   assert.equal(calls[0].init.method, 'POST')
   assert.match(calls[0].url, /\/workflow-v2\/forms\/7\/runtime\/enable$/)
@@ -122,8 +151,14 @@ test('state changes send the CSRF token and the row version', async () => {
 
 test('invalid identifiers and row versions are refused before any request', async () => {
   const { service, calls } = serviceWith(() => success(form()))
-  await assert.rejects(() => service.getForm('../users'), (error) => error.code === 'INVALID_ID')
-  await assert.rejects(() => service.setFormActive('7', true, 0), (error) => error.code === 'INVALID_REQUEST')
+  await assert.rejects(
+    () => service.getForm('../users'),
+    (error) => error.code === 'INVALID_ID',
+  )
+  await assert.rejects(
+    () => service.setFormActive('7', true, 0),
+    (error) => error.code === 'INVALID_REQUEST',
+  )
   assert.equal(calls.length, 0)
 })
 
@@ -139,8 +174,21 @@ test('form validation mirrors the backend rules', () => {
     triggerEvents: [],
   }
   const errors = validateForm(values, { isNew: true })
-  assert.deepEqual(Object.keys(errors).sort(), ['detailRoute', 'formCode', 'formName', 'moduleCode', 'triggerEvents'])
-  const ok = { ...values, formCode: 'PERSONNEL_REQUISITION', formName: 'PR', moduleCode: 'HR', detailRoute: '/hr/requisitions/:id', triggerEvents: ['SUBMIT'] }
+  assert.deepEqual(Object.keys(errors).sort(), [
+    'detailRoute',
+    'formCode',
+    'formName',
+    'moduleCode',
+    'triggerEvents',
+  ])
+  const ok = {
+    ...values,
+    formCode: 'PERSONNEL_REQUISITION',
+    formName: 'PR',
+    moduleCode: 'HR',
+    detailRoute: '/hr/requisitions/:id',
+    triggerEvents: ['SUBMIT'],
+  }
   assert.deepEqual(validateForm(ok, { isNew: true }), {})
   assert.equal('formCode' in formPayload(ok, { isNew: false }), false)
   assert.equal(formPayload(ok, { isNew: true }).businessOwner, null)
@@ -152,16 +200,27 @@ test('journey and readiness reflect the setup state', () => {
     ['done', 'current', 'pending', 'pending', 'pending'],
   )
   assert.equal(readinessOf(form()).label, 'Needs data mapping')
-  assert.equal(readinessOf(form({ publishedMappingNo: 1, publishedWorkflowCount: 1 })).label, 'Awaiting form integration')
-  assert.equal(readinessOf(form({ publishedWorkflowCount: 1, handlerRegistered: true, runtimeEnabled: true })).label, 'Live')
+  assert.equal(
+    readinessOf(form({ publishedMappingNo: 1, publishedWorkflowCount: 1 })).label,
+    'Awaiting form integration',
+  )
+  assert.equal(
+    readinessOf(form({ publishedWorkflowCount: 1, handlerRegistered: true, runtimeEnabled: true }))
+      .label,
+    'Live',
+  )
   assert.equal(readinessOf(form({ isActive: false })).label, 'Inactive')
 })
 
 test('the guided set-up moves step by step and never creates a second workflow', () => {
-  const states = (f, wfs, emailsConfigured = true) => setupSteps(f, wfs, emailsConfigured).map((s) => s.state)
+  const states = (f, wfs, emailsConfigured = true) =>
+    setupSteps(f, wfs, emailsConfigured).map((s) => s.state)
   // Registered only: mapping is next; later steps are locked (no link).
   const fresh = setupSteps(form())
-  assert.deepEqual(fresh.map((s) => s.state), ['done', 'current', 'pending', 'pending', 'pending'])
+  assert.deepEqual(
+    fresh.map((s) => s.state),
+    ['done', 'current', 'pending', 'pending', 'pending'],
+  )
   assert.equal(fresh[1].to, '/workflow-manager-v2/forms/7/mapping')
   assert.equal(fresh[3].to, null)
   // Mapping published: emails come next, then a new workflow for this form.
@@ -172,16 +231,32 @@ test('the guided set-up moves step by step and never creates a second workflow',
   // A draft workflow exists: continue it (test and publish), never a new one.
   const draft = { workflowId: '40', latestState: 'DRAFT', publishedVersionNo: null }
   assert.deepEqual(states(mapped, [draft]), ['done', 'done', 'done', 'current', 'pending'])
-  assert.equal(nextSetupStep(mapped, [draft], true).to, '/workflow-manager-v2/workflows/40?forForm=7&step=review')
+  assert.equal(
+    nextSetupStep(mapped, [draft], true).to,
+    '/workflow-manager-v2/workflows/40?forForm=7&step=review',
+  )
   // Published: go live is last; live means done.
-  const published = form({ publishedMappingNo: 1, publishedWorkflowCount: 1, handlerRegistered: true })
+  const published = form({
+    publishedMappingNo: 1,
+    publishedWorkflowCount: 1,
+    handlerRegistered: true,
+  })
   assert.equal(nextSetupStep(published, [{ ...draft, publishedVersionNo: 1 }]).key, 'live')
   assert.equal(nextSetupStep({ ...published, runtimeEnabled: true }, []), null)
 })
 
 test('filters from the URL are sanitised', () => {
-  const filters = readFormFilters(new URLSearchParams('page=-3&moduleCode=hr;drop&status=X&sortBy=EVIL'))
-  assert.deepEqual(filters, { page: 1, search: '', moduleCode: '', status: '', sortBy: 'FORM_CODE', sortDir: 'asc' })
+  const filters = readFormFilters(
+    new URLSearchParams('page=-3&moduleCode=hr;drop&status=X&sortBy=EVIL'),
+  )
+  assert.deepEqual(filters, {
+    page: 1,
+    search: '',
+    moduleCode: '',
+    status: '',
+    sortBy: 'FORM_CODE',
+    sortDir: 'asc',
+  })
 })
 
 test('failures explain runtime blockers in business language', async () => {
@@ -217,15 +292,21 @@ test('client permission keys equal the backend V2 catalogue and routes', async (
   const routes = await read('../../server/src/modules/workflow-manager-v2/wf2.routes.js')
   const v2 = registry.modules.find((m) => m.code === 'WORKFLOW_MANAGER_V2')
   const clientKeys = new Set(v2.resources.flatMap((r) => r.actions.map((a) => `${r.code}:${a}`)))
-  for (const match of catalog.matchAll(/^\s+([A-Z_]+): key\('([A-Z_]+)'\), \/\/ ([A-Z _]+?)(?: \(|$)/gm)) {
+  for (const match of catalog.matchAll(
+    /^\s+([A-Z_]+): key\('([A-Z_]+)'\), \/\/ ([A-Z _]+?)(?: \(|$)/gm,
+  )) {
     const [, , resource, actions] = match
     for (const action of actions.trim().split(/\s+/)) {
-      assert.ok(clientKeys.has(`${resource}:${action}`), `${resource}:${action} missing in client registry`)
+      assert.ok(
+        clientKeys.has(`${resource}:${action}`),
+        `${resource}:${action} missing in client registry`,
+      )
     }
   }
   const used = [...routes.matchAll(/\[P\.([A-Z_]+), '([A-Z_]+)'\]/g)].map(([, r, a]) => `${r}:${a}`)
   assert.ok(used.length > 5)
-  for (const key of used) assert.ok(clientKeys.has(key), `${key} used by a route but not registered`)
+  for (const key of used)
+    assert.ok(clientKeys.has(key), `${key} used by a route but not registered`)
   for (const key of Object.values(WF2)) {
     const [, resourceAction] = key.split('.')
     assert.ok(clientKeys.has(resourceAction), `${key} unknown`)
@@ -233,36 +314,84 @@ test('client permission keys equal the backend V2 catalogue and routes', async (
 })
 
 test('register form: catalogue form codes are matched as you type and fill name and module', async () => {
-  const { matchFormCodes, applyFormCode } = await import('../src/features/workflow-manager-v2/wf2Model.js')
+  const { matchFormCodes, applyFormCode } =
+    await import('../src/features/workflow-manager-v2/wf2Model.js')
   const { readFormCodeOption } = await import('../src/features/workflow-manager-v2/wf2Contract.js')
   const options = [
-    { formCode: 'REQUISITIONS', formName: 'Personal Requisitions', moduleCode: 'HR', moduleName: 'Human Resources', registeredFormId: null },
-    { formCode: 'SICK_LEAVE', formName: 'Sick leave', moduleCode: 'HR_EMPLOYEE_SERVICES', moduleName: 'Employee services', registeredFormId: null },
-    { formCode: 'SICK_LEAVE_REPORT', formName: 'Sick leave report', moduleCode: 'HR_EMPLOYEE_SERVICES', moduleName: 'Employee services', registeredFormId: '4' },
-    { formCode: 'TRANSFER', formName: 'Transfer request', moduleCode: 'HR_EMPLOYEE_SERVICES', moduleName: 'Employee services', registeredFormId: null },
+    {
+      formCode: 'REQUISITIONS',
+      formName: 'Personal Requisitions',
+      moduleCode: 'HR',
+      moduleName: 'Human Resources',
+      registeredFormId: null,
+    },
+    {
+      formCode: 'SICK_LEAVE',
+      formName: 'Sick leave',
+      moduleCode: 'HR_EMPLOYEE_SERVICES',
+      moduleName: 'Employee services',
+      registeredFormId: null,
+    },
+    {
+      formCode: 'SICK_LEAVE_REPORT',
+      formName: 'Sick leave report',
+      moduleCode: 'HR_EMPLOYEE_SERVICES',
+      moduleName: 'Employee services',
+      registeredFormId: '4',
+    },
+    {
+      formCode: 'TRANSFER',
+      formName: 'Transfer request',
+      moduleCode: 'HR_EMPLOYEE_SERVICES',
+      moduleName: 'Employee services',
+      registeredFormId: null,
+    },
   ].map(readFormCodeOption)
 
-  assert.deepEqual(matchFormCodes(options, 'sick').map((o) => o.formCode), ['SICK_LEAVE', 'SICK_LEAVE_REPORT'])
-  assert.deepEqual(matchFormCodes(options, 'transfer req').map((o) => o.formCode), ['TRANSFER'])
-  assert.deepEqual(matchFormCodes(options, 'human').map((o) => o.formCode), ['REQUISITIONS'])
-  assert.equal(matchFormCodes(options, '').at(-1).formCode, 'SICK_LEAVE_REPORT', 'registered codes come last')
+  assert.deepEqual(
+    matchFormCodes(options, 'sick').map((o) => o.formCode),
+    ['SICK_LEAVE', 'SICK_LEAVE_REPORT'],
+  )
+  assert.deepEqual(
+    matchFormCodes(options, 'transfer req').map((o) => o.formCode),
+    ['TRANSFER'],
+  )
+  assert.deepEqual(
+    matchFormCodes(options, 'human').map((o) => o.formCode),
+    ['REQUISITIONS'],
+  )
+  assert.equal(
+    matchFormCodes(options, '').at(-1).formCode,
+    'SICK_LEAVE_REPORT',
+    'registered codes come last',
+  )
   assert.equal(matchFormCodes(options, '', 2).length, 2)
 
   const empty = { formCode: '', formName: '', moduleCode: '' }
   const first = applyFormCode(empty, options[1], {}, ['HR', 'HR_EMPLOYEE_SERVICES'])
-  assert.deepEqual(first.values, { formCode: 'SICK_LEAVE', formName: 'Sick leave', moduleCode: 'HR_EMPLOYEE_SERVICES' })
+  assert.deepEqual(first.values, {
+    formCode: 'SICK_LEAVE',
+    formName: 'Sick leave',
+    moduleCode: 'HR_EMPLOYEE_SERVICES',
+  })
   // A second pick replaces what was filled automatically…
   const second = applyFormCode(first.values, options[0], first.auto, ['HR', 'HR_EMPLOYEE_SERVICES'])
   assert.equal(second.values.formName, 'Personal Requisitions')
   assert.equal(second.values.moduleCode, 'HR')
   // …but never what the user typed, and never a module they cannot choose.
-  const typed = applyFormCode({ formCode: '', formName: 'My own name', moduleCode: '' }, options[0], {}, ['HR_EMPLOYEE_SERVICES'])
+  const typed = applyFormCode(
+    { formCode: '', formName: 'My own name', moduleCode: '' },
+    options[0],
+    {},
+    ['HR_EMPLOYEE_SERVICES'],
+  )
   assert.equal(typed.values.formName, 'My own name')
   assert.equal(typed.values.moduleCode, '')
 })
 
 test('new workflow / template dialogs: codes are suggested from the name and checked live', async () => {
-  const { suggestCode, codeProblem } = await import('../src/features/workflow-manager-v2/wf2Model.js')
+  const { suggestCode, codeProblem } =
+    await import('../src/features/workflow-manager-v2/wf2Model.js')
   assert.equal(suggestCode('Sick leave (HR) – approval'), 'SICK_LEAVE_HR_APPROVAL')
   assert.equal(suggestCode('  2024 budget review '), 'BUDGET_REVIEW')
   assert.equal(suggestCode(''), '')
@@ -275,8 +404,16 @@ test('new workflow / template dialogs: codes are suggested from the name and che
 })
 
 test('form codes lookup reads the catalogue suggestions', async () => {
-  const { service, calls } = serviceWith(
-    async () => success([{ formCode: 'SICK_LEAVE', formName: 'Sick leave', moduleCode: 'HR', moduleName: null, registeredFormId: null }]),
+  const { service, calls } = serviceWith(async () =>
+    success([
+      {
+        formCode: 'SICK_LEAVE',
+        formName: 'Sick leave',
+        moduleCode: 'HR',
+        moduleName: null,
+        registeredFormId: null,
+      },
+    ]),
   )
   const items = await service.listFormCodes()
   assert.match(calls[0].url, /\/workflow-v2\/lookups\/form-codes$/)

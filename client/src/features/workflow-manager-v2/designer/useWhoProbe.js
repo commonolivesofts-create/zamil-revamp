@@ -9,13 +9,18 @@ import { wf2Service } from '../wf2Service.js'
  */
 export default function useWhoProbe(bindings = [], enabled = true) {
   const forms = [...new Map(bindings.map((b) => [b.formId, b])).values()]
-  const key = enabled && forms.length ? `wf2-who-probe:${forms.map((b) => b.formId).join(',')}` : null
+  const key =
+    enabled && forms.length ? `wf2-who-probe:${forms.map((b) => b.formId).join(',')}` : null
   return useResource(key, async (signal) => {
     const entries = await Promise.all(
       forms.map(async (binding) => {
         const mappings = await wf2Service.listMappings(binding.formId, { signal })
         const published = mappings.find((m) => m.lifecycleState === 'PUBLISHED')
-        if (!published) return [binding.formId, { formId: binding.formId, mapping: null, detail: null, samples: [] }]
+        if (!published)
+          return [
+            binding.formId,
+            { formId: binding.formId, mapping: null, detail: null, samples: [] },
+          ]
         const [detail, samples] = await Promise.all([
           wf2Service.getMapping(binding.formId, published.mappingId, { signal }),
           wf2Service.sampleKeys(binding.formId, published.mappingId, { signal }),

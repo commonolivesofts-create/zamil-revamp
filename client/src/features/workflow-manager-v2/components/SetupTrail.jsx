@@ -2,7 +2,13 @@ import { Link } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { setupSteps } from '../wf2Model.js'
 
-const ICONS = { register: 'file-plus', mapping: 'database', emails: 'mail', workflow: 'git-branch', live: 'zap' }
+const ICONS = {
+  register: 'file-plus',
+  mapping: 'database',
+  emails: 'mail',
+  workflow: 'git-branch',
+  live: 'zap',
+}
 
 /**
  * The five steps of a form's set-up as one connected bar, shown on every page of the flow so it
@@ -27,19 +33,31 @@ export default function SetupTrail({ form, workflows = [], emailsConfigured = fa
           const body = (
             <>
               <span className="zrv-wf2-trail__no" aria-hidden="true">
-                {step.state === 'done' ? <OrvexaIcon name="check" /> : <OrvexaIcon name={ICONS[step.key]} />}
+                {step.state === 'done' ? (
+                  <OrvexaIcon name="check" />
+                ) : (
+                  <OrvexaIcon name={ICONS[step.key]} />
+                )}
               </span>
               <span className="zrv-wf2-trail__label">
                 <small>Step {index + 1}</small>
                 {step.label}
               </span>
               <span className="sr-only">
-                {step.state === 'done' ? ' (done)' : step.state === 'current' ? ' (next step)' : ' (later)'}
+                {step.state === 'done'
+                  ? ' (done)'
+                  : step.state === 'current'
+                    ? ' (next step)'
+                    : ' (later)'}
               </span>
             </>
           )
           return (
-            <li key={step.key} data-state={step.state} data-here={step.key === here ? 'true' : undefined}>
+            <li
+              key={step.key}
+              data-state={step.state}
+              data-here={step.key === here ? 'true' : undefined}
+            >
               {step.to && step.key !== here ? (
                 <Link to={step.to}>{body}</Link>
               ) : (
@@ -54,7 +72,13 @@ export default function SetupTrail({ form, workflows = [], emailsConfigured = fa
 }
 
 /** "Next: …" link to the current set-up step (nothing when it is this page or nothing is left). */
-export function SetupNext({ form, workflows = [], emailsConfigured = false, here, className = 'btn-primary' }) {
+export function SetupNext({
+  form,
+  workflows = [],
+  emailsConfigured = false,
+  here,
+  className = 'btn-primary',
+}) {
   const steps = setupSteps(form, workflows, emailsConfigured)
   const next = steps.find((s) => s.state === 'current')
   if (!next || next.key === here || !next.to || next.key === 'live') return null

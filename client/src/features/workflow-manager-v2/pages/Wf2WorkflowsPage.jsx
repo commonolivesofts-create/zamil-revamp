@@ -13,7 +13,15 @@ import {
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import SetupTrail from '../components/SetupTrail.jsx'
 import useFormSetup from '../useFormSetup.js'
-import { EmptyState, LifecycleBadge, ListCard, NameCell, RowOpen, SearchBox, Wf2Page } from '../components/Wf2Ui.jsx'
+import {
+  EmptyState,
+  LifecycleBadge,
+  ListCard,
+  NameCell,
+  RowOpen,
+  SearchBox,
+  Wf2Page,
+} from '../components/Wf2Ui.jsx'
 import { ChoiceCards, NameCodeFields } from '../components/Wf2Fields.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { autoEmails, linkForm } from '../wf2DesignModel.js'
@@ -22,8 +30,18 @@ import { rememberForm } from '../wf2RecentForms.js'
 import { wf2Service } from '../wf2Service.js'
 
 const DESIGN_MODES = [
-  { value: 'STANDARD', title: 'Standard', detail: 'One route: the same levels for every request.', icon: 'list-ordered' },
-  { value: 'ADVANCED', title: 'Advanced', detail: 'Several routes chosen by conditions, such as amount.', icon: 'git-fork' },
+  {
+    value: 'STANDARD',
+    title: 'Standard',
+    detail: 'One route: the same levels for every request.',
+    icon: 'list-ordered',
+  },
+  {
+    value: 'ADVANCED',
+    title: 'Advanced',
+    detail: 'Several routes chosen by conditions, such as amount.',
+    icon: 'git-fork',
+  },
 ]
 
 // Reusable workflows (GET /workflow-v2/workflows, WORKFLOWS:VIEW) and "New workflow" (CREATE).
@@ -36,9 +54,16 @@ export default function Wf2WorkflowsPage() {
   const [text, setText] = useState(search)
   const [searchError, setSearchError] = useState(null)
   const query = { page, pageSize: PAGE_SIZE, search }
-  const workflows = useResource(`wf2-workflows:${JSON.stringify(query)}`, (signal) => wf2Service.listWorkflows(query, { signal }))
+  const workflows = useResource(`wf2-workflows:${JSON.stringify(query)}`, (signal) =>
+    wf2Service.listWorkflows(query, { signal }),
+  )
   const [creating, setCreating] = useState(false)
-  const [values, setValues] = useState({ workflowName: '', workflowCode: '', designMode: 'STANDARD', codeAuto: true })
+  const [values, setValues] = useState({
+    workflowName: '',
+    workflowCode: '',
+    designMode: 'STANDARD',
+    codeAuto: true,
+  })
   const action = useWf2Action()
   const startCreate = () => {
     action.reset()
@@ -51,15 +76,31 @@ export default function Wf2WorkflowsPage() {
   const setup = useFormSetup(forFormId)
   const linkedForm = setup.form.data ?? null
   // The form already has a workflow: continue with it instead of creating a duplicate.
-  const existing = linkedForm && setup.workflows.status === 'ready' ? setupWorkflowOf(setup.items) : null
+  const existing =
+    linkedForm && setup.workflows.status === 'ready' ? setupWorkflowOf(setup.items) : null
   const [openedFor, setOpenedFor] = useState(null)
   if (existing) {
-    return <Navigate replace to={`${PATHS.workflow(existing.workflowId)}?forForm=${encodeURIComponent(linkedForm.formId)}`} />
+    return (
+      <Navigate
+        replace
+        to={`${PATHS.workflow(existing.workflowId)}?forForm=${encodeURIComponent(linkedForm.formId)}`}
+      />
+    )
   }
-  if (linkedForm && ['ready', 'error'].includes(setup.workflows.status) && openedFor !== linkedForm.formId && can(WF2.WORKFLOWS_CREATE)) {
+  if (
+    linkedForm &&
+    ['ready', 'error'].includes(setup.workflows.status) &&
+    openedFor !== linkedForm.formId &&
+    can(WF2.WORKFLOWS_CREATE)
+  ) {
     const name = `${linkedForm.formName} approval`
     setOpenedFor(linkedForm.formId)
-    setValues({ workflowName: name, workflowCode: suggestCode(name), designMode: 'STANDARD', codeAuto: true })
+    setValues({
+      workflowName: name,
+      workflowCode: suggestCode(name),
+      designMode: 'STANDARD',
+      codeAuto: true,
+    })
     setCreating(true)
   }
 
@@ -70,13 +111,24 @@ export default function Wf2WorkflowsPage() {
       description="Approval routes. One workflow can serve several forms."
       actions={
         can(WF2.WORKFLOWS_CREATE) && (
-          <button type="button" className="btn-primary zrv-wf2-primary-action" onClick={startCreate}>
+          <button
+            type="button"
+            className="btn-primary zrv-wf2-primary-action"
+            onClick={startCreate}
+          >
             <OrvexaIcon name="plus" className="size-4" /> New workflow
           </button>
         )
       }
     >
-      {linkedForm && <SetupTrail form={linkedForm} workflows={setup.items} emailsConfigured={setup.emailsConfigured} here="workflow" />}
+      {linkedForm && (
+        <SetupTrail
+          form={linkedForm}
+          workflows={setup.items}
+          emailsConfigured={setup.emailsConfigured}
+          here="workflow"
+        />
+      )}
       <ListCard
         title="Workflows"
         count={workflows.data?.pagination?.total}
@@ -108,7 +160,11 @@ export default function Wf2WorkflowsPage() {
           loadingVariant="table"
           empty={
             search ? (
-              <EmptyState icon="search-x" title="No workflow matches" text="Try another name or code." />
+              <EmptyState
+                icon="search-x"
+                title="No workflow matches"
+                text="Try another name or code."
+              />
             ) : (
               <EmptyState
                 icon="git-branch"
@@ -138,22 +194,43 @@ export default function Wf2WorkflowsPage() {
                       <th scope="col">Forms using it</th>
                       <th scope="col">Status</th>
                       <th scope="col">Last updated</th>
-                      <th scope="col"><span className="sr-only">Actions</span></th>
+                      <th scope="col">
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {items.map((wf) => (
                       <tr key={wf.workflowId} className={wf.isActive ? undefined : 'is-inactive'}>
                         <td>
-                          <NameCell to={PATHS.workflow(wf.workflowId)} title={wf.workflowName} sub={wf.workflowCode} tone={wf.isActive ? undefined : 'muted'} />
+                          <NameCell
+                            to={PATHS.workflow(wf.workflowId)}
+                            title={wf.workflowName}
+                            sub={wf.workflowCode}
+                            tone={wf.isActive ? undefined : 'muted'}
+                          />
                         </td>
-                        <td className="zrv-wf2-nowrap">{wf.publishedVersionNo ? `v${wf.publishedVersionNo}` : <span className="zrv-wf2-fine">Not published</span>}</td>
+                        <td className="zrv-wf2-nowrap">
+                          {wf.publishedVersionNo ? (
+                            `v${wf.publishedVersionNo}`
+                          ) : (
+                            <span className="zrv-wf2-fine">Not published</span>
+                          )}
+                        </td>
                         <td className="zrv-wf2-nowrap">
                           {wf.latestVersionNo ? `v${wf.latestVersionNo} ` : ''}
                           <LifecycleBadge state={wf.latestState} />
                         </td>
-                        <td>{wf.publishedFormCount ? `${wf.publishedFormCount} form${wf.publishedFormCount === 1 ? '' : 's'}` : <span className="zrv-wf2-fine">None</span>}</td>
-                        <td><ActiveBadge active={wf.isActive} /></td>
+                        <td>
+                          {wf.publishedFormCount ? (
+                            `${wf.publishedFormCount} form${wf.publishedFormCount === 1 ? '' : 's'}`
+                          ) : (
+                            <span className="zrv-wf2-fine">None</span>
+                          )}
+                        </td>
+                        <td>
+                          <ActiveBadge active={wf.isActive} />
+                        </td>
                         <td className="zrv-wf2-nowrap">{formatInstant(wf.updatedAt)}</td>
                         <td className="zrv-wf2-cell-end">
                           <RowOpen to={PATHS.workflow(wf.workflowId)} label={wf.workflowCode} />
@@ -202,23 +279,42 @@ export default function Wf2WorkflowsPage() {
           }}
           onConfirm={async () => {
             const outcome = await action.run(async () => {
-              const created = await wf2Service.createWorkflow({ workflowCode: values.workflowCode.trim(), workflowName: values.workflowName.trim(), designMode: values.designMode })
+              const created = await wf2Service.createWorkflow({
+                workflowCode: values.workflowCode.trim(),
+                workflowName: values.workflowName.trim(),
+                designMode: values.designMode,
+              })
               if (linkedForm) await linkNewWorkflow(created, linkedForm)
               return created
             })
             if (outcome.status === 'success') {
               if (linkedForm) rememberForm(linkedForm.formId)
-              navigate(linkedForm ? `${PATHS.workflow(outcome.value.workflowId)}?forForm=${encodeURIComponent(linkedForm.formId)}` : PATHS.workflow(outcome.value.workflowId))
+              navigate(
+                linkedForm
+                  ? `${PATHS.workflow(outcome.value.workflowId)}?forForm=${encodeURIComponent(linkedForm.formId)}`
+                  : PATHS.workflow(outcome.value.workflowId),
+              )
             }
           }}
         >
           <NameCodeFields
             prefix="wf2-new"
-            value={{ name: values.workflowName, code: values.workflowCode, codeAuto: values.codeAuto }}
+            value={{
+              name: values.workflowName,
+              code: values.workflowCode,
+              codeAuto: values.codeAuto,
+            }}
             namePlaceholder="e.g. Personnel requisition approval"
             codeError={action.fieldErrors.workflowCode}
             disabled={action.pending}
-            onChange={(next) => setValues((v) => ({ ...v, workflowName: next.name, workflowCode: next.code, codeAuto: next.codeAuto }))}
+            onChange={(next) =>
+              setValues((v) => ({
+                ...v,
+                workflowName: next.name,
+                workflowCode: next.code,
+                codeAuto: next.codeAuto,
+              }))
+            }
           />
           <ChoiceCards
             legend="Design mode"
@@ -244,10 +340,23 @@ async function linkNewWorkflow(created, form) {
   const [version, fields, templates] = await Promise.all([
     wf2Service.getWorkflowVersion(created.workflowId, first.workflowVersionId),
     wf2Service.formFields(form.formId),
-    wf2Service.listTemplates({ pageSize: 100, status: 'ACTIVE', sortBy: 'TEMPLATE_NAME' }).catch(() => ({ items: [] })),
+    wf2Service
+      .listTemplates({ pageSize: 100, status: 'ACTIVE', sortBy: 'TEMPLATE_NAME' })
+      .catch(() => ({ items: [] })),
   ])
-  const design = { designMode: version.designMode, config: version.config, bindings: version.bindings, effectiveFrom: version.effectiveFrom, effectiveTo: version.effectiveTo }
+  const design = {
+    designMode: version.designMode,
+    config: version.config,
+    bindings: version.bindings,
+    effectiveFrom: version.effectiveFrom,
+    effectiveTo: version.effectiveTo,
+  }
   const linked = linkForm(design, form, fields.fields ?? [])
   const withEmails = { ...linked, config: autoEmails(linked.config, templates.items ?? []) }
-  await wf2Service.updateWorkflowVersion(created.workflowId, first.workflowVersionId, withEmails, version.rowVersion)
+  await wf2Service.updateWorkflowVersion(
+    created.workflowId,
+    first.workflowVersionId,
+    withEmails,
+    version.rowVersion,
+  )
 }

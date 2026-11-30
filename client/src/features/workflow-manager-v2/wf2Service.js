@@ -115,9 +115,11 @@ export function createWf2Service({ client }) {
   const mappings = (formId) => `${form(formId)}/mappings`
   const mapping = (formId, mappingId) => `${mappings(formId)}/${segment(mappingId, 'mapping')}`
   const workflow = (workflowId) => `${BASE}/workflows/${segment(workflowId, 'workflow')}`
-  const workflowVersion = (workflowId, versionId) => `${workflow(workflowId)}/versions/${segment(versionId, 'workflow version')}`
+  const workflowVersion = (workflowId, versionId) =>
+    `${workflow(workflowId)}/versions/${segment(versionId, 'workflow version')}`
   const template = (templateId) => `${BASE}/templates/${segment(templateId, 'template')}`
-  const templateVersion = (templateId, versionId) => `${template(templateId)}/versions/${segment(versionId, 'template version')}`
+  const templateVersion = (templateId, versionId) =>
+    `${template(templateId)}/versions/${segment(versionId, 'template version')}`
   const delegations = (admin) => `${BASE}/${admin ? 'delegations' : 'my/delegations'}`
   const source = (objectName) => `${BASE}/lookups/source-objects/${oracleName(objectName)}`
 
@@ -128,7 +130,10 @@ export function createWf2Service({ client }) {
     },
 
     // --- Forms ---------------------------------------------------------------------------------
-    async listForms({ page, pageSize, search, moduleCode, status, sortBy, sortDir } = {}, { signal } = {}) {
+    async listForms(
+      { page, pageSize, search, moduleCode, status, sortBy, sortDir } = {},
+      { signal } = {},
+    ) {
       const result = await client.get(`${BASE}/forms`, {
         params: query({ page, pageSize, search, moduleCode, status, sortBy, sortDir }),
         signal,
@@ -152,7 +157,10 @@ export function createWf2Service({ client }) {
       return readForm(data)
     },
     async updateForm(formId, values, rowVersion) {
-      const { data } = await client.put(form(formId), { ...values, rowVersion: rowVersionOf(rowVersion) })
+      const { data } = await client.put(form(formId), {
+        ...values,
+        rowVersion: rowVersionOf(rowVersion),
+      })
       return readForm(data)
     },
     async setFormActive(formId, active, rowVersion) {
@@ -164,7 +172,10 @@ export function createWf2Service({ client }) {
     async setFormRuntime(formId, enabled, { rowVersion, confirmation = false, note = null }) {
       const body = { rowVersion: rowVersionOf(rowVersion), note }
       if (enabled) body.confirmation = confirmation === true
-      const { data } = await client.post(`${form(formId)}/runtime/${enabled ? 'enable' : 'disable'}`, body)
+      const { data } = await client.post(
+        `${form(formId)}/runtime/${enabled ? 'enable' : 'disable'}`,
+        body,
+      )
       return readForm(data)
     },
 
@@ -181,9 +192,12 @@ export function createWf2Service({ client }) {
       return readSourceDetail(data)
     },
     async columnValues(objectName, column, { signal } = {}) {
-      const { data } = await client.get(`${source(objectName)}/columns/${oracleName(column)}/values`, {
-        signal,
-      })
+      const { data } = await client.get(
+        `${source(objectName)}/columns/${oracleName(column)}/values`,
+        {
+          signal,
+        },
+      )
       return list(data, readColumnValue)
     },
     async listMappings(formId, { signal } = {}) {
@@ -195,7 +209,9 @@ export function createWf2Service({ client }) {
       return readMappingDetail(data)
     },
     async createMapping(formId, { config, cloneFromMappingId } = {}) {
-      const body = cloneFromMappingId ? { cloneFromMappingId: segment(cloneFromMappingId) } : { config }
+      const body = cloneFromMappingId
+        ? { cloneFromMappingId: segment(cloneFromMappingId) }
+        : { config }
       const { data } = await client.post(mappings(formId), body)
       return readMappingDetail(data)
     },
@@ -257,10 +273,15 @@ export function createWf2Service({ client }) {
       return list(data, readRole)
     },
     async formFields(formId, { signal } = {}) {
-      const { data } = await client.get(`${BASE}/lookups/form-fields/${segment(formId)}`, { signal })
+      const { data } = await client.get(`${BASE}/lookups/form-fields/${segment(formId)}`, {
+        signal,
+      })
       return readFormFields(data)
     },
-    async listWorkflows({ page, pageSize, search, status, sortBy, sortDir, formId } = {}, { signal } = {}) {
+    async listWorkflows(
+      { page, pageSize, search, status, sortBy, sortDir, formId } = {},
+      { signal } = {},
+    ) {
       const result = await client.get(`${BASE}/workflows`, {
         params: query({ page, pageSize, search, status, sortBy, sortDir, formId }),
         signal,
@@ -276,13 +297,19 @@ export function createWf2Service({ client }) {
       return readWorkflowDetail(data)
     },
     async updateWorkflow(workflowId, values, rowVersion) {
-      const { data } = await client.put(workflow(workflowId), { ...values, rowVersion: rowVersionOf(rowVersion) })
+      const { data } = await client.put(workflow(workflowId), {
+        ...values,
+        rowVersion: rowVersionOf(rowVersion),
+      })
       return readWorkflowDetail(data)
     },
     async setWorkflowActive(workflowId, active, rowVersion) {
-      const { data } = await client.post(`${workflow(workflowId)}/${active ? 'activate' : 'deactivate'}`, {
-        rowVersion: rowVersionOf(rowVersion),
-      })
+      const { data } = await client.post(
+        `${workflow(workflowId)}/${active ? 'activate' : 'deactivate'}`,
+        {
+          rowVersion: rowVersionOf(rowVersion),
+        },
+      )
       return readWorkflowDetail(data)
     },
     async cloneWorkflow(workflowId, { workflowCode, workflowName, fromVersionId }) {
@@ -303,11 +330,21 @@ export function createWf2Service({ client }) {
       const { data } = await client.get(workflowVersion(workflowId, versionId), { signal })
       return readWorkflowVersionDetail(data)
     },
-    async updateWorkflowVersion(workflowId, versionId, { designMode, config, bindings, effectiveFrom, effectiveTo }, rowVersion) {
+    async updateWorkflowVersion(
+      workflowId,
+      versionId,
+      { designMode, config, bindings, effectiveFrom, effectiveTo },
+      rowVersion,
+    ) {
       const { data } = await client.put(workflowVersion(workflowId, versionId), {
         designMode,
         config,
-        bindings: bindings.map(({ formId, eventCode, scopeKey, fieldMap }) => ({ formId, eventCode, scopeKey, fieldMap })),
+        bindings: bindings.map(({ formId, eventCode, scopeKey, fieldMap }) => ({
+          formId,
+          eventCode,
+          scopeKey,
+          fieldMap,
+        })),
         effectiveFrom: effectiveFrom ?? null,
         effectiveTo: effectiveTo ?? null,
         rowVersion: rowVersionOf(rowVersion),
@@ -330,7 +367,9 @@ export function createWf2Service({ client }) {
       return readSimulationResult(data)
     },
     async workflowHistory(workflowId, versionId, { signal } = {}) {
-      const { data } = await client.get(`${workflowVersion(workflowId, versionId)}/history`, { signal })
+      const { data } = await client.get(`${workflowVersion(workflowId, versionId)}/history`, {
+        signal,
+      })
       return list(data, readReview)
     },
     // --- Email templates (M4b) ------------------------------------------------------------------
@@ -338,7 +377,10 @@ export function createWf2Service({ client }) {
       const { data } = await client.get(`${BASE}/lookups/template-vocabulary`, { signal })
       return readTemplateVocabulary(data)
     },
-    async listTemplates({ page, pageSize, search, status, eventCode, sortBy, sortDir } = {}, { signal } = {}) {
+    async listTemplates(
+      { page, pageSize, search, status, eventCode, sortBy, sortDir } = {},
+      { signal } = {},
+    ) {
       const result = await client.get(`${BASE}/templates`, {
         params: query({ page, pageSize, search, status, eventCode, sortBy, sortDir }),
         signal,
@@ -354,9 +396,12 @@ export function createWf2Service({ client }) {
       return readTemplateDetail(data)
     },
     async setTemplateActive(templateId, active, rowVersion) {
-      const { data } = await client.post(`${template(templateId)}/${active ? 'activate' : 'deactivate'}`, {
-        rowVersion: rowVersionOf(rowVersion),
-      })
+      const { data } = await client.post(
+        `${template(templateId)}/${active ? 'activate' : 'deactivate'}`,
+        {
+          rowVersion: rowVersionOf(rowVersion),
+        },
+      )
       return readTemplateDetail(data)
     },
     async deleteTemplate(templateId) {
@@ -376,10 +421,14 @@ export function createWf2Service({ client }) {
       return readTemplateVersionDetail(data)
     },
     async updateTemplateVersion(templateId, versionId, config, rowVersion, formId) {
-      const { data } = await client.put(templateVersion(templateId, versionId), {
-        config,
-        rowVersion: rowVersionOf(rowVersion),
-      }, { params: query({ formId }) })
+      const { data } = await client.put(
+        templateVersion(templateId, versionId),
+        {
+          config,
+          rowVersion: rowVersionOf(rowVersion),
+        },
+        { params: query({ formId }) },
+      )
       return readTemplateVersionDetail(data)
     },
     async deleteTemplateVersion(templateId, versionId, rowVersion) {
@@ -388,29 +437,46 @@ export function createWf2Service({ client }) {
       })
     },
     async previewDraftTemplate(config, fields = {}, history = []) {
-      const { data } = await client.post(`${BASE}/templates/preview-draft`, { config, fields, history })
+      const { data } = await client.post(`${BASE}/templates/preview-draft`, {
+        config,
+        fields,
+        history,
+      })
       return readRenderedEmail(data)
     },
     async previewTemplate(templateId, versionId, fields = {}) {
-      const { data } = await client.post(`${templateVersion(templateId, versionId)}/preview`, { fields })
+      const { data } = await client.post(`${templateVersion(templateId, versionId)}/preview`, {
+        fields,
+      })
       return readRenderedEmail(data)
     },
     async testSendTemplate(templateId, versionId, fields = {}) {
-      const { data } = await client.post(`${templateVersion(templateId, versionId)}/test-send`, { fields })
-      return { sent: data?.sent === true, redirectedToTestMailbox: data?.redirectedToTestMailbox === true }
+      const { data } = await client.post(`${templateVersion(templateId, versionId)}/test-send`, {
+        fields,
+      })
+      return {
+        sent: data?.sent === true,
+        redirectedToTestMailbox: data?.redirectedToTestMailbox === true,
+      }
     },
     async templateHistory(templateId, versionId, { signal } = {}) {
-      const { data } = await client.get(`${templateVersion(templateId, versionId)}/history`, { signal })
+      const { data } = await client.get(`${templateVersion(templateId, versionId)}/history`, {
+        signal,
+      })
       return list(data, readReview)
     },
     async templateAction(templateId, versionId, action, { rowVersion, comment = null, formId }) {
       if (!PUBLICATION_PATHS.includes(action)) {
         throw new ApiError('The selected action is invalid.', { code: 'INVALID_REQUEST' })
       }
-      const { data } = await client.post(`${templateVersion(templateId, versionId)}/${action}`, {
-        rowVersion: rowVersionOf(rowVersion),
-        comment,
-      }, { params: query({ formId }) })
+      const { data } = await client.post(
+        `${templateVersion(templateId, versionId)}/${action}`,
+        {
+          rowVersion: rowVersionOf(rowVersion),
+          comment,
+        },
+        { params: query({ formId }) },
+      )
       return readTemplateVersionDetail(data)
     },
     async workflowAction(workflowId, versionId, action, { rowVersion, comment = null }) {
@@ -426,7 +492,10 @@ export function createWf2Service({ client }) {
 
     // --- Approvals portal (E2) ----------------------------------------------------------------------
     async worklist({ tab, page, pageSize } = {}, { signal } = {}) {
-      const result = await client.get(`${BASE}/worklist`, { params: query({ tab, page, pageSize }), signal })
+      const result = await client.get(`${BASE}/worklist`, {
+        params: query({ tab, page, pageSize }),
+        signal,
+      })
       return readPage(result, readWorklistItem)
     },
     async getRequest(instanceId, { signal } = {}) {
@@ -434,11 +503,15 @@ export function createWf2Service({ client }) {
       return readRequest(data)
     },
     async decide(taskId, { action, comment = null, rowVersion }) {
-      const { data } = await client.post(`${BASE}/tasks/${segment(taskId)}/decision`, {
-        action,
-        comment,
-        rowVersion: rowVersionOf(rowVersion),
-      }, STEP)
+      const { data } = await client.post(
+        `${BASE}/tasks/${segment(taskId)}/decision`,
+        {
+          action,
+          comment,
+          rowVersion: rowVersionOf(rowVersion),
+        },
+        STEP,
+      )
       return readRequest(data)
     },
 
@@ -448,30 +521,46 @@ export function createWf2Service({ client }) {
       return list(data, readDelegationPerson)
     },
     async transfer(taskId, { kind, toUserId, comment = null, rowVersion }) {
-      const { data } = await client.post(`${BASE}/tasks/${segment(taskId)}/transfer`, {
-        kind,
-        toUserId: segment(toUserId),
-        comment,
-        rowVersion: rowVersionOf(rowVersion),
-      }, STEP)
+      const { data } = await client.post(
+        `${BASE}/tasks/${segment(taskId)}/transfer`,
+        {
+          kind,
+          toUserId: segment(toUserId),
+          comment,
+          rowVersion: rowVersionOf(rowVersion),
+        },
+        STEP,
+      )
       return readRequest(data)
     },
 
     // --- Requests for information and FYI (E4) -----------------------------------------------------
     async askInfo(taskId, { toUserId = null, question, rowVersion }) {
-      const { data } = await client.post(`${BASE}/tasks/${segment(taskId)}/rfi`, {
-        toUserId: toUserId ? segment(toUserId) : null,
-        question,
-        rowVersion: rowVersionOf(rowVersion),
-      }, STEP)
+      const { data } = await client.post(
+        `${BASE}/tasks/${segment(taskId)}/rfi`,
+        {
+          toUserId: toUserId ? segment(toUserId) : null,
+          question,
+          rowVersion: rowVersionOf(rowVersion),
+        },
+        STEP,
+      )
       return readRequest(data)
     },
     async answerInfo(rfiId, { answer, rowVersion }) {
-      const { data } = await client.post(`${BASE}/rfis/${segment(rfiId)}/answer`, { answer, rowVersion: rowVersionOf(rowVersion) }, STEP)
+      const { data } = await client.post(
+        `${BASE}/rfis/${segment(rfiId)}/answer`,
+        { answer, rowVersion: rowVersionOf(rowVersion) },
+        STEP,
+      )
       return readRequest(data)
     },
     async withdrawInfo(rfiId, { rowVersion, comment = null }) {
-      const { data } = await client.post(`${BASE}/rfis/${segment(rfiId)}/withdraw`, { rowVersion: rowVersionOf(rowVersion), comment }, STEP)
+      const { data } = await client.post(
+        `${BASE}/rfis/${segment(rfiId)}/withdraw`,
+        { rowVersion: rowVersionOf(rowVersion), comment },
+        STEP,
+      )
       return readRequest(data)
     },
     async markFyiRead(instanceId) {
@@ -481,7 +570,10 @@ export function createWf2Service({ client }) {
 
     // --- E-mails, reminders and recovery (E5) --------------------------------------------------------
     async listOutbox({ page, pageSize, status } = {}, { signal } = {}) {
-      const result = await client.get(`${BASE}/outbox`, { params: query({ page, pageSize, status }), signal })
+      const result = await client.get(`${BASE}/outbox`, {
+        params: query({ page, pageSize, status }),
+        signal,
+      })
       return readPage(result, readOutboxItem)
     },
     async outboxSummary({ signal } = {}) {
@@ -498,7 +590,9 @@ export function createWf2Service({ client }) {
       return readOutboxItem(data)
     },
     async cancelEmail(outboxId, rowVersion) {
-      const { data } = await client.post(`${BASE}/outbox/${segment(outboxId)}/cancel`, { rowVersion: rowVersionOf(rowVersion) })
+      const { data } = await client.post(`${BASE}/outbox/${segment(outboxId)}/cancel`, {
+        rowVersion: rowVersionOf(rowVersion),
+      })
       return readOutboxItem(data)
     },
     async runSla() {
@@ -515,9 +609,19 @@ export function createWf2Service({ client }) {
     },
 
     // --- Monitoring, export and cancelling (E6) -------------------------------------------------------
-    async monitorRequests({ page, pageSize, status, formId, overdue, search } = {}, { signal } = {}) {
+    async monitorRequests(
+      { page, pageSize, status, formId, overdue, search } = {},
+      { signal } = {},
+    ) {
       const result = await client.get(`${BASE}/monitor/requests`, {
-        params: query({ page, pageSize, status, formId, overdue: overdue ? 'true' : undefined, search }),
+        params: query({
+          page,
+          pageSize,
+          status,
+          formId,
+          overdue: overdue ? 'true' : undefined,
+          search,
+        }),
         signal,
       })
       return readPage(result, readMonitoredRequest)
@@ -533,16 +637,23 @@ export function createWf2Service({ client }) {
       return readExport(data)
     },
     async cancelRequest(instanceId, { comment, rowVersion }) {
-      const { data } = await client.post(`${BASE}/requests/${segment(instanceId)}/cancel`, {
-        comment,
-        rowVersion: rowVersionOf(rowVersion),
-      }, STEP)
+      const { data } = await client.post(
+        `${BASE}/requests/${segment(instanceId)}/cancel`,
+        {
+          comment,
+          rowVersion: rowVersionOf(rowVersion),
+        },
+        STEP,
+      )
       return readRequest(data)
     },
 
     // --- Runtime problems (E1) ---------------------------------------------------------------------
     async listExceptions({ page, pageSize, status } = {}, { signal } = {}) {
-      const result = await client.get(`${BASE}/exceptions`, { params: query({ page, pageSize, status }), signal })
+      const result = await client.get(`${BASE}/exceptions`, {
+        params: query({ page, pageSize, status }),
+        signal,
+      })
       return readPage(result, readRuntimeException)
     },
 
@@ -552,12 +663,21 @@ export function createWf2Service({ client }) {
       return readDelegationOptions(data)
     },
     async searchDelegationPeople(admin, search, { signal } = {}) {
-      const { data } = await client.get(`${delegations(admin)}/people`, { params: { search }, signal })
+      const { data } = await client.get(`${delegations(admin)}/people`, {
+        params: { search },
+        signal,
+      })
       return list(data, readDelegationPerson)
     },
-    async listDelegations(admin, { page, pageSize, direction, phase, search } = {}, { signal } = {}) {
+    async listDelegations(
+      admin,
+      { page, pageSize, direction, phase, search } = {},
+      { signal } = {},
+    ) {
       const result = await client.get(delegations(admin), {
-        params: query(admin ? { page, pageSize, phase, search } : { page, pageSize, direction, phase }),
+        params: query(
+          admin ? { page, pageSize, phase, search } : { page, pageSize, direction, phase },
+        ),
         signal,
       })
       return readPage(result, readDelegation)

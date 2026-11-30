@@ -15,12 +15,18 @@ import TransferDialog from '../components/TransferDialog.jsx'
 import { Callout, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { PATHS } from '../wf2Model.js'
-import { DECISION_LABELS, REQUEST_STATUS_LABELS, commentHint, decisionProblem } from '../wf2RuntimeModel.js'
+import {
+  DECISION_LABELS,
+  REQUEST_STATUS_LABELS,
+  commentHint,
+  decisionProblem,
+} from '../wf2RuntimeModel.js'
 import { wf2Service } from '../wf2Service.js'
 import '@/styles/workflow-manager-v2.css'
 
 const CONFIRM = {
-  REJECT: 'The request ends as rejected. The requester can correct it and resubmit if the form allows it.',
+  REJECT:
+    'The request ends as rejected. The requester can correct it and resubmit if the form allows it.',
   RETURN: 'The request goes back to the requester for correction.',
 }
 
@@ -28,7 +34,9 @@ const CONFIRM = {
 // one request with its levels, history and — for the current holder — the decision panel.
 export default function Wf2RequestPage() {
   const { instanceId } = useParams()
-  const request = useResource(`wf2-request:${instanceId}`, (signal) => wf2Service.getRequest(instanceId, { signal }))
+  const request = useResource(`wf2-request:${instanceId}`, (signal) =>
+    wf2Service.getRequest(instanceId, { signal }),
+  )
   const action = useWf2Action()
   // { task, kinds, commentRequired, holderName } while a Forward / Reassign dialog is open.
   const [transfer, setTransfer] = useState(null)
@@ -43,7 +51,13 @@ export default function Wf2RequestPage() {
   }
 
   return (
-    <ResourceState resource={request} label="request" empty="Request not found." notFound="This request does not exist or is not shared with you." loadingVariant="form">
+    <ResourceState
+      resource={request}
+      label="request"
+      empty="Request not found."
+      notFound="This request does not exist or is not shared with you."
+      loadingVariant="form"
+    >
       {(r) => (
         <Wf2Page
           eyebrow={`Workflow Manager V2 · ${r.formName}${r.cycleNo > 1 ? ` · resubmission ${r.cycleNo}` : ''}`}
@@ -60,14 +74,28 @@ export default function Wf2RequestPage() {
                 </Link>
               )}
               {r.canCancel && r.rowVersion && (
-                <button type="button" className="btn-secondary zrv-admin-danger" disabled={action.pending} onClick={() => { action.reset(); setReason(''); setCancelling(true) }}>
+                <button
+                  type="button"
+                  className="btn-secondary zrv-admin-danger"
+                  disabled={action.pending}
+                  onClick={() => {
+                    action.reset()
+                    setReason('')
+                    setCancelling(true)
+                  }}
+                >
                   Cancel request
                 </button>
               )}
             </>
           }
         >
-          <Wf2Feedback feedback={action.feedback} onDismiss={() => action.setFeedback(null)} onReload={request.reload} focus />
+          <Wf2Feedback
+            feedback={action.feedback}
+            onDismiss={() => action.setFeedback(null)}
+            onReload={request.reload}
+            focus
+          />
           <RequestNow request={r} />
 
           {r.unreadFyiIds.length > 0 && (
@@ -95,11 +123,18 @@ export default function Wf2RequestPage() {
               onDecided={() => request.reload()}
               onAsk={() => setAsking(true)}
               onTransfer={() =>
-                setTransfer({ task: r.myTask, kinds: r.myTask.transfers, commentRequired: r.myTask.commentRequired, holderName: null })
+                setTransfer({
+                  task: r.myTask,
+                  kinds: r.myTask.transfers,
+                  commentRequired: r.myTask.commentRequired,
+                  holderName: null,
+                })
               }
             />
           )}
-          {transfer && <TransferDialog {...transfer} onClose={() => setTransfer(null)} onDone={transferred} />}
+          {transfer && (
+            <TransferDialog {...transfer} onClose={() => setTransfer(null)} onDone={transferred} />
+          )}
           {cancelling && (
             <ConfirmDialog
               title="Cancel this request?"
@@ -110,9 +145,16 @@ export default function Wf2RequestPage() {
               confirmDisabled={!reason.trim()}
               onClose={() => setCancelling(false)}
               onConfirm={async () => {
-                const outcome = await action.run(() => wf2Service.cancelRequest(r.instanceId, { comment: reason.trim(), rowVersion: r.rowVersion }), {
-                  success: 'The request was cancelled.',
-                })
+                const outcome = await action.run(
+                  () =>
+                    wf2Service.cancelRequest(r.instanceId, {
+                      comment: reason.trim(),
+                      rowVersion: r.rowVersion,
+                    }),
+                  {
+                    success: 'The request was cancelled.',
+                  },
+                )
                 if (outcome.status !== 'ignored') {
                   setCancelling(false)
                   request.reload()
@@ -121,12 +163,24 @@ export default function Wf2RequestPage() {
             >
               <div className="field zrv-admin-field">
                 <label htmlFor="wf2-cancel-reason">Reason (required)</label>
-                <textarea id="wf2-cancel-reason" className="ux-input" rows={3} maxLength={4000} value={reason} onChange={(e) => setReason(e.target.value)} />
+                <textarea
+                  id="wf2-cancel-reason"
+                  className="ux-input"
+                  rows={3}
+                  maxLength={4000}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
               </div>
             </ConfirmDialog>
           )}
           {asking && r.myTask && (
-            <AskInfoDialog task={r.myTask} requesterName={r.requesterName} onClose={() => setAsking(false)} onDone={transferred} />
+            <AskInfoDialog
+              task={r.myTask}
+              requesterName={r.requesterName}
+              onClose={() => setAsking(false)}
+              onDone={transferred}
+            />
           )}
 
           <Panel
@@ -141,7 +195,14 @@ export default function Wf2RequestPage() {
                   <button
                     type="button"
                     className="zrv-admin-link zrv-wf2-jnode__action"
-                    onClick={() => setTransfer({ task: t, kinds: ['REASSIGN'], commentRequired: ['REASSIGN'], holderName: t.holderName })}
+                    onClick={() =>
+                      setTransfer({
+                        task: t,
+                        kinds: ['REASSIGN'],
+                        commentRequired: ['REASSIGN'],
+                        holderName: t.holderName,
+                      })
+                    }
                   >
                     Reassign<span className="sr-only"> the task of {t.holderName}</span>
                   </button>
@@ -151,10 +212,18 @@ export default function Wf2RequestPage() {
           </Panel>
 
           <div className="zrv-wf2-split">
-            <Panel title="Request details" description="The values the workflow used when the request was submitted.">
+            <Panel
+              title="Request details"
+              description="The values the workflow used when the request was submitted."
+            >
               <DetailList
                 items={[
-                  ['Requester', r.requesterName ? `${r.requesterName}${r.requesterNumber ? ` (${r.requesterNumber})` : ''}` : r.requesterNumber],
+                  [
+                    'Requester',
+                    r.requesterName
+                      ? `${r.requesterName}${r.requesterNumber ? ` (${r.requesterNumber})` : ''}`
+                      : r.requesterNumber,
+                  ],
                   ...r.fields.map((f) => [f.label, f.value]),
                   r.completedAt && ['Completed', formatInstant(r.completedAt)],
                 ]}
@@ -188,22 +257,36 @@ function DecisionPanel({ task, action, onDecided, onTransfer, onAsk }) {
   }
   const send = async (decision) => {
     setSending(decision)
-    const outcome = await action.run(() => wf2Service.decide(task.taskId, { action: decision, comment: comment.trim() || null, rowVersion: task.rowVersion }), {
-      success: (saved) =>
-        saved.status === 'IN_PROCESS'
-          ? 'Approved. The request continues.'
-          : `Done. The request is now ${REQUEST_STATUS_LABELS[saved.status].toLowerCase()}.`,
-    })
+    const outcome = await action.run(
+      () =>
+        wf2Service.decide(task.taskId, {
+          action: decision,
+          comment: comment.trim() || null,
+          rowVersion: task.rowVersion,
+        }),
+      {
+        success: (saved) =>
+          saved.status === 'IN_PROCESS'
+            ? 'Approved. The request continues.'
+            : `Done. The request is now ${REQUEST_STATUS_LABELS[saved.status].toLowerCase()}.`,
+      },
+    )
     setSending(null)
     setConfirming(null)
     if (outcome.status === 'success' || outcome.status === 'unknown') onDecided()
   }
 
   return (
-    <Panel title={`Your decision — ${task.levelName}`} description="Your decision is recorded with your name and the time. Comments are visible to everyone involved in this request.">
+    <Panel
+      title={`Your decision — ${task.levelName}`}
+      description="Your decision is recorded with your name and the time. Comments are visible to everyone involved in this request."
+    >
       {task.waitingForInformation ? (
         <Callout icon="message-circle-question">
-          <p>Information has been requested for this request (see above). You can decide once it has been answered or withdrawn.</p>
+          <p>
+            Information has been requested for this request (see above). You can decide once it has
+            been answered or withdrawn.
+          </p>
         </Callout>
       ) : (
         <div className="zrv-wf2-step">
@@ -233,7 +316,13 @@ function DecisionPanel({ task, action, onDecided, onTransfer, onAsk }) {
               <button
                 key={d}
                 type="button"
-                className={d === 'APPROVE' ? 'btn-primary' : d === 'REJECT' ? 'btn-secondary zrv-admin-danger' : 'btn-secondary'}
+                className={
+                  d === 'APPROVE'
+                    ? 'btn-primary'
+                    : d === 'REJECT'
+                      ? 'btn-secondary zrv-admin-danger'
+                      : 'btn-secondary'
+                }
                 disabled={action.pending}
                 onClick={() => {
                   if (ready(d)) {
@@ -246,13 +335,27 @@ function DecisionPanel({ task, action, onDecided, onTransfer, onAsk }) {
               </button>
             ))}
             {task.canRequestInfo && (
-              <button type="button" className="btn-secondary" disabled={action.pending} onClick={onAsk}>
-                <OrvexaIcon name="message-circle-question" className="size-4" /> Request information…
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={action.pending}
+                onClick={onAsk}
+              >
+                <OrvexaIcon name="message-circle-question" className="size-4" /> Request
+                information…
               </button>
             )}
             {task.transfers.length > 0 && (
-              <button type="button" className="btn-secondary" disabled={action.pending} onClick={onTransfer}>
-                <OrvexaIcon name="forward" className="size-4" /> {task.transfers.length > 1 ? 'Forward or reassign…' : `${task.transfers[0] === 'FORWARD' ? 'Forward' : 'Reassign'}…`}
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={action.pending}
+                onClick={onTransfer}
+              >
+                <OrvexaIcon name="forward" className="size-4" />{' '}
+                {task.transfers.length > 1
+                  ? 'Forward or reassign…'
+                  : `${task.transfers[0] === 'FORWARD' ? 'Forward' : 'Reassign'}…`}
               </button>
             )}
           </div>

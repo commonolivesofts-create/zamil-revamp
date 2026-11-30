@@ -14,9 +14,22 @@ import { useResource } from '@/features/security-administration/useAdminData.js'
 import SetupTrail from '../components/SetupTrail.jsx'
 import useFormSetup from '../useFormSetup.js'
 import Wf2FormEditor, { Wf2FormEditorSkeleton } from '../components/Wf2FormEditor.jsx'
-import { LifecycleBadge, LookupProblem, ReadinessBadge, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
+import {
+  LifecycleBadge,
+  LookupProblem,
+  ReadinessBadge,
+  Wf2Feedback,
+  Wf2Page,
+} from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
-import { EVENT_LABELS, PATHS, WF2, connectionProblems, integrationReady, nextSetupStep } from '../wf2Model.js'
+import {
+  EVENT_LABELS,
+  PATHS,
+  WF2,
+  connectionProblems,
+  integrationReady,
+  nextSetupStep,
+} from '../wf2Model.js'
 import { ConnectionCallout, StatusWritePreview } from '../components/FormConnection.jsx'
 import { rememberForm } from '../wf2RecentForms.js'
 import { wf2Service } from '../wf2Service.js'
@@ -53,12 +66,20 @@ function NewForm() {
       title="Register form"
       description="Pick the form from the permission catalogue — its name and module fill in for you."
     >
-      <LookupProblem items={[{ resource: formCodes, label: 'the form codes of the permission catalogue' }]} />
+      <LookupProblem
+        items={[{ resource: formCodes, label: 'the form codes of the permission catalogue' }]}
+      />
       <Panel>
         {modules.status === 'loading' || modules.status === 'idle' ? (
           <Wf2FormEditorSkeleton label="Loading the register form" />
         ) : (
-          <ResourceState resource={modules} label="modules" empty="No module is available." isEmpty={() => false} loadingVariant="form">
+          <ResourceState
+            resource={modules}
+            label="modules"
+            empty="No module is available."
+            isEmpty={() => false}
+            loadingVariant="form"
+          >
             {(list) => (
               <Wf2FormEditor
                 form={null}
@@ -98,7 +119,13 @@ function FormRecord({ formId }) {
   }
 
   return (
-    <ResourceState resource={form} label="form" empty="Form not found." notFound="This form does not exist." loadingVariant="form">
+    <ResourceState
+      resource={form}
+      label="form"
+      empty="Form not found."
+      notFound="This form does not exist."
+      loadingVariant="form"
+    >
       {(record) => (
         <Wf2Page
           eyebrow="Workflow Manager V2 · Form"
@@ -110,7 +137,14 @@ function FormRecord({ formId }) {
                 <OrvexaIcon name="arrow-left" className="size-4" /> All forms
               </Link>
               {can(WF2.FORMS_UPDATE) && mode !== 'edit' && (
-                <button type="button" className="btn-primary zrv-wf2-primary-action" onClick={() => { action.reset(); setMode('edit') }}>
+                <button
+                  type="button"
+                  className="btn-primary zrv-wf2-primary-action"
+                  onClick={() => {
+                    action.reset()
+                    setMode('edit')
+                  }}
+                >
                   <OrvexaIcon name="pencil" className="size-4" /> Edit
                 </button>
               )}
@@ -119,7 +153,12 @@ function FormRecord({ formId }) {
         >
           {!mode && <Wf2Feedback feedback={action.feedback} />}
 
-          <SetupTrail form={record} workflows={setup.items} emailsConfigured={setup.emailsConfigured} here="register" />
+          <SetupTrail
+            form={record}
+            workflows={setup.items}
+            emailsConfigured={setup.emailsConfigured}
+            here="register"
+          />
           <Panel
             title="Set-up"
             description="Each step opens the next one. You can come back to any finished step."
@@ -136,7 +175,10 @@ function FormRecord({ formId }) {
               workflows={setup.items}
               emailsConfigured={setup.emailsConfigured}
               canGoLive={can(WF2.RUNTIME_ACTIVATE)}
-              onGoLive={() => { action.reset(); setMode('runtime') }}
+              onGoLive={() => {
+                action.reset()
+                setMode('runtime')
+              }}
             />
             {setup.items.length > 0 && (
               <ul className="zrv-wf2-nextstep__list" aria-label="Workflows of this form">
@@ -148,7 +190,10 @@ function FormRecord({ formId }) {
                     </span>
                     <span>
                       <LifecycleBadge state={wf.latestState} />{' '}
-                      <Link className="zrv-admin-link" to={`${PATHS.workflow(wf.workflowId)}?forForm=${encodeURIComponent(record.formId)}`}>
+                      <Link
+                        className="zrv-admin-link"
+                        to={`${PATHS.workflow(wf.workflowId)}?forForm=${encodeURIComponent(record.formId)}`}
+                      >
                         Open
                       </Link>
                     </span>
@@ -169,9 +214,12 @@ function FormRecord({ formId }) {
                 onCancel={close}
                 onSubmit={async (payload) =>
                   finish(
-                    await action.run(() => wf2Service.updateForm(record.formId, payload, record.rowVersion), {
-                      success: 'Form saved.',
-                    }),
+                    await action.run(
+                      () => wf2Service.updateForm(record.formId, payload, record.rowVersion),
+                      {
+                        success: 'Form saved.',
+                      },
+                    ),
                   )
                 }
               />
@@ -182,12 +230,26 @@ function FormRecord({ formId }) {
               actions={
                 <>
                   {can(record.isActive ? WF2.FORMS_DEACTIVATE : WF2.FORMS_ACTIVATE) && (
-                    <button type="button" className="btn-secondary" onClick={() => { action.reset(); setMode('toggle') }}>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => {
+                        action.reset()
+                        setMode('toggle')
+                      }}
+                    >
                       {record.isActive ? 'Deactivate' : 'Activate'}
                     </button>
                   )}
                   {can(record.runtimeEnabled ? WF2.RUNTIME_DEACTIVATE : WF2.RUNTIME_ACTIVATE) && (
-                    <button type="button" className="btn-secondary" onClick={() => { action.reset(); setMode('runtime') }}>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => {
+                        action.reset()
+                        setMode('runtime')
+                      }}
+                    >
                       {record.runtimeEnabled ? 'Stop live approvals' : 'Go live'}
                     </button>
                   )}
@@ -196,17 +258,40 @@ function FormRecord({ formId }) {
             >
               <DetailList
                 items={[
-                  ['Form code', <span key="c" className="zrv-wf2-code">{record.formCode}</span>],
+                  [
+                    'Form code',
+                    <span key="c" className="zrv-wf2-code">
+                      {record.formCode}
+                    </span>,
+                  ],
                   ['Module', record.moduleName || record.moduleCode],
                   ['Business owner', record.businessOwner],
                   ['Form page', record.detailRoute],
-                  ['Approval starts on', record.triggerEvents.map((e) => EVENT_LABELS[e] ?? e).join(', ')],
+                  [
+                    'Approval starts on',
+                    record.triggerEvents.map((e) => EVENT_LABELS[e] ?? e).join(', '),
+                  ],
                   ['Status', <ActiveBadge key="s" active={record.isActive} />],
                   ['Readiness', <ReadinessBadge key="r" form={record} />],
-                  ['Data mapping', record.publishedMappingNo ? `Version ${record.publishedMappingNo} published` : <LifecycleBadge key="m" state={record.latestMappingState} />],
+                  [
+                    'Data mapping',
+                    record.publishedMappingNo ? (
+                      `Version ${record.publishedMappingNo} published`
+                    ) : (
+                      <LifecycleBadge key="m" state={record.latestMappingState} />
+                    ),
+                  ],
                   ['Published workflows', String(record.publishedWorkflowCount)],
-                  ['Live approvals', record.runtimeEnabled ? `On since ${formatInstant(record.runtimeChangedAt)}` : 'Off'],
-                  ['Last updated', `${formatInstant(record.updatedAt)}${record.updatedByName ? ` by ${record.updatedByName}` : ''}`],
+                  [
+                    'Live approvals',
+                    record.runtimeEnabled
+                      ? `On since ${formatInstant(record.runtimeChangedAt)}`
+                      : 'Off',
+                  ],
+                  [
+                    'Last updated',
+                    `${formatInstant(record.updatedAt)}${record.updatedByName ? ` by ${record.updatedByName}` : ''}`,
+                  ],
                 ]}
               />
             </Panel>
@@ -214,7 +299,9 @@ function FormRecord({ formId }) {
 
           {mode === 'toggle' && (
             <ConfirmDialog
-              title={record.isActive ? `Deactivate ${record.formCode}?` : `Activate ${record.formCode}?`}
+              title={
+                record.isActive ? `Deactivate ${record.formCode}?` : `Activate ${record.formCode}?`
+              }
               description={
                 record.isActive
                   ? 'The form stays registered with its history. Live approvals stop for new submissions.'
@@ -226,9 +313,14 @@ function FormRecord({ formId }) {
               onClose={close}
               onConfirm={async () =>
                 finish(
-                  await action.run(() => wf2Service.setFormActive(record.formId, !record.isActive, record.rowVersion), {
-                    success: (saved) => `${saved.formCode} ${saved.isActive ? 'activated' : 'deactivated'}.`,
-                  }),
+                  await action.run(
+                    () =>
+                      wf2Service.setFormActive(record.formId, !record.isActive, record.rowVersion),
+                    {
+                      success: (saved) =>
+                        `${saved.formCode} ${saved.isActive ? 'activated' : 'deactivated'}.`,
+                    },
+                  ),
                 )
               }
             />
@@ -236,7 +328,11 @@ function FormRecord({ formId }) {
 
           {mode === 'runtime' && (
             <ConfirmDialog
-              title={record.runtimeEnabled ? 'Stop live approvals?' : `Start live approvals for ${record.formCode}?`}
+              title={
+                record.runtimeEnabled
+                  ? 'Stop live approvals?'
+                  : `Start live approvals for ${record.formCode}?`
+              }
               description={
                 record.runtimeEnabled
                   ? 'New submissions will no longer start a V2 workflow. Requests already running continue.'
@@ -256,7 +352,12 @@ function FormRecord({ formId }) {
                         confirmation: confirmed,
                         note: note.trim() || null,
                       }),
-                    { success: (saved) => (saved.runtimeEnabled ? 'Live approvals started.' : 'Live approvals stopped.') },
+                    {
+                      success: (saved) =>
+                        saved.runtimeEnabled
+                          ? 'Live approvals started.'
+                          : 'Live approvals stopped.',
+                    },
                   ),
                 )
               }
@@ -265,14 +366,26 @@ function FormRecord({ formId }) {
               {!record.runtimeEnabled && (
                 <div className="zrv-wf2-golive-confirm">
                   <label className="zrv-wf2-check">
-                    <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
-                    No other approval engine (Workflow Manager V1 or the legacy system) handles this form&apos;s events.
+                    <input
+                      type="checkbox"
+                      checked={confirmed}
+                      onChange={(event) => setConfirmed(event.target.checked)}
+                    />
+                    No other approval engine (Workflow Manager V1 or the legacy system) handles this
+                    form&apos;s events.
                   </label>
                 </div>
               )}
               <div className="field zrv-admin-field">
                 <label htmlFor="wf2-runtime-note">Note (optional)</label>
-                <textarea id="wf2-runtime-note" className="ux-input" rows={2} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} />
+                <textarea
+                  id="wf2-runtime-note"
+                  className="ux-input"
+                  rows={2}
+                  maxLength={1000}
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                />
               </div>
             </ConfirmDialog>
           )}
@@ -296,8 +409,14 @@ function NextStep({ form, workflows, emailsConfigured = false, canGoLive, onGoLi
     return (
       <div className="zrv-wf2-nextstep">
         <div>
-          <b><OrvexaIcon name="circle-check" className="size-4" /> Set-up complete — this form is live.</b>
-          <p>New submissions follow its published workflow. Publish a new version any time to change it.</p>
+          <b>
+            <OrvexaIcon name="circle-check" className="size-4" /> Set-up complete — this form is
+            live.
+          </b>
+          <p>
+            New submissions follow its published workflow. Publish a new version any time to change
+            it.
+          </p>
         </div>
       </div>
     )
@@ -309,23 +428,23 @@ function NextStep({ form, workflows, emailsConfigured = false, canGoLive, onGoLi
         <b>Next: {next.label}</b>
         <p>
           {live && !integrationReady(form)
-            ? connectionProblems(form)[0] ?? 'Published. The form’s development team connects it to Workflow Manager; then you can go live.'
+            ? (connectionProblems(form)[0] ??
+              'Published. The form’s development team connects it to Workflow Manager; then you can go live.')
             : NEXT_TEXT[next.key]}
         </p>
       </div>
-      {live ? (
-        integrationReady(form) && canGoLive && (
-          <button type="button" className="btn-primary" onClick={onGoLive}>
-            <OrvexaIcon name="zap" className="size-4" /> Go live
-          </button>
-        )
-      ) : (
-        next.to && (
-          <Link className="btn-primary" to={next.to}>
-            {next.action} <OrvexaIcon name="arrow-right" className="size-4" />
-          </Link>
-        )
-      )}
+      {live
+        ? integrationReady(form) &&
+          canGoLive && (
+            <button type="button" className="btn-primary" onClick={onGoLive}>
+              <OrvexaIcon name="zap" className="size-4" /> Go live
+            </button>
+          )
+        : next.to && (
+            <Link className="btn-primary" to={next.to}>
+              {next.action} <OrvexaIcon name="arrow-right" className="size-4" />
+            </Link>
+          )}
     </div>
   )
 }

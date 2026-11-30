@@ -84,7 +84,13 @@ export default function InterviewPage() {
 const nameOf = (options, code) => options.find((option) => option.code === code)?.name ?? ''
 const HR_REQUIRED = HR_FIELDS.filter(([, , rules]) => rules.required).map(([key]) => key)
 
-function InterviewEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, record: savedRecord }) {
+function InterviewEditor({
+  lookups,
+  lookupStatus,
+  lookupGlobalError,
+  reloadLookups,
+  record: savedRecord,
+}) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const permissions = usePermissions()
@@ -298,9 +304,9 @@ function InterviewEditor({ lookups, lookupStatus, lookupGlobalError, reloadLooku
           ? 'Whole number from 0 to 50'
           : ['expectedBasic', 'expectedTotal', 'currentBasic', 'currentTotal'].includes(key)
             ? 'Greater than 0, up to two decimal places'
-          : type === 'number'
-            ? 'Nonnegative amount, up to two decimal places'
-            : undefined
+            : type === 'number'
+              ? 'Nonnegative amount, up to two decimal places'
+              : undefined
     if (key === 'requisitionNumber') {
       return (
         <HrField key={key} id={id} label={label} required={rules.required} error={error}>

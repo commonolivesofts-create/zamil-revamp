@@ -112,7 +112,13 @@ export function registerTemplateRoutes(router, { read, write, P, service }) {
       body: templateVersionUpdateBodySchema,
     }),
     ok((req) =>
-      service.updateVersion(req.auth, req.params.templateId, req.params.versionId, req.body, req.query.formId),
+      service.updateVersion(
+        req.auth,
+        req.params.templateId,
+        req.params.versionId,
+        req.body,
+        req.query.formId,
+      ),
     ),
   );
   router.delete(

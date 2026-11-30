@@ -285,7 +285,12 @@ function RequisitionEditor({
         async ({ saved }) => {
           let current = record
           if (!current || editor.dirty) {
-            current = await service.saveDraft(editor.recordId, body(), form.requestDate || today, form.attachments)
+            current = await service.saveDraft(
+              editor.recordId,
+              body(),
+              form.requestDate || today,
+              form.attachments,
+            )
             saved(current)
           }
           const result = await service.submitForApproval(current.requisitionId)
@@ -623,7 +628,10 @@ function RequisitionEditor({
                   : T.orbitReady
               }
             />
-            <ApprovalProgress requisitionId={record?.requisitionId ?? null} version={approvalVersion} />
+            <ApprovalProgress
+              requisitionId={record?.requisitionId ?? null}
+              version={approvalVersion}
+            />
           </>
         }
       >
@@ -708,10 +716,9 @@ function RequisitionEditor({
                         : ''
                     }
                     customValue={form.jobTitle}
-                    options={(
-                      form.departmentId && form.sectionId && !searchAllJobs
-                        ? (scopedJobsResource.data ?? [])
-                        : jobs
+                    options={(form.departmentId && form.sectionId && !searchAllJobs
+                      ? (scopedJobsResource.data ?? [])
+                      : jobs
                     ).map((item) => ({
                       code: JSON.stringify([item.id, item.departmentId, item.sectionId]),
                       id: item.id,
@@ -1023,7 +1030,11 @@ function RequisitionEditor({
       {dialog === 'submit' && (
         <ConfirmDialog
           title={resubmit ? T.submitted.resubmitTitle : T.submitted.title}
-          description={editor.dirty || !record ? `${T.submitted.body} ${T.submitted.savesFirst}` : T.submitted.body}
+          description={
+            editor.dirty || !record
+              ? `${T.submitted.body} ${T.submitted.savesFirst}`
+              : T.submitted.body
+          }
           confirmLabel={resubmit ? T.submitted.resubmitAction : T.submitted.action}
           pending={editor.pending}
           feedback={editor.feedback}

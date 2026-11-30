@@ -597,8 +597,8 @@ export function installWf2(store) {
         .filter(Boolean)
         .sort(
           (a, b) =>
-            (a.lifecycleState === 'PUBLISHED' ? 0 : 1) - (b.lifecycleState === 'PUBLISHED' ? 0 : 1) ||
-            b.versionNo - a.versionNo,
+            (a.lifecycleState === 'PUBLISHED' ? 0 : 1) -
+              (b.lifecycleState === 'PUBLISHED' ? 0 : 1) || b.versionNo - a.versionNo,
         );
       return (bound[0]?.config?.fields ?? []).map((field) => field.key);
     },

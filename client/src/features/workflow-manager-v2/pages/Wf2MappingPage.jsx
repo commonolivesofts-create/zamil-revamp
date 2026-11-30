@@ -52,7 +52,9 @@ export default function Wf2MappingPage() {
   const [params, setParams] = useSearchParams()
   const setup = useFormSetup(formId)
   const form = setup.form
-  const versions = useResource(`wf2-mappings:${formId}`, (signal) => wf2Service.listMappings(formId, { signal }))
+  const versions = useResource(`wf2-mappings:${formId}`, (signal) =>
+    wf2Service.listMappings(formId, { signal }),
+  )
   // Kept here so they survive the editor's reload after a save: the message and the open step.
   const [flash, setFlash] = useState(null)
   const [step, setStep] = useState('record')
@@ -65,10 +67,17 @@ export default function Wf2MappingPage() {
     list.find((v) => v.lifecycleState === 'PUBLISHED') ??
     list[0] ??
     null
-  const select = (mappingId) => setParams(mappingId ? { version: mappingId } : {}, { replace: true })
+  const select = (mappingId) =>
+    setParams(mappingId ? { version: mappingId } : {}, { replace: true })
 
   return (
-    <ResourceState resource={form} label="form" empty="Form not found." notFound="This form does not exist." loadingVariant="form">
+    <ResourceState
+      resource={form}
+      label="form"
+      empty="Form not found."
+      notFound="This form does not exist."
+      loadingVariant="form"
+    >
       {(record) => (
         <Wf2Page
           eyebrow={`Workflow Manager V2 · ${record.formName}`}
@@ -80,8 +89,20 @@ export default function Wf2MappingPage() {
             </Link>
           }
         >
-          <SetupTrail form={record} workflows={setup.items} emailsConfigured={setup.emailsConfigured} here="mapping" />
-          <ResourceState resource={versions} label="mapping versions" empty="" isEmpty={() => false} loadingVariant="content" skeletonPageChrome={false}>
+          <SetupTrail
+            form={record}
+            workflows={setup.items}
+            emailsConfigured={setup.emailsConfigured}
+            here="mapping"
+          />
+          <ResourceState
+            resource={versions}
+            label="mapping versions"
+            empty=""
+            isEmpty={() => false}
+            loadingVariant="content"
+            skeletonPageChrome={false}
+          >
             {() =>
               list.length ? (
                 <>
@@ -92,7 +113,10 @@ export default function Wf2MappingPage() {
                         type="button"
                         className="zrv-wf2-version"
                         aria-current={v.mappingId === selected?.mappingId ? 'true' : undefined}
-                        onClick={() => { setFlash(null); select(v.mappingId) }}
+                        onClick={() => {
+                          setFlash(null)
+                          select(v.mappingId)
+                        }}
                       >
                         Version {v.versionNo} <LifecycleBadge state={v.lifecycleState} />
                       </button>
@@ -115,7 +139,14 @@ export default function Wf2MappingPage() {
                   )}
                 </>
               ) : (
-                <StartMapping formId={formId} form={record} onCreated={(mappingId) => { versions.reload(); select(mappingId) }} />
+                <StartMapping
+                  formId={formId}
+                  form={record}
+                  onCreated={(mappingId) => {
+                    versions.reload()
+                    select(mappingId)
+                  }}
+                />
               )
             }
           </ResourceState>
@@ -134,22 +165,50 @@ function StartMapping({ formId, form, onCreated }) {
   const ready = config.main.object && config.main.key.length && config.status.column
 
   if (!can(WF2.MAPPINGS_CREATE)) {
-    return <Panel><p className="zrv-admin-state">This form has no data mapping yet.</p></Panel>
+    return (
+      <Panel>
+        <p className="zrv-admin-state">This form has no data mapping yet.</p>
+      </Panel>
+    )
   }
   if (!form.isActive) {
-    return <Panel><Callout><p>Activate the form before mapping its data.</p></Callout></Panel>
+    return (
+      <Panel>
+        <Callout>
+          <p>Activate the form before mapping its data.</p>
+        </Callout>
+      </Panel>
+    )
   }
   return (
-    <Panel title="Start the data mapping" description="Choose the table or view that holds one request, its key and its status column. Everything else is added in the editor.">
+    <Panel
+      title="Start the data mapping"
+      description="Choose the table or view that holds one request, its key and its status column. Everything else is added in the editor."
+    >
       <Wf2Feedback feedback={action.feedback} />
-      <RecordStep config={config} onChange={setConfig} details={details} readOnly={action.pending} form={form} />
+      <RecordStep
+        config={config}
+        onChange={setConfig}
+        details={details}
+        readOnly={action.pending}
+        form={form}
+      />
       {config.main.object && (
         <div className="field zrv-admin-field">
           <label htmlFor="wf2-start-status">Status column</label>
-          <select id="wf2-start-status" className="ux-select" value={config.status.column} onChange={(e) => setConfig({ ...config, status: { ...config.status, column: e.target.value } })}>
+          <select
+            id="wf2-start-status"
+            className="ux-select"
+            value={config.status.column}
+            onChange={(e) =>
+              setConfig({ ...config, status: { ...config.status, column: e.target.value } })
+            }
+          >
             <option value="">Choose the column that stores the request status</option>
             {textColumns.map((c) => (
-              <option key={c.name} value={c.name}>{c.label} ({c.name})</option>
+              <option key={c.name} value={c.name}>
+                {c.label} ({c.name})
+              </option>
             ))}
           </select>
         </div>
@@ -173,14 +232,22 @@ function StartMapping({ formId, form, onCreated }) {
 
 function VersionEditor({ formId, form, versionMeta, hasOpenVersion, carry, onChanged }) {
   const { can } = usePermissions()
-  const version = useResource(`wf2-mapping:${versionMeta.mappingId}:${versionMeta.rowVersion}`, (signal) =>
-    wf2Service.getMapping(formId, versionMeta.mappingId, { signal }),
+  const version = useResource(
+    `wf2-mapping:${versionMeta.mappingId}:${versionMeta.rowVersion}`,
+    (signal) => wf2Service.getMapping(formId, versionMeta.mappingId, { signal }),
   )
-  const history = useResource(`wf2-mapping-history:${versionMeta.mappingId}:${versionMeta.rowVersion}`, (signal) =>
-    wf2Service.mappingHistory(formId, versionMeta.mappingId, { signal }),
+  const history = useResource(
+    `wf2-mapping-history:${versionMeta.mappingId}:${versionMeta.rowVersion}`,
+    (signal) => wf2Service.mappingHistory(formId, versionMeta.mappingId, { signal }),
   )
   return (
-    <ResourceState resource={version} label="mapping version" empty="" isEmpty={() => false} loadingVariant="form">
+    <ResourceState
+      resource={version}
+      label="mapping version"
+      empty=""
+      isEmpty={() => false}
+      loadingVariant="form"
+    >
       {(detail) => (
         <Editor
           key={detail.rowVersion}
@@ -200,7 +267,18 @@ function VersionEditor({ formId, form, versionMeta, hasOpenVersion, carry, onCha
   )
 }
 
-function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete, canClone, carry, onChanged }) {
+function Editor({
+  formId,
+  form,
+  detail,
+  history,
+  canEdit,
+  canPublish,
+  canDelete,
+  canClone,
+  carry,
+  onChanged,
+}) {
   const action = useWf2Action()
   const navigate = useNavigate()
   const [config, setConfig] = useState(detail.config)
@@ -209,8 +287,9 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
   const [confirmPublish, setConfirmPublish] = useState(false)
   const dirty = JSON.stringify(config) !== JSON.stringify(detail.config)
   // Load sample records while the user works through the earlier steps, so the Test tab is ready.
-  const samples = useResource(dirty ? null : `wf2-samples:${detail.mappingId}:${detail.rowVersion}`, (signal) =>
-    wf2Service.sampleKeys(formId, detail.mappingId, { signal }),
+  const samples = useResource(
+    dirty ? null : `wf2-samples:${detail.mappingId}:${detail.rowVersion}`,
+    (signal) => wf2Service.sampleKeys(formId, detail.mappingId, { signal }),
   )
   const details = useSourceDetails(objectsOf(config))
   const counts = findingsByStep(detail.findings)
@@ -224,8 +303,11 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
   const reload = () => changed(detail.mappingId, null)
 
   const save = async () => {
-    const outcome = await action.run(() => wf2Service.updateMapping(formId, detail.mappingId, config, detail.rowVersion))
-    if (outcome.status === 'success') changed(detail.mappingId, 'Draft saved and checked against the database.')
+    const outcome = await action.run(() =>
+      wf2Service.updateMapping(formId, detail.mappingId, config, detail.rowVersion),
+    )
+    if (outcome.status === 'success')
+      changed(detail.mappingId, 'Draft saved and checked against the database.')
   }
 
   const checks = liveChecks(config, details)
@@ -233,14 +315,22 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
   const current = STEPS[stepIndex]
   const stepState = (key) => {
     const mine = checks.filter((c) => c.step === key)
-    return mine.length && mine.every((c) => c.ok) ? 'done' : mine.some((c) => !c.ok) ? 'todo' : 'none'
+    return mine.length && mine.every((c) => c.ok)
+      ? 'done'
+      : mine.some((c) => !c.ok)
+        ? 'todo'
+        : 'none'
   }
 
   return (
     <>
       <div className="zrv-wf2-mapwork">
         <section className="zrv-admin-panel zrv-wf2-mapmain" aria-label="Mapping editor">
-          <Wf2Feedback feedback={confirmDelete ? null : (action.feedback ?? carry.flash)} onReload={reload} focus />
+          <Wf2Feedback
+            feedback={confirmDelete ? null : (action.feedback ?? carry.flash)}
+            onReload={reload}
+            focus
+          />
           <nav className="zrv-wf2-tabs zrv-wf2-stepper zrv-wf2-mapsteps" aria-label="Mapping steps">
             {STEPS.map((s, index) => (
               <button
@@ -251,7 +341,9 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
                 aria-current={step === s.key ? 'step' : undefined}
                 onClick={() => setStep(s.key)}
               >
-                <span className="zrv-wf2-tab__no">{stepState(s.key) === 'done' ? <OrvexaIcon name="check" /> : index + 1}</span>
+                <span className="zrv-wf2-tab__no">
+                  {stepState(s.key) === 'done' ? <OrvexaIcon name="check" /> : index + 1}
+                </span>
                 <span className="zrv-wf2-tab__label">
                   {s.label}
                   {s.optional && <small>Optional</small>}
@@ -277,15 +369,26 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
                   className="btn-secondary"
                   disabled={action.pending}
                   onClick={async () => {
-                    const outcome = await action.run(() => wf2Service.createMapping(formId, { cloneFromMappingId: detail.mappingId }))
-                    if (outcome.status === 'success') changed(outcome.value.mappingId, `Version ${outcome.value.versionNo} created as a draft.`)
+                    const outcome = await action.run(() =>
+                      wf2Service.createMapping(formId, { cloneFromMappingId: detail.mappingId }),
+                    )
+                    if (outcome.status === 'success')
+                      changed(
+                        outcome.value.mappingId,
+                        `Version ${outcome.value.versionNo} created as a draft.`,
+                      )
                   }}
                 >
                   <OrvexaIcon name="copy" className="size-4" /> New version
                 </button>
               )}
               {canDelete && (
-                <button type="button" className="btn-secondary zrv-admin-danger" disabled={action.pending} onClick={() => setConfirmDelete(true)}>
+                <button
+                  type="button"
+                  className="btn-secondary zrv-admin-danger"
+                  disabled={action.pending}
+                  onClick={() => setConfirmDelete(true)}
+                >
                   <OrvexaIcon name="trash-2" className="size-4" /> Delete draft
                 </button>
               )}
@@ -293,7 +396,8 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
           </div>
           {!canEdit && (
             <p className="zrv-wf2-mapmain__readonly">
-              <OrvexaIcon name="lock" className="size-4" /> Read only — published versions never change. Create a new version to edit.
+              <OrvexaIcon name="lock" className="size-4" /> Read only — published versions never
+              change. Create a new version to edit.
             </p>
           )}
 
@@ -310,20 +414,44 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
 
           <div className="zrv-wf2-mapmain__body">
             {step === 'preview' ? (
-              <PreviewStep formId={formId} version={detail} config={config} dirty={dirty} samples={samples} />
+              <PreviewStep
+                formId={formId}
+                version={detail}
+                config={config}
+                dirty={dirty}
+                samples={samples}
+              />
             ) : (
-              <StepComponent config={config} onChange={setConfig} details={details} readOnly={readOnly} form={form} />
+              <StepComponent
+                config={config}
+                onChange={setConfig}
+                details={details}
+                readOnly={readOnly}
+                form={form}
+              />
             )}
           </div>
 
           <div className="zrv-wf2-mapmain__nav">
-            <button type="button" className="btn-secondary" disabled={stepIndex <= 0} onClick={() => setStep(STEPS[stepIndex - 1].key)}>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={stepIndex <= 0}
+              onClick={() => setStep(STEPS[stepIndex - 1].key)}
+            >
               <OrvexaIcon name="arrow-left" className="size-4" /> Back
             </button>
-            <span>Step {stepIndex + 1} of {STEPS.length}</span>
+            <span>
+              Step {stepIndex + 1} of {STEPS.length}
+            </span>
             {stepIndex < STEPS.length - 1 ? (
-              <button type="button" className="btn-primary" onClick={() => setStep(STEPS[stepIndex + 1].key)}>
-                Next: {STEPS[stepIndex + 1].label} <OrvexaIcon name="arrow-right" className="size-4" />
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => setStep(STEPS[stepIndex + 1].key)}
+              >
+                Next: {STEPS[stepIndex + 1].label}{' '}
+                <OrvexaIcon name="arrow-right" className="size-4" />
               </button>
             ) : (
               <span />
@@ -365,8 +493,8 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
           pending={action.pending}
           onClose={() => setConfirmPublish(false)}
           onConfirm={async () => {
-            const outcome = await action.run(
-              () => wf2Service.publishMapping(formId, detail.mappingId, detail.rowVersion),
+            const outcome = await action.run(() =>
+              wf2Service.publishMapping(formId, detail.mappingId, detail.rowVersion),
             )
             setConfirmPublish(false)
             // Published: go straight on to this form's emails, then its workflow (step by step).
@@ -386,7 +514,9 @@ function Editor({ formId, form, detail, history, canEdit, canPublish, canDelete,
           pending={action.pending}
           onClose={() => setConfirmDelete(false)}
           onConfirm={async () => {
-            const outcome = await action.run(() => wf2Service.deleteMapping(formId, detail.mappingId, detail.rowVersion))
+            const outcome = await action.run(() =>
+              wf2Service.deleteMapping(formId, detail.mappingId, detail.rowVersion),
+            )
             if (outcome.status === 'success') {
               setConfirmDelete(false)
               onChanged(null)
@@ -404,28 +534,38 @@ function PublishNow({ state, canPublish, ready, dirty, pending, onPublish, formI
     return (
       <div className="zrv-wf2-publishnow is-done">
         <p>
-          <OrvexaIcon name="circle-check" className="size-4" /> Published. Workflows can use these values now.
+          <OrvexaIcon name="circle-check" className="size-4" /> Published. Workflows can use these
+          values now.
         </p>
-        <Link className="btn-primary" to={`${PATHS.templates}?forForm=${encodeURIComponent(formId)}`}>
+        <Link
+          className="btn-primary"
+          to={`${PATHS.templates}?forForm=${encodeURIComponent(formId)}`}
+        >
           <OrvexaIcon name="mail" className="size-4" /> Next: emails
         </Link>
       </div>
     )
   }
-  if (!OPEN.includes(state)) return <p className="zrv-wf2-mapside__note">This version is retired.</p>
+  if (!OPEN.includes(state))
+    return <p className="zrv-wf2-mapside__note">This version is retired.</p>
   const reason = !canPublish
     ? 'You can view this mapping but not publish it.'
     : state !== 'DRAFT'
       ? 'This version was sent for review before reviews were removed. No review is needed now — publish it directly.'
       : dirty
-      ? 'Save your changes first.'
-      : !ready
-        ? 'Finish the items above first.'
-        : 'Ready. Publishing checks it against the database once more.'
+        ? 'Save your changes first.'
+        : !ready
+          ? 'Finish the items above first.'
+          : 'Ready. Publishing checks it against the database once more.'
   return (
     <div className="zrv-wf2-publishnow">
       <p>{reason}</p>
-      <button type="button" className="btn-primary" disabled={!canPublish || dirty || !ready || pending} onClick={onPublish}>
+      <button
+        type="button"
+        className="btn-primary"
+        disabled={!canPublish || dirty || !ready || pending}
+        onClick={onPublish}
+      >
         <OrvexaIcon name="rocket" className="size-4" /> Publish mapping
       </button>
     </div>

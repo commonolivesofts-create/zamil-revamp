@@ -105,7 +105,9 @@ export function readFormFilters(params) {
   return {
     page: Number.isInteger(page) && page > 0 ? page : 1,
     search: (params.get('search') ?? '').slice(0, 100),
-    moduleCode: /^[A-Z][A-Z0-9_]{0,79}$/.test(params.get('moduleCode') ?? '') ? params.get('moduleCode') : '',
+    moduleCode: /^[A-Z][A-Z0-9_]{0,79}$/.test(params.get('moduleCode') ?? '')
+      ? params.get('moduleCode')
+      : '',
     status: ['ACTIVE', 'INACTIVE'].includes(params.get('status')) ? params.get('status') : '',
     sortBy: FORM_SORTS[sortBy] ? sortBy : FORM_FILTER_DEFAULTS.sortBy,
     sortDir: params.get('sortDir') === 'desc' ? 'desc' : 'asc',
@@ -156,7 +158,7 @@ export function setupWorkflowOf(workflows = []) {
 /** True when the form can actually receive workflow decisions: code handler or a valid generic connection. */
 export function integrationReady(form) {
   if (form.handlerRegistered) return true
-  return form.connection === 'GENERIC' && !(form.genericConnection?.blockers?.length)
+  return form.connection === 'GENERIC' && !form.genericConnection?.blockers?.length
 }
 
 /** Workflow outcomes as the Go live confirmation names them, in order. */
@@ -189,9 +191,28 @@ export function setupSteps(form, workflows = [], emailsConfigured = false) {
   const emails = mapped && (emailsConfigured || published)
   const workflowTo = wf ? `${PATHS.workflow(wf.workflowId)}${q}` : `${PATHS.workflows}${q}`
   const steps = [
-    { key: 'register', label: 'Register', action: 'Open the form', to: PATHS.form(form.formId), done: true },
-    { key: 'mapping', label: 'Map data', action: 'Map its data', to: PATHS.mapping(form.formId), done: mapped },
-    { key: 'emails', label: 'Emails', action: 'Set up its emails', to: `${PATHS.templates}${q}`, done: emails, optional: true },
+    {
+      key: 'register',
+      label: 'Register',
+      action: 'Open the form',
+      to: PATHS.form(form.formId),
+      done: true,
+    },
+    {
+      key: 'mapping',
+      label: 'Map data',
+      action: 'Map its data',
+      to: PATHS.mapping(form.formId),
+      done: mapped,
+    },
+    {
+      key: 'emails',
+      label: 'Emails',
+      action: 'Set up its emails',
+      to: `${PATHS.templates}${q}`,
+      done: emails,
+      optional: true,
+    },
     {
       key: 'workflow',
       label: 'Workflow',
@@ -202,8 +223,15 @@ export function setupSteps(form, workflows = [], emailsConfigured = false) {
     {
       key: 'live',
       label: 'Go live',
-      action: integrationReady(form) ? 'Go live' : form.connection === 'GENERIC' ? 'Complete the status mapping' : 'Waiting for integration',
-      to: integrationReady(form) || form.connection !== 'GENERIC' ? PATHS.form(form.formId) : PATHS.mapping(form.formId),
+      action: integrationReady(form)
+        ? 'Go live'
+        : form.connection === 'GENERIC'
+          ? 'Complete the status mapping'
+          : 'Waiting for integration',
+      to:
+        integrationReady(form) || form.connection !== 'GENERIC'
+          ? PATHS.form(form.formId)
+          : PATHS.mapping(form.formId),
       done: Boolean(form.runtimeEnabled),
     },
   ]
@@ -216,12 +244,14 @@ export function setupSteps(form, workflows = [], emailsConfigured = false) {
 }
 
 /** The current step of a form's set-up, or null when it is live. */
-export const nextSetupStep = (form, workflows, emailsConfigured) => setupSteps(form, workflows, emailsConfigured).find((step) => step.state === 'current') ?? null
+export const nextSetupStep = (form, workflows, emailsConfigured) =>
+  setupSteps(form, workflows, emailsConfigured).find((step) => step.state === 'current') ?? null
 
 export function readinessOf(form) {
   if (!form.isActive) return { label: 'Inactive', tone: 'neutral' }
   if (form.runtimeEnabled) return { label: 'Live', tone: 'good' }
-  if (form.publishedWorkflowCount > 0 && integrationReady(form)) return { label: 'Ready to go live', tone: 'good' }
+  if (form.publishedWorkflowCount > 0 && integrationReady(form))
+    return { label: 'Ready to go live', tone: 'good' }
   if (form.publishedWorkflowCount > 0) return { label: 'Awaiting form integration', tone: 'warn' }
   if (form.publishedMappingNo !== null) return { label: 'Needs a workflow', tone: 'warn' }
   return { label: 'Needs data mapping', tone: 'neutral' }
@@ -259,7 +289,9 @@ export function codeProblem(code, max = 80) {
  * registered come last. An empty query lists everything (up to `limit`).
  */
 export function matchFormCodes(options, query, limit = 8) {
-  const q = String(query ?? '').trim().toLowerCase()
+  const q = String(query ?? '')
+    .trim()
+    .toLowerCase()
   const rank = (option) => {
     if (!q) return 0
     const code = option.formCode.toLowerCase()
@@ -387,9 +419,19 @@ export function describeWf2Failure(error) {
       item.message,
   )
   if (CONFLICTS[error?.code]) {
-    return { ...failure, message: CONFLICTS[error.code], details, stale: error.code === 'STALE_RECORD', reload: RELOAD_CODES.includes(error.code) }
+    return {
+      ...failure,
+      message: CONFLICTS[error.code],
+      details,
+      stale: error.code === 'STALE_RECORD',
+      reload: RELOAD_CODES.includes(error.code),
+    }
   }
-  return { ...failure, details: error?.status === 400 ? [] : details, reload: RELOAD_CODES.includes(error?.code) }
+  return {
+    ...failure,
+    details: error?.status === 400 ? [] : details,
+    reload: RELOAD_CODES.includes(error?.code),
+  }
 }
 
 /** Per-field messages from a 400 response, for inline display. */
@@ -398,6 +440,9 @@ export function fieldErrorsFrom(error) {
   return Object.fromEntries(
     error.details
       .filter((item) => typeof item.field === 'string')
-      .map((item) => [item.field.split('.')[0], REASONS[item.message] || describeReason(item.message) || item.message]),
+      .map((item) => [
+        item.field.split('.')[0],
+        REASONS[item.message] || describeReason(item.message) || item.message,
+      ]),
   )
 }

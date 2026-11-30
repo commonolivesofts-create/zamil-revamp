@@ -20,7 +20,12 @@ import { createPublication } from '../publication/publication.service.js';
 import * as defaultDirectory from '../workflows/directory.repository.js';
 import * as defaultWorkflows from '../workflows/workflows.repository.js';
 import * as defaultRepository from './templates.repository.js';
-import { fieldPlaceholders, renderTemplate, sampleContext, validateTemplate } from './templateModel.js';
+import {
+  fieldPlaceholders,
+  renderTemplate,
+  sampleContext,
+  validateTemplate,
+} from './templateModel.js';
 
 /*
  * Workflow Manager V2 email templates (A07): reusable, versioned EN/AR templates under the same
@@ -269,10 +274,7 @@ export function createTemplatesService({
       await write(async (c) => {
         const template = await requireTemplate(c, templateId, { forUpdate: true });
         if (template.isActive) {
-          throw conflict(
-            'TEMPLATE_ACTIVE',
-            'Deactivate the template before deleting it.',
-          );
+          throw conflict('TEMPLATE_ACTIVE', 'Deactivate the template before deleting it.');
         }
         if (!(await repository.deleteTemplate(c, templateId))) {
           throw conflict('TEMPLATE_ACTIVE', 'Deactivate the template before deleting it.');

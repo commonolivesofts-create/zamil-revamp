@@ -42,7 +42,8 @@ export const DECISION_LABELS = Object.freeze({
 export const TRANSFER_LABELS = Object.freeze({ FORWARD: 'Forward', REASSIGN: 'Reassign' })
 export const TRANSFER_HINTS = Object.freeze({
   FORWARD: 'Pass this task to a colleague at the same level. You no longer hold it afterwards.',
-  REASSIGN: 'Move this task to another person at the same level. They act on behalf of the original approver.',
+  REASSIGN:
+    'Move this task to another person at the same level. They act on behalf of the original approver.',
 })
 export const OUTCOME_LABELS = Object.freeze({
   APPROVED: 'Approved',
@@ -62,7 +63,13 @@ export const WORKLIST_TAB_LABELS = Object.freeze({
   HISTORY: 'Decided by me',
 })
 
-const FORM_STATUS = { IN_PROCESS: 'in approval', APPROVED: 'approved', REJECTED: 'rejected', RETURNED: 'returned', CANCELLED: 'cancelled' }
+const FORM_STATUS = {
+  IN_PROCESS: 'in approval',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+  RETURNED: 'returned',
+  CANCELLED: 'cancelled',
+}
 
 /** One history entry as a sentence ("Approved by Mahmood User"). */
 export function describeAction(action) {
@@ -126,7 +133,8 @@ export function describeAction(action) {
 
 /** Client-side check before sending a decision (the server checks again). */
 export function decisionProblem(action, comment, commentRequired) {
-  if (commentRequired.includes(action) && !comment.trim()) return 'A comment is required for this action.'
+  if (commentRequired.includes(action) && !comment.trim())
+    return 'A comment is required for this action.'
   if (comment.length > 4000) return 'The comment can be at most 4000 characters.'
   return null
 }
@@ -136,7 +144,9 @@ export function decisionProblem(action, comment, commentRequired) {
  * or null. Transfers (Forward, Reassign) are left out: their own dialog asks for the comment.
  */
 export function commentHint(task) {
-  const words = task.commentRequired.filter((a) => task.decisions.includes(a) && DECISION_LABELS[a]).map((a) => DECISION_LABELS[a].toLowerCase())
+  const words = task.commentRequired
+    .filter((a) => task.decisions.includes(a) && DECISION_LABELS[a])
+    .map((a) => DECISION_LABELS[a].toLowerCase())
   return words.length ? words.join(' or ') : null
 }
 
@@ -154,7 +164,9 @@ const ACTION_TONES = {
 
 /** Colour of a history entry on the timeline: good, bad, warn, accent or neutral. */
 export function actionTone(actionCode) {
-  return Object.keys(ACTION_TONES).find((tone) => ACTION_TONES[tone].includes(actionCode)) ?? 'neutral'
+  return (
+    Object.keys(ACTION_TONES).find((tone) => ACTION_TONES[tone].includes(actionCode)) ?? 'neutral'
+  )
 }
 
 const listNames = (names) =>
@@ -168,11 +180,29 @@ export function requestNow(request, now = Date.now()) {
   const total = request.stages.reduce((max, s) => Math.max(max, s.stageNo), 0)
   switch (request.status) {
     case 'APPROVED':
-      return { tone: 'good', icon: 'circle-check', title: 'Approved', detail: 'Every level approved. The form was updated.', at: request.completedAt }
+      return {
+        tone: 'good',
+        icon: 'circle-check',
+        title: 'Approved',
+        detail: 'Every level approved. The form was updated.',
+        at: request.completedAt,
+      }
     case 'REJECTED':
-      return { tone: 'bad', icon: 'circle-x', title: 'Rejected', detail: 'The request ended at a rejection.', at: request.completedAt }
+      return {
+        tone: 'bad',
+        icon: 'circle-x',
+        title: 'Rejected',
+        detail: 'The request ended at a rejection.',
+        at: request.completedAt,
+      }
     case 'CANCELLED':
-      return { tone: 'neutral', icon: 'circle-slash', title: 'Cancelled', detail: 'All waiting approvals were stopped.', at: request.completedAt }
+      return {
+        tone: 'neutral',
+        icon: 'circle-slash',
+        title: 'Cancelled',
+        detail: 'All waiting approvals were stopped.',
+        at: request.completedAt,
+      }
     case 'RETURNED':
       return {
         tone: 'warn',
@@ -182,10 +212,16 @@ export function requestNow(request, now = Date.now()) {
       }
     default: {
       const stage = request.stages.findLast((s) => s.status === 'ACTIVE')
-      const open = stage ? request.tasks.filter((t) => t.stageId === stage.stageId && t.status === 'OPEN') : []
+      const open = stage
+        ? request.tasks.filter((t) => t.stageId === stage.stageId && t.status === 'OPEN')
+        : []
       const names = [...new Set(open.map((t) => t.holderName ?? t.originalNumber).filter(Boolean))]
       const rfi = (request.rfis ?? []).find((q) => q.status === 'OPEN')
-      const due = open.map((t) => t.dueAt).filter(Boolean).sort()[0] ?? null
+      const due =
+        open
+          .map((t) => t.dueAt)
+          .filter(Boolean)
+          .sort()[0] ?? null
       const where = stage ? `${stage.levelName} · level ${stage.stageNo} of ${total}` : ''
       if (rfi) {
         return {
@@ -218,7 +254,8 @@ export function stagePeople(request, stage) {
       key: t.taskId,
       task: t,
       name: t.holderName ?? t.originalNumber ?? 'Approver',
-      forName: t.originalName && t.holderName && t.originalName !== t.holderName ? t.originalName : null,
+      forName:
+        t.originalName && t.holderName && t.originalName !== t.holderName ? t.originalName : null,
       state: t.status === 'OPEN' ? 'waiting' : (t.outcome ?? 'CLOSED'),
     }))
   }

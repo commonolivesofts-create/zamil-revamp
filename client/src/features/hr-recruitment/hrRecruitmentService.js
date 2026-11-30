@@ -654,14 +654,30 @@ function createBackendRequisitionService({ client }) {
     // Workflow Manager V2: submit (or resubmit after rejection), then the saved record again.
     async submitForApproval(requisitionId) {
       // Starting approval writes the whole first level (Workflow Manager V2): allow a slow database link.
-      const result = await client.post(`${REQUISITIONS_BASE}/${segment(requisitionId)}/submit`, {}, { timeout: 60_000 })
+      const result = await client.post(
+        `${REQUISITIONS_BASE}/${segment(requisitionId)}/submit`,
+        {},
+        { timeout: 60_000 },
+      )
       const outcome = result.data ?? {}
-      return { record: await getById(requisitionId), resumed: outcome.resumed === true, eventCode: outcome.eventCode ?? 'SUBMIT' }
+      return {
+        record: await getById(requisitionId),
+        resumed: outcome.resumed === true,
+        eventCode: outcome.eventCode ?? 'SUBMIT',
+      }
     },
     async getApproval(requisitionId, { signal } = {}) {
-      const result = await client.get(`${REQUISITIONS_BASE}/${segment(requisitionId)}/approval`, { signal })
-      if (!result.data || typeof result.data.live !== 'boolean' || !Array.isArray(result.data.cycles)) {
-        throw new ApiError('The server returned an unexpected approval history.', { code: 'INVALID_RESPONSE' })
+      const result = await client.get(`${REQUISITIONS_BASE}/${segment(requisitionId)}/approval`, {
+        signal,
+      })
+      if (
+        !result.data ||
+        typeof result.data.live !== 'boolean' ||
+        !Array.isArray(result.data.cycles)
+      ) {
+        throw new ApiError('The server returned an unexpected approval history.', {
+          code: 'INVALID_RESPONSE',
+        })
       }
       return Object.freeze({
         live: result.data.live,
@@ -947,7 +963,11 @@ export function createInterviewService({ client }) {
     // Workflow Manager V2: submit (or resubmit after rejection), then the saved record again.
     async submitForApproval(id) {
       // Starting approval writes the whole first level: allow a slow database link.
-      const result = await client.post(`${INTERVIEWS_BASE}/${segment(id)}/submit`, {}, { timeout: 60_000 })
+      const result = await client.post(
+        `${INTERVIEWS_BASE}/${segment(id)}/submit`,
+        {},
+        { timeout: 60_000 },
+      )
       return { record: await getById(id), eventCode: result.data?.eventCode ?? 'SUBMIT' }
     },
   })

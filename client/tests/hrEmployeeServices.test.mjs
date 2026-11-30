@@ -1600,7 +1600,10 @@ test('transfer API adapter maps transfer-request lookups, employee search, draft
     ['Aaron Adams', 'Sample Worker', 'Zoe Zhang'],
   )
   const byNumber = await transfers.searchEmployees('217')
-  assert.deepEqual(byNumber.items.map((item) => item.employeeNumber), ['2172'])
+  assert.deepEqual(
+    byNumber.items.map((item) => item.employeeNumber),
+    ['2172'],
+  )
   assert.equal(
     calls.filter((call) => call.url === '/api/v1/hr/transfer-requests/lookups/employees').length,
     1,
@@ -2462,7 +2465,10 @@ test('appraisal page: compact frame, radio groups for ratings, development tabs,
   )
   assert.match(text, /employee: 'Employee name or number'/)
   assert.match(page, /placeholder=\{T\.employeeStep\.employeePlaceholder\}/)
-  assert.match(page, /noResults=\{\s*members\.length \? T\.employeeStep\.noEmployeeMatch : T\.employeeStep\.noEligibleEmployees/)
+  assert.match(
+    page,
+    /noResults=\{\s*members\.length \? T\.employeeStep\.noEmployeeMatch : T\.employeeStep\.noEligibleEmployees/,
+  )
   assert.match(page, /disabled=\{Boolean\(saved\) \|\| teamLoading\}/)
   assert.match(page, /loading=\{teamLoading\}/)
   assert.match(

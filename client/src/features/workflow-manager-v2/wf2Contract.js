@@ -5,7 +5,13 @@
 import { ApiError } from '../../services/api/apiClient.js'
 
 export const ID_PATTERN = /^[1-9][0-9]{0,18}$/
-export const LIFECYCLE_STATES = Object.freeze(['DRAFT', 'REVIEW', 'APPROVED', 'PUBLISHED', 'RETIRED'])
+export const LIFECYCLE_STATES = Object.freeze([
+  'DRAFT',
+  'REVIEW',
+  'APPROVED',
+  'PUBLISHED',
+  'RETIRED',
+])
 export const TRIGGER_EVENTS = Object.freeze(['SUBMIT', 'RESUBMIT'])
 
 export const isObject = (value) =>
@@ -40,7 +46,8 @@ export const count = (value) => {
   check(Number.isInteger(value) && value >= 0)
   return value
 }
-export const optionalCount = (value) => (value === null || value === undefined ? null : count(value))
+export const optionalCount = (value) =>
+  value === null || value === undefined ? null : count(value)
 export const instant = (value) => {
   check(
     value === null ||
@@ -61,9 +68,7 @@ export const list = (value, reader) => {
 }
 const countMap = (value) => {
   check(isObject(value))
-  return Object.freeze(
-    Object.fromEntries(Object.entries(value).map(([key, n]) => [key, count(n)])),
-  )
+  return Object.freeze(Object.fromEntries(Object.entries(value).map(([key, n]) => [key, count(n)])))
 }
 
 export function readPage(result, reader) {
@@ -82,7 +87,11 @@ const readGenericConnection = (value) => {
       ? Object.freeze({
           object: string(target.object),
           column: string(target.column),
-          values: Object.freeze(Object.fromEntries(Object.entries(target.values).map(([key, item]) => [key, text(item)]))),
+          values: Object.freeze(
+            Object.fromEntries(
+              Object.entries(target.values).map(([key, item]) => [key, text(item)]),
+            ),
+          ),
         })
       : null,
     blockers: list(value.blockers, string),
@@ -320,7 +329,10 @@ export function readWorkflowVersion(value) {
 
 export function readWorkflowDetail(value) {
   check(isObject(value))
-  return Object.freeze({ ...readWorkflow(value), versions: list(value.versions, readWorkflowVersion) })
+  return Object.freeze({
+    ...readWorkflow(value),
+    versions: list(value.versions, readWorkflowVersion),
+  })
 }
 
 const readBinding = (value) => {
@@ -371,7 +383,11 @@ export function readEmployee(value) {
 
 export function readRole(value) {
   check(isObject(value))
-  return Object.freeze({ roleCode: string(value.roleCode), roleName: string(value.roleName), memberCount: count(value.memberCount) })
+  return Object.freeze({
+    roleCode: string(value.roleCode),
+    roleName: string(value.roleName),
+    memberCount: count(value.memberCount),
+  })
 }
 
 export function readFormFields(value) {
@@ -406,7 +422,11 @@ const readPerson = (value) => {
 }
 const readResolveIssue = (value) => {
   check(isObject(value))
-  return Object.freeze({ severity: oneOf(SEVERITIES)(value.severity), code: string(value.code), message: string(value.message) })
+  return Object.freeze({
+    severity: oneOf(SEVERITIES)(value.severity),
+    code: string(value.code),
+    message: string(value.message),
+  })
 }
 
 export function readResolveResult(value) {
@@ -414,10 +434,15 @@ export function readResolveResult(value) {
   return Object.freeze({
     source: oneOf(['RECORD', 'VALUES'])(value.source),
     record: isObject(value.record)
-      ? Object.freeze({ found: bool(value.record.found), issues: list(value.record.issues ?? [], readIssue) })
+      ? Object.freeze({
+          found: bool(value.record.found),
+          issues: list(value.record.issues ?? [], readIssue),
+        })
       : null,
     values: isObject(value.values) ? { ...value.values } : {},
-    route: isObject(value.route) ? Object.freeze({ id: string(value.route.id), name: string(value.route.name) }) : null,
+    route: isObject(value.route)
+      ? Object.freeze({ id: string(value.route.id), name: string(value.route.name) })
+      : null,
     levels: list(value.levels, (level) => {
       check(isObject(level))
       return Object.freeze({
@@ -486,7 +511,10 @@ const readTemplateVersion = (value) => {
 
 export function readTemplateDetail(value) {
   check(isObject(value))
-  return Object.freeze({ ...readTemplate(value), versions: list(value.versions, readTemplateVersion) })
+  return Object.freeze({
+    ...readTemplate(value),
+    versions: list(value.versions, readTemplateVersion),
+  })
 }
 
 export function readTemplateVersionDetail(value) {
@@ -505,18 +533,30 @@ export function readTemplateVocabulary(value) {
     events: list(value.events, string),
     placeholders: list(value.placeholders, (p) => {
       check(isObject(p))
-      return Object.freeze({ name: string(p.name), label: string(p.label), events: list(p.events, string) })
+      return Object.freeze({
+        name: string(p.name),
+        label: string(p.label),
+        events: list(p.events, string),
+      })
     }),
     contextRecipients: list(value.contextRecipients, (r) => {
       check(isObject(r))
-      return Object.freeze({ who: string(r.who), label: string(r.label), events: list(r.events, string) })
+      return Object.freeze({
+        who: string(r.who),
+        label: string(r.label),
+        events: list(r.events, string),
+      })
     }),
   })
 }
 
 export function readRenderedEmail(value) {
   check(isObject(value))
-  return Object.freeze({ subject: string(value.subject), text: string(value.text), html: string(value.html) })
+  return Object.freeze({
+    subject: string(value.subject),
+    text: string(value.text),
+    html: string(value.html),
+  })
 }
 
 export function readReview(value) {
@@ -535,7 +575,14 @@ export function readReview(value) {
 // --- delegations (M5) ---------------------------------------------------------------------------
 export const DELEGATION_SCOPES = Object.freeze(['ALL', 'FORM', 'WORKFLOW'])
 export const DELEGATION_PHASE_CODES = Object.freeze(['UPCOMING', 'ACTIVE', 'EXPIRED', 'REVOKED'])
-export const DELEGATION_ACTION_CODES = Object.freeze(['APPROVE', 'REJECT', 'RETURN', 'FORWARD', 'REASSIGN', 'RFI'])
+export const DELEGATION_ACTION_CODES = Object.freeze([
+  'APPROVE',
+  'REJECT',
+  'RETURN',
+  'FORWARD',
+  'REASSIGN',
+  'RFI',
+])
 
 export function readDelegation(value) {
   check(isObject(value))
@@ -584,11 +631,19 @@ export function readDelegationOptions(value) {
     maxDurationDays: count(value.maxDurationDays),
     forms: list(value.forms, (f) => {
       check(isObject(f))
-      return Object.freeze({ formId: id(f.formId), formCode: string(f.formCode), formName: string(f.formName) })
+      return Object.freeze({
+        formId: id(f.formId),
+        formCode: string(f.formCode),
+        formName: string(f.formName),
+      })
     }),
     workflows: list(value.workflows, (w) => {
       check(isObject(w))
-      return Object.freeze({ workflowId: id(w.workflowId), workflowCode: string(w.workflowCode), workflowName: string(w.workflowName) })
+      return Object.freeze({
+        workflowId: id(w.workflowId),
+        workflowCode: string(w.workflowCode),
+        workflowName: string(w.workflowName),
+      })
     }),
   })
 }
@@ -617,7 +672,11 @@ const readSimEmail = (value) => {
   const readList = (entries) =>
     list(entries ?? [], (r) => {
       check(isObject(r))
-      return Object.freeze({ label: string(r.label), people: names(r.people), decidedLater: bool(r.decidedLater) })
+      return Object.freeze({
+        label: string(r.label),
+        people: names(r.people),
+        decidedLater: bool(r.decidedLater),
+      })
     })
   return Object.freeze({
     event: oneOf(TEMPLATE_EVENTS)(value.event),
@@ -627,7 +686,11 @@ const readSimEmail = (value) => {
     subject: text(value.subject),
     text: text(value.text),
     html: text(value.html),
-    recipients: Object.freeze({ to: readList(recipients.to), cc: readList(recipients.cc), bcc: readList(recipients.bcc) }),
+    recipients: Object.freeze({
+      to: readList(recipients.to),
+      cc: readList(recipients.cc),
+      bcc: readList(recipients.bcc),
+    }),
   })
 }
 
@@ -644,7 +707,14 @@ export function readSimulationResult(value) {
         check(isObject(raw) && isObject(raw.sla))
         return Object.freeze({
           ...level,
-          approvers: Object.freeze(level.approvers.map((p, j) => Object.freeze({ ...p, delegation: readDelegationApplied(raw.approvers[j].delegation) }))),
+          approvers: Object.freeze(
+            level.approvers.map((p, j) =>
+              Object.freeze({
+                ...p,
+                delegation: readDelegationApplied(raw.approvers[j].delegation),
+              }),
+            ),
+          ),
           actions: list(raw.actions, string),
           commentRequired: list(raw.commentRequired ?? [], string),
           sla: Object.freeze({
@@ -691,8 +761,21 @@ export function readRuntimeException(value) {
 }
 
 // --- approvals portal (E2) ------------------------------------------------------------------------
-export const REQUEST_STATUSES = Object.freeze(['IN_PROCESS', 'RETURNED', 'APPROVED', 'REJECTED', 'CANCELLED'])
-export const WORKLIST_TABS = Object.freeze(['APPROVALS', 'INFO_REQUESTED', 'WAITING_INFO', 'REQUESTS', 'FYI', 'HISTORY'])
+export const REQUEST_STATUSES = Object.freeze([
+  'IN_PROCESS',
+  'RETURNED',
+  'APPROVED',
+  'REJECTED',
+  'CANCELLED',
+])
+export const WORKLIST_TABS = Object.freeze([
+  'APPROVALS',
+  'INFO_REQUESTED',
+  'WAITING_INFO',
+  'REQUESTS',
+  'FYI',
+  'HISTORY',
+])
 export const DECISION_ACTIONS = Object.freeze(['APPROVE', 'REJECT', 'RETURN'])
 
 export function readWorklistItem(value) {
@@ -727,11 +810,20 @@ export function readWorklistItem(value) {
 
 const readPersonRef = (p) => {
   check(isObject(p))
-  return Object.freeze({ employeeNumber: string(p.employeeNumber), fullName: text(p.fullName), userId: optionalId(p.userId) })
+  return Object.freeze({
+    employeeNumber: string(p.employeeNumber),
+    fullName: text(p.fullName),
+    userId: optionalId(p.userId),
+  })
 }
 
 export function readRequest(value) {
-  check(isObject(value) && Array.isArray(value.stages) && Array.isArray(value.tasks) && Array.isArray(value.actions))
+  check(
+    isObject(value) &&
+      Array.isArray(value.stages) &&
+      Array.isArray(value.tasks) &&
+      Array.isArray(value.actions),
+  )
   const myTask = value.myTask
   return Object.freeze({
     instanceId: id(value.instanceId),
@@ -741,7 +833,12 @@ export function readRequest(value) {
     eventCode: string(value.eventCode),
     status: oneOf(REQUEST_STATUSES)(value.status),
     reference: text(value.reference),
-    recordLink: typeof value.recordLink === 'string' && value.recordLink.startsWith('/') && !value.recordLink.startsWith('//') ? value.recordLink : null,
+    recordLink:
+      typeof value.recordLink === 'string' &&
+      value.recordLink.startsWith('/') &&
+      !value.recordLink.startsWith('//')
+        ? value.recordLink
+        : null,
     requesterName: text(value.requesterName),
     requesterNumber: text(value.requesterNumber),
     submittedAt: instant(value.submittedAt),
@@ -749,9 +846,15 @@ export function readRequest(value) {
     completedAt: instant(value.completedAt),
     fields: list(value.fields ?? [], (f) => {
       check(isObject(f))
-      return Object.freeze({ key: string(f.key), label: string(f.label), value: f.value === null || f.value === undefined ? null : String(f.value) })
+      return Object.freeze({
+        key: string(f.key),
+        label: string(f.label),
+        value: f.value === null || f.value === undefined ? null : String(f.value),
+      })
     }),
-    route: isObject(value.route) ? Object.freeze({ id: string(value.route.id), name: string(value.route.name) }) : null,
+    route: isObject(value.route)
+      ? Object.freeze({ id: string(value.route.id), name: string(value.route.name) })
+      : null,
     originalHierarchy: list(value.originalHierarchy ?? [], (l) => {
       check(isObject(l))
       return Object.freeze({
@@ -875,7 +978,15 @@ export function readSlaRun(value) {
   check(isObject(value))
   return Object.freeze(
     Object.fromEntries(
-      ['checked', 'reminders', 'escalations', 'waitingForInformation', 'problems', 'emailsSent', 'emailsFailed'].map((k) => [k, count(value[k])]),
+      [
+        'checked',
+        'reminders',
+        'escalations',
+        'waitingForInformation',
+        'problems',
+        'emailsSent',
+        'emailsFailed',
+      ].map((k) => [k, count(value[k])]),
     ),
   )
 }
@@ -896,7 +1007,9 @@ export function readMonitoredRequest(value) {
 export function readMonitorSummary(value) {
   check(isObject(value) && isObject(value.byStatus))
   return Object.freeze({
-    byStatus: Object.freeze(Object.fromEntries(Object.entries(value.byStatus).map(([k, n]) => [k, count(n)]))),
+    byStatus: Object.freeze(
+      Object.fromEntries(Object.entries(value.byStatus).map(([k, n]) => [k, count(n)])),
+    ),
     openTasks: count(value.openTasks),
     overdueTasks: count(value.overdueTasks),
     openQuestions: count(value.openQuestions),
@@ -904,7 +1017,12 @@ export function readMonitorSummary(value) {
     openProblems: count(value.openProblems),
     forms: list(value.forms ?? [], (f) => {
       check(isObject(f))
-      return Object.freeze({ formId: id(f.formId), formName: string(f.formName), running: count(f.running), total: count(f.total) })
+      return Object.freeze({
+        formId: id(f.formId),
+        formName: string(f.formName),
+        running: count(f.running),
+        total: count(f.total),
+      })
     }),
   })
 }
@@ -912,5 +1030,10 @@ export function readMonitorSummary(value) {
 export function readExport(value) {
   check(isObject(value))
   check(typeof value.filename === 'string' && /^[\w.-]{1,100}\.csv$/.test(value.filename))
-  return Object.freeze({ filename: value.filename, rows: count(value.rows), truncated: bool(value.truncated), csv: string(value.csv) })
+  return Object.freeze({
+    filename: value.filename,
+    rows: count(value.rows),
+    truncated: bool(value.truncated),
+    csv: string(value.csv),
+  })
 }
