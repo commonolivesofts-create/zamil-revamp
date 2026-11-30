@@ -17597,6 +17597,41 @@ components:
         handlerRegistered:
           type: boolean
           description: A server-side form handler is registered (the form is integrated in code).
+        connection:
+          type: string
+          enum: [CODE, GENERIC]
+          description: >-
+            How V2 drives the form when live. CODE: its module registered its own handler.
+            GENERIC: the generic connection writes the status column named by the published
+            data mapping (no form code needed).
+        genericConnection:
+          description: >-
+            Only on the form details, for GENERIC forms: what the generic connection writes and
+            what still stops Go live (MAPPING_NOT_PUBLISHED, STATUS_TARGET_NOT_TABLE,
+            STATUS_VALUE_MISSING). Null for CODE forms.
+          type:
+            - object
+            - 'null'
+          properties:
+            target:
+              type:
+                - object
+                - 'null'
+              properties:
+                object:
+                  type: string
+                column:
+                  type: string
+                values:
+                  type: object
+                  additionalProperties:
+                    type:
+                      - string
+                      - 'null'
+            blockers:
+              type: array
+              items:
+                type: string
         publishedMappingNo:
           type:
             - integer

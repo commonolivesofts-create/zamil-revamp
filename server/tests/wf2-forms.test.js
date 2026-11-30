@@ -134,7 +134,9 @@ describe('workflow manager V2 — form registry (M1)', () => {
       confirmation: true,
     });
     const reasons2 = res2.body.error.details.map((d) => d.message);
-    assert.ok(reasons2.includes('FORM_HANDLER_NOT_REGISTERED'));
+    // No code handler: the generic connection serves it once its data mapping is published.
+    assert.ok(reasons2.includes('MAPPING_NOT_PUBLISHED'));
+    assert.ok(!reasons2.includes('FORM_HANDLER_NOT_REGISTERED'));
     assert.equal(
       f.wf2.state().forms.every((x) => !x.runtimeEnabled),
       true,

@@ -51,6 +51,8 @@ export async function setupLiveForm({
   detailRoute = '/hr/requisitions/:requisitionId',
   emails = null,
   delivery = fakeDelivery(),
+  // true: no code handler — the form runs on the generic connection (its mapped status column).
+  generic = false,
 } = {}) {
   const applied = [];
   const handler = {
@@ -79,7 +81,7 @@ export async function setupLiveForm({
       monitor: ['WORKLIST:VIEW', 'MONITOR:VIEW', 'MONITOR:EXPORT'],
       recovery: ['WORKLIST:VIEW', 'RECOVERY:MANAGE'],
     },
-    handlers: [handler],
+    handlers: generic ? [] : [handler],
     delivery,
   });
   const numbers = Object.fromEntries(
@@ -161,7 +163,12 @@ export async function setupLiveForm({
         ],
         status: {
           column: 'STATUS',
-          values: { IN_PROCESS: 'Inprocess', APPROVED: 'Approved', REJECTED: 'Rejected' },
+          values: {
+            IN_PROCESS: 'Inprocess',
+            APPROVED: 'Approved',
+            REJECTED: 'Rejected',
+            ...(generic ? { DRAFT: 'Draft' } : {}),
+          },
         },
       },
     }),
