@@ -9,7 +9,7 @@
 
 The mapping tells Workflow Manager where the form's data lives: which table holds one request, and which values approvals and emails need. You pick names from the live database; you never write SQL. The existing roles and record access still apply to everyone.
 
-**No approval is needed.** The person who maps the data publishes it. After publishing, you design the workflow (Guide 3). Workflows and email templates still have a second person review them.
+**No approval is needed anywhere in the flow.** The person who maps the data publishes it, then sets up emails and publishes the workflow directly. After publishing the mapping you continue with emails (Guide 4), then the workflow (Guide 3).
 
 ## How the screen works
 
