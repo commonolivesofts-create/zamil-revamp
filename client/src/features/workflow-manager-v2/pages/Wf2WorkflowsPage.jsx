@@ -76,7 +76,7 @@ export default function Wf2WorkflowsPage() {
         )
       }
     >
-      {linkedForm && <SetupTrail form={linkedForm} workflows={setup.items} here="workflow" />}
+      {linkedForm && <SetupTrail form={linkedForm} workflows={setup.items} templates={setup.templateItems} here="workflow" />}
       <ListCard
         title="Workflows"
         count={workflows.data?.pagination?.total}
@@ -91,7 +91,13 @@ export default function Wf2WorkflowsPage() {
             onSubmit={() => {
               const { term, error } = checkSearch(text)
               setSearchError(error)
-              if (!error) setParams(term ? { search: term } : {})
+              if (!error)
+                setParams((current) => {
+                  const next = new URLSearchParams(current)
+                  if (term) next.set('search', term)
+                  else next.delete('search')
+                  return next
+                })
             }}
           />
         }
@@ -157,7 +163,18 @@ export default function Wf2WorkflowsPage() {
                   </tbody>
                 </table>
               </div>
-              <Pagination pagination={pagination} onPage={(p) => setParams({ ...(search ? { search } : {}), page: String(p) })} disabled={workflows.refreshing} label="Workflow pages" />
+              <Pagination
+                pagination={pagination}
+                onPage={(p) =>
+                  setParams((current) => {
+                    const next = new URLSearchParams(current)
+                    next.set('page', String(p))
+                    return next
+                  })
+                }
+                disabled={workflows.refreshing}
+                label="Workflow pages"
+              />
             </>
           )}
         </ResourceState>
@@ -176,7 +193,12 @@ export default function Wf2WorkflowsPage() {
           confirmDisabled={!values.workflowName.trim() || Boolean(codeProblem(values.workflowCode))}
           onClose={() => {
             setCreating(false)
-            if (forFormId) setParams({})
+            if (forFormId)
+              setParams((current) => {
+                const next = new URLSearchParams(current)
+                next.delete('page')
+                return next
+              })
           }}
           onConfirm={async () => {
             const outcome = await action.run(async () => {

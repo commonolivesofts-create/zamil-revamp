@@ -153,25 +153,45 @@ export function setupWorkflowOf(workflows = []) {
   )
 }
 
+/** True when the form can actually receive workflow decisions: code handler or a valid generic connection. */
+export function integrationReady(form) {
+  if (form.handlerRegistered) return true
+  return form.connection === 'GENERIC' && !(form.genericConnection?.blockers?.length)
+}
+
 /**
- * The one guided set-up of a form, as six ordered steps — register, map data, emails, workflow,
- * test and publish, go live — each done, current or pending, with the page it opens (`to`) and
- * the call to action of the current step (`action`). `workflows` are the workflows linked to
- * the form (any version). Pending steps after the current one have no link yet.
+ * The one guided set-up of a form, as five ordered steps: register → map data → emails →
+ * workflow (including its test and publish) → go live. Each step is done, current or pending,
+ * with the page it opens (`to`) and the call to action (`action`). `workflows` are those linked
+ * to the form; `templates` are the email templates, used to see whether emails are set up.
  */
-export function setupSteps(form, workflows = []) {
+export function setupSteps(form, workflows = [], templates = []) {
   const q = `?forForm=${encodeURIComponent(form.formId)}`
   const wf = setupWorkflowOf(workflows)
   const mapped = form.publishedMappingNo !== null && form.publishedMappingNo !== undefined
   const published = form.publishedWorkflowCount > 0
+  const hasTemplate = templates.some((template) => template.publishedVersionNo !== null && template.publishedVersionNo !== undefined)
+  // A published workflow means its checks passed, so emails were either set up or deliberately skipped.
+  const emails = mapped && (hasTemplate || published)
   const workflowTo = wf ? `${PATHS.workflow(wf.workflowId)}${q}` : `${PATHS.workflows}${q}`
   const steps = [
     { key: 'register', label: 'Register', action: 'Open the form', to: PATHS.form(form.formId), done: true },
     { key: 'mapping', label: 'Map data', action: 'Map its data', to: PATHS.mapping(form.formId), done: mapped },
-    { key: 'emails', label: 'Emails', action: 'Set up its emails', to: `${PATHS.templates}${q}`, done: mapped && (Boolean(wf) || published), optional: true },
-    { key: 'workflow', label: 'Workflow', action: wf ? 'Continue the workflow' : 'Design the workflow', to: workflowTo, done: Boolean(wf) || published },
-    { key: 'publish', label: 'Test & publish', action: 'Test and publish', to: `${workflowTo}${wf ? '&step=review' : ''}`, done: published },
-    { key: 'live', label: 'Go live', action: form.handlerRegistered ? 'Go live' : 'Waiting for integration', to: PATHS.form(form.formId), done: Boolean(form.runtimeEnabled) },
+    { key: 'emails', label: 'Emails', action: 'Set up its emails', to: `${PATHS.templates}${q}`, done: emails, optional: true },
+    {
+      key: 'workflow',
+      label: 'Workflow',
+      action: wf ? 'Test and publish the workflow' : 'Design the workflow',
+      to: wf ? `${workflowTo}&step=review` : workflowTo,
+      done: published,
+    },
+    {
+      key: 'live',
+      label: 'Go live',
+      action: integrationReady(form) ? 'Go live' : 'Waiting for integration',
+      to: PATHS.form(form.formId),
+      done: Boolean(form.runtimeEnabled),
+    },
   ]
   const current = steps.findIndex((step) => !step.done)
   return steps.map((step, index) => ({
@@ -182,12 +202,12 @@ export function setupSteps(form, workflows = []) {
 }
 
 /** The current step of a form's set-up, or null when it is live. */
-export const nextSetupStep = (form, workflows) => setupSteps(form, workflows).find((step) => step.state === 'current') ?? null
+export const nextSetupStep = (form, workflows, templates) => setupSteps(form, workflows, templates).find((step) => step.state === 'current') ?? null
 
 export function readinessOf(form) {
   if (!form.isActive) return { label: 'Inactive', tone: 'neutral' }
   if (form.runtimeEnabled) return { label: 'Live', tone: 'good' }
-  if (form.publishedWorkflowCount > 0 && form.handlerRegistered) return { label: 'Ready to go live', tone: 'good' }
+  if (form.publishedWorkflowCount > 0 && integrationReady(form)) return { label: 'Ready to go live', tone: 'good' }
   if (form.publishedWorkflowCount > 0) return { label: 'Awaiting form integration', tone: 'warn' }
   if (form.publishedMappingNo !== null) return { label: 'Needs a workflow', tone: 'warn' }
   return { label: 'Needs data mapping', tone: 'neutral' }

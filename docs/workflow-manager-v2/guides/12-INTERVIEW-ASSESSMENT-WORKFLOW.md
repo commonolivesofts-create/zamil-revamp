@@ -61,7 +61,7 @@ Source: `C:\xampp\htdocs\zpil_codebase`.
 3. Check that **Requester** is linked to the form's requester field.
 4. Use **Use another form value** for any extra value the approvers or emails need (candidate, position, requisition no, interview date/type). Each added value is created and linked in one step.
 
-### 4.3 Step 2 — Approval
+### 4.3 Designer tab — Approval
 The step opens in **No paths** mode. Build the chain in the graph:
 
 | Level | Name | Approver | How to set it |

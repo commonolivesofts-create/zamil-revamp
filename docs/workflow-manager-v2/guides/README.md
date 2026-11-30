@@ -25,31 +25,27 @@ V2 lets a trained business administrator give an existing form an approval route
 2. **Register the permissions** (TEST first, then each environment):
    - From `server/`, preview the change: `node --env-file-if-exists=.env ./scripts/rbac-register.js --target=TEST --module=WORKFLOW_MANAGER_V2`.
    - Apply it from an interactive terminal: add `--apply --fingerprint=<fingerprint shown by the preview>`.
-3. **Grant roles** in *Security Administration → Roles*. A suggested split (separation of duties):
+3. **Grant roles** in *Security Administration → Roles*. A suggested split:
 
    | Role (suggested) | Permissions on `WORKFLOW_MANAGER_V2` |
    |---|---|
-   | Workflow administrator (maker) | `OVERVIEW:VIEW`, `FORMS:*`, `MAPPINGS:*`, `WORKFLOWS:*`, `TEMPLATES:*`, `PUBLICATION:SUBMIT` |
-   | Workflow reviewer (checker) | `OVERVIEW:VIEW`, the `VIEW` actions above, `PUBLICATION:APPROVE`, `PUBLICATION:REJECT` |
-   | Workflow publisher | the `VIEW` actions, `PUBLICATION:RELEASE`, `PUBLICATION:CLOSE`, `FORM_RUNTIME:*` |
+   | Workflow administrator | `OVERVIEW:VIEW`, `FORMS:*`, `MAPPINGS:*`, `WORKFLOWS:*`, `TEMPLATES:*`, `FORM_RUNTIME:*`, `DELEGATION_ADMIN:*` |
    | Every employee who approves | `MY_DELEGATIONS:VIEW`, `MY_DELEGATIONS:CREATE`, `MY_DELEGATIONS:REVOKE` |
    | HR / delegation administrators | `DELEGATION_ADMIN:*` |
 
-   V2 also enforces separation itself: nobody can approve a version they created or submitted.
+   Publishing is direct (no reviewer/checker step): whoever may update a template or workflow also publishes it. Published versions never change; use **New version** to edit.
 
 ## The first form, end to end: Personnel Requisition
 
-Allow about an hour, plus the reviewer's time. Each step links to the guide with the details.
+The setup trail shows five steps and follows you across the flow, carrying `?forForm=<formId>` so context is never lost.
 
 | Step | Where | What to do | Done when |
 |---|---|---|---|
-| 1 | Forms → Register form | Code `PERSONNEL_REQUISITION`, module Human Resources, events Submit (+ Resubmit). [Guide 1](01-REGISTER-A-FORM.md) | *Setup progress* shows **Registered**. |
-| 2 | Form → Data mapping | Record `XXZPI_PER_REQUISITIONS_ALL`, key `REQUISITION_ID` (confirm it — the table has no enforced key), requester and supervisor links, business fields, status values `Draft / Inprocess / Approved / Rejected`. [Guide 2](02-MAP-FORM-DATA.md) | Preview of a recent record shows the right requester; **Publish mapping** done (no review needed). |
-| 3 | Email templates | At least *Task assigned* and *Request approved*; optionally *Rejected*. Preview, *Send a test to me*, publish. [Guide 4](04-EMAILS-AND-APPROVERS.md) | Templates show a published version. |
-| 4 | Workflows → New workflow | *Personal requisition approval*, Standard → **No paths**. Add four approval levels in the graph (direct supervisor, supervisor's supervisor, 2280, 1190), then choose actions and emails. [Guide 3](03-DESIGN-A-WORKFLOW.md) | **Checks** show no errors. |
-| 5 | Workflow → Test and publish | **Simulate** on two or three recent records, including one from another division. Read the problems. [Guide 6](06-SIMULATE-AND-PUBLISH.md) | Every level resolves to people who can act — or the problems are accepted and owned (see below). |
-| 6 | Workflow → Publish | Fix errors, then publish the ready version. | Version 1 **Published**; the form shows **Workflow published**. |
-| 7 | (later, E1+) | The HR form team integrates the form; then *Go live* on the form page, confirming that no other engine handles it. | Setup progress shows **Live**. |
+| 1 | Forms → Register form | Code `PERSONNEL_REQUISITION`, module Human Resources, events Submit (+ Resubmit). [Guide 1](01-REGISTER-A-FORM.md) | The form is registered. |
+| 2 | Form → Data mapping | Record `XXZPI_PER_REQUISITIONS_ALL`, key `REQUISITION_ID` (confirm it — the table has no enforced key), requester and supervisor links, business fields, status values `Draft / Inprocess / Approved / Rejected`. [Guide 2](02-MAP-FORM-DATA.md) | **Publish mapping**. |
+| 3 | Emails → Email templates | At least *Task assigned* and *Request approved*; optionally *Rejected*. Preview, *Send a test to me*, publish. [Guide 4](04-EMAILS-AND-APPROVERS.md) | Templates show a published version (optional — you can skip). |
+| 4 | Workflows → New workflow | *Personal requisition approval*, **No paths**. Add four levels in the graph (direct supervisor, supervisor's supervisor, 2280, 1190), choose actions and emails, **simulate** real records, then **Publish** from the header. [Guide 3](03-DESIGN-A-WORKFLOW.md), [Guide 6](06-SIMULATE-AND-PUBLISH.md) | Version 1 **Published**; the form shows **Workflow published**. |
+| 5 | Form → Go live | Confirm the form is connected (code handler or valid generic connection) and no other engine handles it, then switch it on. | Trail shows **Go live** done; new submissions use V2. |
 
 ### Problems you will meet on TEST, and what they mean
 
@@ -62,7 +58,7 @@ Allow about an hour, plus the reviewer's time. Each step links to the guide with
 
 ## Who does what, day to day
 
-- **Administrators (makers)** change drafts. Published versions never change; *New version from this* starts the next change.
-- **Reviewers** approve or request changes (a comment is required) — they read the **Checks** and run a **Simulation** first.
-- **Publishers** publish and retire. Publishing a new version retires the old one; requests already running keep their version.
+- **Administrators** change drafts and publish directly. Published versions never change; *New version from this* starts the next change.
+- Before publishing, read the **Checks**, run a **Simulation**, and confirm every level resolves to a real person.
+- Publishing a new version retires the old one; requests already running keep their version.
 - **Everyone who approves** keeps *My delegations* up to date before leave.

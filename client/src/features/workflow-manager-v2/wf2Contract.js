@@ -72,6 +72,23 @@ export function readPage(result, reader) {
 }
 
 // --- forms -------------------------------------------------------------------------------------
+const readGenericConnection = (value) => {
+  if (value === null || value === undefined) return null
+  check(isObject(value))
+  const target = value.target
+  check(target === null || target === undefined || isObject(target))
+  return Object.freeze({
+    target: target
+      ? Object.freeze({
+          object: string(target.object),
+          column: string(target.column),
+          values: Object.freeze(Object.fromEntries(Object.entries(target.values).map(([key, item]) => [key, text(item)]))),
+        })
+      : null,
+    blockers: list(value.blockers, string),
+  })
+}
+
 export function readForm(value) {
   check(isObject(value))
   return Object.freeze({
@@ -89,6 +106,8 @@ export function readForm(value) {
     runtimeChangedAt: instant(value.runtimeChangedAt),
     runtimeNote: text(value.runtimeNote),
     handlerRegistered: bool(value.handlerRegistered),
+    connection: value.connection === 'GENERIC' ? 'GENERIC' : 'CODE',
+    genericConnection: readGenericConnection(value.genericConnection),
     publishedMappingNo: optionalCount(value.publishedMappingNo),
     latestMappingState: optionalOneOf(LIFECYCLE_STATES)(value.latestMappingState),
     publishedWorkflowCount: count(value.publishedWorkflowCount),

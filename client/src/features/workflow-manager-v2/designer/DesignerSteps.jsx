@@ -1115,7 +1115,7 @@ export function EmailsStep({ design, onChange, ctx }) {
         <span>
           <b>{chosen}</b> of {TEMPLATE_EVENTS.length} moments send an email
         </span>
-        <Link className="zrv-admin-link" to={PATHS.templates}>
+        <Link className="zrv-admin-link" to={ctx.connectedFormId ? `${PATHS.templates}?forForm=${encodeURIComponent(ctx.connectedFormId)}` : PATHS.templates}>
           <OrvexaIcon name="plus" className="size-4" /> Create or edit email templates
         </Link>
       </div>

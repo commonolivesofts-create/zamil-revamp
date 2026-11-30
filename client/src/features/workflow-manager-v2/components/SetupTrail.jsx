@@ -2,15 +2,15 @@ import { Link } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { setupSteps } from '../wf2Model.js'
 
-const ICONS = { register: 'file-plus', mapping: 'database', emails: 'mail', workflow: 'git-branch', publish: 'rocket', live: 'zap' }
+const ICONS = { register: 'file-plus', mapping: 'database', emails: 'mail', workflow: 'git-branch', live: 'zap' }
 
 /**
- * The six steps of a form's set-up as one connected bar, shown on every page of the flow so it
+ * The five steps of a form's set-up as one connected bar, shown on every page of the flow so it
  * feels like one process. `here` is the step of the page showing it. Done and current steps link
  * to their page; later steps unlock in order.
  */
-export default function SetupTrail({ form, workflows = [], here }) {
-  const steps = setupSteps(form, workflows)
+export default function SetupTrail({ form, workflows = [], templates = [], here }) {
+  const steps = setupSteps(form, workflows, templates)
   const doneCount = steps.filter((s) => s.state === 'done').length
   return (
     <nav className="zrv-wf2-trail" aria-label={`Set-up of ${form.formName}`}>
@@ -54,8 +54,8 @@ export default function SetupTrail({ form, workflows = [], here }) {
 }
 
 /** "Next: …" link to the current set-up step (nothing when it is this page or nothing is left). */
-export function SetupNext({ form, workflows = [], here, className = 'btn-primary' }) {
-  const steps = setupSteps(form, workflows)
+export function SetupNext({ form, workflows = [], templates = [], here, className = 'btn-primary' }) {
+  const steps = setupSteps(form, workflows, templates)
   const next = steps.find((s) => s.state === 'current')
   if (!next || next.key === here || !next.to || next.key === 'live') return null
   return (

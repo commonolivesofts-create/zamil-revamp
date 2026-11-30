@@ -98,7 +98,7 @@ Pick a recent record. Workflow Manager reads it (read only) and shows each value
 
 ### 7. Publish
 
-When **What is left to do** is empty and your changes are saved, select **Publish mapping** and confirm. It is checked against the database once more, then becomes the version in use. Select **Design the workflow** to continue with Guide 3.
+When **What is left to do** is empty and your changes are saved, select **Publish mapping** and confirm. It is checked against the database once more, then becomes the version in use. Select **Next: emails** to continue with Guide 4; the workflow comes next.
 
 To change a published mapping later:
 - Select **New version**, edit it, and publish it. The old version is retired automatically.

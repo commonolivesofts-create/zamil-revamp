@@ -55,7 +55,7 @@ export default function FormEmailSetup({ form, workflows = [], canCreate, onCrea
 
   return (
     <>
-    <SetupTrail form={form} workflows={workflows} here="emails" />
+    <SetupTrail form={form} workflows={workflows} templates={items} here="emails" />
     <section className="zrv-admin-panel zrv-wf2-setmail" aria-labelledby="wf2-setmail-title">
       <header className="zrv-wf2-setmail__head">
         <div>

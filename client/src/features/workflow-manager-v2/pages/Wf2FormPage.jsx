@@ -16,7 +16,7 @@ import useFormSetup from '../useFormSetup.js'
 import Wf2FormEditor, { Wf2FormEditorSkeleton } from '../components/Wf2FormEditor.jsx'
 import { Callout, LifecycleBadge, LookupProblem, ReadinessBadge, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
-import { EVENT_LABELS, PATHS, WF2, nextSetupStep } from '../wf2Model.js'
+import { EVENT_LABELS, PATHS, WF2, integrationReady, nextSetupStep } from '../wf2Model.js'
 import { rememberForm } from '../wf2RecentForms.js'
 import { wf2Service } from '../wf2Service.js'
 
@@ -118,7 +118,7 @@ function FormRecord({ formId }) {
         >
           {!mode && <Wf2Feedback feedback={action.feedback} />}
 
-          <SetupTrail form={record} workflows={setup.items} here="register" />
+          <SetupTrail form={record} workflows={setup.items} templates={setup.templateItems} here="register" />
           <Panel
             title="Set-up"
             description="Each step opens the next one. You can come back to any finished step."
@@ -133,6 +133,7 @@ function FormRecord({ formId }) {
             <NextStep
               form={record}
               workflows={setup.items}
+              templates={setup.templateItems}
               canGoLive={can(WF2.RUNTIME_ACTIVATE)}
               onGoLive={() => { action.reset(); setMode('runtime') }}
             />
@@ -287,14 +288,13 @@ function FormRecord({ formId }) {
 const NEXT_TEXT = {
   mapping: 'Connect the form to its record and the values approvals and emails use.',
   emails: 'Pick the email for each moment. Optional — you can skip to the workflow.',
-  workflow: 'Choose who approves, in which order. The form and its emails are linked for you.',
-  publish: 'Try the workflow on a real request, then publish it. No review is needed.',
+  workflow: 'Choose who approves, then test and publish. No review is needed.',
   live: 'Everything is published. Switch the form on so new submissions use the workflow.',
 }
 
 /** The one thing to do next for this form, as a single call to action. */
-function NextStep({ form, workflows, canGoLive, onGoLive }) {
-  const next = nextSetupStep(form, workflows)
+function NextStep({ form, workflows, templates = [], canGoLive, onGoLive }) {
+  const next = nextSetupStep(form, workflows, templates)
   if (!next) {
     return (
       <div className="zrv-wf2-nextstep">
@@ -311,13 +311,13 @@ function NextStep({ form, workflows, canGoLive, onGoLive }) {
       <div>
         <b>Next: {next.label}</b>
         <p>
-          {live && !form.handlerRegistered
-            ? 'Published. The form’s development team connects its Submit button; then you can go live.'
+          {live && !integrationReady(form)
+            ? 'Published. Connect the form’s Submit button (or complete its generic mapping) before going live.'
             : NEXT_TEXT[next.key]}
         </p>
       </div>
       {live ? (
-        form.handlerRegistered && canGoLive && (
+        integrationReady(form) && canGoLive && (
           <button type="button" className="btn-primary" onClick={onGoLive}>
             <OrvexaIcon name="zap" className="size-4" /> Go live
           </button>

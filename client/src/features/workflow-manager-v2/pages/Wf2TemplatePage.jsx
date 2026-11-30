@@ -117,7 +117,7 @@ export default function Wf2TemplatePage() {
             }
           >
             <Wf2Feedback feedback={toggle ? null : action.feedback} />
-            {setup.form.data && <SetupTrail form={setup.form.data} workflows={setup.items} here="emails" />}
+            {setup.form.data && <SetupTrail form={setup.form.data} workflows={setup.items} templates={setup.templateItems} here="emails" />}
             {selected && (
               <VersionEditor
                 key={`${selected.templateVersionId}:${selected.rowVersion}`}

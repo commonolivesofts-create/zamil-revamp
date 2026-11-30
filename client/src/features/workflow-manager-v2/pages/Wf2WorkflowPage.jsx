@@ -72,6 +72,21 @@ export default function Wf2WorkflowPage() {
   const [flash, setFlash] = useState(null)
   // ?step= opens a designer step directly (the set-up trail opens "Test and publish" this way).
   const [step, setStep] = useState(() => params.get('step') || 'forms')
+  const urlStep = params.get('step')
+  const activeStep = urlStep || step
+  // Once the user picks a step themselves, drop the URL override so their choice sticks.
+  const changeStep = (next) => {
+    setStep(next)
+    if (urlStep)
+      setParams(
+        (current) => {
+          const updated = new URLSearchParams(current)
+          updated.delete('step')
+          return updated
+        },
+        { replace: true },
+      )
+  }
   // Arriving from a form's set-up (?forForm=): show its trail and return to it after publishing.
   const forFormId = params.get('forForm')
   const setup = useFormSetup(forFormId)
@@ -210,7 +225,7 @@ export default function Wf2WorkflowPage() {
             }
           >
             <Wf2Feedback feedback={confirmActive ? null : action.feedback} />
-            {setup.form.data && <SetupTrail form={setup.form.data} workflows={setup.items} here={step === 'review' ? 'publish' : 'workflow'} />}
+            {setup.form.data && <SetupTrail form={setup.form.data} workflows={setup.items} templates={setup.templateItems} here="workflow" />}
             {selected ? (
               <VersionDesigner
                 key={`${selected.workflowVersionId}:${selected.rowVersion}`}
@@ -221,8 +236,8 @@ export default function Wf2WorkflowPage() {
                 carry={{
                   flash,
                   setFlash,
-                  step,
-                  setStep,
+                  step: activeStep,
+                  setStep: changeStep,
                   connectedFormId: forFormId,
                   // The last step offers Publish too, so the flow ends where the user is.
                   publish: submitAction
