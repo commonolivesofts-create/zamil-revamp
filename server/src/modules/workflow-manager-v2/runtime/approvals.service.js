@@ -5,7 +5,8 @@ import {
 } from '../../../database/oracle.js';
 import { AppError } from '../../../shared/errors/AppError.js';
 import { logger as defaultLogger } from '../../../shared/logger/index.js';
-import { formHandlerRegistry } from '../integration/formHandlers.js';
+import { formHandlerRegistry, resolveHandler } from '../integration/formHandlers.js';
+import { createGenericHandlers } from '../integration/genericHandler.js';
 import { conflict, isUniqueViolation, notFound, stale, withBusyMapping } from '../wf2.errors.js';
 import * as defaultWorkflows from '../workflows/workflows.repository.js';
 import {
@@ -55,6 +56,8 @@ export function createApprovalsService({
   linkBase = null,
   delegations = defaultDelegations,
   handlers = formHandlerRegistry,
+  // Forms without their own handler run on the generic connection (their mapped status column).
+  genericHandlers = createGenericHandlers({ runtime: repository }),
   canMonitor = async () => false,
   // Administrators (RECOVERY:MANAGE) may reassign any open task, e.g. when an approver left.
   canRecover = async () => false,
@@ -117,7 +120,7 @@ export function createApprovalsService({
 
   /** The form handler's own access rule for the record (no handler or an error: no link). */
   async function formAllows(c, instance, actor) {
-    const handler = handlers.get(instance.formCode);
+    const handler = resolveHandler(handlers, genericHandlers, instance.formCode);
     if (!handler) return false;
     try {
       return (
@@ -223,7 +226,7 @@ export function createApprovalsService({
   }
 
   async function applyStatus(c, instance, status, actorUserId) {
-    const handler = handlers.get(instance.formCode);
+    const handler = resolveHandler(handlers, genericHandlers, instance.formCode);
     // The exception is recorded once this transaction has rolled back (see decide()).
     const fail = (code, message) => {
       throw Object.assign(conflict(code, `${message} Nothing was saved; try again later.`), {

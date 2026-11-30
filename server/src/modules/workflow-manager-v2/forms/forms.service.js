@@ -16,6 +16,10 @@ import {
   withBusyMapping,
 } from '../wf2.errors.js';
 import { formHandlerRegistry as defaultHandlers } from '../integration/formHandlers.js';
+import { genericBlockers, genericTarget } from '../integration/genericHandler.js';
+import * as defaultDictionary from '../mapping/dictionary.repository.js';
+import * as defaultMappings from '../mapping/mapping.repository.js';
+import { OWNER } from '../mapping/mappingModel.js';
 import * as defaultRepository from './forms.repository.js';
 
 /*
@@ -24,14 +28,17 @@ import * as defaultRepository from './forms.repository.js';
  *   - A form belongs to an ACTIVE module of the live RBAC catalogue, never a protected one.
  *   - A form is deactivated, never deleted; deactivating also switches its runtime off.
  *   - Runtime execution ("live") is a separate per-form switch. It is refused unless the form is
- *     active, a server-side form handler is registered for it (the form is wired to V2 in code),
- *     at least one published workflow serves it, and the administrator confirms that no other
- *     approval engine (V1 or legacy) owns this form's events. The confirmation is recorded.
+ *     active, it can be driven — by its own code handler, or by the generic connection (its
+ *     published mapping's status column on a table, with a value for every outcome) — at least
+ *     one published workflow serves it, and the administrator confirms that no other approval
+ *     engine (V1 or legacy) owns this form's events. The confirmation is recorded.
  *   - Every change carries the caller's ROW_VERSION; a mismatch is 409 STALE_RECORD.
  */
 export function createFormsService({
   repository = defaultRepository,
   handlers = defaultHandlers,
+  mappings = defaultMappings,
+  dictionary = defaultDictionary,
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   logger = defaultLogger,
@@ -57,12 +64,31 @@ export function createFormsService({
     throw stale('form');
   }
 
-  const withHandler = (form) => ({ ...form, handlerRegistered: handlers.has(form.formCode) });
+  // CODE: the form's module registered its own handler; GENERIC: the generic connection.
+  const withHandler = (form) => ({
+    ...form,
+    handlerRegistered: handlers.has(form.formCode),
+    connection: handlers.has(form.formCode) ? 'CODE' : 'GENERIC',
+  });
+
+  /** What the generic connection would write for this form, and what still stops it. */
+  async function genericConnectionOf(c, form) {
+    const mapping = await mappings.findPublishedMapping(c, form.formId);
+    const main = mapping
+      ? await dictionary.describeObject(c, { owner: OWNER, objectName: mapping.config.main.object })
+      : null;
+    return { target: genericTarget(mapping), blockers: genericBlockers(mapping, main) };
+  }
 
   async function getForm(formId) {
-    const form = await read((c) => repository.findForm(c, formId));
-    if (!form) throw notFound('Form');
-    return withHandler(form);
+    return read(async (c) => {
+      const form = await repository.findForm(c, formId);
+      if (!form) throw notFound('Form');
+      const view = withHandler(form);
+      return view.connection === 'GENERIC'
+        ? { ...view, genericConnection: await genericConnectionOf(c, form) }
+        : { ...view, genericConnection: null };
+    });
   }
 
   return {
@@ -152,7 +178,9 @@ export function createFormsService({
         if (enabled) {
           const blockers = [];
           if (!form.isActive) blockers.push('FORM_INACTIVE');
-          if (!handlers.has(form.formCode)) blockers.push('FORM_HANDLER_NOT_REGISTERED');
+          if (!handlers.has(form.formCode)) {
+            blockers.push(...(await genericConnectionOf(c, form)).blockers);
+          }
           if (!form.publishedWorkflowCount) blockers.push('NO_PUBLISHED_WORKFLOW');
           if (confirmation !== true) blockers.push('SINGLE_ENGINE_NOT_CONFIRMED');
           if (blockers.length) {

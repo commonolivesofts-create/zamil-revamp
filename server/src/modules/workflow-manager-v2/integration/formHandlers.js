@@ -1,8 +1,9 @@
 /*
  * Form handler registry — the integration contract between Workflow Manager V2 and a business
- * form module. A form team registers exactly one handler per form code when it wires its form to
- * V2 (see docs/workflow-manager-v2/guides/08-FORM-INTEGRATION.md). V2 never writes business
- * tables itself: every source-status change goes through the form's own handler.
+ * form module. A form team registers one handler per form code when its approval must do more
+ * than set a status (see docs/workflow-manager-v2/guides/08-FORM-INTEGRATION.md). Every other
+ * form runs on the generic connection (integration/genericHandler.js), which writes only the
+ * status column its published data mapping names; `resolveHandler` picks between the two.
  *
  * Handler shape:
  *   {
@@ -14,9 +15,9 @@
  *     applyStatus: async (connection, { recordKey, status, actorUserId, cycleNo }) => void,
  *   }
  *
- * Runtime execution for a form can be switched on only while a handler is registered, so a form
- * that is not wired in code can never be driven by V2 — and a form wired to another engine is
- * never registered here (single-engine rule, acceptance ISO-02).
+ * Runtime execution is switched on per form (Go live) only when its handler — its own, or the
+ * generic connection with a writable status column — can drive it, and the administrator
+ * confirms that no other engine owns the form (single-engine rule, acceptance ISO-02).
  */
 export const FORM_STATUSES = Object.freeze([
   'IN_PROCESS',
@@ -63,3 +64,11 @@ export function createFormHandlerRegistry(initial = []) {
  * it is intentionally empty until a form team wires a form.
  */
 export const formHandlerRegistry = createFormHandlerRegistry([]);
+
+/**
+ * The handler that drives a form: the one its module registered, otherwise the generic
+ * connection (`generic`: formCode => handler), or null when there is neither.
+ */
+export function resolveHandler(handlers, generic, formCode) {
+  return handlers.get(formCode) ?? (generic ? generic(formCode) : null);
+}

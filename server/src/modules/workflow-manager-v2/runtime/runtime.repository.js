@@ -504,6 +504,33 @@ export async function isParticipant(connection, instanceId, userId) {
   return row.YES === 'Y';
 }
 
+/**
+ * Whether the user requested, decided on, was informed of or was asked about any approval cycle
+ * of this record (the generic form connection's access rule).
+ */
+export async function isRecordParticipant(connection, { formId, keyHash, userId }) {
+  const [row] = await rows(
+    connection,
+    `SELECT CASE WHEN EXISTS (
+              SELECT 1 FROM xx_zrv_wf2_instances i
+               WHERE i.form_id = :formId AND i.record_key_hash = :keyHash
+                 AND (i.requester_user_id = :userId OR i.submitted_by = :userId
+                   OR EXISTS (SELECT 1 FROM xx_zrv_wf2_tasks t
+                               WHERE t.instance_id = i.instance_id
+                                 AND (t.holder_user_id = :userId OR t.original_user_id = :userId
+                                      OR t.on_behalf_of_user_id = :userId))
+                   OR EXISTS (SELECT 1 FROM xx_zrv_wf2_fyis y
+                               WHERE y.instance_id = i.instance_id AND y.user_id = :userId)
+                   OR EXISTS (SELECT 1 FROM xx_zrv_wf2_rfis r
+                               WHERE r.instance_id = i.instance_id
+                                 AND (r.asked_to_user_id = :userId OR r.asked_by_user_id = :userId))))
+            THEN 'Y' ELSE 'N' END AS yes
+       FROM dual`,
+    { formId, keyHash, userId },
+  );
+  return row.YES === 'Y';
+}
+
 // --- requests for information (E4) -----------------------------------------------------------------
 const RFI_COLUMNS = `r.rfi_id, r.instance_id, r.task_id, r.asked_by_user_id, r.asked_to_user_id, r.question_text,
        r.answer_text, r.status, r.asked_at, r.answered_at, r.answered_by, r.row_version,

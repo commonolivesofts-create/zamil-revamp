@@ -11,6 +11,7 @@ import { createApprovalsService } from './runtime/approvals.service.js';
 import { createRecoveryService } from './runtime/recovery.service.js';
 import { createMonitorService } from './runtime/monitor.service.js';
 import { PERMISSIONS } from './wf2.catalog.js';
+import { createGenericHandlers } from './integration/genericHandler.js';
 import {
   createWorkflowCompatibility,
   createWorkflowsService,
@@ -41,9 +42,20 @@ export function createWorkflowRuntime({
     delegations: repositories.delegations,
     resolver: createResolverEngine({ repository: repositories.resolver }),
     handlers,
+    genericHandlers: genericHandlersOf(repositories),
     delivery,
     linkBase,
     emailsInBackground,
+  });
+}
+
+/** The generic form connection over the same repositories as the services that use it. */
+function genericHandlersOf(repositories = {}) {
+  return createGenericHandlers({
+    forms: repositories.forms,
+    mappings: repositories.mappings,
+    dictionary: repositories.dictionary,
+    runtime: repositories.runtime,
   });
 }
 
@@ -98,6 +110,7 @@ export function createWorkflowManagerV2Router({
       linkBase,
       emailsInBackground,
       handlers,
+      genericHandlers: genericHandlersOf(repositories),
       canRecover: (actor) => {
         const [moduleCode, resourceCode] = PERMISSIONS.RECOVERY.split('.');
         return holds(actor.userId, { moduleCode, resourceCode, actionCode: 'MANAGE' });
@@ -116,7 +129,13 @@ export function createWorkflowManagerV2Router({
       emailsInBackground,
     }),
     overview: createOverviewService({ ...common, repository: repositories.overview }),
-    forms: createFormsService({ ...common, repository: repositories.forms, handlers }),
+    forms: createFormsService({
+      ...common,
+      repository: repositories.forms,
+      mappings: repositories.mappings,
+      dictionary: repositories.dictionary,
+      handlers,
+    }),
     mappings: createMappingService({
       ...common,
       repository: repositories.mappings,

@@ -8,6 +8,10 @@ import { rows } from '../forms/forms.repository.js';
  * fetchRows / sampleKeys / distinctValues; they place identifiers in SQL only after
  * `assertIdentifier` (strict pattern), and the service calls them only with identifiers that the
  * mapping validator found in the dictionary. Every value is bound.
+ *
+ * The one business-table write is updateStatus, used by the generic form connection
+ * (integration/genericHandler.js): one status column of one record, by its full key, with
+ * identifiers from the published mapping only.
  */
 const IDENTIFIER = /^[A-Z][A-Z0-9_$#]{0,127}$/;
 
@@ -159,6 +163,26 @@ export async function fetchRows(
     binds,
   );
   return result;
+}
+
+/**
+ * Sets the status column of the record with this full key; returns the number of rows changed
+ * (the caller requires exactly one and otherwise rolls the step back).
+ */
+export async function updateStatus(connection, { owner, object, column, value, key }) {
+  const columns = Object.keys(key);
+  if (!columns.length) throw new Error('A record key is required.');
+  const binds = { value };
+  const conditions = columns.map((name, index) => {
+    binds[`k${index}`] = key[name];
+    return `${assertIdentifier(name)} = :k${index}`;
+  });
+  const result = await connection.execute(
+    `UPDATE ${qualified(owner, object)} SET ${assertIdentifier(column)} = :value
+      WHERE ${conditions.join(' AND ')}`,
+    binds,
+  );
+  return result.rowsAffected ?? 0;
 }
 
 /** Most recent key values of an object (for choosing a preview record). */

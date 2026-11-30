@@ -9,7 +9,8 @@ import * as defaultDictionary from '../mapping/dictionary.repository.js';
 import * as defaultMappings from '../mapping/mapping.repository.js';
 import { assembleRecord } from '../mapping/mappingModel.js';
 import * as defaultForms from '../forms/forms.repository.js';
-import { formHandlerRegistry } from '../integration/formHandlers.js';
+import { formHandlerRegistry, resolveHandler } from '../integration/formHandlers.js';
+import { createGenericHandlers } from '../integration/genericHandler.js';
 import { createResolverEngine } from '../resolvers/resolverEngine.js';
 import * as defaultTemplates from '../templates/templates.repository.js';
 import { isUniqueViolation } from '../wf2.errors.js';
@@ -64,6 +65,8 @@ export function createSubmissionService({
   linkBase = null,
   resolver = createResolverEngine(),
   handlers = formHandlerRegistry,
+  // Forms without their own handler run on the generic connection (their mapped status column).
+  genericHandlers = createGenericHandlers({ forms, mappings, dictionary, runtime: repository }),
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   // Records an exception outside the caller's transaction (tests may record in-line).
@@ -124,13 +127,15 @@ export function createSubmissionService({
   /** Is this form running on V2 (so the form should call submit instead of its old flow)? */
   async function isLive(c, formCode) {
     const form = await forms.findFormByCode(c, formCode);
-    return Boolean(form?.isActive && form.runtimeEnabled && handlers.has(formCode));
+    return Boolean(
+      form?.isActive && form.runtimeEnabled && resolveHandler(handlers, genericHandlers, formCode),
+    );
   }
 
   async function submit(c, { formCode, eventCode = 'SUBMIT', recordKey, actorUserId }) {
     const at = clock();
     const form = await forms.findFormByCode(c, formCode);
-    const handler = handlers.get(formCode);
+    const handler = resolveHandler(handlers, genericHandlers, formCode);
     if (!form || !form.isActive || !form.runtimeEnabled || !handler) {
       throw new AppError(
         409,

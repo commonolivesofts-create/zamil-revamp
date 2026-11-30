@@ -316,6 +316,16 @@ export function installWf2(store) {
         .slice(0, limit)
         .map((row) => Object.fromEntries(columns.map((c) => [c, row[c] ?? null])));
     },
+    // The generic connection's one write: the status column of the rows with this full key.
+    async updateStatus(_c, { object, column, value, key }) {
+      const o = dictionaryObjects.get(object);
+      if (!o || o.objectType !== 'TABLE') throw new Error(`ORA-01732: ${object} is not writable`);
+      const found = o.rows.filter((row) =>
+        Object.entries(key).every(([name, v]) => sameValue(row[name], v)),
+      );
+      for (const row of found) row[column] = value;
+      return found.length;
+    },
     async sampleKeys(c, { object, keyColumns, labelColumns, limit }) {
       return dictionary.fetchRows(c, {
         object,
@@ -1497,6 +1507,12 @@ export function installWf2(store) {
     async countOpenRfis(_c, instanceId) {
       return (t().rfis ?? []).filter((r) => r.instanceId === instanceId && r.status === 'OPEN')
         .length;
+    },
+    async isRecordParticipant(c, { formId, keyHash, userId }) {
+      for (const i of t().instances.filter((x) => x.formId === formId && x.keyHash === keyHash)) {
+        if (await runtime.isParticipant(c, i.instanceId, userId)) return true;
+      }
+      return false;
     },
     async isParticipant(_c, instanceId, userId) {
       const i = t().instances.find((x) => x.instanceId === instanceId);
