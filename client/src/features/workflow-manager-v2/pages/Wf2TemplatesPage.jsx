@@ -55,7 +55,7 @@ export default function Wf2TemplatesPage() {
         )
       }
     >
-      {forForm.data && <FormEmailSetup form={forForm.data} workflows={setup.items} canCreate={can(WF2.TEMPLATES_CREATE)} onCreate={startCreate} />}
+      {forForm.data && <FormEmailSetup form={forForm.data} workflows={setup.items} emailsConfigured={setup.emailsConfigured} canCreate={can(WF2.TEMPLATES_CREATE)} onCreate={startCreate} />}
       <ListCard
         title={forForm.data ? 'All email templates' : 'Email templates'}
         count={templates.data?.pagination?.total}

@@ -158,8 +158,7 @@ test('journey and readiness reflect the setup state', () => {
 })
 
 test('the guided set-up moves step by step and never creates a second workflow', () => {
-  const template = { publishedVersionNo: 1 }
-  const states = (f, wfs, templates = [template]) => setupSteps(f, wfs, templates).map((s) => s.state)
+  const states = (f, wfs, emailsConfigured = true) => setupSteps(f, wfs, emailsConfigured).map((s) => s.state)
   // Registered only: mapping is next; later steps are locked (no link).
   const fresh = setupSteps(form())
   assert.deepEqual(fresh.map((s) => s.state), ['done', 'current', 'pending', 'pending', 'pending'])
@@ -173,7 +172,7 @@ test('the guided set-up moves step by step and never creates a second workflow',
   // A draft workflow exists: continue it (test and publish), never a new one.
   const draft = { workflowId: '40', latestState: 'DRAFT', publishedVersionNo: null }
   assert.deepEqual(states(mapped, [draft]), ['done', 'done', 'done', 'current', 'pending'])
-  assert.equal(nextSetupStep(mapped, [draft], [template]).to, '/workflow-manager-v2/workflows/40?forForm=7&step=review')
+  assert.equal(nextSetupStep(mapped, [draft], true).to, '/workflow-manager-v2/workflows/40?forForm=7&step=review')
   // Published: go live is last; live means done.
   const published = form({ publishedMappingNo: 1, publishedWorkflowCount: 1, handlerRegistered: true })
   assert.equal(nextSetupStep(published, [{ ...draft, publishedVersionNo: 1 }]).key, 'live')

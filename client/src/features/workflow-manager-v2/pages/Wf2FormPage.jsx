@@ -119,7 +119,7 @@ function FormRecord({ formId }) {
         >
           {!mode && <Wf2Feedback feedback={action.feedback} />}
 
-          <SetupTrail form={record} workflows={setup.items} templates={setup.templateItems} here="register" />
+          <SetupTrail form={record} workflows={setup.items} emailsConfigured={setup.emailsConfigured} here="register" />
           <Panel
             title="Set-up"
             description="Each step opens the next one. You can come back to any finished step."
@@ -134,7 +134,7 @@ function FormRecord({ formId }) {
             <NextStep
               form={record}
               workflows={setup.items}
-              templates={setup.templateItems}
+              emailsConfigured={setup.emailsConfigured}
               canGoLive={can(WF2.RUNTIME_ACTIVATE)}
               onGoLive={() => { action.reset(); setMode('runtime') }}
             />
@@ -288,8 +288,8 @@ const NEXT_TEXT = {
 }
 
 /** The one thing to do next for this form, as a single call to action. */
-function NextStep({ form, workflows, templates = [], canGoLive, onGoLive }) {
-  const next = nextSetupStep(form, workflows, templates)
+function NextStep({ form, workflows, emailsConfigured = false, canGoLive, onGoLive }) {
+  const next = nextSetupStep(form, workflows, emailsConfigured)
   if (!next) {
     return (
       <div className="zrv-wf2-nextstep">

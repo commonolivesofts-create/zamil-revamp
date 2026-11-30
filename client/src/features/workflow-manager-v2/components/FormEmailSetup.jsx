@@ -12,7 +12,7 @@ import { LifecycleBadge } from './Wf2Ui.jsx'
  * Step 2 of a form's set-up (after its data mapping is published, before its workflow): which
  * email goes out at each moment. Templates are shared by moment; the new workflow picks them up.
  */
-export default function FormEmailSetup({ form, workflows = [], canCreate, onCreate }) {
+export default function FormEmailSetup({ form, workflows = [], emailsConfigured = false, canCreate, onCreate }) {
   const templates = useResource('wf2-setup-templates', (signal) =>
     wf2Service.listTemplates({ pageSize: 100, status: 'ACTIVE', sortBy: 'TEMPLATE_NAME' }, { signal }),
   )
@@ -55,7 +55,7 @@ export default function FormEmailSetup({ form, workflows = [], canCreate, onCrea
 
   return (
     <>
-    <SetupTrail form={form} workflows={workflows} templates={items} here="emails" />
+    <SetupTrail form={form} workflows={workflows} emailsConfigured={emailsConfigured} here="emails" />
     <section className="zrv-admin-panel zrv-wf2-setmail" aria-labelledby="wf2-setmail-title">
       <header className="zrv-wf2-setmail__head">
         <div>

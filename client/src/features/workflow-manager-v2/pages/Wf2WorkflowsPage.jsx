@@ -76,7 +76,7 @@ export default function Wf2WorkflowsPage() {
         )
       }
     >
-      {linkedForm && <SetupTrail form={linkedForm} workflows={setup.items} templates={setup.templateItems} here="workflow" />}
+      {linkedForm && <SetupTrail form={linkedForm} workflows={setup.items} emailsConfigured={setup.emailsConfigured} here="workflow" />}
       <ListCard
         title="Workflows"
         count={workflows.data?.pagination?.total}

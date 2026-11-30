@@ -225,7 +225,7 @@ export default function Wf2WorkflowPage() {
             }
           >
             <Wf2Feedback feedback={confirmActive ? null : action.feedback} />
-            {setup.form.data && <SetupTrail form={setup.form.data} workflows={setup.items} templates={setup.templateItems} here="workflow" />}
+            {setup.form.data && <SetupTrail form={setup.form.data} workflows={setup.items} emailsConfigured={setup.emailsConfigured} here="workflow" />}
             {selected ? (
               <VersionDesigner
                 key={`${selected.workflowVersionId}:${selected.rowVersion}`}

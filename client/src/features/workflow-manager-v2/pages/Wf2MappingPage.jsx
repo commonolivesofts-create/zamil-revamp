@@ -80,7 +80,7 @@ export default function Wf2MappingPage() {
             </Link>
           }
         >
-          <SetupTrail form={record} workflows={setup.items} templates={setup.templateItems} here="mapping" />
+          <SetupTrail form={record} workflows={setup.items} emailsConfigured={setup.emailsConfigured} here="mapping" />
           <ResourceState resource={versions} label="mapping versions" empty="" isEmpty={() => false} loadingVariant="content" skeletonPageChrome={false}>
             {() =>
               list.length ? (

@@ -178,16 +178,15 @@ export function connectionProblems(form) {
  * The one guided set-up of a form, as five ordered steps: register → map data → emails →
  * workflow (including its test and publish) → go live. Each step is done, current or pending,
  * with the page it opens (`to`) and the call to action (`action`). `workflows` are those linked
- * to the form; `templates` are the email templates, used to see whether emails are set up.
+ * to the form; `emailsConfigured` says whether this form's workflow actually uses email templates.
  */
-export function setupSteps(form, workflows = [], templates = []) {
+export function setupSteps(form, workflows = [], emailsConfigured = false) {
   const q = `?forForm=${encodeURIComponent(form.formId)}`
   const wf = setupWorkflowOf(workflows)
   const mapped = form.publishedMappingNo !== null && form.publishedMappingNo !== undefined
   const published = form.publishedWorkflowCount > 0
-  const hasTemplate = templates.some((template) => template.publishedVersionNo !== null && template.publishedVersionNo !== undefined)
   // A published workflow means its checks passed, so emails were either set up or deliberately skipped.
-  const emails = mapped && (hasTemplate || published)
+  const emails = mapped && (emailsConfigured || published)
   const workflowTo = wf ? `${PATHS.workflow(wf.workflowId)}${q}` : `${PATHS.workflows}${q}`
   const steps = [
     { key: 'register', label: 'Register', action: 'Open the form', to: PATHS.form(form.formId), done: true },
@@ -217,7 +216,7 @@ export function setupSteps(form, workflows = [], templates = []) {
 }
 
 /** The current step of a form's set-up, or null when it is live. */
-export const nextSetupStep = (form, workflows, templates) => setupSteps(form, workflows, templates).find((step) => step.state === 'current') ?? null
+export const nextSetupStep = (form, workflows, emailsConfigured) => setupSteps(form, workflows, emailsConfigured).find((step) => step.state === 'current') ?? null
 
 export function readinessOf(form) {
   if (!form.isActive) return { label: 'Inactive', tone: 'neutral' }
