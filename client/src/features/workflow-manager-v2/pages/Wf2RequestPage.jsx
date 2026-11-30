@@ -15,7 +15,7 @@ import TransferDialog from '../components/TransferDialog.jsx'
 import { Callout, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { PATHS } from '../wf2Model.js'
-import { DECISION_LABELS, REQUEST_STATUS_LABELS, decisionProblem } from '../wf2RuntimeModel.js'
+import { DECISION_LABELS, REQUEST_STATUS_LABELS, commentHint, decisionProblem } from '../wf2RuntimeModel.js'
 import { wf2Service } from '../wf2Service.js'
 import '@/styles/workflow-manager-v2.css'
 
@@ -174,6 +174,8 @@ function DecisionPanel({ task, action, onDecided, onTransfer, onAsk }) {
   const [comment, setComment] = useState('')
   const [problem, setProblem] = useState(null)
   const [confirming, setConfirming] = useState(null)
+  // Only the decisions on this panel; Forward/Reassign ask for their comment in their own dialog.
+  const required = commentHint(task)
 
   // Checked before any confirmation, so a missing comment is fixed first.
   const ready = (decision) => {
@@ -203,7 +205,7 @@ function DecisionPanel({ task, action, onDecided, onTransfer, onAsk }) {
         <div className="zrv-wf2-step">
           <div className="field zrv-admin-field">
             <label htmlFor="wf2-decision-comment">
-              Comment{task.commentRequired.length ? ` (required to ${task.commentRequired.map((a) => DECISION_LABELS[a].toLowerCase()).join(' or ')})` : ' (optional)'}
+              Comment{required ? ` (required to ${required})` : ' (optional)'}
             </label>
             <textarea
               id="wf2-decision-comment"

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { createApiClient } from '../src/services/api/apiClient.js'
 import { createCsrfStore } from '../src/services/api/csrfStore.js'
 import { readRequest, readWorklistItem } from '../src/features/workflow-manager-v2/wf2Contract.js'
-import { decisionProblem, describeAction } from '../src/features/workflow-manager-v2/wf2RuntimeModel.js'
+import { commentHint, decisionProblem, describeAction } from '../src/features/workflow-manager-v2/wf2RuntimeModel.js'
 import { createWf2Service } from '../src/features/workflow-manager-v2/wf2Service.js'
 import { SESSION_TOKEN, recordingFetch, success } from './helpers/http.mjs'
 
@@ -60,6 +60,10 @@ test('a decision that needs a comment is stopped before sending', () => {
   assert.equal(decisionProblem('REJECT', '  ', ['REJECT']), 'A comment is required for this action.')
   assert.equal(decisionProblem('APPROVE', '', ['REJECT']), null)
   assert.ok(decisionProblem('APPROVE', 'x'.repeat(4001), []))
+  // A comment required for Forward (a transfer) must not break the decision panel's hint.
+  assert.equal(commentHint({ decisions: ['APPROVE', 'REJECT'], commentRequired: ['REJECT', 'FORWARD'] }), 'reject')
+  assert.equal(commentHint({ decisions: ['APPROVE', 'REJECT', 'RETURN'], commentRequired: ['REJECT', 'RETURN'] }), 'reject or return for correction')
+  assert.equal(commentHint({ decisions: ['APPROVE'], commentRequired: ['FORWARD'] }), null)
 })
 
 test('the portal reads worklists and requests and posts decisions with the task version', async () => {

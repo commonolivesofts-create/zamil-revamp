@@ -131,6 +131,15 @@ export function decisionProblem(action, comment, commentRequired) {
   return null
 }
 
+/**
+ * The decisions of the panel that need a comment, in words ("reject or return for correction"),
+ * or null. Transfers (Forward, Reassign) are left out: their own dialog asks for the comment.
+ */
+export function commentHint(task) {
+  const words = task.commentRequired.filter((a) => task.decisions.includes(a) && DECISION_LABELS[a]).map((a) => DECISION_LABELS[a].toLowerCase())
+  return words.length ? words.join(' or ') : null
+}
+
 /** A CSV export as a file the browser saves (the text already carries a byte-order mark). */
 export function csvBlob(csv) {
   return new Blob([csv], { type: 'text/csv;charset=utf-8' })
