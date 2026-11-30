@@ -90,12 +90,14 @@ The **Requester** role on the employee number is essential: the approver type �
 
 Create and publish templates for these moments (Guide 4). Suggested names and codes:
 
-| Moment | Name | Code | Body |
-|---|---|---|---|
-| Submitted | Interview assessment - submitted | `IV_SUBMITTED` | Section 9, first block |
-| Task assigned | Interview assessment - task assigned | `IV_TASK_ASSIGNED` | Section 9, first block |
-| Rejected | Interview assessment - rejected | `IV_REJECTED` | Section 9, second block |
-| Approved | Interview assessment - approved | `IV_APPROVED` | Section 9, third block |
+| Moment | Name | Code | Send to (context recipient) | Format |
+|---|---|---|---|---|
+| Submitted | Interview assessment - submitted | `IV_SUBMITTED` | **The requester** | Section 9, Submitted |
+| Task assigned | Interview assessment - task assigned | `IV_TASK_ASSIGNED` | **Current approvers of the task** | Section 9, Task assigned |
+| Rejected | Interview assessment - rejected | `IV_REJECTED` | **The requester** (optionally also *Everyone who already approved*) | Section 9, Rejected |
+| Approved | Interview assessment - approved | `IV_APPROVED` | **The requester** (optionally also *Everyone who already approved*) | Section 9, Approved |
+
+**Why Submitted and Task assigned are different.** Submitted is a confirmation to the person who sent the interview ("we received it, now waiting for approval"). Task assigned is an action request to the approver ("you must decide"). They go to different people, so they need different wording — do not use one template for both.
 
 Templates are shared; they are not bound to this form. **Common values** (`{{form.name}}`, `{{request.reference}}`, `{{requester.name}}`, `{{action.actor}}`, `{{action.comment}}`, `{{link.task}}`, `{{link.form}}`, `{{history}}`) work for every form. `{{field.*}}` values must exist in the workflow; the palette beside the message lists only this form's mapped columns, so insert those from there.
 
@@ -165,10 +167,34 @@ Done when the trail shows **Go live** complete and new submissions follow the pu
 
 ## 9. Email formats (ready to paste)
 
-**Submitted / Task assigned**
+**Submitted** — to *The requester*
+Form: Interview assessment (`INTERVIEW_ASSESSMENT`)
 Subject
 ```
-{{form.name}} {{request.reference}} needs your approval
+Submitted: {{form.name}} {{request.reference}}
+```
+Body
+```
+Hello {{requester.name}},
+
+Your {{form.name}} request {{request.reference}} was submitted and is now waiting for approval.
+
+Status: {{request.status}}
+Candidate: {{field.candidateName}}
+Position: {{field.positionName}}
+
+View the request: {{link.form}}
+
+Approval history
+
+{{history}}
+```
+
+**Task assigned** — to *Current approvers of the task*
+Form: Interview assessment (`INTERVIEW_ASSESSMENT`)
+Subject
+```
+Action needed: {{form.name}} {{request.reference}} — {{level.name}}
 ```
 Body
 ```
@@ -193,7 +219,8 @@ Approval history
 {{history}}
 ```
 
-**Rejected**
+**Rejected** — to *The requester*
+Form: Interview assessment (`INTERVIEW_ASSESSMENT`)
 Subject
 ```
 Rejected: {{form.name}} {{request.reference}}
@@ -214,7 +241,8 @@ Approval history
 {{history}}
 ```
 
-**Approved (final)**
+**Approved (final)** — to *The requester*
+Form: Interview assessment (`INTERVIEW_ASSESSMENT`)
 Subject
 ```
 Approved: {{form.name}} {{request.reference}}
