@@ -670,37 +670,42 @@ export function PreviewStep({ formId, version, config, dirty, samples: prefetche
 
   return (
     <div className="zrv-wf2-step">
-      <div className="field zrv-admin-field">
-        <label htmlFor="wf2-sample">Record to preview</label>
-        <SampleKeyCombobox
-          samples={samples.data ?? []}
-          loading={samples.status === 'loading'}
-          value={keyText}
-          onChange={setKeyText}
-          onPick={pickSample}
-          disabled={state.pending}
-          keyColumns={config.main.key}
-        />
-        <small className="zrv-admin-hint">Type a key, or start typing a name and pick a recent record.</small>
-      </div>
-      {samples.status === 'error' && <p className="zrv-auth-field-error">Recent records could not be loaded — you can still type a key.</p>}
-      {config.main.key.length > 1 && (
-        <details className="zrv-wf2-more">
-          <summary>Edit all key columns</summary>
-          <div className="zrv-wf2-form-grid">
-            {config.main.key.map((column) => (
-              <div key={column} className="field zrv-admin-field">
-                <label htmlFor={`wf2-key-${column}`}>{column}</label>
-                <input id={`wf2-key-${column}`} className="ux-input" maxLength={200} value={key[column] ?? ''} onChange={(e) => setKey({ ...key, [column]: e.target.value })} />
-              </div>
-            ))}
+      <form className="zrv-wf2-previewbar" onSubmit={(e) => { e.preventDefault(); run() }}>
+        <div className="zrv-wf2-previewbar__head">
+          <span className="zrv-wf2-previewbar__icon" aria-hidden="true"><OrvexaIcon name="search" /></span>
+          <div>
+            <b>Record to preview</b>
+            <small>Type a key, or start typing a name and pick a recent record.</small>
           </div>
-        </details>
-      )}
-      <form className="zrv-wf2-form-actions zrv-wf2-form-actions--start" onSubmit={(e) => { e.preventDefault(); run() }}>
-        <button type="submit" className="btn-primary" disabled={state.pending || config.main.key.some((k) => !String(key[k] ?? '').trim())}>
-          {state.pending ? 'Reading…' : 'Preview record'}
-        </button>
+        </div>
+        <div className="zrv-wf2-previewbar__row">
+          <SampleKeyCombobox
+            samples={samples.data ?? []}
+            loading={samples.status === 'loading'}
+            value={keyText}
+            onChange={setKeyText}
+            onPick={pickSample}
+            disabled={state.pending}
+            keyColumns={config.main.key}
+          />
+          <button type="submit" className="btn-primary" disabled={state.pending || config.main.key.some((k) => !String(key[k] ?? '').trim())}>
+            <OrvexaIcon name="eye" className="size-4" /> {state.pending ? 'Reading…' : 'Preview record'}
+          </button>
+        </div>
+        {samples.status === 'error' && <p className="zrv-auth-field-error">Recent records could not be loaded — you can still type a key.</p>}
+        {config.main.key.length > 1 && (
+          <details className="zrv-wf2-more">
+            <summary>Edit all key columns</summary>
+            <div className="zrv-wf2-form-grid">
+              {config.main.key.map((column) => (
+                <div key={column} className="field zrv-admin-field">
+                  <label htmlFor={`wf2-key-${column}`}>{column}</label>
+                  <input id={`wf2-key-${column}`} className="ux-input" maxLength={200} value={key[column] ?? ''} onChange={(e) => setKey({ ...key, [column]: e.target.value })} />
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
       </form>
       {state.error && <p className="zrv-auth-field-error" role="alert">{state.error.message}</p>}
       {result && !result.found && <p className="zrv-admin-state" role="status">No record has this key.</p>}
