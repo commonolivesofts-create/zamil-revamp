@@ -214,13 +214,6 @@ export function createApiRouter(appConfig, deps = {}) {
       maxEntries: appConfig.dashboard?.countsCacheMaxEntries ?? 1,
     });
 
-  const interviewAssessmentService = createInterviewAssessmentService({
-    countsCache,
-    repository: deps.interviewAssessmentRepository,
-    withConnection: db.withConnection,
-    withTransaction: db.withTransaction,
-  });
-
   const probationEvaluationService = createProbationEvaluationService({
     countsCache,
     repository: deps.probationEvaluationRepository,
@@ -274,6 +267,15 @@ export function createApiRouter(appConfig, deps = {}) {
       emailsInBackground: wf2EmailsInBackground,
     });
   if (!deps.wf2FormHandlers) registerRequisitionWorkflow({ runtime: wf2Runtime });
+  const interviewAssessmentService = createInterviewAssessmentService({
+    countsCache,
+    // No form code of its own: V2's generic connection writes its STATUS once it is live.
+    workflowRuntime: wf2Runtime,
+    repository: deps.interviewAssessmentRepository,
+    withConnection: db.withConnection,
+    withTransaction: db.withTransaction,
+  });
+
   const requisitionService = createRequisitionService({
     workflowRuntime: wf2Runtime,
     countsCache,

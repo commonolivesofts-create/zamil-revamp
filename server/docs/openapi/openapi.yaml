@@ -3861,6 +3861,50 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/hr/interview-assessments/{headerId}/submit:
+    post:
+      operationId: submitInterviewAssessmentForApproval
+      tags: [HR Interview Assessments]
+      summary: Submit an interview assessment for approval (Workflow Manager V2)
+      description: >-
+        Requires `HR.INTERVIEW_ASSESSMENTS:UPDATE` and CSRF. An Incomplete assessment is submitted;
+        a Rejected one is resubmitted as a new cycle. Refused with APPROVAL_NOT_LIVE until the form
+        INTERVIEW_ASSESSMENTS is live in Workflow Manager V2, which then sets STATUS through its
+        generic connection in the same transaction; e-mails are sent after the commit.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/HeaderId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Submitted (or already in approval after a retry).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          headerId: { type: string }
+                          status: { type: string, enum: [Inprocess] }
+                          eventCode: { type: string, enum: [SUBMIT, RESUBMIT] }
+                          cycleNo: { type: [integer, 'null'] }
+                          resumed: { type: boolean }
+                          alreadySubmitted: { type: boolean }
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Missing permission or CSRF token.
+        '404':
+          description: Interview assessment not found.
+        '409':
+          description: Already in approval or approved (CANNOT_SUBMIT_STATUS), or not live (APPROVAL_NOT_LIVE).
   /api/v1/hr/interview-assessments/{headerId}:
     get:
       operationId: getInterviewAssessment

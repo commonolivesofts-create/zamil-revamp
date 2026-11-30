@@ -243,6 +243,32 @@ function InterviewEditor({ lookups, lookupStatus, lookupGlobalError, reloadLooku
       setSaving(false)
     }
   }
+  // Saves unsaved answers first, then hands the assessment to its approval workflow (V2).
+  const submitForApproval = async () => {
+    if (saving || editor.pending) return
+    if (!canSave) return editor.showProblem(T.readOnly || COMMON_TEXT.readOnly)
+    if (!navigation.validateAll()) return
+    setSaving(true)
+    try {
+      const outcome = await editor.perform(
+        async ({ saved }) => {
+          let current = record
+          if (!current || editor.dirty) current = await saveRecord({ saved })
+          const result = await service.submitForApproval(current.assessmentId)
+          saved(result.record)
+          return result
+        },
+        {
+          success: (result) =>
+            `${result.record.assessmentNumber} was ${result.eventCode === 'RESUBMIT' ? 'resubmitted' : 'submitted'} for approval.`,
+        },
+      )
+      if (outcome.status === 'success')
+        editor.resetToSaved(outcome.value.record, interviewFormFromRecord(outcome.value.record))
+    } finally {
+      setSaving(false)
+    }
+  }
   const deleteRecord = () =>
     editor
       .perform(
@@ -512,12 +538,10 @@ function InterviewEditor({ lookups, lookupStatus, lookupGlobalError, reloadLooku
         secondaryAction={
           canSave && (!record || ['INCOMPLETE', 'REJECTED'].includes(record.status))
             ? {
-                label: 'Submit for Approval',
                 icon: 'send',
-                onClick: () =>
-                  editor.showNotice(
-                    'The approval workflow is pending setup. This assessment has not been submitted.',
-                  ),
+                label: saving ? 'Submitting...' : 'Submit for Approval',
+                onClick: submitForApproval,
+                disabled: saving || editor.pending,
               }
             : null
         }

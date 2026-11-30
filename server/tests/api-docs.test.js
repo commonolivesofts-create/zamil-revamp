@@ -142,6 +142,7 @@ describe('API documentation', () => {
       ['get', '/{headerId}'],
       ['put', '/{headerId}'],
       ['delete', '/{headerId}'],
+      ['post', '/{headerId}/submit'],
     ];
     const documented = Object.entries(paths)
       .filter(([path]) => path === base || path.startsWith(`${base}/`))

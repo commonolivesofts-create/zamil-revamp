@@ -944,6 +944,12 @@ export function createInterviewService({ client }) {
     async remove(id) {
       await client.delete(`${INTERVIEWS_BASE}/${segment(id)}`)
     },
+    // Workflow Manager V2: submit (or resubmit after rejection), then the saved record again.
+    async submitForApproval(id) {
+      // Starting approval writes the whole first level: allow a slow database link.
+      const result = await client.post(`${INTERVIEWS_BASE}/${segment(id)}/submit`, {}, { timeout: 60_000 })
+      return { record: await getById(id), eventCode: result.data?.eventCode ?? 'SUBMIT' }
+    },
   })
 }
 
