@@ -550,6 +550,7 @@ function InterviewEditor({
     <>
       <RecruitmentShell
         current="interview"
+        approval={false}
         title={T.title}
         flowStatus={record ? `${record.assessmentNumber} · ${T.status[record.status]}` : null}
         tools={tools}

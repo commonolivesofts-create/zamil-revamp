@@ -11926,6 +11926,99 @@ paths:
         '503':
           $ref: '#/components/responses/WorkflowDictionaryTimeout'
   # >>> wf2:paths
+  /api/v1/workflow-v2/record-workflow:
+    get:
+      operationId: getWf2RecordWorkflow
+      tags: [Workflow Manager V2]
+      summary: Approval state of the record a form page shows
+      description: >-
+        Used by the shared form shell of every form page. Finds the live form (no code handler)
+        whose registered detail route matches `path`, takes the record key from the route
+        parameter and reads the record's status through the published data mapping. Returns null
+        when no live form serves the page, the record does not exist, or the caller lacks VIEW on
+        the form's own resource (form module + form code). `canSubmit` needs UPDATE on it.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: path
+          in: query
+          required: true
+          schema: { type: string, maxLength: 400, pattern: '^/[^?#\s]*$' }
+      responses:
+        '200':
+          description: The record's approval state, or null.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        oneOf:
+                          - type: 'null'
+                          - $ref: '#/components/schemas/Wf2RecordWorkflowState'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /api/v1/workflow-v2/record-workflow/submit:
+    post:
+      operationId: submitWf2RecordWorkflow
+      tags: [Workflow Manager V2]
+      summary: Submit any live form's record for approval
+      description: >-
+        Requires UPDATE on the form's own resource and CSRF. A record whose mapped status is the
+        Draft (or Returned, or empty) value is submitted; a Rejected one is resubmitted as a new
+        cycle. V2 writes the status column in the same transaction; e-mails are sent after the
+        commit. Forms with their own code connection submit from their own page (USE_FORM_SUBMIT).
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [formCode, recordKey]
+              properties:
+                formCode: { type: string, pattern: '^[A-Z][A-Z0-9_]*$' }
+                recordKey:
+                  type: object
+                  additionalProperties: { type: [string, number] }
+      responses:
+        '200':
+          description: Submitted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          eventCode: { type: string, enum: [SUBMIT, RESUBMIT] }
+                          resumed: { type: boolean }
+                          alreadySubmitted: { type: boolean }
+                          state: { $ref: '#/components/schemas/Wf2RecordWorkflowState' }
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Missing UPDATE on the form's resource, or CSRF token.
+        '404':
+          description: Form or record not found.
+        '409':
+          description: >-
+            Not live (APPROVAL_NOT_LIVE), not in a submittable status (CANNOT_SUBMIT_STATUS), the
+            form has its own submit (USE_FORM_SUBMIT), or the workflow cannot route it
+            (WORKFLOW_CANNOT_START).
   /api/v1/workflow-v2/overview:
     get:
       operationId: wf2GetOverview
@@ -17476,6 +17569,26 @@ components:
       schema:
         type: string
   schemas:
+    Wf2RecordWorkflowState:
+      type: object
+      properties:
+        formCode: { type: string }
+        formName: { type: string }
+        recordKey: { type: object, additionalProperties: { type: string } }
+        statusValue: { type: [string, 'null'] }
+        phase: { type: string, enum: [SUBMIT, RESUBMIT, IN_PROCESS, APPROVED, OTHER] }
+        canSubmit: { type: boolean }
+        eventCode: { type: string, enum: [SUBMIT, RESUBMIT] }
+        latest:
+          type: [object, 'null']
+          properties:
+            instanceId: { type: [string, integer] }
+            cycleNo: { type: integer }
+            status: { type: string }
+            submittedAt: { type: [string, 'null'] }
+            completedAt: { type: [string, 'null'] }
+            levelName: { type: [string, 'null'] }
+            waitingOn: { type: array, items: { type: string } }
     # >>> wf2:schemas
     Wf2RowVersion:
       type: object

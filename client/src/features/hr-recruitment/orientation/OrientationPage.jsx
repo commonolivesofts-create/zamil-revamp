@@ -297,18 +297,6 @@ function OrientationEditor({ lookups, record: savedRecord }) {
         flowStatus={record ? `${record.scheduleNumber} · ${T.status[status] ?? status}` : null}
         tools={tools}
         primary={{ label: saveLabel, icon: 'save', onClick: requestSave }}
-        secondaryAction={
-          record && !locked
-            ? {
-                label: 'Submit for Approval',
-                icon: 'send',
-                onClick: () =>
-                  editor.showNotice(
-                    'The approval workflow is pending setup. This orientation training has not been submitted.',
-                  ),
-              }
-            : null
-        }
         feedback={editor.feedback}
         feedbackMode="toast"
         pendingMessage={saving || editor.pending ? 'Saving orientation training' : null}

@@ -21,6 +21,7 @@ import {
 } from './runtime/approvals.routes.js';
 import { registerRecoveryRoutes } from './runtime/recovery.routes.js';
 import { registerMonitorRoutes } from './runtime/monitor.routes.js';
+import { registerRecordWorkflowRoutes } from './runtime/recordWorkflow.routes.js';
 import {
   formCreateBodySchema,
   formIdParams,
@@ -53,6 +54,17 @@ export function createWf2Router({ services, authenticate, authorize, auditServic
     validate({ query: emptyQuerySchema, body: emptyBodySchema, ...schemas }, { fullPaths: true }),
   ];
 
+  // Record workflow (every form page): access is the form's own resource, checked per record.
+  const signedIn = (schemas = {}) => [
+    authenticate,
+    validate({ query: emptyQuerySchema, ...schemas }, { fullPaths: true }),
+  ];
+  const signedInWrite = (schemas = {}) => [
+    authenticate,
+    requireCsrfToken,
+    validate({ query: emptyQuerySchema, body: emptyBodySchema, ...schemas }, { fullPaths: true }),
+  ];
+
   const P = PERMISSIONS;
   const forms = createFormsController({ formsService: services.forms });
   const router = Router();
@@ -63,6 +75,14 @@ export function createWf2Router({ services, authenticate, authorize, auditServic
   });
 
   // --- Overview ----------------------------------------------------------------------------------
+  if (services.recordWorkflow) {
+    registerRecordWorkflowRoutes(router, {
+      signedIn,
+      signedInWrite,
+      service: services.recordWorkflow,
+    });
+  }
+
   router.get('/overview', ...read([P.OVERVIEW, 'VIEW']), async (_req, res) => {
     sendSuccess(res, await services.overview.overview());
   });

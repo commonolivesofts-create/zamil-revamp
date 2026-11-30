@@ -10,6 +10,7 @@ import { createSubmissionService } from './runtime/submission.service.js';
 import { createApprovalsService } from './runtime/approvals.service.js';
 import { createRecoveryService } from './runtime/recovery.service.js';
 import { createMonitorService } from './runtime/monitor.service.js';
+import { createRecordWorkflowService } from './runtime/recordWorkflow.service.js';
 import { PERMISSIONS } from './wf2.catalog.js';
 import { createGenericHandlers } from './integration/genericHandler.js';
 import {
@@ -162,5 +163,14 @@ export function createWorkflowManagerV2Router({
       publication,
     }),
   };
+  services.recordWorkflow = createRecordWorkflowService({
+    ...common,
+    forms: repositories.forms,
+    mappings: repositories.mappings,
+    dictionary: repositories.dictionary,
+    runtime: services.runtime,
+    ...(handlers ? { handlers } : {}),
+    holds,
+  });
   return createWf2Router({ services, authenticate, authorize, auditService });
 }

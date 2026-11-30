@@ -80,8 +80,8 @@ test('RecruitmentShell options: flow, compact and banner default to the earlier 
   assert.match(shell, /\{flow && <FlowNav current=\{current\} status=\{flowStatus\} \/>\}/)
   assert.match(
     shell,
-    /\{ticket\}\s*\{banner\}/,
-    'the banner sits between the ticket strip and the step track',
+    /\{ticket\}\s*\{approval && !demo && <RecordApproval \/>\}\s*\{banner\}/,
+    'the V2 approval block and the banner sit between the ticket strip and the step track',
   )
   assert.match(
     shell,

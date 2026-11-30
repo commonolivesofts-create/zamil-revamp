@@ -231,8 +231,8 @@ export default function Wf2FormEditor({ form, modules, formCodes = [], pending, 
             {text('detailRoute', 'Form page in the application', {
               max: 500,
               mono: true,
-              placeholder: '/hr/requisitions/:requisitionId',
-              hint: 'Optional. Used for “Open the form” links.',
+              placeholder: '/hr/recruitment/interview/:assessmentId',
+              hint: 'The record page’s address, exactly as in the browser, with :id for the record number. The form page shows “Submit for approval” from it, and approvers open the record with it.',
             })}
           </div>
         </FormSection>
