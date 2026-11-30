@@ -283,7 +283,7 @@ describe('performance appraisal API', () => {
     assert.equal(employees.status, 200);
     assert.equal(employees.body.data[0].name, 'Jordan Example');
     const details = await request(f.app)
-      .get(`${BASE}/lookups/employees/Jordan%20Example`)
+      .get(`${BASE}/lookups/employees/9001`)
       .set('Cookie', hr.cookie);
     assert.equal(details.body.data.personId, '9001');
     assert.equal(

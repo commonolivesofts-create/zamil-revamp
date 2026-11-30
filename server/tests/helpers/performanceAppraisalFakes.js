@@ -97,8 +97,13 @@ export function installPerformanceAppraisals(store) {
           h.status !== 'Rejected',
       );
     },
-    async findEmployee(_c, name) {
-      return clone(state().employees.find((e) => e.name === name) ?? null);
+    async findEmployee(_c, employee) {
+      return clone(
+        state().employees.find(
+          (item) =>
+            item.name === employee || String(item.number) === String(employee),
+        ) ?? null,
+      );
     },
     async findHeaderIdByUuid(_c, uuid) {
       return state().headers.find((h) => h.uuid === uuid)?.headerId ?? null;
