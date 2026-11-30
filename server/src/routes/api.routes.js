@@ -260,6 +260,9 @@ export function createApiRouter(appConfig, deps = {}) {
   // Personal Requisition is integrated with Workflow Manager V2: its handler is registered in
   // the application registry (tests that bring their own registry are left untouched), and its
   // submissions use a runtime with the real mail delivery.
+  // Workflow e-mails are sent after the response, so a slow mail server never delays (or times
+  // out) a submission or decision; failures stay on the e-mail page for a retry.
+  const wf2EmailsInBackground = deps.wf2EmailsInBackground ?? true;
   const wf2Runtime =
     deps.wf2Runtime ??
     createWorkflowRuntime({
@@ -268,6 +271,7 @@ export function createApiRouter(appConfig, deps = {}) {
       handlers: deps.wf2FormHandlers,
       delivery,
       linkBase: appConfig.links?.baseUrl ?? null,
+      emailsInBackground: wf2EmailsInBackground,
     });
   if (!deps.wf2FormHandlers) registerRequisitionWorkflow({ runtime: wf2Runtime });
   const requisitionService = createRequisitionService({
@@ -661,6 +665,7 @@ export function createApiRouter(appConfig, deps = {}) {
       handlers: deps.wf2FormHandlers,
       delivery,
       linkBase: appConfig.links?.baseUrl ?? null,
+      emailsInBackground: wf2EmailsInBackground,
       holds: (userId, permission) => authorizationService.holds(userId, permission),
       authenticate,
       authorize,

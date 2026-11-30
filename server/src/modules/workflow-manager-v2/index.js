@@ -27,6 +27,7 @@ export function createWorkflowRuntime({
   handlers,
   delivery,
   linkBase = null,
+  emailsInBackground = false,
 }) {
   return createSubmissionService({
     withConnection: db.withConnection,
@@ -42,6 +43,7 @@ export function createWorkflowRuntime({
     handlers,
     delivery,
     linkBase,
+    emailsInBackground,
   });
 }
 
@@ -55,6 +57,7 @@ export function createWorkflowManagerV2Router({
   handlers,
   delivery,
   linkBase = null,
+  emailsInBackground = false,
   // holds(userId, { moduleCode, resourceCode, actionCode }) from the authorization service.
   holds = async () => false,
   authenticate,
@@ -93,6 +96,7 @@ export function createWorkflowManagerV2Router({
       resolver: createResolverEngine({ repository: repositories.resolver }),
       delivery,
       linkBase,
+      emailsInBackground,
       handlers,
       canRecover: (actor) => {
         const [moduleCode, resourceCode] = PERMISSIONS.RECOVERY.split('.');
@@ -103,7 +107,14 @@ export function createWorkflowManagerV2Router({
         return holds(actor.userId, { moduleCode, resourceCode, actionCode: 'VIEW' });
       },
     }),
-    runtime: createWorkflowRuntime({ db, repositories, handlers, delivery, linkBase }),
+    runtime: createWorkflowRuntime({
+      db,
+      repositories,
+      handlers,
+      delivery,
+      linkBase,
+      emailsInBackground,
+    }),
     overview: createOverviewService({ ...common, repository: repositories.overview }),
     forms: createFormsService({ ...common, repository: repositories.forms, handlers }),
     mappings: createMappingService({

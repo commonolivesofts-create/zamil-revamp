@@ -62,6 +62,8 @@ export async function setupWf2({ roles = {}, handlers = [], delivery } = {}) {
       rbacRepository: store.rbacRepository,
       wf2Repositories: wf2.repositories,
       wf2FormHandlers: formHandlers,
+      // Tests check the e-mails right after each step.
+      wf2EmailsInBackground: false,
       ...(delivery ? { delivery } : {}),
     },
   });

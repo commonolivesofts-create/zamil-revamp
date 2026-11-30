@@ -63,6 +63,8 @@ export function createApprovalsService({
   recordException = null,
   logger = defaultLogger,
   clock = () => new Date(),
+  // E-mails go out after the response (the application); tests wait for them.
+  emailsInBackground = false,
 } = {}) {
   const read = (work) => withConnection(POOLS.LOW, work);
   const mailer = createMailer({
@@ -74,6 +76,7 @@ export function createApprovalsService({
     withTransaction,
     logger,
     clock,
+    background: emailsInBackground,
   });
   const nameOf = async (c, userId) => (await delegations.findAccount(c, userId))?.fullName ?? '';
   const write = (work) => withBusyMapping(() => withTransaction(POOLS.LOW, work));
@@ -421,7 +424,7 @@ export function createApprovalsService({
         return instance.instanceId;
       }),
     );
-    await mailer.dispatch(queued);
+    await mailer.send(queued);
     logger.info(
       { event: 'WF2_DECISION', taskId, action, actorUserId: actor.userId },
       'Workflow V2 decision',
@@ -563,7 +566,7 @@ export function createApprovalsService({
       );
       return instance.instanceId;
     });
-    await mailer.dispatch(queued);
+    await mailer.send(queued);
     logger.info(
       { event: `WF2_TASK_${kind}`, taskId, toUserId, actorUserId: actor.userId },
       'Workflow V2 task transferred',
@@ -671,7 +674,7 @@ export function createApprovalsService({
       );
       return instance.instanceId;
     });
-    await mailer.dispatch(queued);
+    await mailer.send(queued);
     return read((c) => detail(c, actor, instanceId));
   }
 
@@ -724,7 +727,7 @@ export function createApprovalsService({
       );
       return instance.instanceId;
     });
-    await mailer.dispatch(queued);
+    await mailer.send(queued);
     return read((c) => detail(c, actor, instanceId));
   }
 
@@ -841,7 +844,7 @@ export function createApprovalsService({
         );
       }),
     );
-    await mailer.dispatch(queued);
+    await mailer.send(queued);
     logger.info(
       { event: 'WF2_CANCELLED', instanceId, actorUserId: actor.userId },
       'Workflow V2 request cancelled',

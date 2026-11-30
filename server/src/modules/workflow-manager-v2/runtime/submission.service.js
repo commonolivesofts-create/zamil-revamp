@@ -70,6 +70,8 @@ export function createSubmissionService({
   recordException = null,
   logger = defaultLogger,
   clock = () => new Date(),
+  // E-mails go out after the response (the application); tests wait for them.
+  emailsInBackground = false,
 } = {}) {
   const cannotStart = (code, message, details = []) =>
     new AppError(409, 'WORKFLOW_CANNOT_START', message, [{ field: code, message }, ...details]);
@@ -83,6 +85,7 @@ export function createSubmissionService({
     withTransaction,
     logger,
     clock,
+    background: emailsInBackground,
   });
   const record =
     recordException ??
@@ -526,7 +529,7 @@ export function createSubmissionService({
     submit,
     timeline,
     /** Sends the e-mails a submission queued; call it AFTER your transaction committed. */
-    sendQueued: (result) => mailer.dispatch(result?.queuedEmails ?? []),
+    sendQueued: (result) => mailer.send(result?.queuedEmails ?? []),
     isLive,
     listExceptions: ({ page, pageSize, status }) =>
       withConnection(POOLS.LOW, (c) =>

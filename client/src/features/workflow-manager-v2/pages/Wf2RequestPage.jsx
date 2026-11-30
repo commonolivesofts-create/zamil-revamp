@@ -174,6 +174,8 @@ function DecisionPanel({ task, action, onDecided, onTransfer, onAsk }) {
   const [comment, setComment] = useState('')
   const [problem, setProblem] = useState(null)
   const [confirming, setConfirming] = useState(null)
+  // The decision being saved: only its button says "Saving…"; the others are just disabled.
+  const [sending, setSending] = useState(null)
   // Only the decisions on this panel; Forward/Reassign ask for their comment in their own dialog.
   const required = commentHint(task)
 
@@ -185,12 +187,14 @@ function DecisionPanel({ task, action, onDecided, onTransfer, onAsk }) {
     return !issue
   }
   const send = async (decision) => {
+    setSending(decision)
     const outcome = await action.run(() => wf2Service.decide(task.taskId, { action: decision, comment: comment.trim() || null, rowVersion: task.rowVersion }), {
       success: (saved) =>
         saved.status === 'IN_PROCESS'
           ? 'Approved. The request continues.'
           : `Done. The request is now ${REQUEST_STATUS_LABELS[saved.status].toLowerCase()}.`,
     })
+    setSending(null)
     setConfirming(null)
     if (outcome.status === 'success' || outcome.status === 'unknown') onDecided()
   }
@@ -238,7 +242,7 @@ function DecisionPanel({ task, action, onDecided, onTransfer, onAsk }) {
                   }
                 }}
               >
-                {action.pending ? 'Saving…' : DECISION_LABELS[d]}
+                {action.pending && sending === d ? 'Saving…' : DECISION_LABELS[d]}
               </button>
             ))}
             {task.canRequestInfo && (

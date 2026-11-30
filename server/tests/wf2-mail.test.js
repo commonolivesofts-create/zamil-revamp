@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { runtimeContext } from '../src/modules/workflow-manager-v2/runtime/mail.js';
+import { createMailer, runtimeContext } from '../src/modules/workflow-manager-v2/runtime/mail.js';
 import { defaultLevel } from '../src/modules/workflow-manager-v2/workflows/workflowModel.js';
 import { setupLiveForm } from './helpers/wf2Live.js';
 
@@ -75,6 +75,37 @@ describe('V2 workflow e-mails (E5)', () => {
     assert.equal(context.links.task, 'https://zamil.example/workflow-manager-v2/requests/9');
     assert.equal(context.links.form, 'https://zamil.example/hr/requisitions/105637');
     assert.equal(context.fields.requester, '2172');
+  });
+
+  it('sends in the background without delaying the step (slow mail server)', async () => {
+    const rows = new Map([['1', { outboxId: '1', status: 'PENDING', rowVersion: 1, to: ['a@x'] }]]);
+    let release;
+    const delivered = [];
+    const mailer = (background) =>
+      createMailer({
+        repository: {
+          findOutbox: async (_c, id) => rows.get(id),
+          claimOutbox: async (_c, id) => Object.assign(rows.get(id), { status: 'SENDING' }),
+          markOutbox: async (_c, id, { status }) => Object.assign(rows.get(id), { status }),
+        },
+        delivery: {
+          deliverWorkflowMessage: (message) =>
+            new Promise((resolve) => {
+              release = () => resolve(delivered.push(message));
+            }),
+        },
+        withTransaction: (_pool, work) => work({}),
+        logger: { error() {}, warn() {} },
+        background,
+      });
+    assert.equal(await mailer(true).send(['1']), null, 'the step returns before the mail server');
+    assert.equal(delivered.length, 0);
+    while (!release) await new Promise((resolve) => setImmediate(resolve)); // reaches the server
+    release();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(delivered.length, 1, 'the e-mail still goes out');
+    assert.equal(rows.get('1').status, 'SENT');
+    assert.deepEqual(await mailer(false).send([]), { sent: 0, failed: 0 });
   });
 
   it('queues with the step, sends after commit, one per recipient, never twice', async () => {

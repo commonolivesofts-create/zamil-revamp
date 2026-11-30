@@ -141,6 +141,9 @@ export function createMailer({
   withTransaction,
   logger,
   clock = () => new Date(),
+  // true: send() returns at once and the e-mails go out after the response (the step never
+  // waits for the mail server); false (tests): send() waits for the outcome.
+  background = false,
 }) {
   async function addressesOf(c, people) {
     const out = [];
@@ -283,5 +286,15 @@ export function createMailer({
     return result;
   }
 
-  return { enqueue, dispatch };
+  /** Sends the step's queued e-mails after it committed; never fails or delays the step. */
+  function send(ids) {
+    if (!ids?.length) return Promise.resolve({ sent: 0, failed: 0 });
+    const work = dispatch(ids).catch((failure) => {
+      logger.error({ err: failure }, 'Workflow V2 e-mails not processed');
+      return { sent: 0, failed: ids.length };
+    });
+    return background ? Promise.resolve(null) : work;
+  }
+
+  return { enqueue, dispatch, send };
 }
