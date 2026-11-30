@@ -356,6 +356,34 @@ describe('requisition API', () => {
       );
     });
 
+    it('rejects short remarks and zero or over-precision budgeted salaries', async () => {
+      for (const [field, value] of [
+        ['remark', 'abc'],
+        ['budgetedSal', 0],
+        ['budgetedSal', '00000'],
+        ['budgetedSal', '100.001'],
+      ]) {
+        const res = await send(
+          'post',
+          '/',
+          manager,
+          field === 'remark'
+            ? { ...BODY, [field]: value }
+            : { ...BODY, budgeted: 'Y', budgetedSal: value },
+        );
+        assert.equal(res.status, 400, `${field}=${value}`);
+        assert.equal(res.body.error.details[0].field, field);
+        assert.equal(f.store.state.requisitionForm.headers.length, 0);
+      }
+      const valid = await send('post', '/', manager, {
+        ...BODY,
+        remark: 'Four character note',
+        budgeted: 'Y',
+        budgetedSal: '0.01',
+      });
+      assert.equal(valid.status, 201, JSON.stringify(valid.body));
+    });
+
     it('starts HR-created requisitions Open without fabricating acceptance dates', async () => {
       const res = await send('post', '/', hr, { ...BODY, ticketStatus: 'Accepted' });
       assert.equal(res.status, 400);
@@ -561,6 +589,7 @@ describe('requisition API', () => {
         jobId: '11',
         jobName: 'Forklift Operator',
         budgeted: 'Y',
+        budgetedSal: 5000,
         skills: 'Forklift licence',
       });
       assert.equal(res.status, 200, JSON.stringify(res.body));

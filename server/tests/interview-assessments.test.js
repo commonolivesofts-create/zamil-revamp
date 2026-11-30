@@ -319,6 +319,34 @@ describe('interview assessment API', () => {
       assert.equal(res.body.error.details[0].field, 'interviewDate');
     });
 
+    it('rejects out-of-range dates, unrealistic experience, zero salaries and missing required fields', async () => {
+      for (const interviewDate of ['1245214-01-01', '2200-01-01']) {
+        const res = await send('post', '', hr, { ...BODY, interviewDate });
+        assert.equal(res.status, 400, interviewDate);
+        assert.equal(res.body.error.details[0].field, 'interviewDate');
+      }
+      const experience = await send('post', '', hr, {
+        ...BODY,
+        relevantYearsExperience: 100000,
+      });
+      assert.equal(experience.status, 400);
+      assert.equal(experience.body.error.details[0].field, 'relevantYearsExperience');
+
+      for (const field of ['curSalBasic', 'expSalBasic', 'curSalTotal', 'expSalTotal']) {
+        const res = await send('post', '', hr, { ...BODY, [field]: '00000' });
+        assert.equal(res.status, 400, field);
+        assert.equal(res.body.error.details[0].field, field);
+      }
+      for (const field of ['interviewDate', 'interviewType', 'division']) {
+        const payload = { ...BODY };
+        delete payload[field];
+        const res = await send('post', '', hr, payload);
+        assert.equal(res.status, 400, field);
+        assert.equal(res.body.error.details[0].field, field);
+      }
+      assert.equal(f.store.state.interviewAssessments.headers.length, 0);
+    });
+
     it('rejects a requisition with no approved requisition row with 400', async () => {
       const res = await send('post', '', hr, { ...BODY, requisitionNo: 'REQ-9999' });
       assert.equal(res.status, 400);

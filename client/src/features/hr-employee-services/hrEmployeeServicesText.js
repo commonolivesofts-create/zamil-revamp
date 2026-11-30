@@ -621,7 +621,10 @@ export const APPRAISAL_TEXT = Object.freeze({
     title: 'Who are you appraising?',
     desc: 'Pick the review period and the employee; their details fill in.',
     period: 'Period of review',
-    employee: 'Employee name',
+    employee: 'Employee name or number',
+    employeePlaceholder: 'Search by employee name or number',
+    noEmployeeMatch: 'No employee matches. Clear the search to browse eligible employees.',
+    noEligibleEmployees: 'No eligible employees are available for this review period.',
     selectEmployee: 'Select employee',
     option: (name, number) => `${name} · #${number}`,
     info: Object.freeze({

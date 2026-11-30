@@ -179,6 +179,7 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
       : form.periodCode === initialPeriod
         ? initialTeam
         : { appraiser: initialTeam.appraiser, members: [] }
+  const teamLoading = form.periodCode !== initialPeriod && teamResource.status !== 'ready'
   const teamNotice =
     teamResource.status === 'ready' || form.periodCode === initialPeriod ? null : (
       <ResourceState
@@ -197,7 +198,11 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
       ? `hr-appraisal-employee:${form.periodCode}:${selectedEmployee.employeeId}`
       : null,
     (signal) =>
-      hrEmployeeServices.performance.employee(selectedEmployee.name, form.periodCode, { signal }),
+      hrEmployeeServices.performance.employee(
+        selectedEmployee.employeeNumber || selectedEmployee.name,
+        form.periodCode,
+        { signal },
+      ),
   )
   const employee =
     saved?.employee ?? (employeeLookup.status === 'ready' ? employeeLookup.data : selectedEmployee)
@@ -228,10 +233,12 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
     clear(key)
   }
   const searchEmployees = async (search) => {
-    const term = String(search).trim().toLocaleLowerCase()
+    const term = String(search).trim().replace(/\s+/g, ' ').toLocaleLowerCase()
     const matches = term
-      ? members.filter((member) =>
-          `${member.name} ${member.employeeNumber}`.toLocaleLowerCase().includes(term),
+      ? members.filter(
+          (member) =>
+            member.name.toLocaleLowerCase().includes(term) ||
+            member.employeeNumber.toLocaleLowerCase().includes(term),
         )
       : members
     const items = matches.map((member) => ({
@@ -620,12 +627,18 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
                 label={T.employeeStep.employee}
                 required
                 tight
+                placeholder={T.employeeStep.employeePlaceholder}
                 value={employee}
                 onPick={pickEmployee}
                 error={errors.employeeId}
-                disabled={Boolean(saved)}
+                disabled={Boolean(saved) || teamLoading}
+                loading={teamLoading}
+                loadingLabel={T.employeeStep.loadingTeam}
                 searchService={searchEmployees}
                 cacheKey={`hr-appraisal-employees:${form.periodCode}`}
+                noResults={
+                  members.length ? T.employeeStep.noEmployeeMatch : T.employeeStep.noEligibleEmployees
+                }
               />
               {selectedEmployee && employeeLookup.status !== 'ready' && (
                 <ResourceState

@@ -14,6 +14,7 @@ import {
 import {
   blankRequisition,
   requisitionPayload,
+  requisitionFieldIssues,
   requisitionProgress,
   REQUISITION_VALIDATION_FIELDS,
 } from '../src/features/hr-recruitment/requisition/requisitionModel.js'
@@ -24,6 +25,7 @@ import {
 import {
   blankInterview,
   interviewPayload,
+  interviewStepErrors,
   validateInterview,
   SPEC_KEYS,
   COMP_KEYS,
@@ -193,6 +195,27 @@ test('requisition starts blank with today as needed date and maps answers to bac
   })
 })
 
+test('requisition rejects short remarks and zero budgeted salary before saving', () => {
+  const base = {
+    ...blankRequisition(TODAY),
+    reason: 'ADDITION',
+    budgeted: 'yes',
+  }
+  assert.ok(requisitionFieldIssues({ ...base, remark: 'abc' }).some((issue) => issue.key === 'remark'))
+  assert.ok(
+    requisitionFieldIssues({ ...base, remark: 'Valid remark', budgetedSalary: '00000' }).some(
+      (issue) => issue.key === 'budgetedSalary',
+    ),
+  )
+  assert.ok(
+    requisitionFieldIssues({ ...base, budgetedSalary: '000' }).some(
+      (issue) => issue.key === 'budgetedSalary',
+    ),
+  )
+  assert.equal(requisitionFieldIssues({ ...base, remark: 'abcd', budgetedSalary: '0.01' }).length, 0)
+  assert.ok(requisitionProgress({ ...base, budgetedSalary: '00000' }).missing.some((item) => item.key === 'budgetedSalary'))
+})
+
 test('interview payload keeps API field names, scores and required assessment answers', () => {
   const form = {
     ...blankInterview(TODAY),
@@ -215,6 +238,32 @@ test('interview payload keeps API field names, scores and required assessment an
   assert.equal(payload.outcome, 'PASSED')
   assert.equal('assessmentNumber' in payload, false)
   assert.equal(validateInterview(blankInterview(TODAY)).valid, false)
+})
+
+test('interview blocks invalid dates, unrealistic experience, zero salaries and missing required fields', () => {
+  const base = {
+    ...blankInterview(TODAY),
+    requisitionNumber: 'PR-100',
+    preScreeningDate: TODAY,
+    divisionCode: 'Food',
+    interviewTypeCode: 'Personal',
+    candidateName: 'Candidate',
+  }
+  assert.ok(validateInterview({ ...base, preScreeningDate: '1245214-01-01' }).errors.preScreeningDate)
+  assert.ok(validateInterview({ ...base, preScreeningDate: '2200-01-01' }).errors.preScreeningDate)
+  assert.ok(
+    validateInterview({ ...base, relevantExperienceYears: '100000' }).errors
+      .relevantExperienceYears,
+  )
+  for (const key of ['expectedBasic', 'expectedTotal', 'currentBasic', 'currentTotal'])
+    assert.ok(validateInterview({ ...base, [key]: '00000' }).errors[key], key)
+  const stepErrors = interviewStepErrors({
+    ...blankInterview(TODAY),
+    preScreeningDate: '',
+  })
+  for (const key of ['requisitionNumber', 'preScreeningDate', 'divisionCode', 'interviewTypeCode', 'candidateName'])
+    assert.ok(stepErrors[0][key], `${key} blocks continuing from the first tab`)
+  assert.equal(validateInterview({ ...blankInterview(TODAY), preScreeningDate: '' }).firstStep, 0)
 })
 
 test('employment offer applies the default probation terms and serializes bilingual benefits', () => {

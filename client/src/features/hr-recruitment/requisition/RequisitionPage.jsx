@@ -104,8 +104,19 @@ function RequisitionEditor({
   const [furthestUnlocked, setFurthestUnlocked] = useState(0)
   // Bumped after a submit so the approval progress reloads.
   const [approvalVersion, setApprovalVersion] = useState(0)
+  const [searchAllJobs, setSearchAllJobs] = useState(false)
   const jobs = lookups.jobs
   const jobsLoading = lookupStatus === 'loading'
+  const sectionsResource = useResource(
+    form.departmentId ? `hr-requisition-sections:${form.departmentId}` : null,
+    (signal) => service.getSections(form.departmentId, { signal }),
+  )
+  const scopedJobsResource = useResource(
+    form.departmentId && form.sectionId
+      ? `hr-requisition-jobs:${form.departmentId}:${form.sectionId}`
+      : null,
+    (signal) => service.getJobs(form.departmentId, form.sectionId, { signal }),
+  )
   const locked = isRequisitionLocked(record?.status) && !lookups.capabilities?.canManageTicket
   const canSave = record
     ? permissions.can(ACTIONS.REQUISITION_UPDATE)
@@ -197,6 +208,26 @@ function RequisitionEditor({
       departmentName: job.departmentName,
       sectionId: job.sectionId,
       sectionName: job.sectionName,
+    })
+  }
+  const updateDepartment = (option) => {
+    setSearchAllJobs(false)
+    editor.patch({
+      departmentId: option.id,
+      departmentName: option.name,
+      sectionId: '',
+      sectionName: '',
+      jobId: '',
+      jobTitle: '',
+    })
+  }
+  const updateSection = (option) => {
+    setSearchAllJobs(false)
+    editor.patch({
+      sectionId: option.id,
+      sectionName: option.name,
+      jobId: '',
+      jobTitle: '',
     })
   }
 
@@ -629,9 +660,14 @@ function RequisitionEditor({
                     id="rq-dept"
                     value={form.departmentId}
                     customValue={form.departmentName}
-                    disabled
-                    options={[]}
-                    placeholder="Populated from Job Title"
+                    options={lookups.departments.map((item) => ({
+                      code: item.id,
+                      id: item.id,
+                      name: item.name,
+                    }))}
+                    loading={jobsLoading}
+                    onChange={updateDepartment}
+                    placeholder={T.placeholders.department}
                     required
                     error={errors.departmentId}
                   />
@@ -639,25 +675,44 @@ function RequisitionEditor({
                 <HrField id="rq-section" label="Section" required error={errors.sectionId}>
                   <SearchableLookup
                     id="rq-section"
+                    key={`rq-section-${form.departmentId}`}
                     value={form.sectionId}
                     customValue={form.sectionName}
-                    disabled
-                    options={[]}
-                    placeholder="Populated from Job Title"
+                    disabled={!form.departmentId}
+                    loading={sectionsResource.status === 'loading'}
+                    options={(sectionsResource.data ?? []).map((item) => ({
+                      code: item.id,
+                      id: item.id,
+                      name: item.name,
+                    }))}
+                    onChange={updateSection}
+                    placeholder={
+                      form.departmentId ? 'Search or select a section' : 'Select a department first'
+                    }
                     error={errors.sectionId}
                     required
+                    noResults={
+                      sectionsResource.status === 'error'
+                        ? 'Sections could not be loaded'
+                        : 'No sections mapped to this department'
+                    }
                   />
                 </HrField>
                 <HrField id="rq-title" label={T.labels.jobTitle} required error={errors.jobTitle}>
                   <SearchableLookup
                     id="rq-title"
+                    key={`rq-title-${form.departmentId}-${form.sectionId}`}
                     value={
                       form.jobId && form.departmentId && form.sectionId
                         ? JSON.stringify([form.jobId, form.departmentId, form.sectionId])
                         : ''
                     }
                     customValue={form.jobTitle}
-                    options={jobs.map((item) => ({
+                    options={(
+                      form.departmentId && form.sectionId && !searchAllJobs
+                        ? (scopedJobsResource.data ?? [])
+                        : jobs
+                    ).map((item) => ({
                       code: JSON.stringify([item.id, item.departmentId, item.sectionId]),
                       id: item.id,
                       jobId: item.id,
@@ -670,24 +725,27 @@ function RequisitionEditor({
                         .filter(Boolean)
                         .join(' | '),
                     }))}
-                    onChange={(option) => updateJobTitle(option.name, option)}
-                    onInputChange={() => {
-                      if (form.jobId || form.jobTitle || form.departmentId || form.sectionId) {
-                        editor.patch({
-                          jobId: '',
-                          jobTitle: '',
-                          departmentId: '',
-                          departmentName: '',
-                          sectionId: '',
-                          sectionName: '',
-                        })
-                      }
+                    onChange={(option) => {
+                      updateJobTitle(option.name, option)
+                      setSearchAllJobs(false)
                     }}
+                    onInputChange={(query) => setSearchAllJobs(Boolean(query.trim()))}
                     maxLength={150}
                     error={errors.jobTitle}
                     required
-                    searchPending={jobsLoading}
-                    noResults="No mapped job titles found"
+                    searchPending={
+                      form.departmentId && form.sectionId && !searchAllJobs
+                        ? scopedJobsResource.status === 'loading'
+                        : jobsLoading
+                    }
+                    noResults={
+                      scopedJobsResource.status === 'error' &&
+                      form.departmentId &&
+                      form.sectionId &&
+                      !searchAllJobs
+                        ? 'Job titles could not be loaded'
+                        : 'No mapped job titles found'
+                    }
                     placeholder={T.placeholders.jobTitle}
                   />
                 </HrField>
