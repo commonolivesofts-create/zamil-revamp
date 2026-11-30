@@ -8896,10 +8896,104 @@ html.dark .zrv-wf2-guide__title {
   list-style: disc;
 }
 .zrv-wf2-statuswrite {
-  display: grid;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 13px;
+  border: 1px solid color-mix(in srgb, var(--mint) 25%, var(--line));
+  border-radius: 14px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--mint) 6%, var(--surface-solid)), var(--surface-solid));
 }
-.zrv-wf2-statuswrite .zrv-admin-table {
-  width: 100%;
+.zrv-wf2-statuswrite__head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.zrv-wf2-statuswrite__icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--mint) 16%, var(--surface-solid));
+  color: var(--mint-text, var(--primary-text));
+}
+.zrv-wf2-statuswrite__head b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 750;
+}
+.zrv-wf2-statuswrite__head small {
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.zrv-wf2-statuswrite__target {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+}
+.zrv-wf2-statuswrite__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-wf2-statuswrite__list li {
+  display: grid;
+  grid-template-columns: 8px 1fr auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  padding: 5px 8px;
+  border-radius: 8px;
+}
+.zrv-wf2-statuswrite__list li:nth-child(odd) {
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+}
+.zrv-wf2-statuswrite__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mint);
+}
+.zrv-wf2-statuswrite__dot--rejected,
+.zrv-wf2-statuswrite__dot--cancelled {
+  background: #c0392b;
+}
+.zrv-wf2-statuswrite__dot--returned {
+  background: #b7791f;
+}
+.zrv-wf2-statuswrite__label {
+  font-size: 12px;
+  font-weight: 600;
+}
+.zrv-wf2-statuswrite__value {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-solid);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.zrv-wf2-golive-confirm {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--surface-2) 40%, var(--surface-solid));
+}
+.zrv-wf2-golive-confirm .zrv-wf2-check {
+  font-size: 12px;
+  line-height: 1.5;
 }

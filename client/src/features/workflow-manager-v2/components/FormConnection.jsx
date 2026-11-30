@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { Callout } from './Wf2Ui.jsx'
 import { PATHS, STATUS_OUTCOME_LABELS, connectionProblems } from '../wf2Model.js'
 
@@ -48,28 +49,28 @@ export function StatusWritePreview({ form }) {
   const target = form.genericConnection?.target
   if (form.handlerRegistered || !target) return null
   return (
-    <div className="zrv-wf2-statuswrite">
-      <p>
-        Workflow Manager will update <b>{target.column}</b> in <b>{target.object}</b> (only the submitted record):
-      </p>
-      <table className="zrv-admin-table">
-        <thead>
-          <tr>
-            <th scope="col">When the request is</th>
-            <th scope="col">The status becomes</th>
-          </tr>
-        </thead>
-        <tbody>
-          {Object.entries(STATUS_OUTCOME_LABELS).map(([outcome, label]) => (
-            <tr key={outcome}>
-              <td>{label}</td>
-              <td>
-                <code>{target.values[outcome] ?? '—'}</code>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <section className="zrv-wf2-statuswrite" aria-label="Status values that will be written">
+      <header className="zrv-wf2-statuswrite__head">
+        <span className="zrv-wf2-statuswrite__icon" aria-hidden="true"><OrvexaIcon name="database" className="size-4" /></span>
+        <div>
+          <b>Status values Workflow Manager will write</b>
+          <small>Only the submitted record is updated — never the workflow history.</small>
+        </div>
+      </header>
+      <div className="zrv-wf2-statuswrite__target">
+        <span className="zrv-wf2-code">{target.object}</span>
+        <OrvexaIcon name="arrow-right" className="size-3" />
+        <span className="zrv-wf2-code">{target.column}</span>
+      </div>
+      <ul className="zrv-wf2-statuswrite__list">
+        {Object.entries(STATUS_OUTCOME_LABELS).map(([outcome, label]) => (
+          <li key={outcome}>
+            <span className={`zrv-wf2-statuswrite__dot zrv-wf2-statuswrite__dot--${outcome.toLowerCase()}`} aria-hidden="true" />
+            <span className="zrv-wf2-statuswrite__label">{label}</span>
+            <code className="zrv-wf2-statuswrite__value">{target.values[outcome] ?? '—'}</code>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

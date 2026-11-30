@@ -263,10 +263,12 @@ function FormRecord({ formId }) {
             >
               {!record.runtimeEnabled && <StatusWritePreview form={record} />}
               {!record.runtimeEnabled && (
-                <label className="zrv-wf2-check">
-                  <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
-                  No other approval engine (Workflow Manager V1 or the legacy system) handles this form&apos;s events.
-                </label>
+                <div className="zrv-wf2-golive-confirm">
+                  <label className="zrv-wf2-check">
+                    <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
+                    No other approval engine (Workflow Manager V1 or the legacy system) handles this form&apos;s events.
+                  </label>
+                </div>
               )}
               <div className="field zrv-admin-field">
                 <label htmlFor="wf2-runtime-note">Note (optional)</label>
