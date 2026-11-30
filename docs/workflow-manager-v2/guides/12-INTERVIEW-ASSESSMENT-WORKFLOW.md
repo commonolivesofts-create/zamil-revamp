@@ -47,24 +47,44 @@ If it is not registered yet: **Workflow Manager V2 → Forms → Register form**
 
 Done when the form appears in the forms list.
 
-## 4. Step 2 — Map its data
+## 4. Step 2 — Map its data (worked example)
 
-Open the form → **Data mapping**. Map the record that holds interview applications (legacy: `XXZP_INTERVW_ASSESMNT_HEADER_T`).
+Open the form → **Data mapping**. Work through the six steps on the left:
 
-Values worth exposing to the workflow and emails:
+**1. Find the record.** Search for and select the interview header table — legacy name `XXZP.XXZP_INTERVW_ASSESMNT_HEADER_T`. Choose `HEADER_ID` as the record key (one interview = one row). If the database does not enforce it as unique, tick the form owner's confirmation.
 
-| Legacy field | V2 workflow value | Used for |
-|---|---|---|
-| `CANDIDATE_NAME` | `candidateName` | task email |
-| `POSITION_NAME` | `positionName` | task email |
-| `ATTRIBUTE4` (Requisition No) | `requisitionNo` | task email |
-| `INTERVIEW_DATE`, `INTERVIEW_TYPE` | `interviewDate`, `interviewType` | task email |
-| Requester employee number on the interview record | `requisitionRequester` | level 1 approver |
-| `STATUS` and its stored values | status mapping | form integration / Go live |
+**2. Linked info (optional, but needed for level 1).** The legacy workflow's first approver is the **requisition's requester**, not the interview submitter. To reproduce it, add a linked chain:
 
-The key decision: **level 1 should be the requisition's requester, not the person who filled in the interview form.** If your mapping can expose that employee number, use it. If it cannot, decide now to use **Requester** (the interview submitter) or a role instead, and note the deviation. The generic connection also needs a real table as the main object and stored values for the written outcomes — otherwise Go live will be blocked.
+| Link | From | To | Match |
+|---|---|---|---|
+| Requisition | Business record | `XXZPI_PER_REQUISITIONS_ALL` | `ATTRIBUTE4` = `REQUISITION_NUMBER` |
+| Requester employee | Requisition | `XX_DIGI_EMP_MASTER` | `REQUESTED_BY` = `EMPLOYEE_NUMBER` |
 
-When the preview shows the right requester and all checks are clear, select **Publish mapping**. You are taken to **emails** next.
+Because the second link starts from the first, switch **Mapping mode** to **Advanced** on step 1. Mark the requester link **Required** — if the requisition or requester is missing, the request should stop with a problem rather than route with a gap.
+
+If you cannot expose that employee number, decide now to use **Requester** (the interview submitter) or a role at level 1, and record the deviation.
+
+**3. Repeating rows (optional).** The legacy rating tables (`XXZP_PERSONAL_SPEC_T`, `XXZP_JOB_COMPETENCY_T`, `XXZP_INTERVIEW_EVAL_T`) hold rows per interview. Map them as repeating rows only if you want score details in emails. Scores were **never emailed** in the legacy system — skipping is fine.
+
+**4. Pick the values.** Tick these columns and give them the business names/roles:
+
+| From | Column | Business name | Role |
+|---|---|---|---|
+| Business record | `CANDIDATE_NAME` | Candidate | — |
+| Business record | `POSITION_NAME` | Position | — |
+| Business record | `ATTRIBUTE4` | Requisition number | Record reference |
+| Business record | `INTERVIEW_DATE` | Interview date | — |
+| Business record | `INTERVIEW_TYPE` | Interview type | — |
+| Requester employee | `EMPLOYEE_NUMBER` | Requisition requester | **Requester (employee number)** |
+| Requester employee | `DIVISION` | Division | Division |
+
+The **Requester** role on the employee number is essential: the approver type “Supervisor chain” and “Employee from field” start from it.
+
+**5. Status values.** Pick the interview `STATUS` column and map the stored values: Draft → the form's draft value (legacy `Incomplete`), In approval → `Inprocess`, Approved → `Approved`, Rejected → `Rejected`. Do **not** use the evaluation result `Passed/Hold/Failed` here — that is a separate form field, not a workflow status. The generic connection needs these stored values to write the form's status at Go live.
+
+**6. Test it.** Pick a recent interview. Confirm the preview shows the right candidate, position, requisition number and requisition requester. Nothing is written.
+
+**Save draft**, clear anything listed in **What is left to do** on the right rail, then select **Publish mapping**. You are taken to **emails** next.
 
 ## 5. Step 3 — Email setup
 
