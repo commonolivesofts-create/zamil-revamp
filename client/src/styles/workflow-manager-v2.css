@@ -6448,7 +6448,8 @@ html.dark .zrv-wf2-guide__title {
   flex: 1 1 auto;
   min-width: 0;
 }
-.zrv-wf2-previewbar__row .btn-primary {
+.zrv-wf2-previewbar__row .btn-primary,
+.zrv-wf2-previewbar__row .btn-secondary {
   flex: none;
   min-height: 38px;
 }

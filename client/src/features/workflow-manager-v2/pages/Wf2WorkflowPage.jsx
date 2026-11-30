@@ -19,6 +19,7 @@ import { ActionsStep, ApprovalStep, EmailsStep, FormsStep } from '../designer/De
 import { IssuesProvider } from '../designer/designIssues.js'
 import RouteCard from '../designer/RouteCard.jsx'
 import WhoApproves from '../designer/WhoApproves.jsx'
+import useWhoProbe from '../designer/useWhoProbe.js'
 import { NameCodeFields } from '../components/Wf2Fields.jsx'
 import useWf2Action from '../useWf2Action.js'
 import { designFindingsByStep, designStepOf, designSteps, findingRouteIndex } from '../wf2DesignModel.js'
@@ -403,6 +404,8 @@ function Designer({ workflow, detail, publicationFindings, hasOpenVersion, looku
   const [showGuide, setShowGuide] = useState(false)
   const [saveIssues, setSaveIssues] = useState([])
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // Start loading recent records while the earlier designer tabs are being filled in.
+  const whoProbe = useWhoProbe(detail.bindings)
   const editable = detail.lifecycleState === 'DRAFT' && can(WF2.WORKFLOWS_UPDATE)
   const dirty = JSON.stringify(design) !== JSON.stringify(initial)
   const findings = [...detail.findings, ...saveIssues, ...publicationFindings]
@@ -568,8 +571,7 @@ function Designer({ workflow, detail, publicationFindings, hasOpenVersion, looku
           <div className="zrv-wf2-mapmain__body">
             {shown === 'review' ? (
               <div className="zrv-wf2-step">
-                <h3 className="zrv-wf2-h3">Who would approve? Try a request</h3>
-                <WhoApproves workflowId={ids.workflowId} versionId={ids.versionId} config={detail.config} bindings={detail.bindings} dirty={dirty} />
+                <WhoApproves workflowId={ids.workflowId} versionId={ids.versionId} config={detail.config} bindings={detail.bindings} dirty={dirty} probe={whoProbe} />
                 <details className="zrv-wf2-more">
                   <summary>Start or end date (optional)</summary>
                   <div className="zrv-wf2-form-grid">

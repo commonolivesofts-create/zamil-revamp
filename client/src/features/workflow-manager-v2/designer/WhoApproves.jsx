@@ -3,7 +3,7 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
 import { Badge } from '@/features/security-administration/components/AdminUi.jsx'
 import { LookupProblem } from '../components/Wf2Ui.jsx'
-import { useResource } from '@/features/security-administration/useAdminData.js'
+import SampleKeyCombobox from '../components/SampleKeyCombobox.jsx'
 import { ACTION_LABELS, MODE_LABELS, TEMPLATE_EVENT_LABELS } from '../wf2DesignModel.js'
 import { fromLocalInput } from '../wf2DelegationModel.js'
 import { WF2, describeWf2Failure } from '../wf2Model.js'
@@ -12,7 +12,7 @@ import { wf2Service } from '../wf2Service.js'
 // "Who would approve?" and "Simulate" (M6) for the saved version, on a real record of a bound
 // form or on typed workflow values. Both are read only: nothing is saved, no status changes and no
 // email is sent. Simulation adds delegations, actions, timings and the rendered emails.
-export default function WhoApproves({ workflowId, versionId, config, bindings, dirty }) {
+export default function WhoApproves({ workflowId, versionId, config, bindings, dirty, probe }) {
   const { can } = usePermissions()
   const forms = [...new Map(bindings.map((b) => [b.formId, b])).values()]
   const [mode, setMode] = useState(forms.length ? 'record' : 'values')
@@ -23,20 +23,13 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
   const [state, setState] = useState({ pending: null, result: null, kind: null, error: null })
   const allowed = can(WF2.MAPPINGS_VIEW)
 
-  const mappings = useResource(allowed && mode === 'record' && formId ? `wf2-who-mappings:${formId}` : null, (signal) => wf2Service.listMappings(formId, { signal }))
-  const published = mappings.data?.find((m) => m.lifecycleState === 'PUBLISHED')
-  const samples = useResource(published ? `wf2-who-samples:${published.mappingId}` : null, (signal) => wf2Service.sampleKeys(formId, published.mappingId, { signal }))
-  const mappingDetail = useResource(published ? `wf2-who-mapping:${published.mappingId}` : null, (signal) => wf2Service.getMapping(formId, published.mappingId, { signal }))
+  // Already loading since the designer opened, so the preview does not appear blank for seconds.
+  const item = probe?.data?.[formId] ?? null
+  const published = item?.mapping ?? null
+  const samples = { status: probe?.status ?? 'loading', data: item?.samples ?? [], reload: probe?.reload }
+  const mappingDetail = { data: item?.detail ?? null }
 
-  const lookupProblem = (
-    <LookupProblem
-      items={[
-        { resource: mappings, label: 'the data mapping' },
-        { resource: mappingDetail, label: 'the record key' },
-        { resource: samples, label: 'recent records' },
-      ]}
-    />
-  )
+  const lookupProblem = <LookupProblem items={[{ resource: probe ?? { status: 'idle' }, label: 'recent records' }]} />
   if (!allowed) return <p className="zrv-admin-hint">Previewing approvers reads business data and needs the data-mapping permission.</p>
   if (dirty) return <p className="zrv-admin-hint">Save the draft first; the preview uses the saved version.</p>
 
@@ -72,6 +65,16 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
       </button>
     </div>
   )
+  const keyTextValue = keyColumns.map((column) => keyText[column] ?? '').join(' / ')
+  const setKeyTextValue = (text) => {
+    const parts = text.split(/\s*\/\s*|\s*,\s*/)
+    setKeyText(Object.fromEntries(keyColumns.map((column, index) => [column, parts[index] ?? ''])))
+  }
+  const pickSample = (sample) => {
+    const next = Object.fromEntries(Object.entries(sample.key).map(([column, value]) => [column, String(value ?? '')]))
+    setKeyText(next)
+    run({ formId, key: next }, 'resolve')
+  }
 
   return (
     <div className="zrv-wf2-step">
@@ -88,45 +91,60 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
 
       {mode === 'record' && lookupProblem}
       {mode === 'record' ? (
-        <div className="zrv-wf2-form-grid">
-          <div className="field zrv-admin-field">
-            <label htmlFor="wf2-who-form">Form</label>
-            <select id="wf2-who-form" className="ux-select" value={formId} onChange={(e) => { setFormId(e.target.value); setKeyText({}) }}>
-              {forms.map((b) => (
-                <option key={b.formId} value={b.formId}>{b.formName ?? b.formCode ?? b.formId}</option>
-              ))}
-            </select>
-          </div>
-          {mappings.status === 'ready' && !published && (
-            <p className="zrv-auth-field-error">This form has no published data mapping.</p>
-          )}
-          {samples.status === 'ready' && samples.data.length > 0 && (
+        <>
+          <div className="zrv-wf2-form-grid">
             <div className="field zrv-admin-field">
-              <label htmlFor="wf2-who-sample">Recent records</label>
-              <select
-                id="wf2-who-sample"
-                className="ux-select"
-                defaultValue=""
-                onChange={(e) => {
-                  const sample = samples.data[Number(e.target.value)]
-                  if (!sample) return
-                  setKeyText(Object.fromEntries(Object.entries(sample.key).map(([k, v]) => [k, String(v ?? '')])))
-                }}
-              >
-                <option value="">Choose a record</option>
-                {samples.data.map((sample, index) => (
-                  <option key={index} value={index}>{sample.reference ?? Object.values(sample.key).join(' / ')}</option>
+              <label htmlFor="wf2-who-form">Form</label>
+              <select id="wf2-who-form" className="ux-select" value={formId} onChange={(e) => { setFormId(e.target.value); setKeyText({}) }}>
+                {forms.map((b) => (
+                  <option key={b.formId} value={b.formId}>{b.formName ?? b.formCode ?? b.formId}</option>
                 ))}
               </select>
             </div>
+          </div>
+          {probe?.status === 'ready' && !published && (
+            <p className="zrv-auth-field-error">This form has no published data mapping.</p>
           )}
-          {keyColumns.map((column) => (
-            <div key={column} className="field zrv-admin-field">
-              <label htmlFor={`wf2-who-key-${column}`}>{column}</label>
-              <input id={`wf2-who-key-${column}`} className="ux-input" maxLength={200} value={keyText[column] ?? ''} onChange={(e) => setKeyText({ ...keyText, [column]: e.target.value })} />
+          <form className="zrv-wf2-previewbar" onSubmit={(e) => { e.preventDefault(); run({ formId, key: keyText }, 'resolve') }}>
+            <div className="zrv-wf2-previewbar__head">
+              <span className="zrv-wf2-previewbar__icon" aria-hidden="true"><OrvexaIcon name="search" /></span>
+              <div>
+                <b>Record to preview</b>
+                <small>Type a key, or start typing a name and pick a recent record.</small>
+              </div>
             </div>
-          ))}
-        </div>
+            <div className="zrv-wf2-previewbar__row">
+              <SampleKeyCombobox
+                samples={samples.data}
+                loading={samples.status === 'loading'}
+                value={keyTextValue}
+                onChange={setKeyTextValue}
+                onPick={pickSample}
+                disabled={Boolean(state.pending)}
+                keyColumns={keyColumns}
+              />
+              <button type="submit" className="btn-secondary" disabled={Boolean(state.pending) || !keyColumns.length || keyColumns.some((k) => !String(keyText[k] ?? '').trim())}>
+                <OrvexaIcon name="eye" className="size-4" /> {state.pending === 'resolve' ? 'Resolving…' : 'Who would approve?'}
+              </button>
+              <button type="button" className="btn-primary" disabled={Boolean(state.pending) || !keyColumns.length || keyColumns.some((k) => !String(keyText[k] ?? '').trim())} onClick={() => run({ formId, key: keyText }, 'simulate')}>
+                <OrvexaIcon name="play" className="size-4" /> {state.pending === 'simulate' ? 'Simulating…' : 'Simulate'}
+              </button>
+            </div>
+            {keyColumns.length > 1 && (
+              <details className="zrv-wf2-more">
+                <summary>Edit all key columns</summary>
+                <div className="zrv-wf2-form-grid">
+                  {keyColumns.map((column) => (
+                    <div key={column} className="field zrv-admin-field">
+                      <label htmlFor={`wf2-who-key-${column}`}>{column}</label>
+                      <input id={`wf2-who-key-${column}`} className="ux-input" maxLength={200} value={keyText[column] ?? ''} onChange={(e) => setKeyText({ ...keyText, [column]: e.target.value })} />
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+          </form>
+        </>
       ) : (
         <div className="zrv-wf2-form-grid">
           {config.fields.map((field) => (
@@ -150,9 +168,7 @@ export default function WhoApproves({ workflowId, versionId, config, bindings, d
           <small className="zrv-admin-hint">Empty means now. Pick a later moment to see delegations that start then.</small>
         </div>
       </div>
-      {mode === 'record'
-        ? buttons(!keyColumns.length || keyColumns.some((k) => !String(keyText[k] ?? '').trim()), () => ({ formId, key: keyText }))
-        : buttons(false, typedBody)}
+      {mode === 'values' && buttons(false, typedBody)}
 
       {state.error && <p className="zrv-auth-field-error" role="alert">{state.error.message}</p>}
       {/* Always mounted, so screen readers announce each new result. */}
