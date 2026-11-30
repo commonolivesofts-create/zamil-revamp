@@ -136,18 +136,33 @@ export function createTemplatesService({
 
   function render(template, version, fields, { test }) {
     // Authored tables replace the generic sample detail lines in previews.
-    const context = sampleContext({ fields, linkBase, lines: version.config.tables?.length ? [] : undefined });
+    const context = sampleContext({
+      fields,
+      linkBase,
+      lines: version.config.tables?.length ? [] : undefined,
+    });
     return renderTemplate(version.config, context, { test });
   }
 
   return {
     previewDraft({ config, fields, history }) {
       const historyTables = history?.length
-        ? [{ label: 'Approval history', columns: ['When', 'Who', 'Action', 'Comment'], rows: history }]
+        ? [
+            {
+              label: 'Approval history',
+              columns: ['When', 'Who', 'Action', 'Comment'],
+              rows: history,
+            },
+          ]
         : undefined;
       return renderTemplate(
         config,
-        sampleContext({ fields, linkBase, lines: config.tables?.length ? [] : undefined, history: historyTables }),
+        sampleContext({
+          fields,
+          linkBase,
+          lines: config.tables?.length ? [] : undefined,
+          history: historyTables,
+        }),
         { test: false },
       );
     },

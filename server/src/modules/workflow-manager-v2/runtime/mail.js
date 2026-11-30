@@ -184,18 +184,23 @@ export function createMailer({
           {
             label: 'Approval history',
             columns: ['When', 'Who', 'Action', 'Comment'],
-            rows: actions.slice(-5).map((action) => [
-              fmt(action.actedAt),
-              action.actorName ?? action.toName ?? '',
-              action.actionCode ?? '',
-              action.comment ?? '',
-            ]),
+            rows: actions
+              .slice(-5)
+              .map((action) => [
+                fmt(action.actedAt),
+                action.actorName ?? action.toName ?? '',
+                action.actionCode ?? '',
+                action.comment ?? '',
+              ]),
           },
         ];
     } catch {
       // The message still renders with the other request values.
     }
-    const message = renderTemplate(version.config, runtimeContext(instance, values, linkBase, history));
+    const message = renderTemplate(
+      version.config,
+      runtimeContext(instance, values, linkBase, history),
+    );
     const recipients = [];
     for (const list of ['to', 'cc', 'bcc']) {
       for (const rule of version.config.recipients?.[list] ?? []) {

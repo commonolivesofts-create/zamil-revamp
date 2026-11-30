@@ -67,7 +67,11 @@ export const templateConfigSchema = Joi.object({
     .items(
       Joi.object({
         label: Joi.string().trim().min(1).max(200).required(),
-        columns: Joi.array().items(Joi.string().trim().min(1).max(200).required()).min(1).max(6).required(),
+        columns: Joi.array()
+          .items(Joi.string().trim().min(1).max(200).required())
+          .min(1)
+          .max(6)
+          .required(),
         rows: Joi.array()
           .items(Joi.array().items(Joi.string().trim().max(500).allow('').required()).max(6))
           .max(20),
