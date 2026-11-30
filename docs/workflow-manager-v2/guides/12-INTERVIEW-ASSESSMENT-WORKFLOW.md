@@ -101,7 +101,9 @@ Create and publish templates for these moments (Guide 4). Suggested names and co
 
 Templates are shared; they are not bound to this form. **Common values** (`{{form.name}}`, `{{request.reference}}`, `{{requester.name}}`, `{{action.actor}}`, `{{action.comment}}`, `{{link.task}}`, `{{link.form}}`, `{{history}}`) work for every form. `{{field.*}}` values must exist in the workflow; the palette beside the message lists only this form's mapped columns, so insert those from there.
 
-Emails are optional — you can go straight to the workflow. The step is marked done once a published template exists (or a published workflow proves the checks passed).
+Emails are optional — you can go straight to the workflow. The step is marked done once **this form's workflow** uses a template (or a published workflow proves the checks passed). Requisition templates alone do not mark this form's Emails step done.
+
+**Created a template with the wrong name or code?** Template codes are unique and cannot be reused while one exists — creating `IV_SUBMITTED` twice gives *“A template with this code already exists.”* To fix it: open the mistaken template from the list, select **Deactivate**, then **Delete template**. Deleting removes the template and all its versions and frees the code; only **deactivated** templates can be deleted. You can then create the correct template with the intended code. Active templates never show a delete button.
 
 ## 6. Step 4 — Create and publish the workflow
 

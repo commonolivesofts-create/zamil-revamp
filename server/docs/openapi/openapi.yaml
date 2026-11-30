@@ -15699,6 +15699,57 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: wf2DeleteTemplate
+      tags:
+        - Workflow Manager V2
+      summary: Delete a deactivated template
+      description: Permanently removes the template and every version of it, freeing its code for reuse. The template must be deactivated first; an active one is still in use. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.TEMPLATES:DELETE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+        - name: rowVersion
+          in: query
+          required: false
+          description: Accepted for compatibility; deletion is guarded by deactivation, not optimistic locking.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Template deleted
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          templateId:
+                            type: string
+                            pattern: ^[1-9][0-9]{0,18}$
+                          deleted:
+                            const: true
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/templates/{templateId}/activate:
     post:
       operationId: wf2ActivateTemplate

@@ -135,6 +135,14 @@ export const templateVersionUpdateBodySchema = Joi.object({
 export const templateVersionDeleteQuerySchema = Joi.object({
   rowVersion: Joi.number().integer().min(1).max(9999999999).required(),
 });
+/**
+ * Deleting a whole template: deactivation is the guard, so no optimistic lock is required.
+ * `rowVersion` is accepted (older clients still send it) but deliberately not enforced — a stale
+ * rowVersion must never stop someone removing a deactivated template.
+ */
+export const templateDeleteQuerySchema = Joi.object({
+  rowVersion: Joi.number().integer().min(1).max(9999999999).optional(),
+});
 
 /** Preview / test-send: optional sample values for {{field.*}} placeholders. */
 export const templatePreviewBodySchema = Joi.object({

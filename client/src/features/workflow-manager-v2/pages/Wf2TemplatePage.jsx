@@ -47,6 +47,7 @@ export default function Wf2TemplatePage() {
   const [flash, setFlash] = useState(null)
   const [editorStatus, setEditorStatus] = useState(null)
   const [confirmPublish, setConfirmPublish] = useState(false)
+  const [confirmDeleteTemplate, setConfirmDeleteTemplate] = useState(false)
   const navigate = useNavigate()
   // Opened from a form's set-up (?forForm=): show its trail and return to its emails afterwards.
   const setup = useFormSetup(params.get('forForm'))
@@ -102,6 +103,17 @@ export default function Wf2TemplatePage() {
                     {t.isActive ? 'Deactivate' : 'Activate'}
                   </button>
                 )}
+                {!t.isActive && can(WF2.TEMPLATES_DELETE) && (
+                  <button
+                    type="button"
+                    className="btn-secondary zrv-admin-danger"
+                    disabled={action.pending}
+                    title="Permanently delete this template and free its code."
+                    onClick={() => { action.reset(); setConfirmDeleteTemplate(true) }}
+                  >
+                    <OrvexaIcon name="trash-2" className="size-4" /> Delete template
+                  </button>
+                )}
                 {publishAction && (
                   <button
                     type="button"
@@ -143,6 +155,26 @@ export default function Wf2TemplatePage() {
                 pending={action.pending}
                 onClose={() => setConfirmPublish(false)}
                 onConfirm={publish}
+              />
+            )}
+            {confirmDeleteTemplate && (
+              <ConfirmDialog
+                title={`Delete ${t.templateCode}?`}
+                description={`This permanently removes ${t.templateName} and all ${t.versions.length} of its versions. The code ${t.templateCode} becomes available again, and this cannot be undone. Any workflow still using this template will need another one.`}
+                confirmLabel="Delete template"
+                danger
+                pending={action.pending}
+                onClose={() => setConfirmDeleteTemplate(false)}
+                onConfirm={async () => {
+                  const outcome = await action.run(
+                    () => wf2Service.deleteTemplate(t.templateId),
+                    { success: 'Template deleted.' },
+                  )
+                  if (outcome.status === 'success') {
+                    setConfirmDeleteTemplate(false)
+                    navigate(forForm ? `${PATHS.templates}?forForm=${encodeURIComponent(forForm)}` : PATHS.templates)
+                  }
+                }}
               />
             )}
             {toggle && (

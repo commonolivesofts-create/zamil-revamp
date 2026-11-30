@@ -150,6 +150,29 @@ export async function setTemplateActive(
   return result.rowsAffected === 1;
 }
 
+/**
+ * Deletes a deactivated template and every version of it. The row is locked and checked inside
+ * the same transaction that removes the versions, so the guard cannot be raced. Only deactivation
+ * — not a rowVersion — decides whether deletion is allowed.
+ */
+export async function deleteTemplate(connection, templateId) {
+  const parent = await connection.execute(
+    `SELECT template_id FROM xx_zrv_wf2_templates
+      WHERE template_id = :templateId AND is_active = 'N' FOR UPDATE WAIT 5`,
+    { templateId },
+  );
+  if (!parent.rowsAffected) return false;
+  await connection.execute(
+    `DELETE FROM xx_zrv_wf2_template_versions WHERE template_id = :templateId`,
+    { templateId },
+  );
+  const result = await connection.execute(
+    `DELETE FROM xx_zrv_wf2_templates WHERE template_id = :templateId`,
+    { templateId },
+  );
+  return result.rowsAffected === 1;
+}
+
 // --- versions ---------------------------------------------------------------------------------------
 const VERSION_COLUMNS = `v.template_version_id, v.template_id, v.version_no, v.lifecycle_state, v.config_sha256,
        v.submitted_at, v.submitted_by, v.published_at, v.published_by, v.retired_at,

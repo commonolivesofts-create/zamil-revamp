@@ -5,6 +5,7 @@ import { MAPPING_TRANSITIONS } from '../mapping/mapping.routes.js';
 import { CONTEXT_RECIPIENTS, PLACEHOLDERS, TEMPLATE_EVENTS } from './templateModel.js';
 import {
   templateCreateBodySchema,
+  templateDeleteQuerySchema,
   templateDraftPreviewBodySchema,
   templateIdParams,
   templateListQuerySchema,
@@ -64,6 +65,15 @@ export function registerTemplateRoutes(router, { read, write, P, service }) {
       body: templateUpdateBodySchema,
     }),
     ok((req) => service.updateTemplate(req.auth, req.params.templateId, req.body)),
+  );
+  // A deactivated template can be removed, freeing its code for reuse. Active ones are in use.
+  router.delete(
+    '/templates/:templateId',
+    ...write([VIEW, [P.TEMPLATES, 'DELETE']], {
+      params: templateIdParams,
+      query: templateDeleteQuerySchema,
+    }),
+    ok((req) => service.deleteTemplate(req.auth, req.params.templateId, req.query)),
   );
   for (const [path, active] of [
     ['activate', true],

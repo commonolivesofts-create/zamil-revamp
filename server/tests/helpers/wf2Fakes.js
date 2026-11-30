@@ -989,6 +989,13 @@ export function installWf2(store) {
       });
       return true;
     },
+    async deleteTemplate(_c, templateId) {
+      const x = templateRow(templateId);
+      if (!x || x.isActive) return false;
+      t().templateVersions = t().templateVersions.filter((v) => v.templateId !== templateId);
+      t().templates = t().templates.filter((y) => y !== x);
+      return true;
+    },
     async listVersions(_c, templateId) {
       return templateVersionsOf(templateId)
         .sort((a, b) => b.versionNo - a.versionNo)

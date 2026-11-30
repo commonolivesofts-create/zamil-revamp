@@ -310,6 +310,53 @@ describe('V2 template API (M4b)', () => {
     );
   });
 
+  it('deletes only a deactivated template and frees its code for reuse', async () => {
+    const template = ok(
+      await f.send('post', '/templates', {
+        templateCode: 'IV_SUBMITTED',
+        templateName: 'Interview - submitted',
+        eventCode: 'SUBMITTED',
+      }),
+      201,
+    );
+    const path = `/templates/${template.templateId}`;
+    const del = (as = 'admin', rowVersion = template.rowVersion) =>
+      f.send('delete', `${path}?rowVersion=${rowVersion}`, undefined, as);
+
+    // Active templates are still in use; deletion is refused, even for someone with DELETE.
+    assert.equal((await del('reader')).status, 403);
+    const active = await del();
+    assert.equal(active.status, 409);
+    assert.equal(active.body.error.code, 'TEMPLATE_ACTIVE');
+    assert.equal(
+      (
+        await f.send('post', '/templates', {
+          templateCode: 'IV_SUBMITTED',
+          templateName: 'Dup',
+          eventCode: 'SUBMITTED',
+        })
+      ).status,
+      409,
+    );
+
+    let current = ok(await f.get(path));
+    current = ok(await f.send('post', `${path}/deactivate`, { rowVersion: current.rowVersion }));
+    assert.equal(current.isActive, false);
+    const removed = ok(await del('admin', current.rowVersion));
+    assert.deepEqual(removed, { templateId: template.templateId, deleted: true });
+    assert.equal((await f.get(path)).status, 404);
+    assert.equal(
+      (
+        await f.send('post', '/templates', {
+          templateCode: 'IV_SUBMITTED',
+          templateName: 'Interview - submitted',
+          eventCode: 'SUBMITTED',
+        })
+      ).status,
+      201,
+    );
+  });
+
   it('checks the email templates a workflow chooses', async () => {
     const template = ok(
       await f.send('post', '/templates', {

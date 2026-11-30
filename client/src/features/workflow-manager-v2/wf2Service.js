@@ -359,6 +359,9 @@ export function createWf2Service({ client }) {
       })
       return readTemplateDetail(data)
     },
+    async deleteTemplate(templateId) {
+      await client.delete(template(templateId))
+    },
     async createTemplateVersion(templateId, cloneFromVersionId) {
       const { data } = await client.post(`${template(templateId)}/versions`, {
         cloneFromVersionId: segment(cloneFromVersionId),

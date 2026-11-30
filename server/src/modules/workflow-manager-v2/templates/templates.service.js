@@ -241,6 +241,27 @@ export function createTemplatesService({
       return getTemplate(templateId);
     },
 
+    /**
+     * Deletes a template and all its versions. Deactivation is the only guard: an active template
+     * is still in use, so it must be switched off first. The code is then free to be reused.
+     */
+    async deleteTemplate(actor, templateId) {
+      await write(async (c) => {
+        const template = await requireTemplate(c, templateId, { forUpdate: true });
+        if (template.isActive) {
+          throw conflict(
+            'TEMPLATE_ACTIVE',
+            'Deactivate the template before deleting it.',
+          );
+        }
+        if (!(await repository.deleteTemplate(c, templateId))) {
+          throw conflict('TEMPLATE_ACTIVE', 'Deactivate the template before deleting it.');
+        }
+      });
+      audit('WF2_TEMPLATE_DELETED', { templateId, actorUserId: actor.userId });
+      return { templateId, deleted: true };
+    },
+
     getVersion(templateId, versionId) {
       return read((c) => detail(c, templateId, versionId));
     },
