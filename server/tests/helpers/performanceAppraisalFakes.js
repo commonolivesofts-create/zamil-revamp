@@ -100,8 +100,7 @@ export function installPerformanceAppraisals(store) {
     async findEmployee(_c, employee) {
       return clone(
         state().employees.find(
-          (item) =>
-            item.name === employee || String(item.number) === String(employee),
+          (item) => item.name === employee || String(item.number) === String(employee),
         ) ?? null,
       );
     },
