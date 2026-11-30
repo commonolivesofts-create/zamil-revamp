@@ -1085,46 +1085,6 @@
 }
 
 /* The approval decision sits below the saved request, never in the toolbar. */
-.zrv-ir-sick-leave-workflow {
-  position: sticky;
-  z-index: 4;
-  bottom: -1px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: auto;
-  padding: 12px 0 2px;
-  border-top: 1px solid var(--line);
-  background: var(--surface-solid);
-}
-.zrv-ir-sick-leave-workflow__label {
-  color: var(--zrv-hr-fine);
-  font-size: 10.5px;
-  font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.zrv-ir-sick-leave-workflow__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: flex-end;
-}
-.zrv-ir-sick-leave-workflow .zrv-ir-btn {
-  gap: 5px;
-  min-height: 34px;
-  padding-inline: 12px;
-}
-.zrv-ir-sick-leave-approve {
-  border-color: color-mix(in srgb, var(--mint) 55%, var(--line));
-  color: var(--zrv-hr-accent-text);
-}
-.zrv-ir-sick-leave-reject {
-  border-color: color-mix(in srgb, var(--danger-text) 45%, var(--line));
-  color: var(--danger-text);
-}
 
 /* Paper-shaped placeholder while the saved request loads, matching the
    employment offer's letter skeleton. */
@@ -1444,46 +1404,6 @@
 }
 
 /* The approval decision sits below the saved letter, never in the toolbar. */
-.zrv-ir-letter-workflow {
-  position: sticky;
-  z-index: 4;
-  bottom: -1px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: auto;
-  padding: 12px 0 2px;
-  border-top: 1px solid var(--line);
-  background: var(--surface-solid);
-}
-.zrv-ir-letter-workflow__label {
-  color: var(--zrv-hr-fine);
-  font-size: 10.5px;
-  font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.zrv-ir-letter-workflow__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: flex-end;
-}
-.zrv-ir-letter-workflow .zrv-ir-btn {
-  gap: 5px;
-  min-height: 34px;
-  padding-inline: 12px;
-}
-.zrv-ir-letter-approve {
-  border-color: color-mix(in srgb, var(--mint) 55%, var(--line));
-  color: var(--zrv-hr-accent-text);
-}
-.zrv-ir-letter-reject {
-  border-color: color-mix(in srgb, var(--danger-text) 45%, var(--line));
-  color: var(--danger-text);
-}
 
 /* Paper-shaped placeholder while the saved letter loads. */
 .zrv-ir-letter-skeleton {

@@ -1,15 +1,12 @@
-import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import usePermissions from '@/features/access/usePermissions.js'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import { RecruitmentToast } from '@/features/hr-recruitment/shared/components/RecruitmentToast.jsx'
 import { usePrintLetter } from './printLetter.js'
 
 // Toolbar above a saved letter in a report drawer: the permission-aware Edit
-// and Print actions, the print feedback and the hidden print target. The
-// approval decision, when a module has one, lives below the paper
-// (LetterWorkflowActions), never here beside Print.
+// and Print actions, the print feedback and the hidden print target. Approval
+// decisions are made in the Workflow Manager worklist, not here.
 export function LetterReportActions({
   row,
   reference,
@@ -88,54 +85,6 @@ export function LetterReportActions({
           </div>,
           document.body,
         )}
-    </div>
-  )
-}
-
-// The approval decision belongs below the saved letter. Only the modules whose
-// legacy workflows actually approve or reject a record use this. The workflow
-// is not connected yet: the buttons report that instead of changing the record
-// (the recruitment forms' pending notice).
-export function LetterWorkflowActions({ reference, status, resource, noun, previewRecord = null }) {
-  const permissions = usePermissions()
-  const current = previewRecord?.status ?? status
-  const canDecide = permissions.can(`${resource}:UPDATE`) && current === 'INPROCESS'
-  const [notice, setNotice] = useState(null)
-
-  const pendingWorkflow = (decision) =>
-    setNotice({
-      kind: 'info',
-      message: `The approval workflow is pending setup. This ${noun} has not been ${decision}.`,
-    })
-
-  if (!canDecide) return null
-
-  return (
-    <div className="zrv-ir-letter-workflow">
-      <span className="zrv-ir-letter-workflow__label">Approval decision</span>
-      <div className="zrv-ir-letter-workflow__actions">
-        <button
-          type="button"
-          className="zrv-ir-btn zrv-ir-letter-approve"
-          onClick={() => pendingWorkflow('approved')}
-          aria-label={`Approve ${noun} ${reference}`}
-          title={`Approve ${noun} ${reference}`}
-        >
-          <OrvexaIcon name="check" size={15} />
-          <span>Approve</span>
-        </button>
-        <button
-          type="button"
-          className="zrv-ir-btn zrv-ir-letter-reject"
-          onClick={() => pendingWorkflow('rejected')}
-          aria-label={`Reject ${noun} ${reference}`}
-          title={`Reject ${noun} ${reference}`}
-        >
-          <OrvexaIcon name="x" size={15} />
-          <span>Reject</span>
-        </button>
-      </div>
-      <RecruitmentToast feedback={notice} onDismiss={() => setNotice(null)} />
     </div>
   )
 }
