@@ -395,7 +395,7 @@ describe('RBAC catalogue registration CLI', () => {
     it('uses only the RBAC modules of the active registry: COMMON skipped, never the example', () => {
       assert.deepEqual(
         registryDefinitions(registeredModules).map((m) => m.code),
-        ['SECURITY_ADMINISTRATION', 'HR', 'WORKFLOW_MANAGER'],
+        ['SECURITY_ADMINISTRATION', 'HR', 'WORKFLOW_MANAGER', 'WORKFLOW_MANAGER_V2'],
       );
       for (const file of ['scripts/rbac-register.js', 'scripts/lib/rbacRegistration.js']) {
         const source = readFileSync(join(import.meta.dirname, '..', file), 'utf8');

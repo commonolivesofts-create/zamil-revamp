@@ -123,6 +123,8 @@ test('the active registry grants HR routes only through the backend form resourc
       'HR_EMPLOYEE_SERVICES',
       // Workflow Manager M1 (workflowManager.test.mjs); no HR routes.
       'WORKFLOW_MANAGER',
+      // Workflow Manager V2, a separate workstream (wf2.test.mjs); no HR routes.
+      'WORKFLOW_MANAGER_V2',
     ],
   )
   for (const key of Object.values(ACTIONS))
@@ -199,7 +201,9 @@ test('requisition rejects short remarks and zero budgeted salary before saving',
     reason: 'ADDITION',
     budgeted: 'yes',
   }
-  assert.ok(requisitionFieldIssues({ ...base, remark: 'abc' }).some((issue) => issue.key === 'remark'))
+  assert.ok(
+    requisitionFieldIssues({ ...base, remark: 'abc' }).some((issue) => issue.key === 'remark'),
+  )
   assert.ok(
     requisitionFieldIssues({ ...base, remark: 'Valid remark', budgetedSalary: '00000' }).some(
       (issue) => issue.key === 'budgetedSalary',
@@ -210,8 +214,15 @@ test('requisition rejects short remarks and zero budgeted salary before saving',
       (issue) => issue.key === 'budgetedSalary',
     ),
   )
-  assert.equal(requisitionFieldIssues({ ...base, remark: 'abcd', budgetedSalary: '0.01' }).length, 0)
-  assert.ok(requisitionProgress({ ...base, budgetedSalary: '00000' }).missing.some((item) => item.key === 'budgetedSalary'))
+  assert.equal(
+    requisitionFieldIssues({ ...base, remark: 'abcd', budgetedSalary: '0.01' }).length,
+    0,
+  )
+  assert.ok(
+    requisitionProgress({ ...base, budgetedSalary: '00000' }).missing.some(
+      (item) => item.key === 'budgetedSalary',
+    ),
+  )
 })
 
 test('interview payload keeps API field names, scores and required assessment answers', () => {
@@ -247,7 +258,9 @@ test('interview blocks invalid dates, unrealistic experience, zero salaries and 
     interviewTypeCode: 'Personal',
     candidateName: 'Candidate',
   }
-  assert.ok(validateInterview({ ...base, preScreeningDate: '1245214-01-01' }).errors.preScreeningDate)
+  assert.ok(
+    validateInterview({ ...base, preScreeningDate: '1245214-01-01' }).errors.preScreeningDate,
+  )
   assert.ok(validateInterview({ ...base, preScreeningDate: '2200-01-01' }).errors.preScreeningDate)
   assert.ok(
     validateInterview({ ...base, relevantExperienceYears: '100000' }).errors
@@ -259,7 +272,13 @@ test('interview blocks invalid dates, unrealistic experience, zero salaries and 
     ...blankInterview(TODAY),
     preScreeningDate: '',
   })
-  for (const key of ['requisitionNumber', 'preScreeningDate', 'divisionCode', 'interviewTypeCode', 'candidateName'])
+  for (const key of [
+    'requisitionNumber',
+    'preScreeningDate',
+    'divisionCode',
+    'interviewTypeCode',
+    'candidateName',
+  ])
     assert.ok(stepErrors[0][key], `${key} blocks continuing from the first tab`)
   assert.equal(validateInterview({ ...blankInterview(TODAY), preScreeningDate: '' }).firstStep, 0)
 })

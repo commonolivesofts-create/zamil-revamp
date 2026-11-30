@@ -50,8 +50,11 @@ export const APPROVED_TARGETS = Object.freeze({
 export const SOURCE = 'REGISTRY_SYNC';
 export const USER_AGENT = 'zr-rbac-register';
 export const SECURITY_MODULE_CODE = SECURITY_MODULE.code;
-// Only the Workflow Manager may use the new scoped catalogue registration path.
+// Only the Workflow Manager (V1) and the separate Workflow Manager V2 may use the scoped
+// catalogue registration path. APPROVED_MODULE_SCOPE stays the original (V1) scope.
 export const APPROVED_MODULE_SCOPE = 'WORKFLOW_MANAGER';
+export const APPROVED_MODULE_SCOPES = Object.freeze([APPROVED_MODULE_SCOPE, 'WORKFLOW_MANAGER_V2']);
+export const isApprovedModuleScope = (moduleCode) => APPROVED_MODULE_SCOPES.includes(moduleCode);
 
 // Constraints the comparison and the inserts rely on; each must exist, be ENABLED and VALIDATED.
 export const REQUIRED_CONSTRAINTS = Object.freeze([
@@ -123,7 +126,7 @@ const rowsOf = async (connection, sql, binds = {}) =>
 
 const FINGERPRINT = /^[0-9a-f]{64}$/;
 
-/** `--target=<NAME>` (required), optional `--module=WORKFLOW_MANAGER`, `--apply`, `--fingerprint=<sha256>`. */
+/** `--target=<NAME>` (required), optional `--module=WORKFLOW_MANAGER|WORKFLOW_MANAGER_V2`, `--apply`, `--fingerprint=<sha256>`. */
 export function parseArgs(argv, targets = APPROVED_TARGETS) {
   const options = { target: null, apply: false, fingerprint: null };
   for (const argument of argv) {
@@ -141,9 +144,9 @@ export function parseArgs(argv, targets = APPROVED_TARGETS) {
       extra === undefined &&
       !Object.hasOwn(options, 'module')
     ) {
-      if (value !== APPROVED_MODULE_SCOPE) {
+      if (!isApprovedModuleScope(value)) {
         throw new RegistrationRefused(
-          `Only --module=${APPROVED_MODULE_SCOPE} is approved for scoped registration.`,
+          `Only --module=${APPROVED_MODULE_SCOPES.join(' or --module=')} is approved for scoped registration.`,
         );
       }
       options.module = value;
@@ -158,7 +161,7 @@ export function parseArgs(argv, targets = APPROVED_TARGETS) {
       options.fingerprint = value.toLowerCase();
     } else {
       throw new RegistrationRefused(
-        'Unknown or repeated argument. Accepted: --target=<TARGET>, --module=WORKFLOW_MANAGER (optional), --apply, --fingerprint=<sha256>.',
+        'Unknown or repeated argument. Accepted: --target=<TARGET>, --module=WORKFLOW_MANAGER|WORKFLOW_MANAGER_V2 (optional), --apply, --fingerprint=<sha256>.',
       );
     }
   }
@@ -331,7 +334,7 @@ export async function readCatalog(connection) {
  */
 export function scopeCatalog(catalog, moduleCode = null) {
   if (!moduleCode) return catalog;
-  if (moduleCode !== APPROVED_MODULE_SCOPE) {
+  if (!isApprovedModuleScope(moduleCode)) {
     throw new RegistrationRefused('Unapproved RBAC catalogue module scope.');
   }
   const modules = catalog.modules.filter(
@@ -581,7 +584,7 @@ export async function buildPlan(
   if (moduleCode) {
     const codes = new Set(definitions.map((module) => module.code));
     if (
-      moduleCode !== APPROVED_MODULE_SCOPE ||
+      !isApprovedModuleScope(moduleCode) ||
       !codes.has(moduleCode) ||
       !codes.has(SECURITY_MODULE_CODE) ||
       codes.size !== 2
@@ -620,7 +623,7 @@ export async function applyInserts(
 ) {
   if (moduleCode) {
     if (
-      moduleCode !== APPROVED_MODULE_SCOPE ||
+      !isApprovedModuleScope(moduleCode) ||
       inserts.some((item) => (item.moduleCode ?? item.code) !== moduleCode)
     ) {
       throw new RegistrationRefused('Scoped plan contains an unauthorized catalogue insertion.');

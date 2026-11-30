@@ -46,6 +46,7 @@ import {
   requisitionProgress,
   REQUISITION_VALIDATION_FIELDS,
 } from './requisitionModel.js'
+import { ApprovalProgress } from './ApprovalProgress.jsx'
 
 const BASE = '/hr/recruitment/requisition'
 const service = hrRecruitmentServices.requisitions
@@ -101,6 +102,8 @@ function RequisitionEditor({
   const [showErrors, setShowErrors] = useState(false)
   const [saving, setSaving] = useState(false)
   const [furthestUnlocked, setFurthestUnlocked] = useState(0)
+  // Bumped after a submit so the approval progress reloads.
+  const [approvalVersion, setApprovalVersion] = useState(0)
   const [searchAllJobs, setSearchAllJobs] = useState(false)
   const jobs = lookups.jobs
   const jobsLoading = lookupStatus === 'loading'
@@ -262,6 +265,52 @@ function RequisitionEditor({
       return
     }
     save()
+  }
+  // Saves unsaved answers first, then hands the requisition to its approval workflow.
+  const canSubmit = canSave && (!record || ['Draft', 'Rejected'].includes(record.status))
+  const resubmit = record?.status === 'Rejected'
+  const askSubmit = () => {
+    if (progress.missing.length || fieldIssues.length) {
+      setShowErrors(true)
+      editor.reject(firstProblemStep)
+      return
+    }
+    setDialog('submit')
+  }
+  const submitForApproval = async () => {
+    if (saving || editor.pending) return
+    setSaving(true)
+    try {
+      const outcome = await editor.perform(
+        async ({ saved }) => {
+          let current = record
+          if (!current || editor.dirty) {
+            current = await service.saveDraft(
+              editor.recordId,
+              body(),
+              form.requestDate || today,
+              form.attachments,
+            )
+            saved(current)
+          }
+          const result = await service.submitForApproval(current.requisitionId)
+          saved(result.record)
+          return result
+        },
+        {
+          success: (result) =>
+            result.resumed
+              ? T.submitted.resumed(result.record.requisitionNumber)
+              : result.eventCode === 'RESUBMIT'
+                ? T.submitted.resubmitted(result.record.requisitionNumber)
+                : T.submitted.submitted(result.record.requisitionNumber),
+        },
+      )
+      if (outcome.status === 'success') setApprovalVersion((value) => value + 1)
+      setDialog(null)
+    } finally {
+      setSaving(false)
+    }
   }
   const removeAttachment = async (file) => {
     if (!record?.requisitionId || !file?.attachmentId || !canRemoveAttachment) return
@@ -476,16 +525,14 @@ function RequisitionEditor({
           onClick: () => (step === 3 ? saveFromReview() : save()),
           disabled: !canSave,
         }}
-        // The owner requested a button only; approval integration belongs to the senior developer.
+        // Workflow Manager V2: the published workflow routes it to the approvers.
         secondaryAction={
-          canSave && (!record || ['Draft', 'Rejected'].includes(record.status))
+          canSubmit
             ? {
-                label: 'Submit for Approval',
+                label: resubmit ? T.submitted.resubmitAction : T.submitted.action,
                 icon: 'send',
-                onClick: () =>
-                  editor.showNotice(
-                    'The approval workflow is pending setup. This requisition has not been submitted.',
-                  ),
+                onClick: askSubmit,
+                disabled: editor.pending,
               }
             : null
         }
@@ -503,7 +550,7 @@ function RequisitionEditor({
               <OrvexaIcon name="info" size={17} />
               <span>
                 <strong>Save Draft</strong> stores your requisition without starting the approval
-                workflow.
+                workflow. <strong>Submit for Approval</strong> sends it to your approvers.
               </span>
             </p>
           ) : null
@@ -580,6 +627,10 @@ function RequisitionEditor({
                   ? COMMON_TEXT.next(progress.missing.slice(0, 2).map((check) => check.label))
                   : T.orbitReady
               }
+            />
+            <ApprovalProgress
+              requisitionId={record?.requisitionId ?? null}
+              version={approvalVersion}
             />
           </>
         }
@@ -665,10 +716,9 @@ function RequisitionEditor({
                         : ''
                     }
                     customValue={form.jobTitle}
-                    options={(
-                      form.departmentId && form.sectionId && !searchAllJobs
-                        ? (scopedJobsResource.data ?? [])
-                        : jobs
+                    options={(form.departmentId && form.sectionId && !searchAllJobs
+                      ? (scopedJobsResource.data ?? [])
+                      : jobs
                     ).map((item) => ({
                       code: JSON.stringify([item.id, item.departmentId, item.sectionId]),
                       id: item.id,
@@ -974,6 +1024,21 @@ function RequisitionEditor({
             setDialog(null)
             navigate(path)
           }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'submit' && (
+        <ConfirmDialog
+          title={resubmit ? T.submitted.resubmitTitle : T.submitted.title}
+          description={
+            editor.dirty || !record
+              ? `${T.submitted.body} ${T.submitted.savesFirst}`
+              : T.submitted.body
+          }
+          confirmLabel={resubmit ? T.submitted.resubmitAction : T.submitted.action}
+          pending={editor.pending}
+          feedback={editor.feedback}
+          onConfirm={submitForApproval}
           onClose={() => setDialog(null)}
         />
       )}

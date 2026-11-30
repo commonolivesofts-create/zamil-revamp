@@ -32,6 +32,7 @@ import { createContractorEmployeeRouter } from '../modules/hr/contractor-employe
 import { createContractorEmployeeService } from '../modules/hr/contractor-employees/contractorEmployee.service.js';
 import { createRequisitionRouter } from '../modules/hr/requisitions/requisition.routes.js';
 import { createRequisitionService } from '../modules/hr/requisitions/requisition.service.js';
+import { registerRequisitionWorkflow } from '../modules/hr/requisitions/requisition.workflow.js';
 import { createTransferRequestRouter } from '../modules/hr/transfer-requests/transferRequest.routes.js';
 import { createTransferRequestService } from '../modules/hr/transfer-requests/transferRequest.service.js';
 import { createPerformanceAppraisalRouter } from '../modules/hr/performance-appraisals/performanceAppraisal.routes.js';
@@ -97,6 +98,10 @@ import { createWorkflowManagerRouter } from '../modules/workflow-manager/workflo
 import { createWorkflowManagerService } from '../modules/workflow-manager/workflowManager.service.js';
 import { createSourceMappingService } from '../modules/workflow-manager/sourceMapping.service.js';
 import { createDictionaryService } from '../modules/workflow-manager/mapping/dictionary.service.js';
+import {
+  createWorkflowManagerV2Router,
+  createWorkflowRuntime,
+} from '../modules/workflow-manager-v2/index.js';
 
 /**
  * Versioned business API (/api/v1). `deps` lets tests substitute repositories and the
@@ -209,13 +214,6 @@ export function createApiRouter(appConfig, deps = {}) {
       maxEntries: appConfig.dashboard?.countsCacheMaxEntries ?? 1,
     });
 
-  const interviewAssessmentService = createInterviewAssessmentService({
-    countsCache,
-    repository: deps.interviewAssessmentRepository,
-    withConnection: db.withConnection,
-    withTransaction: db.withTransaction,
-  });
-
   const probationEvaluationService = createProbationEvaluationService({
     countsCache,
     repository: deps.probationEvaluationRepository,
@@ -252,7 +250,34 @@ export function createApiRouter(appConfig, deps = {}) {
     withTransaction: db.withTransaction,
   });
 
+  // Personal Requisition is integrated with Workflow Manager V2: its handler is registered in
+  // the application registry (tests that bring their own registry are left untouched), and its
+  // submissions use a runtime with the real mail delivery.
+  // Workflow e-mails are sent after the response, so a slow mail server never delays (or times
+  // out) a submission or decision; failures stay on the e-mail page for a retry.
+  const wf2EmailsInBackground = deps.wf2EmailsInBackground ?? true;
+  const wf2Runtime =
+    deps.wf2Runtime ??
+    createWorkflowRuntime({
+      db,
+      repositories: deps.wf2Repositories,
+      handlers: deps.wf2FormHandlers,
+      delivery,
+      linkBase: appConfig.links?.baseUrl ?? null,
+      emailsInBackground: wf2EmailsInBackground,
+    });
+  if (!deps.wf2FormHandlers) registerRequisitionWorkflow({ runtime: wf2Runtime });
+  const interviewAssessmentService = createInterviewAssessmentService({
+    countsCache,
+    // No form code of its own: V2's generic connection writes its STATUS once it is live.
+    workflowRuntime: wf2Runtime,
+    repository: deps.interviewAssessmentRepository,
+    withConnection: db.withConnection,
+    withTransaction: db.withTransaction,
+  });
+
   const requisitionService = createRequisitionService({
+    workflowRuntime: wf2Runtime,
     countsCache,
     auditService,
     repository: deps.requisitionRepository,
@@ -626,6 +651,24 @@ export function createApiRouter(appConfig, deps = {}) {
         withConnection: db.withConnection,
         withTransaction: db.withTransaction,
       }),
+      authenticate,
+      authorize,
+      auditService,
+    }),
+  );
+
+  // Workflow Manager V2 (docs/workflow-manager-v2/): a separate workstream from the Workflow
+  // Manager above, with its own routes, permissions (WORKFLOW_MANAGER_V2) and XX_ZRV_WF2_* tables.
+  router.use(
+    '/workflow-v2',
+    createWorkflowManagerV2Router({
+      db,
+      repositories: deps.wf2Repositories,
+      handlers: deps.wf2FormHandlers,
+      delivery,
+      linkBase: appConfig.links?.baseUrl ?? null,
+      emailsInBackground: wf2EmailsInBackground,
+      holds: (userId, permission) => authorizationService.holds(userId, permission),
       authenticate,
       authorize,
       auditService,

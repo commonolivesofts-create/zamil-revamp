@@ -4,7 +4,7 @@ import PreviewLanguageSwitch from '../shared/PreviewLanguageSwitch.jsx'
 import { sickLeaveFormFromRecord } from './sickLeaveModel.js'
 import { sickLeaveService } from './sickLeaveService.js'
 import SickLeavePreview from './SickLeavePreview.jsx'
-import { SickLeaveReportActions, SickLeaveWorkflowActions } from './SickLeaveReportActions.jsx'
+import { SickLeaveReportActions } from './SickLeaveReportActions.jsx'
 // The report is a lazily loaded route and does not go through the form page,
 // so the paper styles must load with this preview too.
 import '@/styles/hr-employee-services-forms.css'
@@ -98,7 +98,6 @@ export function SickLeaveReportPreview({ row, onClose }) {
       ) : (
         <SickLeaveSkeleton label={TEXT.loading} />
       )}
-      <SickLeaveWorkflowActions row={row} previewRecord={ready ? request.data : null} />
     </section>
   )
 }

@@ -222,6 +222,15 @@ const envSchema = Joi.object({
       .valid(APPROVED_TEST_RECIPIENT)
       .when('SMTP_ENABLED', { is: true, then: Joi.required() }),
   }),
+  // Workflow Manager V2 e-mails only: redirect them to one of the two approved test mailboxes
+  // (development/test only; still requires the verified TEST database). Account mail is unaffected.
+  SMTP_WORKFLOW_TEST_RECIPIENT: Joi.when('NODE_ENV', {
+    is: 'production',
+    then: Joi.forbidden().messages({
+      'any.unknown': '"SMTP_WORKFLOW_TEST_RECIPIENT" is not allowed in production',
+    }),
+    otherwise: email.valid(APPROVED_TEST_RECIPIENT, USER_CREATION_TEST_RECIPIENT).optional(),
+  }),
   // New-account PASSWORD_SETUP messages can be sent to one fixed test mailbox.
   // This override is allowed only in development/test and still requires a verified TEST database.
   SMTP_USER_CREATION_TEST_OVERRIDE_ENABLED: Joi.boolean()
@@ -240,7 +249,14 @@ const envSchema = Joi.object({
         .pattern(/^[A-Za-z0-9_$#]{1,128}$/)
         .pattern(/TEST/i, 'test database name')
         .required(),
-      otherwise: Joi.forbidden(),
+      otherwise: Joi.when('SMTP_WORKFLOW_TEST_RECIPIENT', {
+        is: Joi.exist(),
+        then: Joi.string()
+          .pattern(/^[A-Za-z0-9_$#]{1,128}$/)
+          .pattern(/TEST/i, 'test database name')
+          .required(),
+        otherwise: Joi.forbidden(),
+      }),
     }),
   }),
   // Privileged-account (incl. Super Administrator) recovery e-mail needs separate approval; it is
@@ -248,7 +264,8 @@ const envSchema = Joi.object({
   SMTP_PRIVILEGED_DELIVERY_ENABLED: Joi.boolean()
     .default(false)
     .when('SMTP_TEST_RECIPIENT_OVERRIDE', { is: Joi.exist(), then: Joi.valid(false) })
-    .when('SMTP_USER_CREATION_TEST_OVERRIDE_ENABLED', { is: true, then: Joi.valid(false) }),
+    .when('SMTP_USER_CREATION_TEST_OVERRIDE_ENABLED', { is: true, then: Joi.valid(false) })
+    .when('SMTP_WORKFLOW_TEST_RECIPIENT', { is: Joi.exist(), then: Joi.valid(false) }),
   // Frontend routes that receive the token (in the URL fragment). No frontend change is implied.
   AUTH_FRONTEND_BASE_URL: smtpRequired(
     Joi.string()
@@ -432,6 +449,7 @@ export function loadConfig(env) {
       }),
       password: value.SMTP_PASSWORD ?? null,
       testRecipientOverride: value.SMTP_TEST_RECIPIENT_OVERRIDE ?? null,
+      workflowTestRecipient: value.SMTP_WORKFLOW_TEST_RECIPIENT ?? null,
       userCreationTestRecipientOverride: value.SMTP_USER_CREATION_TEST_OVERRIDE_ENABLED
         ? USER_CREATION_TEST_RECIPIENT
         : null,

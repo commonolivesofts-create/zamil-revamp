@@ -275,3 +275,31 @@ html[data-accent-theme='green'] .m174-route-legend > span:nth-child(1) > i {
     grid-template-columns: 1fr;
   }
 }
+
+/* Primary buttons: white text and icon on a deep green, in light and dark mode.
+   Tailwind sets `.btn-primary { color: #17130a !important }` inside @layer components, and a
+   layered !important outranks any unlayered rule; an !important in the earlier `base` layer
+   outranks it (important layers resolve in reverse order). The background stays deep green in
+   dark mode too, where --primary is a light mint that white text could not be read on. */
+html[data-accent-theme='green'] {
+  --btn-primary-bg: linear-gradient(135deg, #12643f, #1d7d51);
+  --btn-primary-bg-hover: linear-gradient(135deg, #0f5a38, #1a7149);
+  --btn-primary-fg: #fff;
+}
+html.dark[data-accent-theme='green'] {
+  --btn-primary-bg: linear-gradient(135deg, #17744a, #21885a);
+  --btn-primary-bg-hover: linear-gradient(135deg, #1a7f51, #23905f);
+  --btn-primary-fg: #fff;
+}
+@layer base {
+  html[data-accent-theme='green'] .btn-primary,
+  html[data-accent-theme='green'] .btn-primary * {
+    color: var(--btn-primary-fg) !important;
+  }
+}
+html[data-accent-theme='green'] .btn-primary {
+  background: var(--btn-primary-bg);
+}
+html[data-accent-theme='green'] .btn-primary:hover:not(:disabled) {
+  background: var(--btn-primary-bg-hover);
+}

@@ -29,6 +29,9 @@ export function createUnconfiguredDelivery() {
     async deliver() {
       throw new DeliveryUnavailable('NO_CHANNEL_CONFIGURED');
     },
+    async deliverWorkflowMessage() {
+      throw new DeliveryUnavailable('NO_CHANNEL_CONFIGURED');
+    },
   };
 }
 

@@ -1,0 +1,300 @@
+import { POOLS } from '../../../database/oracle.js';
+import { renderTemplate } from '../templates/templateModel.js';
+import { isUniqueViolation } from '../wf2.errors.js';
+import { recordLink } from './decisionModel.js';
+
+/*
+ * Workflow e-mails (E5). Inside the transaction of a step, enqueue() renders the request's PINNED
+ * template version for the event with the request's real values and writes one outbox row per
+ * recipient address (each person gets their own copy; a dedupe key per event and address means a
+ * repeated step never queues a second copy). After the transaction commits, dispatch() sends the
+ * queued rows; a failure is kept on the row for a manual retry and never undoes or fails the step.
+ *
+ * Recipients: "people of the event" (requester, task holders, FYI, actor, asked person, escalation
+ * target, prior approvers) come from the step; fixed people (employee, role, approver list) are
+ * resolved now. Addresses come from the employee master; people without one are skipped.
+ * On TEST the shared delivery redirects every message to the approved test mailbox.
+ */
+const fmt = (iso) =>
+  iso ? `${new Date(iso).toISOString().slice(0, 16).replace('T', ' ')} UTC` : '';
+const STATUS_TEXT = {
+  IN_PROCESS: 'In approval',
+  RETURNED: 'Returned for correction',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+  CANCELLED: 'Cancelled',
+};
+
+/** Template context with the request's real values (templateModel.renderTemplate). */
+export function runtimeContext(instance, values, linkBase, history = []) {
+  const base = linkBase ? linkBase.replace(/\/+$/, '') : '';
+  const snapshot = instance.snapshot ?? {};
+  const formLink = recordLink(instance.detailRoute, instance.recordKey);
+  return {
+    values: {
+      'form.name': instance.formName ?? '',
+      'form.code': instance.formCode ?? '',
+      'request.reference': instance.reference ?? '',
+      'request.status': STATUS_TEXT[values.status ?? instance.status] ?? '',
+      'request.submittedAt': fmt(instance.submittedAt),
+      'requester.name': snapshot.requester?.fullName ?? instance.requesterName ?? '',
+      'requester.number': snapshot.requester?.employeeNumber ?? instance.requesterNumber ?? '',
+      'level.name': values.levelName ?? '',
+      'task.assignee': values.assignee ?? '',
+      'task.dueAt': fmt(values.dueAt),
+      'action.name': values.actionName ?? '',
+      'action.actor': values.actorName ?? '',
+      'action.comment': values.comment ?? '',
+      'rfi.question': values.question ?? '',
+      'rfi.answer': values.answer ?? '',
+    },
+    fields: snapshot.values ?? {},
+    links: {
+      task: base ? `${base}/workflow-manager-v2/requests/${instance.instanceId}` : '',
+      form: base && formLink ? `${base}${formLink}` : '',
+    },
+    lines: snapshot.lines ?? [],
+    history,
+  };
+}
+
+/** The requester as an e-mail recipient (account, or employee number from the snapshot). */
+export const requesterPeople = (instance) =>
+  instance.requesterUserId
+    ? [{ userId: instance.requesterUserId }]
+    : instance.snapshot?.requester?.employeeNumber
+      ? [{ employeeNumber: instance.snapshot.requester.employeeNumber }]
+      : [];
+
+/**
+ * Queues "task assigned" for every new task of a level that just started and "FYI" for its
+ * information-only recipients. `accounts.findAccount` gives holders' names for the text.
+ */
+export async function notifyLevelStarted(
+  c,
+  mailer,
+  { instance, stage, tasks, fyi = [], accounts },
+) {
+  const ids = [];
+  for (const task of tasks) {
+    const holder = await accounts.findAccount(c, task.holderUserId);
+    ids.push(
+      ...(await mailer.enqueue(c, {
+        instance,
+        event: 'TASK_ASSIGNED',
+        key: `task:${task.taskId}:assigned`,
+        people: {
+          TASK_ASSIGNEES: [{ userId: task.holderUserId }],
+          REQUESTER: requesterPeople(instance),
+        },
+        values: { levelName: stage.levelName, assignee: holder?.fullName ?? '', dueAt: task.dueAt },
+      })),
+    );
+  }
+  if (fyi.length) {
+    ids.push(
+      ...(await mailer.enqueue(c, {
+        instance,
+        event: 'FYI',
+        key: `stage:${stage.stageId}:fyi`,
+        people: { FYI_RECIPIENTS: fyi, REQUESTER: requesterPeople(instance) },
+        values: { levelName: stage.levelName },
+      })),
+    );
+  }
+  return ids;
+}
+
+/** Queues the final e-mail of a request (APPROVED / REJECTED / RETURNED). */
+export async function notifyFinished(c, mailer, { instance, event, stage, actor, comment, tasks }) {
+  return mailer.enqueue(c, {
+    instance,
+    event,
+    key: `request:${instance.instanceId}:${event}:${stage.stageId}`,
+    people: {
+      REQUESTER: requesterPeople(instance),
+      ACTOR: [{ userId: actor.userId }],
+      PRIOR_APPROVERS: tasks
+        .filter((t) => t.outcome === 'APPROVED')
+        .map((t) => ({ userId: t.completedBy ?? t.holderUserId })),
+    },
+    values: {
+      levelName: stage.levelName,
+      actionName: {
+        APPROVED: 'Approved',
+        REJECTED: 'Rejected',
+        RETURNED: 'Returned for correction',
+      }[event],
+      actorName: actor.name ?? '',
+      comment: comment ?? '',
+      status: event,
+    },
+  });
+}
+
+export function createMailer({
+  repository,
+  templates,
+  resolver,
+  delivery,
+  linkBase = null,
+  withTransaction,
+  logger,
+  clock = () => new Date(),
+  // true: send() returns at once and the e-mails go out after the response (the step never
+  // waits for the mail server); false (tests): send() waits for the outcome.
+  background = false,
+}) {
+  async function addressesOf(c, people) {
+    const out = [];
+    for (const p of people ?? []) {
+      let email = p.email ?? null;
+      if (!email && p.userId) email = await templates.userEmail(c, p.userId);
+      if (!email && p.employeeNumber) {
+        const found = await resolver.resolvePeople(
+          c,
+          [{ type: 'EMPLOYEE', employeeNumber: p.employeeNumber }],
+          { values: {}, fields: [] },
+        );
+        email = found.people[0]?.email ?? null;
+      }
+      if (email && /^[^\s@]+@[^\s@]+$/.test(email.trim())) out.push(email.trim().toLowerCase());
+    }
+    return out;
+  }
+
+  /**
+   * Queues the event's e-mail inside the caller's transaction.
+   * @param {object} p
+   * @param {object} p.instance  the request (findRequest shape, with snapshot)
+   * @param {string} p.event     template event (TASK_ASSIGNED, APPROVED, …)
+   * @param {string} p.key       unique key of this occurrence (e.g. task:12:assigned)
+   * @param {object} p.people    context recipients: { REQUESTER: [{userId|employeeNumber|email}], … }
+   * @param {object} p.values    context values (levelName, assignee, dueAt, actionName, …)
+   * @returns {Promise<string[]>} the queued outbox ids
+   */
+  async function enqueue(c, { instance, event, key, people = {}, values = {} }) {
+    const pin = instance.snapshot?.emails?.[event];
+    if (!pin?.templateVersionId) return [];
+    const version = await templates.findVersion(c, pin.templateVersionId);
+    if (!version) return [];
+    // History is a best-effort enrichment: a missing log must never block the email.
+    let history = [];
+    try {
+      const actions = await repository.listActions(c, instance.instanceId);
+      if (actions.length)
+        history = [
+          {
+            label: 'Approval history',
+            columns: ['When', 'Who', 'Action', 'Comment'],
+            rows: actions
+              .slice(-5)
+              .map((action) => [
+                fmt(action.actedAt),
+                action.actorName ?? action.toName ?? '',
+                action.actionCode ?? '',
+                action.comment ?? '',
+              ]),
+          },
+        ];
+    } catch {
+      // The message still renders with the other request values.
+    }
+    const message = renderTemplate(
+      version.config,
+      runtimeContext(instance, values, linkBase, history),
+    );
+    const recipients = [];
+    for (const list of ['to', 'cc', 'bcc']) {
+      for (const rule of version.config.recipients?.[list] ?? []) {
+        if (rule.type === 'CONTEXT') recipients.push(...(people[rule.who] ?? []));
+        else
+          recipients.push(
+            ...(
+              await resolver.resolvePeople(c, [rule], {
+                values: instance.snapshot?.values ?? {},
+                fields: [],
+              })
+            ).people,
+          );
+      }
+    }
+    const ids = [];
+    const at = clock().toISOString();
+    for (const address of [...new Set(await addressesOf(c, recipients))]) {
+      try {
+        ids.push(
+          await repository.insertOutbox(c, {
+            instanceId: instance.instanceId,
+            eventCode: event,
+            templateVersionId: pin.templateVersionId,
+            dedupeKey: `${key}:${address}`,
+            to: [address],
+            subject: message.subject,
+            text: message.text,
+            html: message.html,
+            at,
+          }),
+        );
+      } catch (error) {
+        if (!isUniqueViolation(error)) throw error; // already queued by an earlier, identical step
+      }
+    }
+    return ids;
+  }
+
+  /** Sends queued e-mails after commit. Never throws: failures stay on the row for a retry. */
+  async function dispatch(ids) {
+    const result = { sent: 0, failed: 0 };
+    for (const outboxId of ids ?? []) {
+      try {
+        const row = await withTransaction(POOLS.LOW, async (c) => {
+          const found = await repository.findOutbox(c, outboxId);
+          if (!found || !['PENDING', 'FAILED'].includes(found.status)) return null;
+          return (await repository.claimOutbox(c, outboxId, {
+            rowVersion: found.rowVersion,
+            at: clock().toISOString(),
+          }))
+            ? found
+            : null;
+        });
+        if (!row) continue;
+        let status = 'SENT';
+        let error = null;
+        try {
+          await delivery.deliverWorkflowMessage({
+            to: row.to[0],
+            subject: row.subject,
+            text: row.text,
+            html: row.html,
+          });
+        } catch (failure) {
+          status = 'FAILED';
+          error = failure.reason ?? 'DELIVERY_FAILED';
+        }
+        await withTransaction(POOLS.LOW, (c) =>
+          repository.markOutbox(c, outboxId, { status, error, at: clock().toISOString() }),
+        );
+        result[status === 'SENT' ? 'sent' : 'failed'] += 1;
+      } catch (failure) {
+        result.failed += 1;
+        logger.error({ err: failure, outboxId }, 'Workflow V2 e-mail not processed');
+      }
+    }
+    if (result.failed)
+      logger.warn({ ...result }, 'Workflow V2 e-mails failed; retry from the e-mail page');
+    return result;
+  }
+
+  /** Sends the step's queued e-mails after it committed; never fails or delays the step. */
+  function send(ids) {
+    if (!ids?.length) return Promise.resolve({ sent: 0, failed: 0 });
+    const work = dispatch(ids).catch((failure) => {
+      logger.error({ err: failure }, 'Workflow V2 e-mails not processed');
+      return { sent: 0, failed: ids.length };
+    });
+    return background ? Promise.resolve(null) : work;
+  }
+
+  return { enqueue, dispatch, send };
+}

@@ -50,6 +50,16 @@ const num = (value) => value ?? 0;
 const sumRatings = (values) =>
   values.reduce((sum, value) => (/^[1-5]$/.test(value) ? sum + Number(value) : sum), 0);
 
+/** Workflow Manager V2 form code (registered by the workflow administrator). */
+export const INTERVIEW_FORM_CODE = 'INTERVIEW_ASSESSMENTS';
+const SUBMITTABLE = Object.freeze(['Incomplete', 'Rejected']);
+const notLive = () =>
+  new AppError(
+    409,
+    'APPROVAL_NOT_LIVE',
+    'Approvals for interview assessments are not switched on yet. Ask the workflow administrator to go live.',
+  );
+
 const notFound = () => new AppError(404, 'RESOURCE_NOT_FOUND', 'Interview assessment not found');
 
 export function createInterviewAssessmentService({
@@ -57,6 +67,8 @@ export function createInterviewAssessmentService({
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   countsCache,
+  // Workflow Manager V2 runtime (isLive, submit, sendQueued, timeline); composed in api.routes.
+  workflowRuntime = null,
 }) {
   const read = (work) => withConnection(POOLS.LOW, work);
 
@@ -376,6 +388,47 @@ export function createInterviewAssessmentService({
         if (!deleted) throw notFound();
         return { headerId, deleted: true };
       });
+    },
+
+    /**
+     * Hands an Incomplete assessment to its approval workflow, or resubmits a Rejected one,
+     * through Workflow Manager V2 (form INTERVIEW_ASSESSMENTS, generic connection: V2 sets
+     * STATUS). Refused while the form is not live. E-mails go out after the commit.
+     */
+    async submit(actor, headerId) {
+      if (!workflowRuntime) throw notLive();
+      const result = await withTransaction(POOLS.LOW, async (c) => {
+        const existing = await repository.findHeaderStatus(c, headerId);
+        if (!existing) throw notFound();
+        const status = existing.status ?? 'Incomplete';
+        if (!SUBMITTABLE.includes(status)) {
+          throw new AppError(
+            409,
+            'CANNOT_SUBMIT_STATUS',
+            status === 'Approved'
+              ? 'This interview assessment is already approved'
+              : 'This interview assessment is already in approval',
+          );
+        }
+        if (!(await workflowRuntime.isLive(c, INTERVIEW_FORM_CODE))) throw notLive();
+        const eventCode = status === 'Rejected' ? 'RESUBMIT' : 'SUBMIT';
+        const submitted = await workflowRuntime.submit(c, {
+          formCode: INTERVIEW_FORM_CODE,
+          eventCode,
+          recordKey: { HEADER_ID: String(headerId) },
+          actorUserId: actor.userId,
+        });
+        return { ...submitted, eventCode };
+      });
+      await workflowRuntime.sendQueued(result);
+      return {
+        headerId: String(headerId),
+        status: 'Inprocess',
+        eventCode: result.eventCode,
+        cycleNo: result.cycleNo ?? null,
+        resumed: Boolean(result.resumed),
+        alreadySubmitted: Boolean(result.alreadySubmitted),
+      };
     },
 
     payrollUnits: () => PAYROLL_UNITS.map((unit) => ({ ...unit })),

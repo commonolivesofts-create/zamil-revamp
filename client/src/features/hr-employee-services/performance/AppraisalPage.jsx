@@ -637,7 +637,9 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
                 searchService={searchEmployees}
                 cacheKey={`hr-appraisal-employees:${form.periodCode}`}
                 noResults={
-                  members.length ? T.employeeStep.noEmployeeMatch : T.employeeStep.noEligibleEmployees
+                  members.length
+                    ? T.employeeStep.noEmployeeMatch
+                    : T.employeeStep.noEligibleEmployees
                 }
               />
               {selectedEmployee && employeeLookup.status !== 'ready' && (

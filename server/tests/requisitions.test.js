@@ -19,6 +19,10 @@ import { createAuthStore, testAuthConfig } from './helpers/authFakes.js';
 import { installRbac, signIn } from './helpers/rbacFakes.js';
 import { installRequisitions } from './helpers/requisitionFakes.js';
 import { createApp } from '../src/app.js';
+import {
+  createRequisitionWorkflowHandler,
+  STATUS_BY_OUTCOME,
+} from '../src/modules/hr/requisitions/requisition.workflow.js';
 import * as requisitionRepository from '../src/modules/hr/requisitions/requisition.repository.js';
 
 const BASE = '/api/v1/hr/requisitions';
@@ -80,7 +84,7 @@ it('queries the actual employee-master DEPARTMENT → COST_CENTER → JOB mappin
   assert.match(statements[3].sql, /JOB_ID/);
 });
 
-function setup() {
+function setup(api = {}) {
   const store = createAuthStore();
   const rbac = installRbac(store, { syncPrivilegeFlags: true });
 
@@ -195,6 +199,9 @@ function setup() {
       rbacRepository: store.rbacRepository,
       requisitionRepository: store.requisitionRepository,
       requisitionStorage: store.requisitionStorage,
+      // Workflow Manager V2 double (no approval cycles) unless a test brings its own.
+      wf2Runtime: fakeWorkflowRuntime(),
+      ...api,
     },
   });
 
@@ -1018,5 +1025,168 @@ describe('requisition API', () => {
       assert.ok(asHr.body.data.requisitionIds.length === 2);
       assert.ok(asHr.body.data.reasons.includes('Addition'));
     });
+  });
+});
+
+/** A Workflow Manager V2 runtime double: records submissions, returns a started cycle. */
+function fakeWorkflowRuntime() {
+  const runtime = {
+    live: true,
+    cycles: [],
+    submitted: [],
+    sent: [],
+    async isLive(_c, formCode) {
+      return runtime.live && formCode === 'REQUISITIONS';
+    },
+    async submit(_c, input) {
+      runtime.submitted.push(input);
+      return {
+        instanceId: '9',
+        cycleNo: 1,
+        status: 'IN_PROCESS',
+        alreadySubmitted: false,
+        queuedEmails: [{ id: 1 }],
+      };
+    },
+    async sendQueued(result) {
+      runtime.sent.push(result);
+    },
+    async timeline() {
+      return runtime.cycles;
+    },
+  };
+  return runtime;
+}
+
+describe('requisition approval through Workflow Manager V2', () => {
+  let f;
+  let runtime;
+  let hr;
+  let manager;
+  beforeEach(async () => {
+    runtime = fakeWorkflowRuntime();
+    f = setup({ wf2Runtime: runtime });
+    hr = await signIn(f.store, f.hrUser);
+    manager = await signIn(f.store, f.managerUser);
+  });
+  const post = (path, session) =>
+    request(f.app)
+      .post(`${BASE}${path}`)
+      .set('Cookie', session.cookie)
+      .set('X-CSRF-Token', session.csrf)
+      .send({});
+
+  it('submits the requester draft and sends the queued e-mails after the commit', async () => {
+    const id = f.seedRequisition({ createdBy: f.managerUser.userId });
+    const res = await post(`/${id}/submit`, manager);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.data.eventCode, 'SUBMIT');
+    assert.equal(res.body.data.requisitionStatus, 'Inprocess');
+    assert.deepEqual(runtime.submitted[0].recordKey, { REQUISITION_ID: id });
+    assert.equal(runtime.submitted[0].formCode, 'REQUISITIONS');
+    assert.equal(runtime.submitted[0].actorUserId, f.managerUser.userId);
+    assert.equal(runtime.sent.length, 1);
+  });
+
+  it('resubmits a rejected requisition as a new cycle', async () => {
+    const id = f.seedRequisition({
+      createdBy: f.managerUser.userId,
+      requisitionStatus: 'Rejected',
+    });
+    const res = await post(`/${id}/submit`, manager);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(runtime.submitted[0].eventCode, 'RESUBMIT');
+  });
+
+  it('refuses requisitions already in approval, and submissions while approvals are off', async () => {
+    const inProcess = f.seedRequisition({
+      createdBy: f.managerUser.userId,
+      requisitionStatus: 'Inprocess',
+    });
+    let res = await post(`/${inProcess}/submit`, manager);
+    assert.equal(res.status, 409);
+    assert.equal(res.body.error.code, 'CANNOT_SUBMIT_STATUS');
+
+    runtime.live = false;
+    const draft = f.seedRequisition({ createdBy: f.managerUser.userId });
+    res = await post(`/${draft}/submit`, manager);
+    assert.equal(res.status, 409);
+    assert.equal(res.body.error.code, 'APPROVAL_NOT_LIVE');
+    assert.equal(runtime.submitted.length, 0);
+  });
+
+  it('lets an approver outside the supervisor chain open the requisition', async () => {
+    const staff = await signIn(f.store, f.staffUser);
+    const id = f.seedRequisition({ createdBy: f.managerUser.userId });
+    const open = () => request(f.app).get(`${BASE}/${id}`).set('Cookie', staff.cookie);
+    assert.equal((await open()).status, 404, 'not in scope and not an approver');
+    runtime.cycles = [
+      {
+        cycleNo: 1,
+        status: 'IN_PROCESS',
+        requesterUserId: f.managerUser.userId,
+        stages: [],
+        tasks: [{ holderUserId: f.staffUser.userId, originalUserId: f.staffUser.userId }],
+        actions: [],
+      },
+    ];
+    assert.equal((await open()).status, 200, 'the approver holding its task may open it');
+  });
+
+  it('lets only the requester or HR submit', async () => {
+    const staffDraft = f.seedRequisition({ createdBy: f.staffUser.userId });
+    const asManager = await post(`/${staffDraft}/submit`, manager);
+    assert.equal(asManager.status, 403);
+    assert.equal(asManager.body.error.code, 'NOT_REQUESTER');
+    const asHr = await post(`/${staffDraft}/submit`, hr);
+    assert.equal(asHr.status, 200, JSON.stringify(asHr.body));
+  });
+
+  it('shows the approval history and keeps a returned request from being deleted', async () => {
+    const id = f.seedRequisition({ createdBy: f.managerUser.userId });
+    runtime.cycles = [{ cycleNo: 1, status: 'RETURNED', stages: [], tasks: [], actions: [] }];
+    const history = await request(f.app)
+      .get(`${BASE}/${id}/approval`)
+      .set('Cookie', manager.cookie);
+    assert.equal(history.status, 200);
+    assert.equal(history.body.data.live, true);
+    assert.equal(history.body.data.cycles[0].status, 'RETURNED');
+
+    const removed = await request(f.app)
+      .delete(`${BASE}/${id}`)
+      .set('Cookie', manager.cookie)
+      .set('X-CSRF-Token', manager.csrf);
+    assert.equal(removed.status, 409);
+    assert.equal(removed.body.error.code, 'REQUISITION_IN_APPROVAL');
+  });
+
+  it('the form handler writes the legacy statuses and refuses anything else', async () => {
+    const writes = [];
+    const handler = createRequisitionWorkflowHandler({
+      repository: {
+        setRequisitionStatus: async (_c, change) => {
+          writes.push(change);
+          return change.requisitionId === '7';
+        },
+        findHeader: async (_c, id) => (id === '7' ? { createdBy: '2001' } : null),
+        isHrUser: async (_c, userId) => userId === 'hr',
+        createdByInScope: async (_c, { scopeUserId }) => scopeUserId === 'boss',
+      },
+    });
+    assert.equal(handler.formCode, 'REQUISITIONS');
+    for (const status of Object.keys(STATUS_BY_OUTCOME)) {
+      await handler.applyStatus(null, { recordKey: { REQUISITION_ID: '7' }, status });
+    }
+    assert.deepEqual(
+      writes.map((w) => w.status),
+      ['Inprocess', 'Approved', 'Rejected', 'Draft', 'Draft'],
+    );
+    const key = (id) => ({ REQUISITION_ID: id });
+    await assert.rejects(handler.applyStatus(null, { recordKey: key('7'), status: 'ON_HOLD' }));
+    await assert.rejects(handler.applyStatus(null, { recordKey: key('8'), status: 'APPROVED' }));
+    assert.equal(await handler.canView(null, { userId: 'hr', recordKey: key('7') }), true);
+    assert.equal(await handler.canView(null, { userId: 'boss', recordKey: key('7') }), true);
+    assert.equal(await handler.canView(null, { userId: 'x', recordKey: key('7') }), false);
+    assert.equal(await handler.canView(null, { userId: 'hr', recordKey: key('8') }), false);
   });
 });

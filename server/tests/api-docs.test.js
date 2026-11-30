@@ -142,6 +142,7 @@ describe('API documentation', () => {
       ['get', '/{headerId}'],
       ['put', '/{headerId}'],
       ['delete', '/{headerId}'],
+      ['post', '/{headerId}/submit'],
     ];
     const documented = Object.entries(paths)
       .filter(([path]) => path === base || path.startsWith(`${base}/`))
@@ -310,6 +311,8 @@ describe('API documentation', () => {
       ['get', '/lookups/filter-options'],
       ['get', '/{requisitionId}'],
       ['post', '/{requisitionId}/recruitment-status'],
+      ['post', '/{requisitionId}/submit'],
+      ['get', '/{requisitionId}/approval'],
       ['put', '/{requisitionId}'],
       ['delete', '/{requisitionId}'],
       ['post', '/{requisitionId}/attachments'],

@@ -208,6 +208,48 @@ export const SourceVersionListPage = lazy(
 export const SourceVersionEditorPage = lazy(
   () => import('@/features/workflow-manager/pages/SourceVersionEditorPage.jsx'),
 )
+// Workflow Manager V2 (separate workstream; see docs/workflow-manager-v2/).
+export const Wf2OverviewPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2OverviewPage.jsx'),
+)
+export const Wf2FormsPage = lazy(() => import('@/features/workflow-manager-v2/pages/Wf2FormsPage.jsx'))
+export const Wf2FormPage = lazy(() => import('@/features/workflow-manager-v2/pages/Wf2FormPage.jsx'))
+export const Wf2WorkflowsPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2WorkflowsPage.jsx'),
+)
+export const Wf2WorkflowPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2WorkflowPage.jsx'),
+)
+export const Wf2TemplatesPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2TemplatesPage.jsx'),
+)
+export const Wf2TemplatePage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2TemplatePage.jsx'),
+)
+export const Wf2MyDelegationsPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2MyDelegationsPage.jsx'),
+)
+export const Wf2DelegationsPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2DelegationsPage.jsx'),
+)
+export const Wf2ProblemsPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2ProblemsPage.jsx'),
+)
+export const Wf2WorklistPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2WorklistPage.jsx'),
+)
+export const Wf2RequestPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2RequestPage.jsx'),
+)
+export const Wf2EmailsPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2EmailsPage.jsx'),
+)
+export const Wf2MonitorPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2MonitorPage.jsx'),
+)
+export const Wf2MappingPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2MappingPage.jsx'),
+)
 export const DeniedPage = lazy(() =>
   import('@/pages/PhasePages.jsx').then((mod) => ({ default: mod.AccessDeniedPage })),
 )

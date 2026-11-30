@@ -8,5 +8,6 @@ const rawBaseUrl = env.VITE_API_BASE_URL?.trim() || '/api/v1'
 
 export const apiConfig = Object.freeze({
   baseUrl: rawBaseUrl === '/' ? '/' : rawBaseUrl.replace(/\/+$/, ''),
-  timeoutMs: 15000,
+  // Writes against Oracle (form registration, mapping publish) can take longer than a read.
+  timeoutMs: 30000,
 })

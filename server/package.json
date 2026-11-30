@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.js",
-    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "dev": "node --env-file-if-exists=.env scripts/dev-server.mjs",
     "db:status": "node --env-file-if-exists=.env scripts/db-status.js",
     "db:verify-auth": "node --env-file-if-exists=.env scripts/verify-auth-sql.js",
     "db:bootstrap-test": "node --env-file-if-exists=.env scripts/bootstrap-test-rbac.js",
@@ -21,6 +21,7 @@
     "auth:users-test": "node --env-file-if-exists=.env scripts/users-test-flow.js",
     "db:users-check": "node --env-file-if-exists=.env scripts/users-integration-check.js",
     "auth:password-reminders": "node --env-file-if-exists=.env scripts/password-expiry-reminders.js",
+    "wf2:sla-sweep": "node --env-file-if-exists=.env scripts/wf2-sla-sweep.js",
     "smtp:verify": "node --env-file-if-exists=.env scripts/smtp-verify.js",
     "auth:setup-test": "node --env-file-if-exists=.env scripts/setup-test-flow.js",
     "db:setup-check": "node --env-file-if-exists=.env scripts/setup-integration-check.js",

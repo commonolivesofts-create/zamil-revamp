@@ -700,10 +700,22 @@ export const REQUISITION_TEXT = Object.freeze({
     ready: 'Ready to save',
   }),
   primary: 'Save Draft',
+  // Submit for approval (Workflow Manager V2).
+  submitted: Object.freeze({
+    action: 'Submit for Approval',
+    resubmitAction: 'Resubmit for Approval',
+    title: 'Submit for approval?',
+    resubmitTitle: 'Resubmit for approval?',
+    body: 'It goes to your approvers in order, starting with your direct supervisor. You cannot change it while it is in approval.',
+    savesFirst: 'Your unsaved changes are saved first.',
+    submitted: (number) => `Requisition ${number} was submitted for approval.`,
+    resubmitted: (number) => `Requisition ${number} was resubmitted for approval.`,
+    resumed: (number) => `Requisition ${number} was sent back to the approver who returned it.`,
+  }),
   final: 'Save Draft',
   status: Object.freeze({
     Draft: 'Draft',
-    Inprocess: 'In process',
+    Inprocess: 'In approval',
     Approved: 'Approved',
     Rejected: 'Rejected',
     NEW: 'Not saved',

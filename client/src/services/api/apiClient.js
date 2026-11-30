@@ -2,6 +2,7 @@
 import { apiConfig } from '../../config/apiConfig.js'
 import { emitApiActivity, emitApiUnavailable, emitApiUnauthorized } from './apiEvents.js'
 import { csrfStore as defaultCsrfStore } from './csrfStore.js'
+import { toast } from '../../components/feedback/toastStore.js'
 
 export const CSRF_HEADER = 'X-CSRF-Token'
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
@@ -62,12 +63,13 @@ export class ApiError extends Error {
 }
 
 export function isGlobalDataLoadFailure(error) {
+  // Only transport/server failures are connection problems. A plain Error thrown by a caller
+  // (for example a coding mistake in a loader) must not be reported as "unable to connect".
   return (
     error?.code === 'NETWORK_ERROR' ||
     error?.code === 'TIMEOUT' ||
     error?.code === 'INVALID_RESPONSE' ||
-    error?.status >= 500 ||
-    (error instanceof Error && !error.code && !error.status && error.name !== 'AbortError')
+    error?.status >= 500
   )
 }
 
@@ -317,6 +319,7 @@ export function createApiClient({
   timeoutMs = 15000,
   onUnauthorized = () => {},
   onUnavailable = () => {},
+  onWriteFailure = () => {},
   fetchImpl = fetch,
   csrfStore = null,
 }) {
@@ -431,6 +434,11 @@ export function createApiClient({
         const retry = () => request(path, { ...options, signal: undefined })
         onUnavailable(error, retry)
       }
+      // A save that did not reach the server (or got no reliable answer) is reported once,
+      // globally; it is never repeated automatically.
+      if (method !== 'GET' && error?.code !== 'ABORTED' && isGlobalDataLoadFailure(error)) {
+        onWriteFailure(error)
+      }
       throw error
     }
   }
@@ -445,11 +453,38 @@ export function createApiClient({
   })
 }
 
+// Global toast for a save that did not get through: the server was unreachable (stopped,
+// restarting), timed out or failed. The page keeps what the user entered, so they can try again.
+export function describeWriteFailure(error) {
+  if (error?.code === 'TIMEOUT') {
+    return {
+      title: 'The server is taking too long',
+      message: 'We could not confirm the save. Check whether it was applied before trying again.',
+    }
+  }
+  if (error?.code === 'NETWORK_ERROR' || error?.status === 502 || error?.status === 504) {
+    return {
+      title: 'Server not reachable',
+      message: 'The application server could not be reached, so the change was not confirmed. Your entries are still on the page — try again in a moment.',
+    }
+  }
+  return {
+    title: 'The server could not save this',
+    message: 'Something went wrong on the server. Your entries are still on the page — try again in a moment.',
+  }
+}
+
+function reportWriteFailure(error) {
+  const { title, message } = describeWriteFailure(error)
+  toast.error(message, { title, key: `api-write:${error?.code ?? ''}:${error?.status ?? ''}` })
+}
+
 // The single application API client.
 export const apiClient = createApiClient({
   baseUrl: apiConfig.baseUrl,
   timeoutMs: apiConfig.timeoutMs,
   onUnauthorized: emitApiUnauthorized,
   onUnavailable: emitApiUnavailable,
+  onWriteFailure: reportWriteFailure,
   csrfStore: defaultCsrfStore,
 })
