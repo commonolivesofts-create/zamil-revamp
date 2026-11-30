@@ -166,6 +166,11 @@ Done when the trail shows **Go live** complete and new submissions follow the pu
 ## 9. Email formats (ready to paste)
 
 **Submitted / Task assigned**
+Subject
+```
+{{form.name}} {{request.reference}} needs your approval
+```
+Body
 ```
 Hello {{task.assignee}},
 
@@ -189,6 +194,11 @@ Approval history
 ```
 
 **Rejected**
+Subject
+```
+Rejected: {{form.name}} {{request.reference}}
+```
+Body
 ```
 Hello {{requester.name}},
 
@@ -205,6 +215,11 @@ Approval history
 ```
 
 **Approved (final)**
+Subject
+```
+Approved: {{form.name}} {{request.reference}}
+```
+Body
 ```
 Hello {{requester.name}},
 
