@@ -14,9 +14,10 @@ import { useResource } from '@/features/security-administration/useAdminData.js'
 import SetupTrail from '../components/SetupTrail.jsx'
 import useFormSetup from '../useFormSetup.js'
 import Wf2FormEditor, { Wf2FormEditorSkeleton } from '../components/Wf2FormEditor.jsx'
-import { Callout, LifecycleBadge, LookupProblem, ReadinessBadge, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
+import { LifecycleBadge, LookupProblem, ReadinessBadge, Wf2Feedback, Wf2Page } from '../components/Wf2Ui.jsx'
 import useWf2Action from '../useWf2Action.js'
-import { EVENT_LABELS, PATHS, WF2, integrationReady, nextSetupStep } from '../wf2Model.js'
+import { EVENT_LABELS, PATHS, WF2, connectionProblems, integrationReady, nextSetupStep } from '../wf2Model.js'
+import { ConnectionCallout, StatusWritePreview } from '../components/FormConnection.jsx'
 import { rememberForm } from '../wf2RecentForms.js'
 import { wf2Service } from '../wf2Service.js'
 
@@ -155,14 +156,7 @@ function FormRecord({ formId }) {
                 ))}
               </ul>
             )}
-            {!record.handlerRegistered && (
-              <Callout icon="plug" tone="warn" title="Not connected in code yet">
-                <p>
-                  You can map its data and publish workflows now. Before it can go live, the form&apos;s
-                  development team connects its Submit button and status updates to Workflow Manager.
-                </p>
-              </Callout>
-            )}
+            {!record.runtimeEnabled && <ConnectionCallout form={record} />}
           </Panel>
 
           {mode === 'edit' ? (
@@ -267,6 +261,7 @@ function FormRecord({ formId }) {
                 )
               }
             >
+              {!record.runtimeEnabled && <StatusWritePreview form={record} />}
               {!record.runtimeEnabled && (
                 <label className="zrv-wf2-check">
                   <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
@@ -312,7 +307,7 @@ function NextStep({ form, workflows, templates = [], canGoLive, onGoLive }) {
         <b>Next: {next.label}</b>
         <p>
           {live && !integrationReady(form)
-            ? 'Published. Connect the form’s Submit button (or complete its generic mapping) before going live.'
+            ? connectionProblems(form)[0] ?? 'Published. The form’s development team connects it to Workflow Manager; then you can go live.'
             : NEXT_TEXT[next.key]}
         </p>
       </div>

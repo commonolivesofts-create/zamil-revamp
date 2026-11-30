@@ -10,7 +10,9 @@ import { createWf2Service } from '../src/features/workflow-manager-v2/wf2Service
 import {
   PATHS,
   WF2,
+  connectionProblems,
   describeWf2Failure,
+  integrationReady,
   fieldErrorsFrom,
   formJourney,
   formPayload,
@@ -280,4 +282,41 @@ test('form codes lookup reads the catalogue suggestions', async () => {
   const items = await service.listFormCodes()
   assert.match(calls[0].url, /\/workflow-v2\/lookups\/form-codes$/)
   assert.equal(items[0].formName, 'Sick leave')
+})
+
+test('a form without code goes live through the generic connection once its status mapping is complete', () => {
+  const generic = (blockers) =>
+    form({
+      handlerRegistered: false,
+      connection: 'GENERIC',
+      publishedMappingNo: 1,
+      publishedWorkflowCount: 1,
+      genericConnection: { target: { object: 'XXZP_REQ', column: 'STATUS', values: {} }, blockers },
+    })
+  assert.equal(integrationReady(generic([])), true)
+  assert.deepEqual(connectionProblems(generic([])), [])
+  assert.equal(readinessOf(generic([])).label, 'Ready to go live')
+  const live = setupSteps(generic([])).at(-1)
+  assert.equal(live.action, 'Go live')
+
+  const missing = generic(['STATUS_VALUE_MISSING'])
+  assert.equal(integrationReady(missing), false)
+  assert.match(connectionProblems(missing)[0], /status value/)
+  const step = setupSteps(missing).at(-1)
+  assert.equal(step.action, 'Complete the status mapping')
+  assert.equal(step.to, PATHS.mapping('7'), 'the step opens the data mapping')
+  assert.match(connectionProblems(generic(['STATUS_TARGET_NOT_TABLE']))[0], /view/)
+
+  const code = form({ handlerRegistered: true, connection: 'CODE', genericConnection: null })
+  assert.equal(integrationReady(code), true)
+  assert.deepEqual(connectionProblems(code), [])
+})
+
+test('Go live refusals of a form without code are explained in words', () => {
+  const error = new ApiError('x', {
+    status: 409,
+    code: 'RUNTIME_NOT_READY',
+    details: [{ field: 'runtime', message: 'MAPPING_NOT_PUBLISHED' }],
+  })
+  assert.match(JSON.stringify(describeWf2Failure(error)), /Publish the form’s data mapping first/)
 })

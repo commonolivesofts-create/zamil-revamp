@@ -159,6 +159,21 @@ export function integrationReady(form) {
   return form.connection === 'GENERIC' && !(form.genericConnection?.blockers?.length)
 }
 
+/** Workflow outcomes as the Go live confirmation names them, in order. */
+export const STATUS_OUTCOME_LABELS = Object.freeze({
+  IN_PROCESS: 'Submitted (in approval)',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+  RETURNED: 'Returned for correction',
+  CANCELLED: 'Cancelled',
+})
+
+/** Why a form without code cannot go live yet, in words (empty when it can, or has code). */
+export function connectionProblems(form) {
+  if (form.handlerRegistered || form.connection !== 'GENERIC') return []
+  return (form.genericConnection?.blockers ?? []).map((code) => REASONS[code] ?? code)
+}
+
 /**
  * The one guided set-up of a form, as five ordered steps: register → map data → emails →
  * workflow (including its test and publish) → go live. Each step is done, current or pending,
@@ -188,8 +203,8 @@ export function setupSteps(form, workflows = [], templates = []) {
     {
       key: 'live',
       label: 'Go live',
-      action: integrationReady(form) ? 'Go live' : 'Waiting for integration',
-      to: PATHS.form(form.formId),
+      action: integrationReady(form) ? 'Go live' : form.connection === 'GENERIC' ? 'Complete the status mapping' : 'Waiting for integration',
+      to: integrationReady(form) || form.connection !== 'GENERIC' ? PATHS.form(form.formId) : PATHS.mapping(form.formId),
       done: Boolean(form.runtimeEnabled),
     },
   ]
@@ -324,6 +339,11 @@ const REASONS = Object.freeze({
   FORM_INACTIVE: 'The form is inactive. Activate it first.',
   FORM_HANDLER_NOT_REGISTERED:
     'The form is not integrated with Workflow Manager V2 yet. Its development team must register the form handler.',
+  MAPPING_NOT_PUBLISHED: 'Publish the form’s data mapping first.',
+  STATUS_TARGET_NOT_TABLE:
+    'The data mapping reads the record from a view. Map the main record from its table, so its status can be updated.',
+  STATUS_VALUE_MISSING:
+    'The data mapping does not give every outcome a status value. Map In approval, Approved and Rejected, and Draft (used when a request is returned or cancelled).',
   NO_PUBLISHED_WORKFLOW: 'No published workflow serves this form yet.',
   SINGLE_ENGINE_NOT_CONFIRMED:
     'Confirm that no other approval engine (Workflow Manager V1 or the legacy system) handles this form.',

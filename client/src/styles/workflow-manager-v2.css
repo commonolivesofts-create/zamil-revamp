@@ -8786,3 +8786,18 @@ html.dark .zrv-wf2-guide__title {
   margin: 0;
   white-space: nowrap;
 }
+
+/* Form connection (generic / code): problems list and the Go live status preview. */
+.zrv-wf2-callout__body ul {
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+.zrv-wf2-statuswrite {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.zrv-wf2-statuswrite .zrv-admin-table {
+  width: 100%;
+}
