@@ -9,7 +9,13 @@ import { idOut, iso, rows, userName, UTC_NOW } from '../forms/forms.repository.j
  */
 const ID = { type: oracledb.STRING };
 const CLOB = { type: oracledb.STRING };
-const CLOB_IN = (val) => ({ val, type: oracledb.DB_TYPE_CLOB });
+// Text up to 32 KB is bound as a plain string (one round trip); only longer text becomes a
+// temporary LOB, which costs several round trips to the cloud database.
+const MAX_STRING_BIND_BYTES = 32767;
+const CLOB_IN = (val) =>
+  typeof val === 'string' && Buffer.byteLength(val, 'utf8') <= MAX_STRING_BIND_BYTES
+    ? val
+    : { val, type: oracledb.DB_TYPE_CLOB };
 const tsIn = (value) => (value ? new Date(value) : null);
 const parse = (text, fallback = null) => {
   try {

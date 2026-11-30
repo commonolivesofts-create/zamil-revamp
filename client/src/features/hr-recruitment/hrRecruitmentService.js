@@ -653,7 +653,8 @@ function createBackendRequisitionService({ client }) {
     },
     // Workflow Manager V2: submit (or resubmit after rejection), then the saved record again.
     async submitForApproval(requisitionId) {
-      const result = await client.post(`${REQUISITIONS_BASE}/${segment(requisitionId)}/submit`, {})
+      // Starting approval writes the whole first level (Workflow Manager V2): allow a slow database link.
+      const result = await client.post(`${REQUISITIONS_BASE}/${segment(requisitionId)}/submit`, {}, { timeout: 60_000 })
       const outcome = result.data ?? {}
       return { record: await getById(requisitionId), resumed: outcome.resumed === true, eventCode: outcome.eventCode ?? 'SUBMIT' }
     },

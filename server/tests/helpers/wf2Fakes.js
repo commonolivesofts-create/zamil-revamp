@@ -1001,6 +1001,17 @@ export function installWf2(store) {
           }
         : null;
     },
+    async findPublishedVersionsByCodes(_c, templateCodes) {
+      const out = new Map();
+      for (const templateCode of templateCodes) {
+        const x = t().templates.find((y) => y.templateCode === templateCode);
+        const v =
+          x && templateVersionsOf(x.templateId).find((y) => y.lifecycleState === 'PUBLISHED');
+        if (v)
+          out.set(templateCode, { templateVersionId: v.templateVersionId, isActive: x.isActive });
+      }
+      return out;
+    },
     async insertVersion(_c, { templateId, config, sha256, actorUserId }) {
       const siblings = templateVersionsOf(templateId);
       if (siblings.some((v) => OPEN.includes(v.lifecycleState)))

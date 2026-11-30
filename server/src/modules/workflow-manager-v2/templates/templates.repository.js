@@ -230,6 +230,30 @@ export async function findPublishedByCode(connection, templateCode) {
     : null;
 }
 
+/**
+ * The published version of each template code, in one round trip (a submission pins every e-mail
+ * of its workflow): Map code → { templateVersionId, isActive }. Codes without one are absent.
+ */
+export async function findPublishedVersionsByCodes(connection, templateCodes) {
+  const codes = [...new Set(templateCodes)];
+  if (!codes.length) return new Map();
+  const binds = Object.fromEntries(codes.map((code, i) => [`c${i}`, code]));
+  const result = await rows(
+    connection,
+    `SELECT t.template_code, t.is_active, v.template_version_id
+       FROM xx_zrv_wf2_templates t
+       JOIN xx_zrv_wf2_template_versions v ON v.template_id = t.template_id AND v.lifecycle_state = 'PUBLISHED'
+      WHERE t.template_code IN (${codes.map((_, i) => `:c${i}`).join(', ')})`,
+    binds,
+  );
+  return new Map(
+    result.map((row) => [
+      row.TEMPLATE_CODE,
+      { templateVersionId: String(row.TEMPLATE_VERSION_ID), isActive: flag(row.IS_ACTIVE) },
+    ]),
+  );
+}
+
 export async function insertVersion(connection, { templateId, config, sha256, actorUserId }) {
   const result = await connection.execute(
     `INSERT INTO xx_zrv_wf2_template_versions

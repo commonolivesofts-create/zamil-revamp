@@ -234,8 +234,13 @@ export function createSubmissionService({
 
     // Template versions are pinned now: a later publication never changes this request's mails.
     const emails = {};
-    for (const [event, templateCode] of Object.entries(config.emails ?? {})) {
-      const template = await templates.findPublishedByCode(c, templateCode);
+    const chosen = Object.entries(config.emails ?? {});
+    const pinned = await templates.findPublishedVersionsByCodes(
+      c,
+      chosen.map(([, templateCode]) => templateCode),
+    );
+    for (const [event, templateCode] of chosen) {
+      const template = pinned.get(templateCode);
       emails[event] = template?.isActive
         ? { templateCode, templateVersionId: template.templateVersionId }
         : null;

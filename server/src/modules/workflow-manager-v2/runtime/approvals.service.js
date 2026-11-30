@@ -93,12 +93,24 @@ export function createApprovalsService({
       }
     });
 
+  // The design of a published workflow version never changes, so it is read from the database
+  // once (every decision and request page needs it; the cloud database is far from the server).
+  const designs = new Map();
+  const designOfVersion = async (c, versionId) => {
+    if (designs.has(versionId)) return designs.get(versionId);
+    const version = await workflows.findVersion(c, versionId);
+    if (version && version.lifecycleState !== 'DRAFT') {
+      if (designs.size >= 200) designs.delete(designs.keys().next().value);
+      designs.set(versionId, version.config);
+    }
+    return version?.config ?? null;
+  };
   const levelDesigns = async (c, instance) => {
-    const version = await workflows.findVersion(c, instance.workflowVersionId);
-    const route = version?.config.routes.find((r) => r.id === instance.routeId);
+    const config = await designOfVersion(c, instance.workflowVersionId);
+    const route = config?.routes.find((r) => r.id === instance.routeId);
     if (!route)
       throw new AppError(500, 'INTERNAL_ERROR', 'The workflow of this request is missing.');
-    return { config: version.config, levels: route.levels };
+    return { config, levels: route.levels };
   };
   const designOf = (levels, stage) =>
     levels.find((l) => l.id === stage.levelId) ?? levels[stage.stageNo - 1];

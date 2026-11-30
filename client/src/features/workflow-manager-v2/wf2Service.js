@@ -80,6 +80,11 @@ export function segment(value, label = 'record') {
 }
 
 const ORACLE_NAME = /^[A-Z][A-Z0-9_$#]{0,127}$/
+// A workflow step (decision, transfer, question, cancellation) writes the whole next level in one
+// transaction; it is given longer than an ordinary call, so a slow database link is not reported
+// as an unconfirmed save.
+export const WORKFLOW_STEP_TIMEOUT_MS = 60_000
+const STEP = { timeout: WORKFLOW_STEP_TIMEOUT_MS }
 function oracleName(value) {
   if (typeof value !== 'string' || !ORACLE_NAME.test(value)) {
     throw new ApiError('The selected source is invalid.', { code: 'INVALID_ID' })
@@ -427,7 +432,7 @@ export function createWf2Service({ client }) {
         action,
         comment,
         rowVersion: rowVersionOf(rowVersion),
-      })
+      }, STEP)
       return readRequest(data)
     },
 
@@ -442,7 +447,7 @@ export function createWf2Service({ client }) {
         toUserId: segment(toUserId),
         comment,
         rowVersion: rowVersionOf(rowVersion),
-      })
+      }, STEP)
       return readRequest(data)
     },
 
@@ -452,15 +457,15 @@ export function createWf2Service({ client }) {
         toUserId: toUserId ? segment(toUserId) : null,
         question,
         rowVersion: rowVersionOf(rowVersion),
-      })
+      }, STEP)
       return readRequest(data)
     },
     async answerInfo(rfiId, { answer, rowVersion }) {
-      const { data } = await client.post(`${BASE}/rfis/${segment(rfiId)}/answer`, { answer, rowVersion: rowVersionOf(rowVersion) })
+      const { data } = await client.post(`${BASE}/rfis/${segment(rfiId)}/answer`, { answer, rowVersion: rowVersionOf(rowVersion) }, STEP)
       return readRequest(data)
     },
     async withdrawInfo(rfiId, { rowVersion, comment = null }) {
-      const { data } = await client.post(`${BASE}/rfis/${segment(rfiId)}/withdraw`, { rowVersion: rowVersionOf(rowVersion), comment })
+      const { data } = await client.post(`${BASE}/rfis/${segment(rfiId)}/withdraw`, { rowVersion: rowVersionOf(rowVersion), comment }, STEP)
       return readRequest(data)
     },
     async markFyiRead(instanceId) {
@@ -525,7 +530,7 @@ export function createWf2Service({ client }) {
       const { data } = await client.post(`${BASE}/requests/${segment(instanceId)}/cancel`, {
         comment,
         rowVersion: rowVersionOf(rowVersion),
-      })
+      }, STEP)
       return readRequest(data)
     },
 
