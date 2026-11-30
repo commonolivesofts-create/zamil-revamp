@@ -565,6 +565,32 @@ describe('V2 workflow designer API (M3)', () => {
     );
   });
 
+  it('refuses to publish a version whose end date has passed', async () => {
+    const form = await formWithMapping('PERSONNEL_REQUISITION', 'XXZP_FORM_A');
+    const { workflow, version } = await newWorkflow('PR_ENDED');
+    const base = versionPath(workflow.workflowId, version.workflowVersionId);
+    const fieldMap = { requester: 'requesterNumber', division: 'division', amount: 'amount' };
+    const saved = ok(
+      await f.send('put', base, {
+        designMode: 'STANDARD',
+        config: design(),
+        bindings: [
+          { formId: form.formId, eventCode: 'SUBMIT', fieldMap },
+          { formId: form.formId, eventCode: 'RESUBMIT', fieldMap },
+        ],
+        effectiveFrom: '2020-01-01T00:00:00Z',
+        effectiveTo: '2020-02-01T00:00:00Z',
+        rowVersion: version.rowVersion,
+      }),
+    );
+    const ended = saved.findings.find((x) => x.code === 'EFFECTIVE_ENDED');
+    assert.equal(ended?.severity, 'ERROR');
+    assert.match(ended.message, /stopped applying on 2020-02-01/);
+    const res = await f.send('post', `${base}/publish-now`, { rowVersion: saved.rowVersion });
+    assert.equal(res.status, 409);
+    assert.equal(res.body.error.code, 'VERSION_NOT_PUBLISHABLE');
+  });
+
   it('refuses a second workflow for the same form, event and scope', async () => {
     const formA = await formWithMapping('PERSONNEL_REQUISITION', 'XXZP_FORM_A');
     const fieldMap = { requester: 'requesterNumber', division: 'division', amount: 'amount' };

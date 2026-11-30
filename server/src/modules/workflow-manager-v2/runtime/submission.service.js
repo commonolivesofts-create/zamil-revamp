@@ -26,6 +26,7 @@ import {
   blockingIssues,
   canonicalKey,
   effectiveBindings,
+  noWorkflowMessage,
   nextCycle,
   resumePlan,
   scopeValueOf,
@@ -183,17 +184,15 @@ export function createSubmissionService({
     }
 
     const scopeValue = scopeValueOf(mapping.config.scope, assembled.values);
-    const candidates = effectiveBindings(
-      await workflows.publishedBindingsForForms(c, [form.formId]),
-      { eventCode, scopeValue, at },
-    );
+    const published = await workflows.publishedBindingsForForms(c, [form.formId]);
+    const candidates = effectiveBindings(published, { eventCode, scopeValue, at });
     if (candidates.length !== 1) {
       return refuse(
         context,
         candidates.length ? 'BINDING_AMBIGUOUS' : 'NO_WORKFLOW',
         candidates.length
           ? 'More than one published workflow serves this request.'
-          : 'No published workflow serves this form, event and organization now.',
+          : noWorkflowMessage(published, { eventCode, scopeValue, at }),
         { scopeValue, workflows: candidates.map((b) => b.workflowName) },
       );
     }

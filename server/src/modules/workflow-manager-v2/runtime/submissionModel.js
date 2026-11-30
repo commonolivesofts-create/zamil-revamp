@@ -60,6 +60,27 @@ export function effectiveBindings(bindings, { eventCode, scopeValue, at }) {
 }
 
 /**
+ * Why no binding serves a submission, in words an administrator can act on: a workflow that
+ * would serve it but whose dates have ended or not started yet is named.
+ */
+export function noWorkflowMessage(bindings, { eventCode, scopeValue, at }) {
+  const now = at.getTime();
+  const outOfDates = bindings.find(
+    (b) =>
+      b.eventCode === eventCode &&
+      (b.scopeKey === '*' || (scopeValue !== null && b.scopeKey === scopeValue)),
+  );
+  const day = (iso) => iso.slice(0, 10);
+  if (outOfDates?.effectiveTo && Date.parse(outOfDates.effectiveTo) <= now) {
+    return `The workflow "${outOfDates.workflowName}" stopped applying on ${day(outOfDates.effectiveTo)}. Publish a version with a later "Effective until" date, or none.`;
+  }
+  if (outOfDates?.effectiveFrom && Date.parse(outOfDates.effectiveFrom) > now) {
+    return `The workflow "${outOfDates.workflowName}" applies only from ${day(outOfDates.effectiveFrom)}.`;
+  }
+  return 'No published workflow serves this form, event and organization now.';
+}
+
+/**
  * Which cycle a submission starts, from the record's previous cycles (newest first).
  * @returns {{ cycleNo, previousInstanceId } | { refusal: { code, message } } | { existing }}
  */

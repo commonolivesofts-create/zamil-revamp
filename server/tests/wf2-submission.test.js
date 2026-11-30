@@ -13,6 +13,7 @@ import { createSubmissionService } from '../src/modules/workflow-manager-v2/runt
 import {
   canonicalKey,
   effectiveBindings,
+  noWorkflowMessage,
   nextCycle,
   stagePlan,
 } from '../src/modules/workflow-manager-v2/runtime/submissionModel.js';
@@ -56,6 +57,32 @@ describe('V2 submission rules', () => {
     assert.deepEqual(
       ids(effectiveBindings(bindings, { eventCode: 'RESUBMIT', scopeValue: null, at })),
       ['2'],
+    );
+  });
+
+  it('says which workflow is out of its dates when none serves a submission', () => {
+    const at = new Date('2026-11-30T00:00:00Z');
+    const ended = {
+      eventCode: 'SUBMIT',
+      scopeKey: '*',
+      workflowName: 'HR approval',
+      effectiveTo: '2026-11-28T00:00:00Z',
+    };
+    assert.match(
+      noWorkflowMessage([ended], { eventCode: 'SUBMIT', scopeValue: null, at }),
+      /"HR approval" stopped applying on 2026-11-28/,
+    );
+    assert.match(
+      noWorkflowMessage([{ ...ended, effectiveTo: null, effectiveFrom: '2026-12-05T00:00:00Z' }], {
+        eventCode: 'SUBMIT',
+        scopeValue: null,
+        at,
+      }),
+      /applies only from 2026-12-05/,
+    );
+    assert.equal(
+      noWorkflowMessage([ended], { eventCode: 'RESUBMIT', scopeValue: null, at }),
+      'No published workflow serves this form, event and organization now.',
     );
   });
 

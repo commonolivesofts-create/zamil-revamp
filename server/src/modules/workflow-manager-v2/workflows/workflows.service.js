@@ -85,6 +85,7 @@ export function createWorkflowsService({
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   logger = defaultLogger,
+  clock = () => new Date(),
 }) {
   const read = (work) => withConnection(POOLS.LOW, work);
   const write = (work) => withBusyMapping(() => withTransaction(POOLS.LOW, work));
@@ -121,6 +122,18 @@ export function createWorkflowsService({
     const { config, designMode, bindings } = version;
     const findings = validateDesign(config, designMode);
     const rules = approverRules(config);
+
+    // A version whose end date has passed serves no submission: every one would be refused.
+    if (version.effectiveTo && Date.parse(version.effectiveTo) <= clock().getTime()) {
+      findings.push(
+        finding(
+          'ERROR',
+          'effectiveTo',
+          'EFFECTIVE_ENDED',
+          `This version stopped applying on ${version.effectiveTo.slice(0, 10)}, so every submission would be refused. Clear "Effective until" or choose a later date.`,
+        ),
+      );
+    }
 
     // Named employees, roles and lookup lists must exist.
     const numbers = [
