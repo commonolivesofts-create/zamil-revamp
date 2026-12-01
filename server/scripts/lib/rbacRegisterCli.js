@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { promptLine } from '../bootstrap-test-rbac.js';
 import {
   APPROVED_TARGETS,
-  APPROVED_MODULE_SCOPE,
+  isApprovedModuleScope,
   REGISTER_SQL,
   RegistrationRefused,
   applyInserts,
@@ -79,7 +79,7 @@ export async function main({
     // Validate the COMPLETE registry first, including immutable SECURITY_ADMINISTRATION.
     const allDefinitions = registryDefinitions(registeredModules);
     const moduleCode = options.module ?? null;
-    if (moduleCode && moduleCode !== APPROVED_MODULE_SCOPE) {
+    if (moduleCode && !isApprovedModuleScope(moduleCode)) {
       throw new RegistrationRefused('Unapproved module scope.');
     }
     const definitions = moduleCode

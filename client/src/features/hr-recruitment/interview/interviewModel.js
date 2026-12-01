@@ -31,6 +31,8 @@ export const SCORE_MAX = Object.freeze({
   spec: SPEC_KEYS.length * RATING_MAX,
   comp: COMP_KEYS.length * RATING_MAX,
 })
+export const INTERVIEW_DATE_YEAR_MIN = 1900
+export const INTERVIEW_DATE_YEAR_MAX = 2100
 // [minimum total, band]: Personal specification 0–19 Poor, 20+ Good, 35+ Outstanding;
 // Competency 0–14 Poor, 15+ Good, 25+ Outstanding.
 export const BANDS = Object.freeze({
@@ -65,14 +67,19 @@ export const HR_FIELDS = Object.freeze(
     ['currentEmployer', 'text', {}],
     ['lastPosition', 'text', {}],
     ['relevantExperienceYears', 'number', { min: 0, max: 50 }],
-    ['expectedBasic', 'number', { min: 0 }],
-    ['expectedTotal', 'number', { min: 0 }],
-    ['currentBasic', 'number', { min: 0 }],
-    ['currentTotal', 'number', { min: 0 }],
+    ['expectedBasic', 'number', { min: 0.01 }],
+    ['expectedTotal', 'number', { min: 0.01 }],
+    ['currentBasic', 'number', { min: 0.01 }],
+    ['currentTotal', 'number', { min: 0.01 }],
   ].map((field) => Object.freeze(field)),
 )
 
 export const hrField = (key) => HR_FIELDS.find(([name]) => name === key)
+export const isReasonableInterviewDate = (value) => {
+  if (!isIsoDate(value)) return false
+  const year = Number(value.slice(0, 4))
+  return year >= INTERVIEW_DATE_YEAR_MIN && year <= INTERVIEW_DATE_YEAR_MAX
+}
 
 const INTERVIEW_API_FIELDS = {
   candidateName: 'candidateName',
@@ -392,10 +399,14 @@ export function validateInterview(form) {
             ? 'Enter a whole-number age from 18 to 70.'
             : key === 'relevantExperienceYears'
               ? 'Enter whole years of experience from 0 to 50.'
-              : 'Enter a nonnegative amount with up to two decimal places.'
+              : ['expectedBasic', 'expectedTotal', 'currentBasic', 'currentTotal'].includes(key)
+                ? 'Enter a salary greater than 0 with up to two decimal places.'
+                : 'Enter a nonnegative amount with up to two decimal places.'
       }
     }
-    if (value && type === 'date' && !isIsoDate(value)) errors[key] = 'Enter a valid date.'
+    if (value && type === 'date' && !isReasonableInterviewDate(value))
+      errors[key] =
+        `Choose a valid date from ${INTERVIEW_DATE_YEAR_MIN} through ${INTERVIEW_DATE_YEAR_MAX}.`
   }
   const amount = (key) => (String(form[key] ?? '').trim() === '' ? null : Number(form[key]))
   if (

@@ -9,6 +9,7 @@ import '@/styles/hr-recruitment.css'
 import '@/styles/hr-recruitment-responsive.css'
 import { RecruitmentToast } from './RecruitmentToast.jsx'
 import { RecruitmentPending } from './RecruitmentPending.jsx'
+import { RecordApproval } from '@/features/workflow-manager-v2/recordWorkflow/RecordApproval.jsx'
 
 // Navigation between the recruitment forms (as many columns as forms); the
 // current one shows the number and status of the record being edited.
@@ -131,6 +132,8 @@ export function RecruitmentShell({
   feedbackMode = 'toast',
   dir,
   singlePage = false,
+  // Workflow Manager V2 approval block; shows only when a live workflow serves this page's record.
+  approval = true,
   children,
 }) {
   const [direction, setDirection] = useState({ step, value: 'fwd' })
@@ -252,7 +255,7 @@ export function RecruitmentShell({
           ) : (
             <Feedback feedback={feedback} onDismiss={onDismissFeedback} />
           ))}
-        <div hidden={lookupBlocking}>{ticket}{banner}</div>
+        <div hidden={lookupBlocking}>{ticket}{approval && !demo && <RecordApproval />}{banner}</div>
 
         <nav
           className="zrv-hr-track"

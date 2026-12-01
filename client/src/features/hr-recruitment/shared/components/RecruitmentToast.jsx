@@ -1,62 +1,23 @@
 import { useEffect, useEffectEvent } from 'react'
-import { createPortal } from 'react-dom'
-import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+import { toast } from '@/components/feedback/toastStore.js'
 
+const TITLES = {
+  success: 'Action completed',
+  info: 'Workflow pending',
+  unknown: 'Confirmation needed',
+}
+
+// HR feedback now appears as the application's global toast (top right). Each feedback object
+// is raised once; the HR page's own state is then cleared, as the old toast did when it closed.
 export function RecruitmentToast({ feedback, onDismiss }) {
   const dismiss = useEffectEvent(() => onDismiss?.())
   useEffect(() => {
-    if (!feedback) return undefined
-    const timer = window.setTimeout(() => dismiss(), 1500)
-    return () => window.clearTimeout(timer)
+    if (!feedback) return
+    const { kind, message, details = [] } = feedback
+    const title = TITLES[kind] ?? 'Unable to complete action'
+    const level = kind === 'success' ? 'success' : kind === 'info' ? 'info' : kind === 'unknown' ? 'warning' : 'error'
+    toast.show({ kind: level, title, message, details })
+    dismiss()
   }, [feedback])
-
-  if (!feedback) return null
-  const { kind, message, details = [] } = feedback
-  const success = kind === 'success'
-  const info = kind === 'info'
-  return createPortal(
-    <div
-      className={`zrv-hr-toast zrv-hr-toast--${kind}`}
-      role={success || info ? 'status' : 'alert'}
-      aria-atomic="true"
-    >
-      <span className="zrv-hr-toast__icon" aria-hidden="true">
-        <OrvexaIcon
-          name={
-            success
-              ? 'circle-check'
-              : info
-                ? 'info'
-                : kind === 'unknown'
-                  ? 'circle-help'
-                  : 'circle-alert'
-          }
-          size={21}
-        />
-      </span>
-      <div className="zrv-hr-toast__body">
-        <strong>
-          {success
-            ? 'Action completed'
-            : info
-              ? 'Workflow pending'
-              : kind === 'unknown'
-                ? 'Confirmation needed'
-                : 'Unable to complete action'}
-        </strong>
-        <p>{message}</p>
-        {details.length > 0 && (
-          <ul>
-            {details.map((detail, index) => (
-              <li key={index}>{detail}</li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <button type="button" onClick={onDismiss} aria-label="Dismiss notification">
-        <OrvexaIcon name="x" size={17} />
-      </button>
-    </div>,
-    document.body,
-  )
+  return null
 }

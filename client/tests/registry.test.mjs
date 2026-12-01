@@ -951,6 +951,48 @@ const WORKFLOW_MANAGER_ROUTES = [
     nav: false,
   },
 ]
+// Workflow Manager V2 (separate workstream): backend WORKFLOW_MANAGER_V2 permissions behind
+// VITE_FEATURE_WORKFLOW_MANAGER_V2 (unset in these tests, so not implemented).
+const WF2 = 'WORKFLOW_MANAGER_V2'
+const wf2 = (id, path, label, icon, permission, nav, alsoRequires) => ({
+  id,
+  path,
+  label,
+  icon,
+  section: 'workflow-manager-v2',
+  permission: `${WF2}.${permission}`,
+  ...(alsoRequires ? { alsoRequires: alsoRequires.map((p) => `${WF2}.${p}`) } : {}),
+  requiresMfa: false,
+  implemented: false,
+  enabledBy: { env: 'VITE_FEATURE_WORKFLOW_MANAGER_V2' },
+  ...(nav === false ? { nav } : {}),
+})
+const WORKFLOW_MANAGER_V2_ROUTES = [
+  wf2('wf2-worklist', '/workflow-manager-v2/worklist', 'My approvals', 'inbox', 'WORKLIST:VIEW'),
+  wf2('wf2-request', '/workflow-manager-v2/requests/:instanceId', 'Request', 'file-check', 'WORKLIST:VIEW', false),
+  { ...wf2('wf2-overview', '/workflow-manager-v2', 'Overview', 'workflow', 'OVERVIEW:VIEW'), exact: true },
+  wf2('wf2-forms', '/workflow-manager-v2/forms', 'Forms', 'file-stack', 'FORMS:VIEW'),
+  wf2('wf2-form-new', '/workflow-manager-v2/forms/new', 'Register form', 'file-plus', 'FORMS:CREATE', false),
+  wf2('wf2-form', '/workflow-manager-v2/forms/:formId', 'Form', 'file-text', 'FORMS:VIEW', false),
+  wf2(
+    'wf2-form-mapping',
+    '/workflow-manager-v2/forms/:formId/mapping',
+    'Data mapping',
+    'database',
+    'MAPPINGS:VIEW',
+    false,
+    ['FORMS:VIEW'],
+  ),
+  wf2('wf2-templates', '/workflow-manager-v2/templates', 'Email templates', 'mail', 'TEMPLATES:VIEW'),
+  wf2('wf2-template', '/workflow-manager-v2/templates/:templateId', 'Email template', 'mail', 'TEMPLATES:VIEW', false),
+  wf2('wf2-workflows', '/workflow-manager-v2/workflows', 'Workflows', 'git-branch', 'WORKFLOWS:VIEW'),
+  wf2('wf2-workflow', '/workflow-manager-v2/workflows/:workflowId', 'Workflow', 'git-branch', 'WORKFLOWS:VIEW', false),
+  wf2('wf2-my-delegations', '/workflow-manager-v2/my-delegations', 'My delegations', 'user-check', 'MY_DELEGATIONS:VIEW'),
+  wf2('wf2-delegations', '/workflow-manager-v2/delegations', 'All delegations', 'users', 'DELEGATION_ADMIN:VIEW'),
+  wf2('wf2-monitor', '/workflow-manager-v2/monitor', 'Monitoring', 'activity', 'MONITOR:VIEW'),
+  wf2('wf2-problems', '/workflow-manager-v2/problems', 'Runtime problems', 'triangle-alert', 'RECOVERY:MANAGE'),
+  wf2('wf2-emails', '/workflow-manager-v2/emails', 'Emails and reminders', 'mail-check', 'RECOVERY:MANAGE'),
+]
 // Group order: workspace, human resources, workflow manager, security, account.
 // The Talent Management overview, switched with Performance Appraisal (each
 // area's figures follow that area's own access).
@@ -975,6 +1017,7 @@ const EXPECTED_ROUTES = [
   ...HR_CHARTER_ROUTES,
   ...HR_SALARY_CERTIFICATE_ROUTES,
   ...WORKFLOW_MANAGER_ROUTES,
+  ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
 ]
 const withoutSubgroups = (routes) => routes.map(({ subgroup, ...route }) => route)
@@ -1022,9 +1065,18 @@ const EXTERNAL_HUBS = [
   },
 ]
 const EXPECTED_NAVIGATION = [
-  ...EXPECTED_ROUTES.slice(0, -(WORKFLOW_MANAGER_ROUTES.length + PRE_REGISTRY_ROUTES.length - 2)),
+  ...EXPECTED_ROUTES.slice(
+    0,
+    -(
+      WORKFLOW_MANAGER_ROUTES.length +
+      WORKFLOW_MANAGER_V2_ROUTES.length +
+      PRE_REGISTRY_ROUTES.length -
+      2
+    ),
+  ),
   ...EXTERNAL_HUBS,
   ...WORKFLOW_MANAGER_ROUTES,
+  ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
 ]
 
@@ -1108,6 +1160,16 @@ test('the derived routes, sections and permission names match the active modules
     { id: 'finance', label: 'Finance', icon: 'wallet-cards' },
     { id: 'workflow-manager', label: 'Workflow Manager', icon: 'workflow' },
     {
+      id: 'workflow-manager-v2',
+      label: 'Workflow Manager V2',
+      icon: 'git-branch',
+      subgroups: [
+        { id: 'wf2-work', label: 'My work', icon: 'inbox', description: 'Approvals, questions and delegations', order: 100 },
+        { id: 'wf2-setup', label: 'Setup', icon: 'settings-2', description: 'Forms, workflows and emails', order: 200 },
+        { id: 'wf2-admin', label: 'Administration', icon: 'shield-check', description: 'Monitoring, emails and problems', order: 300 },
+      ],
+    },
+    {
       id: 'security',
       label: 'Security administration',
       icon: 'shield-check',
@@ -1146,7 +1208,7 @@ test('the derived routes, sections and permission names match the active modules
   assert.ok(Object.isFrozen(appRoutes) && appRoutes.every(Object.isFrozen))
   assert.deepEqual(
     registeredModules.map((module) => module.code),
-    ['COMMON', SA, 'HR', 'HR_EMPLOYEE_SERVICES', WF],
+    ['COMMON', SA, 'HR', 'HR_EMPLOYEE_SERVICES', WF, WF2],
   )
   assert.deepEqual(
     registry.permissions.filter((p) => p.moduleCode === SA).map((p) => p.key),
@@ -1856,4 +1918,30 @@ test('registry definitions are plain JavaScript usable by Node.js tooling (no Re
       file,
     )
   }
+})
+
+test('exact entries are highlighted only on their own path (Workflow Manager V2 overview)', () => {
+  const built = buildRegistry(
+    [
+      moduleWith([
+        { id: 'home', path: '/area', title: 'Home', icon: 'circle', group: 'g', order: 1, exact: true },
+        { id: 'list', path: '/area/list', title: 'List', icon: 'circle', group: 'g', order: 2 },
+      ]),
+    ],
+    GROUPS,
+  )
+  assert.deepEqual(
+    built.entries.map((e) => [e.id, e.exact === true]),
+    [
+      ['home', true],
+      ['list', false],
+    ],
+  )
+  assert.ok(!('exact' in built.entries[1]), 'the flag is only present when set')
+  assert.throws(
+    () => moduleWith([{ id: 'x', path: '/x', title: 'X', icon: 'circle', group: 'g', order: 1, exact: 'yes' }]),
+    /must be true or false/,
+  )
+  const overview = registry.entries.find((e) => e.id === 'wf2-overview')
+  assert.equal(overview?.exact, true)
 })

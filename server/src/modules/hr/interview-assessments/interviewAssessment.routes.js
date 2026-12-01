@@ -61,6 +61,12 @@ export function createInterviewAssessmentRouter({
     ...write('UPDATE', { params: headerIdParams, body: writeBodySchema }),
     controller.update,
   );
+  // Workflow Manager V2: submit (or resubmit after rejection) for approval.
+  router.post(
+    '/:headerId/submit',
+    ...write('UPDATE', { params: headerIdParams }),
+    controller.submit,
+  );
   router.delete('/:headerId', ...write('DELETE', { params: headerIdParams }), controller.remove);
 
   return router;

@@ -14,6 +14,7 @@ import {
 import {
   blankRequisition,
   requisitionPayload,
+  requisitionFieldIssues,
   requisitionProgress,
   REQUISITION_VALIDATION_FIELDS,
 } from '../src/features/hr-recruitment/requisition/requisitionModel.js'
@@ -24,6 +25,7 @@ import {
 import {
   blankInterview,
   interviewPayload,
+  interviewStepErrors,
   validateInterview,
   SPEC_KEYS,
   COMP_KEYS,
@@ -82,7 +84,14 @@ test('requisition steps unlock in order, including conditional budget requiremen
   Object.assign(form, { diploma: 'yes', gccExp: '0 - 2', workExp: '2 - 5', skills: 'Inspection' })
   // Completing later fields cannot skip Position.
   assert.equal(requisitionProgress(form).unlockedStep, 0)
-  Object.assign(form, { jobTitle: 'Inspector', departmentName: 'Quality' })
+  Object.assign(form, {
+    jobId: '12',
+    jobTitle: 'Inspector',
+    departmentId: '4',
+    departmentName: 'Quality',
+    sectionId: '41',
+    sectionName: 'Quality Section',
+  })
   assert.equal(requisitionProgress(form).unlockedStep, 1)
   Object.assign(form, {
     reason: 'ADDITION',
@@ -114,6 +123,8 @@ test('the active registry grants HR routes only through the backend form resourc
       'HR_EMPLOYEE_SERVICES',
       // Workflow Manager M1 (workflowManager.test.mjs); no HR routes.
       'WORKFLOW_MANAGER',
+      // Workflow Manager V2, a separate workstream (wf2.test.mjs); no HR routes.
+      'WORKFLOW_MANAGER_V2',
     ],
   )
   for (const key of Object.values(ACTIONS))
@@ -137,6 +148,8 @@ test('requisition starts blank with today as needed date and maps answers to bac
     jobTitle: ' Inspector ',
     departmentId: '4',
     departmentName: ' Quality ',
+    sectionId: '41',
+    sectionName: ' Quality Section ',
     reason: 'REPLACEMENT',
     replacementFor: 'Employee A',
     additionReason: 'ignored',
@@ -160,6 +173,8 @@ test('requisition starts blank with today as needed date and maps answers to bac
     jobName: 'Inspector',
     deptId: '4',
     deptName: 'Quality',
+    sectionId: '41',
+    sectionName: 'Quality Section',
     dateNeeded: TODAY,
     reasonOfReq: 'Replacement',
     replacementFor: 'Employee A',
@@ -178,6 +193,36 @@ test('requisition starts blank with today as needed date and maps answers to bac
     remark: '',
     totalPackage: '',
   })
+})
+
+test('requisition rejects short remarks and zero budgeted salary before saving', () => {
+  const base = {
+    ...blankRequisition(TODAY),
+    reason: 'ADDITION',
+    budgeted: 'yes',
+  }
+  assert.ok(
+    requisitionFieldIssues({ ...base, remark: 'abc' }).some((issue) => issue.key === 'remark'),
+  )
+  assert.ok(
+    requisitionFieldIssues({ ...base, remark: 'Valid remark', budgetedSalary: '00000' }).some(
+      (issue) => issue.key === 'budgetedSalary',
+    ),
+  )
+  assert.ok(
+    requisitionFieldIssues({ ...base, budgetedSalary: '000' }).some(
+      (issue) => issue.key === 'budgetedSalary',
+    ),
+  )
+  assert.equal(
+    requisitionFieldIssues({ ...base, remark: 'abcd', budgetedSalary: '0.01' }).length,
+    0,
+  )
+  assert.ok(
+    requisitionProgress({ ...base, budgetedSalary: '00000' }).missing.some(
+      (item) => item.key === 'budgetedSalary',
+    ),
+  )
 })
 
 test('interview payload keeps API field names, scores and required assessment answers', () => {
@@ -202,6 +247,40 @@ test('interview payload keeps API field names, scores and required assessment an
   assert.equal(payload.outcome, 'PASSED')
   assert.equal('assessmentNumber' in payload, false)
   assert.equal(validateInterview(blankInterview(TODAY)).valid, false)
+})
+
+test('interview blocks invalid dates, unrealistic experience, zero salaries and missing required fields', () => {
+  const base = {
+    ...blankInterview(TODAY),
+    requisitionNumber: 'PR-100',
+    preScreeningDate: TODAY,
+    divisionCode: 'Food',
+    interviewTypeCode: 'Personal',
+    candidateName: 'Candidate',
+  }
+  assert.ok(
+    validateInterview({ ...base, preScreeningDate: '1245214-01-01' }).errors.preScreeningDate,
+  )
+  assert.ok(validateInterview({ ...base, preScreeningDate: '2200-01-01' }).errors.preScreeningDate)
+  assert.ok(
+    validateInterview({ ...base, relevantExperienceYears: '100000' }).errors
+      .relevantExperienceYears,
+  )
+  for (const key of ['expectedBasic', 'expectedTotal', 'currentBasic', 'currentTotal'])
+    assert.ok(validateInterview({ ...base, [key]: '00000' }).errors[key], key)
+  const stepErrors = interviewStepErrors({
+    ...blankInterview(TODAY),
+    preScreeningDate: '',
+  })
+  for (const key of [
+    'requisitionNumber',
+    'preScreeningDate',
+    'divisionCode',
+    'interviewTypeCode',
+    'candidateName',
+  ])
+    assert.ok(stepErrors[0][key], `${key} blocks continuing from the first tab`)
+  assert.equal(validateInterview({ ...blankInterview(TODAY), preScreeningDate: '' }).firstStep, 0)
 })
 
 test('employment offer applies the default probation terms and serializes bilingual benefits', () => {
@@ -281,8 +360,21 @@ test('all recruitment services use the supplied API client and validate path IDs
   const client = {
     get: async (path, options) => {
       calls.push(['GET', path, options])
-      if (path.endsWith('/job-titles')) return { data: [{ jobId: '1', name: 'Inspector' }] }
+      if (path.endsWith('/job-titles'))
+        return {
+          data: [
+            {
+              jobId: '1',
+              name: 'Inspector',
+              departmentId: '2',
+              departmentName: 'Quality',
+              sectionId: '3',
+              sectionName: 'Quality Section',
+            },
+          ],
+        }
       if (path.endsWith('/departments')) return { data: [{ deptId: '2', name: 'Quality' }] }
+      if (path.endsWith('/sections')) return { data: [{ sectionId: '3', name: 'Quality Section' }] }
       if (path.endsWith('/replacement-for')) return { data: ['Employee A'] }
       if (path.endsWith('/capabilities')) return { data: { canManageTicket: false } }
       throw new Error(`Unexpected lookup: ${path}`)
@@ -292,7 +384,31 @@ test('all recruitment services use the supplied API client and validate path IDs
   assert.equal(services.client, client)
   const lookups = await services.requisitions.getLookups()
   assert.equal(lookups.requester, '')
-  assert.deepEqual(lookups.jobs, [{ id: '1', name: 'Inspector' }])
+  assert.deepEqual(lookups.jobs, [
+    {
+      id: '1',
+      name: 'Inspector',
+      departmentId: '2',
+      departmentName: 'Quality',
+      sectionId: '3',
+      sectionName: 'Quality Section',
+    },
+  ])
+  assert.deepEqual(await services.requisitions.getSections('2'), [
+    { id: '3', name: 'Quality Section' },
+  ])
+  assert.deepEqual(await services.requisitions.getJobs('2', '3'), [
+    {
+      id: '1',
+      name: 'Inspector',
+      departmentId: '2',
+      departmentName: 'Quality',
+      sectionId: '3',
+      sectionName: 'Quality Section',
+    },
+  ])
+  assert.deepEqual(calls[4][2].params, { departmentId: '2' })
+  assert.deepEqual(calls[5][2].params, { departmentId: '2', sectionId: '3' })
   assert.deepEqual(
     calls.map((call) => call[1]),
     [
@@ -300,6 +416,8 @@ test('all recruitment services use the supplied API client and validate path IDs
       '/hr/requisitions/lookups/departments',
       '/hr/requisitions/lookups/replacement-for',
       '/hr/requisitions/lookups/capabilities',
+      '/hr/requisitions/lookups/sections',
+      '/hr/requisitions/lookups/job-titles',
     ],
   )
   assert.throws(

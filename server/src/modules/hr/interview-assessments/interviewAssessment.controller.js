@@ -27,6 +27,9 @@ export function createInterviewAssessmentController({ interviewAssessmentService
         await interviewAssessmentService.update(req.auth, req.params.headerId, req.body),
       );
     },
+    async submit(req, res) {
+      sendSuccess(res, await interviewAssessmentService.submit(req.auth, req.params.headerId));
+    },
     async remove(req, res) {
       sendSuccess(res, await interviewAssessmentService.remove(req.auth, req.params.headerId));
     },

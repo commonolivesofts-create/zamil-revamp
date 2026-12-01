@@ -1,4 +1,4 @@
-import { LetterReportActions, LetterWorkflowActions } from '../shared/LetterReportActions.jsx'
+import { LetterReportActions } from '../shared/LetterReportActions.jsx'
 import { LetterReportPreview } from '../shared/LetterReportPreview.jsx'
 import { BUSINESS_VISA_PATHS as PATHS } from '../employeeServicesPaths.js'
 import { NATIONALITIES } from './nationalities.js'
@@ -27,9 +27,8 @@ function Paper({ record, language }) {
   )
 }
 
-// Only the Business Visa Request had an approval lifecycle in the legacy
-// project (INPROCESS / APPROVED / REJECTED / ACCEPTED); the other letters do
-// not get Approve or Reject.
+// Approval decisions on business visa requests are made in the Workflow
+// Manager worklist once the form's workflow is live, not in this drawer.
 export function BusinessVisaReportPreview({ row, onClose }) {
   return (
     <LetterReportPreview
@@ -55,15 +54,6 @@ export function BusinessVisaReportPreview({ row, onClose }) {
           moduleClass="zrv-hr--business-visa"
           printNoun="business visa request"
           language={language}
-          previewRecord={record}
-        />
-      )}
-      workflow={({ record }) => (
-        <LetterWorkflowActions
-          reference={row.requestNo || row.requestId}
-          status={row.status}
-          resource={RESOURCE}
-          noun="business visa request"
           previewRecord={record}
         />
       )}

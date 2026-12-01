@@ -35,6 +35,8 @@ import {
   BANDS,
   COMP_KEYS,
   HR_FIELDS,
+  INTERVIEW_DATE_YEAR_MAX,
+  INTERVIEW_DATE_YEAR_MIN,
   INTERVIEW_VALIDATION_FIELDS,
   SCORE_MAX,
   SPEC_KEYS,
@@ -82,7 +84,13 @@ export default function InterviewPage() {
 const nameOf = (options, code) => options.find((option) => option.code === code)?.name ?? ''
 const HR_REQUIRED = HR_FIELDS.filter(([, , rules]) => rules.required).map(([key]) => key)
 
-function InterviewEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, record: savedRecord }) {
+function InterviewEditor({
+  lookups,
+  lookupStatus,
+  lookupGlobalError,
+  reloadLookups,
+  record: savedRecord,
+}) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const permissions = usePermissions()
@@ -243,6 +251,32 @@ function InterviewEditor({ lookups, lookupStatus, lookupGlobalError, reloadLooku
       setSaving(false)
     }
   }
+  // Saves unsaved answers first, then hands the assessment to its approval workflow (V2).
+  const submitForApproval = async () => {
+    if (saving || editor.pending) return
+    if (!canSave) return editor.showProblem(T.readOnly || COMMON_TEXT.readOnly)
+    if (!navigation.validateAll()) return
+    setSaving(true)
+    try {
+      const outcome = await editor.perform(
+        async ({ saved }) => {
+          let current = record
+          if (!current || editor.dirty) current = await saveRecord({ saved })
+          const result = await service.submitForApproval(current.assessmentId)
+          saved(result.record)
+          return result
+        },
+        {
+          success: (result) =>
+            `${result.record.assessmentNumber} was ${result.eventCode === 'RESUBMIT' ? 'resubmitted' : 'submitted'} for approval.`,
+        },
+      )
+      if (outcome.status === 'success')
+        editor.resetToSaved(outcome.value.record, interviewFormFromRecord(outcome.value.record))
+    } finally {
+      setSaving(false)
+    }
+  }
   const deleteRecord = () =>
     editor
       .perform(
@@ -268,9 +302,11 @@ function InterviewEditor({ lookups, lookupStatus, lookupGlobalError, reloadLooku
         ? 'Whole number from 18 to 70'
         : key === 'relevantExperienceYears'
           ? 'Whole number from 0 to 50'
-          : type === 'number'
-            ? 'Nonnegative amount, up to two decimal places'
-            : undefined
+          : ['expectedBasic', 'expectedTotal', 'currentBasic', 'currentTotal'].includes(key)
+            ? 'Greater than 0, up to two decimal places'
+            : type === 'number'
+              ? 'Nonnegative amount, up to two decimal places'
+              : undefined
     if (key === 'requisitionNumber') {
       return (
         <HrField key={key} id={id} label={label} required={rules.required} error={error}>
@@ -342,8 +378,22 @@ function InterviewEditor({ lookups, lookupStatus, lookupGlobalError, reloadLooku
                   ? 24
                   : ({ requisitionNumber: 50, location: 100, major: 100 }[key] ?? 200)
             }
-            min={key === 'candidateAge' ? 18 : undefined}
-            max={key === 'candidateAge' ? 70 : undefined}
+            min={
+              type === 'date'
+                ? `${INTERVIEW_DATE_YEAR_MIN}-01-01`
+                : key === 'candidateAge'
+                  ? 18
+                  : ['expectedBasic', 'expectedTotal', 'currentBasic', 'currentTotal'].includes(key)
+                    ? 0.01
+                    : undefined
+            }
+            max={
+              type === 'date'
+                ? `${INTERVIEW_DATE_YEAR_MAX}-12-31`
+                : key === 'candidateAge'
+                  ? 70
+                  : undefined
+            }
           />
         )}
       </HrField>
@@ -500,6 +550,7 @@ function InterviewEditor({ lookups, lookupStatus, lookupGlobalError, reloadLooku
     <>
       <RecruitmentShell
         current="interview"
+        approval={false}
         title={T.title}
         flowStatus={record ? `${record.assessmentNumber} · ${T.status[record.status]}` : null}
         tools={tools}
@@ -512,12 +563,10 @@ function InterviewEditor({ lookups, lookupStatus, lookupGlobalError, reloadLooku
         secondaryAction={
           canSave && (!record || ['INCOMPLETE', 'REJECTED'].includes(record.status))
             ? {
-                label: 'Submit for Approval',
                 icon: 'send',
-                onClick: () =>
-                  editor.showNotice(
-                    'The approval workflow is pending setup. This assessment has not been submitted.',
-                  ),
+                label: saving ? 'Submitting...' : 'Submit for Approval',
+                onClick: submitForApproval,
+                disabled: saving || editor.pending,
               }
             : null
         }

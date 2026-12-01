@@ -1,5 +1,5 @@
 import PageState from './PageState.jsx'
-import { getApiUnavailableError, notifyApiRetryCompleted } from '@/services/api/apiEvents.js'
+import { clearApiUnavailable, getApiUnavailableError, notifyApiRetryCompleted } from '@/services/api/apiEvents.js'
 
 export const GLOBAL_ERROR_TITLE = "We're having trouble connecting"
 export const GLOBAL_ERROR_DESCRIPTION =
@@ -13,6 +13,9 @@ export default function GlobalErrorScreen({
 }) {
   const retry = () => {
     if (retryAll && getApiUnavailableError()?.placement === 'resource') {
+      // Clear the stale error first, then re-run every failed resource load. Without the clear,
+      // the error slot stays mounted while the reload is in flight and the screen reappears.
+      clearApiUnavailable()
       notifyApiRetryCompleted()
       return
     }
@@ -29,8 +32,6 @@ export default function GlobalErrorScreen({
       actionDisabled={isRetrying}
       actionLoading={isRetrying}
       className={inline ? 'zrv-page-state--inline' : undefined}
-    >
-      <p className="zrv-page-state__description">Please try again shortly.</p>
-    </PageState>
+    />
   )
 }

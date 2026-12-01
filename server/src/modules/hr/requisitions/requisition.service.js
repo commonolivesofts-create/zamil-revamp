@@ -7,6 +7,7 @@ import { cachedCounts } from '../../../shared/cache/cachedCounts.js';
 import { AppError } from '../../../shared/errors/AppError.js';
 import * as defaultRepository from './requisition.repository.js';
 import { recordRecruitmentChange } from './recruitmentAudit.js';
+import { isApprovalParticipant, REQUISITION_FORM_CODE } from './requisition.workflow.js';
 
 // Joi's isoDate normalises date-only values to full ISO instants; the repository binds the
 // date-only form (Oracle TO_DATE(..., 'YYYY-MM-DD')), as `list` does.
@@ -21,14 +22,17 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /*
  * Personal Requisition Form rules (README_personal_requisition_form.md). `authorize` has already
  * checked the actor's HR.REQUISITIONS action; these rules apply on top:
- *   - REQUISITION_STATUS is written only 'Draft' on insert and never transitioned (§11);
- *     Inprocess/Approved merely gate non-HR updates with 409 (§5.0).
+ *   - REQUISITION_STATUS is 'Draft' on insert. Submit for approval hands the request to
+ *     Workflow Manager V2, whose handler (requisition.workflow.js) moves it to Inprocess,
+ *     Approved, Rejected, or back to Draft when returned; Inprocess/Approved gate non-HR
+ *     updates with 409 (§5.0).
  *   - Recruitment status (ATTRIBUTE1) is Open on insert and read-only in form updates.
  *     Dedicated HR actions require Approved status and audit atomically with the change.
  *     First offer acceptance and its actual date are owned by the offer module.
  *   - Listing/read scope (§7.4) is decided from the actor: HR users see every record and may
  *     narrow by createdBy; other users see their own rows plus those of recursively supervised
- *     employees — on every by-id route an out-of-scope row is a 404.
+ *     employees, and by id also requisitions whose approval they take part in (Workflow
+ *     Manager V2) — on every by-id route an out-of-scope row is a 404.
  *   - Attachments (§9): legacy extension allowlist, 10 MB per file, 10 files per request; the DB
  *     row and the physical file are written in the transaction and compensated on failure.
  *   - Business dates travel as ISO 'YYYY-MM-DD' and are stored as legacy 'DD-Mon-YY' (§3.1);
@@ -41,6 +45,8 @@ export function createRequisitionService({
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   countsCache,
+  // Workflow Manager V2 runtime (isLive, submit, sendQueued, timeline); composed in api.routes.
+  workflowRuntime = null,
 }) {
   const read = (fn) => withConnection(POOLS.LOW, fn);
 
@@ -53,6 +59,28 @@ export function createRequisitionService({
         'USE_RECRUITMENT_ACTION',
         'Recruitment status cannot be changed through the form',
       );
+    }
+  };
+  const validateOrganization = async (connection, body) => {
+    const valid =
+      body.deptId &&
+      body.sectionId &&
+      body.jobId &&
+      (await repository.requisitionOrganizationMatch(connection, {
+        departmentId: body.deptId,
+        departmentName: body.deptName,
+        sectionId: body.sectionId,
+        sectionName: body.sectionName,
+        jobId: body.jobId,
+        jobName: body.jobName,
+      }));
+    if (!valid) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [
+        {
+          field: 'jobId',
+          message: 'Job title is not mapped to the selected department and section',
+        },
+      ]);
     }
   };
   const actionsFor = (header) => {
@@ -72,10 +100,16 @@ export function createRequisitionService({
       if (!header) return null;
       const isHr = await repository.isHrUser(connection, actor.userId);
       if (isHr) return { header, isHr };
-      const inScope = await repository.createdByInScope(connection, {
-        scopeUserId: actor.userId,
-        createdBy: header.createdBy,
-      });
+      const inScope =
+        (await repository.createdByInScope(connection, {
+          scopeUserId: actor.userId,
+          createdBy: header.createdBy,
+        })) ||
+        // Approvers open what they decide on, even outside the supervisor-name chain.
+        (await isApprovalParticipant(workflowRuntime, connection, {
+          userId: actor.userId,
+          requisitionId,
+        }));
       return inScope ? { header, isHr: false } : null;
     });
     if (!loaded) throw notFound();
@@ -102,7 +136,94 @@ export function createRequisitionService({
     return written;
   };
 
+  const recordKey = (requisitionId) => ({ REQUISITION_ID: String(requisitionId) });
+  /** The running approval cycle of a requisition (in approval or returned), if any. */
+  const runningCycle = async (connection, requisitionId) => {
+    if (!workflowRuntime) return null;
+    const cycles = await workflowRuntime.timeline(connection, {
+      formCode: REQUISITION_FORM_CODE,
+      recordKey: recordKey(requisitionId),
+    });
+    return cycles.find((cycle) => ['IN_PROCESS', 'RETURNED'].includes(cycle.status)) ?? null;
+  };
+
   return {
+    /**
+     * Submits a Draft (or a returned) requisition for approval, or resubmits a Rejected one,
+     * through Workflow Manager V2. Only the requester or HR may submit. E-mails go out after
+     * the commit.
+     */
+    async submit(actor, requisitionId) {
+      const { header, isHr } = await loadForActor(actor, requisitionId);
+      // CREATED_BY holds the creator's employee number (or user id when they had none).
+      const own = [actor.employeeNumber, actor.userId]
+        .filter((value) => value !== null && value !== undefined)
+        .some((value) => String(value) === String(header.createdBy));
+      if (!own && !isHr) {
+        throw new AppError(
+          403,
+          'NOT_REQUESTER',
+          'Only the requester or HR can submit this requisition',
+        );
+      }
+      if (!['Draft', 'Rejected'].includes(header.requisitionStatus)) {
+        throw new AppError(
+          409,
+          'CANNOT_SUBMIT_STATUS',
+          header.requisitionStatus === 'Approved'
+            ? 'This requisition is already approved'
+            : 'This requisition is already in approval',
+        );
+      }
+      if (!workflowRuntime) {
+        throw new AppError(
+          409,
+          'APPROVAL_NOT_LIVE',
+          'Approvals for requisitions are not set up yet',
+        );
+      }
+      const eventCode = header.requisitionStatus === 'Rejected' ? 'RESUBMIT' : 'SUBMIT';
+      const result = await withTransaction(POOLS.LOW, async (connection) => {
+        if (!(await workflowRuntime.isLive(connection, REQUISITION_FORM_CODE))) {
+          throw new AppError(
+            409,
+            'APPROVAL_NOT_LIVE',
+            'Approvals for personnel requisitions are not switched on yet. Ask the workflow administrator to go live.',
+          );
+        }
+        return workflowRuntime.submit(connection, {
+          formCode: REQUISITION_FORM_CODE,
+          eventCode,
+          recordKey: recordKey(requisitionId),
+          actorUserId: actor.userId,
+        });
+      });
+      await workflowRuntime.sendQueued(result);
+      return {
+        requisitionId: String(requisitionId),
+        requisitionStatus: 'Inprocess',
+        eventCode,
+        cycleNo: result.cycleNo ?? null,
+        resumed: Boolean(result.resumed),
+        alreadySubmitted: Boolean(result.alreadySubmitted),
+      };
+    },
+
+    /** The approval cycles of a requisition (Workflow Manager V2 timeline), oldest first. */
+    async approval(actor, requisitionId) {
+      await loadForActor(actor, requisitionId);
+      if (!workflowRuntime) return { live: false, cycles: [] };
+      return read(async (connection) => ({
+        live: await workflowRuntime.isLive(connection, REQUISITION_FORM_CODE),
+        cycles: (
+          await workflowRuntime.timeline(connection, {
+            formCode: REQUISITION_FORM_CODE,
+            recordKey: recordKey(requisitionId),
+          })
+        ).map(approvalCycle),
+      }));
+    },
+
     async list(actor, query) {
       const { page, pageSize, sortBy, sortDir, createdBy, ...filters } = query;
       const isHr = await read((connection) => repository.isHrUser(connection, actor.userId));
@@ -149,8 +270,18 @@ export function createRequisitionService({
       const attachments = await read((connection) =>
         repository.listAttachments(connection, requisitionId),
       );
+      const section =
+        header.deptId && header.jobId
+          ? await read((connection) =>
+              repository.findRequisitionSection(connection, {
+                departmentId: header.deptId,
+                jobId: header.jobId,
+              }),
+            )
+          : null;
       return {
         ...header,
+        ...(section ?? { sectionId: '', sectionName: '' }),
         attachments,
         recruitmentActions:
           isHr && header.requisitionStatus === 'Approved' ? actionsFor(header) : [],
@@ -216,6 +347,7 @@ export function createRequisitionService({
       rejectFormStatus(body);
 
       const { requisitionId } = await withTransaction(POOLS.LOW, async (connection) => {
+        await validateOrganization(connection, body);
         // REQUESTED_BY/REQUESTER_NAME are server-set from the employee master (§3.2), never body.
         const requestor = await repository.findRequestor(connection, actor.employeeNumber);
         if (!requestor) {
@@ -283,6 +415,7 @@ export function createRequisitionService({
       const uploaded = normalizeFiles(files);
 
       await withTransaction(POOLS.LOW, async (connection) => {
+        await validateOrganization(connection, body);
         const values = {
           jobId: emptyToNull(body.jobId),
           jobName: body.jobName,
@@ -331,6 +464,14 @@ export function createRequisitionService({
       );
 
       await withTransaction(POOLS.LOW, async (connection) => {
+        // A returned request is Draft again but its approval cycle is still open.
+        if (await runningCycle(connection, requisitionId)) {
+          throw new AppError(
+            409,
+            'REQUISITION_IN_APPROVAL',
+            'This requisition was returned for correction and is still in approval. Correct it and submit it again',
+          );
+        }
         // §6 guard 2: refuse when an interview assessment references this requisition.
         const references = await repository.countInterviewReferences(
           connection,
@@ -391,14 +532,19 @@ export function createRequisitionService({
 
     // --- Lookups (README §8) --------------------------------------------------------------------
 
-    async jobTitles() {
-      const rows = await read((connection) => repository.listJobTitles(connection));
+    async jobTitles({ departmentId, sectionId } = {}) {
+      const rows = await read((connection) =>
+        departmentId && sectionId
+          ? repository.listJobTitlesForOrganization(connection, departmentId, sectionId)
+          : repository.listJobTitles(connection),
+      );
       return rows.map((row) => ({
-        jobId: row.JOB_ID,
+        jobId: String(row.JOB_ID),
         name: row.NAME,
-        ...(row.DEPARTMENT_ID === null || row.DEPARTMENT_ID === undefined
-          ? {}
-          : { departmentId: String(row.DEPARTMENT_ID) }),
+        departmentId: String(row.DEPARTMENT_ID),
+        departmentName: row.DEPARTMENT_NAME,
+        sectionId: row.SECTION_ID,
+        sectionName: row.SECTION_NAME,
       }));
     },
 
@@ -413,6 +559,17 @@ export function createRequisitionService({
     async departments() {
       const rows = await read((connection) => repository.listDepartments(connection));
       return rows.map((row) => ({ deptId: row.ORGANIZATION_ID, name: row.NAME }));
+    },
+
+    async sections(departmentId) {
+      const rows = await read(async (connection) => {
+        const departments = await repository.listDepartments(connection);
+        const selected = departments.find(
+          (row) => String(row.ORGANIZATION_ID) === String(departmentId),
+        );
+        return selected ? repository.listSections(connection, departmentId, selected.NAME) : [];
+      });
+      return rows.map((row) => ({ sectionId: row.SECTION, name: row.SECTION }));
     },
 
     async replacementFor(actor, search = '') {
@@ -450,6 +607,42 @@ export function createRequisitionService({
         }),
       );
     },
+  };
+}
+
+/** One approval cycle as the requisition page shows it (no internal ids or snapshots). */
+function approvalCycle(cycle) {
+  const stageNoById = new Map((cycle.stages ?? []).map((stage) => [stage.stageId, stage.stageNo]));
+  return {
+    cycleNo: cycle.cycleNo,
+    eventCode: cycle.eventCode,
+    status: cycle.status,
+    currentStageNo: cycle.currentStageNo ?? null,
+    submittedAt: cycle.submittedAt ?? null,
+    submittedByName: cycle.submittedByName ?? null,
+    completedAt: cycle.completedAt ?? null,
+    stages: (cycle.stages ?? []).map((stage) => ({
+      stageNo: stage.stageNo,
+      levelName: stage.levelName,
+      status: stage.status,
+      completedAt: stage.completedAt ?? null,
+    })),
+    tasks: (cycle.tasks ?? []).map((task) => ({
+      stageNo: stageNoById.get(task.stageId) ?? null,
+      holderName: task.holderName ?? null,
+      originalName: task.originalName ?? null,
+      status: task.status,
+      outcome: task.outcome ?? null,
+      dueAt: task.dueAt ?? null,
+      completedAt: task.completedAt ?? null,
+    })),
+    actions: (cycle.actions ?? []).map((action) => ({
+      actionCode: action.actionCode,
+      actorName: action.actorName ?? null,
+      toName: action.toName ?? null,
+      comment: action.comment ?? null,
+      actedAt: action.actedAt ?? null,
+    })),
   };
 }
 

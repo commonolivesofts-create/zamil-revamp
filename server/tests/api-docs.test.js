@@ -29,6 +29,7 @@ describe('API documentation', () => {
       ['post', '/api/v1/auth/login', false],
       ['get', '/api/v1/auth/me', true],
       ['get', '/api/v1/auth/csrf', true],
+      ['post', '/api/v1/auth/session/keepalive', true],
       ['post', '/api/v1/auth/logout', true],
       ['post', '/api/v1/auth/mfa/enrollment', true],
       ['post', '/api/v1/auth/mfa/enrollment/confirm', true],
@@ -141,6 +142,7 @@ describe('API documentation', () => {
       ['get', '/{headerId}'],
       ['put', '/{headerId}'],
       ['delete', '/{headerId}'],
+      ['post', '/{headerId}/submit'],
     ];
     const documented = Object.entries(paths)
       .filter(([path]) => path === base || path.startsWith(`${base}/`))
@@ -303,11 +305,14 @@ describe('API documentation', () => {
       ['get', '/lookups/requestor'],
       ['get', '/lookups/capabilities'],
       ['get', '/lookups/departments'],
+      ['get', '/lookups/sections'],
       ['get', '/lookups/replacement-for'],
       ['get', '/lookups/budget'],
       ['get', '/lookups/filter-options'],
       ['get', '/{requisitionId}'],
       ['post', '/{requisitionId}/recruitment-status'],
+      ['post', '/{requisitionId}/submit'],
+      ['get', '/{requisitionId}/approval'],
       ['put', '/{requisitionId}'],
       ['delete', '/{requisitionId}'],
       ['post', '/{requisitionId}/attachments'],

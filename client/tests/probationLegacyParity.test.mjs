@@ -501,10 +501,11 @@ test('parity: legacy toolbar actions with explicit Save draft, Save changes and 
   assert.match(source, /label: 'Print', onClick: \(\) => window\.print\(\)/)
 })
 
-test('parity: probation makes it clear that approval submission is still pending setup', async () => {
+test('parity: probation submits for approval through the shared Workflow Manager V2 block', async () => {
+  // The form shell shows the approval block once a live workflow serves the form; no placeholder.
   const source = await page()
-  assert.match(source, /approval workflow is pending setup/)
-  assert.doesNotMatch(source, /service\.submit/)
+  assert.doesNotMatch(source, /approval workflow is pending setup/)
+  assert.doesNotMatch(source, /approval=\{false\}/)
 })
 
 test('parity: the report has the legacy columns, Pending At from the API', async () => {

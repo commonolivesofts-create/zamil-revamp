@@ -1,9 +1,7 @@
-import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import usePermissions from '@/features/access/usePermissions.js'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import { RecruitmentToast } from '@/features/hr-recruitment/shared/components/RecruitmentToast.jsx'
 import { FORM_PATHS } from '../employeeServicesPaths.js'
 import { isEditable } from '../shared/formRecords.js'
 import { sickLeaveFormFromRecord } from './sickLeaveModel.js'
@@ -15,8 +13,8 @@ const RESOURCE = 'HR.SICK_LEAVE'
 const singleOf = (form) => Boolean(form.fromDate && form.fromDate === form.toDate)
 
 // Toolbar above the paper: the permission-aware Edit and Print actions, the
-// print feedback and the hidden print target. The approval decision lives at
-// the bottom of the drawer (SickLeaveWorkflowActions).
+// print feedback and the hidden print target. Approval decisions are made in
+// the Workflow Manager worklist, not here.
 export function SickLeaveReportActions({ row, language = 'bi', previewRecord = null }) {
   const permissions = usePermissions()
   const path = `${FORM_PATHS.sickLeave}/${encodeURIComponent(row.leaveId)}`
@@ -94,55 +92,6 @@ export function SickLeaveReportActions({ row, language = 'bi', previewRecord = n
           </div>,
           document.body,
         )}
-    </div>
-  )
-}
-
-// The approval decision belongs below the saved request, never in the toolbar
-// beside Print. The workflow is not connected yet: the buttons report that
-// instead of changing the request (the recruitment forms' pending notice).
-export function SickLeaveWorkflowActions({ row, previewRecord = null }) {
-  const permissions = usePermissions()
-  const reference = row.leaveId
-  const status = previewRecord?.status ?? row.status
-  const canWrite = permissions.can(`${RESOURCE}:UPDATE`)
-  const canDecide = canWrite && status === 'INPROCESS'
-  const [notice, setNotice] = useState(null)
-
-  const pendingWorkflow = (decision) =>
-    setNotice({
-      kind: 'info',
-      message: `The approval workflow is pending setup. This sick leave request has not been ${decision}.`,
-    })
-
-  if (!canDecide) return null
-
-  return (
-    <div className="zrv-ir-sick-leave-workflow">
-      <span className="zrv-ir-sick-leave-workflow__label">Approval decision</span>
-      <div className="zrv-ir-sick-leave-workflow__actions">
-        <button
-          type="button"
-          className="zrv-ir-btn zrv-ir-sick-leave-approve"
-          onClick={() => pendingWorkflow('approved')}
-          aria-label={`Approve sick leave request ${reference}`}
-          title={`Approve sick leave request ${reference}`}
-        >
-          <OrvexaIcon name="check" size={15} />
-          <span>Approve</span>
-        </button>
-        <button
-          type="button"
-          className="zrv-ir-btn zrv-ir-sick-leave-reject"
-          onClick={() => pendingWorkflow('rejected')}
-          aria-label={`Reject sick leave request ${reference}`}
-          title={`Reject sick leave request ${reference}`}
-        >
-          <OrvexaIcon name="x" size={15} />
-          <span>Reject</span>
-        </button>
-      </div>
-      <RecruitmentToast feedback={notice} onDismiss={() => setNotice(null)} />
     </div>
   )
 }

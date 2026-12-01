@@ -257,18 +257,6 @@ function ProbationEditor({ lookups, record: savedRecord }) {
         feedbackMode="toast"
         onDismissFeedback={editor.dismiss}
         pendingMessage={saving || editor.pending ? 'Saving probation evaluation' : null}
-        secondaryAction={
-          saved && !locked
-            ? {
-                label: 'Submit for Approval',
-                icon: 'send',
-                onClick: () =>
-                  editor.showNotice(
-                    'The approval workflow is pending setup. This probation evaluation has not been submitted.',
-                  ),
-              }
-            : null
-        }
         locked={locked}
         pending={editor.pending}
         focusError={editor.focusError}

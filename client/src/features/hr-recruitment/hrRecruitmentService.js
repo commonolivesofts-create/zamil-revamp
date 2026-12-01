@@ -102,6 +102,8 @@ function requisitionRecord(data) {
     jobTitle: text(data.jobName),
     departmentId: text(data.deptId),
     departmentName: text(data.deptName),
+    sectionId: text(data.sectionId),
+    sectionName: text(data.sectionName),
     neededDate: legacyDate(data.dateNeeded),
     remark: text(data.remark),
     reason:
@@ -146,6 +148,8 @@ function requisitionBody(body, requestDate) {
     jobName: body.jobName,
     deptId: body.deptId || '',
     deptName: body.deptName,
+    sectionId: body.sectionId || '',
+    sectionName: body.sectionName,
     dateNeeded: body.dateNeeded,
     reasonOfReq: body.reasonOfReq,
     replacementFor: body.replacementFor || '',
@@ -584,7 +588,10 @@ function createBackendRequisitionService({ client }) {
             .map((item) => ({
               id: String(item.jobId ?? ''),
               name: String(item.name ?? ''),
-              ...(item.departmentId == null ? {} : { departmentId: String(item.departmentId) }),
+              departmentId: String(item.departmentId ?? ''),
+              departmentName: String(item.departmentName ?? ''),
+              sectionId: String(item.sectionId ?? ''),
+              sectionName: String(item.sectionName ?? ''),
             }))
             .filter((item) => item.name),
         ),
@@ -606,6 +613,27 @@ function createBackendRequisitionService({ client }) {
         lookupErrors,
       })
     },
+    async getSections(departmentId, { signal } = {}) {
+      const { data } = await client.get(`${REQUISITIONS_BASE}/lookups/sections`, {
+        params: { departmentId },
+        signal,
+      })
+      return data.map((item) => ({ id: String(item.sectionId), name: String(item.name) }))
+    },
+    async getJobs(departmentId, sectionId, { signal } = {}) {
+      const { data } = await client.get(`${REQUISITIONS_BASE}/lookups/job-titles`, {
+        params: { departmentId, sectionId },
+        signal,
+      })
+      return data.map((item) => ({
+        id: String(item.jobId),
+        name: String(item.name),
+        departmentId: String(item.departmentId ?? ''),
+        departmentName: String(item.departmentName ?? ''),
+        sectionId: String(item.sectionId ?? ''),
+        sectionName: String(item.sectionName ?? ''),
+      }))
+    },
     getById,
     async changeRecruitmentStatus(id, action, expectedStatus, reason = '') {
       await client.post(`${REQUISITIONS_BASE}/${segment(id)}/recruitment-status`, {
@@ -622,6 +650,52 @@ function createBackendRequisitionService({ client }) {
     },
     async deleteDraft(requisitionId) {
       await client.delete(`${REQUISITIONS_BASE}/${segment(requisitionId)}`)
+    },
+    // Workflow Manager V2: submit (or resubmit after rejection), then the saved record again.
+    async submitForApproval(requisitionId) {
+      // Starting approval writes the whole first level (Workflow Manager V2): allow a slow database link.
+      const result = await client.post(
+        `${REQUISITIONS_BASE}/${segment(requisitionId)}/submit`,
+        {},
+        { timeout: 60_000 },
+      )
+      const outcome = result.data ?? {}
+      return {
+        record: await getById(requisitionId),
+        resumed: outcome.resumed === true,
+        eventCode: outcome.eventCode ?? 'SUBMIT',
+      }
+    },
+    async getApproval(requisitionId, { signal } = {}) {
+      const result = await client.get(`${REQUISITIONS_BASE}/${segment(requisitionId)}/approval`, {
+        signal,
+      })
+      if (
+        !result.data ||
+        typeof result.data.live !== 'boolean' ||
+        !Array.isArray(result.data.cycles)
+      ) {
+        throw new ApiError('The server returned an unexpected approval history.', {
+          code: 'INVALID_RESPONSE',
+        })
+      }
+      return Object.freeze({
+        live: result.data.live,
+        cycles: result.data.cycles.map((cycle) =>
+          Object.freeze({
+            cycleNo: Number(cycle.cycleNo),
+            eventCode: String(cycle.eventCode ?? 'SUBMIT'),
+            status: String(cycle.status ?? ''),
+            currentStageNo: cycle.currentStageNo ?? null,
+            submittedAt: cycle.submittedAt ?? null,
+            submittedByName: cycle.submittedByName ?? null,
+            completedAt: cycle.completedAt ?? null,
+            stages: (cycle.stages ?? []).map((stage) => Object.freeze({ ...stage })),
+            tasks: (cycle.tasks ?? []).map((task) => Object.freeze({ ...task })),
+            actions: (cycle.actions ?? []).map((action) => Object.freeze({ ...action })),
+          }),
+        ),
+      })
     },
     async searchReplacementEmployees(search, { signal } = {}) {
       const result = await client.get(`${REQUISITIONS_BASE}/lookups/replacement-for`, {
@@ -885,6 +959,16 @@ export function createInterviewService({ client }) {
     },
     async remove(id) {
       await client.delete(`${INTERVIEWS_BASE}/${segment(id)}`)
+    },
+    // Workflow Manager V2: submit (or resubmit after rejection), then the saved record again.
+    async submitForApproval(id) {
+      // Starting approval writes the whole first level: allow a slow database link.
+      const result = await client.post(
+        `${INTERVIEWS_BASE}/${segment(id)}/submit`,
+        {},
+        { timeout: 60_000 },
+      )
+      return { record: await getById(id), eventCode: result.data?.eventCode ?? 'SUBMIT' }
     },
   })
 }

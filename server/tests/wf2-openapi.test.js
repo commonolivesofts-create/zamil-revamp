@@ -1,0 +1,60 @@
+/*
+ * Workflow Manager V2 OpenAPI contract: every route of the real V2 router is documented with
+ * session security, a WORKFLOW_MANAGER_V2 permission and — for every change — the CSRF header;
+ * and nothing is documented that the router does not serve.
+ */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { loadOpenApiSpec } from '../src/routes/docs.routes.js';
+import { createWf2Router } from '../src/modules/workflow-manager-v2/wf2.routes.js';
+
+const BASE = '/api/v1/workflow-v2';
+const noop = (_req, _res, next) => next();
+
+function servedRoutes() {
+  const services = new Proxy({}, { get: () => new Proxy({}, { get: () => async () => ({}) }) });
+  const router = createWf2Router({
+    services,
+    authenticate: noop,
+    authorize: () => noop,
+    auditService: { recordIndependently: async () => {} },
+  });
+  return router.stack
+    .filter((layer) => layer.route)
+    .flatMap((layer) =>
+      Object.keys(layer.route.methods).map((method) => [
+        method,
+        BASE + layer.route.path.replace(/:([A-Za-z]+)/g, '{$1}'),
+      ]),
+    );
+}
+
+describe('workflow manager V2 OpenAPI contract', () => {
+  it('documents exactly the served routes, with security, permission and CSRF', () => {
+    const { paths } = loadOpenApiSpec();
+    const served = servedRoutes();
+    assert.ok(served.length >= 20);
+    const documented = Object.entries(paths)
+      .filter(([path]) => path === BASE || path.startsWith(`${BASE}/`))
+      .flatMap(([path, item]) => Object.keys(item).map((method) => [method, path]));
+    const key = ([m, p]) => `${m.toUpperCase()} ${p}`;
+    assert.deepEqual(documented.map(key).sort(), served.map(key).sort());
+    for (const [method, path] of served) {
+      const operation = paths[path][method];
+      assert.deepEqual(operation.security, [{ sessionCookie: [] }], `${method} ${path} security`);
+      // Record workflow routes serve every form page: access is the form's own resource.
+      assert.match(
+        operation.description,
+        path.startsWith(`${BASE}/record-workflow`)
+          ? /form's own resource/
+          : /WORKFLOW_MANAGER_V2\.[A-Z_]+:[A-Z]+/,
+        `${path} permission`,
+      );
+      const csrf = (operation.parameters ?? []).some(
+        (p) => p.$ref === '#/components/parameters/CsrfToken',
+      );
+      assert.equal(csrf, method !== 'get', `${method} ${path} CSRF header`);
+      assert.deepEqual(operation.tags, ['Workflow Manager V2']);
+    }
+  });
+});

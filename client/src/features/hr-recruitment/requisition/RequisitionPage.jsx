@@ -46,6 +46,7 @@ import {
   requisitionProgress,
   REQUISITION_VALIDATION_FIELDS,
 } from './requisitionModel.js'
+import { ApprovalProgress } from './ApprovalProgress.jsx'
 
 const BASE = '/hr/recruitment/requisition'
 const service = hrRecruitmentServices.requisitions
@@ -75,7 +76,13 @@ export default function RequisitionPage() {
 
 const nameOf = (options, id) => options.find((option) => option.id === id)?.name ?? ''
 
-function RequisitionEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, record: savedRecord }) {
+function RequisitionEditor({
+  lookups,
+  lookupStatus,
+  lookupGlobalError,
+  reloadLookups,
+  record: savedRecord,
+}) {
   const navigate = useNavigate()
   const { user } = useAuth()
   const permissions = usePermissions()
@@ -95,6 +102,21 @@ function RequisitionEditor({ lookups, lookupStatus, lookupGlobalError, reloadLoo
   const [showErrors, setShowErrors] = useState(false)
   const [saving, setSaving] = useState(false)
   const [furthestUnlocked, setFurthestUnlocked] = useState(0)
+  // Bumped after a submit so the approval progress reloads.
+  const [approvalVersion, setApprovalVersion] = useState(0)
+  const [searchAllJobs, setSearchAllJobs] = useState(false)
+  const jobs = lookups.jobs
+  const jobsLoading = lookupStatus === 'loading'
+  const sectionsResource = useResource(
+    form.departmentId ? `hr-requisition-sections:${form.departmentId}` : null,
+    (signal) => service.getSections(form.departmentId, { signal }),
+  )
+  const scopedJobsResource = useResource(
+    form.departmentId && form.sectionId
+      ? `hr-requisition-jobs:${form.departmentId}:${form.sectionId}`
+      : null,
+    (signal) => service.getJobs(form.departmentId, form.sectionId, { signal }),
+  )
   const locked = isRequisitionLocked(record?.status) && !lookups.capabilities?.canManageTicket
   const canSave = record
     ? permissions.can(ACTIONS.REQUISITION_UPDATE)
@@ -150,7 +172,6 @@ function RequisitionEditor({ lookups, lookupStatus, lookupGlobalError, reloadLoo
   }
   const lead = leadTime(today, form.neededDate)
   const department = form.departmentName || nameOf(lookups.departments, form.departmentId)
-  const departmentsLoading = lookupStatus === 'loading'
   const lookupErrors = lookups.lookupErrors ?? []
   const lookupNotice =
     lookupStatus === 'loading' ? (
@@ -178,26 +199,36 @@ function RequisitionEditor({ lookups, lookupStatus, lookupGlobalError, reloadLoo
     form.totalPackage !== '' ? form.totalPackage : (budget.data?.totalPackage ?? '')
   const body = () => requisitionPayload({ ...form, totalPackage: packageValue })
   const updateJobTitle = (jobTitle, selectedJob = null) => {
-    const job =
-      selectedJob ??
-      lookups.jobs.find((item) => item.name.toLowerCase() === jobTitle.trim().toLowerCase())
-    const patch = { jobTitle, jobId: job?.id ?? '' }
-    if (job?.departmentId) {
-      const dept = lookups.departments.find((item) => item.id === job.departmentId)
-      patch.departmentId = dept?.id ?? ''
-      patch.departmentName = dept?.name ?? ''
-    } else if (job && form.jobId !== job.id) {
-      patch.departmentId = ''
-      patch.departmentName = ''
-    } else if (
-      !job &&
-      form.jobId &&
-      form.jobTitle.trim().toLowerCase() !== jobTitle.trim().toLowerCase()
-    ) {
-      patch.departmentId = ''
-      patch.departmentName = ''
-    }
-    editor.patch(patch)
+    const job = selectedJob ?? jobs.find((item) => item.name === jobTitle)
+    if (!job) return
+    editor.patch({
+      jobTitle: job.name,
+      jobId: String(job.jobId ?? job.id),
+      departmentId: job.departmentId,
+      departmentName: job.departmentName,
+      sectionId: job.sectionId,
+      sectionName: job.sectionName,
+    })
+  }
+  const updateDepartment = (option) => {
+    setSearchAllJobs(false)
+    editor.patch({
+      departmentId: option.id,
+      departmentName: option.name,
+      sectionId: '',
+      sectionName: '',
+      jobId: '',
+      jobTitle: '',
+    })
+  }
+  const updateSection = (option) => {
+    setSearchAllJobs(false)
+    editor.patch({
+      sectionId: option.id,
+      sectionName: option.name,
+      jobId: '',
+      jobTitle: '',
+    })
   }
 
   const save = async () => {
@@ -234,6 +265,52 @@ function RequisitionEditor({ lookups, lookupStatus, lookupGlobalError, reloadLoo
       return
     }
     save()
+  }
+  // Saves unsaved answers first, then hands the requisition to its approval workflow.
+  const canSubmit = canSave && (!record || ['Draft', 'Rejected'].includes(record.status))
+  const resubmit = record?.status === 'Rejected'
+  const askSubmit = () => {
+    if (progress.missing.length || fieldIssues.length) {
+      setShowErrors(true)
+      editor.reject(firstProblemStep)
+      return
+    }
+    setDialog('submit')
+  }
+  const submitForApproval = async () => {
+    if (saving || editor.pending) return
+    setSaving(true)
+    try {
+      const outcome = await editor.perform(
+        async ({ saved }) => {
+          let current = record
+          if (!current || editor.dirty) {
+            current = await service.saveDraft(
+              editor.recordId,
+              body(),
+              form.requestDate || today,
+              form.attachments,
+            )
+            saved(current)
+          }
+          const result = await service.submitForApproval(current.requisitionId)
+          saved(result.record)
+          return result
+        },
+        {
+          success: (result) =>
+            result.resumed
+              ? T.submitted.resumed(result.record.requisitionNumber)
+              : result.eventCode === 'RESUBMIT'
+                ? T.submitted.resubmitted(result.record.requisitionNumber)
+                : T.submitted.submitted(result.record.requisitionNumber),
+        },
+      )
+      if (outcome.status === 'success') setApprovalVersion((value) => value + 1)
+      setDialog(null)
+    } finally {
+      setSaving(false)
+    }
   }
   const removeAttachment = async (file) => {
     if (!record?.requisitionId || !file?.attachmentId || !canRemoveAttachment) return
@@ -448,16 +525,14 @@ function RequisitionEditor({ lookups, lookupStatus, lookupGlobalError, reloadLoo
           onClick: () => (step === 3 ? saveFromReview() : save()),
           disabled: !canSave,
         }}
-        // The owner requested a button only; approval integration belongs to the senior developer.
+        // Workflow Manager V2: the published workflow routes it to the approvers.
         secondaryAction={
-          canSave && (!record || ['Draft', 'Rejected'].includes(record.status))
+          canSubmit
             ? {
-                label: 'Submit for Approval',
+                label: resubmit ? T.submitted.resubmitAction : T.submitted.action,
                 icon: 'send',
-                onClick: () =>
-                  editor.showNotice(
-                    'The approval workflow is pending setup. This requisition has not been submitted.',
-                  ),
+                onClick: askSubmit,
+                disabled: editor.pending,
               }
             : null
         }
@@ -475,7 +550,7 @@ function RequisitionEditor({ lookups, lookupStatus, lookupGlobalError, reloadLoo
               <OrvexaIcon name="info" size={17} />
               <span>
                 <strong>Save Draft</strong> stores your requisition without starting the approval
-                workflow.
+                workflow. <strong>Submit for Approval</strong> sends it to your approvers.
               </span>
             </p>
           ) : null
@@ -553,6 +628,10 @@ function RequisitionEditor({ lookups, lookupStatus, lookupGlobalError, reloadLoo
                   : T.orbitReady
               }
             />
+            <ApprovalProgress
+              requisitionId={record?.requisitionId ?? null}
+              version={approvalVersion}
+            />
           </>
         }
       >
@@ -578,60 +657,106 @@ function RequisitionEditor({ lookups, lookupStatus, lookupGlobalError, reloadLoo
                   aria-readonly="true"
                 />
               </HrField>
-              <HrField id="rq-title" label={T.labels.jobTitle} required error={errors.jobTitle}>
-                <SearchableLookup
-                  id="rq-title"
-                  value={form.jobId}
-                  customValue={form.jobTitle}
-                  options={lookups.jobs.map((item) => ({
-                    code: item.id,
-                    id: item.id,
-                    name: item.name,
-                    departmentId: item.departmentId,
-                  }))}
-                  onChange={(option) => updateJobTitle(option.name, option)}
-                  onInputChange={updateJobTitle}
-                  maxLength={150}
-                  error={errors.jobTitle}
-                  required
-                  loading={lookupStatus === 'loading'}
-                  loadingLabel="Loading job titles…"
-                  placeholder={T.placeholders.jobTitle}
-                />
-              </HrField>
-              <HrField
-                id="rq-dept"
-                label={T.labels.department}
-                required
-                error={errors.departmentId}
-              >
-                <SearchableLookup
+              <div className="zrv-hr-grid zrv-hr-requisition-org-row">
+                <HrField
                   id="rq-dept"
-                  value={form.departmentId}
-                  disabled={departmentsLoading}
-                  loading={departmentsLoading}
-                  loadingLabel="Loading departments…"
-                  placeholder={
-                    departmentsLoading
-                      ? T.placeholders.loadingDepartments
-                      : T.placeholders.department
-                  }
-                  onChange={(dept) => {
-                    editor.patch({
-                      departmentId: dept?.id ?? '',
-                      departmentName: dept?.name ?? '',
-                    })
-                  }}
-                  options={lookups.departments.map((item) => ({
-                    code: item.id,
-                    id: item.id,
-                    name: item.name,
-                  }))}
+                  label={T.labels.department}
                   required
                   error={errors.departmentId}
-                  maxLength={150}
-                />
-              </HrField>
+                >
+                  <SearchableLookup
+                    id="rq-dept"
+                    value={form.departmentId}
+                    customValue={form.departmentName}
+                    options={lookups.departments.map((item) => ({
+                      code: item.id,
+                      id: item.id,
+                      name: item.name,
+                    }))}
+                    loading={jobsLoading}
+                    onChange={updateDepartment}
+                    placeholder={T.placeholders.department}
+                    required
+                    error={errors.departmentId}
+                  />
+                </HrField>
+                <HrField id="rq-section" label="Section" required error={errors.sectionId}>
+                  <SearchableLookup
+                    id="rq-section"
+                    key={`rq-section-${form.departmentId}`}
+                    value={form.sectionId}
+                    customValue={form.sectionName}
+                    disabled={!form.departmentId}
+                    loading={sectionsResource.status === 'loading'}
+                    options={(sectionsResource.data ?? []).map((item) => ({
+                      code: item.id,
+                      id: item.id,
+                      name: item.name,
+                    }))}
+                    onChange={updateSection}
+                    placeholder={
+                      form.departmentId ? 'Search or select a section' : 'Select a department first'
+                    }
+                    error={errors.sectionId}
+                    required
+                    noResults={
+                      sectionsResource.status === 'error'
+                        ? 'Sections could not be loaded'
+                        : 'No sections mapped to this department'
+                    }
+                  />
+                </HrField>
+                <HrField id="rq-title" label={T.labels.jobTitle} required error={errors.jobTitle}>
+                  <SearchableLookup
+                    id="rq-title"
+                    key={`rq-title-${form.departmentId}-${form.sectionId}`}
+                    value={
+                      form.jobId && form.departmentId && form.sectionId
+                        ? JSON.stringify([form.jobId, form.departmentId, form.sectionId])
+                        : ''
+                    }
+                    customValue={form.jobTitle}
+                    options={(form.departmentId && form.sectionId && !searchAllJobs
+                      ? (scopedJobsResource.data ?? [])
+                      : jobs
+                    ).map((item) => ({
+                      code: JSON.stringify([item.id, item.departmentId, item.sectionId]),
+                      id: item.id,
+                      jobId: item.id,
+                      departmentId: item.departmentId,
+                      departmentName: item.departmentName,
+                      sectionId: item.sectionId,
+                      sectionName: item.sectionName,
+                      name: item.name,
+                      description: [item.departmentName, item.sectionName]
+                        .filter(Boolean)
+                        .join(' | '),
+                    }))}
+                    onChange={(option) => {
+                      updateJobTitle(option.name, option)
+                      setSearchAllJobs(false)
+                    }}
+                    onInputChange={(query) => setSearchAllJobs(Boolean(query.trim()))}
+                    maxLength={150}
+                    error={errors.jobTitle}
+                    required
+                    searchPending={
+                      form.departmentId && form.sectionId && !searchAllJobs
+                        ? scopedJobsResource.status === 'loading'
+                        : jobsLoading
+                    }
+                    noResults={
+                      scopedJobsResource.status === 'error' &&
+                      form.departmentId &&
+                      form.sectionId &&
+                      !searchAllJobs
+                        ? 'Job titles could not be loaded'
+                        : 'No mapped job titles found'
+                    }
+                    placeholder={T.placeholders.jobTitle}
+                  />
+                </HrField>
+              </div>
               <HrField
                 id="rq-need"
                 label={T.labels.neededDate}
@@ -899,6 +1024,21 @@ function RequisitionEditor({ lookups, lookupStatus, lookupGlobalError, reloadLoo
             setDialog(null)
             navigate(path)
           }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'submit' && (
+        <ConfirmDialog
+          title={resubmit ? T.submitted.resubmitTitle : T.submitted.title}
+          description={
+            editor.dirty || !record
+              ? `${T.submitted.body} ${T.submitted.savesFirst}`
+              : T.submitted.body
+          }
+          confirmLabel={resubmit ? T.submitted.resubmitAction : T.submitted.action}
+          pending={editor.pending}
+          feedback={editor.feedback}
+          onConfirm={submitForApproval}
           onClose={() => setDialog(null)}
         />
       )}

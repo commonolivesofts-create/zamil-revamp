@@ -2,7 +2,12 @@
 // to the existing /hr/requisitions API by hrRecruitmentService.js.
 import { REQUISITION_TEXT } from '../hrRecruitmentText.js'
 import { daysBetween } from '../shared/hrFormat.js'
-import { normalizeNotes, normalizeShortText, textLimitError } from '../shared/formValidation.js'
+import {
+  normalizeDigits,
+  normalizeNotes,
+  normalizeShortText,
+  textLimitError,
+} from '../shared/formValidation.js'
 
 export const REQUISITION_STATUSES = Object.freeze(['Draft', 'Inprocess', 'Approved', 'Rejected'])
 export const REASONS = Object.freeze(['REPLACEMENT', 'ADDITION'])
@@ -22,6 +27,8 @@ export const REQUISITION_VALIDATION_FIELDS = Object.freeze(
       ['jobName', 'jobTitle', 0, 'Job title'],
       ['deptId', 'departmentId', 0, 'Department'],
       ['deptName', 'departmentId', 0, 'Department'],
+      ['sectionId', 'sectionId', 0, 'Section'],
+      ['sectionName', 'sectionId', 0, 'Section'],
       ['dateNeeded', 'neededDate', 0, 'Needed date'],
       ['requestDate', 'requestDate', 0, 'Request date'],
       ['remark', 'remark', 0, 'Remark'],
@@ -57,6 +64,8 @@ export function blankRequisition(today = '') {
     jobTitle: '',
     departmentId: '',
     departmentName: '',
+    sectionId: '',
+    sectionName: '',
     neededDate: today,
     remark: '',
     reason: '',
@@ -88,6 +97,8 @@ export function requisitionFormFromRecord(record, today = '') {
     jobTitle: record.jobTitle,
     departmentId: record.departmentId ?? '',
     departmentName: record.departmentName,
+    sectionId: record.sectionId ?? '',
+    sectionName: record.sectionName ?? '',
     neededDate: record.neededDate || today,
     remark: record.remark,
     reason: record.reason,
@@ -120,6 +131,8 @@ export function requisitionPayload(form) {
     jobName: normalizeShortText(form.jobTitle),
     deptId: form.departmentId,
     deptName: normalizeShortText(form.departmentName),
+    sectionId: form.sectionId,
+    sectionName: normalizeShortText(form.sectionName),
     dateNeeded: form.neededDate,
     reasonOfReq: reason === 'REPLACEMENT' ? 'Replacement' : reason === 'ADDITION' ? 'Addition' : '',
     replacementFor: reason === 'REPLACEMENT' ? normalizeShortText(form.replacementFor) : '',
@@ -148,20 +161,32 @@ export function requisitionFieldIssues(form) {
   }
   check(0, 'jobTitle', 'Job title', form.jobTitle, 150)
   check(0, 'departmentId', 'Department', form.departmentName, 150)
+  check(0, 'sectionId', 'Section', form.sectionName, 150)
   check(0, 'remark', 'Remark', form.remark, 1000, true)
+  const remark = normalizeNotes(form.remark)
+  if (remark && [...remark.replace(/\s/gu, '')].length < 4) {
+    issues.push({
+      step: 0,
+      key: 'remark',
+      message: 'Enter at least 4 non-whitespace characters for the remark.',
+    })
+  }
   if (form.reason === 'REPLACEMENT')
     check(1, 'replacementFor', 'Replacement for', form.replacementFor, 1000)
   if (form.reason === 'ADDITION')
     check(1, 'additionReason', 'Reason for addition', form.additionReason, 1000, true)
+  const budgetedSalary = normalizeDigits(form.budgetedSalary).trim()
   if (
     form.budgeted === 'yes' &&
-    form.budgetedSalary !== '' &&
-    !/^\d+(?:\.\d{1,2})?$/.test(String(form.budgetedSalary).trim())
+    budgetedSalary !== '' &&
+    (!/^\d+(?:\.\d{1,2})?$/.test(budgetedSalary) ||
+      !Number.isFinite(Number(budgetedSalary)) ||
+      Number(budgetedSalary) <= 0)
   ) {
     issues.push({
       step: 1,
       key: 'budgetedSalary',
-      message: 'Enter a nonnegative salary with up to two decimal places.',
+      message: 'Enter a salary greater than 0 with up to two decimal places.',
     })
   }
   check(2, 'skills', 'Skills and knowledge', form.skills, 2000)
@@ -173,13 +198,18 @@ export function requisitionChecks(form) {
   const label = REQUISITION_TEXT.checks
   const addition = form.reason === 'ADDITION'
   const checks = [
-    { step: 0, key: 'jobTitle', ok: Boolean(form.jobTitle.trim()) },
-    // The backend accepts a free-text department name with a nullable ID.
+    { step: 0, key: 'jobTitle', ok: Boolean(form.jobId && form.jobTitle.trim()) },
     {
       step: 0,
       key: 'departmentId',
       label: label.department,
-      ok: Boolean(form.departmentName.trim()),
+      ok: Boolean(form.departmentId && form.departmentName.trim()),
+    },
+    {
+      step: 0,
+      key: 'sectionId',
+      label: 'Section',
+      ok: Boolean(form.sectionId && form.sectionName.trim()),
     },
     { step: 0, key: 'neededDate', ok: Boolean(form.neededDate) },
     { step: 1, key: 'reason', ok: REASONS.includes(form.reason) },
@@ -195,7 +225,10 @@ export function requisitionChecks(form) {
             step: 1,
             key: 'budgetedSalary',
             label: label.budgetedSalary,
-            ok: String(form.budgetedSalary).trim() !== '',
+            ok: (() => {
+              const value = normalizeDigits(form.budgetedSalary).trim()
+              return /^\d+(?:\.\d{1,2})?$/.test(value) && Number(value) > 0
+            })(),
           },
         ]
       : []),

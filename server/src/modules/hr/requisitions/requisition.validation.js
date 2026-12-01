@@ -22,6 +22,26 @@ const requiredText = (max) =>
 const date = Joi.string().isoDate();
 const yn = Joi.string().valid('Y', 'N');
 const experienceRange = Joi.string().valid('0 - 2', '2 - 5', '5 - 10', '> 10');
+const positiveMoney = Joi.number()
+  .positive()
+  .custom((value, helpers) =>
+    Math.abs(value * 100 - Math.round(value * 100)) < 1e-8
+      ? value
+      : helpers.error('number.precision', { limit: 2 }),
+  )
+  .messages({
+    'number.positive': '{{#label}} must be greater than 0',
+    'number.precision': '{{#label}} must have no more than {{#limit}} decimal places',
+  });
+const remarkText = dbText(1000, { multiline: true })
+  .custom((value, helpers) => {
+    if (value && [...value.replace(/\s/gu, '')].length < 4)
+      return helpers.error('remark.minCharacters', { limit: 4 });
+    return value;
+  })
+  .messages({
+    'remark.minCharacters': '{{#label}} must contain at least 4 non-whitespace characters',
+  });
 
 export const emptyQuerySchema = Joi.object({});
 export const emptyBodySchema = Joi.object({});
@@ -34,10 +54,12 @@ export const attachmentParams = Joi.object({
 
 // README §9 validation rules shared by insert and update.
 const writeFields = {
-  jobId: nullableId,
+  jobId: nullableId.required(),
   jobName: dbText(150, { required: true }),
-  deptId: nullableId,
+  deptId: nullableId.required(),
   deptName: dbText(150, { required: true }),
+  sectionId: dbText(150, { required: true }),
+  sectionName: dbText(150, { required: true }),
   dateNeeded: date.required(),
   reasonOfReq: Joi.string().valid('Replacement', 'Addition').required(),
   replacementFor: Joi.when('reasonOfReq', {
@@ -51,7 +73,11 @@ const writeFields = {
     otherwise: dbText(1000, { multiline: true }),
   }),
   budgeted: yn.default('N'),
-  budgetedSal: Joi.number().min(0).default(0),
+  budgetedSal: Joi.when('budgeted', {
+    is: 'Y',
+    then: positiveMoney.required(),
+    otherwise: Joi.number().min(0).empty('').default(0),
+  }),
   highSchool: yn.default('N'),
   diploma: yn.default('N'),
   higherDiploma: yn.default('N'),
@@ -61,7 +87,7 @@ const writeFields = {
   workExp: experienceRange.default('0 - 2'),
   skills: dbText(2000),
   other: dbText(2000, { multiline: true }),
-  remark: dbText(1000, { multiline: true }),
+  remark: remarkText,
   totalPackage: Joi.number().min(0).allow(null).optional(),
 };
 
@@ -122,6 +148,15 @@ export const budgetQuerySchema = Joi.object({ fullName: requiredText(200) });
 export const replacementForQuerySchema = Joi.object({
   search: Joi.string().trim().min(1).max(100).pattern(NO_CONTROL_CHARACTERS),
 });
+export const sectionsQuerySchema = Joi.object({
+  departmentId: Joi.string()
+    .pattern(/^[1-9][0-9]{0,18}$/)
+    .required(),
+});
+export const mappedJobsQuerySchema = Joi.object({
+  departmentId: Joi.string().pattern(/^[1-9][0-9]{0,18}$/),
+  sectionId: Joi.string().trim().min(1).max(150).pattern(NO_CONTROL_CHARACTERS),
+}).and('departmentId', 'sectionId');
 
 // Attachment policy (README §9): legacy extension allowlist plus the owner-approved
 // size cap (10 MB per file) and per-request count cap (10 files).

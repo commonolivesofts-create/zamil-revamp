@@ -718,10 +718,10 @@ test('sick leave report: a row opens the saved request like the employment offer
     /SickLeaveSkeleton/,
     'loading inherits the employment offer letter skeleton',
   )
-  assert.match(
+  assert.doesNotMatch(
     preview,
-    /<SickLeavePreview[\s\S]*<SickLeaveWorkflowActions/,
-    'the approval decision sits below the paper',
+    /SickLeaveWorkflowActions/,
+    'decisions are made in the Workflow Manager worklist, not on the report',
   )
 
   const actions = await read(
@@ -729,14 +729,7 @@ test('sick leave report: a row opens the saved request like the employment offer
   )
   assert.match(actions, /to=\{path\}/, 'Edit opens the request form')
   assert.match(actions, /usePrintSickLeave/)
-  assert.match(
-    actions,
-    /<RecruitmentToast feedback=\{notice\}/,
-    'the workflow notice is the recruitment toast',
-  )
-  assert.match(actions, /kind: 'info'/)
-  assert.match(actions, /approval workflow is pending setup/)
-  assert.match(actions, /Approve[\s\S]*Reject/)
+  assert.doesNotMatch(actions, /approval workflow is pending setup|>Approve<|>Reject</)
   assert.match(
     actions,
     /zrv-ir-sick-leave-print/,
@@ -909,26 +902,20 @@ test('letters reports: a row opens the saved record like the sick leave drawer',
   }
 })
 
-test('letters reports: only the business visa request has the approval decision', async () => {
+test('letters reports: no placeholder approval decision (decided in the Workflow Manager worklist)', async () => {
   const shared = await read('../src/features/hr-employee-services/shared/LetterReportActions.jsx')
   assert.match(
     shared,
     /zrv-ir-letter-print/,
     'printing renders the saved letter in a hidden target',
   )
-  assert.match(shared, /approval workflow is pending setup/)
-  assert.match(shared, /Approve[\s\S]*Reject/)
+  assert.doesNotMatch(shared, /approval workflow is pending setup|LetterWorkflowActions/)
 
   const businessVisa = await read(
     '../src/features/hr-employee-services/businessVisa/BusinessVisaReportPreview.jsx',
   )
-  assert.match(
-    businessVisa,
-    /<LetterWorkflowActions/,
-    'the legacy request workflow gets Approve/Reject',
-  )
-  assert.match(businessVisa, /workflow=\{/, 'the decision sits below the paper')
-  for (const item of LETTER_REPORTS.filter((entry) => entry.module !== 'businessVisa')) {
+  assert.doesNotMatch(businessVisa, /LetterWorkflowActions/)
+  for (const item of LETTER_REPORTS) {
     const preview = await read(
       `../src/features/hr-employee-services/${item.module}/${item.preview}`,
     )
@@ -948,12 +935,12 @@ test('letters reports: only the business visa request has the approval decision'
   const css = await read('../src/styles/hr-employee-services-forms.css')
   assert.match(css, /\.zrv-ir-letter-preview__bar/)
   assert.match(css, /\.zrv-ir-letter-skeleton/)
-  assert.match(css, /\.zrv-ir-letter-workflow/)
+  assert.doesNotMatch(css, /.zrv-ir-letter-workflow/)
   assert.match(css, /@page letter-report/)
   assert.match(css, /\.zrv-ir-letter-print/)
 })
 
-test('letters reports: the skeleton fills the drawer and the decision stays at the bottom', async () => {
+test('letters reports: the skeleton fills the drawer', async () => {
   const css = await read('../src/styles/hr-employee-services-forms.css')
   // The module class also matches the form's two-column grid rule. The drawer
   // resets it to a full-width flex column so the paper and the skeleton fill
@@ -967,12 +954,6 @@ test('letters reports: the skeleton fills the drawer and the decision stays at t
     const block = css.match(rule)?.[0] ?? ''
     assert.match(block, /width: 100%/, `${selector}: spans the drawer width`)
     assert.match(block, /max-width: none/, `${selector}: no max-width caps the drawer`)
-  }
-  for (const selector of ['.zrv-ir-letter-workflow', '.zrv-ir-sick-leave-workflow']) {
-    const block = css.match(new RegExp(`\\${selector} \\{[\\s\\S]*?\\}`))?.[0] ?? ''
-    assert.match(block, /position: sticky/, `${selector}: pinned to the drawer`)
-    assert.match(block, /bottom:/, `${selector}: pinned to the drawer bottom`)
-    assert.match(block, /margin-top: auto/, `${selector}: pushed below the paper`)
   }
 })
 
