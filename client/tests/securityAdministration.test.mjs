@@ -1024,6 +1024,7 @@ test('detail pages are guarded like their list but never listed or searchable', 
       .filter((route) => route.nav === false && route.section !== 'security')
       .map((route) => [route.id, route.section]),
     [
+      ['notifications', 'workspace'],
       ...[
         'hr-requisition-report',
         'hr-requisition-record',
@@ -1072,7 +1073,14 @@ test('detail pages are guarded like their list but never listed or searchable', 
         'workflow-source-version-new',
         'workflow-source-version',
       ].map((id) => [id, 'workflow-manager']),
-      ...['wf2-request', 'wf2-form-new', 'wf2-form', 'wf2-form-mapping', 'wf2-template', 'wf2-workflow'].map((id) => [id, 'workflow-manager-v2']),
+      ...[
+        'wf2-request',
+        'wf2-form-new',
+        'wf2-form',
+        'wf2-form-mapping',
+        'wf2-template',
+        'wf2-workflow',
+      ].map((id) => [id, 'workflow-manager-v2']),
     ],
   )
   for (const route of details) {

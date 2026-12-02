@@ -986,6 +986,112 @@ export async function outboxCounts(connection) {
   return Object.fromEntries(result.map((r) => [r.STATUS, r.N]));
 }
 
+// --- in-app notifications ---------------------------------------------------------------------------
+export async function insertNotification(connection, n) {
+  const result = await connection.execute(
+    `INSERT INTO xx_zrv_wf2_notifications
+       (recipient_user_id, instance_id, stage_id, task_id, event_code, dedupe_key, created_at)
+     VALUES (:recipientUserId, :instanceId, :stageId, :taskId, :eventCode, :dedupeKey, :createdAt)
+     RETURNING notification_id INTO :id`,
+    {
+      recipientUserId: n.recipientUserId,
+      instanceId: n.instanceId,
+      stageId: n.stageId ?? null,
+      taskId: n.taskId ?? null,
+      eventCode: n.eventCode,
+      dedupeKey: n.dedupeKey.slice(0, 200),
+      createdAt: tsIn(n.createdAt),
+      id: idOut(),
+    },
+  );
+  return result.outBinds.id[0];
+}
+
+const mapNotification = (n) => ({
+  notificationId: n.NOTIFICATION_ID,
+  instanceId: n.INSTANCE_ID,
+  stageId: n.STAGE_ID ?? null,
+  taskId: n.TASK_ID ?? null,
+  eventCode: n.EVENT_CODE,
+  createdAt: iso(n.CREATED_AT),
+  readAt: iso(n.READ_AT),
+  formName: n.FORM_NAME,
+  reference: n.RECORD_REFERENCE ?? null,
+  levelName: n.LEVEL_NAME ?? null,
+  cycleNo: n.CYCLE_NO,
+});
+
+export async function listNotificationsFor(
+  connection,
+  userId,
+  { limit, offset, readStatus = 'ALL', category },
+) {
+  const where = ['n.recipient_user_id = :userId'];
+  const binds = { userId };
+  if (readStatus === 'UNREAD') where.push('n.read_at IS NULL');
+  if (readStatus === 'READ') where.push('n.read_at IS NOT NULL');
+  if (category === 'APPROVALS') where.push("n.event_code = 'TASK_ASSIGNED'");
+  if (category === 'OUTCOMES') where.push("n.event_code IN ('APPROVED', 'REJECTED', 'RETURNED')");
+  if (category === 'SYSTEM') where.push("n.event_code = 'CANCELLED'");
+  const clause = `WHERE ${where.join(' AND ')}`;
+
+  const [{ TOTAL: total }] = await rows(
+    connection,
+    `SELECT COUNT(*) AS total FROM xx_zrv_wf2_notifications n ${clause}`,
+    binds,
+  );
+  const items = await rows(
+    connection,
+    `SELECT n.notification_id, n.instance_id, n.stage_id, n.task_id, n.event_code,
+            n.created_at, n.read_at, f.form_name, i.record_reference, i.cycle_no, s.level_name
+       FROM xx_zrv_wf2_notifications n
+       JOIN xx_zrv_wf2_instances i ON i.instance_id = n.instance_id
+       JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
+       LEFT JOIN xx_zrv_wf2_stages s ON s.stage_id = n.stage_id
+      ${clause}
+      ORDER BY n.created_at DESC, n.notification_id DESC
+      OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY`,
+    { ...binds, offset, limit },
+    {
+      NOTIFICATION_ID: ID,
+      INSTANCE_ID: ID,
+      STAGE_ID: ID,
+      TASK_ID: ID,
+    },
+  );
+  return { total, items: items.map(mapNotification) };
+}
+
+export async function unreadNotificationsCount(connection, userId) {
+  const [{ TOTAL: total }] = await rows(
+    connection,
+    `SELECT COUNT(*) AS total FROM xx_zrv_wf2_notifications
+      WHERE recipient_user_id = :userId AND read_at IS NULL`,
+    { userId },
+  );
+  return total;
+}
+
+export async function markNotificationRead(connection, notificationId, { userId, readAt }) {
+  const result = await connection.execute(
+    `UPDATE xx_zrv_wf2_notifications
+        SET read_at = NVL(read_at, :readAt)
+      WHERE notification_id = :notificationId AND recipient_user_id = :userId`,
+    { readAt: tsIn(readAt), notificationId, userId },
+  );
+  return result.rowsAffected === 1;
+}
+
+export async function markAllNotificationsRead(connection, userId, readAt) {
+  const result = await connection.execute(
+    `UPDATE xx_zrv_wf2_notifications
+        SET read_at = :readAt
+      WHERE recipient_user_id = :userId AND read_at IS NULL`,
+    { readAt: tsIn(readAt), userId },
+  );
+  return result.rowsAffected;
+}
+
 // --- timing: reminders and escalation (E5) -------------------------------------------------------------
 /** Open tasks whose reminder or escalation moment has passed. */
 export async function dueTasks(connection, { at, limit }) {

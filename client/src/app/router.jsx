@@ -85,6 +85,7 @@ import {
   SourceVersionListPage,
   SourceVersionEditorPage,
   Wf2OverviewPage,
+  Wf2NotificationsPage,
   Wf2FormsPage,
   Wf2FormPage,
   Wf2MappingPage,
@@ -654,6 +655,11 @@ export const router = createBrowserRouter([
                     path: 'workflow-manager-v2',
                     handle: { routeId: 'wf2-overview' },
                     element: <Wf2OverviewPage />,
+                  },
+                  {
+                    path: 'notifications',
+                    handle: { routeId: 'notifications' },
+                    element: <Wf2NotificationsPage />,
                   },
                   {
                     path: 'workflow-manager-v2/forms',

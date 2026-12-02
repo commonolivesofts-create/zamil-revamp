@@ -17,6 +17,15 @@ export default defineModule({
       order: 10,
     },
     {
+      id: 'notifications',
+      path: '/notifications',
+      title: 'Notifications',
+      icon: 'bell',
+      group: 'workspace',
+      order: 15,
+      hidden: true,
+    },
+    {
       id: 'pending-worklist',
       path: '/worklist/pending',
       title: 'Pending Worklist',

@@ -1,4 +1,12 @@
-import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 
 import { Link, Outlet, useLocation } from 'react-router'
 
@@ -10,6 +18,7 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 
 import useOrvexaLayout from '@/hooks/useOrvexaLayout.js'
 import useAuth from '@/features/auth/useAuth.js'
+import { NotificationPreferencesContext } from '@/features/workflow-manager-v2/notificationPreferences.js'
 import RouteLoading from '@/components/feedback/RouteLoading.jsx'
 import AppErrorBoundary from '@/app/AppErrorBoundary.jsx'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
@@ -30,6 +39,20 @@ export default function AdminLayout() {
   const { status, password } = useAuth()
 
   const preferences = useOrvexaLayout()
+  const notificationPreferences = useMemo(
+    () => ({
+      alertsActive: preferences.notificationAlertsActive,
+      setAlertsEnabled: preferences.setNotificationAlertsEnabled,
+      muteUntil: preferences.notificationMuteUntil,
+      setMuteUntil: preferences.setNotificationMuteUntil,
+    }),
+    [
+      preferences.notificationAlertsActive,
+      preferences.notificationMuteUntil,
+      preferences.setNotificationAlertsEnabled,
+      preferences.setNotificationMuteUntil,
+    ],
+  )
 
   const [mobileOpen, setMobileOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -263,8 +286,12 @@ export default function AdminLayout() {
             mobileOpen={mobileOpen}
             sidebarMode={preferences.sidebarMode}
             setSidebarMode={preferences.setSidebarMode}
+            density={preferences.density}
+            setDensity={preferences.setDensity}
             theme={preferences.theme}
             setTheme={preferences.setTheme}
+            notificationAlertsActive={preferences.notificationAlertsActive}
+            setNotificationAlertsEnabled={preferences.setNotificationAlertsEnabled}
             onOpenSettings={() => {
               setSettingsOpen(true)
               setCommandOpen(false)
@@ -326,11 +353,18 @@ export default function AdminLayout() {
               inline
               onRetry={() => setContentReloadKey((key) => key + 1)}
             >
-              <div className="zrv-main-route-content">
-                <Suspense key={`${location.pathname}:${location.key}`} fallback={<RouteLoading />}>
-                  <Outlet />
-                </Suspense>
-              </div>
+              <NotificationPreferencesContext.Provider
+                value={notificationPreferences}
+              >
+                <div className="zrv-main-route-content">
+                  <Suspense
+                    key={`${location.pathname}:${location.key}`}
+                    fallback={<RouteLoading />}
+                  >
+                    <Outlet />
+                  </Suspense>
+                </div>
+              </NotificationPreferencesContext.Provider>
             </AppErrorBoundary>
             {apiUnavailable && apiUnavailable.placement !== 'resource' && (
               <div className="zrv-global-error-region">

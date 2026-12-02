@@ -1,14 +1,16 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { formatInstant } from '@/features/security-administration/adminFeedback.js'
 import {
   ConfirmDialog,
+  Dialog,
   DetailList,
   Panel,
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
+import '@/styles/wf2-interview-review.css'
 import { AskInfoDialog, InformationPanel } from '../components/Information.jsx'
 import { HistoryTimeline, RequestJourney, RequestNow } from '../components/RequestJourney.jsx'
 import TransferDialog from '../components/TransferDialog.jsx'
@@ -23,6 +25,10 @@ import {
 } from '../wf2RuntimeModel.js'
 import { wf2Service } from '../wf2Service.js'
 import '@/styles/workflow-manager-v2.css'
+
+const InterviewAssessmentReviewDrawer = lazy(
+  () => import('@/features/hr-recruitment/interview/InterviewAssessmentReviewDrawer.jsx'),
+)
 
 const CONFIRM = {
   REJECT:
@@ -43,6 +49,7 @@ export default function Wf2RequestPage() {
   const [asking, setAsking] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
+  const [viewingAssessmentId, setViewingAssessmentId] = useState(null)
   const transferred = (message) => {
     setTransfer(null)
     setAsking(false)
@@ -68,6 +75,15 @@ export default function Wf2RequestPage() {
               <Link className="btn-secondary" to={PATHS.worklist}>
                 <OrvexaIcon name="arrow-left" className="size-4" /> My approvals
               </Link>
+              {interviewAssessmentId(r) && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setViewingAssessmentId(interviewAssessmentId(r))}
+                >
+                  <OrvexaIcon name="eye" className="size-4" /> View
+                </button>
+              )}
               {r.recordLink && (
                 <Link className="btn-secondary" to={r.recordLink}>
                   <OrvexaIcon name="external-link" className="size-4" /> Open the form
@@ -233,9 +249,45 @@ export default function Wf2RequestPage() {
               <HistoryTimeline actions={r.actions} />
             </Panel>
           </div>
+          {viewingAssessmentId === interviewAssessmentId(r) && viewingAssessmentId && (
+            <Suspense
+              fallback={
+                <InterviewAssessmentReviewLoading onClose={() => setViewingAssessmentId(null)} />
+              }
+            >
+              <InterviewAssessmentReviewDrawer
+                assessmentId={viewingAssessmentId}
+                onClose={() => setViewingAssessmentId(null)}
+              />
+            </Suspense>
+          )}
         </Wf2Page>
       )}
     </ResourceState>
+  )
+}
+
+function interviewAssessmentId(request) {
+  if (request.formCode !== 'INTERVIEW_ASSESSMENTS' || !request.recordLink) return null
+  const path = request.recordLink.split(/[?#]/, 1)[0]
+  return /^\/hr\/recruitment\/interview\/(\d+)\/?$/.exec(path)?.[1] ?? null
+}
+
+function InterviewAssessmentReviewLoading({ onClose }) {
+  return (
+    <div className="zrv-hr zrv-hr-rp-drawer zrv-wf2-interview-review-drawer">
+      <Dialog title="Loading interview assessment" onClose={onClose}>
+        <button
+          type="button"
+          className="zrv-hr-rp-drawer__x"
+          onClick={onClose}
+          aria-label="Close interview assessment"
+        >
+          <OrvexaIcon name="x" size={18} />
+        </button>
+        <p role="status">Loading assessment details…</p>
+      </Dialog>
+    </div>
   )
 }
 

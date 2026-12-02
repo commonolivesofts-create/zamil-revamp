@@ -29,6 +29,20 @@ const LOADING_SECTIONS = Object.freeze([
     type: 'scores',
   },
   {
+    title: 'Personal specification',
+    icon: 'clipboard-check',
+    description: 'Individual scores (1–5 or N/A) and remarks',
+    columns: 2,
+    rows: 9,
+  },
+  {
+    title: 'Competency',
+    icon: 'list-checks',
+    description: 'Individual scores (1–5 or N/A) and remarks',
+    columns: 2,
+    rows: 7,
+  },
+  {
     title: 'Assessment details',
     icon: 'clipboard-check',
     description: 'Complete saved record and interview details',
@@ -63,6 +77,15 @@ const date = (value) => (value ? enDate(value) : COMMON_TEXT.dash)
 const text = (value) => value || COMMON_TEXT.dash
 const amount = (value) => (value == null || value === '' ? COMMON_TEXT.dash : formatAmount(value))
 const yesNo = (value) => (value ? 'Yes' : COMMON_TEXT.dash)
+const ratingFacts = (keys, ratings) =>
+  keys.flatMap((key) => {
+    const [label] = T.criteria[key]
+    const value = ratings?.[key]
+    return [
+      [label, value?.rating == null ? COMMON_TEXT.dash : String(value.rating)],
+      [`${label} remark`, value?.remark],
+    ]
+  })
 
 // Rich, consistent drawer content for one interview assessment: the saved
 // record, candidate profile, compensation, panel and score summary. The report
@@ -122,6 +145,36 @@ export function InterviewDetails({ row }) {
                   ]}
                 />
               )}
+            </DetailSection>
+
+            <DetailSection
+              label="Personal specification"
+              icon="clipboard-check"
+              title="Personal specification"
+              description="Individual scores (1–5 or N/A) and remarks"
+            >
+              <DetailFacts
+                columns={2}
+                facts={[
+                  ...ratingFacts(SPEC_KEYS, detail.personalSpecification),
+                  ['Personal specification remarks', detail.personalSpecificationRemarks],
+                ]}
+              />
+            </DetailSection>
+
+            <DetailSection
+              label="Competency"
+              icon="list-checks"
+              title="Competency"
+              description="Individual scores (1–5 or N/A) and remarks"
+            >
+              <DetailFacts
+                columns={2}
+                facts={[
+                  ...ratingFacts(COMP_KEYS, detail.competency),
+                  ['Competency remarks', detail.competencyRemarks],
+                ]}
+              />
             </DetailSection>
 
             <DetailSection

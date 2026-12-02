@@ -212,8 +212,15 @@ export const SourceVersionEditorPage = lazy(
 export const Wf2OverviewPage = lazy(
   () => import('@/features/workflow-manager-v2/pages/Wf2OverviewPage.jsx'),
 )
-export const Wf2FormsPage = lazy(() => import('@/features/workflow-manager-v2/pages/Wf2FormsPage.jsx'))
-export const Wf2FormPage = lazy(() => import('@/features/workflow-manager-v2/pages/Wf2FormPage.jsx'))
+export const Wf2NotificationsPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2NotificationsPage.jsx'),
+)
+export const Wf2FormsPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2FormsPage.jsx'),
+)
+export const Wf2FormPage = lazy(
+  () => import('@/features/workflow-manager-v2/pages/Wf2FormPage.jsx'),
+)
 export const Wf2WorkflowsPage = lazy(
   () => import('@/features/workflow-manager-v2/pages/Wf2WorkflowsPage.jsx'),
 )
