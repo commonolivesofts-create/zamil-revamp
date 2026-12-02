@@ -236,11 +236,8 @@ export default function Header({
   setDensity,
   theme,
   setTheme,
-  notificationAlertsEnabled,
   notificationAlertsActive,
-  notificationMuteUntil,
   setNotificationAlertsEnabled,
-  setNotificationMuteUntil,
   onOpenSettings,
   onOpenCommand,
   onUnavailable,
@@ -364,15 +361,6 @@ export default function Header({
           </span>
         </button>
         <div className="ml-auto flex items-center gap-1.5 topbar-tools" ref={dropdownRegion}>
-          <Wf2NotificationBell
-            openMenu={openMenu}
-            toggleMenu={setOpenMenu}
-            alertsEnabled={notificationAlertsEnabled}
-            alertsActive={notificationAlertsActive}
-            muteUntil={notificationMuteUntil}
-            setAlertsEnabled={setNotificationAlertsEnabled}
-            setMuteUntil={setNotificationMuteUntil}
-          />
           <div
             className={`dropdown relative zrv-topbar-control${layoutOpen ? ' is-open' : ''}`}
             data-orvexa-dropdown
@@ -402,6 +390,12 @@ export default function Header({
               onClose={() => setOpenMenu(null)}
             />
           </div>
+          <Wf2NotificationBell
+            openMenu={openMenu}
+            toggleMenu={setOpenMenu}
+            alertsActive={notificationAlertsActive}
+            setAlertsEnabled={setNotificationAlertsEnabled}
+          />
           <div
             className={`dropdown relative zrv-topbar-control${themeOpen ? ' is-open' : ''}`}
             data-orvexa-dropdown

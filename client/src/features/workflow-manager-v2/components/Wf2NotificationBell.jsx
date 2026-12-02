@@ -1,7 +1,16 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+import { toast as applicationToast } from '@/components/feedback/toastStore.js'
 import { formatInstant, describeFailure } from '@/features/security-administration/adminFeedback.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import useAuth from '@/features/auth/useAuth.js'
@@ -33,9 +42,15 @@ const READ_OPTIONS = [
   ['READ', 'Read'],
 ]
 
+const APPLICATION_NOTIFICATION_ICONS = {
+  success: 'circle-check',
+  info: 'info',
+  warning: 'triangle-alert',
+  error: 'circle-alert',
+}
+
 function relativeTime(value) {
-  if (typeof value !== 'string') return '—'
-  const timestamp = Date.parse(value)
+  const timestamp = typeof value === 'number' ? value : Date.parse(value)
   if (!Number.isFinite(timestamp)) return '—'
   const difference = timestamp - Date.now()
   const seconds = Math.round(difference / 1000)
@@ -47,7 +62,7 @@ function relativeTime(value) {
   if (Math.abs(minutes) < 60) return formatter.format(minutes, 'minute')
   if (Math.abs(hours) < 24) return formatter.format(hours, 'hour')
   if (Math.abs(days) < 7) return formatter.format(days, 'day')
-  return formatInstant(value)
+  return formatInstant(typeof value === 'number' ? new Date(value).toISOString() : value)
 }
 
 function NotificationRows({
@@ -135,6 +150,51 @@ function NotificationRows({
         </Fragment>
       ))}
     </div>
+  )
+}
+
+function ApplicationNotificationRows({ items }) {
+  if (!items.length) return null
+  return (
+    <section className="zrv-wf2-notification-application" aria-label="General application notices">
+      <h3>Application notices</h3>
+      <ul>
+        {items
+          .slice()
+          .reverse()
+          .map((item) => (
+            <li key={item.id}>
+              <span className={`zrv-wf2-notification-application-icon is-${item.kind}`}>
+                <OrvexaIcon name={APPLICATION_NOTIFICATION_ICONS[item.kind]} />
+              </span>
+              <div className="zrv-wf2-notification-application-copy">
+                <strong>{item.title}</strong>
+                {item.message && <p>{item.message}</p>}
+                <time>{relativeTime(item.createdAt)}</time>
+                {item.action && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      item.action.onClick()
+                      applicationToast.dismiss(item.id)
+                    }}
+                  >
+                    {item.action.label}
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                className="zrv-wf2-notification-application-read"
+                aria-label={`Mark as read: ${item.title}`}
+                onClick={() => applicationToast.dismiss(item.id)}
+              >
+                <OrvexaIcon name="check" />
+              </button>
+            </li>
+          ))}
+      </ul>
+    </section>
   )
 }
 
@@ -381,6 +441,11 @@ export function Wf2NotificationView({
   const { status, user } = useAuth()
   const authenticated = status === 'authenticated'
   const open = !pageMode && authenticated && openMenu === 'notifications'
+  const applicationNotifications = useSyncExternalStore(
+    applicationToast.subscribe,
+    applicationToast.getSnapshot,
+    applicationToast.getSnapshot,
+  )
   const [pendingId, setPendingId] = useState(null)
   const [pendingAll, setPendingAll] = useState(false)
   const [actionError, setActionError] = useState(null)
@@ -390,9 +455,12 @@ export function Wf2NotificationView({
   const [selectedNotification, setSelectedNotification] = useState(null)
   const [preferencesExpanded, setPreferencesExpanded] = useState(false)
   const [muteExpanded, setMuteExpanded] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [pulsePriority, setPulsePriority] = useState(false)
   const triggerRef = useRef(null)
   const panelRef = useRef(null)
+  const settingsRef = useRef(null)
+  const settingsTriggerRef = useRef(null)
   const previousUnreadCount = useRef(null)
   const [panelPosition, setPanelPosition] = useState(null)
 
@@ -410,8 +478,8 @@ export function Wf2NotificationView({
           ? {}
           : { category: readStatus === 'PRIORITY' ? 'APPROVALS' : category }),
       }
-    : null
-  const listKey = pageMode
+    : { page: 1, pageSize: 5, readStatus: 'ALL' }
+  const listKey = authenticated && (pageMode || open)
     ? `wf2-notification-list:${user?.id ?? ''}:${JSON.stringify(listQuery)}`
     : null
   const notifications = useResource(
@@ -454,6 +522,24 @@ export function Wf2NotificationView({
     window.addEventListener(WF2_NOTIFICATIONS_UPDATED_EVENT, refreshCount)
     return () => window.removeEventListener(WF2_NOTIFICATIONS_UPDATED_EVENT, refreshCount)
   }, [authenticated, pageMode, reloadUnread])
+
+  useEffect(() => {
+    if (!pageMode || !settingsOpen) return undefined
+    const closeOnOutsideClick = (event) => {
+      if (!settingsRef.current?.contains(event.target)) setSettingsOpen(false)
+    }
+    const closeOnEscape = (event) => {
+      if (event.key !== 'Escape') return
+      setSettingsOpen(false)
+      settingsTriggerRef.current?.focus()
+    }
+    document.addEventListener('pointerdown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [pageMode, settingsOpen])
 
   useEffect(() => {
     if (unread.status !== 'ready' || unread.refreshing || unreadCount === null) return undefined
@@ -663,35 +749,134 @@ export function Wf2NotificationView({
         }
       >
         <section className="zrv-wf2-notification-page" aria-label="Notifications">
-          <div className="zrv-wf2-notification-page-toolbar">
-            {notificationFilters(true)}
-            <label className="zrv-wf2-notification-category">
-              Category
-              <select
-                value={category}
-                disabled={readStatus === 'PRIORITY'}
-                onChange={(event) => {
-                  setCategory(event.target.value)
-                  setPage(1)
-                }}
+          <div className="zrv-wf2-notification-toolbar-wrap" ref={settingsRef}>
+            <div className="zrv-wf2-notification-page-toolbar">
+              {notificationFilters(true)}
+              <label className="zrv-wf2-notification-category">
+                Category
+                <select
+                  value={category}
+                  disabled={readStatus === 'PRIORITY'}
+                  onChange={(event) => {
+                    setCategory(event.target.value)
+                    setPage(1)
+                  }}
+                >
+                  {CATEGORY_OPTIONS.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                className="zrv-wf2-notification-mark-all"
+                disabled={
+                  pendingAll || pendingId !== null || unreadCount === null || unreadCount === 0
+                }
+                onClick={markAllRead}
               >
-                {CATEGORY_OPTIONS.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="zrv-wf2-notification-mark-all"
-              disabled={
-                pendingAll || pendingId !== null || unreadCount === null || unreadCount === 0
-              }
-              onClick={markAllRead}
-            >
-              {pendingAll ? 'Marking…' : 'Mark all as read'}
-            </button>
+                {pendingAll ? 'Marking…' : 'Mark all as read'}
+              </button>
+              <button
+                ref={settingsTriggerRef}
+                type="button"
+                className="zrv-wf2-notification-settings-trigger"
+                aria-expanded={settingsOpen}
+                aria-controls="notification-settings"
+                onClick={() => setSettingsOpen((current) => !current)}
+              >
+                <OrvexaIcon name="settings-2" className="size-4" />
+                Settings
+                <OrvexaIcon
+                  name="chevron-down"
+                  className={`zrv-wf2-notification-settings-chevron${settingsOpen ? ' is-open' : ''}`}
+                />
+              </button>
+            </div>
+            {settingsOpen && (
+              <div
+                id="notification-settings"
+                className="zrv-wf2-notification-settings-panel"
+                role="group"
+                aria-label="Notification settings"
+              >
+                <div>
+                  <button
+                    type="button"
+                    className="zrv-wf2-notification-preference-row"
+                    aria-expanded={preferencesExpanded}
+                    onClick={() => setPreferencesExpanded((expanded) => !expanded)}
+                  >
+                    <span className="zrv-wf2-notification-preference-icon">
+                      <OrvexaIcon name="settings-2" />
+                    </span>
+                    <span className="zrv-wf2-notification-preference-copy">
+                      <strong>Notification Preferences</strong>
+                      <small>Manage in-app alerts on this device</small>
+                    </span>
+                    <OrvexaIcon
+                      name="chevron-right"
+                      className={`zrv-wf2-notification-row-chevron${preferencesExpanded ? ' is-expanded' : ''}`}
+                    />
+                  </button>
+                  {preferencesExpanded && (
+                    <div className="zrv-wf2-notification-preference-detail">
+                      <span>In-app alerts</span>
+                      <NotificationSwitch
+                        active={alertsActive}
+                        onToggle={toggleAlerts}
+                        location="Notification Center"
+                      />
+                      <p>
+                        Turning alerts off keeps notification history available in the center.
+                      </p>
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    className="zrv-wf2-notification-preference-row"
+                    aria-expanded={muteExpanded}
+                    onClick={() => setMuteExpanded((expanded) => !expanded)}
+                  >
+                    <span className="zrv-wf2-notification-preference-icon">
+                      <OrvexaIcon name="bell-off" />
+                    </span>
+                    <span className="zrv-wf2-notification-preference-copy">
+                      <strong>Mute Notifications</strong>
+                      <small>{muteLabel(muteUntil)}</small>
+                    </span>
+                    <OrvexaIcon
+                      name="chevron-right"
+                      className={`zrv-wf2-notification-row-chevron${muteExpanded ? ' is-expanded' : ''}`}
+                    />
+                  </button>
+                  {muteExpanded && (
+                    <div className="zrv-wf2-notification-mute-options">
+                      {[
+                        ['30m', '30 minutes'],
+                        ['1h', '1 hour'],
+                        ['4h', '4 hours'],
+                        ['tomorrow', 'Until tomorrow'],
+                        ['manual', 'Until manually enabled'],
+                      ].map(([value, label]) => (
+                        <button key={value} type="button" onClick={() => muteFor(value)}>
+                          {label}
+                        </button>
+                      ))}
+                      {muteUntil !== null && (
+                        <button type="button" onClick={() => setMuteUntil?.(null)}>
+                          Clear mute
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
           <div className="zrv-wf2-notification-page-content">
             {(notificationData || unreadCount !== null) && (
@@ -744,7 +929,7 @@ export function Wf2NotificationView({
           aria-label={[
             'Notifications',
             unreadCount === null ? null : `${unreadCount} unread`,
-            alertsActive ? 'alerts on' : 'alerts off',
+            alertsActive ? 'alerts active' : 'alerts paused',
           ]
             .filter(Boolean)
             .join(', ')}
@@ -769,18 +954,12 @@ export function Wf2NotificationView({
           }}
         >
           <OrvexaIcon name="bell" className="size-[18px]" />
-          <span className="zrv-wf2-notification-capsule-label">Updates</span>
           {unreadCount !== null && unreadCount > 0 && (
             <span className="zrv-wf2-notification-badge" aria-hidden="true">
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           )}
         </button>
-        <NotificationSwitch
-          active={alertsActive}
-          onToggle={toggleAlerts}
-          location="Top navigation"
-        />
       </div>
 
       {open &&
@@ -823,15 +1002,24 @@ export function Wf2NotificationView({
                   </span>
                   <div className="zrv-wf2-notification-panel-title">
                     <h2>Notifications</h2>
-                    <p>Get real-time updates, alerts and approvals.</p>
+                    <p>Workflow assignments and request updates.</p>
                   </div>
                 </div>
                 <div className="zrv-wf2-notification-panel-head-actions">
-                  <NotificationSwitch
-                    active={alertsActive}
-                    onToggle={toggleAlerts}
-                    location="Notification panel"
-                  />
+                  <button
+                    type="button"
+                    className="zrv-wf2-notification-mark-all"
+                    disabled={
+                      pendingAll ||
+                      pendingId !== null ||
+                      unreadCount === null ||
+                      unreadCount === 0 ||
+                      unread.refreshing
+                    }
+                    onClick={markAllRead}
+                  >
+                    {pendingAll || unread.refreshing ? 'Marking…' : 'Mark all as read'}
+                  </button>
                   <button
                     type="button"
                     className="zrv-wf2-notification-close"
@@ -847,9 +1035,16 @@ export function Wf2NotificationView({
                 </div>
               </div>
               <p className="zrv-wf2-notification-panel-subtitle">
-                Alerts are a browser-local preference. Notification history remains available when
-                alerts are off.
+                Review application notices and workflow updates.
               </p>
+              <div className="zrv-wf2-notification-panel-alerts">
+                <span>Notification alerts</span>
+                <NotificationSwitch
+                  active={alertsActive}
+                  onToggle={toggleAlerts}
+                  location="Notification card"
+                />
+              </div>
               {visibleError && (
                 <NotificationLoadError
                   error={visibleError}
@@ -857,93 +1052,30 @@ export function Wf2NotificationView({
                   onRetry={retryError}
                 />
               )}
-              <div className="zrv-wf2-notification-preference-list">
-                <Link
-                  className="zrv-wf2-notification-preference-row"
-                  to={PATHS.notifications}
-                  onClick={onNavigate}
-                >
-                  <span className="zrv-wf2-notification-preference-icon">
-                    <OrvexaIcon name="list" />
-                  </span>
-                  <span className="zrv-wf2-notification-preference-copy">
-                    <strong>All Notifications</strong>
-                    <small>View your activity and approvals</small>
-                  </span>
-                  {unreadCount !== null && (
-                    <span className="zrv-wf2-notification-preference-count">{unreadCount}</span>
-                  )}
-                  <OrvexaIcon name="chevron-right" className="zrv-wf2-notification-row-chevron" />
-                </Link>
-                <button
-                  type="button"
-                  className="zrv-wf2-notification-preference-row"
-                  aria-expanded={preferencesExpanded}
-                  onClick={() => setPreferencesExpanded((expanded) => !expanded)}
-                >
-                  <span className="zrv-wf2-notification-preference-icon">
-                    <OrvexaIcon name="settings-2" />
-                  </span>
-                  <span className="zrv-wf2-notification-preference-copy">
-                    <strong>Notification Preferences</strong>
-                    <small>Manage alerts on this device</small>
-                  </span>
-                  <OrvexaIcon
-                    name="chevron-right"
-                    className={`zrv-wf2-notification-row-chevron${preferencesExpanded ? ' is-expanded' : ''}`}
-                  />
-                </button>
-                {preferencesExpanded && (
-                  <div className="zrv-wf2-notification-preference-detail">
-                    <span>In-app alerts</span>
-                    <strong>{alertsActive ? 'On' : 'Off'}</strong>
-                    <p>
-                      Sound, popup, attendance and announcement preferences are not configured in
-                      this application yet.
-                    </p>
-                  </div>
+              <div className="zrv-wf2-notification-panel-content">
+                <ApplicationNotificationRows items={applicationNotifications} />
+                {notifications.status === 'loading' && !notificationData && !visibleError && (
+                  <LoadingRows count={3} />
                 )}
-                <button
-                  type="button"
-                  className="zrv-wf2-notification-preference-row"
-                  aria-expanded={muteExpanded}
-                  onClick={() => setMuteExpanded((expanded) => !expanded)}
-                >
-                  <span className="zrv-wf2-notification-preference-icon">
-                    <OrvexaIcon name="bell-off" />
-                  </span>
-                  <span className="zrv-wf2-notification-preference-copy">
-                    <strong>Mute for</strong>
-                    <small>{muteLabel(muteUntil)}</small>
-                  </span>
-                  <OrvexaIcon
-                    name="chevron-right"
-                    className={`zrv-wf2-notification-row-chevron${muteExpanded ? ' is-expanded' : ''}`}
+                {notificationData?.items.length > 0 && (
+                  <NotificationRows
+                    items={notificationData.items}
+                    pendingId={pendingAll ? 'all' : pendingId}
+                    onMarkRead={markRead}
+                    onNavigate={onNavigate}
+                    groupByDate
                   />
-                </button>
-                {muteExpanded && (
-                  <div className="zrv-wf2-notification-mute-options">
-                    {[
-                      ['30m', '30 minutes'],
-                      ['1h', '1 hour'],
-                      ['4h', '4 hours'],
-                      ['tomorrow', 'Until tomorrow'],
-                      ['manual', 'Until manually enabled'],
-                    ].map(([value, label]) => (
-                      <button key={value} type="button" onClick={() => muteFor(value)}>
-                        {label}
-                      </button>
-                    ))}
-                    {muteUntil !== null && (
-                      <button type="button" onClick={() => setMuteUntil?.(null)}>
-                        Clear mute
-                      </button>
-                    )}
-                  </div>
                 )}
+                {notificationData &&
+                  notificationData.items.length === 0 &&
+                  notifications.status === 'ready' &&
+                  !visibleError && <NotificationEmpty readStatus="ALL" category="ALL" />}
               </div>
               <div className="zrv-wf2-notification-panel-footer">
-                <span>{alertsActive ? 'Alerts are on' : 'Alerts are off'}</span>
+                <Link to={PATHS.notifications} onClick={onNavigate}>
+                  View all notifications
+                  <OrvexaIcon name="chevron-right" className="size-4" />
+                </Link>
                 <span>
                   {unreadCount === null ? 'Unread count unavailable' : `${unreadCount} unread`}
                 </span>

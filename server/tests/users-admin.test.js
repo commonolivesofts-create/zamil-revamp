@@ -186,6 +186,10 @@ describe('user administration API', () => {
       const res = await get('/candidates?hasAccount=false&limit=100');
       assert.equal(res.status, 200);
       const byNumber = Object.fromEntries(res.body.data.map((c) => [c.employeeNumber, c]));
+      const numberSearch = await get('/candidates?search=5001&hasAccount=false');
+      const nameSearch = await get('/candidates?search=eligible&hasAccount=false');
+      assert.deepEqual(numberSearch.body.data.map((c) => c.employeeNumber), ['5001']);
+      assert.deepEqual(nameSearch.body.data.map((c) => c.employeeNumber), ['5001']);
       assert.equal(byNumber['5001'].provisionable, true);
       assert.equal(byNumber['5005'].provisionable, true);
       assert.equal(byNumber['5002'].ineligibilityReason, 'EMPLOYEE_TERMINATED');

@@ -13,6 +13,27 @@
   color: var(--text);
 }
 
+.zrv-ua-provision-dialog .zrv-ua-provision-search {
+  margin: 0 0 16px;
+}
+
+.zrv-ua-provision-search__controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.zrv-ua-provision-search__controls .ux-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.zrv-ua-provision-search__controls .btn-secondary {
+  width: auto;
+  min-width: 88px;
+}
+
 /* Page header */
 
 .zrv-ua-header {
