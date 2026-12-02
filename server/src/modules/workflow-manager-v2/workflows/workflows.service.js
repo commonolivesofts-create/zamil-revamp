@@ -322,6 +322,18 @@ export function createWorkflowsService({
 
     // Email templates: published, active, for the event, and only this workflow's fields.
     const emails = config.emails ?? {};
+    const boundFormIds = [...new Set(bindings.map((binding) => binding.formId))];
+    const mappedFieldKeysFor = (formId) => {
+      const mapping = mappingsByForm.get(formId)?.config;
+      if (!mapping) return new Set();
+      const lineIds = new Set((mapping.lines ?? []).map((line) => line.id));
+      return new Set(
+        (mapping.fields ?? [])
+          .filter((field) => !lineIds.has(field.source))
+          .map((field) => (field.role === 'REQUESTER' ? 'requester' : field.key)),
+      );
+    };
+    const availableMappedFields = boundFormIds.map(mappedFieldKeysFor);
     for (const [event, templateCode] of Object.entries(emails)) {
       const path = `emails.${event}`;
       const published = await templates.findPublishedByCode(c, templateCode);
@@ -357,7 +369,9 @@ export function createWorkflowsService({
         );
       }
       for (const key of fieldPlaceholders(published.config)) {
-        if (!config.fields.some((f) => f.key === key)) {
+        const availableOnEveryForm =
+          availableMappedFields.length > 0 && availableMappedFields.every((fields) => fields.has(key));
+        if (!config.fields.some((f) => f.key === key) && !availableOnEveryForm) {
           findings.push(
             finding(
               'ERROR',
@@ -430,7 +444,7 @@ export function createWorkflowsService({
         return { source: 'RECORD', record, values: {}, route: null, levels: [], issues, internal };
       internal.lines = assembled.lines;
       internal.mappingConfig = mapping.config;
-      values = Object.fromEntries(
+      const workflowValues = Object.fromEntries(
         config.fields.map((field) => {
           const raw = assembled.values[binding.fieldMap[field.key]] ?? null;
           return [
@@ -439,10 +453,26 @@ export function createWorkflowsService({
           ];
         }),
       );
+      const lineIds = new Set((mapping.config.lines ?? []).map((line) => line.id));
+      const mappedValues = Object.fromEntries(
+        mapping.config.fields
+          .filter((field) => !lineIds.has(field.source))
+          .map((field) => [
+            field.role === 'REQUESTER' ? 'requester' : field.key,
+            assembled.values[field.key] ?? null,
+          ]),
+      );
+      // Preserve all header mapping values for email fields. Workflow fields win on collisions,
+      // since they are the canonical inputs used by routing and approval rules.
+      values = { ...mappedValues, ...workflowValues };
       issues.push(...assembled.issues.filter((i) => i.severity === 'ERROR'));
     }
     const requesterIssues = await resolver.normalizeRequester(c, values, config.fields);
     issues.push(...requesterIssues);
+    const requesterField = config.fields.find((field) => field.role === 'REQUESTER');
+    if (requesterField && values[requesterField.key] != null) {
+      values.requester = values[requesterField.key];
+    }
     if (requesterIssues.length) {
       return {
         source: formId ? 'RECORD' : 'VALUES',

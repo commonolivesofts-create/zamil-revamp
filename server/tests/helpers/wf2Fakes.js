@@ -617,10 +617,19 @@ export function installWf2(store) {
         .filter(Boolean)
         .sort(
           (a, b) =>
-            (a.lifecycleState === 'PUBLISHED' ? 0 : 1) -
-              (b.lifecycleState === 'PUBLISHED' ? 0 : 1) || b.versionNo - a.versionNo,
+          (a.lifecycleState === 'DRAFT' ? 0 : a.lifecycleState === 'PUBLISHED' ? 1 : 2) -
+              (b.lifecycleState === 'DRAFT' ? 0 : b.lifecycleState === 'PUBLISHED' ? 1 : 2) ||
+            b.versionNo - a.versionNo,
         );
-      return (bound[0]?.config?.fields ?? []).map((field) => field.key);
+      const keys = new Set((bound[0]?.config?.fields ?? []).map((field) => field.key));
+      const mapping = t().mappings.find(
+        (item) => item.formId === formId && item.lifecycleState === 'PUBLISHED',
+      );
+      const lineIds = new Set((mapping?.config?.lines ?? []).map((line) => line.id));
+      for (const field of mapping?.config?.fields ?? []) {
+        if (!lineIds.has(field.source)) keys.add(field.role === 'REQUESTER' ? 'requester' : field.key);
+      }
+      return [...keys];
     },
     async listWorkflows(_c, { limit, offset, filters: f }) {
       let items = [...t().workflows];

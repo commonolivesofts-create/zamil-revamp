@@ -208,12 +208,24 @@ export function createSubmissionService({
     }
     const binding = candidates[0];
     const config = binding.config;
-    const values = Object.fromEntries(
+    const workflowValues = Object.fromEntries(
       config.fields.map((field) => {
         const raw = assembled.values[binding.fieldMap[field.key]] ?? null;
         return [field.key, field.type === 'STRING' && typeof raw === 'number' ? String(raw) : raw];
       }),
     );
+    const lineIds = new Set((mapping.config.lines ?? []).map((line) => line.id));
+    const mappedValues = Object.fromEntries(
+      mapping.config.fields
+        .filter((field) => !lineIds.has(field.source))
+        .map((field) => [
+          field.role === 'REQUESTER' ? 'requester' : field.key,
+          assembled.values[field.key] ?? null,
+        ]),
+    );
+    // Email templates may use mapped header fields directly; workflow fields remain canonical
+    // for approval rules whenever both contracts contain the same key.
+    const values = { ...mappedValues, ...workflowValues };
     const requesterIssues = await resolver.normalizeRequester(c, values, config.fields);
     if (requesterIssues.length) {
       return refuse(
@@ -222,6 +234,10 @@ export function createSubmissionService({
         'The saved creator could not be resolved to one current employee.',
         { issues: requesterIssues },
       );
+    }
+    const requesterField = config.fields.find((field) => field.role === 'REQUESTER');
+    if (requesterField && values[requesterField.key] != null) {
+      values.requester = values[requesterField.key];
     }
     const route = selectRoute(config, values);
     if (!route)
@@ -243,7 +259,6 @@ export function createSubmissionService({
         },
       );
     }
-    const requesterField = config.fields.find((f) => f.role === 'REQUESTER');
     const requester = requesterField
       ? ((await resolver.resolvePeople(c, [{ type: 'REQUESTER' }], ctx)).people[0] ?? null)
       : null;

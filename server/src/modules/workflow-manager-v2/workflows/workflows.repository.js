@@ -239,9 +239,9 @@ export async function findVersion(connection, versionId) {
 }
 
 /**
- * Field keys available to a form's workflow (published version first, otherwise the newest).
- * Used to check {{field.*}} placeholders while an email template is being written, before the
- * workflow designer runs its own checks.
+ * Field keys available to a form's workflow. Prefer its current DRAFT over a previously
+ * PUBLISHED version so template checks in the setup flow use fields just added to the draft.
+ * Otherwise prefer the latest published contract, then the newest remaining version.
  */
 export async function findFieldKeysByFormId(connection, formId) {
   const result = await rows(
@@ -250,13 +250,41 @@ export async function findFieldKeysByFormId(connection, formId) {
        FROM xx_zrv_wf2_bindings b
        JOIN xx_zrv_wf2_workflow_versions v ON v.workflow_version_id = b.workflow_version_id
       WHERE b.form_id = :formId
-      ORDER BY CASE v.lifecycle_state WHEN 'PUBLISHED' THEN 0 ELSE 1 END, v.version_no DESC`,
+      ORDER BY CASE v.lifecycle_state
+        WHEN 'DRAFT' THEN 0
+        WHEN 'PUBLISHED' THEN 1
+        WHEN 'REVIEW' THEN 2
+        WHEN 'APPROVED' THEN 3
+        ELSE 4
+      END, v.version_no DESC`,
     { formId },
     { CONFIG_JSON: CLOB },
   );
-  if (!result.length) return [];
-  const config = JSON.parse(result[0].CONFIG_JSON);
-  return (config.fields ?? []).map((field) => field.key);
+  const keys = new Set();
+  if (result.length) {
+    const config = JSON.parse(result[0].CONFIG_JSON);
+    for (const field of config.fields ?? []) keys.add(field.key);
+  }
+
+  // Email templates expose published mapping values in their token palette. Include those keys
+  // in the same contract so the template checker agrees with what the editor lets authors insert.
+  const mappings = await rows(
+    connection,
+    `SELECT config_json FROM xx_zrv_wf2_form_mappings
+      WHERE form_id = :formId AND lifecycle_state = 'PUBLISHED'
+      ORDER BY version_no DESC FETCH FIRST 1 ROW ONLY`,
+    { formId },
+    { CONFIG_JSON: CLOB },
+  );
+  if (mappings.length) {
+    const config = JSON.parse(mappings[0].CONFIG_JSON);
+    const lineIds = new Set((config.lines ?? []).map((line) => line.id));
+    for (const field of config.fields ?? []) {
+      if (lineIds.has(field.source)) continue;
+      keys.add(field.role === 'REQUESTER' ? 'requester' : field.key);
+    }
+  }
+  return [...keys];
 }
 
 export async function insertVersion(
