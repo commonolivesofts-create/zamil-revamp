@@ -212,13 +212,22 @@ export function createSubmissionService({
         return [field.key, field.type === 'STRING' && typeof raw === 'number' ? String(raw) : raw];
       }),
     );
+    const requesterIssues = await resolver.normalizeRequester(c, values, config.fields);
+    if (requesterIssues.length) {
+      return refuse(
+        context,
+        'REQUESTER_UNRESOLVED',
+        'The saved creator could not be resolved to one current employee.',
+        { issues: requesterIssues },
+      );
+    }
     const route = selectRoute(config, values);
     if (!route)
       return refuse(context, 'NO_ROUTE', 'No route of the workflow matches this request.', {
         workflow: binding.workflowName,
       });
 
-    const ctx = { values, fields: config.fields };
+    const ctx = { values, fields: config.fields, requesterNormalized: true };
     const levels = await resolver.resolveRoute(c, route, ctx);
     const blocking = blockingIssues(levels);
     if (blocking.length) {

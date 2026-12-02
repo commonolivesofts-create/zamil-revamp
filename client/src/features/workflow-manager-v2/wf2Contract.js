@@ -429,6 +429,25 @@ const readResolveIssue = (value) => {
   })
 }
 
+export function readLookupCheck(value) {
+  check(isObject(value))
+  return Object.freeze({
+    lookupType: string(value.lookupType),
+    lookupCode: text(value.lookupCode),
+    people: list(value.people, (person) => {
+      check(isObject(person))
+      return Object.freeze({
+        employeeNumber: string(person.employeeNumber),
+        fullName: text(person.fullName),
+        jobTitle: text(person.jobTitle),
+        department: text(person.department),
+        canAct: bool(person.canAct),
+      })
+    }),
+    issues: list(value.issues, readResolveIssue),
+  })
+}
+
 export function readResolveResult(value) {
   check(isObject(value))
   return Object.freeze({

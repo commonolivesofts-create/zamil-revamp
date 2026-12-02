@@ -28,6 +28,7 @@ import {
   readFormFields,
   readMappingDetail,
   readMappingVersion,
+  readLookupCheck,
   readFormCodeOption,
   readModuleOption,
   readOverview,
@@ -274,6 +275,13 @@ export function createWf2Service({ client }) {
     async listRoles({ signal } = {}) {
       const { data } = await client.get(`${BASE}/lookups/roles`, { signal })
       return list(data, readRole)
+    },
+    async checkApproverList(lookupType, lookupCode = '', { signal } = {}) {
+      const { data } = await client.get(`${BASE}/lookups/approver-list/check`, {
+        params: query({ lookupType, lookupCode }),
+        signal,
+      })
+      return readLookupCheck(data)
     },
     async formFields(formId, { signal } = {}) {
       const { data } = await client.get(`${BASE}/lookups/form-fields/${segment(formId)}`, {

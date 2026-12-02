@@ -38,6 +38,28 @@ export async function employeesByNumber(connection, employeeNumber) {
   return result.map(mapPerson);
 }
 
+/** Current employee identified by the creator value stored by legacy or current HR forms. */
+export async function employeesByCreatorIdentity(connection, creatorIdentity) {
+  const identity = String(creatorIdentity).trim();
+  const result = await rows(
+    connection,
+    `SELECT ${PERSON} FROM xx_digi_emp_master e
+      WHERE e.current_emp_flag = 'Y'
+        AND (
+          TRIM(TO_CHAR(e.employee_number)) = :identity
+          OR TRIM(TO_CHAR(e.user_id)) = :identity
+          OR EXISTS (
+            SELECT 1 FROM xx_zrv_users u
+             WHERE TRIM(TO_CHAR(u.user_id)) = :identity
+               AND u.employee_number = e.employee_number)
+        )
+      ORDER BY e.employee_number`,
+    { identity },
+    FETCH,
+  );
+  return result.map(mapPerson);
+}
+
 export async function employeesByPersonId(connection, personId) {
   const result = await rows(
     connection,
@@ -72,15 +94,20 @@ export async function roleMembers(connection, roleCode) {
  * Entries of an approver list in step order, each with the current employee it identifies
  * (`person`, or null when it identifies nobody) and how it was matched.
  */
-export async function lookupListEntries(connection, lookupType) {
+export async function lookupListEntries(connection, lookupType, lookupCode = null) {
+  const exactCode = lookupCode == null || String(lookupCode).trim() === '' ? null : String(lookupCode).trim();
+  const codeFilter = exactCode === null ? '' : 'AND lookup_code = :lookupCode';
+  const binds = exactCode === null ? { lookupType } : { lookupType, lookupCode: exactCode };
   const entries = await rows(
     connection,
     `SELECT lookup_code, meaning, description FROM xx_digi_lookup_values
-      WHERE lookup_type = :lookupType AND NVL(enabled_flag, 'Y') = 'Y'
+      WHERE lookup_type = :lookupType
+        ${codeFilter}
+        AND NVL(enabled_flag, 'Y') = 'Y'
         AND (start_date_active IS NULL OR start_date_active <= SYSDATE)
         AND (end_date_active IS NULL OR end_date_active >= TRUNC(SYSDATE))
       ORDER BY CASE WHEN REGEXP_LIKE(lookup_code, '^[0-9]+$') THEN TO_NUMBER(lookup_code) END, lookup_code`,
-    { lookupType },
+    binds,
   );
   const out = [];
   for (const entry of entries) {

@@ -2,6 +2,8 @@
 
 V2 lets a trained business administrator give an existing form an approval route without writing SQL or asking a developer. These guides walk through the first form, **Personnel Requisition**, from start to finish, then show how further forms reuse the same work.
 
+**Legacy workflow scope:** Employment Offer has no approval workflow and is intentionally skipped. Orientation Training and Probation have legacy approval flows; their V2 setup recipes are below, but their revamp forms still need V2 runtime integration before Go live.
+
 | # | Guide | You will |
 |---|---|---|
 | 1 | [Register a form](01-REGISTER-A-FORM.md) | Tell V2 the form exists. |
@@ -16,6 +18,8 @@ V2 lets a trained business administrator give an existing form an approval route
 | 10 | [Monitoring, emails, reminders and problems](10-EMAILS-REMINDERS-AND-PROBLEMS.md) | *(administrators)* Watch every request, export, retry emails, run or schedule reminders, close runtime problems. |
 | 11 | [Email strategy and reuse](11-EMAIL-STRATEGY-AND-REUSE.md) | Decide when one template serves all forms, when a form needs its own, and when a workflow can really be shared — with findings from the legacy recruitment forms. |
 | 12 | [Interview Assessment workflow](12-INTERVIEW-ASSESSMENT-WORKFLOW.md) | Reproduce the legacy two-level interview approval in V2 — click-by-click, field mapping and ready email formats. |
+| 13 | [Orientation Training workflow](13-ORIENTATION-TRAINING-WORKFLOW.md) | Configure the two-step legacy New Hire Training approval, with its unresolved second approver lookup called out. |
+| 14 | [Probation Evaluation workflow](14-PROBATION-EVALUATION-WORKFLOW.md) | Configure the two-step probation approval and keep the evaluation score separate from approval status. |
 
 > **What V2 does today.** Configuration is complete, **submission** works (E1), and approvers decide in **My approvals** (E2) through every level to the final status. Delegations apply to new tasks, and tasks can be forwarded or reassigned (E3). Approvers can ask for information, and FYI items can be marked as read (E4). Workflow emails are sent with every step, with reminders, escalation and a retry page (E5). Returned requests continue after correction, requests can be cancelled, and administrators monitor and export every request (E6). The acceptance kit follows (E7). **Publishing a workflow never changes how a form is approved** — only a form that its team has integrated and an administrator has switched on (*Go live*) runs on V2.
 
