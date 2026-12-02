@@ -263,8 +263,15 @@ export default function AdminLayout() {
             mobileOpen={mobileOpen}
             sidebarMode={preferences.sidebarMode}
             setSidebarMode={preferences.setSidebarMode}
+            density={preferences.density}
+            setDensity={preferences.setDensity}
             theme={preferences.theme}
             setTheme={preferences.setTheme}
+            notificationAlertsEnabled={preferences.notificationAlertsEnabled}
+            notificationAlertsActive={preferences.notificationAlertsActive}
+            notificationMuteUntil={preferences.notificationMuteUntil}
+            setNotificationAlertsEnabled={preferences.setNotificationAlertsEnabled}
+            setNotificationMuteUntil={preferences.setNotificationMuteUntil}
             onOpenSettings={() => {
               setSettingsOpen(true)
               setCommandOpen(false)

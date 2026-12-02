@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
@@ -10,7 +10,6 @@ import { PATHS } from '../wf2Model.js'
 import { positionNotificationPanel } from '../wf2NotificationLayout.js'
 import {
   buildSmartBriefing,
-  countPriorityUnread,
   groupNotificationsByDay,
   isPriorityNotification,
   notificationEvent,
@@ -28,8 +27,9 @@ const CATEGORY_OPTIONS = [
 ]
 
 const READ_OPTIONS = [
-  ['ALL', 'All notifications'],
+  ['ALL', 'All'],
   ['UNREAD', 'Unread'],
+  ['PRIORITY', 'Priority'],
   ['READ', 'Read'],
 ]
 
@@ -163,6 +163,30 @@ function NotificationBriefing({ items, unreadCount, unavailable }) {
   )
 }
 
+function NotificationSwitch({ active, onToggle, location }) {
+  return (
+    <button
+      type="button"
+      className={`zrv-wf2-notification-switch${active ? ' is-on' : ''}`}
+      role="switch"
+      aria-checked={active}
+      aria-label={`${location} notification alerts`}
+      onClick={() => onToggle?.(!active)}
+    >
+      <span className="zrv-wf2-notification-switch-label">{active ? 'ON' : 'OFF'}</span>
+      <span className="zrv-wf2-notification-switch-thumb" aria-hidden="true" />
+    </button>
+  )
+}
+
+function muteLabel(muteUntil) {
+  if (muteUntil === 'manual') return 'Muted until manually enabled'
+  if (typeof muteUntil === 'number' && muteUntil > Date.now()) {
+    return `Muted until ${new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(muteUntil)}`
+  }
+  return 'Alerts are not muted'
+}
+
 function NotificationDetail({ notification, onBack, onNavigate }) {
   const event = notificationEvent(notification.eventCode)
   const summary =
@@ -290,7 +314,7 @@ function NotificationLoadError({ error, retrying, onRetry }) {
 function NotificationEmpty({ readStatus, category }) {
   const categoryLabel = CATEGORY_OPTIONS.find(([key]) => key === category)?.[1]
   const message =
-    readStatus === 'UNREAD' && category === 'APPROVALS'
+    readStatus === 'PRIORITY' || (readStatus === 'UNREAD' && category === 'APPROVALS')
       ? 'No unread approval requests are waiting for review.'
       : readStatus === 'UNREAD'
         ? 'You are all caught up.'
@@ -305,7 +329,7 @@ function NotificationEmpty({ readStatus, category }) {
         <OrvexaIcon name="bell" className="size-5" />
       </span>
       <h3>
-        {readStatus === 'UNREAD' && category === 'APPROVALS'
+        {readStatus === 'PRIORITY' || (readStatus === 'UNREAD' && category === 'APPROVALS')
           ? 'No priority requests'
           : readStatus === 'UNREAD'
             ? 'You’re all caught up'
@@ -345,7 +369,15 @@ function PageControls({ pagination, disabled, onPage }) {
   )
 }
 
-export function Wf2NotificationView({ openMenu, toggleMenu, pageMode = false }) {
+export function Wf2NotificationView({
+  openMenu,
+  toggleMenu,
+  pageMode = false,
+  alertsActive = true,
+  setAlertsEnabled,
+  muteUntil = null,
+  setMuteUntil,
+}) {
   const { status, user } = useAuth()
   const authenticated = status === 'authenticated'
   const open = !pageMode && authenticated && openMenu === 'notifications'
@@ -353,37 +385,35 @@ export function Wf2NotificationView({ openMenu, toggleMenu, pageMode = false }) 
   const [pendingAll, setPendingAll] = useState(false)
   const [actionError, setActionError] = useState(null)
   const [readStatus, setReadStatus] = useState('ALL')
-  const [compactFilter, setCompactFilter] = useState('ALL')
   const [category, setCategory] = useState('ALL')
   const [page, setPage] = useState(1)
   const [selectedNotification, setSelectedNotification] = useState(null)
+  const [preferencesExpanded, setPreferencesExpanded] = useState(false)
+  const [muteExpanded, setMuteExpanded] = useState(false)
   const [pulsePriority, setPulsePriority] = useState(false)
   const triggerRef = useRef(null)
   const panelRef = useRef(null)
-  const previousPriorityCount = useRef(null)
+  const previousUnreadCount = useRef(null)
   const [panelPosition, setPanelPosition] = useState(null)
 
   const unread = useResource(
-    authenticated && !pageMode ? `wf2-notification-unread-count:${user?.id ?? ''}` : null,
+    authenticated ? `wf2-notification-unread-count:${user?.id ?? ''}` : null,
     (signal) => wf2Service.unreadNotificationCount({ signal }),
   )
   const reloadUnread = unread.reload
-  const pageSize = pageMode ? 20 : 8
   const listQuery = pageMode
     ? {
         page,
-        pageSize,
-        readStatus,
-        ...(category === 'ALL' ? {} : { category }),
+        pageSize: 20,
+        readStatus: readStatus === 'PRIORITY' ? 'UNREAD' : readStatus,
+        ...((readStatus === 'PRIORITY' ? 'APPROVALS' : category) === 'ALL'
+          ? {}
+          : { category: readStatus === 'PRIORITY' ? 'APPROVALS' : category }),
       }
-    : {
-        page: 1,
-        pageSize: 8,
-        readStatus: compactFilter === 'ALL' ? 'ALL' : 'UNREAD',
-        ...(compactFilter === 'PRIORITY' ? { category: 'APPROVALS' } : {}),
-      }
-  const listKey =
-    open || pageMode ? `wf2-notification-list:${user?.id ?? ''}:${JSON.stringify(listQuery)}` : null
+    : null
+  const listKey = pageMode
+    ? `wf2-notification-list:${user?.id ?? ''}:${JSON.stringify(listQuery)}`
+    : null
   const notifications = useResource(
     listKey,
     (signal) => wf2Service.listNotifications(listQuery, { signal }),
@@ -393,14 +423,16 @@ export function Wf2NotificationView({ openMenu, toggleMenu, pageMode = false }) 
   const notificationData = notifications.data
   const unreadCount = unread.status === 'error' ? null : (unread.data ?? null)
   const notificationItems = notificationData?.items ?? []
-  const priorityUnreadCount = countPriorityUnread(notificationItems)
   const notificationError = notifications.error ?? (pageMode ? null : unread.error)
   const visibleError =
     notificationError ??
     (actionError ? { code: 'NOTIFICATION_ACTION_FAILED', userMessage: actionError.message } : null)
   const retrying =
     notifications.status === 'loading' ||
-    (!pageMode && unread.status === 'loading' && !notifications.error)
+    notifications.refreshing ||
+    (!pageMode &&
+      (unread.status === 'loading' ||
+        unread.refreshing))
 
   useEffect(() => {
     if (!authenticated || pageMode || unread.status !== 'ready' || unread.refreshing)
@@ -424,14 +456,14 @@ export function Wf2NotificationView({ openMenu, toggleMenu, pageMode = false }) 
   }, [authenticated, pageMode, reloadUnread])
 
   useEffect(() => {
-    if (!open || notifications.status !== 'ready' || notifications.refreshing) return undefined
-    const previousCount = previousPriorityCount.current
-    previousPriorityCount.current = priorityUnreadCount
-    if (previousCount === null || priorityUnreadCount <= previousCount) return undefined
+    if (unread.status !== 'ready' || unread.refreshing || unreadCount === null) return undefined
+    const previousCount = previousUnreadCount.current
+    previousUnreadCount.current = unreadCount
+    if (previousCount === null || unreadCount <= previousCount) return undefined
     setPulsePriority(true)
     const timer = window.setTimeout(() => setPulsePriority(false), 1800)
     return () => window.clearTimeout(timer)
-  }, [open, notifications.status, notifications.refreshing, priorityUnreadCount])
+  }, [unread.status, unread.refreshing, unreadCount])
 
   useLayoutEffect(() => {
     if (!open || pageMode) return undefined
@@ -475,13 +507,35 @@ export function Wf2NotificationView({ openMenu, toggleMenu, pageMode = false }) 
       window.visualViewport?.removeEventListener('scroll', positionPanel)
       observer?.disconnect()
     }
-  }, [open, pageMode, notifications.status, notifications.data, readStatus, compactFilter])
+  }, [open, pageMode, notifications.status, notifications.data, readStatus])
+
+  const muteFor = useCallback(
+    (option) => {
+      const now = new Date()
+      const durations = {
+        '30m': 30 * 60 * 1000,
+        '1h': 60 * 60 * 1000,
+        '4h': 4 * 60 * 60 * 1000,
+      }
+      if (option === 'tomorrow') {
+        now.setDate(now.getDate() + 1)
+        now.setHours(0, 0, 0, 0)
+        setMuteUntil?.(now.getTime())
+      } else if (option === 'manual') {
+        setMuteUntil?.('manual')
+      } else if (option in durations) {
+        setMuteUntil?.(Date.now() + durations[option])
+      }
+      setMuteExpanded(false)
+    },
+    [setMuteUntil],
+  )
 
   if (!authenticated) return null
 
   const refreshAfterAction = () => {
     reloadNotifications()
-    if (!pageMode) reloadUnread()
+    if (pageMode) reloadUnread()
     window.dispatchEvent(new Event(WF2_NOTIFICATIONS_UPDATED_EVENT))
   }
 
@@ -524,6 +578,7 @@ export function Wf2NotificationView({ openMenu, toggleMenu, pageMode = false }) 
   const onNavigate = () => {
     toggleMenu?.(null)
   }
+  const toggleAlerts = (enabled) => setAlertsEnabled?.(enabled)
   const openNotificationDetails = (notification) => {
     setSelectedNotification(notification)
     if (!notification.readAt) void markRead(notification.notificationId)
@@ -540,16 +595,12 @@ export function Wf2NotificationView({ openMenu, toggleMenu, pageMode = false }) 
     }
     retryNotifications()
   }
-  const notificationContent = (compact) => {
-    const emptyReadStatus = compact ? (compactFilter === 'ALL' ? 'ALL' : 'UNREAD') : readStatus
-    const emptyCategory = compact ? (compactFilter === 'PRIORITY' ? 'APPROVALS' : 'ALL') : category
+  const notificationContent = () => {
     if (!notificationData) {
-      return notifications.status === 'loading' && !visibleError ? (
-        <LoadingRows count={compact ? 3 : 6} />
-      ) : null
+      return notifications.status === 'loading' && !visibleError ? <LoadingRows count={6} /> : null
     }
     if (!notificationData.items.length && notifications.status !== 'error')
-      return <NotificationEmpty readStatus={emptyReadStatus} category={emptyCategory} />
+      return <NotificationEmpty readStatus={readStatus} category={category} />
     if (!notificationData.items.length) return null
     return (
       <>
@@ -558,21 +609,19 @@ export function Wf2NotificationView({ openMenu, toggleMenu, pageMode = false }) 
           pendingId={pendingAll ? 'all' : pendingId}
           onMarkRead={markRead}
           onNavigate={onNavigate}
-          onOpen={compact ? openNotificationDetails : undefined}
-          groupByDate={!compact}
+          onOpen={openNotificationDetails}
+          groupByDate
         />
-        {!compact && (
-          <PageControls
-            pagination={notificationData.pagination}
-            disabled={
-              notifications.status === 'error' ||
-              notifications.refreshing ||
-              pendingAll ||
-              pendingId !== null
-            }
-            onPage={setPage}
-          />
-        )}
+        <PageControls
+          pagination={notificationData.pagination}
+          disabled={
+            notifications.status === 'error' ||
+            notifications.refreshing ||
+            pendingAll ||
+            pendingId !== null
+          }
+          onPage={setPage}
+        />
       </>
     )
   }
@@ -591,34 +640,8 @@ export function Wf2NotificationView({ openMenu, toggleMenu, pageMode = false }) 
           aria-pressed={readStatus === value}
           onClick={() => {
             setReadStatus(value)
+            if (value === 'PRIORITY') setCategory('ALL')
             setPage(1)
-          }}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  )
-
-  const compactFilters = (
-    <div
-      className="zrv-wf2-notification-quick-filters"
-      role="group"
-      aria-label="Notification filter"
-    >
-      {[
-        ['ALL', 'All'],
-        ['UNREAD', 'Unread'],
-        ['PRIORITY', 'Priority'],
-      ].map(([value, label]) => (
-        <button
-          key={value}
-          type="button"
-          aria-pressed={compactFilter === value}
-          className={compactFilter === value ? 'is-selected' : ''}
-          onClick={() => {
-            setCompactFilter(value)
-            setSelectedNotification(null)
           }}
         >
           {label}
@@ -646,6 +669,7 @@ export function Wf2NotificationView({ openMenu, toggleMenu, pageMode = false }) 
               Category
               <select
                 value={category}
+                disabled={readStatus === 'PRIORITY'}
                 onChange={(event) => {
                   setCategory(event.target.value)
                   setPage(1)
@@ -661,13 +685,22 @@ export function Wf2NotificationView({ openMenu, toggleMenu, pageMode = false }) 
             <button
               type="button"
               className="zrv-wf2-notification-mark-all"
-              disabled={pendingAll || pendingId !== null}
+              disabled={
+                pendingAll || pendingId !== null || unreadCount === null || unreadCount === 0
+              }
               onClick={markAllRead}
             >
               {pendingAll ? 'Marking…' : 'Mark all as read'}
             </button>
           </div>
           <div className="zrv-wf2-notification-page-content">
+            {(notificationData || unreadCount !== null) && (
+              <NotificationBriefing
+                items={notificationItems}
+                unreadCount={unreadCount}
+                unavailable={Boolean(notificationError)}
+              />
+            )}
             {visibleError && (
               <NotificationLoadError
                 error={visibleError}
@@ -675,7 +708,15 @@ export function Wf2NotificationView({ openMenu, toggleMenu, pageMode = false }) 
                 onRetry={retryError}
               />
             )}
-            {notificationContent(false)}
+            {selectedNotification ? (
+              <NotificationDetail
+                notification={selectedNotification}
+                onBack={() => setSelectedNotification(null)}
+                onNavigate={onNavigate}
+              />
+            ) : (
+              notificationContent()
+            )}
             {notifications.refreshing && (
               <span className="zrv-wf2-notification-refreshing" role="status">
                 Updating notifications…
@@ -692,50 +733,55 @@ export function Wf2NotificationView({ openMenu, toggleMenu, pageMode = false }) 
       className={`dropdown relative zrv-wf2-notification${open ? ' is-open' : ''}`}
       data-orvexa-dropdown
     >
-      <button
-        ref={triggerRef}
-        id="notifications-trigger"
-        className={`dropdown-trigger icon-button relative zrv-wf2-notification-capsule${priorityUnreadCount > 0 ? ' has-priority' : ''}${pulsePriority ? ' is-pulsing' : ''}${open ? ' is-active' : ''}`}
-        type="button"
-        aria-label={[
-          'Notifications',
-          unreadCount === null ? null : `${unreadCount} unread`,
-          priorityUnreadCount > 0 ? 'approval requests need attention' : null,
-        ]
-          .filter(Boolean)
-          .join(', ')}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        aria-controls="notifications-panel"
-        onClick={() => {
-          setActionError(null)
-          if (open) {
-            setSelectedNotification(null)
-            toggleMenu(null)
-          } else {
-            setSelectedNotification(null)
-            toggleMenu('notifications')
-          }
-        }}
-        onKeyDown={(event) => {
-          if (open && (event.key === 'ArrowDown' || (event.key === 'Tab' && !event.shiftKey))) {
-            const first = panelRef.current?.querySelector(
-              'button:not(:disabled), a[href], select:not(:disabled)',
-            )
-            if (first) {
-              event.preventDefault()
-              first.focus()
-            }
-          }
-        }}
+      <div
+        className={`zrv-wf2-notification-capsule${unreadCount > 0 ? ' has-unread' : ''}${pulsePriority ? ' is-pulsing' : ''}${open ? ' is-active' : ''}${alertsActive ? '' : ' is-muted'}`}
       >
-        <OrvexaIcon name="bell" className="size-[18px]" />
-        {unreadCount !== null && unreadCount > 0 && (
-          <span className="zrv-wf2-notification-badge" aria-hidden="true">
-            {unreadCount > 99 ? '99+' : unreadCount}
-          </span>
-        )}
-      </button>
+        <button
+          ref={triggerRef}
+          id="notifications-trigger"
+          className="dropdown-trigger zrv-wf2-notification-trigger"
+          type="button"
+          aria-label={[
+            'Notifications',
+            unreadCount === null ? null : `${unreadCount} unread`,
+            alertsActive ? 'alerts on' : 'alerts off',
+          ]
+            .filter(Boolean)
+            .join(', ')}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          aria-controls="notifications-panel"
+          onClick={() => {
+            setActionError(null)
+            setSelectedNotification(null)
+            toggleMenu(open ? null : 'notifications')
+          }}
+          onKeyDown={(event) => {
+            if (open && (event.key === 'ArrowDown' || (event.key === 'Tab' && !event.shiftKey))) {
+              const first = panelRef.current?.querySelector(
+                'button:not(:disabled), a[href], select:not(:disabled)',
+              )
+              if (first) {
+                event.preventDefault()
+                first.focus()
+              }
+            }
+          }}
+        >
+          <OrvexaIcon name="bell" className="size-[18px]" />
+          <span className="zrv-wf2-notification-capsule-label">Updates</span>
+          {unreadCount !== null && unreadCount > 0 && (
+            <span className="zrv-wf2-notification-badge" aria-hidden="true">
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
+          )}
+        </button>
+        <NotificationSwitch
+          active={alertsActive}
+          onToggle={toggleAlerts}
+          location="Top navigation"
+        />
+      </div>
 
       {open &&
         createPortal(
@@ -771,24 +817,21 @@ export function Wf2NotificationView({ openMenu, toggleMenu, pageMode = false }) 
               }}
             >
               <div className="zrv-wf2-notification-panel-head">
-                <div className="zrv-wf2-notification-panel-title">
-                  <h2>Notifications</h2>
-                  <p>
-                    {unreadCount === null ? 'Unread count unavailable' : `${unreadCount} unread`}
-                  </p>
+                <div className="zrv-wf2-notification-panel-heading">
+                  <span className="zrv-wf2-notification-panel-bell">
+                    <OrvexaIcon name="bell" className="size-[18px]" />
+                  </span>
+                  <div className="zrv-wf2-notification-panel-title">
+                    <h2>Notifications</h2>
+                    <p>Get real-time updates, alerts and approvals.</p>
+                  </div>
                 </div>
                 <div className="zrv-wf2-notification-panel-head-actions">
-                  <button
-                    type="button"
-                    className="zrv-wf2-notification-mark-all"
-                    disabled={
-                      unreadCount === null || unreadCount === 0 || pendingAll || pendingId !== null
-                    }
-                    onClick={markAllRead}
-                  >
-                    <OrvexaIcon name="check-check" className="size-4" />
-                    <span>{pendingAll ? 'Marking…' : 'Mark all read'}</span>
-                  </button>
+                  <NotificationSwitch
+                    active={alertsActive}
+                    onToggle={toggleAlerts}
+                    location="Notification panel"
+                  />
                   <button
                     type="button"
                     className="zrv-wf2-notification-close"
@@ -803,36 +846,107 @@ export function Wf2NotificationView({ openMenu, toggleMenu, pageMode = false }) 
                   </button>
                 </div>
               </div>
-              <NotificationBriefing
-                items={notificationItems}
-                unreadCount={unreadCount}
-                unavailable={Boolean(visibleError)}
-              />
-              <div className="zrv-wf2-notification-panel-filters">{compactFilters}</div>
-              <div className="zrv-wf2-notification-panel-content">
-                {visibleError && (
-                  <NotificationLoadError
-                    error={visibleError}
-                    retrying={notificationError ? retrying : pendingAll || pendingId !== null}
-                    onRetry={retryError}
+              <p className="zrv-wf2-notification-panel-subtitle">
+                Alerts are a browser-local preference. Notification history remains available when
+                alerts are off.
+              </p>
+              {visibleError && (
+                <NotificationLoadError
+                  error={visibleError}
+                  retrying={retrying || pendingAll || pendingId !== null}
+                  onRetry={retryError}
+                />
+              )}
+              <div className="zrv-wf2-notification-preference-list">
+                <Link
+                  className="zrv-wf2-notification-preference-row"
+                  to={PATHS.notifications}
+                  onClick={onNavigate}
+                >
+                  <span className="zrv-wf2-notification-preference-icon">
+                    <OrvexaIcon name="list" />
+                  </span>
+                  <span className="zrv-wf2-notification-preference-copy">
+                    <strong>All Notifications</strong>
+                    <small>View your activity and approvals</small>
+                  </span>
+                  {unreadCount !== null && (
+                    <span className="zrv-wf2-notification-preference-count">{unreadCount}</span>
+                  )}
+                  <OrvexaIcon name="chevron-right" className="zrv-wf2-notification-row-chevron" />
+                </Link>
+                <button
+                  type="button"
+                  className="zrv-wf2-notification-preference-row"
+                  aria-expanded={preferencesExpanded}
+                  onClick={() => setPreferencesExpanded((expanded) => !expanded)}
+                >
+                  <span className="zrv-wf2-notification-preference-icon">
+                    <OrvexaIcon name="settings-2" />
+                  </span>
+                  <span className="zrv-wf2-notification-preference-copy">
+                    <strong>Notification Preferences</strong>
+                    <small>Manage alerts on this device</small>
+                  </span>
+                  <OrvexaIcon
+                    name="chevron-right"
+                    className={`zrv-wf2-notification-row-chevron${preferencesExpanded ? ' is-expanded' : ''}`}
                   />
+                </button>
+                {preferencesExpanded && (
+                  <div className="zrv-wf2-notification-preference-detail">
+                    <span>In-app alerts</span>
+                    <strong>{alertsActive ? 'On' : 'Off'}</strong>
+                    <p>
+                      Sound, popup, attendance and announcement preferences are not configured in
+                      this application yet.
+                    </p>
+                  </div>
                 )}
-                {selectedNotification ? (
-                  <NotificationDetail
-                    notification={selectedNotification}
-                    onBack={() => setSelectedNotification(null)}
-                    onNavigate={onNavigate}
+                <button
+                  type="button"
+                  className="zrv-wf2-notification-preference-row"
+                  aria-expanded={muteExpanded}
+                  onClick={() => setMuteExpanded((expanded) => !expanded)}
+                >
+                  <span className="zrv-wf2-notification-preference-icon">
+                    <OrvexaIcon name="bell-off" />
+                  </span>
+                  <span className="zrv-wf2-notification-preference-copy">
+                    <strong>Mute for</strong>
+                    <small>{muteLabel(muteUntil)}</small>
+                  </span>
+                  <OrvexaIcon
+                    name="chevron-right"
+                    className={`zrv-wf2-notification-row-chevron${muteExpanded ? ' is-expanded' : ''}`}
                   />
-                ) : (
-                  notificationContent(true)
+                </button>
+                {muteExpanded && (
+                  <div className="zrv-wf2-notification-mute-options">
+                    {[
+                      ['30m', '30 minutes'],
+                      ['1h', '1 hour'],
+                      ['4h', '4 hours'],
+                      ['tomorrow', 'Until tomorrow'],
+                      ['manual', 'Until manually enabled'],
+                    ].map(([value, label]) => (
+                      <button key={value} type="button" onClick={() => muteFor(value)}>
+                        {label}
+                      </button>
+                    ))}
+                    {muteUntil !== null && (
+                      <button type="button" onClick={() => setMuteUntil?.(null)}>
+                        Clear mute
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
               <div className="zrv-wf2-notification-panel-footer">
-                <Link to={PATHS.notifications} onClick={onNavigate}>
-                  <span>View all notifications</span>
-                  <OrvexaIcon name="arrow-up-right" className="size-4" />
-                </Link>
-                <span>Refreshes automatically</span>
+                <span>{alertsActive ? 'Alerts are on' : 'Alerts are off'}</span>
+                <span>
+                  {unreadCount === null ? 'Unread count unavailable' : `${unreadCount} unread`}
+                </span>
               </div>
             </section>
           </div>,

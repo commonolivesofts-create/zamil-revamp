@@ -8,7 +8,16 @@
     root.lang = 'en'
     root.dir = 'ltr'
     const theme = localStorage.getItem('orvexa-theme-v16')
-    root.classList.toggle('dark', theme === 'dark')
+    const systemTheme = window.matchMedia?.('(prefers-color-scheme: dark)')
+    const applyTheme = () => {
+      root.classList.toggle(
+        'dark',
+        theme === 'dark' || (theme === 'system' && Boolean(systemTheme?.matches)),
+      )
+    }
+    applyTheme()
+    if (theme === 'system') systemTheme?.addEventListener?.('change', applyTheme)
+    root.dataset.themePreference = ['light', 'dark', 'system'].includes(theme) ? theme : 'light'
     root.dataset.accentTheme =
       localStorage.getItem('zamil-orvexa-accent-v1') === 'yellow' ? 'yellow' : 'green'
 
