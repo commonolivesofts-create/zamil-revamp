@@ -147,6 +147,24 @@ export function createWorkflowsService({
       ...new Set(rules.filter((r) => r.rule.type === 'LOOKUP_LIST').map((r) => r.rule.lookupType)),
     ];
     const knownLookups = new Set(await directory.existingLookupTypes(c, lookupTypes));
+    const lookupEntryKey = (lookupType, lookupCode) => `${lookupType}\u0000${lookupCode}`;
+    const lookupEntriesByKey = new Map();
+    for (const { rule } of rules) {
+      const lookupCode = rule.type === 'LOOKUP_LIST' ? rule.lookupCode?.trim() : '';
+      if (lookupCode)
+        lookupEntriesByKey.set(lookupEntryKey(rule.lookupType, lookupCode), {
+          lookupType: rule.lookupType,
+          lookupCode,
+        });
+    }
+    const lookupEntries = [...lookupEntriesByKey.values()];
+    const knownLookupEntries = new Set(
+      lookupEntries.length
+        ? (await directory.existingLookupEntries(c, lookupEntries)).map(({ lookupType, lookupCode }) =>
+            lookupEntryKey(lookupType, lookupCode),
+          )
+        : [],
+    );
     for (const { rule, path } of rules) {
       if (rule.type === 'EMPLOYEE') {
         const person = people.get(rule.employeeNumber);
@@ -195,6 +213,19 @@ export function createWorkflowsService({
             path,
             'LOOKUP_UNKNOWN',
             `The approver list ${rule.lookupType} does not exist.`,
+          ),
+        );
+      } else if (
+        rule.type === 'LOOKUP_LIST' &&
+        rule.lookupCode?.trim() &&
+        !knownLookupEntries.has(lookupEntryKey(rule.lookupType, rule.lookupCode.trim()))
+      ) {
+        findings.push(
+          finding(
+            'ERROR',
+            path,
+            'LOOKUP_ENTRY_UNKNOWN',
+            `Lookup code ${rule.lookupCode} does not exist as an active entry in ${rule.lookupType}.`,
           ),
         );
       }
@@ -374,7 +405,7 @@ export function createWorkflowsService({
     const { config } = version;
     const issues = [];
     const internal = { binding: null, reference: null, lines: {}, mappingConfig: null };
-    let values = typed ?? {};
+    let values = typed ? { ...typed } : {};
     let record = null;
     if (formId) {
       const binding = version.bindings.find((b) => b.formId === formId);
@@ -410,6 +441,19 @@ export function createWorkflowsService({
       );
       issues.push(...assembled.issues.filter((i) => i.severity === 'ERROR'));
     }
+    const requesterIssues = await resolver.normalizeRequester(c, values, config.fields);
+    issues.push(...requesterIssues);
+    if (requesterIssues.length) {
+      return {
+        source: formId ? 'RECORD' : 'VALUES',
+        record,
+        values,
+        route: null,
+        levels: [],
+        issues,
+        internal,
+      };
+    }
     const route = selectRoute(config, values);
     if (!route) {
       issues.push({
@@ -427,7 +471,11 @@ export function createWorkflowsService({
         internal,
       };
     }
-    const levels = await resolver.resolveRoute(c, route, { values, fields: config.fields });
+    const levels = await resolver.resolveRoute(c, route, {
+      values,
+      fields: config.fields,
+      requesterNormalized: true,
+    });
     return {
       source: formId ? 'RECORD' : 'VALUES',
       record,
@@ -445,6 +493,27 @@ export function createWorkflowsService({
     searchEmployees: ({ search }) =>
       read((c) => directory.searchEmployees(c, { search, limit: 20 })),
     listRoles: () => read((c) => directory.listRoles(c)),
+    async checkApproverList({ lookupType, lookupCode = '' }) {
+      return read(async (c) => {
+        const { people, issues } = await resolver.resolvePeople(
+          c,
+          [{ type: 'LOOKUP_LIST', lookupType, lookupCode }],
+          { values: {}, fields: [] },
+        );
+        return {
+          lookupType,
+          lookupCode: lookupCode || null,
+          people: people.map(({ employeeNumber, fullName, jobTitle, department, canAct }) => ({
+            employeeNumber,
+            fullName,
+            jobTitle,
+            department,
+            canAct,
+          })),
+          issues,
+        };
+      });
+    },
 
     /** Published mapping fields of a form (header fields only), for bindings and the field contract. */
     async formFields(formId) {

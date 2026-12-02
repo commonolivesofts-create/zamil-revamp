@@ -73,6 +73,16 @@ const approverSchema = Joi.object({
       .required(),
     otherwise: Joi.forbidden(),
   }),
+  lookupCode: Joi.when('type', {
+    is: 'LOOKUP_LIST',
+    then: Joi.string()
+      .trim()
+      .max(60)
+      .pattern(/^[^\p{Cc}]+$/u)
+      .allow('')
+      .optional(),
+    otherwise: Joi.forbidden(),
+  }),
 });
 
 const ruleSchema = Joi.object({
@@ -228,6 +238,16 @@ export const employeeSearchQuerySchema = Joi.object({
     .max(100)
     .pattern(/^[^\p{Cc}%_]+$/u)
     .required(),
+});
+
+export const approverListCheckQuerySchema = Joi.object({
+  lookupType: Joi.string().trim().max(255).pattern(/^[A-Z][A-Z0-9_]*$/).required(),
+  lookupCode: Joi.string()
+    .trim()
+    .max(60)
+    .pattern(/^[^\p{Cc}]+$/u)
+    .allow('')
+    .optional(),
 });
 
 const scalarValue = Joi.alternatives(Joi.string().trim().max(200), Joi.number()).allow(null);

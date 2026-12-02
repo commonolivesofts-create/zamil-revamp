@@ -420,6 +420,16 @@ export async function assembleRecord(fetchRows, config, keyValues) {
   }
   rowsBySource.set('main', mainRows[0]);
 
+  const requesterCreatorLookup = (source) =>
+    config.lookups.find(
+      (lookup) =>
+        lookup.id === source &&
+        lookup.parent === 'main' &&
+        lookup.join.length === 1 &&
+        lookup.join[0].parentColumn.trim().toUpperCase() === 'CREATED_BY' &&
+        config.fields.some((field) => field.role === 'REQUESTER' && field.source === lookup.id),
+    );
+
   for (const lookup of config.lookups) {
     const parent = rowsBySource.get(lookup.parent);
     const values = lookup.join.map((j) => parent?.[j.parentColumn] ?? null);
@@ -438,21 +448,39 @@ export async function assembleRecord(fetchRows, config, keyValues) {
       limit: 2,
     });
     if (found.length > 1) {
-      issue(
-        'ERROR',
-        'LOOKUP_AMBIGUOUS',
-        lookup.id,
-        `${label}: several rows match, so the right one cannot be chosen.`,
-      );
+      if (requesterCreatorLookup(lookup.id)) {
+        issue(
+          'WARNING',
+          'REQUESTER_IDENTITY_FALLBACK',
+          lookup.id,
+          `${label}: this creator ID does not resolve through one lookup row; V2 will check it against current employee identities.`,
+        );
+      } else {
+        issue(
+          'ERROR',
+          'LOOKUP_AMBIGUOUS',
+          lookup.id,
+          `${label}: several rows match, so the right one cannot be chosen.`,
+        );
+      }
       rowsBySource.set(lookup.id, null);
     } else if (!found.length) {
       rowsBySource.set(lookup.id, null);
-      issue(
-        lookup.required ? 'ERROR' : 'WARNING',
-        'LOOKUP_NOT_FOUND',
-        lookup.id,
-        `${label}: no matching row.`,
-      );
+      if (requesterCreatorLookup(lookup.id)) {
+        issue(
+          'WARNING',
+          'REQUESTER_IDENTITY_FALLBACK',
+          lookup.id,
+          `${label}: no row matches this creator ID; V2 will check it against current employee identities.`,
+        );
+      } else {
+        issue(
+          lookup.required ? 'ERROR' : 'WARNING',
+          'LOOKUP_NOT_FOUND',
+          lookup.id,
+          `${label}: no matching row.`,
+        );
+      }
     } else {
       rowsBySource.set(lookup.id, found[0]);
     }
@@ -461,7 +489,11 @@ export async function assembleRecord(fetchRows, config, keyValues) {
   const values = {};
   for (const field of config.fields) {
     if (config.lines.some((l) => l.id === field.source)) continue;
-    values[field.key] = plain(rowsBySource.get(field.source)?.[field.column]);
+    const creatorLookup = field.role === 'REQUESTER' ? requesterCreatorLookup(field.source) : null;
+    const sourceValue = creatorLookup
+      ? rowsBySource.get(creatorLookup.parent)?.[creatorLookup.join[0].parentColumn]
+      : rowsBySource.get(field.source)?.[field.column];
+    values[field.key] = plain(sourceValue);
   }
 
   const lines = {};

@@ -188,6 +188,11 @@ export default function Wf2WorkflowPage() {
                 keys: PUBLICATION_KEYS,
               }).find((item) => item.action === 'publish-now')
             : null
+        const publishBlockReason = editorStatus?.dirty
+          ? 'Save draft to run the checks before publishing.'
+          : editorStatus?.errors > 0
+            ? `Fix ${editorStatus.errors} blocking ${editorStatus.errors === 1 ? 'check' : 'checks'} before publishing.`
+            : null
         const submit = async () => {
           const outcome = await action.run(
             () =>
@@ -289,21 +294,28 @@ export default function Wf2WorkflowPage() {
                   </button>
                 )}
                 {submitAction && (
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    disabled={editorStatus.dirty || editorStatus.errors > 0 || action.pending}
-                    title={
-                      editorStatus.dirty
-                        ? 'Save or discard your changes first.'
-                        : editorStatus.errors > 0
-                          ? 'Fix the listed problems before publishing.'
-                          : undefined
-                    }
-                    onClick={() => setConfirmPublish(true)}
-                  >
-                    <OrvexaIcon name="rocket" className="size-4" /> {submitAction.label}
-                  </button>
+                  <div className="zrv-wf2-headpublish">
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      disabled={Boolean(publishBlockReason) || action.pending}
+                      title={publishBlockReason ?? undefined}
+                      aria-describedby={publishBlockReason ? 'wf2-publish-help' : undefined}
+                      onClick={() => setConfirmPublish(true)}
+                    >
+                      <OrvexaIcon name="rocket" className="size-4" /> {submitAction.label}
+                    </button>
+                    {publishBlockReason && (
+                      <p id="wf2-publish-help" className="zrv-wf2-headpublish__help" role="status">
+                        {editorStatus.dirty
+                          ? 'Save draft to run publishing checks.'
+                          : `Fix ${editorStatus.errors} blocking ${editorStatus.errors === 1 ? 'check' : 'checks'} before publishing.`}{' '}
+                        <a href={editorStatus.dirty ? '#wf2-save-draft' : '#wf2-checks-title'}>
+                          {editorStatus.dirty ? 'Save draft' : 'Review checks'}
+                        </a>
+                      </p>
+                    )}
+                  </div>
                 )}
               </>
             }
@@ -334,11 +346,9 @@ export default function Wf2WorkflowPage() {
                   publish: submitAction
                     ? {
                         label: submitAction.label,
-                        blocked: editorStatus.dirty
-                          ? 'Save your changes first.'
-                          : editorStatus.errors > 0
-                            ? 'Fix the listed problems first.'
-                            : null,
+                        blocked: publishBlockReason,
+                        blockedHref: editorStatus.dirty ? '#wf2-save-draft' : '#wf2-checks-title',
+                        blockedLinkLabel: editorStatus.dirty ? 'Go to Save draft' : 'Review Checks',
                         pending: action.pending,
                         open: () => setConfirmPublish(true),
                       }
@@ -873,7 +883,12 @@ function Designer({
                 </button>
               ) : carry.publish ? (
                 <span className="zrv-wf2-navpublish">
-                  {carry.publish.blocked && <small>{carry.publish.blocked}</small>}
+                  {carry.publish.blocked && (
+                    <small>
+                      {carry.publish.blocked}{' '}
+                      <a href={carry.publish.blockedHref}>{carry.publish.blockedLinkLabel}</a>
+                    </small>
+                  )}
                   <button
                     type="button"
                     className="btn-primary"
@@ -896,6 +911,8 @@ function Designer({
             <section
               className="zrv-wf2-mapside__card zrv-wf2-mapside__savecard zrv-wf2-designside__save zrv-wf2-statuscard"
               aria-label="Workflow status and draft actions"
+              id="wf2-save-draft"
+              tabIndex={-1}
             >
               <CardHead
                 icon="activity"

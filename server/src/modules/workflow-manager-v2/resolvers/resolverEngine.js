@@ -72,6 +72,40 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
     return { person: found[0], issues: [] };
   }
 
+  /** Convert a persisted creator ID (legacy master ID, current app ID, or employee number). */
+  async function normalizeRequester(c, values, fields) {
+    const field = fields.find((candidate) => candidate.role === 'REQUESTER');
+    if (!field) return [];
+    const raw = values[field.key];
+    const identity = raw === null || raw === undefined ? '' : String(raw).trim();
+    if (!identity) {
+      return [issue('ERROR', 'REQUESTER_EMPTY', 'Requester is empty on this request.')];
+    }
+    const people = await repository.employeesByCreatorIdentity(c, identity);
+    if (!people.length) {
+      values[field.key] = null;
+      return [
+        issue(
+          'ERROR',
+          'REQUESTER_NOT_FOUND',
+          `Saved creator ID ${identity} does not match a current employee.`,
+        ),
+      ];
+    }
+    if (people.length > 1) {
+      values[field.key] = null;
+      return [
+        issue(
+          'ERROR',
+          'REQUESTER_AMBIGUOUS',
+          `Saved creator ID ${identity} matches several current employees.`,
+        ),
+      ];
+    }
+    values[field.key] = people[0].employeeNumber;
+    return [];
+  }
+
   /**
    * @param {object} c connection
    * @param {object} rule approver rule
@@ -152,7 +186,8 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
         };
       }
       case 'LOOKUP_LIST': {
-        const entries = await repository.lookupListEntries(c, rule.lookupType);
+        const entries = await repository.lookupListEntries(c, rule.lookupType, rule.lookupCode || null);
+        const lookupName = `Approver list ${rule.lookupType}${rule.lookupCode ? ` (code ${rule.lookupCode})` : ''}`;
         const issues = [];
         const people = [];
         for (const entry of entries) {
@@ -161,7 +196,7 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
               issue(
                 'WARNING',
                 'LIST_ENTRY_UNMATCHED',
-                `Approver list ${rule.lookupType}: "${entry.label}" (entry ${entry.code}) identifies no current employee.`,
+                `${lookupName}: "${entry.label}" (entry ${entry.code}) identifies no current employee.`,
               ),
             );
           } else if (entry.people.length > 1) {
@@ -169,16 +204,18 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
               issue(
                 'WARNING',
                 'LIST_ENTRY_AMBIGUOUS',
-                `Approver list ${rule.lookupType}: "${entry.label}" matches several employees and is ignored.`,
+                `${lookupName}: "${entry.label}" matches several employees and is ignored.`,
               ),
             );
           } else if (!people.some((p) => p.employeeNumber === entry.people[0].employeeNumber)) {
             people.push(entry.people[0]);
           }
         }
-        if (!people.length)
+        if (!entries.length)
+          issues.push(issue('ERROR', 'LIST_EMPTY', `${lookupName} has no active lookup row.`));
+        else if (!people.length)
           issues.push(
-            issue('ERROR', 'LIST_EMPTY', `Approver list ${rule.lookupType} identifies nobody.`),
+            issue('ERROR', 'LIST_EMPTY', `${lookupName} identifies nobody.`),
           );
         return { people, issues };
       }
@@ -257,6 +294,10 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
 
   /** Resolves every level of a route in order (the legacy skip compares consecutive levels). */
   async function resolveRoute(c, route, ctx) {
+    const requesterIssues = ctx.requesterNormalized
+      ? []
+      : await normalizeRequester(c, ctx.values, ctx.fields);
+    ctx.requesterNormalized = true;
     const levels = [];
     let previous = [];
     for (const level of route.levels) {
@@ -264,6 +305,7 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
       levels.push(resolved);
       previous = resolved.approvers.map((p) => p.employeeNumber);
     }
+    if (levels.length) levels[0].issues.unshift(...requesterIssues);
     return levels;
   }
 
@@ -273,7 +315,7 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
     return { people: result.people.map(publicPerson), issues: result.issues };
   }
 
-  return { resolveRule, resolveLevel, resolveRoute, resolvePeople };
+  return { resolveRule, resolveLevel, resolveRoute, resolvePeople, normalizeRequester };
 }
 
 export { RESOLVERS };
