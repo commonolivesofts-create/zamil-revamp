@@ -374,12 +374,16 @@ export function createWf2Service({ client }) {
     },
     /** Who would approve: { formId, key } (a real record) or { values } (typed workflow values). */
     async resolveWorkflowVersion(workflowId, versionId, body) {
-      const { data } = await client.post(`${workflowVersion(workflowId, versionId)}/resolve`, body)
+      const { data } = await client.post(`${workflowVersion(workflowId, versionId)}/resolve`, body, {
+        retryRead: true,
+      })
       return readResolveResult(data)
     },
     /** Read-only simulation (M6): nothing is saved or sent. `at` is an optional ISO moment. */
     async simulateWorkflowVersion(workflowId, versionId, body) {
-      const { data } = await client.post(`${workflowVersion(workflowId, versionId)}/simulate`, body)
+      const { data } = await client.post(`${workflowVersion(workflowId, versionId)}/simulate`, body, {
+        retryRead: true,
+      })
       return readSimulationResult(data)
     },
     async workflowHistory(workflowId, versionId, { signal } = {}) {

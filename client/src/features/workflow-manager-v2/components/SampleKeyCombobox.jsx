@@ -135,7 +135,7 @@ export default function SampleKeyCombobox({
                   }}
                 >
                   <span className="zrv-wf2-picker__avatar" aria-hidden="true">
-                    {(sample.reference ?? '?').slice(0, 1)}
+                    {String(sample.reference ?? '?').slice(0, 1)}
                   </span>
                   <span className="zrv-wf2-picker__text">
                     <b>{sample.reference ?? Object.values(sample.key).join(' / ')}</b>
