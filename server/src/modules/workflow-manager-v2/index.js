@@ -8,6 +8,7 @@ import { createTemplatesService } from './templates/templates.service.js';
 import { createDelegationsService } from './delegations/delegations.service.js';
 import { createSubmissionService } from './runtime/submission.service.js';
 import { createApprovalsService } from './runtime/approvals.service.js';
+import { createNotificationsService } from './runtime/notifications.service.js';
 import { createRecoveryService } from './runtime/recovery.service.js';
 import { createMonitorService } from './runtime/monitor.service.js';
 import { createRecordWorkflowService } from './runtime/recordWorkflow.service.js';
@@ -90,6 +91,10 @@ export function createWorkflowManagerV2Router({
   });
   const services = {
     templates,
+    notifications: createNotificationsService({
+      ...common,
+      repository: repositories.runtime,
+    }),
     delegations: createDelegationsService({ ...common, repository: repositories.delegations }),
     monitor: createMonitorService({ ...common, repository: repositories.runtime }),
     recovery: createRecoveryService({

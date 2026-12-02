@@ -30,6 +30,7 @@ export function installWf2(store) {
     tasks: [],
     actions: [],
     fyis: [],
+    notifications: [],
     exceptions: [],
     rfis: [],
     outbox: [],
@@ -1429,6 +1430,17 @@ export function installWf2(store) {
     async insertAction(_c, action) {
       t().actions.push({ ...structuredClone(action), actionId: newId() });
     },
+    async insertNotification(_c, notification) {
+      if (t().notifications.some((x) => x.dedupeKey === notification.dedupeKey))
+        throw uniqueViolation('ZWF2_UQ_NTF_1');
+      const row = {
+        ...structuredClone(notification),
+        notificationId: newId(),
+        readAt: null,
+      };
+      t().notifications.push(row);
+      return row.notificationId;
+    },
     async insertException(_c, e) {
       const row = {
         ...structuredClone(e),
@@ -1761,6 +1773,67 @@ export function installWf2(store) {
       const counts = {};
       for (const o of t().outbox) counts[o.status] = (counts[o.status] ?? 0) + 1;
       return counts;
+    },
+    async listNotificationsFor(_c, userId, { limit, offset, readStatus = 'ALL', category }) {
+      const items = t()
+        .notifications.filter((n) => {
+          if (n.recipientUserId !== userId) return false;
+          if (readStatus === 'UNREAD' && n.readAt) return false;
+          if (readStatus === 'READ' && !n.readAt) return false;
+          if (category === 'APPROVALS' && n.eventCode !== 'TASK_ASSIGNED') return false;
+          if (
+            category === 'OUTCOMES' &&
+            !['APPROVED', 'REJECTED', 'RETURNED'].includes(n.eventCode)
+          )
+            return false;
+          if (category === 'SYSTEM' && n.eventCode !== 'CANCELLED') return false;
+          return true;
+        })
+        .sort(
+          (a, b) =>
+            Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
+            Number(b.notificationId) - Number(a.notificationId),
+        )
+        .map((n) => {
+          const instance = requestView(t().instances.find((i) => i.instanceId === n.instanceId));
+          const stage = t().stages.find((s) => s.stageId === n.stageId);
+          return {
+            notificationId: n.notificationId,
+            instanceId: n.instanceId,
+            stageId: n.stageId ?? null,
+            taskId: n.taskId ?? null,
+            eventCode: n.eventCode,
+            createdAt: n.createdAt,
+            readAt: n.readAt ?? null,
+            formName: instance.formName,
+            reference: instance.reference,
+            levelName: stage?.levelName ?? null,
+            cycleNo: instance.cycleNo,
+          };
+        });
+      return { total: items.length, items: items.slice(offset, offset + limit) };
+    },
+    async unreadNotificationsCount(_c, userId) {
+      return t().notifications.filter(
+        (notification) => notification.recipientUserId === userId && !notification.readAt,
+      ).length;
+    },
+    async markNotificationRead(_c, notificationId, { userId, readAt }) {
+      const notification = t().notifications.find(
+        (entry) => entry.notificationId === notificationId && entry.recipientUserId === userId,
+      );
+      if (!notification) return false;
+      notification.readAt ??= readAt;
+      return true;
+    },
+    async markAllNotificationsRead(_c, userId, readAt) {
+      let updatedCount = 0;
+      for (const notification of t().notifications) {
+        if (notification.recipientUserId !== userId || notification.readAt) continue;
+        notification.readAt = readAt;
+        updatedCount += 1;
+      }
+      return updatedCount;
     },
     async dueTasks(_c, { at, limit }) {
       const now = Date.parse(at);

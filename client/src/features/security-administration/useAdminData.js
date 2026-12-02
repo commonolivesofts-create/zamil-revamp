@@ -2,7 +2,11 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import usePermissions from '@/features/access/usePermissions.js'
 import { createLatestRequest, createSubmissionGuard } from './adminRequests.js'
 import { describeFailure } from './adminFeedback.js'
-import { clearApiUnavailable, emitApiUnavailable, subscribeApiRetry } from '@/services/api/apiEvents.js'
+import {
+  clearApiUnavailable,
+  emitApiUnavailable,
+  subscribeApiRetry,
+} from '@/services/api/apiEvents.js'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 
 // Loads data for `key` (null = nothing to load). A new key or reload() aborts
@@ -10,7 +14,7 @@ import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 // same key reloads, the previous data stays visible (`refreshing`); data for a
 // different key (another user, role or filter) is never shown.
 // Returns { status: idle | loading | ready | error, data, error, refreshing, reload }.
-export function useResource(key, load) {
+export function useResource(key, load, { preserveDataOnError = false } = {}) {
   const [request] = useState(createLatestRequest)
   const loadRef = useRef(load)
   const [version, setVersion] = useState(0)
@@ -42,19 +46,24 @@ export function useResource(key, load) {
         },
         (error) => {
           if (isCurrent()) {
-            setResult({ base: key, requestKey, status: 'error', data: null, error })
+            setResult((current) => ({
+              base: key,
+              requestKey,
+              status: 'error',
+              data: preserveDataOnError && current.base === key ? current.data : null,
+              error,
+            }))
             if (isGlobalDataLoadFailure(error)) {
-              emitApiUnavailable(
-                error,
-                () => loadRef.current(new AbortController().signal),
-                { placement: 'resource', resourceKey: key },
-              )
+              emitApiUnavailable(error, () => loadRef.current(new AbortController().signal), {
+                placement: 'resource',
+                resourceKey: key,
+              })
             }
           }
         },
       )
     return () => request.cancel()
-  }, [key, requestKey, request])
+  }, [key, requestKey, request, preserveDataOnError])
 
   const reload = useCallback(() => setVersion((value) => value + 1), [])
 
@@ -66,6 +75,15 @@ export function useResource(key, load) {
     return { ...result, refreshing: false, reload, resourceKey: key }
   if (result.base === key && result.status === 'ready')
     return { ...result, refreshing: true, reload, resourceKey: key }
+  if (result.base === key && preserveDataOnError && result.data !== null)
+    return {
+      ...result,
+      status: 'ready',
+      error: null,
+      refreshing: true,
+      reload,
+      resourceKey: key,
+    }
   return { status: 'loading', data: null, error: null, refreshing: false, reload, resourceKey: key }
 }
 

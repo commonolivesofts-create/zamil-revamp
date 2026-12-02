@@ -43,13 +43,17 @@ describe('workflow manager V2 OpenAPI contract', () => {
       const operation = paths[path][method];
       assert.deepEqual(operation.security, [{ sessionCookie: [] }], `${method} ${path} security`);
       // Record workflow routes serve every form page: access is the form's own resource.
-      assert.match(
-        operation.description,
-        path.startsWith(`${BASE}/record-workflow`)
-          ? /form's own resource/
-          : /WORKFLOW_MANAGER_V2\.[A-Z_]+:[A-Z]+/,
-        `${path} permission`,
-      );
+      if (path.startsWith(`${BASE}/record-workflow`)) {
+        assert.match(operation.description, /form's own resource/, `${path} permission`);
+      } else if (path.startsWith(`${BASE}/notifications`)) {
+        assert.match(operation.description, /signed-in user/, `${path} user scope`);
+      } else {
+        assert.match(
+          operation.description,
+          /WORKFLOW_MANAGER_V2\.[A-Z_]+:[A-Z]+/,
+          `${path} permission`,
+        );
+      }
       const csrf = (operation.parameters ?? []).some(
         (p) => p.$ref === '#/components/parameters/CsrfToken',
       );

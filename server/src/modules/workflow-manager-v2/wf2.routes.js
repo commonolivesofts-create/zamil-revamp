@@ -19,6 +19,7 @@ import {
   registerInformationRoutes,
   registerTransferRoutes,
 } from './runtime/approvals.routes.js';
+import { registerNotificationRoutes } from './runtime/notifications.routes.js';
 import { registerRecoveryRoutes } from './runtime/recovery.routes.js';
 import { registerMonitorRoutes } from './runtime/monitor.routes.js';
 import { registerRecordWorkflowRoutes } from './runtime/recordWorkflow.routes.js';
@@ -73,6 +74,8 @@ export function createWf2Router({ services, authenticate, authorize, auditServic
     res.set('Cache-Control', 'no-store');
     next();
   });
+
+  registerNotificationRoutes(router, { signedIn, signedInWrite, service: services.notifications });
 
   // --- Overview ----------------------------------------------------------------------------------
   if (services.recordWorkflow) {
