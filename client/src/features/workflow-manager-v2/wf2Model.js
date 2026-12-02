@@ -5,6 +5,7 @@ import { describeFailure, describeReason } from '../security-administration/admi
 export const ROOT = '/workflow-manager-v2'
 export const PATHS = Object.freeze({
   overview: ROOT,
+  notifications: '/notifications',
   forms: `${ROOT}/forms`,
   newForm: `${ROOT}/forms/new`,
   form: (formId) => `${ROOT}/forms/${formId}`,

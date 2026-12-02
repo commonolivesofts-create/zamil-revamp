@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import ExternalNavigationLink from '@/components/navigation/ExternalNavigationLink.jsx'
 import ProfileAvatar from '@/components/profile/ProfileAvatar.jsx'
@@ -11,8 +11,8 @@ import {
   displayName as profileName,
   resolveProfile,
 } from '@/features/dashboard/dashboardExperience.js'
+import Wf2NotificationBell from '@/features/workflow-manager-v2/components/Wf2NotificationBell.jsx'
 
-// No notification service exists yet, so the header shows no notifications.
 // There is no language selector: the interface is only available in English.
 // The profile menu lists only the implemented account pages from the shared
 // navigation configuration.
@@ -63,6 +63,7 @@ export default function Header({
   onUnavailable,
 }) {
   const { user, status, signOut } = useAuth()
+  const location = useLocation()
   const access = usePermissions()
   const profile = resolveProfile(user, status)
   const displayName = profileName(profile)
@@ -73,12 +74,18 @@ export default function Header({
   const accountLinks =
     authorizedNavigation(access).find((section) => section.id === 'account')?.items || []
   const [signOutPending, setSignOutPending] = useState(false)
-  const [openMenu, setOpenMenu] = useState(null)
+  const routeKey = `${location.pathname}${location.search}`
+  const [menuState, setMenuState] = useState(() => ({ menu: null, routeKey }))
+  const openMenu = menuState.routeKey === routeKey ? menuState.menu : null
+  const setOpenMenu = useCallback((menu) => setMenuState({ menu, routeKey }), [routeKey])
   const dropdownRegion = useRef(null)
 
   useEffect(() => {
     const outsideClick = (event) => {
-      if (dropdownRegion.current && !dropdownRegion.current.contains(event.target))
+      const target = event.target
+      const inPortaledDropdown =
+        target instanceof Element && target.closest('[data-orvexa-dropdown-portal]')
+      if (dropdownRegion.current && !dropdownRegion.current.contains(target) && !inPortaledDropdown)
         setOpenMenu(null)
     }
     const closeOnEscape = (event) => {
@@ -89,13 +96,16 @@ export default function Header({
         openDropdown.querySelector('.dropdown-trigger')?.focus()
       }
     }
+    const closeOnHistoryNavigation = () => setOpenMenu(null)
     document.addEventListener('pointerdown', outsideClick)
     document.addEventListener('keydown', closeOnEscape)
+    window.addEventListener('popstate', closeOnHistoryNavigation)
     return () => {
       document.removeEventListener('pointerdown', outsideClick)
       document.removeEventListener('keydown', closeOnEscape)
+      window.removeEventListener('popstate', closeOnHistoryNavigation)
     }
-  }, [])
+  }, [setOpenMenu])
 
   const handleSignOut = async () => {
     if (signOutPending || status !== 'authenticated') return
@@ -165,6 +175,7 @@ export default function Header({
           </span>
         </button>
         <div className="ml-auto flex items-center gap-1.5 topbar-tools" ref={dropdownRegion}>
+          <Wf2NotificationBell openMenu={openMenu} toggleMenu={setOpenMenu} />
           <button
             id="layout-settings-trigger"
             type="button"

@@ -28,6 +28,7 @@ import * as defaultRepository from './runtime.repository.js';
 import * as defaultDelegations from '../delegations/delegations.repository.js';
 import { assignTasks } from './assignment.js';
 import { createMailer, notifyFinished, notifyLevelStarted, requesterPeople } from './mail.js';
+import { createNotificationsService } from './notifications.service.js';
 import { createUnconfiguredDelivery } from '../../notifications/delivery.js';
 import * as defaultTemplates from '../templates/templates.repository.js';
 import { createResolverEngine } from '../resolvers/resolverEngine.js';
@@ -81,6 +82,7 @@ export function createApprovalsService({
     clock,
     background: emailsInBackground,
   });
+  const notifications = createNotificationsService({ repository, withConnection, logger, clock });
   const nameOf = async (c, userId) => (await delegations.findAccount(c, userId))?.fullName ?? '';
   const write = (work) => withBusyMapping(() => withTransaction(POOLS.LOW, work));
   const record =
@@ -347,6 +349,11 @@ export function createApprovalsService({
               tasks: await repository.listTasks(c, instance.instanceId),
             })),
           );
+          await notifications.outcome(c, {
+            instance,
+            stageId: stage.stageId,
+            eventCode: status,
+          });
         };
 
         if (action === 'RETURN') {
@@ -436,6 +443,11 @@ export function createApprovalsService({
             accounts: delegations,
           })),
         );
+        await notifications.levelStarted(c, {
+          instance,
+          stage: next,
+          tasks: created,
+        });
         return instance.instanceId;
       }),
     );
@@ -547,6 +559,12 @@ export function createApprovalsService({
         actionCode: 'TASK_ASSIGNED',
         toUserId,
         onBehalfOfUserId: toUserId === task.originalUserId ? null : task.originalUserId,
+      });
+      await notifications.taskAssigned(c, {
+        instance,
+        stageId: stage.stageId,
+        taskId: newTaskId,
+        recipientUserId: toUserId,
       });
       // The new holder is told with the "forwarded / reassigned" e-mail (or "task assigned").
       const mail = {
@@ -857,6 +875,11 @@ export function createApprovalsService({
             },
           })),
         );
+        await notifications.cancelled(c, {
+          instance,
+          tasks,
+          actorUserId: actor.userId,
+        });
       }),
     );
     await mailer.send(queued);

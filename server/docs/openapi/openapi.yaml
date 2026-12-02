@@ -177,7 +177,7 @@ tags:
       registered and granted).
   # >>> wf2:tag
   - name: Workflow Manager V2
-    description: 'Workflow Manager V2 (docs/workflow-manager-v2/): a separate workstream from the Workflow Manager above, with its own routes, permissions (WORKFLOW_MANAGER_V2.*) and XX_ZRV_WF2_* tables. Phase 1 configures forms, data mappings, reusable workflows (one workflow may serve many forms), email templates, delegations, simulation and maker/checker publication. Every route requires a session and a WORKFLOW_MANAGER_V2 permission (default deny); changes also require the X-CSRF-Token header.'
+    description: 'Workflow Manager V2 (docs/workflow-manager-v2/): a separate workstream from the Workflow Manager above, with its own routes, permissions (WORKFLOW_MANAGER_V2.*) and XX_ZRV_WF2_* tables. Phase 1 configures forms, data mappings, reusable workflows (one workflow may serve many forms), email templates, delegations, simulation and maker/checker publication. Routes require a session; all except user-scoped notifications require a WORKFLOW_MANAGER_V2 permission (default deny). Changes also require the X-CSRF-Token header.'
   # <<< wf2:tag
 paths:
   /api/v1/auth/password/policy:
@@ -14479,6 +14479,174 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/notifications:
+    get:
+      operationId: wf2ListNotifications
+      tags:
+        - Workflow Manager V2
+      summary: My workflow notifications
+      description: Returns only notifications addressed to the signed-in user. Authentication is required; no workflow-administration permission is needed.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Wf2Page'
+        - $ref: '#/components/parameters/Wf2PageSize'
+        - name: readStatus
+          in: query
+          schema:
+            type: string
+            enum: [ALL, UNREAD, READ]
+            default: ALL
+        - name: category
+          in: query
+          schema:
+            type: string
+            enum: [APPROVALS, OUTCOMES, SYSTEM]
+      responses:
+        '200':
+          description: The signed-in user's notifications
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data, pagination, meta]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Wf2Notification'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+                  meta:
+                    $ref: '#/components/schemas/ResponseMeta'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workflow-v2/notifications/unread-count:
+    get:
+      operationId: wf2UnreadNotificationCount
+      tags:
+        - Workflow Manager V2
+      summary: My unread workflow notification count
+      description: Returns the unread notification count for the signed-in user only. Authentication is required; no workflow-administration permission is needed.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The signed-in user's unread count
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [unreadCount]
+                        properties:
+                          unreadCount:
+                            type: integer
+                            minimum: 0
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workflow-v2/notifications/read-all:
+    post:
+      operationId: wf2MarkAllNotificationsRead
+      tags:
+        - Workflow Manager V2
+      summary: Mark all my workflow notifications as read
+      description: Marks all unread notifications belonging to the signed-in user as read. Authentication and the X-CSRF-Token header are required.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Number of notifications changed to read
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [updatedCount]
+                        properties:
+                          updatedCount:
+                            type: integer
+                            minimum: 0
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/workflow-v2/notifications/{notificationId}/read:
+    post:
+      operationId: wf2MarkNotificationRead
+      tags:
+        - Workflow Manager V2
+      summary: Mark my notification as read
+      description: Marks only a notification owned by the signed-in user as read; another user's notification is indistinguishable from a missing one. Authentication and the X-CSRF-Token header are required.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2NotificationId'
+      responses:
+        '200':
+          description: Notification read receipt
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [notificationId, readAt]
+                        properties:
+                          notificationId:
+                            type: string
+                            pattern: ^[1-9][0-9]{0,18}$
+                          readAt:
+                            type: string
+                            format: date-time
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/workflow-v2/requests/{instanceId}:
     get:
       operationId: wf2GetRequest
@@ -17413,6 +17581,14 @@ components:
       schema:
         type: string
         pattern: ^[1-9][0-9]{0,18}$
+    Wf2NotificationId:
+      name: notificationId
+      in: path
+      required: true
+      description: NOTIFICATION_ID as a decimal string.
+      schema:
+        type: string
+        pattern: ^[1-9][0-9]{0,18}$
     Wf2ExceptionId:
       name: exceptionId
       in: path
@@ -19471,6 +19647,60 @@ components:
               type:
                 - string
                 - 'null'
+    Wf2Notification:
+      type: object
+      required:
+        - notificationId
+        - instanceId
+        - eventCode
+        - createdAt
+        - readAt
+        - formName
+        - cycleNo
+      properties:
+        notificationId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        instanceId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        stageId:
+          type:
+            - string
+            - 'null'
+          pattern: ^[1-9][0-9]{0,18}$
+        taskId:
+          type:
+            - string
+            - 'null'
+          pattern: ^[1-9][0-9]{0,18}$
+        eventCode:
+          enum:
+            - TASK_ASSIGNED
+            - APPROVED
+            - REJECTED
+            - RETURNED
+            - CANCELLED
+        createdAt:
+          type: string
+          format: date-time
+        readAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        formName:
+          type: string
+        reference:
+          type:
+            - string
+            - 'null'
+        levelName:
+          type:
+            - string
+            - 'null'
+        cycleNo:
+          type: integer
     Wf2OutboxItem:
       type: object
       properties:

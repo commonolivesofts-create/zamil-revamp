@@ -21,6 +21,7 @@ import * as defaultDelegations from '../delegations/delegations.repository.js';
 import { assignTasks } from './assignment.js';
 import { activation } from './decisionModel.js';
 import { createMailer, notifyLevelStarted, requesterPeople } from './mail.js';
+import { createNotificationsService } from './notifications.service.js';
 import { createUnconfiguredDelivery } from '../../notifications/delivery.js';
 import { linesTables } from '../simulation/simulationModel.js';
 import {
@@ -90,6 +91,7 @@ export function createSubmissionService({
     clock,
     background: emailsInBackground,
   });
+  const notifications = createNotificationsService({ repository, withConnection, logger, clock });
   const record =
     recordException ??
     (async (exception) => {
@@ -392,6 +394,13 @@ export function createSubmissionService({
           })
         : []),
     ];
+    if (activated) {
+      await notifications.levelStarted(c, {
+        instance: request,
+        stage: activated.stage,
+        tasks: activated.tasks,
+      });
+    }
     logger.info(
       { event: 'WF2_SUBMITTED', formCode, instanceId, cycleNo: plan.cycleNo },
       'Workflow V2 request submitted',
@@ -506,6 +515,13 @@ export function createSubmissionService({
           })
         : []),
     ];
+    if (activated) {
+      await notifications.levelStarted(c, {
+        instance: request,
+        stage: activated.stage,
+        tasks: activated.tasks,
+      });
+    }
     logger.info(
       { event: 'WF2_RESUMED', instanceId: instance.instanceId },
       'Workflow V2 request resubmitted after correction',

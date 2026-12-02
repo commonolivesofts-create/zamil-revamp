@@ -87,6 +87,7 @@ test('only pages backed by a working backend contract are implemented; no placeh
       // HR onboarding pages are switched off here (VITE_FEATURE_HR_RECRUITMENT
       // unset in a non-development build); every state: hrOnboarding.test.mjs.
       '/dashboard',
+      '/notifications',
       '/worklist/pending',
       '/hr/recruitment/requisition',
       '/hr/recruitment/requisition/report',
