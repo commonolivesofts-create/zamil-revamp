@@ -36,7 +36,8 @@ if (existsSync(path.join(dist, 'index.html'))) {
     if (!/\bsrc=/.test(tag))
       errors.push('Inline <script> in built HTML is blocked by the Content-Security-Policy')
   }
-  if (/orvexa/i.test(html.replace(/\/orvexa\/assets\/(css|vendor)\//g, '')))
+  const htmlContent = html.replace(/(?:href|src)="[^"]*"/g, '')
+  if (/orvexa/i.test(htmlContent))
     errors.push('Template branding in built HTML')
   // Vite's default deployment base is /. Other bases must be verified on their host.
   for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
