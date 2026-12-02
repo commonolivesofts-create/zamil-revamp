@@ -66,7 +66,11 @@ export async function listTemplates(connection, { limit, offset, filters, sortBy
     `SELECT COUNT(*) AS total FROM xx_zrv_wf2_templates t ${clause}`,
     binds,
   );
-  const order = `${SORT[sortBy] ?? SORT.TEMPLATE_NAME} ${sortDir === 'desc' ? 'DESC' : 'ASC'}, t.template_id`;
+  // Keep unfinished work easy to find, then show the most recently changed templates first.
+  // Apply this before pagination so drafts and recent edits stay at the top across pages.
+  const order = `CASE WHEN (SELECT MAX(v.lifecycle_state) KEEP (DENSE_RANK LAST ORDER BY v.version_no)
+      FROM xx_zrv_wf2_template_versions v WHERE v.template_id = t.template_id) = 'DRAFT' THEN 0 ELSE 1 END,
+    t.updated_at DESC, t.template_id`;
   const items = await rows(
     connection,
     `SELECT ${COLUMNS}, ${userName('t.updated_by')} AS updated_by_name FROM xx_zrv_wf2_templates t ${clause}
