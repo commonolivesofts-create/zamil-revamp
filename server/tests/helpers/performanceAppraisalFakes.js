@@ -131,7 +131,7 @@ export function installPerformanceAppraisals(store) {
         result: { rating: x.rating, grade: x.grade, description: x.description },
         remarks: { employee: x.employeeRemarks, appraiser: x.appraiserRemarks },
         year: x.year,
-        status: 'Inprocess',
+        status: 'Draft',
         formLanguage: x.formLanguage,
         createdBy: String(x.createdBy),
         creationDate: '2026-10-29',
