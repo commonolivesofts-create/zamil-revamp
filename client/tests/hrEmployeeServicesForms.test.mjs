@@ -1080,6 +1080,7 @@ test('sidebar: HR pages use sub-groups and both hub links are standalone after R
     'hr-idea',
     'hr-clearance',
     'hr-charter',
+    'hr-survey-form',
   ])
   const sidebar = await read('../src/components/layout/Sidebar.jsx')
   const flyout = (await read('../src/components/layout/SidebarFlyout.jsx')).replace(/\s+/g, ' ')

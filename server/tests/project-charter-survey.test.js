@@ -86,7 +86,6 @@ describe('Survey distribution charts', () => {
         groups.push(group ?? 'none');
         return rows;
       },
-      catalogueTexts: async () => [{ LINE_ID: 1, QUESTION: 'Question one' }],
     };
     return {
       groups,
@@ -106,5 +105,58 @@ describe('Survey distribution charts', () => {
     assert.equal(result.charts.job.selected, false);
     assert.deepEqual(result.charts.job.data, { categories: [], series: [] });
     assert.deepEqual(groups, ['none', 'age']);
+  });
+});
+
+describe('Survey question catalogue', () => {
+  it('serves all 29 questions in both languages without reading Oracle', async () => {
+    const service = createSurveyReportService({
+      repository: {},
+      withConnection: () => assert.fail('the catalogue must not query Oracle'),
+      withTransaction: run,
+    });
+    const items = await service.questions();
+    assert.equal(items.length, 29);
+    for (const item of items) {
+      assert.ok(item.question_en, `${item.question_key} en`);
+      assert.match(item.question_ar, /[ء-ي]/, `${item.question_key} ar`);
+    }
+    assert.equal(items[18].question_key, 'career_4');
+    assert.equal((await service.meta()).questions.length, 29);
+  });
+
+  it('stores the submit-language text with every answer', async () => {
+    const lines = [];
+    const service = createSurveyReportService({
+      repository: {
+        createHeader: async () => 1001,
+        createLine: async (_c, line) => lines.push(line),
+      },
+      withConnection: run,
+      withTransaction: run,
+    });
+    const answers = Object.fromEntries(
+      (await service.questions()).map((q) => [q.question_key, 'Agree']),
+    );
+    const result = await service.create(
+      {
+        language: 'ar',
+        demographics: {
+          age: '20-29',
+          jobLevel: 'Engineer',
+          department: 'IT',
+          experience: '1-2 Years',
+        },
+        answers,
+        remarks: { relation_1: 'note' },
+      },
+      '10.0.0.1',
+    );
+    assert.deepEqual(result, { headerId: 1001, lineCount: 29 });
+    assert.equal(lines.length, 29);
+    assert.equal(lines[0].section, 'العلاقة مع المنظمة');
+    assert.equal(lines[0].remark, 'note');
+    assert.equal(lines[28].slot, 29);
+    assert.match(lines[28].question, /[ء-ي]/);
   });
 });

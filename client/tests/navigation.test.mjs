@@ -180,6 +180,7 @@ test('only pages backed by a working backend contract are implemented; no placeh
       'hr-charter',
       'hr-charter-report',
       'hr-charter-record',
+      'hr-survey-form',
       'hr-salary-certificate',
       'hr-salary-certificate-report',
       'hr-salary-certificate-record',

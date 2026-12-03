@@ -10,6 +10,8 @@ import { AppError } from '../../../shared/errors/AppError.js';
 
 import * as repositoryDefault from './surveyReport.repository.js';
 
+import { QUESTION_TEXTS } from './surveyReport.questions.js';
+
 import { QUESTIONS, SECTIONS, DEMOGRAPHICS, ANSWERS } from './surveyReport.validation.js';
 
 const BUCKETS = ['Strongly Agree', 'Agree', 'Disagree', 'Strongly Disagree'];
@@ -107,37 +109,21 @@ export function createSurveyReportService({
 
   const transaction = (callback) => withTransaction(POOLS.LOW, callback);
 
-  async function catalogue() {
-    const texts = await read((connection) => repository.catalogueTexts(connection));
-
+  // The question texts are fixed in code (legacy Survey::index()); reading them
+  // from XXZP_SURVEY_LINES scanned the whole table on every report request.
+  function catalogue() {
     return QUESTIONS.map((question) => {
-      const matching = texts.filter((row) => Number(row.LINE_ID) === question.slot);
-
-      const english = matching.find((row) => !/[ء-ي]/.test(row.QUESTION || ''));
-
-      const arabic = matching.find((row) => /[ء-ي]/.test(row.QUESTION || ''));
+      const index = Number(question.key.split('_').pop()) - 1;
 
       return {
         ...question,
 
         text: {
-          en: english?.QUESTION ?? null,
-          ar: arabic?.QUESTION ?? null,
+          en: QUESTION_TEXTS[question.section].en[index],
+          ar: QUESTION_TEXTS[question.section].ar[index],
         },
       };
     });
-  }
-
-  function requireQuestionTexts(questions, language) {
-    const missing = questions.some((question) => !question.text[language]);
-
-    if (missing) {
-      throw new AppError(
-        503,
-        'SURVEY_CATALOGUE_UNAVAILABLE',
-        'Canonical survey question text is unavailable for this language',
-      );
-    }
   }
 
   async function meta() {
@@ -150,14 +136,14 @@ export function createSurveyReportService({
         title: { en, ar },
       })),
 
-      questions: await catalogue(),
+      questions: catalogue(),
 
       answers: ANSWERS,
     };
   }
 
   async function questions() {
-    const items = await catalogue();
+    const items = catalogue();
 
     return items.map((question) => ({
       question_key: question.key,
@@ -171,9 +157,7 @@ export function createSurveyReportService({
   }
 
   async function create(body, ip) {
-    const questions = await catalogue();
-
-    requireQuestionTexts(questions, body.language);
+    const questions = catalogue();
 
     return transaction(async (connection) => {
       const headerId = await repository.createHeader(connection, {
@@ -313,18 +297,6 @@ export function createSurveyReportService({
   async function distribution({ question_key, ...filters }) {
     const question = findQuestion(question_key);
 
-    const rows = await read((connection) =>
-      repository.counts(connection, {
-        slots: [question.slot],
-        filters,
-      }),
-    );
-
-    const score = summarize(rows);
-    const hasData = score.totalCount > 0;
-
-    const charts = {};
-
     const chartDefinitions = [
       ['age', 'age', 'Age Level'],
       ['job', 'job_level', 'Job Level'],
@@ -332,34 +304,49 @@ export function createSurveyReportService({
       ['experience', 'experience', 'Experience Level'],
     ];
 
-    for (const [name, field, title] of chartDefinitions) {
-      // Legacy get_graph_report_data(): a dimension set to "All" (__ALL__) is chosen and charts every group.
-      const selected = Boolean(filters[field]);
+    // Legacy get_graph_report_data(): a dimension set to "All" (__ALL__) is chosen and charts every group.
+    const isSelected = (field) => Boolean(filters[field]);
 
+    // One connection for the summary and every chart (was one checkout per query).
+    const { rows, chartRows } = await read(async (connection) => {
+      const summary = await repository.counts(connection, {
+        slots: [question.slot],
+        filters,
+      });
+
+      const groups = {};
+
+      if (summary.length) {
+        for (const [name, field] of chartDefinitions) {
+          if (isSelected(field)) {
+            groups[name] = await repository.counts(connection, {
+              slots: [question.slot],
+              filters,
+              group: name,
+            });
+          }
+        }
+      }
+
+      return { rows: summary, chartRows: groups };
+    });
+
+    const score = summarize(rows);
+    const hasData = score.totalCount > 0;
+
+    const charts = {};
+
+    for (const [name, field, title] of chartDefinitions) {
       charts[name] = {
-        selected,
+        selected: isSelected(field),
         title,
 
-        data: {
-          categories: [],
-          series: [],
-        },
+        data:
+          chartRows[name] && hasData ? buildChart(chartRows[name]) : { categories: [], series: [] },
       };
-
-      if (selected && hasData) {
-        const chartRows = await read((connection) =>
-          repository.counts(connection, {
-            slots: [question.slot],
-            filters,
-            group: name,
-          }),
-        );
-
-        charts[name].data = buildChart(chartRows);
-      }
     }
 
-    const catalogueItems = await catalogue();
+    const catalogueItems = catalogue();
 
     const selectedQuestion = catalogueItems.find((item) => item.key === question.key);
 
@@ -431,7 +418,7 @@ export function createSurveyReportService({
       }),
     );
 
-    const catalogueItems = await catalogue();
+    const catalogueItems = catalogue();
 
     const selectedQuestion = catalogueItems.find((item) => item.key === question_key);
 

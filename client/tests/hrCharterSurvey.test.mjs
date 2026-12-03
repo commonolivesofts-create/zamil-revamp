@@ -251,8 +251,10 @@ test('sidebar: charter (Employee Services) and survey report (Reports) need thei
   assert.deepEqual(ids(on, ['HR.PROJECT_CHARTERS:VIEW', 'HR.SURVEY_REPORTS:VIEW']), [
     'hr-survey-report',
     'hr-charter',
+    'hr-survey-form',
   ])
-  assert.deepEqual(ids(on, []), [])
+  // The survey form is anonymous: any signed-in user sees it, without VIEW.
+  assert.deepEqual(ids(on, []), ['hr-survey-form'])
   assert.deepEqual(
     ids({ DEV: false }, ['HR.PROJECT_CHARTERS:VIEW', 'HR.SURVEY_REPORTS:VIEW']),
     [],
@@ -297,4 +299,62 @@ test('charter form: the manager is the shared employee dropdown and the Idea hea
   assert.match(page, /searchService=\{searchManagers\}/)
   assert.doesNotMatch(page, /NameSuggest|<h3[^>]*>Idea<\/h3>/)
   assert.doesNotMatch(page, /Choose an approved idea, then set the manager/)
+})
+
+test('survey form: meta groups questions by section and submit sends an anonymous response', async () => {
+  const { calls, client } = recorder((method, path) => {
+    if (method === 'GET' && path === '/survey/meta')
+      return {
+        sections: [
+          { key: 'relation', title: { en: 'Relationship', ar: 'العلاقة' } },
+          { key: 'teamwork', title: { en: 'Teamwork', ar: 'العمل الجماعي' } },
+        ],
+        questions: [
+          { key: 'relation_1', section: 'relation', text: { en: 'Q1', ar: 'س1' } },
+          { key: 'teamwork_1', section: 'teamwork', text: { en: 'Q2', ar: 'س2' } },
+        ],
+      }
+    if (method === 'POST' && path === '/survey/responses') return { headerId: 1001, lineCount: 29 }
+    throw new Error(`unexpected ${method} ${path}`)
+  })
+  const service = createSurveyService({ client })
+  const meta = await service.meta()
+  assert.equal(meta.questionCount, 2)
+  assert.deepEqual(
+    meta.sections.map((section) => [section.key, section.questions.map((q) => q.key)]),
+    [
+      ['relation', ['relation_1']],
+      ['teamwork', ['teamwork_1']],
+    ],
+  )
+  const result = await service.submit({
+    language: 'ar',
+    demographics: { age: '20-29', jobLevel: 'Engineer', department: 'IT', experience: '1-2 Years' },
+    answers: { relation_1: 'Agree', teamwork_1: 'Disagree' },
+    remarks: { relation_1: '  note ', teamwork_1: '   ' },
+  })
+  assert.equal(result.responseId, '1001')
+  assert.deepEqual(calls.at(-1).body.remarks, { relation_1: 'note' }, 'blank remarks are left out')
+  assert.equal(calls.at(-1).body.language, 'ar')
+  await assert.rejects(
+    createSurveyService({
+      client: recorder(() => ({ sections: [], questions: [{ key: 'x', text: { en: 'Q' } }] }))
+        .client,
+    }).meta(),
+    'a question without both texts is rejected',
+  )
+})
+
+test('survey form: routed for every signed-in user and posts no employee identity', async () => {
+  const router = await readFile(new URL('../src/app/router.jsx', import.meta.url), 'utf8')
+  assert.match(router, /path: 'hr\/employee-services\/survey'[\s\S]*?<SurveyFormPage \/>/)
+  const entry = registry.entries.find((item) => item.id === 'hr-survey-form')
+  assert.equal(entry.permission, undefined)
+  assert.equal(entry.subgroup, 'hr-employee-services')
+  const page = await readFile(
+    new URL('../src/features/hr-employee-services/survey/SurveyFormPage.jsx', import.meta.url),
+    'utf8',
+  )
+  assert.match(page, /surveyService\.submit\(\{ language, demographics, answers, remarks \}\)/)
+  assert.doesNotMatch(page, /employee(Id|Number|No)/)
 })

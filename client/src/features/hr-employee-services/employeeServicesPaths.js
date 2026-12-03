@@ -35,6 +35,7 @@ export const CHARTER_PATHS = Object.freeze({
   report: '/hr/talent-management/project-charter/report',
 })
 export const SURVEY_PATHS = Object.freeze({
+  form: '/hr/employee-services/survey',
   report: '/hr/reports/survey',
   responses: '/hr/reports/survey/responses',
 })

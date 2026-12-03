@@ -267,45 +267,6 @@ export async function list(connection, filters) {
   };
 }
 
-export async function catalogueTexts(connection) {
-  const result = await execute(
-    connection,
-    `
-      SELECT
-        LINE_ID,
-        QUESTION,
-        PARA_NAME
-      FROM (
-        SELECT
-          L.LINE_ID,
-          L.QUESTION,
-          L.PARA_NAME,
-          ROW_NUMBER() OVER (
-            PARTITION BY
-              L.LINE_ID,
-              CASE
-                WHEN REGEXP_LIKE(
-                  L.QUESTION,
-                  '[ء-ي]'
-                )
-                THEN 'ar'
-                ELSE 'en'
-              END
-            ORDER BY H.HEADER_ID DESC
-          ) AS RN
-        FROM XXZP_SURVEY_LINES L
-        JOIN XXZP_SURVEY_HEADER H
-          ON H.HEADER_ID = L.HEADER_ID
-        WHERE L.LINE_ID BETWEEN 1 AND 29
-          AND L.QUESTION IS NOT NULL
-      )
-      WHERE RN = 1
-    `,
-  );
-
-  return result.rows;
-}
-
 export async function filterLovs(connection, slot = null) {
   const join =
     slot !== null
@@ -328,35 +289,41 @@ export async function filterLovs(connection, slot = null) {
 
   const binds = slot !== null ? { slot } : {};
 
-  const fields = {
-    ages: 'ATTRIBUTE5',
-    jobs: 'JOB_TITLE',
-    departments: 'DEPT',
-    experiences: 'EMP_NAME',
-    years: 'YEAR_OF_SURVEY',
-  };
-
-  const output = {};
-
-  for (const [key, column] of Object.entries(fields)) {
-    const expression = key === 'years' ? `H.${column}` : `TRIM(H.${column})`;
-
-    const result = await execute(
-      connection,
-      `
-        SELECT DISTINCT
-          ${expression} AS VALUE
+  // One statement (was five): the headers are read once, then each column's
+  // distinct values are listed.
+  const result = await execute(
+    connection,
+    `
+      WITH D AS (
+        SELECT
+          TRIM(H.ATTRIBUTE5) AS AGE,
+          TRIM(H.JOB_TITLE) AS JOB,
+          TRIM(H.DEPT) AS DEPT,
+          TRIM(H.EMP_NAME) AS EXPERIENCE,
+          H.YEAR_OF_SURVEY AS YEAR
         FROM XXZP_SURVEY_HEADER H
         ${join}
-        WHERE H.${column} IS NOT NULL
-        ORDER BY VALUE
-          ${key === 'years' ? 'DESC' : 'ASC'}
-      `,
-      binds,
-    );
+      )
+      SELECT DISTINCT 'ages' AS LIST, AGE AS VALUE FROM D WHERE AGE IS NOT NULL
+      UNION ALL
+      SELECT DISTINCT 'jobs', JOB FROM D WHERE JOB IS NOT NULL
+      UNION ALL
+      SELECT DISTINCT 'departments', DEPT FROM D WHERE DEPT IS NOT NULL
+      UNION ALL
+      SELECT DISTINCT 'experiences', EXPERIENCE FROM D WHERE EXPERIENCE IS NOT NULL
+      UNION ALL
+      SELECT DISTINCT 'years', TO_CHAR(YEAR) FROM D WHERE YEAR IS NOT NULL
+    `,
+    binds,
+  );
 
-    output[key] = result.rows.map((row) => row.VALUE);
-  }
+  const output = { ages: [], jobs: [], departments: [], experiences: [], years: [] };
+
+  for (const row of result.rows) output[row.LIST]?.push(row.VALUE);
+
+  for (const key of Object.keys(output)) output[key].sort();
+
+  output.years = output.years.map(Number).sort((left, right) => right - left);
 
   return output;
 }
