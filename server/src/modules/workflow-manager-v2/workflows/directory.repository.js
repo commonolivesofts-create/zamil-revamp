@@ -99,5 +99,8 @@ export async function existingLookupEntries(connection, entries) {
         AND (end_date_active IS NULL OR end_date_active >= TRUNC(SYSDATE))`,
     binds,
   );
-  return result.map((row) => ({ lookupType: row.LOOKUP_TYPE, lookupCode: String(row.LOOKUP_CODE) }));
+  return result.map((row) => ({
+    lookupType: row.LOOKUP_TYPE,
+    lookupCode: String(row.LOOKUP_CODE),
+  }));
 }

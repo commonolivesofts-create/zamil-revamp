@@ -66,9 +66,10 @@ const STARTER_RECIPIENT = Object.freeze({
 
 function starterFor(eventCode) {
   const who = STARTER_RECIPIENT[eventCode] ?? 'REQUESTER';
-  const body = eventCode === 'SUBMITTED'
-    ? 'Hello {{requester.name}},\n\n{{form.name}} {{request.reference}} was submitted.\n\n{{link.form}}\n\nApproval history\n{{history}}'
-    : STARTER.body.en;
+  const body =
+    eventCode === 'SUBMITTED'
+      ? 'Hello {{requester.name}},\n\n{{form.name}} {{request.reference}} was submitted.\n\n{{link.form}}\n\nApproval history\n{{history}}'
+      : STARTER.body.en;
   return {
     ...STARTER,
     body: { ...STARTER.body, en: body },

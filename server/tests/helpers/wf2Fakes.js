@@ -617,7 +617,7 @@ export function installWf2(store) {
         .filter(Boolean)
         .sort(
           (a, b) =>
-          (a.lifecycleState === 'DRAFT' ? 0 : a.lifecycleState === 'PUBLISHED' ? 1 : 2) -
+            (a.lifecycleState === 'DRAFT' ? 0 : a.lifecycleState === 'PUBLISHED' ? 1 : 2) -
               (b.lifecycleState === 'DRAFT' ? 0 : b.lifecycleState === 'PUBLISHED' ? 1 : 2) ||
             b.versionNo - a.versionNo,
         );
@@ -627,7 +627,8 @@ export function installWf2(store) {
       );
       const lineIds = new Set((mapping?.config?.lines ?? []).map((line) => line.id));
       for (const field of mapping?.config?.fields ?? []) {
-        if (!lineIds.has(field.source)) keys.add(field.role === 'REQUESTER' ? 'requester' : field.key);
+        if (!lineIds.has(field.source))
+          keys.add(field.role === 'REQUESTER' ? 'requester' : field.key);
       }
       return [...keys];
     },
@@ -887,7 +888,9 @@ export function installWf2(store) {
     },
     async existingLookupEntries(_c, entries) {
       return entries.filter(({ lookupType, lookupCode }) =>
-        (lookupLists.get(lookupType) ?? []).some((entry) => String(entry.code) === String(lookupCode)),
+        (lookupLists.get(lookupType) ?? []).some(
+          (entry) => String(entry.code) === String(lookupCode),
+        ),
       );
     },
   });
@@ -937,7 +940,9 @@ export function installWf2(store) {
       return (lookupLists.get(lookupType) ?? [])
         .filter(
           (entry) =>
-            lookupCode === null || lookupCode === undefined || String(entry.code) === String(lookupCode),
+            lookupCode === null ||
+            lookupCode === undefined ||
+            String(entry.code) === String(lookupCode),
         )
         .map((entry) => {
           const byNumber = currentPeople().filter((p) => p.employeeNumber === entry.meaning);

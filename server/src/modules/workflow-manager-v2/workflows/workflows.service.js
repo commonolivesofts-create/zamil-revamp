@@ -160,8 +160,8 @@ export function createWorkflowsService({
     const lookupEntries = [...lookupEntriesByKey.values()];
     const knownLookupEntries = new Set(
       lookupEntries.length
-        ? (await directory.existingLookupEntries(c, lookupEntries)).map(({ lookupType, lookupCode }) =>
-            lookupEntryKey(lookupType, lookupCode),
+        ? (await directory.existingLookupEntries(c, lookupEntries)).map(
+            ({ lookupType, lookupCode }) => lookupEntryKey(lookupType, lookupCode),
           )
         : [],
     );
@@ -370,7 +370,8 @@ export function createWorkflowsService({
       }
       for (const key of fieldPlaceholders(published.config)) {
         const availableOnEveryForm =
-          availableMappedFields.length > 0 && availableMappedFields.every((fields) => fields.has(key));
+          availableMappedFields.length > 0 &&
+          availableMappedFields.every((fields) => fields.has(key));
         if (!config.fields.some((f) => f.key === key) && !availableOnEveryForm) {
           findings.push(
             finding(
