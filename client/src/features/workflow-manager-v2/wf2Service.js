@@ -19,6 +19,8 @@ import {
   readOutboxItem,
   readSlaRun,
   readRequest,
+  readNotification,
+  readNotificationRead,
   readWorklistItem,
   readRuntimeException,
   readDelegationOptions,
@@ -515,6 +517,30 @@ export function createWf2Service({ client }) {
         signal,
       })
       return readPage(result, readWorklistItem)
+    },
+    async listNotifications({ page, pageSize, readStatus, category } = {}, { signal } = {}) {
+      const result = await client.get(`${BASE}/notifications`, {
+        params: query({ page, pageSize, readStatus, category }),
+        signal,
+      })
+      return readPage(result, readNotification)
+    },
+    async unreadNotificationCount({ signal } = {}) {
+      const { data } = await client.get(`${BASE}/notifications/unread-count`, { signal })
+      check(isObject(data))
+      return count(data.unreadCount)
+    },
+    async markNotificationRead(notificationId) {
+      const { data } = await client.post(
+        `${BASE}/notifications/${segment(notificationId, 'notification')}/read`,
+        {},
+      )
+      return readNotificationRead(data)
+    },
+    async markAllNotificationsRead() {
+      const { data } = await client.post(`${BASE}/notifications/read-all`, {})
+      check(isObject(data))
+      return count(data.updatedCount)
     },
     async getRequest(instanceId, { signal } = {}) {
       const { data } = await client.get(`${BASE}/requests/${segment(instanceId)}`, { signal })

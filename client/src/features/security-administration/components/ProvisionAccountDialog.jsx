@@ -60,10 +60,11 @@ export default function ProvisionAccountDialog({ action, onClose, onProvisioned 
       description="Search the employee master for an employee without an application account. Nothing is granted automatically: the account starts pending, without roles."
       onClose={onClose}
       busy={action.pending}
+      className="zrv-ua-provision-dialog"
       wide
     >
       <form
-        className="zrv-admin-toolbar"
+        className="zrv-ua-provision-search"
         onSubmit={submitSearch}
         role="search"
         aria-label="Search employees"
@@ -75,22 +76,23 @@ export default function ProvisionAccountDialog({ action, onClose, onProvisioned 
           hint="Employee number, username or name"
           error={searchError}
         >
-          <input
-            {...fieldProps('candidate-search', { hint: true, error: searchError })}
-            data-autofocus
-            className="ux-input"
-            type="search"
-            value={searchText}
-            maxLength={100}
-            onChange={(event) => setSearchText(event.target.value)}
-            disabled={action.pending}
-          />
+          <div className="zrv-ua-provision-search__controls">
+            <input
+              {...fieldProps('candidate-search', { hint: true, error: searchError })}
+              data-autofocus
+              className="ux-input"
+              type="search"
+              placeholder="Employee number, username or name"
+              value={searchText}
+              maxLength={100}
+              onChange={(event) => setSearchText(event.target.value)}
+              disabled={action.pending}
+            />
+            <button type="submit" className="btn-secondary" disabled={action.pending}>
+              Search
+            </button>
+          </div>
         </Field>
-        <div className="zrv-admin-toolbar__submit">
-          <button type="submit" className="btn-secondary" disabled={action.pending}>
-            Search
-          </button>
-        </div>
       </form>
 
       <ResourceState

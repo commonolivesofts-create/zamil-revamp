@@ -241,7 +241,11 @@ export const employeeSearchQuerySchema = Joi.object({
 });
 
 export const approverListCheckQuerySchema = Joi.object({
-  lookupType: Joi.string().trim().max(255).pattern(/^[A-Z][A-Z0-9_]*$/).required(),
+  lookupType: Joi.string()
+    .trim()
+    .max(255)
+    .pattern(/^[A-Z][A-Z0-9_]*$/)
+    .required(),
   lookupCode: Joi.string()
     .trim()
     .max(60)

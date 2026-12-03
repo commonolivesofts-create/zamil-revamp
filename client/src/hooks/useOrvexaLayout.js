@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 
 const KEYS = {
   theme: 'orvexa-theme-v16',
@@ -7,6 +7,8 @@ const KEYS = {
   density: 'orvexa-density-v16',
   motion: 'orvexa-motion-v1',
   accent: 'zamil-orvexa-accent-v1',
+  notificationAlerts: 'orvexa-notification-alerts-v1',
+  notificationMute: 'orvexa-notification-mute-v1',
 }
 
 // The interface exists only in English. The template's language selector only
@@ -32,6 +34,19 @@ function persist(key, value) {
   }
 }
 
+function readNotificationMute() {
+  try {
+    const stored = localStorage.getItem(KEYS.notificationMute)
+    if (stored === 'manual') return stored
+    const mutedUntil = Number(stored)
+    if (Number.isFinite(mutedUntil) && mutedUntil > Date.now()) return mutedUntil
+    localStorage.removeItem(KEYS.notificationMute)
+  } catch {
+    return null
+  }
+  return null
+}
+
 function readSidebarMode() {
   let mode = readPreference('mode', 'icon', ['icon', 'full'])
 
@@ -55,7 +70,9 @@ function readSidebarMode() {
 }
 
 export default function useOrvexaLayout() {
-  const [theme, setThemeState] = useState(() => readPreference('theme', 'light', ['light', 'dark']))
+  const [theme, setThemeState] = useState(() =>
+    readPreference('theme', 'light', ['light', 'dark', 'system']),
+  )
   const [sidebarMode, setSidebarModeState] = useState(readSidebarMode)
   const [sidebarTone, setSidebarToneState] = useState(() =>
     readPreference('tone', 'pearl', ['pearl', 'warm', 'dark']),
@@ -69,10 +86,30 @@ export default function useOrvexaLayout() {
   const [accentTheme, setAccentThemeState] = useState(() =>
     readPreference('accent', 'green', ['green', 'yellow']),
   )
+  const [notificationAlertsEnabled, setNotificationAlertsEnabledState] = useState(() => {
+    try {
+      return localStorage.getItem(KEYS.notificationAlerts) !== 'false'
+    } catch {
+      return true
+    }
+  })
+  const [notificationMuteUntil, setNotificationMuteUntilState] = useState(readNotificationMute)
+  const notificationAlertsActive =
+    notificationAlertsEnabled &&
+    notificationMuteUntil !== 'manual' &&
+    typeof notificationMuteUntil !== 'number'
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement
-    root.classList.toggle('dark', theme === 'dark')
+    const mediaQuery = window.matchMedia?.('(prefers-color-scheme: dark)')
+    const applyTheme = () => {
+      root.classList.toggle(
+        'dark',
+        theme === 'dark' || (theme === 'system' && Boolean(mediaQuery?.matches)),
+      )
+    }
+    applyTheme()
+    root.dataset.themePreference = theme
     root.dataset.sidebarMode = sidebarMode
     root.dataset.sidebarTone = sidebarTone
     root.dataset.density = density
@@ -84,7 +121,32 @@ export default function useOrvexaLayout() {
     persist('density', density)
     persist('motion', motion)
     persist('accent', accentTheme)
+    if (theme !== 'system' || !mediaQuery) return undefined
+    mediaQuery.addEventListener?.('change', applyTheme)
+    return () => mediaQuery.removeEventListener?.('change', applyTheme)
   }, [theme, sidebarMode, sidebarTone, density, motion, accentTheme])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEYS.notificationAlerts, String(notificationAlertsEnabled))
+      if (notificationMuteUntil === null) {
+        localStorage.removeItem(KEYS.notificationMute)
+      } else {
+        localStorage.setItem(KEYS.notificationMute, String(notificationMuteUntil))
+      }
+    } catch {
+      // Preferences remain available in memory when storage is unavailable.
+    }
+  }, [notificationAlertsEnabled, notificationMuteUntil])
+
+  useEffect(() => {
+    if (typeof notificationMuteUntil !== 'number') return undefined
+    const timeout = window.setTimeout(
+      () => setNotificationMuteUntilState(null),
+      Math.max(0, notificationMuteUntil - Date.now()),
+    )
+    return () => window.clearTimeout(timeout)
+  }, [notificationMuteUntil])
 
   useEffect(() => {
     document.documentElement.lang = 'en'
@@ -96,7 +158,10 @@ export default function useOrvexaLayout() {
     }
   }, [])
 
-  const setTheme = useCallback((value) => setThemeState(value === 'dark' ? 'dark' : 'light'), [])
+  const setTheme = useCallback(
+    (value) => setThemeState(['dark', 'system'].includes(value) ? value : 'light'),
+    [],
+  )
   const setSidebarMode = useCallback(
     (value) => setSidebarModeState(value === 'full' ? 'full' : 'icon'),
     [],
@@ -120,6 +185,19 @@ export default function useOrvexaLayout() {
     [],
   )
 
+  const setNotificationAlertsEnabled = useCallback((value) => {
+    setNotificationAlertsEnabledState(Boolean(value))
+    setNotificationMuteUntilState(null)
+  }, [])
+
+  const setNotificationMuteUntil = useCallback((value) => {
+    if (value === 'manual' || (typeof value === 'number' && value > Date.now())) {
+      setNotificationMuteUntilState(value)
+    } else {
+      setNotificationMuteUntilState(null)
+    }
+  }, [])
+
   return {
     theme,
     setTheme,
@@ -133,5 +211,10 @@ export default function useOrvexaLayout() {
     setMotion,
     accentTheme,
     setAccentTheme,
+    notificationAlertsEnabled,
+    notificationAlertsActive,
+    notificationMuteUntil,
+    setNotificationAlertsEnabled,
+    setNotificationMuteUntil,
   }
 }

@@ -59,6 +59,38 @@ test('the interview drawer has no summary hero, band scores and trailing Hiring 
   assert.match(details, /shared\/components\/ReportDrawer\.jsx/)
   assert.match(details, /<BandBar/)
   assert.match(details, /zrv-ir-detail-scores/)
+  assert.match(details, /ratingFacts\(SPEC_KEYS, detail\.personalSpecification\)/)
+  assert.match(details, /ratingFacts\(COMP_KEYS, detail\.competency\)/)
+})
+
+test('workflow request offers an in-place interview assessment drawer between its navigation links', async () => {
+  const page = await readFile(
+    new URL('../src/features/workflow-manager-v2/pages/Wf2RequestPage.jsx', import.meta.url),
+    'utf8',
+  )
+  assert.match(page, /function interviewAssessmentId\(request\)/)
+  assert.match(page, /request\.formCode !== 'INTERVIEW_ASSESSMENTS'/)
+  assert.match(page, /<OrvexaIcon name="eye"[^>]*\/> View/)
+  assert.match(
+    page,
+    /My approvals[\s\S]*?name="eye"[\s\S]*?Open the form/,
+    'View is ordered after My approvals and before Open the form',
+  )
+  assert.match(page, /lazy\([\s\S]*InterviewAssessmentReviewDrawer\.jsx/)
+  assert.match(page, /<Suspense/)
+  assert.match(page, /<InterviewAssessmentReviewDrawer/)
+})
+
+test('interview review drawer supports pointer, keyboard, and persisted width preferences', async () => {
+  const drawer = await read('interview/InterviewAssessmentReviewDrawer.jsx')
+  assert.match(drawer, /onPointerDown=\{startResize\}/)
+  assert.match(drawer, /onPointerMove=\{resize\}/)
+  assert.match(drawer, /onKeyDown=\{keyResize\}/)
+  assert.match(drawer, /event\.key === 'Home'/)
+  assert.match(drawer, /event\.key === 'End'/)
+  assert.match(drawer, /localStorage\.getItem\(DRAWER_WIDTH_KEY\)/)
+  assert.match(drawer, /localStorage\.setItem\(DRAWER_WIDTH_KEY/)
+  assert.match(drawer, /zrv-ir-drawer--resizable/)
 })
 
 test('every drawer pins its action bar to the bottom and the first section has no top rule', async () => {

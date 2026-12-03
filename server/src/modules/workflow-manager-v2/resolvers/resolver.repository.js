@@ -95,7 +95,10 @@ export async function roleMembers(connection, roleCode) {
  * (`person`, or null when it identifies nobody) and how it was matched.
  */
 export async function lookupListEntries(connection, lookupType, lookupCode = null) {
-  const exactCode = lookupCode == null || String(lookupCode).trim() === '' ? null : String(lookupCode).trim();
+  const exactCode =
+    lookupCode === null || lookupCode === undefined || String(lookupCode).trim() === ''
+      ? null
+      : String(lookupCode).trim();
   const codeFilter = exactCode === null ? '' : 'AND lookup_code = :lookupCode';
   const binds = exactCode === null ? { lookupType } : { lookupType, lookupCode: exactCode };
   const entries = await rows(

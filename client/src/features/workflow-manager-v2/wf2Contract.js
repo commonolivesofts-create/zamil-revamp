@@ -796,6 +796,13 @@ export const WORKLIST_TABS = Object.freeze([
   'HISTORY',
 ])
 export const DECISION_ACTIONS = Object.freeze(['APPROVE', 'REJECT', 'RETURN'])
+export const NOTIFICATION_EVENTS = Object.freeze([
+  'TASK_ASSIGNED',
+  'APPROVED',
+  'REJECTED',
+  'RETURNED',
+  'CANCELLED',
+])
 
 export function readWorklistItem(value) {
   check(isObject(value))
@@ -833,6 +840,31 @@ const readPersonRef = (p) => {
     employeeNumber: string(p.employeeNumber),
     fullName: text(p.fullName),
     userId: optionalId(p.userId),
+  })
+}
+
+export function readNotification(value) {
+  check(isObject(value))
+  return Object.freeze({
+    notificationId: id(value.notificationId),
+    instanceId: id(value.instanceId),
+    stageId: optionalId(value.stageId),
+    taskId: optionalId(value.taskId),
+    eventCode: oneOf(NOTIFICATION_EVENTS)(value.eventCode),
+    createdAt: instant(value.createdAt),
+    readAt: instant(value.readAt),
+    formName: string(value.formName),
+    reference: text(value.reference),
+    levelName: text(value.levelName),
+    cycleNo: count(value.cycleNo),
+  })
+}
+
+export function readNotificationRead(value) {
+  check(isObject(value))
+  return Object.freeze({
+    notificationId: id(value.notificationId),
+    readAt: instant(value.readAt),
   })
 }
 

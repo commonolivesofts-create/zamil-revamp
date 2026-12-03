@@ -186,7 +186,11 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
         };
       }
       case 'LOOKUP_LIST': {
-        const entries = await repository.lookupListEntries(c, rule.lookupType, rule.lookupCode || null);
+        const entries = await repository.lookupListEntries(
+          c,
+          rule.lookupType,
+          rule.lookupCode || null,
+        );
         const lookupName = `Approver list ${rule.lookupType}${rule.lookupCode ? ` (code ${rule.lookupCode})` : ''}`;
         const issues = [];
         const people = [];
@@ -214,9 +218,7 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
         if (!entries.length)
           issues.push(issue('ERROR', 'LIST_EMPTY', `${lookupName} has no active lookup row.`));
         else if (!people.length)
-          issues.push(
-            issue('ERROR', 'LIST_EMPTY', `${lookupName} identifies nobody.`),
-          );
+          issues.push(issue('ERROR', 'LIST_EMPTY', `${lookupName} identifies nobody.`));
         return { people, issues };
       }
       default:

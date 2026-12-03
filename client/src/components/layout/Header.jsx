@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Link, useLocation } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import ExternalNavigationLink from '@/components/navigation/ExternalNavigationLink.jsx'
 import ProfileAvatar from '@/components/profile/ProfileAvatar.jsx'
@@ -11,8 +12,10 @@ import {
   displayName as profileName,
   resolveProfile,
 } from '@/features/dashboard/dashboardExperience.js'
+import Wf2NotificationBell from '@/features/workflow-manager-v2/components/Wf2NotificationBell.jsx'
+import { positionNotificationPanel } from '@/features/workflow-manager-v2/wf2NotificationLayout.js'
+import './TopbarControls.css'
 
-// No notification service exists yet, so the header shows no notifications.
 // There is no language selector: the interface is only available in English.
 // The profile menu lists only the implemented account pages from the shared
 // navigation configuration.
@@ -51,18 +54,196 @@ function Dropdown({
   )
 }
 
+function AnchoredPopover({ id, open, triggerRef, panelRef, className, children }) {
+  const [position, setPosition] = useState(null)
+
+  useLayoutEffect(() => {
+    if (!open) return undefined
+
+    const updatePosition = () => {
+      const trigger = triggerRef.current
+      const panel = panelRef.current
+      if (!trigger || !panel) return
+      const next = positionNotificationPanel(
+        trigger.getBoundingClientRect(),
+        panel.offsetWidth,
+        panel.scrollHeight,
+        document.documentElement.clientWidth,
+        window.innerHeight,
+      )
+      setPosition((previous) =>
+        previous?.left === next.left &&
+        previous?.top === next.top &&
+        previous?.maxHeight === next.maxHeight
+          ? previous
+          : next,
+      )
+    }
+
+    updatePosition()
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
+    window.visualViewport?.addEventListener('resize', updatePosition)
+    window.visualViewport?.addEventListener('scroll', updatePosition)
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updatePosition)
+    if (triggerRef.current) observer?.observe(triggerRef.current)
+    if (panelRef.current) observer?.observe(panelRef.current)
+
+    return () => {
+      window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('scroll', updatePosition, true)
+      window.visualViewport?.removeEventListener('resize', updatePosition)
+      window.visualViewport?.removeEventListener('scroll', updatePosition)
+      observer?.disconnect()
+    }
+  }, [open, triggerRef, panelRef])
+
+  if (!open) return null
+  return createPortal(
+    <div data-orvexa-dropdown-portal="topbar">
+      <section
+        ref={panelRef}
+        id={id}
+        className={`zrv-topbar-popover ${className}`}
+        role="dialog"
+        aria-modal="false"
+        style={{
+          left: position?.left ?? 0,
+          top: position?.top ?? 0,
+          maxHeight: position?.maxHeight ?? 'min(70dvh, 38rem)',
+          visibility: position ? 'visible' : 'hidden',
+        }}
+      >
+        {children}
+      </section>
+    </div>,
+    document.body,
+  )
+}
+
+function LayoutPopover({
+  open,
+  triggerRef,
+  panelRef,
+  density,
+  setDensity,
+  onOpenSettings,
+  onClose,
+}) {
+  return (
+    <AnchoredPopover
+      id="layout-settings-panel"
+      open={open}
+      triggerRef={triggerRef}
+      panelRef={panelRef}
+      className="zrv-topbar-popover--layout"
+    >
+      <div className="zrv-topbar-popover-head">
+        <span className="zrv-topbar-popover-heading-icon">
+          <OrvexaIcon name="layout-grid" />
+        </span>
+        <div>
+          <h2>Layout Settings</h2>
+          <p>Customize your workspace layout.</p>
+        </div>
+      </div>
+      <div className="zrv-topbar-popover-options" role="group" aria-label="Display density">
+        {[
+          ['comfortable', 'Comfortable', 'Default'],
+          ['compact', 'Compact', ''],
+        ].map(([value, label, detail]) => (
+          <button
+            key={value}
+            type="button"
+            className={`zrv-topbar-option${density === value ? ' is-selected' : ''}`}
+            aria-pressed={density === value}
+            onClick={() => setDensity(value)}
+          >
+            <OrvexaIcon name={value === 'comfortable' ? 'panels-top-left' : 'rows-3'} />
+            <span>{label}</span>
+            {detail && <small>{detail}</small>}
+            {density === value && <OrvexaIcon name="check" className="zrv-topbar-option-check" />}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        className="zrv-topbar-popover-footer"
+        onClick={() => {
+          onClose()
+          onOpenSettings()
+        }}
+      >
+        More layout settings
+        <OrvexaIcon name="arrow-up-right" />
+      </button>
+    </AnchoredPopover>
+  )
+}
+
+function ThemePopover({ open, triggerRef, panelRef, theme, setTheme, onClose }) {
+  return (
+    <AnchoredPopover
+      id="theme-panel"
+      open={open}
+      triggerRef={triggerRef}
+      panelRef={panelRef}
+      className="zrv-topbar-popover--theme"
+    >
+      <div className="zrv-topbar-popover-title">
+        <h2>Theme</h2>
+        <p>Choose your preferred appearance.</p>
+      </div>
+      <div className="zrv-topbar-popover-options" role="group" aria-label="Appearance theme">
+        {[
+          ['light', 'Light', 'sun'],
+          ['dark', 'Dark', 'moon'],
+          ['system', 'System', 'monitor'],
+        ].map(([value, label, icon]) => (
+          <button
+            key={value}
+            type="button"
+            className={`zrv-topbar-option${theme === value ? ' is-selected' : ''}`}
+            aria-pressed={theme === value}
+            onClick={() => {
+              setTheme(value)
+              onClose()
+              triggerRef.current?.focus()
+            }}
+          >
+            <OrvexaIcon name={icon} />
+            <span>{label}</span>
+            {theme === value && (
+              <>
+                <small>Current</small>
+                <OrvexaIcon name="check" className="zrv-topbar-option-check" />
+              </>
+            )}
+          </button>
+        ))}
+      </div>
+    </AnchoredPopover>
+  )
+}
+
 export default function Header({
   mobileOpen,
   onMobileOpen,
   sidebarMode,
   setSidebarMode,
+  density,
+  setDensity,
   theme,
   setTheme,
+  notificationAlertsActive,
+  setNotificationAlertsEnabled,
   onOpenSettings,
   onOpenCommand,
   onUnavailable,
 }) {
   const { user, status, signOut } = useAuth()
+  const location = useLocation()
   const access = usePermissions()
   const profile = resolveProfile(user, status)
   const displayName = profileName(profile)
@@ -73,12 +254,24 @@ export default function Header({
   const accountLinks =
     authorizedNavigation(access).find((section) => section.id === 'account')?.items || []
   const [signOutPending, setSignOutPending] = useState(false)
-  const [openMenu, setOpenMenu] = useState(null)
+  const routeKey = `${location.pathname}${location.search}`
+  const [menuState, setMenuState] = useState(() => ({ menu: null, routeKey }))
+  const openMenu = menuState.routeKey === routeKey ? menuState.menu : null
+  const setOpenMenu = useCallback((menu) => setMenuState({ menu, routeKey }), [routeKey])
   const dropdownRegion = useRef(null)
+  const layoutTriggerRef = useRef(null)
+  const layoutPanelRef = useRef(null)
+  const themeTriggerRef = useRef(null)
+  const themePanelRef = useRef(null)
+  const layoutOpen = openMenu === 'layout'
+  const themeOpen = openMenu === 'theme'
 
   useEffect(() => {
     const outsideClick = (event) => {
-      if (dropdownRegion.current && !dropdownRegion.current.contains(event.target))
+      const target = event.target
+      const inPortaledDropdown =
+        target instanceof Element && target.closest('[data-orvexa-dropdown-portal]')
+      if (dropdownRegion.current && !dropdownRegion.current.contains(target) && !inPortaledDropdown)
         setOpenMenu(null)
     }
     const closeOnEscape = (event) => {
@@ -89,13 +282,16 @@ export default function Header({
         openDropdown.querySelector('.dropdown-trigger')?.focus()
       }
     }
+    const closeOnHistoryNavigation = () => setOpenMenu(null)
     document.addEventListener('pointerdown', outsideClick)
     document.addEventListener('keydown', closeOnEscape)
+    window.addEventListener('popstate', closeOnHistoryNavigation)
     return () => {
       document.removeEventListener('pointerdown', outsideClick)
       document.removeEventListener('keydown', closeOnEscape)
+      window.removeEventListener('popstate', closeOnHistoryNavigation)
     }
-  }, [])
+  }, [setOpenMenu])
 
   const handleSignOut = async () => {
     if (signOutPending || status !== 'authenticated') return
@@ -165,30 +361,77 @@ export default function Header({
           </span>
         </button>
         <div className="ml-auto flex items-center gap-1.5 topbar-tools" ref={dropdownRegion}>
-          <button
-            id="layout-settings-trigger"
-            type="button"
-            className="icon-button"
-            aria-controls="layout-settings-panel"
-            aria-label="Layout settings"
-            title="Layout settings"
-            onClick={() => {
-              setOpenMenu(null)
-              onOpenSettings()
-            }}
+          <div
+            className={`dropdown relative zrv-topbar-control${layoutOpen ? ' is-open' : ''}`}
+            data-orvexa-dropdown
           >
-            <OrvexaIcon name="settings-2" className="size-[18px]" />
-          </button>
-          <button
-            id="theme-toggle"
-            type="button"
-            className="icon-button"
-            aria-label="Toggle light or dark mode"
-            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            <button
+              ref={layoutTriggerRef}
+              id="layout-settings-trigger"
+              type="button"
+              className="dropdown-trigger zrv-topbar-layout-trigger"
+              aria-controls="layout-settings-panel"
+              aria-haspopup="dialog"
+              aria-expanded={layoutOpen}
+              aria-label="Layout settings"
+              title="Layout settings"
+              onClick={() => setOpenMenu(layoutOpen ? null : 'layout')}
+            >
+              <OrvexaIcon name="layout-grid" className="zrv-topbar-layout-icon" />
+              <OrvexaIcon name="chevron-down" className="zrv-topbar-control-chevron" />
+            </button>
+            <LayoutPopover
+              open={layoutOpen}
+              triggerRef={layoutTriggerRef}
+              panelRef={layoutPanelRef}
+              density={density}
+              setDensity={setDensity}
+              onOpenSettings={onOpenSettings}
+              onClose={() => setOpenMenu(null)}
+            />
+          </div>
+          <Wf2NotificationBell
+            openMenu={openMenu}
+            toggleMenu={setOpenMenu}
+            alertsActive={notificationAlertsActive}
+            setAlertsEnabled={setNotificationAlertsEnabled}
+          />
+          <div
+            className={`dropdown relative zrv-topbar-control${themeOpen ? ' is-open' : ''}`}
+            data-orvexa-dropdown
           >
-            <OrvexaIcon name={theme === 'dark' ? 'sun' : 'moon'} className="size-[18px]" />
-          </button>
+            <button
+              ref={themeTriggerRef}
+              id="theme-toggle"
+              type="button"
+              className={`dropdown-trigger zrv-topbar-theme-trigger is-${theme}`}
+              aria-label={`Theme selection, currently ${theme}`}
+              aria-controls="theme-panel"
+              aria-haspopup="dialog"
+              aria-expanded={themeOpen}
+              title="Choose theme"
+              onClick={() => setOpenMenu(themeOpen ? null : 'theme')}
+            >
+              <span className="zrv-topbar-theme-indicator" aria-hidden="true" />
+              <span className="zrv-topbar-theme-icon zrv-topbar-theme-icon--sun">
+                <OrvexaIcon name="sun" />
+              </span>
+              <span className="zrv-topbar-theme-icon zrv-topbar-theme-icon--system">
+                <OrvexaIcon name="monitor" />
+              </span>
+              <span className="zrv-topbar-theme-icon zrv-topbar-theme-icon--moon">
+                <OrvexaIcon name="moon" />
+              </span>
+            </button>
+            <ThemePopover
+              open={themeOpen}
+              triggerRef={themeTriggerRef}
+              panelRef={themePanelRef}
+              theme={theme}
+              setTheme={setTheme}
+              onClose={() => setOpenMenu(null)}
+            />
+          </div>
           <Dropdown
             menu="profile"
             openMenu={openMenu}
