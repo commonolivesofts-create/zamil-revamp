@@ -581,7 +581,7 @@ export const APPRAISAL_TEXT = Object.freeze({
     }),
   }),
   save: 'Create appraisal',
-  submit: 'Create in-process appraisal',
+  submit: 'Save appraisal draft',
   deleteAction: 'Delete appraisal',
   deleteTitle: 'Delete this performance appraisal?',
   deleteBody: (number) =>
@@ -726,13 +726,14 @@ export const APPRAISAL_TEXT = Object.freeze({
     appraiser: Object.freeze({ required: 'The appraiser must sign' }),
     criteriaCount: (count) => `${count} criteria need attention.`,
   }),
-  saved: (number) => `Appraisal ${number} is in process.`,
-  submitted: (number) => `Appraisal ${number} is in process.`,
+  saved: (number) => `Appraisal ${number} saved as a draft. Use Submit for approval to send it.`,
+  submitted: (number) =>
+    `Appraisal ${number} saved as a draft. Use Submit for approval to send it.`,
   confirm: Object.freeze({
     title: 'Create performance appraisal?',
     action: 'Create appraisal',
     body: (name, period, rating, grade, title, goals) =>
-      `${name} · ${period}. Rating ${rating} · Grade ${grade} · ${title}. ${goals} development goals. This creates the appraisal in process.`,
+      `${name} · ${period}. Rating ${rating} · Grade ${grade} · ${title}. ${goals} development goals. The appraisal is saved as a draft; submit it for approval afterwards.`,
   }),
   report: Object.freeze({
     title: 'Performance appraisals',
@@ -811,7 +812,7 @@ export const APPRAISAL_TEXT_AR = Object.freeze({
     }),
   }),
   save: 'إنشاء تقييم الأداء',
-  submit: 'إنشاء التقييم قيد الإجراء',
+  submit: 'حفظ مسودة التقييم',
   deleteAction: 'حذف التقييم',
   deleteTitle: 'هل تريد حذف تقييم الأداء هذا؟',
   deleteBody: (number) => `سيتم حذف التقييم ${number} نهائيًا. لا يمكن التراجع عن هذا الإجراء.`,
@@ -950,12 +951,12 @@ export const APPRAISAL_TEXT_AR = Object.freeze({
     appraiser: Object.freeze({ required: 'يجب أن يوقّع المقيم' }),
     criteriaCount: (count) => `${count} معايير تحتاج إلى مراجعة.`,
   }),
-  saved: (number) => `التقييم ${number} قيد الإجراء.`,
-  submitted: (number) => `التقييم ${number} قيد الإجراء.`,
+  saved: (number) => `تم حفظ التقييم ${number} كمسودة. استخدم «إرسال للاعتماد» لإرساله.`,
+  submitted: (number) => `تم حفظ التقييم ${number} كمسودة. استخدم «إرسال للاعتماد» لإرساله.`,
   confirm: Object.freeze({
     title: 'إنشاء تقييم الأداء؟',
     action: 'إنشاء التقييم',
     body: (name, period, rating, grade, title, goals) =>
-      `${name} · ${period}. التقييم ${rating} · الدرجة ${grade} · ${title}. ${goals} أهداف تطويرية. سيُنشأ التقييم قيد الإجراء.`,
+      `${name} · ${period}. التقييم ${rating} · الدرجة ${grade} · ${title}. ${goals} أهداف تطويرية. سيُحفظ التقييم كمسودة، ثم يُرسل للاعتماد.`,
   }),
 })

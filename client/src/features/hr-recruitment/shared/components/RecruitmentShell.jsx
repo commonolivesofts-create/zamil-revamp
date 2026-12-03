@@ -246,6 +246,7 @@ export function RecruitmentShell({
                 <span>{secondaryAction.label}</span>
               </button>
             )}
+            {approval && !demo && <RecordApproval />}
           </div>
         </div>
 
@@ -255,7 +256,7 @@ export function RecruitmentShell({
           ) : (
             <Feedback feedback={feedback} onDismiss={onDismissFeedback} />
           ))}
-        <div hidden={lookupBlocking}>{ticket}{approval && !demo && <RecordApproval />}{banner}</div>
+        <div hidden={lookupBlocking}>{ticket}{banner}</div>
 
         <nav
           className="zrv-hr-track"

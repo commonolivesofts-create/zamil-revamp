@@ -227,6 +227,13 @@ export async function setupLiveForm({
     }),
   );
   await publish(base, saved, 'workflowVersionId');
+  // A form page's permission is its RBAC resource MODULE.FORM_CODE (Go live checks it exists).
+  const hrModule = f.store.state.rbac.modules.find((m) => m.moduleCode === 'HR_FORMS');
+  const formResource = f.rbac.addResource(hrModule, 'PR');
+  const formPermissions = {
+    VIEW: f.rbac.addPermission(formResource, 'VIEW'),
+    UPDATE: f.rbac.addPermission(formResource, 'UPDATE'),
+  };
   const current = ok(await f.get(`/forms/${form.formId}`));
   ok(
     await f.send('post', `/forms/${form.formId}/runtime/enable`, {
@@ -261,5 +268,16 @@ export async function setupLiveForm({
       }),
     );
 
-  return { f, form, numbers, handler, applied, ok, submit, submission, delivery };
+  return {
+    f,
+    form,
+    numbers,
+    handler,
+    applied,
+    ok,
+    submit,
+    submission,
+    delivery,
+    formPermissions,
+  };
 }

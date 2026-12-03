@@ -12,11 +12,11 @@ A form is registered **once**. Different approval routes for different divisions
 
    | Field | Personnel Requisition example | Notes |
    |---|---|---|
-   | Form code | `PERSONNEL_REQUISITION` | Permanent. Capital letters, digits and `_`. |
+   | Form code | `REQUISITIONS` | Permanent. Capital letters, digits and `_`. **Pick it from the suggested list: it must be the form's own permission resource** (e.g. `HR.REQUISITIONS`), because that permission decides who sees and uses *Submit for approval*. |
    | Form name | Personnel Requisition | Shown in every list and email. |
    | Module | Human Resources | The application module that owns the form. |
    | Business owner | HR Recruitment | The team that decides the approval process. |
-   | Form page in the application | `/hr/recruitment/requisition/:requisitionId` | Optional. Used for "Open form" links. |
+   | Form page in the application | `/hr/recruitment/requisition/:requisitionId` | **Required to go live.** The record page's route, with one parameter per record-key column (usually one, the `HEADER_ID`). It places *Submit for approval* on that page and is used for "Open form" links. |
    | Events that start approval | Submit, Resubmit after rejection | Resubmit applies only if the form allows it. |
 
 3. Select **Register form**. The form page opens and shows **Setup progress**:
@@ -34,3 +34,17 @@ A form is registered **once**. Different approval routes for different divisions
   - you confirm that **no other approval engine** (Workflow Manager V1 or the legacy system) handles it.
 
   The confirmation is recorded.
+
+## The "Submit for approval" button comes automatically
+
+Every form page built on the shared form shell shows the **approval block** — *Submit for approval*, *Resubmit for approval* after a rejection, and where the request stands — as soon as its form is live. No form code is needed. For forms on the generic connection, **Go live refuses** (and says why) until the button can work:
+
+| Go live says | Fix |
+|---|---|
+| Register the form page | Add the record page route (see the table above). |
+| The page route cannot identify the record | Give the route one parameter per record-key column; a one-column key needs one parameter. |
+| The record key includes the status column | Map the key from the identifying column(s) only, usually `HEADER_ID`. |
+| No permission matches this form | Register the form under the code of its own permission resource (with View and Update). |
+| Status values missing | Map the stored Draft, In approval, Approved and Rejected values; the record must be saved as Draft for the button to offer Submit. |
+
+A form that registered its own code handler (Personnel Requisitions) keeps its own submit button instead.

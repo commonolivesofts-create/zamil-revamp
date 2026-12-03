@@ -77,7 +77,15 @@ export function createFormsService({
     const main = mapping
       ? await dictionary.describeObject(c, { owner: OWNER, objectName: mapping.config.main.object })
       : null;
-    return { target: genericTarget(mapping), blockers: genericBlockers(mapping, main) };
+    const permissionActions = await repository.formPermissionActions(
+      c,
+      form.moduleCode,
+      form.formCode,
+    );
+    return {
+      target: genericTarget(mapping),
+      blockers: genericBlockers(mapping, main, { form, permissionActions }),
+    };
   }
 
   async function getForm(formId) {
