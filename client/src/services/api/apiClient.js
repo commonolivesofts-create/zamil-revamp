@@ -11,7 +11,10 @@ const ERROR_CODE_PATTERN = /^[A-Z][A-Z0-9_]{0,63}$/
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/
 const MAX_MESSAGE_LENGTH = 500
 const MAX_DETAILS = 50
-const READ_RETRY_DELAYS_MS = [150, 400]
+// Form pages often load several independent reads on entry. Give short server
+// restarts and transient gateway failures time to recover before showing the
+// connection screen, while keeping retries bounded and cancellable.
+const READ_RETRY_DELAYS_MS = [200, 500, 1000, 2000]
 
 function isRetryableReadError(error) {
   return (
@@ -415,7 +418,8 @@ export function createApiClient({
     // GET is safe to repeat. Explicitly marked read-only POSTs (for example
     // workflow preview and simulation) may also retry; mutations remain single-attempt.
     try {
-      const retryableRead = method === 'GET' ? options.retryRead !== false : options.retryRead === true
+      const retryableRead =
+        method === 'GET' ? options.retryRead !== false : options.retryRead === true
       if (!retryableRead) return await requestOnce(path, options)
       for (let attempt = 0; ; attempt += 1) {
         try {
@@ -428,7 +432,8 @@ export function createApiClient({
         }
       }
     } catch (error) {
-      const retryableRead = method === 'GET' ? options.retryRead !== false : options.retryRead === true
+      const retryableRead =
+        method === 'GET' ? options.retryRead !== false : options.retryRead === true
       if (retryableRead && isGlobalDataLoadFailure(error)) {
         // Retrying is exposed only as an explicit user action. Never repeat a
         // failed write automatically; the user may choose to submit it again.
@@ -437,7 +442,12 @@ export function createApiClient({
       }
       // A save that did not reach the server (or got no reliable answer) is reported once,
       // globally; it is never repeated automatically.
-      if (!retryableRead && method !== 'GET' && error?.code !== 'ABORTED' && isGlobalDataLoadFailure(error)) {
+      if (
+        !retryableRead &&
+        method !== 'GET' &&
+        error?.code !== 'ABORTED' &&
+        isGlobalDataLoadFailure(error)
+      ) {
         onWriteFailure(error)
       }
       throw error
@@ -466,12 +476,14 @@ export function describeWriteFailure(error) {
   if (error?.code === 'NETWORK_ERROR' || error?.status === 502 || error?.status === 504) {
     return {
       title: 'Server not reachable',
-      message: 'The application server could not be reached, so the change was not confirmed. Your entries are still on the page — try again in a moment.',
+      message:
+        'The application server could not be reached, so the change was not confirmed. Your entries are still on the page — try again in a moment.',
     }
   }
   return {
     title: 'The server could not save this',
-    message: 'Something went wrong on the server. Your entries are still on the page — try again in a moment.',
+    message:
+      'Something went wrong on the server. Your entries are still on the page — try again in a moment.',
   }
 }
 

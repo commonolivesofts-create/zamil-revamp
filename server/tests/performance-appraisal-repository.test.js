@@ -26,6 +26,7 @@ describe('performance appraisal Oracle repository', () => {
     assert.match(sql, /INSERT INTO XXZP\.XXZPI_HR_PA_HEADER_TAB/);
     assert.doesNotMatch(sql, /\(HEADER_ID,/);
     assert.doesNotMatch(sql, /XXZP_RATING_WF_LOOKUP|ATTRIBUTE2|ATTRIBUTE3|ATTRIBUTE4/);
+    assert.match(sql, /FINAL_RATING_TOTAL/);
     assert.match(sql, /'Draft'/);
     assert.equal(binds.uuid, 'uuid');
   });
@@ -70,10 +71,27 @@ describe('performance appraisal Oracle repository', () => {
     assert.doesNotMatch(conn.calls[0].sql, /XXPHP_WORKFLOW|PENDING_AT/);
   });
 
+  it('aliases the appraisal header used by the shared rating expression', async () => {
+    const conn = connectionWith([
+      { rows: [{ HEADER_ID: '12733' }] },
+      { rows: [] },
+      { rows: [] },
+      { rows: [] },
+    ]);
+    await repository.findHeader(conn, '12733');
+    assert.equal(conn.calls.length, 4);
+    assert.match(conn.calls[0].sql, /HR\.FINAL_RATING_TOTAL/);
+    assert.match(
+      conn.calls[0].sql,
+      /FROM XXZP\.XXZPI_HR_PA_HEADER_TAB HR WHERE HR\.HEADER_ID = :headerId/,
+    );
+  });
+
   it('updates no status, employee, period, audit, or workflow-owned columns', async () => {
     const conn = connectionWith([{ rowsAffected: 1 }]);
     await repository.updateHeader(conn, { headerId: '7', rating: 4, grade: 'B' });
     assert.match(conn.calls[0].sql, /SET TOTAL_RATINGS/);
+    assert.match(conn.calls[0].sql, /FINAL_RATING_TOTAL = :rating/);
     assert.doesNotMatch(
       conn.calls[0].sql,
       /STATUS\s*=|EMPLOYEE_|APPRAISAL_PERIOD|CREATED_BY|ATTRIBUTE[234]/,
