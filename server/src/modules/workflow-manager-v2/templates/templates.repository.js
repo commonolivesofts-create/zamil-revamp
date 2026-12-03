@@ -9,13 +9,6 @@ import { flag, idOut, iso, rows, userName, UTC_NOW, yn } from '../forms/forms.re
 const ID = { type: oracledb.STRING };
 const CLOB_IN = (val) => ({ val, type: oracledb.DB_TYPE_CLOB });
 
-const SORT = Object.freeze({
-  TEMPLATE_CODE: 't.template_code',
-  TEMPLATE_NAME: 'UPPER(t.template_name)',
-  EVENT_CODE: 't.event_code',
-  UPDATED_AT: 't.updated_at',
-});
-
 const COLUMNS = `t.template_id, t.template_code, t.template_name, t.event_code, t.description, t.is_active,
        t.created_at, t.created_by, t.updated_at, t.updated_by, t.row_version,
        (SELECT MAX(v.version_no) FROM xx_zrv_wf2_template_versions v
@@ -43,7 +36,7 @@ const mapTemplate = (row) => ({
   updatedByName: row.UPDATED_BY_NAME ?? null,
 });
 
-export async function listTemplates(connection, { limit, offset, filters, sortBy, sortDir }) {
+export async function listTemplates(connection, { limit, offset, filters }) {
   const where = [];
   const binds = {};
   if (filters.search) {

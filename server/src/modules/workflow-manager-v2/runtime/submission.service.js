@@ -236,7 +236,11 @@ export function createSubmissionService({
       );
     }
     const requesterField = config.fields.find((field) => field.role === 'REQUESTER');
-    if (requesterField && values[requesterField.key] != null) {
+    if (
+      requesterField &&
+      values[requesterField.key] !== null &&
+      values[requesterField.key] !== undefined
+    ) {
       values.requester = values[requesterField.key];
     }
     const route = selectRoute(config, values);

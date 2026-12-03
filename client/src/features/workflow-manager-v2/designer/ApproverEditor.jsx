@@ -144,7 +144,6 @@ function RuleInputs({ rule, onChange, fields, roles, readOnly, idPrefix, path })
   const lookupCheckRequest = useRef(0)
   const at = (field) => (path ? `${path}.${field}` : undefined)
   useEffect(() => {
-    setLookupCheck({ pending: false, result: null, error: null })
     return () => {
       lookupCheckRequest.current += 1
     }

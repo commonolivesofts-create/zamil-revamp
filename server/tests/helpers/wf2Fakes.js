@@ -935,7 +935,10 @@ export function installWf2(store) {
     },
     async lookupListEntries(_c, lookupType, lookupCode = null) {
       return (lookupLists.get(lookupType) ?? [])
-        .filter((entry) => lookupCode == null || String(entry.code) === String(lookupCode))
+        .filter(
+          (entry) =>
+            lookupCode === null || lookupCode === undefined || String(entry.code) === String(lookupCode),
+        )
         .map((entry) => {
           const byNumber = currentPeople().filter((p) => p.employeeNumber === entry.meaning);
           const byEmail = byNumber.length
