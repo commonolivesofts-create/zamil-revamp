@@ -11,9 +11,22 @@ test('notification panel aligns to the trigger and stays inside a desktop viewpo
     800,
   )
 
-  assert.deepEqual(position, { left: 844, top: 80, maxHeight: 608 })
+  assert.deepEqual(position, { left: 844, top: 80, maxHeight: 460 })
   assert.ok(position.left >= 8)
   assert.ok(position.left + 416 <= 1272)
+})
+
+test('notification panel stays compact when the notification list exceeds the popup height', () => {
+  const position = positionNotificationPanel(
+    { left: 600, right: 640, top: 40, bottom: 72 },
+    416,
+    900,
+    1280,
+    800,
+  )
+
+  assert.equal(position.maxHeight, 460)
+  assert.ok(position.maxHeight < 500)
 })
 
 test('notification panel opens above the trigger when the lower viewport space is short', () => {
@@ -21,7 +34,7 @@ test('notification panel opens above the trigger when the lower viewport space i
   const position = positionNotificationPanel(trigger, 416, 500, 1000, 800)
 
   assert.equal(position.left, 0 + 8)
-  assert.equal(position.top + 500, trigger.top - 8)
+  assert.equal(position.top + Math.min(500, position.maxHeight), trigger.top - 8)
   assert.ok(position.top >= 8)
 })
 
