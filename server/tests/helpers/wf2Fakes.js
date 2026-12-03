@@ -254,6 +254,19 @@ export function installWf2(store) {
             })),
         );
     },
+    async formPermissionActions(_c, moduleCode, formCode) {
+      const rbac = store.state.rbac ?? {};
+      const m = modules().find((x) => x.moduleCode === moduleCode && x.isActive);
+      const r = (rbac.resources ?? []).find(
+        (x) =>
+          m && x.moduleId === m.moduleId && x.resourceCode === formCode && x.isActive !== false,
+      );
+      return r
+        ? (rbac.permissions ?? [])
+            .filter((p) => p.resourceId === r.resourceId && p.isActive !== false)
+            .map((p) => p.actionCode)
+        : [];
+    },
     async findActiveModule(_c, moduleCode) {
       const m = modules().find((x) => x.moduleCode === moduleCode && x.isActive);
       return m ? { moduleCode: m.moduleCode, moduleName: m.moduleName } : null;

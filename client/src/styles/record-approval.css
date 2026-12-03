@@ -1,61 +1,12 @@
-/* Approval block of every form page (Workflow Manager V2, shown only for live forms). */
-.zrv-record-approval {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 14px;
-  margin: 0 0 14px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--muted);
-  border-radius: 12px;
-  background: var(--surface-solid);
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.5;
-}
-.zrv-record-approval--progress {
-  border-left-color: var(--primary-text);
-}
-.zrv-record-approval--done {
-  border-left-color: #1f9d55;
-}
-.zrv-record-approval--warn {
-  border-left-color: #d97706;
-}
-.zrv-record-approval__icon {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  color: var(--primary-text);
-}
-.zrv-record-approval__body {
-  display: grid;
-  flex: 1 1 260px;
-  gap: 2px;
-  min-width: 0;
-}
-.zrv-record-approval__body b {
-  color: var(--text);
-}
+/* Keep approval actions as direct toolbar items for consistent desktop and mobile layout. */
 .zrv-record-approval__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: contents;
 }
 .zrv-record-approval__message {
-  margin-top: 6px;
+  align-self: center;
+  font-size: 12px;
   color: var(--text);
 }
 .zrv-record-approval__message--error {
   color: #c2410c;
-}
-.zrv-record-approval__message ul {
-  margin: 4px 0 0;
-  padding-left: 18px;
-}
-@media (max-width: 640px) {
-  .zrv-record-approval__actions {
-    width: 100%;
-  }
 }
