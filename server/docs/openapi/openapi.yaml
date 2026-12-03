@@ -8466,11 +8466,12 @@ paths:
       tags: [Employee Survey]
       summary: Submit an Employee Survey response
       description: >-
-        Accepts an anonymous response and stores its header and 29 answer lines in one
-        transaction. The selected language's canonical question text must exist in the
-        catalogue or the request fails with `SURVEY_CATALOGUE_UNAVAILABLE` (503). The global
-        origin check applies to this state-changing request; no session-bound CSRF token is
-        required because this route is anonymous.
+        Accepts an anonymous response and stores its header and 33 answer lines (the
+        current seven-section questionnaire, category codes 110-170) in one transaction,
+        with the question text in the selected language. The global origin check applies
+        to this state-changing request; no session-bound CSRF token is required because
+        this route is anonymous. Report and read routes cover responses to the current
+        questionnaire only; legacy responses (codes 10-80) stay stored but unreported.
       requestBody:
         required: true
         content:
@@ -8484,14 +8485,9 @@ paths:
               schema: { $ref: '#/components/schemas/SurveyCreatedResponse' }
               example:
                 success: true
-                data: { headerId: 42, lineCount: 29 }
+                data: { headerId: 42, lineCount: 33 }
                 meta: { requestId: 3f8b2c1e-6a4d-4e2b-9b7a-1c2d3e4f5a6b }
         '400': { $ref: '#/components/responses/ValidationError' }
-        '503':
-          description: Canonical question text is unavailable in the selected language.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '500': { $ref: '#/components/responses/InternalError' }
     get:
       operationId: listEmployeeSurveyResponses
@@ -8612,7 +8608,7 @@ paths:
               schema: { $ref: '#/components/schemas/SurveyDeleteResponse' }
               example:
                 success: true
-                data: { headers: 1, lines: 29 }
+                data: { headers: 1, lines: 33 }
                 meta: { requestId: 3f8b2c1e-6a4d-4e2b-9b7a-1c2d3e4f5a6b }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
@@ -24916,35 +24912,39 @@ components:
     SurveyQuestionKey:
       type: string
       enum:
-        - relation_1
-        - relation_2
-        - relation_3
-        - relation_4
-        - relation_5
+        - alignment_1
+        - alignment_2
+        - alignment_3
+        - alignment_4
+        - alignment_5
+        - leadership_1
+        - leadership_2
+        - leadership_3
+        - leadership_4
+        - leadership_5
+        - leadership_6
         - teamwork_1
         - teamwork_2
         - teamwork_3
-        - info_1
-        - info_2
-        - info_3
-        - official_1
-        - official_2
-        - official_3
-        - official_4
-        - career_1
-        - career_2
-        - career_3
-        - career_4
-        - career_5
-        - career_6
-        - career_7
-        - notes_1
-        - notes_2
-        - work_1
-        - work_2
-        - work_3
-        - fairness_1
-        - fairness_2
+        - teamwork_4
+        - teamwork_5
+        - growth_1
+        - growth_2
+        - growth_3
+        - growth_4
+        - growth_5
+        - growth_6
+        - resources_1
+        - resources_2
+        - resources_3
+        - resources_4
+        - wellbeing_1
+        - wellbeing_2
+        - wellbeing_3
+        - wellbeing_4
+        - engagement_1
+        - engagement_2
+        - engagement_3
     SurveyAnswer:
       type: string
       enum: [Strongly Agree, Agree, Disagree, Strongly Disagree]
@@ -25116,7 +25116,7 @@ components:
       properties:
         category_key:
           type: string
-          enum: [relation, teamwork, info, official, career, notes, work, fairness]
+          enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
         age: { $ref: '#/components/schemas/SurveyOptionalAge' }
         job_level: { $ref: '#/components/schemas/SurveyOptionalJobLevel' }
         department: { $ref: '#/components/schemas/SurveyOptionalDepartment' }
@@ -25155,10 +25155,10 @@ components:
       required: [key, slot, section, code, title, text]
       properties:
         key: { $ref: '#/components/schemas/SurveyQuestionKey' }
-        slot: { type: integer, minimum: 1, maximum: 29 }
+        slot: { type: integer, minimum: 1, maximum: 33 }
         section:
           type: string
-          enum: [relation, teamwork, info, official, career, notes, work, fairness]
+          enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
         code:
           type: integer
           enum: [10, 20, 30, 40, 50, 60, 70, 80]
@@ -25170,7 +25170,7 @@ components:
       properties:
         key:
           type: string
-          enum: [relation, teamwork, info, official, career, notes, work, fairness]
+          enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
         code:
           type: integer
           enum: [10, 20, 30, 40, 50, 60, 70, 80]
@@ -25248,7 +25248,7 @@ components:
       required: [questionKey, slot, text, answer, remark]
       properties:
         questionKey: { $ref: '#/components/schemas/SurveyQuestionKey' }
-        slot: { type: integer, minimum: 1, maximum: 29 }
+        slot: { type: integer, minimum: 1, maximum: 33 }
         text: { $ref: '#/components/schemas/SurveyLocalizedText' }
         answer:
           type: string
@@ -25260,7 +25260,7 @@ components:
       properties:
         key:
           type: string
-          enum: [relation, teamwork, info, official, career, notes, work, fairness]
+          enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
         code:
           type: integer
           enum: [10, 20, 30, 40, 50, 60, 70, 80]
@@ -25352,7 +25352,10 @@ components:
             - type: object
               required: [scoringDirection]
               properties:
-                scoringDirection: { type: string, enum: [standard, reverse] }
+                scoringDirection:
+                  type: string
+                  enum: [standard]
+                  description: Every statement of the current questionnaire is positively worded.
         charts:
           type: object
           required: [age, job, department, experience]
@@ -25371,7 +25374,7 @@ components:
         has_data: { type: boolean }
         categoryKey:
           type: string
-          enum: [relation, teamwork, info, official, career, notes, work, fairness]
+          enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
         section: { $ref: '#/components/schemas/SurveySectionTitle' }
         questionCount: { type: integer, minimum: 1 }
         scoreSummary: { $ref: '#/components/schemas/SurveyScoreSummary' }
@@ -25397,13 +25400,16 @@ components:
             department: { type: string }
     SurveyCategoryDepartment:
       type: object
-      required: [categoryKey, section, questionCount, departments, total]
+      required: [categoryKey, section, questionCount, weight, departments, total]
       properties:
         categoryKey:
           type: string
-          enum: [relation, teamwork, info, official, career, notes, work, fairness]
+          enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
         section: { $ref: '#/components/schemas/SurveySectionTitle' }
         questionCount: { type: integer, minimum: 1 }
+        weight:
+          type: integer
+          description: The section's share of the overall score, in percent (sections total 100).
         departments:
           type: array
           items: { $ref: '#/components/schemas/SurveyDepartmentSummary' }
@@ -25416,17 +25422,25 @@ components:
         selectedYear: { type: string }
         categories:
           type: array
-          minItems: 8
-          maxItems: 8
+          minItems: 7
+          maxItems: 7
           items: { $ref: '#/components/schemas/SurveyCategoryDepartment' }
         overallSummary:
           allOf:
             - $ref: '#/components/schemas/SurveyDepartmentSummary'
             - type: object
-              required: [categoryCount, selectedYear]
+              required: [categoryCount, selectedYear, scoring]
+              description: >-
+                The answer counts and shares are plain totals over every answer;
+                weightedScore and weightedPercent are the section scores weighted by
+                section (Alignment 15, Leadership & Communication 25, Teamwork & Culture
+                15, Growth & Recognition 20, Resources & Empowerment 10, Wellbeing 5,
+                Overall Engagement 10). Sections without answers are left out and the
+                remaining weights rescaled.
               properties:
-                categoryCount: { type: integer, const: 8 }
+                categoryCount: { type: integer, const: 7 }
                 selectedYear: { type: string }
+                scoring: { type: string, const: section-weighted }
     SurveyMetaResponse:
       type: object
       required: [success, data, meta]

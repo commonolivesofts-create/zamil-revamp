@@ -10,9 +10,9 @@ import { AppError } from '../../../shared/errors/AppError.js';
 
 import * as repositoryDefault from './surveyReport.repository.js';
 
-import { QUESTION_TEXTS } from './surveyReport.questions.js';
-
 import { QUESTIONS, SECTIONS, DEMOGRAPHICS, ANSWERS } from './surveyReport.validation.js';
+
+import { SURVEY_SECTIONS } from './surveyReport.questions.js';
 
 const BUCKETS = ['Strongly Agree', 'Agree', 'Disagree', 'Strongly Disagree'];
 
@@ -22,8 +22,34 @@ const findQuestion = (key) => QUESTIONS.find((question) => question.key === key)
 
 const round = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
 
-function getWeights(slot) {
-  return [19, 20].includes(Number(slot)) ? [1, 2, 4, 5] : [5, 4, 2, 1];
+// Answer marks (Strongly Agree 5, Agree 4, Disagree 2, Strongly Disagree 1).
+// Every statement of the current questionnaire is positively worded, so none
+// is reverse-scored (the legacy slots 19 and 20 were).
+const ANSWER_MARKS = [5, 4, 2, 1];
+
+const SECTION_WEIGHTS = Object.fromEntries(
+  SURVEY_SECTIONS.map((section) => [section.key, section.weight]),
+);
+
+// The overall engagement score: the section scores weighted by the document's
+// section weights. A section without answers is left out and the remaining
+// weights are rescaled, so a partial selection still scores 0-5.
+function weightedOverall(sections) {
+  let weightTotal = 0;
+  let score = 0;
+
+  for (const { key, summary } of sections) {
+    if (summary.weightedScore === null) continue;
+
+    weightTotal += SECTION_WEIGHTS[key];
+    score += SECTION_WEIGHTS[key] * summary.weightedScore;
+  }
+
+  if (!weightTotal) return { weightedScore: null, weightedPercent: null };
+
+  const overall = score / weightTotal;
+
+  return { weightedScore: round(overall), weightedPercent: round((overall / 5) * 100) };
 }
 
 function mapHeader(row) {
@@ -56,7 +82,7 @@ function summarize(rows) {
     counts[row.BUCKET] += count;
     total += count;
 
-    weighted += count * getWeights(row.LINE_ID)[bucketIndex];
+    weighted += count * ANSWER_MARKS[bucketIndex];
   }
 
   const result = {};
@@ -109,21 +135,10 @@ export function createSurveyReportService({
 
   const transaction = (callback) => withTransaction(POOLS.LOW, callback);
 
-  // The question texts are fixed in code (legacy Survey::index()); reading them
-  // from XXZP_SURVEY_LINES scanned the whole table on every report request.
+  // The question texts are fixed in code (surveyReport.questions.js); reading
+  // them from XXZP_SURVEY_LINES scanned the whole table on every report request.
   function catalogue() {
-    return QUESTIONS.map((question) => {
-      const index = Number(question.key.split('_').pop()) - 1;
-
-      return {
-        ...question,
-
-        text: {
-          en: QUESTION_TEXTS[question.section].en[index],
-          ar: QUESTION_TEXTS[question.section].ar[index],
-        },
-      };
-    });
+    return QUESTIONS;
   }
 
   async function meta() {
@@ -188,7 +203,7 @@ export function createSurveyReportService({
 
       return {
         headerId: Number(headerId),
-        lineCount: 29,
+        lineCount: questions.length,
       };
     });
   }
@@ -362,7 +377,7 @@ export function createSurveyReportService({
       scoreSummary: {
         ...score,
 
-        scoringDirection: [19, 20].includes(question.slot) ? 'reverse' : 'standard',
+        scoringDirection: 'standard',
       },
 
       charts,
@@ -465,6 +480,8 @@ export function createSurveyReportService({
 
         questionCount: QUESTIONS.filter((question) => question.section === key).length,
 
+        weight: SECTION_WEIGHTS[key],
+
         departments: Object.entries(departments).map(([department, records]) => ({
           department,
           ...summarize(records),
@@ -491,6 +508,14 @@ export function createSurveyReportService({
         department: 'All Categories / Total',
 
         ...summarize(rows),
+
+        // Weighted by section (owner document); the counts and answer shares
+        // above stay plain totals over every answer.
+        ...weightedOverall(
+          categories.map((category) => ({ key: category.categoryKey, summary: category.total })),
+        ),
+
+        scoring: 'section-weighted',
 
         categoryCount: SECTIONS.length,
 

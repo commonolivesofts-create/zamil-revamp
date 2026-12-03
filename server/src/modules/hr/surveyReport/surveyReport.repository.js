@@ -1,5 +1,24 @@
 import oracledb from 'oracledb';
 
+import { CURRENT_CODES } from './surveyReport.questions.js';
+
+// Reads cover the current questionnaire only: its lines carry the category
+// codes 110-170 (legacy responses use 10-80 and stay unreported). The codes are
+// numeric constants from the catalogue, never request input, so they are
+// inlined rather than bound.
+const CODES = CURRENT_CODES.map((code) => Number(code)).join(', ');
+
+const CURRENT_LINE = (alias) => `${alias}.ATTRIBUTE1 IN (${CODES})`;
+
+const CURRENT_HEADER = (alias) => `
+  EXISTS (
+    SELECT 1
+    FROM XXZP_SURVEY_LINES CL
+    WHERE CL.HEADER_ID = ${alias}.HEADER_ID
+      AND ${CURRENT_LINE('CL')}
+  )
+`;
+
 const execute = (connection, sql, binds = {}) =>
   connection.execute(sql, binds, {
     outFormat: oracledb.OUT_FORMAT_OBJECT,
@@ -84,8 +103,9 @@ export async function header(connection, headerId) {
         EMP_NAME AS EXPERIENCE,
         TO_CHAR(CREATED_AT, 'YYYY-MM-DD') AS SUBMITTED_AT,
         YEAR_OF_SURVEY AS YEAR
-      FROM XXZP_SURVEY_HEADER
+      FROM XXZP_SURVEY_HEADER H
       WHERE HEADER_ID = :headerId
+        AND ${CURRENT_HEADER('H')}
     `,
     { headerId },
   );
@@ -104,9 +124,9 @@ export async function lines(connection, headerId) {
         ANSWER,
         REMARK,
         ATTRIBUTE1 AS CATEGORY_CODE
-      FROM XXZP_SURVEY_LINES
+      FROM XXZP_SURVEY_LINES L
       WHERE HEADER_ID = :headerId
-        AND LINE_ID BETWEEN 1 AND 29
+        AND ${CURRENT_LINE('L')}
       ORDER BY LINE_ID
     `,
     { headerId },
@@ -212,7 +232,7 @@ export async function list(connection, filters) {
   }
 
   const predicate = `
-    WHERE 1 = 1
+    WHERE ${CURRENT_HEADER('H')}
     ${where.sql}
     ${extra}
   `;
@@ -247,6 +267,7 @@ export async function list(connection, filters) {
           SELECT COUNT(*)
           FROM XXZP_SURVEY_LINES L
           WHERE L.HEADER_ID = H.HEADER_ID
+            AND ${CURRENT_LINE('L')}
         ) AS LINE_COUNT
       FROM XXZP_SURVEY_HEADER H
       ${predicate}
@@ -274,6 +295,7 @@ export async function filterLovs(connection, slot = null) {
         JOIN XXZP_SURVEY_LINES L
           ON L.HEADER_ID = H.HEADER_ID
          AND L.LINE_ID = :slot
+         AND ${CURRENT_LINE('L')}
          AND TRIM(L.ANSWER) IN (
            'Agree',
            'Strongly Agree',
@@ -303,6 +325,7 @@ export async function filterLovs(connection, slot = null) {
           H.YEAR_OF_SURVEY AS YEAR
         FROM XXZP_SURVEY_HEADER H
         ${join}
+        ${slot === null ? `WHERE ${CURRENT_HEADER('H')}` : ''}
       )
       SELECT DISTINCT 'ages' AS LIST, AGE AS VALUE FROM D WHERE AGE IS NOT NULL
       UNION ALL
@@ -408,6 +431,7 @@ export async function counts(connection, { slots, filters = {}, group = 'none', 
         JOIN XXZP_SURVEY_LINES L
           ON L.HEADER_ID = H.HEADER_ID
         WHERE L.LINE_ID IN (${placeholders})
+          AND ${CURRENT_LINE('L')}
         ${where.sql}
         ${extra}
       )

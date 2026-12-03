@@ -10,9 +10,10 @@ import '@/styles/hr-survey-form.css'
 import { ANSWERS, DEMOGRAPHICS, surveyService } from './surveyService.js'
 
 // The legacy "Zamil Employee Survey Form" (pmform_codebase/views/survey.php and
-// survey_arabic.php). Laid out on common employee-survey guidance: short pages
-// (one section, 2-7 statements), one labelled scale in a fixed order on every
-// statement, large tap targets that wrap on phones, a simple progress count and
+// survey_arabic.php), with the 33-statement questionnaire of the owner document
+// "Survey questions.docx" (served by GET /survey/meta). Laid out on common
+// employee-survey guidance: short pages (one section, 3-6 statements), one
+// labelled scale in a fixed order on every statement, large tap targets that wrap on phones, a simple progress count and
 // optional free text kept out of the way. Anonymous: no employee identity is
 // sent or stored.
 const BREADCRUMB = Object.freeze(['Human resources', 'Employee services'])
@@ -64,7 +65,8 @@ const TEXT = Object.freeze({
     department: 'القسم',
     experience: 'سنوات الخبرة',
     choose: 'اختر القسم',
-    answers: ['موافق بشدة', 'موافق', 'غير موافق', 'غير موافق بشدة'],
+    // The document's Arabic scale labels (the stored answer is always the English value).
+    answers: ['أوافق بشدة', 'أوافق', 'لا أوافق', 'لا أوافق بشدة'],
     addRemark: 'إضافة ملاحظة',
     remark: 'أدخل الملاحظة (اختياري)',
     progress: (done, total) => `تمت الإجابة على ${done} من ${total}`,
