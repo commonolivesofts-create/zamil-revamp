@@ -20,7 +20,7 @@ function readFlash() {
 /** Adds the live form's approval action at the end of the form toolbar actions. */
 export function RecordApproval({ api = recordWorkflowApi }) {
   const { pathname } = useLocation()
-  const [state, setState] = useState(null)
+  const [lookup, setLookup] = useState(() => ({ path: pathname, state: null, loading: true }))
   const [confirming, setConfirming] = useState(false)
   const [sending, setSending] = useState(false)
   const [message, setMessage] = useState(() => {
@@ -30,17 +30,35 @@ export function RecordApproval({ api = recordWorkflowApi }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    setState(null)
     setConfirming(false)
     api
       .forPath(pathname, { signal: controller.signal })
       .then((value) => {
-        if (!controller.signal.aborted) setState(value)
+        if (!controller.signal.aborted) setLookup({ path: pathname, state: value, loading: false })
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!controller.signal.aborted) setLookup({ path: pathname, state: null, loading: false })
+      })
     return () => controller.abort()
   }, [api, pathname])
 
+  const currentLookup =
+    lookup.path === pathname ? lookup : { path: pathname, state: null, loading: true }
+  if (currentLookup.loading) {
+    return (
+      <button
+        type="button"
+        className="btn-secondary zrv-hr-btn"
+        disabled
+        aria-label="Checking approval availability"
+      >
+        <OrvexaIcon name="send" size={16} />
+        <span>Submit for approval</span>
+      </button>
+    )
+  }
+
+  const state = currentLookup.state
   if (!state) return null
   const resubmit = state.eventCode === 'RESUBMIT'
   const label = resubmit ? 'Resubmit for approval' : 'Submit for approval'
@@ -53,12 +71,15 @@ export function RecordApproval({ api = recordWorkflowApi }) {
       const result = await api.submit({ formCode: state.formCode, recordKey: state.recordKey })
       const text =
         result.eventCode === 'RESUBMIT' ? 'Resubmitted for approval.' : 'Submitted for approval.'
+      setLookup({ path: pathname, state: result.state, loading: false })
+      setConfirming(false)
+      setSending(false)
+      setMessage({ kind: 'success', text })
       try {
         sessionStorage.setItem(FLASH, text)
         window.location.reload()
       } catch {
-        setState(result.state)
-        setMessage({ kind: 'success', text })
+        // Keep the successful local state if this browser blocks session storage or reload.
       }
     } catch (error) {
       setMessage({
@@ -108,7 +129,7 @@ export function RecordApproval({ api = recordWorkflowApi }) {
               disabled={sending}
             >
               <OrvexaIcon name="send" size={16} />
-              <span>{sending ? 'Submitting…' : `Confirm: ${label.toLowerCase()}`}</span>
+              <span>{`Confirm: ${label.toLowerCase()}`}</span>
             </button>
           </>
         ) : (
