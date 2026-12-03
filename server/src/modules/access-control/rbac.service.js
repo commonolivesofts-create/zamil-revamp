@@ -529,7 +529,7 @@ export function createRbacService({
           userId: target.userId,
           permissionId,
           effect,
-          justification,
+          justification: String(justification ?? '').trim() || null,
           expiresAt,
           actorUserId: actor.userId,
         });

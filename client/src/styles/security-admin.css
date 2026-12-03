@@ -593,30 +593,49 @@
 .zrv-dialog-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 95;
+  z-index: 20000;
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 24px 12px;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
   overflow-y: auto;
-  background: rgb(0 0 0 / 0.55);
-  backdrop-filter: blur(6px);
+  overscroll-behavior: contain;
+  background: rgb(7 18 14 / 0.58);
+  backdrop-filter: blur(8px);
 }
 .zrv-dialog {
+  box-sizing: border-box;
   width: min(100%, 520px);
   min-width: 0;
   flex-shrink: 0;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   overflow-wrap: anywhere;
   margin: auto;
   padding: clamp(18px, 3vw, 26px);
   border: 1px solid var(--line);
-  border-radius: 22px;
+  border-radius: 20px;
   background: var(--surface-solid);
   color: var(--text);
-  box-shadow: 0 24px 64px rgb(0 0 0 / 0.35);
+  box-shadow: 0 28px 80px rgb(0 0 0 / 0.38);
+  animation: zrv-dialog-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .zrv-dialog--wide {
   width: min(100%, 720px);
+}
+@keyframes zrv-dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+}
+.zrv-hr-rp-drawer .zrv-dialog,
+.zrv-wf2-interview-review-drawer .zrv-dialog {
+  max-height: 100dvh;
 }
 .zrv-dialog:focus {
   outline: none;
@@ -649,6 +668,18 @@
   width: auto;
 }
 @media (max-width: 520px) {
+  .zrv-dialog-backdrop {
+    padding-right: max(10px, env(safe-area-inset-right));
+    padding-left: max(10px, env(safe-area-inset-left));
+  }
+
+  .zrv-dialog,
+  .zrv-dialog--wide {
+    width: 100%;
+    max-height: calc(100dvh - 20px);
+    border-radius: 16px;
+  }
+
   .zrv-admin-dl > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
@@ -656,5 +687,10 @@
 
   .zrv-dialog__actions > * {
     flex: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zrv-dialog {
+    animation: none;
   }
 }

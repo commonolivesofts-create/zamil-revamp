@@ -62,7 +62,7 @@ function OverrideDialog({ userId, subject, action, onClose, onDone }) {
           choices.map((choice) =>
             securityAdminService.setUserOverride(userId, choice.permissionId, {
               effect,
-              justification: justification.trim(),
+              justification: justification.trim() || null,
               expiresAt: expiresAt.value,
             }),
           ),
@@ -163,8 +163,8 @@ function OverrideDialog({ userId, subject, action, onClose, onDone }) {
         </fieldset>
         <Field
           id="override-justification"
-          label="Justification"
-          hint="Recorded with the override and in the audit trail"
+          label="Justification (optional)"
+          hint="Add a short reason if you want to record one with this override."
           error={errors.justification}
         >
           <textarea

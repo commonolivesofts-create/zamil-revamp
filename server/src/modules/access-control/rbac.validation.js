@@ -74,6 +74,11 @@ export const assignRoleSchema = Joi.object({ expiresAt: futureTimestamp });
 
 export const overrideSchema = Joi.object({
   effect: Joi.string().valid('ALLOW', 'DENY').required(),
-  justification: Joi.string().trim().min(1).max(500).pattern(NO_CONTROL_CHARACTERS).required(),
+  justification: Joi.string()
+    .trim()
+    .max(500)
+    .pattern(NO_CONTROL_CHARACTERS)
+    .allow('', null)
+    .optional(),
   expiresAt: futureTimestamp,
 });
