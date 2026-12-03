@@ -716,6 +716,18 @@ test('user overrides: list, set with justification, revoke', async () => {
   )
 })
 
+test('user override form supports selecting and saving multiple permissions together', async () => {
+  const picker = await read(
+    '../src/features/security-administration/components/PermissionPicker.jsx',
+  )
+  const page = await read('../src/features/security-administration/pages/UserOverridesPage.jsx')
+  assert.match(picker, /type="checkbox"/)
+  assert.match(picker, /selectedIds\.includes\(item\.permissionId\)/)
+  assert.match(page, /Promise\.allSettled\(/)
+  assert.match(page, /securityAdminService\.setUserOverride\(userId, choice\.permissionId/)
+  assert.match(page, /failed\.map\(\(\{ permissionId, key, description \}\)/)
+})
+
 // ------------------------------------------------------------ duplicate submissions, stale responses, outcomes
 
 test('duplicate submissions are ignored while one is pending', async () => {
