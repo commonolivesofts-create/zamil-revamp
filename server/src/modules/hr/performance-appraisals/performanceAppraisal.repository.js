@@ -296,7 +296,7 @@ export async function insertHeader(connection, h) {
        :jobTitle, TO_DATE(:periodFrom, 'YYYY-MM-DD'), TO_DATE(:periodTo, 'YYYY-MM-DD'),
        :departmentId, :department, 'ZAMIL PLASTIC', :evaluatedBy, :rating, 20, :year,
        :createdBy, SYSDATE, :description, :grade, :yearsInCompany, :yearsInPosition, :rating,
-       'Inprocess', :employeeRemarks, :appraiserRemarks, :formLanguage)`,
+       'Draft', :employeeRemarks, :appraiserRemarks, :formLanguage)`,
     h,
   );
 }

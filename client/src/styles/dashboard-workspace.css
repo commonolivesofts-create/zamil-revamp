@@ -7669,9 +7669,9 @@ html:not(.dark) .zrv-ws::before {
    dashboard is one route inside <main>, so the scene owns that same canvas. */
 .zrv-ws .scene {
   width: 100%;
-  max-width: 1510px;
+  max-width: none;
   min-height: calc(100vh - 72px);
-  margin: 0 auto;
+  margin: 0;
   padding: 25px clamp(18px, 2.7vw, 43px) 72px;
   will-change: auto;
 }

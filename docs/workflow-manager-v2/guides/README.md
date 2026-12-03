@@ -2,6 +2,10 @@
 
 V2 lets a trained business administrator give an existing form an approval route without writing SQL or asking a developer. These guides walk through the first form, **Personnel Requisition**, from start to finish, then show how further forms reuse the same work.
 
+**Legacy workflow scope:** Employment Offer, Personal Status Change, Project Charter, Salary Certificate, Business Visa Letter, Tourist Visa Letter, and Warning Letter have no legacy approval workflow and are intentionally skipped. Business Visa Request has a legacy four-step approval flow; use Guide 21, and keep Go live off until the form is integrated. Orientation Training, Probation Evaluation, Performance Appraisal, Employee Reward Nomination, Transfer Request, Sick Leave, Share an Idea, and Employee Clearance also have legacy approval flows; confirm each guide's integration and routing requirements before Go live.
+
+**Reports checked:** Employee Report (`Contractor::employee_report`, including the EBS version) and Survey Report (`Survey::survey_report` / `Survey::report`) are read/reporting views. Neither has an approval route or workflow-engine submission, so no V2 workflow guide applies.
+
 | # | Guide | You will |
 |---|---|---|
 | 1 | [Register a form](01-REGISTER-A-FORM.md) | Tell V2 the form exists. |
@@ -16,6 +20,15 @@ V2 lets a trained business administrator give an existing form an approval route
 | 10 | [Monitoring, emails, reminders and problems](10-EMAILS-REMINDERS-AND-PROBLEMS.md) | *(administrators)* Watch every request, export, retry emails, run or schedule reminders, close runtime problems. |
 | 11 | [Email strategy and reuse](11-EMAIL-STRATEGY-AND-REUSE.md) | Decide when one template serves all forms, when a form needs its own, and when a workflow can really be shared — with findings from the legacy recruitment forms. |
 | 12 | [Interview Assessment workflow](12-INTERVIEW-ASSESSMENT-WORKFLOW.md) | Reproduce the legacy two-level interview approval in V2 — click-by-click, field mapping and ready email formats. |
+| 13 | [Orientation Training workflow](13-ORIENTATION-TRAINING-WORKFLOW.md) | Configure the two-step legacy New Hire Training approval, with its unresolved second approver lookup called out. |
+| 14 | [Probation Evaluation workflow](14-PROBATION-EVALUATION-WORKFLOW.md) | Configure the two-step probation approval and keep the evaluation score separate from approval status. |
+| 15 | [Performance Appraisal workflow](15-PERFORMANCE-APPRAISAL-WORKFLOW.md) | Configure the legacy three-step annual appraisal route and verify the saved per-record recipient identities. |
+| 16 | [Employee Reward Nomination workflow](16-REWARD-NOMINATION-WORKFLOW.md) | Configure the manager and final approver route; verify the legacy hard-coded final approver before publishing. |
+| 17 | [Transfer Request workflow](17-TRANSFER-REQUEST-WORKFLOW.md) | Configure the destination-department route and replace the legacy hard-coded department heads with HR-confirmed approvers. |
+| 18 | [Sick Leave workflow](18-SICK-LEAVE-WORKFLOW.md) | Configure the subject's manager and the two lookup levels, using the Operations or non-Operations lookup HR confirms. |
+| 19 | [Share an Idea workflow](19-SHARE-AN-IDEA-WORKFLOW.md) | Configure the employee → manager → manager's manager chain and verify the legacy final approver. |
+| 20 | [Employee Clearance workflow](20-EMPLOYEE-CLEARANCE-WORKFLOW.md) | Configure the parallel section sign-offs and final HR approver, and accept that V2 waits for every sign-off. |
+| 21 | [Business Visa Request workflow](21-BUSINESS-VISA-REQUEST-WORKFLOW.md) | Configure the legacy four-step requester-manager, DGM, GM, and HR route; verify the hard-coded approvers and complete form integration before Go live. |
 
 > **What V2 does today.** Configuration is complete, **submission** works (E1), and approvers decide in **My approvals** (E2) through every level to the final status. Delegations apply to new tasks, and tasks can be forwarded or reassigned (E3). Approvers can ask for information, and FYI items can be marked as read (E4). Workflow emails are sent with every step, with reminders, escalation and a retry page (E5). Returned requests continue after correction, requests can be cancelled, and administrators monitor and export every request (E6). The acceptance kit follows (E7). **Publishing a workflow never changes how a form is approved** — only a form that its team has integrated and an administrator has switched on (*Go live*) runs on V2.
 

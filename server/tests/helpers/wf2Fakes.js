@@ -254,6 +254,19 @@ export function installWf2(store) {
             })),
         );
     },
+    async formPermissionActions(_c, moduleCode, formCode) {
+      const rbac = store.state.rbac ?? {};
+      const m = modules().find((x) => x.moduleCode === moduleCode && x.isActive);
+      const r = (rbac.resources ?? []).find(
+        (x) =>
+          m && x.moduleId === m.moduleId && x.resourceCode === formCode && x.isActive !== false,
+      );
+      return r
+        ? (rbac.permissions ?? [])
+            .filter((p) => p.resourceId === r.resourceId && p.isActive !== false)
+            .map((p) => p.actionCode)
+        : [];
+    },
     async findActiveModule(_c, moduleCode) {
       const m = modules().find((x) => x.moduleCode === moduleCode && x.isActive);
       return m ? { moduleCode: m.moduleCode, moduleName: m.moduleName } : null;
@@ -617,10 +630,20 @@ export function installWf2(store) {
         .filter(Boolean)
         .sort(
           (a, b) =>
-            (a.lifecycleState === 'PUBLISHED' ? 0 : 1) -
-              (b.lifecycleState === 'PUBLISHED' ? 0 : 1) || b.versionNo - a.versionNo,
+            (a.lifecycleState === 'DRAFT' ? 0 : a.lifecycleState === 'PUBLISHED' ? 1 : 2) -
+              (b.lifecycleState === 'DRAFT' ? 0 : b.lifecycleState === 'PUBLISHED' ? 1 : 2) ||
+            b.versionNo - a.versionNo,
         );
-      return (bound[0]?.config?.fields ?? []).map((field) => field.key);
+      const keys = new Set((bound[0]?.config?.fields ?? []).map((field) => field.key));
+      const mapping = t().mappings.find(
+        (item) => item.formId === formId && item.lifecycleState === 'PUBLISHED',
+      );
+      const lineIds = new Set((mapping?.config?.lines ?? []).map((line) => line.id));
+      for (const field of mapping?.config?.fields ?? []) {
+        if (!lineIds.has(field.source))
+          keys.add(field.role === 'REQUESTER' ? 'requester' : field.key);
+      }
+      return [...keys];
     },
     async listWorkflows(_c, { limit, offset, filters: f }) {
       let items = [...t().workflows];
@@ -876,6 +899,13 @@ export function installWf2(store) {
     async existingLookupTypes(_c, types) {
       return types.filter((type) => directoryState.lookupTypes.has(type));
     },
+    async existingLookupEntries(_c, entries) {
+      return entries.filter(({ lookupType, lookupCode }) =>
+        (lookupLists.get(lookupType) ?? []).some(
+          (entry) => String(entry.code) === String(lookupCode),
+        ),
+      );
+    },
   });
 
   // --- approver resolution ---------------------------------------------------------------------------
@@ -899,6 +929,16 @@ export function installWf2(store) {
         .filter((p) => p.employeeNumber === String(number))
         .map(resolvedPerson);
     },
+    async employeesByCreatorIdentity(_c, creatorIdentity) {
+      const identity = String(creatorIdentity);
+      return currentPeople()
+        .filter((p) =>
+          [p.employeeNumber, p.userId, p.masterUserId]
+            .filter((value) => value !== null && value !== undefined)
+            .some((value) => String(value) === identity),
+        )
+        .map(resolvedPerson);
+    },
     async employeesByPersonId(_c, personId) {
       return currentPeople()
         .filter((p) => p.personId === personId)
@@ -909,25 +949,32 @@ export function installWf2(store) {
         .filter((p) => p.userId && (p.roles ?? []).includes(roleCode))
         .map(resolvedPerson);
     },
-    async lookupListEntries(_c, lookupType) {
-      return (lookupLists.get(lookupType) ?? []).map((entry) => {
-        const byNumber = currentPeople().filter((p) => p.employeeNumber === entry.meaning);
-        const byEmail = byNumber.length
-          ? []
-          : currentPeople().filter(
-              (p) =>
-                p.email &&
-                entry.description &&
-                p.email.toLowerCase() === entry.description.toLowerCase(),
-            );
-        const people = (byNumber.length ? byNumber : byEmail).map(resolvedPerson);
-        return {
-          code: entry.code,
-          label: entry.meaning || entry.description,
-          matchedBy: byNumber.length ? 'EMPLOYEE_NUMBER' : byEmail.length ? 'EMAIL' : null,
-          people,
-        };
-      });
+    async lookupListEntries(_c, lookupType, lookupCode = null) {
+      return (lookupLists.get(lookupType) ?? [])
+        .filter(
+          (entry) =>
+            lookupCode === null ||
+            lookupCode === undefined ||
+            String(entry.code) === String(lookupCode),
+        )
+        .map((entry) => {
+          const byNumber = currentPeople().filter((p) => p.employeeNumber === entry.meaning);
+          const byEmail = byNumber.length
+            ? []
+            : currentPeople().filter(
+                (p) =>
+                  p.email &&
+                  entry.description &&
+                  p.email.toLowerCase() === entry.description.toLowerCase(),
+              );
+          const people = (byNumber.length ? byNumber : byEmail).map(resolvedPerson);
+          return {
+            code: entry.code,
+            label: entry.meaning || entry.description,
+            matchedBy: byNumber.length ? 'EMPLOYEE_NUMBER' : byEmail.length ? 'EMAIL' : null,
+            people,
+          };
+        });
     },
   });
 

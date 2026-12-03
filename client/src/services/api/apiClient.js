@@ -412,11 +412,11 @@ export function createApiClient({
 
   async function request(path, options = {}) {
     const method = String(options.method ?? 'GET').toUpperCase()
-    // GET is safe to repeat. Mutations deliberately keep the single-attempt
-    // behavior so a lost response can never apply a write twice. Callers with
-    // their own bounded retry policy can disable these transport-level retries.
+    // GET is safe to repeat. Explicitly marked read-only POSTs (for example
+    // workflow preview and simulation) may also retry; mutations remain single-attempt.
     try {
-      if (method !== 'GET' || options.retryRead === false) return await requestOnce(path, options)
+      const retryableRead = method === 'GET' ? options.retryRead !== false : options.retryRead === true
+      if (!retryableRead) return await requestOnce(path, options)
       for (let attempt = 0; ; attempt += 1) {
         try {
           return await requestOnce(path, options)
@@ -428,7 +428,8 @@ export function createApiClient({
         }
       }
     } catch (error) {
-      if (method === 'GET' && isGlobalDataLoadFailure(error)) {
+      const retryableRead = method === 'GET' ? options.retryRead !== false : options.retryRead === true
+      if (retryableRead && isGlobalDataLoadFailure(error)) {
         // Retrying is exposed only as an explicit user action. Never repeat a
         // failed write automatically; the user may choose to submit it again.
         const retry = () => request(path, { ...options, signal: undefined })
@@ -436,7 +437,7 @@ export function createApiClient({
       }
       // A save that did not reach the server (or got no reliable answer) is reported once,
       // globally; it is never repeated automatically.
-      if (method !== 'GET' && error?.code !== 'ABORTED' && isGlobalDataLoadFailure(error)) {
+      if (!retryableRead && method !== 'GET' && error?.code !== 'ABORTED' && isGlobalDataLoadFailure(error)) {
         onWriteFailure(error)
       }
       throw error

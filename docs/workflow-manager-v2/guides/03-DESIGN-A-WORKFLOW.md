@@ -68,6 +68,7 @@ Important UI distinctions:
 - **Add approval level** = the *next* step in the chain.
 - Drag a level (or use ↑/↓) to change the order; the numbers update automatically.
 - Keep **“Skip this level when its approver already approved the previous level”** ticked. This reproduces the legacy duplicate skip (often needed for `2280`).
+- For **Approver list (lookup)**, enter the lookup type and, when the old workflow selects one row, its exact lookup code. A blank code means all active rows. Select **Check live approver** to resolve current lookup and employee/account data before saving or publishing.
 - Use **Find in Approvers** in the **Checks** card to jump straight to a field with a problem.
 
 ### 4. Rules step

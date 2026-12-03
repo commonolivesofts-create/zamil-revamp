@@ -1015,7 +1015,8 @@ function createPerformanceAppraisalService({ client }) {
     return Object.freeze({
       appraisalId: String(id),
       appraisalNumber: String(id),
-      status: 'INPROCESS',
+      // Saved as a draft; Workflow Manager V2's "Submit for approval" moves it into process.
+      status: 'DRAFT',
       periodCode: String(body.periodCode),
       appraiser: Object.freeze({
         name: appraiserItem?.name ?? '',

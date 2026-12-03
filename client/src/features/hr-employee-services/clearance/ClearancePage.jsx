@@ -337,7 +337,6 @@ function ClearanceEditor({ lookups, initial }) {
       {
         success: (result) =>
           `Employee clearance ${result.referenceNo || result.clearanceId} saved.`,
-        navigateOnCreate: false,
       },
     )
     if (outcome.status === 'unknown') setSaveUnknown(true)

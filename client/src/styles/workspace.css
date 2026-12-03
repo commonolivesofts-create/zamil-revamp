@@ -37,6 +37,16 @@
     min-height: 0;
   }
 
+  /* Every route's outer page shell uses the available workspace width.
+     Individual cards, dialogs, and text blocks can still size themselves. */
+  #main-content > .zrv-main-route-content > * {
+    box-sizing: border-box;
+    width: 100% !important;
+    min-width: 0;
+    max-width: none !important;
+    margin-inline: 0 !important;
+  }
+
   #main-content > .zrv-main-route-content > .zrv-page-state--inline,
   #main-content > .zrv-global-error-region > .zrv-page-state--inline {
     flex: 1 1 auto;
@@ -53,7 +63,7 @@
     width: 100%;
   }
 
-  #main-content
+  #main-content > .zrv-main-route-content
     > :is(
       .zrv-hr,
       .zrv-admin,
@@ -71,16 +81,16 @@
     margin-inline: 0;
   }
 
-  #main-content > .zrv-route-notice {
+  #main-content > .zrv-main-route-content > .zrv-route-notice {
     margin-block: 0;
   }
 
-  #main-content > .zrv-ws {
+  #main-content > .zrv-main-route-content > .zrv-ws {
     display: flex;
     flex-direction: column;
   }
 
-  #main-content > .zrv-ws > .scene {
+  #main-content > .zrv-main-route-content > .zrv-ws > .scene {
     flex: 1 0 auto;
     min-width: 0;
     min-height: 0;
@@ -90,8 +100,9 @@
 
 /* ---------------------------------------------------------------- dashboard */
 .zrv-dash {
-  width: min(100%, 1180px);
-  margin: 0 auto;
+  width: 100%;
+  max-width: none;
+  margin: 0;
   color: var(--text);
 }
 .zrv-dash__hero {

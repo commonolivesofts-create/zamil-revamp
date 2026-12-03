@@ -13356,6 +13356,51 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/lookups/approver-list/check:
+    get:
+      operationId: wf2CheckApproverList
+      tags:
+        - Workflow Manager V2
+      summary: Check a live approver lookup
+      description: Resolve active lookup rows against current employees and V2 accounts. An optional lookupCode restricts the check to one exact row. Requires `WORKFLOW_MANAGER_V2.WORKFLOWS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: lookupType
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 255
+        - name: lookupCode
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 60
+      responses:
+        '200':
+          description: Live lookup resolution
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Wf2LookupCheck'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/lookups/employees:
     get:
       operationId: wf2SearchEmployees
@@ -17824,9 +17869,10 @@ components:
       properties:
         formCode: { type: string }
         formName: { type: string }
-        recordKey: { type: object, additionalProperties: { type: string } }
+        recordKey: { type: [object, 'null'], additionalProperties: { type: string } }
         statusValue: { type: [string, 'null'] }
-        phase: { type: string, enum: [SUBMIT, RESUBMIT, IN_PROCESS, APPROVED, OTHER] }
+        # NEW: the form's new-record page (nothing saved yet; recordKey null, canSubmit false).
+        phase: { type: string, enum: [NEW, SUBMIT, RESUBMIT, IN_PROCESS, APPROVED, OTHER] }
         canSubmit: { type: boolean }
         eventCode: { type: string, enum: [SUBMIT, RESUBMIT] }
         latest:
@@ -18066,7 +18112,9 @@ components:
           description: >-
             Only on the form details, for GENERIC forms: what the generic connection writes and
             what still stops Go live (MAPPING_NOT_PUBLISHED, STATUS_TARGET_NOT_TABLE,
-            STATUS_VALUE_MISSING). Null for CODE forms.
+            STATUS_VALUE_MISSING, KEY_INCLUDES_STATUS, NO_DETAIL_ROUTE, ROUTE_KEY_MISMATCH,
+            NO_FORM_PERMISSION — the last four ensure the form page can offer "Submit for
+            approval"). Null for CODE forms.
           type:
             - object
             - 'null'
@@ -18723,6 +18771,40 @@ components:
             - 'null'
         hasAccount:
           type: boolean
+    Wf2LookupCheck:
+      type: object
+      properties:
+        lookupType:
+          type: string
+        lookupCode:
+          type:
+            - string
+            - 'null'
+        people:
+          type: array
+          items:
+            type: object
+            properties:
+              employeeNumber:
+                type: string
+              fullName:
+                type:
+                  - string
+                  - 'null'
+              jobTitle:
+                type:
+                  - string
+                  - 'null'
+              department:
+                type:
+                  - string
+                  - 'null'
+              canAct:
+                type: boolean
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/Wf2Issue'
     Wf2FormFields:
       type: object
       properties:

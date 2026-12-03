@@ -222,6 +222,21 @@ test('survey: charts read as per-group answer rows; "All" is sent for every unse
   )
 })
 
+test('survey report: empty and failed resources have visible states and retry controls', async () => {
+  const report = await readFile(
+    new URL('../src/features/hr-employee-services/survey/SurveyReportPage.jsx', import.meta.url),
+    'utf8',
+  )
+  assert.match(report, /No survey questions are available\./)
+  assert.match(report, /@\/styles\/hr-employee-services-forms\.css/)
+  assert.match(report, /initialResources\.find\(\(resource\) => resource\.status === 'error'\)/)
+  assert.match(report, /'report filters'/)
+  assert.match(report, /disabled=\{!optionsReady\}/)
+  assert.match(report, /label="question filters"/)
+  assert.match(report, /No responses for this selection\./)
+  assert.match(report, /resource=\{category\}/)
+})
+
 test('sidebar: charter (Employee Services) and survey report (Reports) need their switch AND VIEW', () => {
   const ids = (env, keys) =>
     authorizedNavigation(ready(keys), resolveNavigationEntries(registry.entries, env))

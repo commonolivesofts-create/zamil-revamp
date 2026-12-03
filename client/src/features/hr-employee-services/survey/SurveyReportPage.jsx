@@ -14,6 +14,7 @@ import {
 import { SURVEY_PATHS } from '../employeeServicesPaths.js'
 import '@/styles/hr-recruitment.css'
 import '@/styles/hr-insight-report.css'
+import '@/styles/hr-employee-services-forms.css'
 import '@/styles/hr-survey-report.css'
 import { ALL, ANSWERS, surveyService } from './surveyService.js'
 
@@ -92,15 +93,22 @@ const Legend = () => (
 )
 
 // One select of the filter row.
-function Pick({ id, label, value, onChange, children }) {
+function Pick({ id, label, value, onChange, disabled = false, children }) {
   return (
     <label className="zrv-ir-field" htmlFor={id}>
       <span>{label}</span>
-      <select id={id} value={value} onChange={onChange}>
+      <select id={id} value={value} onChange={onChange} disabled={disabled}>
         {children}
       </select>
     </label>
   )
+}
+
+function SurveyMetric({ status, hasData, value, suffix, unit }) {
+  if (status === 'loading') return <Hero value={undefined} suffix={suffix} unit={unit} />
+  if (status === 'error') return <p className="zrv-hr-sv-empty">Unavailable.</p>
+  if (!hasData) return <p className="zrv-hr-sv-empty">No responses for this selection.</p>
+  return <Hero value={value} suffix={suffix} unit={unit} />
 }
 
 export default function SurveyReportPage() {
@@ -111,6 +119,10 @@ export default function SurveyReportPage() {
   const ready = questions.status === 'ready' && filters.status === 'ready'
   const initialResources = [questions, filters]
   const initialGlobalFailure = initialResources.some(isGlobalLoadError)
+  const initialResource =
+    initialResources.find((resource) => resource.status === 'error') ??
+    (questions.status !== 'ready' ? questions : filters)
+  const initialResourceIsQuestions = initialResource === questions
   return (
     <div className="zrv-hr zrv-hr--survey zrv-hr--compact zrv-ir">
       <header className="zrv-ir-head">
@@ -144,13 +156,21 @@ export default function SurveyReportPage() {
           />
         </div>
       ) : ready ? (
-        <SurveyReport questions={questions.data} filters={filters.data} />
+        questions.data.length ? (
+          <SurveyReport questions={questions.data} filters={filters.data} />
+        ) : (
+          <section className="zrv-ir-card zrv-hr-sv-pad">
+            <p className="zrv-hr-sv-nodata" role="status">
+              No survey questions are available.
+            </p>
+          </section>
+        )
       ) : (
         <section className="zrv-ir-card zrv-hr-sv-pad">
           <ResourceState
-            resource={questions.status !== 'ready' ? questions : filters}
-            label="survey report"
-            empty="No survey questions."
+            resource={initialResource}
+            label={initialResourceIsQuestions ? 'survey questions' : 'report filters'}
+            empty={initialResourceIsQuestions ? 'No survey questions.' : 'No report filters.'}
           >
             {() => null}
           </ResourceState>
@@ -176,6 +196,7 @@ function SurveyReport({ questions, filters }) {
   const options = useResource(draft.question ? `hr-survey-qf:${draft.question}` : null, (signal) =>
     surveyService.questionFilters(draft.question, { signal }),
   )
+  const optionsReady = options.status === 'ready'
   const lists = options.status === 'ready' ? options.data : filters
   const distribution = useResource(
     applied.question ? `hr-survey-dist:${JSON.stringify(applied)}` : null,
@@ -236,6 +257,7 @@ function SurveyReport({ questions, filters }) {
           event.preventDefault()
           setApplied(draft)
         }}
+        aria-busy={options.status === 'loading' || undefined}
         aria-label="Question and filters"
       >
         <div className="zrv-hr-sv-filters__grid">
@@ -258,7 +280,14 @@ function SurveyReport({ questions, filters }) {
             ))}
           </Pick>
           {DIMENSIONS.map(([key, label, list]) => (
-            <Pick key={key} id={`sv-${key}`} label={label} value={draft[key]} onChange={set(key)}>
+            <Pick
+              key={key}
+              id={`sv-${key}`}
+              label={label}
+              value={draft[key]}
+              onChange={set(key)}
+              disabled={!optionsReady}
+            >
               <option value={ALL}>All</option>
               {lists[list].map((value) => (
                 <option key={value} value={value}>
@@ -276,7 +305,7 @@ function SurveyReport({ questions, filters }) {
             Apply
           </button>
         </div>
-        {(draftQuestion?.ar || dirty) && (
+        {(draftQuestion?.ar || dirty || options.status === 'loading') && (
           <p className="zrv-hr-sv-sub">
             {draftQuestion?.ar && (
               <span lang="ar" dir="rtl">
@@ -284,7 +313,13 @@ function SurveyReport({ questions, filters }) {
               </span>
             )}
             {dirty && <em role="status">Apply to update the report.</em>}
+            {options.status === 'loading' && <em role="status">Loading filter options.</em>}
           </p>
+        )}
+        {options.status === 'error' && (
+          <ResourceState resource={options} label="question filters" empty="No filter options.">
+            {() => null}
+          </ResourceState>
         )}
       </form>
 
@@ -301,7 +336,9 @@ function SurveyReport({ questions, filters }) {
             theme="mint"
             aside={<Hint>{score?.reverse ? 'Reverse-scored' : question?.sectionEn}</Hint>}
           >
-            <Hero
+            <SurveyMetric
+              status={distribution.status}
+              hasData={Boolean(score)}
               value={score ? Math.round(score.weightedPercent ?? 0) : undefined}
               suffix="%"
               unit={score ? `${score.weightedScore} / 5` : ''}
@@ -329,7 +366,12 @@ function SurveyReport({ questions, filters }) {
         </div>
         <div className="zrv-ir-overview__slot">
           <Card index={1} icon="users" label="Responses" theme="primary">
-            <Hero value={score ? score.responses : undefined} unit="answers to this question" />
+            <SurveyMetric
+              status={distribution.status}
+              hasData={Boolean(score)}
+              value={score ? score.responses : undefined}
+              unit="answers to this question"
+            />
             <Foot>
               {activeFilters
                 ? `${activeFilters} filter${activeFilters === 1 ? '' : 's'} applied`
@@ -339,7 +381,9 @@ function SurveyReport({ questions, filters }) {
         </div>
         <div className="zrv-ir-overview__slot">
           <Card index={2} icon="thumbs-up" label="Agreement" theme="amber">
-            <Hero
+            <SurveyMetric
+              status={distribution.status}
+              hasData={Boolean(score)}
               value={score ? Math.round(score.stronglyAgree + score.agree) : undefined}
               suffix="%"
               unit="agree or strongly agree"
@@ -355,23 +399,29 @@ function SurveyReport({ questions, filters }) {
             theme="mint"
             aside={<Hint>{categoryScore ? `${categoryScore.questionCount} questions` : ''}</Hint>}
           >
-            <Hero
-              value={
-                categoryScore
-                  ? Math.round(categoryScore.score.weightedPercent ?? 0)
-                  : category.status === 'ready'
-                    ? 0
-                    : undefined
-              }
-              suffix="%"
-              unit={
-                categoryScore
-                  ? `${categoryScore.score.weightedScore} / 5 · ${categoryScore.score.responses} answers`
-                  : category.status === 'ready'
-                    ? 'No answers'
-                    : ''
-              }
-            />
+            {category.status === 'error' ? (
+              <ResourceState resource={category} label="category score" empty="No category data.">
+                {() => null}
+              </ResourceState>
+            ) : (
+              <Hero
+                value={
+                  categoryScore
+                    ? Math.round(categoryScore.score.weightedPercent ?? 0)
+                    : category.status === 'ready'
+                      ? 0
+                      : undefined
+                }
+                suffix="%"
+                unit={
+                  categoryScore
+                    ? `${categoryScore.score.weightedScore} / 5 · ${categoryScore.score.responses} answers`
+                    : category.status === 'ready'
+                      ? 'No answers'
+                      : ''
+                }
+              />
+            )}
             <form
               className="zrv-hr-sv-cat"
               onSubmit={(event) => {

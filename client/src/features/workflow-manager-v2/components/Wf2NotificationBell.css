@@ -182,6 +182,143 @@
   line-height: 1.45;
 }
 
+.zrv-wf2-notification-panel-alerts {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 15px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.zrv-wf2-notification-application {
+  padding: 10px 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.zrv-wf2-notification-application h3 {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.zrv-wf2-notification-application ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zrv-wf2-notification-application li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-2) 32%, var(--surface-solid));
+}
+
+.zrv-wf2-notification-application-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  place-items: center;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--notification-green) 12%, var(--surface-solid));
+  color: var(--notification-green-strong);
+}
+
+.zrv-wf2-notification-application-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.zrv-wf2-notification-application-icon.is-warning {
+  background: color-mix(in srgb, var(--amber, #d69a2d) 13%, var(--surface-solid));
+  color: var(--amber-text, #9a5d00);
+}
+
+.zrv-wf2-notification-application-icon.is-error {
+  background: color-mix(in srgb, var(--danger, #c73a3a) 12%, var(--surface-solid));
+  color: var(--danger-text, #a12626);
+}
+
+.zrv-wf2-notification-application-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 3px;
+}
+
+.zrv-wf2-notification-application-copy strong {
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.zrv-wf2-notification-application-copy p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.zrv-wf2-notification-application-copy time {
+  color: var(--muted);
+  font-size: 8px;
+}
+
+.zrv-wf2-notification-application-copy button {
+  justify-self: start;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--notification-green-strong);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.zrv-wf2-notification-application-read {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.zrv-wf2-notification-application-read:hover {
+  background: color-mix(in srgb, var(--notification-green) 11%, transparent);
+  color: var(--notification-green-strong);
+}
+
+.zrv-wf2-notification-application-read svg {
+  width: 15px;
+  height: 15px;
+}
+
 .zrv-wf2-notification-preference-list {
   min-height: 0;
   flex: 1 1 auto;
@@ -1000,6 +1137,76 @@
   padding: 12px 16px;
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--surface-2) 42%, var(--surface-solid));
+}
+
+.zrv-wf2-notification-toolbar-wrap {
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-2) 42%, var(--surface-solid));
+}
+
+.zrv-wf2-notification-toolbar-wrap .zrv-wf2-notification-page-toolbar {
+  border-bottom: 0;
+  background: transparent;
+}
+
+.zrv-wf2-notification-settings-trigger {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-solid);
+  color: var(--text);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.zrv-wf2-notification-settings-trigger:hover,
+.zrv-wf2-notification-settings-trigger[aria-expanded='true'] {
+  border-color: color-mix(in srgb, var(--notification-green) 38%, var(--line));
+  background: color-mix(in srgb, var(--notification-green) 9%, var(--surface-solid));
+  color: var(--notification-green-strong);
+}
+
+.zrv-wf2-notification-settings-chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  transition: transform 150ms ease;
+}
+
+.zrv-wf2-notification-settings-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.zrv-wf2-notification-settings-panel {
+  display: grid;
+  gap: 4px;
+  width: min(390px, calc(100% - 24px));
+  margin: 0 12px 12px auto;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-solid);
+  box-shadow: var(--shadow);
+}
+
+.zrv-wf2-notification-settings-panel .zrv-wf2-notification-preference-row {
+  min-height: 52px;
+}
+
+.zrv-wf2-notification-settings-panel .zrv-wf2-notification-preference-row:focus-visible,
+.zrv-wf2-notification-settings-trigger:focus-visible {
+  outline: 2px solid var(--notification-green);
+  outline-offset: 2px;
 }
 
 .zrv-wf2-notification-detail {

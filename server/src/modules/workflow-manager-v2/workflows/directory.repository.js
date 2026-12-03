@@ -80,3 +80,27 @@ export async function existingLookupTypes(connection, lookupTypes) {
   );
   return result.map((row) => row.LOOKUP_TYPE);
 }
+
+/** Active lookup rows among the configured (type, code) pairs. */
+export async function existingLookupEntries(connection, entries) {
+  if (!entries.length) return [];
+  const binds = {};
+  const predicates = entries.map(({ lookupType, lookupCode }, i) => {
+    binds[`t${i}`] = lookupType;
+    binds[`c${i}`] = lookupCode;
+    return `(lookup_type = :t${i} AND lookup_code = :c${i})`;
+  });
+  const result = await rows(
+    connection,
+    `SELECT DISTINCT lookup_type, lookup_code FROM xx_digi_lookup_values
+      WHERE (${predicates.join(' OR ')})
+        AND NVL(enabled_flag, 'Y') = 'Y'
+        AND (start_date_active IS NULL OR start_date_active <= SYSDATE)
+        AND (end_date_active IS NULL OR end_date_active >= TRUNC(SYSDATE))`,
+    binds,
+  );
+  return result.map((row) => ({
+    lookupType: row.LOOKUP_TYPE,
+    lookupCode: String(row.LOOKUP_CODE),
+  }));
+}
