@@ -148,10 +148,16 @@ export default function SurveyResponsesPage() {
       numberOf={(row) => row.responseId}
       rowKey={(row) => row.responseId}
       tools={
-        <Link className="zrv-ir-btn" to={SURVEY_PATHS.report}>
-          <OrvexaIcon name="chart-column" size={16} />
-          Graphical report
-        </Link>
+        <>
+          <Link className="zrv-ir-btn" to={SURVEY_PATHS.form}>
+            <OrvexaIcon name="clipboard-list" size={16} />
+            Survey form
+          </Link>
+          <Link className="zrv-ir-btn" to={SURVEY_PATHS.report}>
+            <OrvexaIcon name="chart-column" size={16} />
+            Graphical report
+          </Link>
+        </>
       }
       validate={(draft) =>
         draft.year && !/^\d{4}$/.test(draft.year) ? { year: 'Enter a four-digit year.' } : {}

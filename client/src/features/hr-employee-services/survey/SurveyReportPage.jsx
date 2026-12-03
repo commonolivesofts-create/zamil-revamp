@@ -137,6 +137,10 @@ export default function SurveyReportPage() {
           <h1 className="zrv-hr-title">{TITLE}</h1>
         </div>
         <div className="zrv-ir-head__actions">
+          <Link className="zrv-ir-btn" to={SURVEY_PATHS.form}>
+            <OrvexaIcon name="clipboard-list" size={16} />
+            Survey form
+          </Link>
           <Link className="zrv-ir-btn" to={SURVEY_PATHS.responses}>
             <OrvexaIcon name="table" size={16} />
             Responses
