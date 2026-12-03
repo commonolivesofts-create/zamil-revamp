@@ -298,4 +298,3 @@ Until that code change is deployed, do not claim the workflow is live or expect 
 - Treating training sessions or the employee's start date as approval stages.
 - Turning on Go live before the module's status handler and submit integration exist.
 - Running legacy NHT and V2 for the same Submit event.
-

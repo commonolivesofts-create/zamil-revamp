@@ -1,6 +1,6 @@
 const EDGE_GAP = 8
 const TRIGGER_GAP = 8
-const MAX_PANEL_HEIGHT = 608
+const MAX_PANEL_HEIGHT = 460
 
 export function positionNotificationPanel(
   triggerRect,
