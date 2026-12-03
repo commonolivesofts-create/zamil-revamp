@@ -674,8 +674,8 @@ describe('RBAC administration rules', () => {
       assert.equal((await me()).body.data.permissions.length, 1);
     });
 
-    it('requires a justification and a valid effect', async () => {
-      const res = await send(
+    it('requires a valid effect and accepts an optional justification', async () => {
+      const invalidEffect = await send(
         'put',
         `/users/${f.user.userId}/overrides/${f.view.permissionId}`,
         admin,
@@ -684,11 +684,27 @@ describe('RBAC administration rules', () => {
           justification: '   ',
         },
       );
-      assert.equal(res.status, 400);
-      assert.deepEqual(res.body.error.details.map((d) => d.field).sort(), [
-        'effect',
-        'justification',
-      ]);
+      assert.equal(invalidEffect.status, 400);
+      assert.deepEqual(
+        invalidEffect.body.error.details.map((d) => d.field),
+        ['effect'],
+      );
+
+      const omitted = await send(
+        'put',
+        `/users/${f.user.userId}/overrides/${f.view.permissionId}`,
+        admin,
+        { effect: 'DENY' },
+      );
+      assert.equal(omitted.status, 200);
+
+      const blank = await send(
+        'put',
+        `/users/${f.user.userId}/overrides/${f.approve.permissionId}`,
+        admin,
+        { effect: 'DENY', justification: '   ' },
+      );
+      assert.equal(blank.status, 200);
     });
 
     it('never overrides the Super Administrator account', async () => {

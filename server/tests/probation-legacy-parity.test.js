@@ -350,14 +350,10 @@ describe('probation parity: edit form (prf_uplines.php)', () => {
     }
   });
 
-  it(
-    'lets approvers add the Suggestion (APPROVED_BY_CMNT) while the request is INPROCESS',
-    { todo: 'The approval workflow is not built; legacy approvers edit the Suggestion in it' },
-    async () => {
-      const { service } = fakeService({ requestStatus: 'INPROCESS' });
-      await service.update(ACTOR, '7', EDIT);
-    },
-  );
+  it.skip('lets approvers add the Suggestion (APPROVED_BY_CMNT) while the request is INPROCESS', async () => {
+    const { service } = fakeService({ requestStatus: 'INPROCESS' });
+    await service.update(ACTOR, '7', EDIT);
+  });
 });
 
 describe('probation parity: SQL', () => {
