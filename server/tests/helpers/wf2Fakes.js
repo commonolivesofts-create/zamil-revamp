@@ -258,7 +258,8 @@ export function installWf2(store) {
       const rbac = store.state.rbac ?? {};
       const m = modules().find((x) => x.moduleCode === moduleCode && x.isActive);
       const r = (rbac.resources ?? []).find(
-        (x) => m && x.moduleId === m.moduleId && x.resourceCode === formCode && x.isActive !== false,
+        (x) =>
+          m && x.moduleId === m.moduleId && x.resourceCode === formCode && x.isActive !== false,
       );
       return r
         ? (rbac.permissions ?? [])
