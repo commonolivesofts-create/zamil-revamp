@@ -55,12 +55,10 @@ describe('V2 record workflow (any live form, no form code)', () => {
       generic: true,
       detailRoute: '/hr/req/:requisitionId',
     });
-    const { f } = live;
-    const hr = f.store.state.rbac.modules.find((m) => m.moduleCode === 'HR_FORMS');
-    const resource = f.rbac.addResource(hr, 'PR');
+    const { f, formPermissions } = live;
     const editor = f.rbac.addRole('PR_EDITOR');
-    f.rbac.grant(editor, f.rbac.addPermission(resource, 'VIEW'));
-    f.rbac.grant(editor, f.rbac.addPermission(resource, 'UPDATE'));
+    f.rbac.grant(editor, formPermissions.VIEW);
+    f.rbac.grant(editor, formPermissions.UPDATE);
     f.rbac.assign(f.users.zaid, editor);
     return live;
   }
@@ -101,6 +99,15 @@ describe('V2 record workflow (any live form, no form code)', () => {
     );
     assert.equal(again.status, 409);
     assert.equal(again.body.error.code, 'CANNOT_SUBMIT_STATUS');
+  });
+
+  it('tells the new-record page that the form runs on an approval workflow', async () => {
+    const { f } = await setup();
+    const fresh = await state(f, '/hr/req');
+    assert.equal(fresh.phase, 'NEW');
+    assert.equal(fresh.canSubmit, false);
+    assert.equal(fresh.formCode, 'PR');
+    assert.equal(await state(f, '/hr/req', 'carol'), null);
   });
 
   it('shows nothing for other pages, unknown records or users without the form permission', async () => {

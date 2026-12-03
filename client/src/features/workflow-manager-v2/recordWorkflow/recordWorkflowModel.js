@@ -11,7 +11,11 @@ export const recordWorkflowApi = Object.freeze({
   },
   async submit({ formCode, recordKey }) {
     // Starting approval writes the whole first level: allow a slow database link.
-    const { data } = await apiClient.post(`${BASE}/submit`, { formCode, recordKey }, { timeout: 60_000 })
+    const { data } = await apiClient.post(
+      `${BASE}/submit`,
+      { formCode, recordKey },
+      { timeout: 60_000 },
+    )
     return data
   },
 })
@@ -20,6 +24,12 @@ export const recordWorkflowApi = Object.freeze({
 export function approvalSummary(state) {
   const latest = state.latest
   switch (state.phase) {
+    case 'NEW':
+      return {
+        tone: 'idle',
+        title: 'Approval workflow',
+        text: 'This form is approved through a workflow. Save the request first, then submit it for approval here.',
+      }
     case 'IN_PROCESS': {
       const level = latest?.levelName ? ` at ${latest.levelName}` : ''
       const who = latest?.waitingOn?.length ? `, waiting on ${latest.waitingOn.join(', ')}` : ''
