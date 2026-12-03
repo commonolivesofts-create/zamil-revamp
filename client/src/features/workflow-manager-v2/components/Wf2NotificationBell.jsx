@@ -1,16 +1,7 @@
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import { toast as applicationToast } from '@/components/feedback/toastStore.js'
 import { formatInstant, describeFailure } from '@/features/security-administration/adminFeedback.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import useAuth from '@/features/auth/useAuth.js'
@@ -42,13 +33,6 @@ const READ_OPTIONS = [
   ['READ', 'Read'],
 ]
 
-const APPLICATION_NOTIFICATION_ICONS = {
-  success: 'circle-check',
-  info: 'info',
-  warning: 'triangle-alert',
-  error: 'circle-alert',
-}
-
 function relativeTime(value) {
   const timestamp = typeof value === 'number' ? value : Date.parse(value)
   if (!Number.isFinite(timestamp)) return '—'
@@ -65,6 +49,10 @@ function relativeTime(value) {
   return formatInstant(typeof value === 'number' ? new Date(value).toISOString() : value)
 }
 
+function notificationTypeLabel(notification) {
+  return notification.eventCode === 'TASK_ASSIGNED' ? 'Approval' : 'Update'
+}
+
 function NotificationRows({
   items,
   pendingId,
@@ -72,6 +60,7 @@ function NotificationRows({
   onNavigate,
   onOpen,
   groupByDate = false,
+  compact = false,
 }) {
   const groups = groupByDate ? groupNotificationsByDay(items) : [['', items]]
   return (
@@ -89,7 +78,7 @@ function NotificationRows({
               return (
                 <li
                   key={notification.notificationId}
-                  className={`zrv-wf2-notification-item${notification.readAt ? '' : ' is-unread'}${priority ? ' is-priority' : ''}`}
+                  className={`zrv-wf2-notification-item${notification.readAt ? '' : ' is-unread'}${priority ? ' is-priority' : ''}${compact ? ' is-compact' : ''}`}
                 >
                   <span className="zrv-wf2-notification-icon">
                     <OrvexaIcon name={event.icon} className="size-[18px]" />
@@ -108,7 +97,13 @@ function NotificationRows({
                       ) : (
                         <h4>{event.title}</h4>
                       )}
-                      {priority && <span className="zrv-wf2-notification-priority">Priority</span>}
+                      {compact ? (
+                        <span className="zrv-wf2-notification-type">
+                          {notificationTypeLabel(notification)}
+                        </span>
+                      ) : (
+                        priority && <span className="zrv-wf2-notification-priority">Priority</span>
+                      )}
                       {!notification.readAt && (
                         <span className="zrv-wf2-notification-unread" aria-label="Unread" />
                       )}
@@ -116,33 +111,54 @@ function NotificationRows({
                     <p className="zrv-wf2-notification-description">
                       {event.description(notification)}
                     </p>
-                    <p className="zrv-wf2-notification-reference" title={summary}>
-                      {summary}
-                    </p>
-                    <div className="zrv-wf2-notification-meta">
-                      <time
-                        title={formatInstant(notification.createdAt)}
-                        dateTime={notification.createdAt ?? undefined}
-                      >
-                        {relativeTime(notification.createdAt)}
-                        {notification.cycleNo > 1 ? ` · Cycle ${notification.cycleNo}` : ''}
-                      </time>
-                      <span className="zrv-wf2-notification-actions">
-                        {!notification.readAt && (
-                          <button
-                            type="button"
-                            disabled={pendingId !== null}
-                            onClick={() => onMarkRead(notification.notificationId)}
+                    {!compact && (
+                      <>
+                        <p className="zrv-wf2-notification-reference" title={summary}>
+                          {summary}
+                        </p>
+                        <div className="zrv-wf2-notification-meta">
+                          <time
+                            title={formatInstant(notification.createdAt)}
+                            dateTime={notification.createdAt ?? undefined}
                           >
-                            {pendingId === notification.notificationId ? 'Saving…' : 'Mark read'}
-                          </button>
-                        )}
-                        <Link to={PATHS.request(notification.instanceId)} onClick={onNavigate}>
-                          {event.action}
-                        </Link>
-                      </span>
-                    </div>
+                            {relativeTime(notification.createdAt)}
+                            {notification.cycleNo > 1 ? ` · Cycle ${notification.cycleNo}` : ''}
+                          </time>
+                          <span className="zrv-wf2-notification-actions">
+                            {!notification.readAt && (
+                              <button
+                                type="button"
+                                disabled={pendingId !== null}
+                                onClick={() => onMarkRead(notification.notificationId)}
+                              >
+                                {pendingId === notification.notificationId
+                                  ? 'Saving…'
+                                  : 'Mark read'}
+                              </button>
+                            )}
+                            <Link to={PATHS.request(notification.instanceId)} onClick={onNavigate}>
+                              {event.action}
+                            </Link>
+                          </span>
+                        </div>
+                      </>
+                    )}
                   </div>
+                  {compact && !notification.readAt && (
+                    <button
+                      type="button"
+                      className="zrv-wf2-notification-compact-read"
+                      aria-label={`Mark as read: ${summary}`}
+                      title={pendingId === notification.notificationId ? 'Saving…' : 'Mark as read'}
+                      disabled={pendingId !== null}
+                      onClick={() => onMarkRead(notification.notificationId)}
+                    >
+                      <OrvexaIcon
+                        name={pendingId === notification.notificationId ? 'loader-circle' : 'check'}
+                        className="size-4"
+                      />
+                    </button>
+                  )}
                 </li>
               )
             })}
@@ -150,51 +166,6 @@ function NotificationRows({
         </Fragment>
       ))}
     </div>
-  )
-}
-
-function ApplicationNotificationRows({ items }) {
-  if (!items.length) return null
-  return (
-    <section className="zrv-wf2-notification-application" aria-label="General application notices">
-      <h3>Application notices</h3>
-      <ul>
-        {items
-          .slice()
-          .reverse()
-          .map((item) => (
-            <li key={item.id}>
-              <span className={`zrv-wf2-notification-application-icon is-${item.kind}`}>
-                <OrvexaIcon name={APPLICATION_NOTIFICATION_ICONS[item.kind]} />
-              </span>
-              <div className="zrv-wf2-notification-application-copy">
-                <strong>{item.title}</strong>
-                {item.message && <p>{item.message}</p>}
-                <time>{relativeTime(item.createdAt)}</time>
-                {item.action && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      item.action.onClick()
-                      applicationToast.dismiss(item.id)
-                    }}
-                  >
-                    {item.action.label}
-                  </button>
-                )}
-              </div>
-              <button
-                type="button"
-                className="zrv-wf2-notification-application-read"
-                aria-label={`Mark as read: ${item.title}`}
-                onClick={() => applicationToast.dismiss(item.id)}
-              >
-                <OrvexaIcon name="check" />
-              </button>
-            </li>
-          ))}
-      </ul>
-    </section>
   )
 }
 
@@ -293,6 +264,53 @@ function NotificationDetail({ notification, onBack, onNavigate }) {
         {event.action}
         <OrvexaIcon name="arrow-up-right" className="size-4" />
       </Link>
+    </article>
+  )
+}
+
+function NotificationPreview({ notification, onBack, onNavigate }) {
+  const event = notificationEvent(notification.eventCode)
+  const summary =
+    [notification.formName, notification.reference].filter(Boolean).join(' · ') ||
+    'Workflow request'
+  return (
+    <article className="zrv-wf2-notification-preview">
+      <button type="button" className="zrv-wf2-notification-back" onClick={onBack}>
+        <OrvexaIcon name="arrow-left" className="size-4" />
+        Back to notifications
+      </button>
+      <div className="zrv-wf2-notification-preview-heading">
+        <span className="zrv-wf2-notification-detail-icon">
+          <OrvexaIcon name={event.icon} className="size-5" />
+        </span>
+        <span className="zrv-wf2-notification-type">{notificationTypeLabel(notification)}</span>
+      </div>
+      <h3>{event.title}</h3>
+      <p className="zrv-wf2-notification-detail-description">{event.description(notification)}</p>
+      <p className="zrv-wf2-notification-preview-reference">{summary}</p>
+      {notification.levelName && (
+        <p className="zrv-wf2-notification-preview-level">
+          Approval level: <strong>{notification.levelName}</strong>
+        </p>
+      )}
+      <div className="zrv-wf2-notification-preview-actions">
+        <Link
+          to={PATHS.notifications}
+          state={{ notification }}
+          onClick={onNavigate}
+          className="zrv-wf2-notification-preview-full"
+        >
+          View full notification
+        </Link>
+        <Link
+          to={PATHS.request(notification.instanceId)}
+          onClick={onNavigate}
+          className="zrv-wf2-notification-detail-action"
+        >
+          {event.action}
+          <OrvexaIcon name="arrow-up-right" className="size-4" />
+        </Link>
+      </div>
     </article>
   )
 }
@@ -438,21 +456,20 @@ export function Wf2NotificationView({
   muteUntil = null,
   setMuteUntil,
 }) {
+  const location = useLocation()
   const { status, user } = useAuth()
   const authenticated = status === 'authenticated'
   const open = !pageMode && authenticated && openMenu === 'notifications'
-  const applicationNotifications = useSyncExternalStore(
-    applicationToast.subscribe,
-    applicationToast.getSnapshot,
-    applicationToast.getSnapshot,
-  )
+  const routeNotification = location.state?.notification
   const [pendingId, setPendingId] = useState(null)
   const [pendingAll, setPendingAll] = useState(false)
   const [actionError, setActionError] = useState(null)
   const [readStatus, setReadStatus] = useState('ALL')
   const [category, setCategory] = useState('ALL')
   const [page, setPage] = useState(1)
-  const [selectedNotification, setSelectedNotification] = useState(null)
+  const [selectedNotification, setSelectedNotification] = useState(
+    pageMode && routeNotification?.notificationId ? routeNotification : null,
+  )
   const [preferencesExpanded, setPreferencesExpanded] = useState(false)
   const [muteExpanded, setMuteExpanded] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -479,9 +496,10 @@ export function Wf2NotificationView({
           : { category: readStatus === 'PRIORITY' ? 'APPROVALS' : category }),
       }
     : { page: 1, pageSize: 5, readStatus: 'ALL' }
-  const listKey = authenticated && (pageMode || open)
-    ? `wf2-notification-list:${user?.id ?? ''}:${JSON.stringify(listQuery)}`
-    : null
+  const listKey =
+    authenticated && (pageMode || open)
+      ? `wf2-notification-list:${user?.id ?? ''}:${JSON.stringify(listQuery)}`
+      : null
   const notifications = useResource(
     listKey,
     (signal) => wf2Service.listNotifications(listQuery, { signal }),
@@ -498,9 +516,7 @@ export function Wf2NotificationView({
   const retrying =
     notifications.status === 'loading' ||
     notifications.refreshing ||
-    (!pageMode &&
-      (unread.status === 'loading' ||
-        unread.refreshing))
+    (!pageMode && (unread.status === 'loading' || unread.refreshing))
 
   useEffect(() => {
     if (!authenticated || pageMode || unread.status !== 'ready' || unread.refreshing)
@@ -741,7 +757,6 @@ export function Wf2NotificationView({
       <Wf2Page
         eyebrow="Workflow Manager V2 · Notifications"
         title="Notification center"
-        description="Review workflow assignments and request updates."
         actions={
           <Link className="btn-secondary" to="/dashboard">
             Back to dashboard
@@ -829,9 +844,7 @@ export function Wf2NotificationView({
                         onToggle={toggleAlerts}
                         location="Notification Center"
                       />
-                      <p>
-                        Turning alerts off keeps notification history available in the center.
-                      </p>
+                      <p>Turning alerts off keeps notification history available in the center.</p>
                     </div>
                   )}
                 </div>
@@ -1002,7 +1015,6 @@ export function Wf2NotificationView({
                   </span>
                   <div className="zrv-wf2-notification-panel-title">
                     <h2>Notifications</h2>
-                    <p>Workflow assignments and request updates.</p>
                   </div>
                 </div>
                 <div className="zrv-wf2-notification-panel-head-actions">
@@ -1034,9 +1046,6 @@ export function Wf2NotificationView({
                   </button>
                 </div>
               </div>
-              <p className="zrv-wf2-notification-panel-subtitle">
-                Review application notices and workflow updates.
-              </p>
               <div className="zrv-wf2-notification-panel-alerts">
                 <span>Notification alerts</span>
                 <NotificationSwitch
@@ -1053,23 +1062,34 @@ export function Wf2NotificationView({
                 />
               )}
               <div className="zrv-wf2-notification-panel-content">
-                <ApplicationNotificationRows items={applicationNotifications} />
-                {notifications.status === 'loading' && !notificationData && !visibleError && (
-                  <LoadingRows count={3} />
-                )}
-                {notificationData?.items.length > 0 && (
-                  <NotificationRows
-                    items={notificationData.items}
-                    pendingId={pendingAll ? 'all' : pendingId}
-                    onMarkRead={markRead}
+                {selectedNotification ? (
+                  <NotificationPreview
+                    notification={selectedNotification}
+                    onBack={() => setSelectedNotification(null)}
                     onNavigate={onNavigate}
-                    groupByDate
                   />
+                ) : (
+                  <>
+                    {notifications.status === 'loading' && !notificationData && !visibleError && (
+                      <LoadingRows count={3} />
+                    )}
+                    {notificationData?.items.length > 0 && (
+                      <NotificationRows
+                        items={notificationData.items}
+                        pendingId={pendingAll ? 'all' : pendingId}
+                        onMarkRead={markRead}
+                        onNavigate={onNavigate}
+                        onOpen={openNotificationDetails}
+                        groupByDate
+                        compact
+                      />
+                    )}
+                    {notificationData &&
+                      notificationData.items.length === 0 &&
+                      notifications.status === 'ready' &&
+                      !visibleError && <NotificationEmpty readStatus="ALL" category="ALL" />}
+                  </>
                 )}
-                {notificationData &&
-                  notificationData.items.length === 0 &&
-                  notifications.status === 'ready' &&
-                  !visibleError && <NotificationEmpty readStatus="ALL" category="ALL" />}
               </div>
               <div className="zrv-wf2-notification-panel-footer">
                 <Link to={PATHS.notifications} onClick={onNavigate}>

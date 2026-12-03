@@ -172,16 +172,6 @@
   outline-offset: 2px;
 }
 
-.zrv-wf2-notification-panel-subtitle {
-  flex: 0 0 auto;
-  margin: 0;
-  padding: 11px 16px;
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 1.45;
-}
-
 .zrv-wf2-notification-panel-alerts {
   display: flex;
   flex: 0 0 auto;
@@ -194,129 +184,6 @@
   color: var(--text);
   font-size: 10px;
   font-weight: 750;
-}
-
-.zrv-wf2-notification-application {
-  padding: 10px 13px;
-  border-bottom: 1px solid var(--line);
-}
-
-.zrv-wf2-notification-application h3 {
-  margin: 0 0 6px;
-  color: var(--muted);
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.zrv-wf2-notification-application ul {
-  display: grid;
-  gap: 5px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.zrv-wf2-notification-application li {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--surface-2) 32%, var(--surface-solid));
-}
-
-.zrv-wf2-notification-application-icon {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
-  place-items: center;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--notification-green) 12%, var(--surface-solid));
-  color: var(--notification-green-strong);
-}
-
-.zrv-wf2-notification-application-icon svg {
-  width: 15px;
-  height: 15px;
-}
-
-.zrv-wf2-notification-application-icon.is-warning {
-  background: color-mix(in srgb, var(--amber, #d69a2d) 13%, var(--surface-solid));
-  color: var(--amber-text, #9a5d00);
-}
-
-.zrv-wf2-notification-application-icon.is-error {
-  background: color-mix(in srgb, var(--danger, #c73a3a) 12%, var(--surface-solid));
-  color: var(--danger-text, #a12626);
-}
-
-.zrv-wf2-notification-application-copy {
-  display: grid;
-  min-width: 0;
-  flex: 1;
-  gap: 3px;
-}
-
-.zrv-wf2-notification-application-copy strong {
-  color: var(--text);
-  font-size: 10px;
-  font-weight: 800;
-}
-
-.zrv-wf2-notification-application-copy p {
-  display: -webkit-box;
-  overflow: hidden;
-  margin: 0;
-  color: var(--muted);
-  font-size: 9px;
-  line-height: 1.4;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.zrv-wf2-notification-application-copy time {
-  color: var(--muted);
-  font-size: 8px;
-}
-
-.zrv-wf2-notification-application-copy button {
-  justify-self: start;
-  min-height: 24px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--notification-green-strong);
-  font: inherit;
-  font-size: 9px;
-  font-weight: 750;
-  cursor: pointer;
-}
-
-.zrv-wf2-notification-application-read {
-  display: grid;
-  width: 26px;
-  height: 26px;
-  flex: 0 0 26px;
-  place-items: center;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.zrv-wf2-notification-application-read:hover {
-  background: color-mix(in srgb, var(--notification-green) 11%, transparent);
-  color: var(--notification-green-strong);
-}
-
-.zrv-wf2-notification-application-read svg {
-  width: 15px;
-  height: 15px;
 }
 
 .zrv-wf2-notification-preference-list {
@@ -805,6 +672,20 @@
   line-height: 1;
 }
 
+.zrv-wf2-notification-type {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 3px 7px;
+  border: 1px solid color-mix(in srgb, var(--notification-green) 22%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--notification-green) 10%, var(--surface-solid));
+  color: var(--notification-green-strong);
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 1;
+}
+
 .zrv-wf2-notification-description {
   display: -webkit-box;
   overflow: hidden;
@@ -814,6 +695,46 @@
   line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+.zrv-wf2-notification-item.is-compact {
+  gap: 10px;
+  padding: 10px 13px;
+}
+
+.zrv-wf2-notification-item.is-compact .zrv-wf2-notification-icon {
+  width: 32px;
+  height: 32px;
+  flex-basis: 32px;
+  border-radius: 9px;
+}
+
+.zrv-wf2-notification-item.is-compact .zrv-wf2-notification-description {
+  -webkit-line-clamp: 1;
+}
+
+.zrv-wf2-notification-compact-read {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  place-items: center;
+  align-self: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-solid);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.zrv-wf2-notification-compact-read:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--notification-green) 28%, var(--line));
+  color: var(--notification-green-strong);
+}
+
+.zrv-wf2-notification-compact-read:disabled {
+  cursor: wait;
+  opacity: 0.6;
 }
 
 .zrv-wf2-notification-reference {
@@ -1311,6 +1232,74 @@
   background: color-mix(in srgb, var(--notification-green) 19%, var(--surface-solid));
 }
 
+.zrv-wf2-notification-preview {
+  padding: 10px 14px 14px;
+}
+
+.zrv-wf2-notification-preview-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 7px;
+}
+
+.zrv-wf2-notification-preview .zrv-wf2-notification-detail-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  margin-top: 0;
+  border-radius: 10px;
+}
+
+.zrv-wf2-notification-preview h3 {
+  margin: 8px 0 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.zrv-wf2-notification-preview-reference,
+.zrv-wf2-notification-preview-level {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.zrv-wf2-notification-preview-reference {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.zrv-wf2-notification-preview-level strong {
+  color: var(--text);
+}
+
+.zrv-wf2-notification-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 13px;
+}
+
+.zrv-wf2-notification-preview-full {
+  display: inline-flex;
+  min-height: 37px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.zrv-wf2-notification-preview-full:hover {
+  background: color-mix(in srgb, var(--notification-green) 9%, var(--surface-solid));
+}
+
 .zrv-wf2-notification-category {
   display: inline-flex;
   align-items: center;
@@ -1357,7 +1346,7 @@
     bottom: max(8px, env(safe-area-inset-bottom)) !important;
     left: max(8px, env(safe-area-inset-left)) !important;
     width: auto !important;
-    max-height: min(82dvh, 42rem) !important;
+    max-height: min(70dvh, 460px) !important;
     border-radius: 18px 18px 13px 13px;
     transform-origin: bottom center;
     animation-name: zrv-wf2-notification-mobile-enter;
