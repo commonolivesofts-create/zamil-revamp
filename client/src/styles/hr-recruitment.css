@@ -334,6 +334,10 @@
   color: var(--zrv-hr-accent-text);
   transform: translateY(-1px);
 }
+.zrv-hr-tools button.zrv-hr-is-on {
+  background: color-mix(in srgb, var(--zrv-hr-accent) 16%, transparent);
+  color: var(--zrv-hr-accent-text);
+}
 .zrv-hr-tools button:disabled {
   opacity: 0.45;
   cursor: not-allowed;

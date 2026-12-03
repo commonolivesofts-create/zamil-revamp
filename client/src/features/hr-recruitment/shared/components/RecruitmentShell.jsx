@@ -210,6 +210,7 @@ export function RecruitmentShell({
 
         <div className="zrv-hr-toolbar" role="toolbar" aria-label={COMMON_TEXT.toolbarLabel}>
           <div className="zrv-hr-tools">
+            {/* A tool with `active` is a toggle (e.g. a language switch) and shows its state. */}
             {tools.map((tool) => (
               <button
                 key={tool.label}
@@ -217,6 +218,9 @@ export function RecruitmentShell({
                 onClick={tool.onClick}
                 disabled={pending || tool.disabled}
                 title={tool.label}
+                aria-pressed={tool.active === undefined ? undefined : tool.active}
+                className={tool.active ? 'zrv-hr-is-on' : undefined}
+                lang={tool.lang}
               >
                 <OrvexaIcon name={tool.icon} size={17} />
                 <span>{tool.label}</span>
