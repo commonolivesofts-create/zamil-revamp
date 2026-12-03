@@ -177,6 +177,28 @@ export function readMeta(data) {
   })
 }
 
+// The overall engagement score (GET /survey/reports/category-department): the
+// section scores weighted by the questionnaire's section weights, plus each
+// section's own score and weight.
+export function readOverall(data) {
+  if (!data || typeof data.has_data !== 'boolean' || !Array.isArray(data.categories))
+    throw invalidResponse('overall engagement score')
+  return Object.freeze({
+    hasData: data.has_data,
+    score: readScore(data.overallSummary),
+    sections: Object.freeze(
+      data.categories.map((category) =>
+        Object.freeze({
+          key: text(category?.categoryKey),
+          en: text(category?.section?.en),
+          weight: optionalNumber(category?.weight) ?? 0,
+          score: readScore(category?.total),
+        }),
+      ),
+    ),
+  })
+}
+
 // Blank and "All" are sent as "All" (no restriction).
 const dimension = (value) => value || ALL
 
@@ -253,6 +275,20 @@ export function createSurveyService({ client }) {
         questionCount: optionalNumber(data.questionCount),
         score: readScore(data.scoreSummary),
       })
+    },
+    // All survey years; "All" demographics are left out (no restriction).
+    async overall(filter, { signal } = {}) {
+      const only = (value) => (value && value !== ALL ? value : undefined)
+      const { data } = await client.get(`${SURVEY_BASE}/reports/category-department`, {
+        params: params({
+          age: only(filter.age),
+          jobLevel: only(filter.jobLevel),
+          department: only(filter.department),
+          experience: only(filter.experience),
+        }),
+        signal,
+      })
+      return readOverall(data)
     },
     async yearwise(questionKey, years, { signal } = {}) {
       const { data } = await client.post(

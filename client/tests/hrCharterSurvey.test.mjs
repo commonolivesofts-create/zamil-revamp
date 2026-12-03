@@ -358,3 +358,49 @@ test('survey form: routed for every signed-in user and posts no employee identit
   assert.match(page, /surveyService\.submit\(\{ language, demographics, answers, remarks \}\)/)
   assert.doesNotMatch(page, /employee(Id|Number|No)/)
 })
+
+test('survey report: overall engagement reads the weighted score and each section weight', async () => {
+  const { calls, client } = recorder((method, path) => {
+    if (method === 'GET' && path === '/survey/reports/category-department')
+      return {
+        has_data: true,
+        overallSummary: { weightedScore: 3.13, weightedPercent: 62.5, totalCount: 3 },
+        categories: [
+          {
+            categoryKey: 'alignment',
+            section: { en: 'Organizational Alignment' },
+            weight: 15,
+            total: { weightedScore: 5, weightedPercent: 100, totalCount: 2 },
+          },
+          {
+            categoryKey: 'wellbeing',
+            section: { en: 'Wellbeing' },
+            weight: 5,
+            total: { weightedScore: null, weightedPercent: null, totalCount: 0 },
+          },
+        ],
+      }
+    throw new Error(`unexpected ${method} ${path}`)
+  })
+  const overall = await createSurveyService({ client }).overall({
+    age: ALL,
+    jobLevel: 'Engineer',
+    department: '',
+    experience: ALL,
+  })
+  assert.deepEqual(calls.at(-1).params, { jobLevel: 'Engineer' }, '"All" is no restriction')
+  assert.equal(overall.score.weightedPercent, 62.5)
+  assert.equal(overall.score.responses, 3)
+  assert.deepEqual(
+    overall.sections.map((section) => [section.key, section.weight, section.score.weightedPercent]),
+    [
+      ['alignment', 15, 100],
+      ['wellbeing', 5, null],
+    ],
+  )
+  const page = await readFile(
+    new URL('../src/features/hr-employee-services/survey/SurveyReportPage.jsx', import.meta.url),
+    'utf8',
+  )
+  assert.match(page, /<OverallEngagement resource=\{overall\}/)
+})
