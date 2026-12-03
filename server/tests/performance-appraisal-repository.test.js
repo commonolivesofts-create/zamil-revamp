@@ -26,7 +26,7 @@ describe('performance appraisal Oracle repository', () => {
     assert.match(sql, /INSERT INTO XXZP\.XXZPI_HR_PA_HEADER_TAB/);
     assert.doesNotMatch(sql, /\(HEADER_ID,/);
     assert.doesNotMatch(sql, /XXZP_RATING_WF_LOOKUP|ATTRIBUTE2|ATTRIBUTE3|ATTRIBUTE4/);
-    assert.match(sql, /'Inprocess'/);
+    assert.match(sql, /'Draft'/);
     assert.equal(binds.uuid, 'uuid');
   });
 

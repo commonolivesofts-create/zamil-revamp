@@ -147,6 +147,24 @@ export function createWorkflowsService({
       ...new Set(rules.filter((r) => r.rule.type === 'LOOKUP_LIST').map((r) => r.rule.lookupType)),
     ];
     const knownLookups = new Set(await directory.existingLookupTypes(c, lookupTypes));
+    const lookupEntryKey = (lookupType, lookupCode) => `${lookupType}\u0000${lookupCode}`;
+    const lookupEntriesByKey = new Map();
+    for (const { rule } of rules) {
+      const lookupCode = rule.type === 'LOOKUP_LIST' ? rule.lookupCode?.trim() : '';
+      if (lookupCode)
+        lookupEntriesByKey.set(lookupEntryKey(rule.lookupType, lookupCode), {
+          lookupType: rule.lookupType,
+          lookupCode,
+        });
+    }
+    const lookupEntries = [...lookupEntriesByKey.values()];
+    const knownLookupEntries = new Set(
+      lookupEntries.length
+        ? (await directory.existingLookupEntries(c, lookupEntries)).map(
+            ({ lookupType, lookupCode }) => lookupEntryKey(lookupType, lookupCode),
+          )
+        : [],
+    );
     for (const { rule, path } of rules) {
       if (rule.type === 'EMPLOYEE') {
         const person = people.get(rule.employeeNumber);
@@ -195,6 +213,19 @@ export function createWorkflowsService({
             path,
             'LOOKUP_UNKNOWN',
             `The approver list ${rule.lookupType} does not exist.`,
+          ),
+        );
+      } else if (
+        rule.type === 'LOOKUP_LIST' &&
+        rule.lookupCode?.trim() &&
+        !knownLookupEntries.has(lookupEntryKey(rule.lookupType, rule.lookupCode.trim()))
+      ) {
+        findings.push(
+          finding(
+            'ERROR',
+            path,
+            'LOOKUP_ENTRY_UNKNOWN',
+            `Lookup code ${rule.lookupCode} does not exist as an active entry in ${rule.lookupType}.`,
           ),
         );
       }
@@ -291,6 +322,18 @@ export function createWorkflowsService({
 
     // Email templates: published, active, for the event, and only this workflow's fields.
     const emails = config.emails ?? {};
+    const boundFormIds = [...new Set(bindings.map((binding) => binding.formId))];
+    const mappedFieldKeysFor = (formId) => {
+      const mapping = mappingsByForm.get(formId)?.config;
+      if (!mapping) return new Set();
+      const lineIds = new Set((mapping.lines ?? []).map((line) => line.id));
+      return new Set(
+        (mapping.fields ?? [])
+          .filter((field) => !lineIds.has(field.source))
+          .map((field) => (field.role === 'REQUESTER' ? 'requester' : field.key)),
+      );
+    };
+    const availableMappedFields = boundFormIds.map(mappedFieldKeysFor);
     for (const [event, templateCode] of Object.entries(emails)) {
       const path = `emails.${event}`;
       const published = await templates.findPublishedByCode(c, templateCode);
@@ -326,7 +369,10 @@ export function createWorkflowsService({
         );
       }
       for (const key of fieldPlaceholders(published.config)) {
-        if (!config.fields.some((f) => f.key === key)) {
+        const availableOnEveryForm =
+          availableMappedFields.length > 0 &&
+          availableMappedFields.every((fields) => fields.has(key));
+        if (!config.fields.some((f) => f.key === key) && !availableOnEveryForm) {
           findings.push(
             finding(
               'ERROR',
@@ -374,7 +420,7 @@ export function createWorkflowsService({
     const { config } = version;
     const issues = [];
     const internal = { binding: null, reference: null, lines: {}, mappingConfig: null };
-    let values = typed ?? {};
+    let values = typed ? { ...typed } : {};
     let record = null;
     if (formId) {
       const binding = version.bindings.find((b) => b.formId === formId);
@@ -399,7 +445,7 @@ export function createWorkflowsService({
         return { source: 'RECORD', record, values: {}, route: null, levels: [], issues, internal };
       internal.lines = assembled.lines;
       internal.mappingConfig = mapping.config;
-      values = Object.fromEntries(
+      const workflowValues = Object.fromEntries(
         config.fields.map((field) => {
           const raw = assembled.values[binding.fieldMap[field.key]] ?? null;
           return [
@@ -408,7 +454,40 @@ export function createWorkflowsService({
           ];
         }),
       );
+      const lineIds = new Set((mapping.config.lines ?? []).map((line) => line.id));
+      const mappedValues = Object.fromEntries(
+        mapping.config.fields
+          .filter((field) => !lineIds.has(field.source))
+          .map((field) => [
+            field.role === 'REQUESTER' ? 'requester' : field.key,
+            assembled.values[field.key] ?? null,
+          ]),
+      );
+      // Preserve all header mapping values for email fields. Workflow fields win on collisions,
+      // since they are the canonical inputs used by routing and approval rules.
+      values = { ...mappedValues, ...workflowValues };
       issues.push(...assembled.issues.filter((i) => i.severity === 'ERROR'));
+    }
+    const requesterIssues = await resolver.normalizeRequester(c, values, config.fields);
+    issues.push(...requesterIssues);
+    const requesterField = config.fields.find((field) => field.role === 'REQUESTER');
+    if (
+      requesterField &&
+      values[requesterField.key] !== null &&
+      values[requesterField.key] !== undefined
+    ) {
+      values.requester = values[requesterField.key];
+    }
+    if (requesterIssues.length) {
+      return {
+        source: formId ? 'RECORD' : 'VALUES',
+        record,
+        values,
+        route: null,
+        levels: [],
+        issues,
+        internal,
+      };
     }
     const route = selectRoute(config, values);
     if (!route) {
@@ -427,7 +506,11 @@ export function createWorkflowsService({
         internal,
       };
     }
-    const levels = await resolver.resolveRoute(c, route, { values, fields: config.fields });
+    const levels = await resolver.resolveRoute(c, route, {
+      values,
+      fields: config.fields,
+      requesterNormalized: true,
+    });
     return {
       source: formId ? 'RECORD' : 'VALUES',
       record,
@@ -445,6 +528,27 @@ export function createWorkflowsService({
     searchEmployees: ({ search }) =>
       read((c) => directory.searchEmployees(c, { search, limit: 20 })),
     listRoles: () => read((c) => directory.listRoles(c)),
+    async checkApproverList({ lookupType, lookupCode = '' }) {
+      return read(async (c) => {
+        const { people, issues } = await resolver.resolvePeople(
+          c,
+          [{ type: 'LOOKUP_LIST', lookupType, lookupCode }],
+          { values: {}, fields: [] },
+        );
+        return {
+          lookupType,
+          lookupCode: lookupCode || null,
+          people: people.map(({ employeeNumber, fullName, jobTitle, department, canAct }) => ({
+            employeeNumber,
+            fullName,
+            jobTitle,
+            department,
+            canAct,
+          })),
+          issues,
+        };
+      });
+    },
 
     /** Published mapping fields of a form (header fields only), for bindings and the field contract. */
     async formFields(formId) {

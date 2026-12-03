@@ -56,8 +56,8 @@ export const RESOLVERS = Object.freeze({
     label: 'Approver list (lookup)',
     kind: 'STATIC',
     description:
-      'Employees listed in an approved lookup type of XX_DIGI_LOOKUP_VALUES (as legacy forms use).',
-    inputs: ['lookupType'],
+      'Use all active rows, or set a lookup code to match one exact row. Check the live lookup to confirm who it resolves to.',
+    inputs: ['lookupType', 'lookupCode'],
     fieldInputs: [],
     many: true,
   },

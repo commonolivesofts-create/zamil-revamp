@@ -47,6 +47,36 @@ const STARTER = Object.freeze({
   recipients: { to: [{ type: 'CONTEXT', who: 'TASK_ASSIGNEES' }], cc: [], bcc: [] },
 });
 
+const STARTER_RECIPIENT = Object.freeze({
+  SUBMITTED: 'REQUESTER',
+  RESUBMITTED: 'REQUESTER',
+  RESUBMITTED_AFTER_CORRECTION: 'REQUESTER',
+  TASK_ASSIGNED: 'TASK_ASSIGNEES',
+  REMINDER: 'TASK_ASSIGNEES',
+  ESCALATED: 'ESCALATION_TARGET',
+  TRANSFERRED: 'TASK_ASSIGNEES',
+  FYI: 'FYI_RECIPIENTS',
+  RFI_REQUESTED: 'RFI_RECIPIENT',
+  RFI_ANSWERED: 'RFI_REQUESTER',
+  APPROVED: 'REQUESTER',
+  REJECTED: 'REQUESTER',
+  RETURNED: 'REQUESTER',
+  CANCELLED: 'REQUESTER',
+});
+
+function starterFor(eventCode) {
+  const who = STARTER_RECIPIENT[eventCode] ?? 'REQUESTER';
+  const body =
+    eventCode === 'SUBMITTED'
+      ? 'Hello {{requester.name}},\n\n{{form.name}} {{request.reference}} was submitted.\n\n{{link.form}}\n\nApproval history\n{{history}}'
+      : STARTER.body.en;
+  return {
+    ...STARTER,
+    body: { ...STARTER.body, en: body },
+    recipients: { ...STARTER.recipients, to: [{ type: 'CONTEXT', who }] },
+  };
+}
+
 export function createTemplatesService({
   repository = defaultRepository,
   directory = defaultDirectory,
@@ -223,8 +253,8 @@ export function createTemplatesService({
         }
         await repository.insertVersion(c, {
           templateId: id,
-          config: STARTER,
-          sha256: sha256(STARTER),
+          config: starterFor(eventCode),
+          sha256: sha256(starterFor(eventCode)),
           actorUserId: actor.userId,
         });
         return id;

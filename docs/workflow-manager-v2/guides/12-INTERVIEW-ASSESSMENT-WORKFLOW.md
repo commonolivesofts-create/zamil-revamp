@@ -90,6 +90,8 @@ The **Requester** role on the employee number is essential: the approver type �
 
 ## 5. Step 3 — Email setup
 
+**Order matters for field-based templates.** The email checker validates `{{field.*}}` against the workflow's saved **Form** tab. If you create these templates before adding the interview fields in Step 4, you will get “not a field of the submitted workflow” errors even though those columns are in the data mapping. Skip the Emails trail step for now (or make templates using common values only); first create the workflow and save its Form tab with the fields listed below. Then return here and create the field-based templates. Do not publish templates while those field checks are unresolved.
+
 Create and publish templates for these moments (Guide 4). Suggested names and codes:
 
 | Moment | Name | Code | Send to (context recipient) | Format |
@@ -120,6 +122,7 @@ Now work through the designer tabs.
 1. Keep **Interview assessment** as the form; event **Submit**, scope `*`.
 2. Check **Requester** is linked.
 3. Use **Use another form value** for `candidateName`, `positionName`, `requisitionNo`, `interviewDate`, `interviewType` and `requisitionRequester` (if available). Each is created and linked in one step.
+4. **Save draft now.** The email-template checker needs this saved workflow field contract. If you are using the setup trail, return to **Emails** now, create and publish the templates from step 3, then return to this workflow's Emails tab.
 
 ### Approval tab
 The graph opens in **No paths** mode. Build two levels in order:
