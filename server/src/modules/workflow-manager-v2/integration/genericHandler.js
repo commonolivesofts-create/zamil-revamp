@@ -2,6 +2,7 @@ import * as defaultForms from '../forms/forms.repository.js';
 import * as defaultDictionary from '../mapping/dictionary.repository.js';
 import * as defaultMappings from '../mapping/mapping.repository.js';
 import { OWNER } from '../mapping/mappingModel.js';
+import { recordKeyFromParams } from '../runtime/recordWorkflow.service.js';
 import * as defaultRuntime from '../runtime/runtime.repository.js';
 import { canonicalKey } from '../runtime/submissionModel.js';
 
@@ -45,15 +46,47 @@ export function storedStatusFor(status, outcome) {
  *   MAPPING_NOT_PUBLISHED      no published data mapping
  *   STATUS_TARGET_NOT_TABLE    the main object is a view (its status cannot be written)
  *   STATUS_VALUE_MISSING       an outcome has no stored value (nor a Draft value to fall back to)
+ *
+ * With `form` (and the form's RBAC actions) it also checks that the form PAGE can offer
+ * "Submit for approval" (runtime/recordWorkflow.service.js), so a form never goes live without it:
+ *   NO_DETAIL_ROUTE            no form page route registered: no page can show the button
+ *   ROUTE_KEY_MISMATCH         the page route's parameters cannot supply the mapped record key
+ *   KEY_INCLUDES_STATUS        the record key contains the status column (it changes in approval)
+ *   NO_FORM_PERMISSION         no MODULE.FORM_CODE permission with VIEW and UPDATE: nobody may
+ *                              see or submit the record (the form code must be its RBAC resource)
  */
-export function genericBlockers(mapping, mainObject) {
+export function genericBlockers(
+  mapping,
+  mainObject,
+  { form = null, permissionActions = null } = {},
+) {
   if (!mapping) return ['MAPPING_NOT_PUBLISHED'];
   const blockers = [];
   if (!mainObject || mainObject.objectType !== 'TABLE') blockers.push('STATUS_TARGET_NOT_TABLE');
   if (WRITTEN_OUTCOMES.some((outcome) => !storedStatusFor(mapping.config.status, outcome))) {
     blockers.push('STATUS_VALUE_MISSING');
   }
+  const keyColumns = mapping.config.main.key ?? [];
+  if (keyColumns.includes(mapping.config.status?.column)) blockers.push('KEY_INCLUDES_STATUS');
+  if (form) {
+    const params = routeParams(form.detailRoute);
+    if (!params.length) blockers.push('NO_DETAIL_ROUTE');
+    else if (!recordKeyFromParams(keyColumns, Object.fromEntries(params.map((p) => [p, '1'])))) {
+      blockers.push('ROUTE_KEY_MISMATCH');
+    }
+  }
+  if (permissionActions && !['VIEW', 'UPDATE'].every((a) => permissionActions.includes(a))) {
+    blockers.push('NO_FORM_PERMISSION');
+  }
   return blockers;
+}
+
+/** Parameter names of a detail route such as /hr/sick-leave/:leaveId. */
+function routeParams(detailRoute) {
+  return String(detailRoute ?? '')
+    .split('/')
+    .filter((segment) => segment.startsWith(':') && segment.length > 1)
+    .map((segment) => segment.slice(1));
 }
 
 /** What the generic connection will write, in words for the Go live confirmation. */

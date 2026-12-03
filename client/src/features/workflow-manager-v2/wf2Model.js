@@ -376,6 +376,14 @@ const REASONS = Object.freeze({
     'The data mapping reads the record from a view. Map the main record from its table, so its status can be updated.',
   STATUS_VALUE_MISSING:
     'The data mapping does not give every outcome a status value. Map In approval, Approved and Rejected, and Draft (used when a request is returned or cancelled).',
+  KEY_INCLUDES_STATUS:
+    'The data mapping’s record key includes the status column, which changes during approval. Use only the columns that identify the record (usually HEADER_ID).',
+  NO_DETAIL_ROUTE:
+    'Register the form page (for example /hr/sick-leave/:leaveId). Without it no page can show “Submit for approval”.',
+  ROUTE_KEY_MISMATCH:
+    'The form page route cannot identify the record: give it one parameter per record-key column (a one-column key needs one parameter, e.g. :id).',
+  NO_FORM_PERMISSION:
+    'No permission matches this form: the form code must be the form’s RBAC resource in its module (with View and Update), or nobody can see or submit the record.',
   NO_PUBLISHED_WORKFLOW: 'No published workflow serves this form yet.',
   SINGLE_ENGINE_NOT_CONFIRMED:
     'Confirm that no other approval engine (Workflow Manager V1 or the legacy system) handles this form.',

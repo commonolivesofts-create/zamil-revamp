@@ -394,7 +394,7 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
       label: arabic ? 'English' : 'العربية',
       onClick: () => setLanguage(arabic ? 'en' : 'ar'),
     },
-    { icon: 'send', label: T.submit, onClick: requestSubmit, disabled: locked || editor.pending },
+    { icon: 'save', label: T.submit, onClick: requestSubmit, disabled: locked || editor.pending },
     { icon: 'file-plus', label: T.tools.newAppraisal, onClick: () => leave(BASE) },
     { icon: 'printer', label: T.common.print, onClick: () => window.print() },
   ]

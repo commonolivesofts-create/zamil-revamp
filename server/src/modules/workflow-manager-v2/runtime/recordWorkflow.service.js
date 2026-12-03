@@ -1,4 +1,8 @@
-import { POOLS } from '../../../database/oracle.js';
+import {
+  POOLS,
+  withConnection as defaultWithConnection,
+  withTransaction as defaultWithTransaction,
+} from '../../../database/oracle.js';
 import { AppError } from '../../../shared/errors/AppError.js';
 import * as defaultForms from '../forms/forms.repository.js';
 import { formHandlerRegistry } from '../integration/formHandlers.js';
@@ -52,6 +56,17 @@ export function matchRoute(pattern, path) {
   return params;
 }
 
+/** The new-record page of a detail route: /a/b/:id → /a/b (null when it has no parameter). */
+export function newRecordRoute(pattern) {
+  const segments = String(pattern ?? '')
+    .split('/')
+    .filter(Boolean);
+  const fixed = segments.filter((segment) => !segment.startsWith(':'));
+  if (fixed.length === segments.length || !fixed.length) return null;
+  if (segments.slice(0, fixed.length).some((segment) => segment.startsWith(':'))) return null;
+  return `/${fixed.join('/')}`;
+}
+
 const squash = (name) => String(name).replace(/_/g, '').toLowerCase();
 
 /** The record key from route params: one param for a one-column key, else matched by name. */
@@ -103,8 +118,8 @@ function latestCycle(cycles) {
 }
 
 export function createRecordWorkflowService({
-  withConnection,
-  withTransaction,
+  withConnection = defaultWithConnection,
+  withTransaction = defaultWithTransaction,
   forms = defaultForms,
   mappings = defaultMappings,
   dictionary = defaultDictionary,
@@ -116,13 +131,20 @@ export function createRecordWorkflowService({
     holds(actor.userId, { moduleCode: form.moduleCode, resourceCode: form.formCode, actionCode });
 
   async function storedStatus(c, mapping, key) {
-    const found = await dictionary.fetchRows(c, {
-      owner: OWNER,
-      object: mapping.config.main.object,
-      columns: [mapping.config.status.column],
-      where: Object.entries(key).map(([column, value]) => ({ column, value })),
-      limit: 2,
-    });
+    let found;
+    try {
+      found = await dictionary.fetchRows(c, {
+        owner: OWNER,
+        object: mapping.config.main.object,
+        columns: [mapping.config.status.column],
+        where: Object.entries(key).map(([column, value]) => ({ column, value })),
+        limit: 2,
+      });
+    } catch (error) {
+      // ORA-01722: a page segment that is not a record key (e.g. /transfer/report): no record.
+      if (error?.errorNum === 1722) return { found: false };
+      throw error;
+    }
     if (found.length !== 1) return { found: false };
     return { found: true, value: found[0][mapping.config.status.column] ?? null };
   }
@@ -141,14 +163,22 @@ export function createRecordWorkflowService({
       const params = matchRoute(form.detailRoute, path);
       if (params) return { form, params };
     }
+    // The form's new-record page (the detail route without its record parameters): nothing to
+    // submit yet, but the page says the form runs on an approval workflow.
+    for (const form of items) {
+      if (!form.runtimeEnabled || !form.detailRoute || handlers.get(form.formCode)) continue;
+      const base = newRecordRoute(form.detailRoute);
+      if (base && matchRoute(base, path)) return { form, params: null };
+    }
     return null;
   }
 
-  async function stateOf(c, actor, form, mapping, key) {
+  // `mayUpdate` is checked by the caller BEFORE taking a connection: the permission check opens a
+  // connection of its own, and nesting it inside another one can exhaust the pool under load.
+  async function stateOf(c, form, mapping, key, mayUpdate) {
     const status = await storedStatus(c, mapping, key);
     if (!status.found) return null;
     const phase = submissionPhase(mapping.config.status, status.value);
-    const mayUpdate = await can(actor, form, 'UPDATE');
     const cycles = await runtime.timeline(c, { formCode: form.formCode, recordKey: key });
     return {
       formCode: form.formCode,
@@ -165,36 +195,55 @@ export function createRecordWorkflowService({
   return {
     /** The approval state of the record a form page shows, or null when no live form serves it. */
     async forPath(actor, path) {
+      const match = await withConnection(POOLS.LOW, (c) => formForPath(c, path));
+      if (!match) return null;
+      const { form, params } = match;
+      // Permission checks run with no connection held (they take their own).
+      if (!(await can(actor, form, 'VIEW'))) return null;
+      const mayUpdate = await can(actor, form, 'UPDATE');
       return withConnection(POOLS.LOW, async (c) => {
-        const match = await formForPath(c, path);
-        if (!match) return null;
-        const { form, params } = match;
-        if (!(await can(actor, form, 'VIEW'))) return null;
+        if (!params) {
+          return {
+            formCode: form.formCode,
+            formName: form.formName,
+            recordKey: null,
+            statusValue: null,
+            phase: 'NEW',
+            canSubmit: false,
+            eventCode: 'SUBMIT',
+            latest: null,
+          };
+        }
         const mapping = await mappings.findPublishedMapping(c, form.formId);
         if (!mapping) return null;
         const recordKey = recordKeyFromParams(mapping.config.main.key, params);
         const key = recordKey && canonicalKey(mapping.config.main.key, recordKey);
         if (!key || key.error) return null;
-        return stateOf(c, actor, form, mapping, key.key);
+        return stateOf(c, form, mapping, key.key, mayUpdate);
       });
     },
 
     /** Submits (or resubmits after rejection) one record of a live form; e-mails after commit. */
     async submit(actor, { formCode, recordKey }) {
+      // Form and permission are checked before the transaction: the permission check takes its own
+      // connection, and holding the transaction's connection meanwhile can exhaust the pool.
+      const registered = await withConnection(POOLS.LOW, (c) => forms.findFormByCode(c, formCode));
+      if (!registered || !registered.isActive)
+        throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Form not found');
+      if (handlers.get(formCode)) {
+        throw new AppError(
+          409,
+          'USE_FORM_SUBMIT',
+          'This form submits for approval from its own page.',
+        );
+      }
+      if (!(await can(actor, registered, 'UPDATE'))) {
+        throw new AppError(403, 'FORBIDDEN', 'You do not have permission to submit this form');
+      }
       const result = await withTransaction(POOLS.LOW, async (c) => {
         const form = await forms.findFormByCode(c, formCode);
         if (!form || !form.isActive)
           throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Form not found');
-        if (handlers.get(formCode)) {
-          throw new AppError(
-            409,
-            'USE_FORM_SUBMIT',
-            'This form submits for approval from its own page.',
-          );
-        }
-        if (!(await can(actor, form, 'UPDATE'))) {
-          throw new AppError(403, 'FORBIDDEN', 'You do not have permission to submit this form');
-        }
         if (!form.runtimeEnabled || !(await runtime.isLive(c, formCode))) {
           throw new AppError(
             409,
@@ -235,7 +284,7 @@ export function createRecordWorkflowService({
       });
       await runtime.sendQueued(result.submitted);
       const state = await withConnection(POOLS.LOW, (c) =>
-        stateOf(c, actor, result.form, result.mapping, result.key),
+        stateOf(c, result.form, result.mapping, result.key, true),
       );
       return {
         eventCode: result.eventCode,

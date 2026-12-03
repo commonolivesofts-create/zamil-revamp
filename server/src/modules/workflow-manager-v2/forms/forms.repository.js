@@ -282,6 +282,21 @@ export async function listFormCodeCandidates(connection) {
   }));
 }
 
+/** Active RBAC actions of the resource MODULE.FORM_CODE (the form page's permission). */
+export async function formPermissionActions(connection, moduleCode, formCode) {
+  const result = await rows(
+    connection,
+    `SELECT p.action_code
+       FROM xx_zrv_permissions p
+       JOIN xx_zrv_resources res ON res.resource_id = p.resource_id
+       JOIN xx_zrv_app_modules m ON m.module_id = res.module_id
+      WHERE m.module_code = :moduleCode AND res.resource_code = :formCode
+        AND p.is_active = 1 AND res.is_active = 1 AND m.is_active = 1`,
+    { moduleCode, formCode },
+  );
+  return result.map((row) => row.ACTION_CODE);
+}
+
 export async function findActiveModule(connection, moduleCode) {
   const [row] = await rows(
     connection,

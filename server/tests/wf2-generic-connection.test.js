@@ -60,6 +60,31 @@ describe('V2 generic form connection rules', () => {
     const noDraft = { ...STATUS, values: { ...STATUS.values, DRAFT: undefined } };
     assert.deepEqual(genericBlockers(mappingWith(noDraft), table), ['STATUS_VALUE_MISSING']);
   });
+
+  it('refuses Go live when the form page could not offer "Submit for approval"', () => {
+    const table = { objectType: 'TABLE' };
+    const mapping = mappingWith(STATUS);
+    const page = { detailRoute: '/hr/req/:requisitionId' };
+    const allowed = ['CREATE', 'VIEW', 'UPDATE'];
+    const check = (form, actions = allowed, m = mapping) =>
+      genericBlockers(m, table, { form, permissionActions: actions });
+
+    assert.deepEqual(check(page), []);
+    assert.deepEqual(check({ detailRoute: null }), ['NO_DETAIL_ROUTE']);
+    assert.deepEqual(check({ detailRoute: '/hr/req' }), ['NO_DETAIL_ROUTE']);
+    // A one-parameter page cannot supply a two-column key (Orientation had HEADER_ID + STATUS).
+    const twoColumns = {
+      ...mapping,
+      config: { ...mapping.config, main: { object: 'XXZP_REQ', key: ['ID', 'STATUS'] } },
+    };
+    assert.deepEqual(check(page, allowed, twoColumns), [
+      'KEY_INCLUDES_STATUS',
+      'ROUTE_KEY_MISMATCH',
+    ]);
+    // The form code must be the form's RBAC resource with View and Update.
+    assert.deepEqual(check(page, []), ['NO_FORM_PERMISSION']);
+    assert.deepEqual(check(page, ['VIEW']), ['NO_FORM_PERMISSION']);
+  });
 });
 
 describe('V2 generic form connection (live, no form code)', () => {
