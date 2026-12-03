@@ -2,12 +2,18 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+import { toast } from '@/components/feedback/toastStore.js'
 import { ConfirmDialog } from '@/features/security-administration/components/AdminUi.jsx'
 import { recordWorkflowApi } from './recordWorkflowModel.js'
 import { PATHS } from '../wf2Model.js'
 import '@/styles/record-approval.css'
 
 const FLASH = 'zrv-record-approval-flash'
+const UNSAVED_HINT_ID = 'zrv-record-approval-unsaved-hint'
+const UNSAVED = Object.freeze({
+  title: 'Save the form first',
+  message: 'This form has not been saved yet. Save it as a draft, then submit it for approval.',
+})
 
 function readFlash() {
   try {
@@ -159,14 +165,22 @@ export function RecordApproval({ api = recordWorkflowApi }) {
         </button>
       )}
       {state.phase === 'NEW' && (
+        // Not `disabled`: a disabled button ignores clicks, so the user would get no answer.
         <button
           type="button"
-          className="btn-secondary zrv-hr-btn"
-          disabled
-          title="Save the request first"
+          className="btn-secondary zrv-hr-btn zrv-record-approval__unsaved"
+          aria-disabled="true"
+          aria-describedby={UNSAVED_HINT_ID}
+          title={UNSAVED.message}
+          onClick={() =>
+            toast.info(UNSAVED.message, { title: UNSAVED.title, key: 'record-approval-unsaved' })
+          }
         >
           <OrvexaIcon name="send" size={16} />
           <span>{label}</span>
+          <span id={UNSAVED_HINT_ID} hidden>
+            {UNSAVED.message}
+          </span>
         </button>
       )}
       {dialog}

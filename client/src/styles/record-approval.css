@@ -10,3 +10,11 @@
 .zrv-record-approval__message--error {
   color: #c2410c;
 }
+/* Unsaved form: looks unavailable but still answers a click with a "save first" toast. */
+.zrv-record-approval__unsaved {
+  opacity: 0.6;
+}
+.zrv-record-approval__unsaved:hover,
+.zrv-record-approval__unsaved:focus-visible {
+  opacity: 0.85;
+}
