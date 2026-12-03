@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+import { ConfirmDialog } from '@/features/security-administration/components/AdminUi.jsx'
 import { recordWorkflowApi } from './recordWorkflowModel.js'
 import { PATHS } from '../wf2Model.js'
 import '@/styles/record-approval.css'
@@ -23,6 +25,7 @@ export function RecordApproval({ api = recordWorkflowApi }) {
   const [lookup, setLookup] = useState(() => ({ path: pathname, state: null, loading: true }))
   const [confirming, setConfirming] = useState(false)
   const [sending, setSending] = useState(false)
+  const [failure, setFailure] = useState(null)
   const [message, setMessage] = useState(() => {
     const flash = readFlash()
     return flash ? { kind: 'success', text: flash } : null
@@ -63,10 +66,21 @@ export function RecordApproval({ api = recordWorkflowApi }) {
   const resubmit = state.eventCode === 'RESUBMIT'
   const label = resubmit ? 'Resubmit for approval' : 'Submit for approval'
 
+  const openConfirm = () => {
+    setFailure(null)
+    setConfirming(true)
+  }
+  const closeConfirm = () => {
+    if (sending) return
+    setConfirming(false)
+    setFailure(null)
+  }
+
   const submit = async () => {
     if (sending) return
     setSending(true)
     setMessage(null)
+    setFailure(null)
     try {
       const result = await api.submit({ formCode: state.formCode, recordKey: state.recordKey })
       const text =
@@ -82,17 +96,38 @@ export function RecordApproval({ api = recordWorkflowApi }) {
         // Keep the successful local state if this browser blocks session storage or reload.
       }
     } catch (error) {
-      setMessage({
+      // The dialog stays open and shows why, so the user can retry or cancel.
+      setFailure({
         kind: 'error',
-        text: error?.message || 'The record could not be submitted.',
+        message: error?.message || 'The record could not be submitted.',
         details: (error?.details ?? [])
           .map((item) => item.message)
           .filter((item) => item && item !== error?.message),
       })
       setSending(false)
-      setConfirming(false)
     }
   }
+
+  const reference = state.recordKey ? Object.values(state.recordKey).join(' / ') : ''
+  const subject = [state.formName, reference && `#${reference}`].filter(Boolean).join(' ')
+  const dialog = confirming
+    ? createPortal(
+        <ConfirmDialog
+          title={resubmit ? 'Resubmit for approval?' : 'Submit for approval?'}
+          description={
+            resubmit
+              ? `${subject || 'This record'} will start a new approval cycle and go to the first approvers again.`
+              : `${subject || 'This record'} will be sent to its approval workflow and the first approvers will be asked to act on it.`
+          }
+          confirmLabel={label}
+          pending={sending}
+          feedback={failure}
+          onConfirm={submit}
+          onClose={closeConfirm}
+        />,
+        document.body,
+      )
+    : null
 
   return (
     <div className="zrv-record-approval__actions" aria-label="Approval actions">
@@ -111,37 +146,18 @@ export function RecordApproval({ api = recordWorkflowApi }) {
           <span>View request</span>
         </Link>
       )}
-      {state.canSubmit &&
-        (confirming ? (
-          <>
-            <button
-              type="button"
-              className="btn-secondary zrv-hr-btn"
-              onClick={() => setConfirming(false)}
-              disabled={sending}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn-secondary zrv-hr-btn"
-              onClick={submit}
-              disabled={sending}
-            >
-              <OrvexaIcon name="send" size={16} />
-              <span>{`Confirm: ${label.toLowerCase()}`}</span>
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className="btn-secondary zrv-hr-btn"
-            onClick={() => setConfirming(true)}
-          >
-            <OrvexaIcon name="send" size={16} />
-            <span>{label}</span>
-          </button>
-        ))}
+      {state.canSubmit && (
+        <button
+          type="button"
+          className="btn-secondary zrv-hr-btn"
+          onClick={openConfirm}
+          disabled={sending}
+          aria-haspopup="dialog"
+        >
+          <OrvexaIcon name="send" size={16} />
+          <span>{label}</span>
+        </button>
+      )}
       {state.phase === 'NEW' && (
         <button
           type="button"
@@ -153,6 +169,7 @@ export function RecordApproval({ api = recordWorkflowApi }) {
           <span>{label}</span>
         </button>
       )}
+      {dialog}
     </div>
   )
 }
