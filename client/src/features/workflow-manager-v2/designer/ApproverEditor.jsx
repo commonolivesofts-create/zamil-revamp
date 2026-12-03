@@ -4,6 +4,7 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { Badge } from '@/features/security-administration/components/AdminUi.jsx'
 import SearchSelect from '../components/SearchSelect.jsx'
 import { describeApprover, newApprover } from '../wf2DesignModel.js'
+import { describeWf2Failure } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 import { issueTone, issuesAt, useAllIssues } from './designIssues.js'
 import { IssueList } from './Issues.jsx'
@@ -139,7 +140,31 @@ function EmployeePicker({ onPick, disabled }) {
 const employeeFieldOptions = (fields) => fields.filter((f) => EMPLOYEE_FIELD_TYPES.includes(f.type))
 
 function RuleInputs({ rule, onChange, fields, roles, readOnly, idPrefix, path }) {
+  const [lookupCheck, setLookupCheck] = useState({ pending: false, result: null, error: null })
+  const lookupCheckRequest = useRef(0)
   const at = (field) => (path ? `${path}.${field}` : undefined)
+  useEffect(() => {
+    return () => {
+      lookupCheckRequest.current += 1
+    }
+  }, [rule.type, rule.lookupType, rule.lookupCode])
+  const updateLookupRule = (next) => {
+    lookupCheckRequest.current += 1
+    setLookupCheck({ pending: false, result: null, error: null })
+    onChange(next)
+  }
+  const checkLookup = async () => {
+    const request = ++lookupCheckRequest.current
+    setLookupCheck({ pending: true, result: null, error: null })
+    try {
+      const result = await wf2Service.checkApproverList(rule.lookupType, rule.lookupCode ?? '')
+      if (request === lookupCheckRequest.current)
+        setLookupCheck({ pending: false, result, error: null })
+    } catch (error) {
+      if (request === lookupCheckRequest.current)
+        setLookupCheck({ pending: false, result: null, error: describeWf2Failure(error) })
+    }
+  }
   switch (rule.type) {
     case 'EMPLOYEE':
       return rule.employeeNumber ? (
@@ -208,16 +233,65 @@ function RuleInputs({ rule, onChange, fields, roles, readOnly, idPrefix, path })
       )
     case 'LOOKUP_LIST':
       return (
-        <input
-          className="ux-input"
-          aria-label="Lookup type"
-          data-wf2-path={at('lookupType')}
-          placeholder="e.g. XXZP_HR"
-          maxLength={255}
-          value={rule.lookupType}
-          disabled={readOnly}
-          onChange={(e) => onChange({ ...rule, lookupType: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '') })}
-        />
+        <div className="zrv-wf2-rule__inline zrv-wf2-rule__lookup">
+          <input
+            className="ux-input"
+            aria-label="Lookup type"
+            data-wf2-path={at('lookupType')}
+            placeholder="Lookup type (required)"
+            maxLength={255}
+            value={rule.lookupType}
+            disabled={readOnly}
+            onChange={(e) => updateLookupRule({ ...rule, lookupType: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '') })}
+          />
+          <input
+            className="ux-input"
+            aria-label="Lookup code (optional)"
+            data-wf2-path={at('lookupCode')}
+            placeholder="Lookup code (optional)"
+            maxLength={60}
+            value={rule.lookupCode ?? ''}
+            disabled={readOnly}
+            onChange={(e) => updateLookupRule({ ...rule, lookupCode: e.target.value.trim() })}
+          />
+          <button
+            type="button"
+            className="btn-secondary zrv-wf2-lookup-check"
+            disabled={!rule.lookupType.trim() || lookupCheck.pending}
+            onClick={checkLookup}
+          >
+            <OrvexaIcon name="search" className="size-4" />{' '}
+            {lookupCheck.pending ? 'Checking live lookup…' : 'Check live approver'}
+          </button>
+          <div className="zrv-wf2-lookup-check__result" aria-live="polite" aria-busy={lookupCheck.pending || undefined}>
+            {lookupCheck.error && <p className="zrv-auth-field-error" role="alert">{lookupCheck.error.message}</p>}
+            {lookupCheck.result && (
+              <p className="zrv-wf2-lookup-check__summary">
+                Checked live lookup <code>{lookupCheck.result.lookupType}</code>
+                {lookupCheck.result.lookupCode
+                  ? <> with code <code>{lookupCheck.result.lookupCode}</code>.</>
+                  : ' across all active codes.'}
+              </p>
+            )}
+            {lookupCheck.result?.people.length > 0 && (
+              <ul aria-label="Resolved approvers">
+                {lookupCheck.result.people.map((person) => (
+                  <li key={person.employeeNumber}>
+                    <span>
+                      <b>{person.fullName ?? person.employeeNumber}</b> ({person.employeeNumber})
+                      {(person.jobTitle || person.department) && <small>{[person.jobTitle, person.department].filter(Boolean).join(' · ')}</small>}
+                    </span>
+                    <Badge tone={person.canAct ? 'good' : 'warn'}>
+                      {person.canAct ? 'Active V2 account' : 'No active V2 account'}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {lookupCheck.result?.issues.length > 0 && <IssueList items={lookupCheck.result.issues} />}
+          </div>
+          <small className="zrv-admin-hint">Use an exact type and lookup code to match one legacy row. For example, <code>XX_NHT_WF_REC</code> with code <code>2</code>; a blank code includes every active row.</small>
+        </div>
       )
     default:
       return null

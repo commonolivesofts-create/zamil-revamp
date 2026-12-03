@@ -4,6 +4,7 @@ import { publicationBodySchema } from '../mapping/mapping.validation.js';
 import { MAPPING_TRANSITIONS } from '../mapping/mapping.routes.js';
 import {
   employeeSearchQuerySchema,
+  approverListCheckQuerySchema,
   formFieldsParams,
   versionCreateBodySchema,
   versionDeleteQuerySchema,
@@ -40,6 +41,11 @@ export function registerWorkflowRoutes(router, { read, write, P, service }) {
     '/lookups/roles',
     ...read(VIEW),
     ok(() => service.listRoles()),
+  );
+  router.get(
+    '/lookups/approver-list/check',
+    ...read(VIEW, { query: approverListCheckQuerySchema }),
+    ok((req) => service.checkApproverList(req.query)),
   );
   router.get(
     '/lookups/form-fields/:formId',

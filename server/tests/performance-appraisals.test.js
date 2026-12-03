@@ -95,7 +95,7 @@ describe('performance appraisal API', () => {
     assert.equal(res.status, 201, JSON.stringify(res.body));
     const state = f.store.state.performanceAppraisals;
     assert.equal(res.body.data.headerId, '1');
-    assert.equal(state.headers[0].status, 'Inprocess');
+    assert.equal(state.headers[0].status, 'Draft');
     assert.equal(state.headers[0].result.rating, 4.05);
     assert.equal(state.headers[0].result.grade, 'B');
     assert.equal(state.ratings.length, 20);
@@ -192,6 +192,8 @@ describe('performance appraisal API', () => {
     assert.equal(detail.body.data.criteria[0].id, '1');
     assert.equal(detail.body.data.development.length, 1);
     const update = body();
+    // New appraisals are saved as Draft; Workflow Manager V2 sets Inprocess on submission.
+    f.store.state.performanceAppraisals.headers[0].status = 'Inprocess';
     assert.equal(
       (
         await request(f.app)

@@ -24,15 +24,15 @@ A template has an **event** (Task assigned, Approved, Rejected, Reminder, FYI, �
 
 ## 2. What the legacy recruitment forms actually did
 
-Read-only analysis of `C:\xampp\htdocs\zpil_codebase` (root + `pmform_codebase`):
+Read-only analysis of `C:\xampp\htdocs\zpil_codebase` (root + `pmform_codebase`). V2 setup recipes are in [Orientation Training](13-ORIENTATION-TRAINING-WORKFLOW.md) and [Probation Evaluation](14-PROBATION-EVALUATION-WORKFLOW.md). They are configuration proposals; the revamp forms do not currently start these workflows.
 
 | Form | Approval chain | Implemented by |
 |---|---|---|
 | Personnel Requisition | Direct supervisor → supervisor's supervisor → employee **2280** → employee **1190** (duplicate skipped) | `controllers/REQ_Flow.php`, chain built in `models/Requisition_model.php:797-845` (`XX_REQ_WF_REC`) |
 | Interview Assessment | **The requisition's requester** → **AL ESSA, SAAD (fixed)**; always 2 steps | `controllers/INV_Flow.php:33,123-125`; first approver from `Interview_model.php:98-105` |
-| Employment Offer | **No workflow** — save/print only, fixed signature lines | `controllers/Emp_offer.php` |
-| Orientation / NHT | Creator's direct manager → role from `XX_NHT_WF_REC` lookup | `controllers/NHT_Flow.php:33,112`; `Newhiretrain.php:131-394` |
-| Probation (PAF) | Preparer's direct manager → HR supervisor from `XX_PROBATION_WF` lookup | `pmform_codebase/controllers/ProbationFlow.php:66,86-88,298,373` |
+| Employment Offer | **No workflow** — save/print only, fixed signature lines; skip workflow setup | `controllers/Emp_offer.php`; `docs/handoffs/FEATURE-EMPLOYMENT-OFFER.md` |
+| Orientation / NHT | Form creator's direct manager → configured sequence-2 recipient from `XX_NHT_WF_REC` | `controllers/NHT_Flow.php:33,112`; `Newhiretrain.php:131-394` |
+| Probation (PAF) | Requester's/preparer's direct manager → configured sequence-2 recipient from `XX_PROBATION_WF` | `pmform_codebase/controllers/ProbationFlow.php:66,86-88,298,373` |
 | Employee Clearance | **9 parallel approvers** notified at once (fan-out, not a chain) | `controllers/EMP_CLSFlow.php:1014`; lookup `XXZP_CLEARANCE_FORM_LOOKUP` |
 
 **What is shared:** the generic engine (`Workflow_model::callXXPHP_WORKFLOW`), Zmailer action links, delegation and RFI rules, and the *shape* of the email shell. **What is not shared:** the chains themselves. The only real hand-off is **Requisition → Interview**, where interview step 1 is the requisition's requester (`Interview.php:145-147,177`). A shared employee number (1190 / SAAD AL ESSA) appears in several forms, but that is a reused identity, not a reusable chain.
@@ -59,8 +59,8 @@ Copying the whole HTML shell into each controller produced real defects: a proba
 
 1. **Personal requisition workflow** — keep the four levels from [Guide 3](03-DESIGN-A-WORKFLOW.md). Use **No paths**.
 2. **Interview workflow** — separate workflow (2 levels). Level 1 is the requisition's requester: bind a workflow field to the requisition/requester value from the interview form and use **Employee from field**. Level 2 is the fixed HR approver. Do **not** reuse the requisition workflow: the chain is different.
-3. **Orientation / probation** — separate workflows; their level 2 comes from a lookup/role, not the requisition chain.
-4. **Offer** — if approval is later required, create its own workflow; today the legacy form has none.
+3. **Orientation / probation** — separate workflows; follow Guides 13 and 14. Verify each live sequence-2 recipient before publishing.
+4. **Employment Offer** — skip workflow setup. The legacy form saves and prints the offer and has no approval workflow. Create one only if the business process changes and approval is explicitly required.
 5. **Templates** — create one published set for the common events (Task assigned, Approved, Rejected, Reminder, FYI) using only common placeholders; select the same set in each workflow's Emails step. Add a short form-specific template only when approvers need those 4–8 detail fields. Use the formats in Guide 3 as the starting text.
 
 ## 5. How to check your choice before publishing

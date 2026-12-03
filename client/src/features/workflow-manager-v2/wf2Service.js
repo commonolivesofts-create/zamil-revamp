@@ -30,6 +30,7 @@ import {
   readFormFields,
   readMappingDetail,
   readMappingVersion,
+  readLookupCheck,
   readFormCodeOption,
   readModuleOption,
   readOverview,
@@ -277,6 +278,13 @@ export function createWf2Service({ client }) {
       const { data } = await client.get(`${BASE}/lookups/roles`, { signal })
       return list(data, readRole)
     },
+    async checkApproverList(lookupType, lookupCode = '', { signal } = {}) {
+      const { data } = await client.get(`${BASE}/lookups/approver-list/check`, {
+        params: query({ lookupType, lookupCode }),
+        signal,
+      })
+      return readLookupCheck(data)
+    },
     async formFields(formId, { signal } = {}) {
       const { data } = await client.get(`${BASE}/lookups/form-fields/${segment(formId)}`, {
         signal,
@@ -366,12 +374,16 @@ export function createWf2Service({ client }) {
     },
     /** Who would approve: { formId, key } (a real record) or { values } (typed workflow values). */
     async resolveWorkflowVersion(workflowId, versionId, body) {
-      const { data } = await client.post(`${workflowVersion(workflowId, versionId)}/resolve`, body)
+      const { data } = await client.post(`${workflowVersion(workflowId, versionId)}/resolve`, body, {
+        retryRead: true,
+      })
       return readResolveResult(data)
     },
     /** Read-only simulation (M6): nothing is saved or sent. `at` is an optional ISO moment. */
     async simulateWorkflowVersion(workflowId, versionId, body) {
-      const { data } = await client.post(`${workflowVersion(workflowId, versionId)}/simulate`, body)
+      const { data } = await client.post(`${workflowVersion(workflowId, versionId)}/simulate`, body, {
+        retryRead: true,
+      })
       return readSimulationResult(data)
     },
     async workflowHistory(workflowId, versionId, { signal } = {}) {

@@ -144,7 +144,7 @@ export function describeApprover(rule, fields = [], roles = []) {
     case 'EMPLOYEE_FROM_FIELD':
       return `Employee in ${label(rule.field)}`
     case 'LOOKUP_LIST':
-      return `Approver list ${rule.lookupType}`
+      return `Approver list ${rule.lookupType}${rule.lookupCode ? ` (code ${rule.lookupCode})` : ''}`
     default:
       return rule.type
   }
@@ -356,7 +356,7 @@ export function newApprover(type, fields) {
     case 'EMPLOYEE_FROM_FIELD':
       return { type, field: requester }
     case 'LOOKUP_LIST':
-      return { type, lookupType: '' }
+      return { type, lookupType: '', lookupCode: '' }
     default:
       return { type: 'REQUESTER' }
   }
