@@ -2,3 +2,4 @@
 docs/**/*.md
 package-lock.json
 coverage/
+scripts/.wf2tmp/

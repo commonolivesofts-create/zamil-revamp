@@ -415,10 +415,12 @@ function createTransferRequestService({ client }) {
   const getLookups = async ({ signal } = {}) => ensureLookups(signal)
   // Employee numbers and names, loaded with the form; the picker narrows locally and the
   // selected employee's snapshot is fetched by the unique employee number.
-  const loadNames = ({ signal } = {}) => {
+  const loadNames = () => {
     if (!employeeNames) {
       employeeNames = client
-        .get(`${TRANSFER_REQUESTS_BASE}/lookups/employees`, { signal })
+        // This list is shared between form loads and picker searches. A page's
+        // abort signal must not cancel the cached promise for its next caller.
+        .get(`${TRANSFER_REQUESTS_BASE}/lookups/employees`)
         .then(({ data }) =>
           Object.freeze(
             (data ?? [])

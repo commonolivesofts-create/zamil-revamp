@@ -104,6 +104,87 @@ function Pick({ id, label, value, onChange, disabled = false, children }) {
   )
 }
 
+// The headline score: the seven section scores weighted by the questionnaire's
+// section weights (server: category-department overallSummary), with each
+// section's own score and weight underneath.
+function OverallEngagement({ resource, activeFilters }) {
+  const data = resource.status === 'ready' ? resource.data : null
+  const score = data?.hasData ? data.score : null
+  return (
+    <section
+      className="zrv-hr-sv-overall"
+      aria-label="Overall engagement score"
+      aria-busy={resource.status === 'loading' || undefined}
+    >
+      <Card
+        index={0}
+        icon="activity"
+        label="Overall engagement score"
+        theme="primary"
+        wide
+        aside={<Hint>Weighted by section · all years</Hint>}
+      >
+        <div className="zrv-hr-sv-overall__grid">
+          <div className="zrv-hr-sv-overall__main">
+            {resource.status === 'error' ? (
+              <ResourceState
+                resource={resource}
+                label="overall engagement score"
+                empty="No survey data."
+              >
+                {() => null}
+              </ResourceState>
+            ) : (
+              <SurveyMetric
+                status={resource.status}
+                hasData={Boolean(score)}
+                value={score ? Math.round(score.weightedPercent ?? 0) : undefined}
+                suffix="%"
+                unit={score ? `${score.weightedScore} / 5` : ''}
+              />
+            )}
+            <Foot>
+              {score ? `${score.responses} answers · ` : ''}
+              {activeFilters
+                ? `${activeFilters} filter${activeFilters === 1 ? '' : 's'} applied`
+                : 'All respondents'}
+            </Foot>
+          </div>
+          {data && (
+            <ul className="zrv-hr-sv-overall__sections" aria-label="Score by section">
+              {data.sections.map((section) => {
+                const percent = section.score.weightedPercent
+                return (
+                  <li key={section.key}>
+                    <span className="zrv-hr-sv-overall__name" title={section.en}>
+                      {section.en}
+                    </span>
+                    <span className="zrv-hr-sv-overall__weight" title="Weight in the overall score">
+                      {section.weight}%
+                    </span>
+                    <span
+                      className="zrv-hr-sv-overall__track"
+                      role="img"
+                      aria-label={
+                        percent === null
+                          ? `${section.en}: no answers`
+                          : `${section.en}: ${Math.round(percent)}%, weight ${section.weight}%`
+                      }
+                    >
+                      <i style={{ width: `${percent ?? 0}%` }} />
+                    </span>
+                    <b>{percent === null ? '—' : `${Math.round(percent)}%`}</b>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      </Card>
+    </section>
+  )
+}
+
 function SurveyMetric({ status, hasData, value, suffix, unit }) {
   if (status === 'loading') return <Hero value={undefined} suffix={suffix} unit={unit} />
   if (status === 'error') return <p className="zrv-hr-sv-empty">Unavailable.</p>
@@ -137,6 +218,10 @@ export default function SurveyReportPage() {
           <h1 className="zrv-hr-title">{TITLE}</h1>
         </div>
         <div className="zrv-ir-head__actions">
+          <Link className="zrv-ir-btn" to={SURVEY_PATHS.form}>
+            <OrvexaIcon name="clipboard-list" size={16} />
+            Survey form
+          </Link>
           <Link className="zrv-ir-btn" to={SURVEY_PATHS.responses}>
             <OrvexaIcon name="table" size={16} />
             Responses
@@ -213,6 +298,16 @@ function SurveyReport({ questions, filters }) {
       : null,
     (signal) => surveyService.categoryScore(categoryApplied.category, categoryFilter, { signal }),
   )
+  // Overall engagement: every section, weighted; follows the applied demographics.
+  const overallFilter = {
+    age: applied.age,
+    jobLevel: applied.jobLevel,
+    department: applied.department,
+    experience: applied.experience,
+  }
+  const overall = useResource(`hr-survey-overall:${JSON.stringify(overallFilter)}`, (signal) =>
+    surveyService.overall(overallFilter, { signal }),
+  )
   const yearwise = useResource(
     applied.question && yearsApplied.length
       ? `hr-survey-years:${applied.question}:${yearsApplied.join(',')}`
@@ -220,7 +315,7 @@ function SurveyReport({ questions, filters }) {
     (signal) => surveyService.yearwise(applied.question, yearsApplied, { signal }),
   )
 
-  const reportResources = [options, distribution, category, yearwise]
+  const reportResources = [options, distribution, category, overall, yearwise]
   const reportGlobalFailure = reportResources.some(isGlobalLoadError)
   if (reportGlobalFailure) {
     return (
@@ -322,6 +417,8 @@ function SurveyReport({ questions, filters }) {
           </ResourceState>
         )}
       </form>
+
+      <OverallEngagement resource={overall} activeFilters={activeFilters} />
 
       <section
         className="zrv-ir-overview"

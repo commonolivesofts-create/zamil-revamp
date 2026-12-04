@@ -1,0 +1,66 @@
+-- RBAC optional permission override justification.
+-- Run as XXZP in TEST after reviewing 00-precheck.sql.
+-- Drops only the old nonblank check and makes JUSTIFICATION nullable; no rows are changed.
+
+DECLARE
+  v_schema_name       VARCHAR2(128);
+  v_column_count      PLS_INTEGER;
+  v_expected_column   PLS_INTEGER;
+  v_reason_constraint PLS_INTEGER;
+BEGIN
+  v_schema_name := SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA');
+  IF v_schema_name <> 'XXZP' THEN
+    RAISE_APPLICATION_ERROR(-20201, 'Connect as XXZP before applying this migration');
+  END IF;
+
+  SELECT COUNT(*)
+    INTO v_column_count
+    FROM ALL_TAB_COLUMNS
+   WHERE OWNER = 'XXZP'
+     AND TABLE_NAME = 'XX_ZRV_USER_PERMISSION_OVERRIDES'
+     AND COLUMN_NAME = 'JUSTIFICATION';
+
+  IF v_column_count <> 1 THEN
+    RAISE_APPLICATION_ERROR(-20202, 'Expected XXZP.XX_ZRV_USER_PERMISSION_OVERRIDES.JUSTIFICATION');
+  END IF;
+
+  SELECT COUNT(*)
+    INTO v_expected_column
+    FROM ALL_TAB_COLUMNS
+   WHERE OWNER = 'XXZP'
+     AND TABLE_NAME = 'XX_ZRV_USER_PERMISSION_OVERRIDES'
+     AND COLUMN_NAME = 'JUSTIFICATION'
+     AND DATA_TYPE = 'VARCHAR2'
+     AND CHAR_USED = 'C'
+     AND CHAR_LENGTH = 500
+     AND NULLABLE = 'N';
+
+  IF v_expected_column <> 1 THEN
+    RAISE_APPLICATION_ERROR(-20203, 'JUSTIFICATION does not match the expected VARCHAR2(500 CHAR) NOT NULL baseline');
+  END IF;
+
+  SELECT COUNT(*)
+    INTO v_reason_constraint
+    FROM ALL_CONSTRAINTS C
+    JOIN ALL_CONS_COLUMNS CC
+      ON CC.OWNER = C.OWNER
+     AND CC.CONSTRAINT_NAME = C.CONSTRAINT_NAME
+     AND CC.TABLE_NAME = C.TABLE_NAME
+   WHERE C.OWNER = 'XXZP'
+     AND C.TABLE_NAME = 'XX_ZRV_USER_PERMISSION_OVERRIDES'
+     AND C.CONSTRAINT_NAME = 'CK_ZRV_UPO_REASON'
+     AND C.CONSTRAINT_TYPE = 'C'
+     AND C.STATUS = 'ENABLED'
+     AND CC.COLUMN_NAME = 'JUSTIFICATION';
+
+  IF v_reason_constraint <> 1 THEN
+    RAISE_APPLICATION_ERROR(-20204, 'Expected enabled CK_ZRV_UPO_REASON on JUSTIFICATION');
+  END IF;
+END;
+/
+
+ALTER TABLE XXZP.XX_ZRV_USER_PERMISSION_OVERRIDES
+  DROP CONSTRAINT CK_ZRV_UPO_REASON;
+
+ALTER TABLE XXZP.XX_ZRV_USER_PERMISSION_OVERRIDES
+  MODIFY (JUSTIFICATION NULL);

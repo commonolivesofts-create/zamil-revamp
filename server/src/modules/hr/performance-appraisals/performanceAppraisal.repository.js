@@ -185,7 +185,7 @@ export async function findHeader(connection, headerId) {
             ATTRIBUTE12 AS YEARS_IN_POSITION, YEAR, EMP_REMARKS, APP_REMARKS, STATUS,
             ATTRIBUTE1 AS FORM_LANGUAGE, CREATED_BY,
             TO_CHAR(CREATION_DATE, 'YYYY-MM-DD') AS CREATION_DATE
-       FROM XXZP.XXZPI_HR_PA_HEADER_TAB WHERE HEADER_ID = :headerId`,
+       FROM XXZP.XXZPI_HR_PA_HEADER_TAB HR WHERE HR.HEADER_ID = :headerId`,
     { headerId },
     {
       ...HEADER_ID,

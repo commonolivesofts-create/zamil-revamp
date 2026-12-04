@@ -7,12 +7,12 @@ import { Field, ResourceState } from './AdminUi.jsx'
 
 const SHOWN = 50
 
-// Choose one permission from the live catalogue (GET /access-control/catalog,
+// Choose permissions from the live catalogue (GET /access-control/catalog,
 // PERMISSION_CATALOG:VIEW). Only permissions whose module, resource and action
 // are all active are offered, using their backend permission IDs.
 export default function PermissionPicker({
-  selectedId,
-  onSelect,
+  selectedIds = [],
+  onToggle,
   excludeIds = [],
   disabled = false,
 }) {
@@ -58,10 +58,9 @@ export default function PermissionPicker({
                   <label key={item.permissionId} htmlFor={id} className="zrv-admin-choice">
                     <input
                       id={id}
-                      type="radio"
-                      name="permission"
-                      checked={selectedId === item.permissionId}
-                      onChange={() => onSelect(item)}
+                      type="checkbox"
+                      checked={selectedIds.includes(item.permissionId)}
+                      onChange={() => onToggle(item)}
                       disabled={disabled}
                     />
                     <span>

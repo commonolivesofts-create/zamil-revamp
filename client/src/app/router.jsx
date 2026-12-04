@@ -65,6 +65,7 @@ import {
   ClearanceReportPage,
   CharterPage,
   CharterReportPage,
+  SurveyFormPage,
   SurveyReportPage,
   SurveyResponsesPage,
   SalaryCertificatePage,
@@ -525,6 +526,11 @@ export const router = createBrowserRouter([
                     path: 'hr/talent-management/project-charter/:charterId',
                     handle: { routeId: 'hr-charter-record' },
                     element: <CharterPage />,
+                  },
+                  {
+                    path: 'hr/employee-services/survey',
+                    handle: { routeId: 'hr-survey-form' },
+                    element: <SurveyFormPage />,
                   },
                   {
                     path: 'hr/reports/survey',

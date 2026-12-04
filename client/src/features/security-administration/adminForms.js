@@ -50,7 +50,7 @@ export const descriptionValue = (value) => String(value ?? '').trim() || null
 
 export function checkJustification(value) {
   const text = String(value ?? '').trim()
-  if (!text) return 'A justification is required.'
+  if (!text) return null
   if (text.length > 500) return 'The justification must be at most 500 characters.'
   if (CONTROL_CHARACTERS.test(text))
     return 'The justification contains characters that are not allowed.'

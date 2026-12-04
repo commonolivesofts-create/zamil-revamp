@@ -1,0 +1,499 @@
+/* Employee survey form (SurveyFormPage.jsx). A compact, single-column survey:
+   header actions (language + submit), a slim progress bar, a one-line section
+   bar and one page per section. Colours from the Orvexa and HR tokens, so light
+   and dark mode follow the theme; RTL follows the page's dir. */
+.zrv-svy {
+  display: grid;
+  gap: 12px;
+  max-width: 1080px;
+  margin-inline: auto;
+}
+
+/* Header actions: language segmented control, then Submit (and Report). */
+.zrv-svy .zrv-hr-head__row {
+  justify-content: space-between;
+}
+.zrv-svy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.zrv-svy-lang {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--zrv-hr-soft);
+}
+.zrv-svy-lang button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.zrv-svy-lang button[aria-pressed='true'] {
+  background: var(--surface-solid);
+  color: var(--text);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 14%, transparent);
+}
+.zrv-svy-btn {
+  min-height: 38px;
+  white-space: nowrap;
+}
+
+/* Progress: a 6 px bar and a one-line count. */
+.zrv-svy-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.zrv-svy-progress__bar {
+  flex: 1;
+  overflow: hidden;
+  height: 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--line) 80%, transparent);
+}
+.zrv-svy-progress__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--zrv-hr-accent);
+  transition: width 0.3s ease;
+}
+
+/* Section bar: one row of compact pills, scrolling sideways when narrow. */
+.zrv-svy-steps {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.zrv-svy-steps ol {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
+}
+.zrv-svy-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding-block: 0;
+  padding-inline: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface-solid);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    color 0.2s,
+    background 0.2s;
+}
+.zrv-svy-step:hover {
+  border-color: var(--zrv-hr-accent);
+  color: var(--text);
+}
+.zrv-svy-step__n {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--zrv-hr-soft);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 800;
+}
+.zrv-svy-step.zrv-svy-is-done .zrv-svy-step__n {
+  background: color-mix(in srgb, var(--mint) 22%, transparent);
+  color: var(--mint);
+}
+.zrv-svy-step.zrv-svy-is-bad {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+}
+.zrv-svy-step[aria-current='step'] {
+  border-color: var(--zrv-hr-accent);
+  background: var(--zrv-hr-accent);
+  color: var(--zrv-hr-on-accent);
+}
+.zrv-svy-step[aria-current='step'] .zrv-svy-step__n {
+  background: var(--zrv-hr-on-accent);
+  color: var(--zrv-hr-accent-text);
+}
+
+/* The page card. */
+.zrv-svy-panel {
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  scroll-margin-top: 12px;
+}
+.zrv-svy-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.zrv-svy-eyebrow {
+  color: var(--zrv-hr-accent-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.zrv-svy-panel__head h2 {
+  margin: 2px 0 4px;
+  font-size: 18px;
+}
+.zrv-svy-panel__head p {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.zrv-svy-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.zrv-svy-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.zrv-svy-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--svy-tone);
+}
+
+/* Answer tones: Strongly agree to Strongly disagree. */
+.zrv-svy-tone-0 {
+  --svy-tone: var(--mint);
+}
+.zrv-svy-tone-1 {
+  --svy-tone: color-mix(in srgb, var(--mint) 55%, var(--primary));
+}
+.zrv-svy-tone-2 {
+  --svy-tone: var(--amber);
+}
+.zrv-svy-tone-3 {
+  --svy-tone: var(--danger);
+}
+
+/* Statements. */
+.zrv-svy-questions {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-svy-q {
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  scroll-margin: 80px;
+}
+.zrv-svy-q:last-child {
+  border-bottom: 0;
+}
+.zrv-svy-q__text {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.zrv-svy-q__n {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--zrv-hr-soft);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.zrv-svy-q.zrv-svy-is-answered .zrv-svy-q__n {
+  background: color-mix(in srgb, var(--mint) 20%, transparent);
+  color: var(--mint);
+}
+.zrv-svy-q.zrv-svy-is-bad .zrv-svy-q__n {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+}
+.zrv-svy-scale {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding-inline-start: 34px;
+}
+.zrv-svy-opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-solid);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    box-shadow 0.15s;
+}
+.zrv-svy-opt::before {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--svy-tone);
+  border-radius: 50%;
+}
+.zrv-svy-opt input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.zrv-svy-opt:hover {
+  border-color: var(--svy-tone);
+}
+.zrv-svy-opt:has(input:focus-visible) {
+  outline: 2px solid var(--zrv-hr-accent);
+  outline-offset: 2px;
+}
+.zrv-svy-opt.zrv-svy-is-on {
+  border-color: var(--svy-tone);
+  background: color-mix(in srgb, var(--svy-tone) 14%, var(--surface-solid));
+  box-shadow: inset 0 0 0 1px var(--svy-tone);
+}
+.zrv-svy-opt.zrv-svy-is-on::before {
+  background: var(--svy-tone);
+}
+.zrv-svy-q.zrv-svy-is-bad .zrv-svy-opt {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+}
+.zrv-svy-q__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding-inline-start: 34px;
+}
+.zrv-svy-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.zrv-svy-link:hover {
+  color: var(--zrv-hr-accent-text);
+}
+.zrv-svy-remark,
+.zrv-svy-select {
+  box-sizing: border-box;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-solid);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+}
+.zrv-svy-remark:focus-visible,
+.zrv-svy-select:focus-visible {
+  border-color: var(--zrv-hr-accent);
+  outline: 2px solid color-mix(in srgb, var(--zrv-hr-accent) 30%, transparent);
+}
+
+/* About you: chips per question, a select for the department. */
+.zrv-svy-about {
+  display: grid;
+  gap: 18px;
+  padding-top: 16px;
+}
+.zrv-svy-field {
+  display: grid;
+  gap: 8px;
+  scroll-margin: 80px;
+}
+.zrv-svy-field__label {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.zrv-svy-field__label b {
+  color: var(--danger);
+}
+.zrv-svy-field .zrv-svy-select {
+  max-width: 420px;
+}
+.zrv-svy-field.zrv-svy-is-bad .zrv-svy-select,
+.zrv-svy-field.zrv-svy-is-bad .zrv-svy-chip {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+}
+.zrv-svy-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.zrv-svy-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface-solid);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.zrv-svy-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.zrv-svy-chip:hover {
+  border-color: var(--zrv-hr-accent);
+}
+.zrv-svy-chip:has(input:focus-visible) {
+  outline: 2px solid var(--zrv-hr-accent);
+  outline-offset: 2px;
+}
+.zrv-svy-chip.zrv-svy-is-on {
+  border-color: var(--zrv-hr-accent);
+  background: color-mix(in srgb, var(--zrv-hr-accent) 14%, var(--surface-solid));
+  color: var(--zrv-hr-accent-text);
+}
+
+/* Page footer: Back, status, Next / Submit. */
+.zrv-svy-panel__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.zrv-svy-foot__count {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.zrv-svy-missing {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Thank-you page. */
+.zrv-svy-done {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 44px 20px;
+  text-align: center;
+}
+.zrv-svy-done h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.zrv-svy-done p {
+  margin: 0 0 8px;
+  max-width: 48ch;
+  color: var(--muted);
+}
+.zrv-svy-done__icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--mint) 20%, transparent);
+  color: var(--mint);
+}
+
+@media (max-width: 760px) {
+  .zrv-svy-panel {
+    padding: 14px;
+  }
+  .zrv-svy-scale,
+  .zrv-svy-q__foot {
+    padding-inline-start: 0;
+  }
+  .zrv-svy-scale {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .zrv-svy-legend {
+    display: none;
+  }
+  .zrv-svy-actions {
+    width: 100%;
+  }
+  .zrv-svy-actions .zrv-svy-btn {
+    flex: 1;
+  }
+}
+@media (max-width: 380px) {
+  .zrv-svy-scale {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media print {
+  .zrv-svy-actions,
+  .zrv-svy-steps,
+  .zrv-svy-panel__foot {
+    display: none;
+  }
+}
