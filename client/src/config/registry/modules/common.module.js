@@ -51,6 +51,18 @@ export default defineModule({
       subgroup: 'account-settings',
       order: 20,
     },
+    // Employee survey (legacy pmform survey): anonymous, so every signed-in
+    // employee may answer it; only its reports need HR.SURVEY_REPORTS.
+    {
+      id: 'hr-survey-form',
+      path: '/hr/employee-services/survey',
+      title: 'Employee survey',
+      icon: 'clipboard-list',
+      group: 'human-resources',
+      subgroup: 'hr-employee-services',
+      order: 175,
+      enabledBy: { env: 'VITE_FEATURE_HR_SURVEY_REPORT' },
+    },
     // Talent Management pages served by TrainingHub (same sign-in); TrainingHub
     // decides who may use each page.
     {

@@ -1,29 +1,34 @@
 import Joi from 'joi';
 
-export const SECTIONS = Object.freeze([
-  ['relation', 5, 10, 'Relationship With Organization', 'العلاقة مع المنظمة'],
-  ['teamwork', 3, 20, 'Teamwork', 'العمل الجماعي'],
-  ['info', 3, 30, 'Information', 'المعلومات'],
-  ['official', 4, 40, 'Relationship With Officials', 'العلاقة مع المسؤولين'],
-  ['career', 7, 50, 'Passion For Career', 'الشغف الوظيفي'],
-  ['notes', 2, 60, 'Notes', 'الملاحظات'],
-  ['work', 3, 70, 'Work / Life Balance', 'توازن العمل/الحياة'],
-  ['fairness', 2, 80, 'Fairness At Work', 'العدل في العمل'],
-]);
+import { SURVEY_SECTIONS } from './surveyReport.questions.js';
 
+// [key, questionCount, categoryCode, titleEn, titleAr] per section, in order.
+export const SECTIONS = Object.freeze(
+  SURVEY_SECTIONS.map((section) => [
+    section.key,
+    section.questions.length,
+    section.code,
+    section.title.en,
+    section.title.ar,
+  ]),
+);
+
+// One entry per statement: key (`<section>_<n>`), slot (LINE_ID 1-33), section,
+// category code, section title and the statement text in both languages.
 export const QUESTIONS = Object.freeze(
-  SECTIONS.flatMap(([section, count, code, en, ar], sectionIndex) => {
-    const previousCount = SECTIONS.slice(0, sectionIndex).reduce(
-      (total, item) => total + item[1],
+  SURVEY_SECTIONS.flatMap((section, sectionIndex) => {
+    const previousCount = SURVEY_SECTIONS.slice(0, sectionIndex).reduce(
+      (total, item) => total + item.questions.length,
       0,
     );
 
-    return Array.from({ length: count }, (_, index) => ({
-      key: `${section}_${index + 1}`,
+    return section.questions.map(([en, ar], index) => ({
+      key: `${section.key}_${index + 1}`,
       slot: previousCount + index + 1,
-      section,
-      code,
-      title: { en, ar },
+      section: section.key,
+      code: section.code,
+      title: section.title,
+      text: { en, ar },
     }));
   }),
 );

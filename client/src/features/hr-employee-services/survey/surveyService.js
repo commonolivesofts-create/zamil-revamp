@@ -1,7 +1,7 @@
 // Employee survey reports over /api/v1/survey (the shared apiClient; the
 // backend exists, so there is no demo adapter). Readers reject unexpected data.
-// The report POSTs only read (legacy AJAX shape); every route needs
-// HR.SURVEY_REPORTS:VIEW.
+// The report POSTs only read (legacy AJAX shape) and need
+// HR.SURVEY_REPORTS:VIEW; the form's meta and submission are anonymous.
 import { apiClient } from '../../../services/api/apiClient.js'
 import {
   invalidResponse,
@@ -150,11 +150,81 @@ export function readResponsePage(data) {
   })
 }
 
+// The form catalogue (GET /survey/meta): sections in order, each with its
+// questions in both languages. Every question must have both texts.
+export function readMeta(data) {
+  if (!data || !Array.isArray(data.sections) || !Array.isArray(data.questions))
+    throw invalidResponse('survey form')
+  const questions = data.questions.map((item) => {
+    const key = text(item?.key)
+    const en = text(item?.text?.en)
+    const ar = text(item?.text?.ar)
+    if (!key || !en || !ar) throw invalidResponse('survey question')
+    return Object.freeze({ key, section: text(item.section), en, ar })
+  })
+  return Object.freeze({
+    sections: Object.freeze(
+      data.sections.map((section) =>
+        Object.freeze({
+          key: text(section?.key),
+          en: text(section?.title?.en),
+          ar: text(section?.title?.ar),
+          questions: Object.freeze(questions.filter((item) => item.section === section?.key)),
+        }),
+      ),
+    ),
+    questionCount: questions.length,
+  })
+}
+
+// The overall engagement score (GET /survey/reports/category-department): the
+// section scores weighted by the questionnaire's section weights, plus each
+// section's own score and weight.
+export function readOverall(data) {
+  if (!data || typeof data.has_data !== 'boolean' || !Array.isArray(data.categories))
+    throw invalidResponse('overall engagement score')
+  return Object.freeze({
+    hasData: data.has_data,
+    score: readScore(data.overallSummary),
+    sections: Object.freeze(
+      data.categories.map((category) =>
+        Object.freeze({
+          key: text(category?.categoryKey),
+          en: text(category?.section?.en),
+          weight: optionalNumber(category?.weight) ?? 0,
+          score: readScore(category?.total),
+        }),
+      ),
+    ),
+  })
+}
+
 // Blank and "All" are sent as "All" (no restriction).
 const dimension = (value) => value || ALL
 
 export function createSurveyService({ client }) {
   return Object.freeze({
+    async meta({ signal } = {}) {
+      return readMeta((await client.get(`${SURVEY_BASE}/meta`, { signal })).data)
+    },
+    // One anonymous response: { language, demographics, answers, remarks }.
+    // Blank remarks are left out.
+    async submit({ language, demographics, answers, remarks = {} }) {
+      const notes = Object.fromEntries(
+        Object.entries(remarks)
+          .map(([key, value]) => [key, String(value ?? '').trim()])
+          .filter(([, value]) => value),
+      )
+      const { data } = await client.post(`${SURVEY_BASE}/responses`, {
+        language,
+        demographics,
+        answers,
+        remarks: notes,
+      })
+      if (!data || !Number.isInteger(Number(data.headerId)))
+        throw invalidResponse('survey response')
+      return Object.freeze({ responseId: String(data.headerId) })
+    },
     async questions({ signal } = {}) {
       return readQuestions((await client.get(`${SURVEY_BASE}/reports/questions`, { signal })).data)
     },
@@ -205,6 +275,20 @@ export function createSurveyService({ client }) {
         questionCount: optionalNumber(data.questionCount),
         score: readScore(data.scoreSummary),
       })
+    },
+    // All survey years; "All" demographics are left out (no restriction).
+    async overall(filter, { signal } = {}) {
+      const only = (value) => (value && value !== ALL ? value : undefined)
+      const { data } = await client.get(`${SURVEY_BASE}/reports/category-department`, {
+        params: params({
+          age: only(filter.age),
+          jobLevel: only(filter.jobLevel),
+          department: only(filter.department),
+          experience: only(filter.experience),
+        }),
+        signal,
+      })
+      return readOverall(data)
     },
     async yearwise(questionKey, years, { signal } = {}) {
       const { data } = await client.post(

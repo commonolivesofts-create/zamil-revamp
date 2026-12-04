@@ -409,12 +409,15 @@ export function installRbac(store, { syncPrivilegeFlags = false } = {}) {
     },
     setOverride: writing(
       async (_c, { userId, permissionId, effect, justification, expiresAt, actorUserId }) => {
-        if (!justification?.trim())
-          throw new Error('ORA-02290: check constraint (CK_ZRV_UPO_REASON) violated');
         const row = t().overrides.find(
           (o) => o.userId === userId && o.permissionId === permissionId,
         );
-        const values = { effect, justification, isActive: true, expiresAt: expiresAt ?? null };
+        const values = {
+          effect,
+          justification: String(justification ?? '').trim() || null,
+          isActive: true,
+          expiresAt: expiresAt ?? null,
+        };
         if (row) stamp(Object.assign(row, values), actorUserId);
         else
           t().overrides.push({

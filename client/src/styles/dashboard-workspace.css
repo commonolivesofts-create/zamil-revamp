@@ -7938,8 +7938,9 @@ html:not(.dark) .zrv-ws .avatar-wrap:hover strong {
    handling; these rules replace its administration-page appearance only while
    it is inside the dashboard. */
 .zrv-ws .zrv-dialog-backdrop {
-  z-index: 210;
-  padding: 24px 18px;
+  z-index: 20000;
+  padding: max(12px, env(safe-area-inset-top)) 18px max(12px, env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
   background: rgba(var(--grn-shadow-rgb), 0.76);
   backdrop-filter: blur(12px);
 }
@@ -7949,8 +7950,10 @@ html:not(.dark) .zrv-ws .zrv-dialog-backdrop {
 }
 
 .zrv-ws .zrv-dialog {
+  box-sizing: border-box;
   width: min(100%, 560px);
   max-height: min(86vh, 760px);
+  max-height: min(86dvh, 760px);
   overflow-y: auto;
   padding: 26px;
   border: 1px solid rgba(var(--grn-rgb), 0.32);
@@ -8550,7 +8553,7 @@ html:not(.dark) .zrv-ws .book-chapter.is-current small {
 .zrv-dialog-backdrop.hero-photo-reset-backdrop {
   position: fixed !important;
   inset: 0 !important;
-  z-index: 300 !important;
+  z-index: 20000 !important;
   display: grid;
   width: auto;
   height: auto;
