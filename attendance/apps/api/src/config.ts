@@ -33,7 +33,7 @@ const envSchema = z
     EBS_DB_CONNECT_TIMEOUT: z.coerce.number().int().min(1).max(120).default(10),
     /** Optional full descriptor or alias instead of host/port/SID. */
     EBS_CONNECT_STRING: z.string().optional(),
-    /** ebs = the EBS database (VPN), adw = ADW copies of the EBS tables (EBS-CONNECTIVITY.md, Option B). */
+    /** ebs = the EBS database (VPN), adw = ADW copies of the EBS tables (docs/EBS-CONNECTIVITY.md, Option B). */
     EBS_SOURCE: z.enum(['ebs', 'adw']).default('ebs'),
 
     /**

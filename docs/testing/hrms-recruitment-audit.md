@@ -501,7 +501,7 @@ DROP SEQUENCE XXZP.XXZP_NHT_MASTER_FLAG_S;
 - `PERMISSION HR.ORIENTATION_TRAININGS:MANAGE_LINES`.
 
 **To register (you, gate G1):**
-1. Approve the TEST database identity. The registration script refuses `--apply` until `APPROVED_TARGETS.TEST.dbName` in `server/scripts/lib/rbacRegistration.js` holds the approved value; it is `null` today, and `server/docs/RBAC-REGISTRATION.md` forbids guessing it. **Done in `481e7fb`** after your confirmation: `dbName: 'G480281AE328134_ZPADWTEST'`. `rbac-register.test.js` pins the value, and the refusal tests now use an explicit unconfigured target (31/31 pass). `server/docs/RBAC-REGISTRATION.md` records the approval.
+1. Approve the TEST database identity. The registration script refuses `--apply` until `APPROVED_TARGETS.TEST.dbName` in `server/scripts/lib/rbacRegistration.js` holds the approved value; it is `null` today, and `docs/server/RBAC-REGISTRATION.md` forbids guessing it. **Done in `481e7fb`** after your confirmation: `dbName: 'G480281AE328134_ZPADWTEST'`. `rbac-register.test.js` pins the value, and the refusal tests now use an explicit unconfigured target (31/31 pass). `docs/server/RBAC-REGISTRATION.md` records the approval.
 2. Preview re-run after the change (read-only): `DB_NAME: G480281AE328134_ZPADWTEST (matches the approved DB_NAME)`, CONFLICT 0, MATCH 76, MISSING 4 (the same four rows), UNREGISTERED 46, **same fingerprint** `7c061a8f…c5095`.
 3. Run, in an interactive terminal:
    `npm run db:rbac-register -- --target=TEST --apply --fingerprint=7c061a8fd4c0b096a63cfa6de140c8ea78e5abcc011b05fd9b137d70f89c5095`
@@ -528,7 +528,7 @@ DROP SEQUENCE XXZP.XXZP_NHT_MASTER_FLAG_S;
   - Export and Print load every filtered row with `reports.allRows`.
 - **Demo adapter:** serves the same contract (numeric department codes, 400 errors), and the tests compare it with the real-client path.
 - **Removed:** `createLookupService` (`/hr/recruitment/lookups`, the last unused default).
-- **Docs:** handoff `docs/handoffs/FEATURE-PERIODWISE-EMPLOYEES-REPORT.md`; OpenAPI updated. `server/docs/08-IMPLEMENTATION_STATUS.md` was not changed: it tracks the platform phases and has no HR feature rows.
+- **Docs:** handoff `docs/handoffs/FEATURE-PERIODWISE-EMPLOYEES-REPORT.md`; OpenAPI updated. `docs/server/08-IMPLEMENTATION_STATUS.md` was not changed: it tracks the platform phases and has no HR feature rows.
 
 ### 9.4 Live CRUD on TEST: script ready; not run yet
 

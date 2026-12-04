@@ -50,8 +50,8 @@
 | New | `server/tests/rbac-register.test.js` | 20 tests with a stateful mocked Oracle connection |
 | Modified | `server/package.json` | `db:rbac-register` script (no dependency change) |
 | Modified | `server/scripts/verify-auth-sql.js` | Parses (never executes) the registration SQL on TEST |
-| New | `server/docs/RBAC-REGISTRATION.md` | Runbook: commands, safeguards, audit, change log, deployment |
-| Modified | `server/docs/README.md`, `server/docs/API-AND-DATABASE-CHANGE-WORKFLOW.md`, `docs/FEATURE-DELIVERY-WORKFLOW.md`, `client/docs/NEW-FEATURE-GUIDE.md` | Registration path and approval rules |
+| New | `docs/server/RBAC-REGISTRATION.md` | Runbook: commands, safeguards, audit, change log, deployment |
+| Modified | `docs/server/README.md`, `docs/server/API-AND-DATABASE-CHANGE-WORKFLOW.md`, `docs/FEATURE-DELIVERY-WORKFLOW.md`, `docs/client/NEW-FEATURE-GUIDE.md` | Registration path and approval rules |
 | New | `client/src/features/security-administration/catalogActions.js` | Picker model, completeness check, sequential creation, result summary |
 | New | `client/src/features/security-administration/components/ActionPicker.jsx` | Searchable checkbox list of standard actions |
 | Modified | `client/src/features/security-administration/components/CatalogFormDialog.jsx` | Action creation through the picker; module/resource creation unchanged |

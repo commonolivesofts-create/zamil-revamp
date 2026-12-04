@@ -95,7 +95,7 @@ remain unavailable without a real verification — intended.
   "Zamil Digitalization".
 - A local `client/.env.local` that sets `VITE_APP_NAME` to the former name overrides the new
   default; developers must update it.
-- Historical records (`server/docs/01–08`, phase handoffs, RBAC schema notes) keep the name used
+- Historical records (`docs/server/01–08`, phase handoffs, RBAC schema notes) keep the name used
   at that time.
 
 ## 12. Follow-up work

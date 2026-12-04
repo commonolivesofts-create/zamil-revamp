@@ -1,6 +1,6 @@
 // Payroll File (CI3 Payroll_file_model::get_payroll_file_list and save_payroll_adjustment).
 // The SQL is CI3's, verbatim, including its netting of overtime against late minutes (first per
-// day, then again on the totals and on saved adjustments; see docs/parity/payroll-file.md).
+// day, then again on the totals and on saved adjustments; see docs/attendance/parity/payroll-file.md).
 import {
   pageMeta,
   type PayrollAdjustment,

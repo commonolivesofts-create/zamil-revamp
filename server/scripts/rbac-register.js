@@ -15,7 +15,7 @@
 //
 // Never runs automatically. Never updates, deletes, activates, deactivates or renames catalogue
 // rows; never grants permissions, assigns roles or changes overrides; never writes inside
-// SECURITY_ADMINISTRATION. See server/docs/RBAC-REGISTRATION.md.
+// SECURITY_ADMINISTRATION. See docs/server/RBAC-REGISTRATION.md.
 import { pathToFileURL } from 'node:url';
 import { runCli } from './lib/rbacRegisterEntry.js';
 
