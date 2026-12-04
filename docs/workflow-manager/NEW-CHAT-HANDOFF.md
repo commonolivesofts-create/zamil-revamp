@@ -34,7 +34,7 @@ Mandatory design refinements from earlier proposed v1.0: original approver and s
 
 ## GitHub/current architecture
 
-React 19/Vite 8 client; Node.js 24/Express 5 ES Modules backend; Oracle ADW via shared `withConnection`/`withTransaction` and LOW pool for writes. Existing auth/RBAC/MFA/CSRF; module registration `client/src/config/registry/`, backend routing `server/src/routes/api.routes.js`; tests + OpenAPI. Project documentation (read only) `CLAUDE.md`, `docs/FEATURE-DELIVERY-WORKFLOW.md`, `server/docs/` and `client/docs/` is authoritative. Existing app has some legacy `XXPHP_WORKFLOW` reads (e.g. Idea listing) and form workflows omitted from new Node CRUD scopes.
+React 19/Vite 8 client; Node.js 24/Express 5 ES Modules backend; Oracle ADW via shared `withConnection`/`withTransaction` and LOW pool for writes. Existing auth/RBAC/MFA/CSRF; module registration `client/src/config/registry/`, backend routing `server/src/routes/api.routes.js`; tests + OpenAPI. Project documentation (read only) `CLAUDE.md`, `docs/FEATURE-DELIVERY-WORKFLOW.md`, `docs/server/` and `docs/client/` is authoritative. Existing app has some legacy `XXPHP_WORKFLOW` reads (e.g. Idea listing) and form workflows omitted from new Node CRUD scopes.
 
 ## Responsibility and gates
 

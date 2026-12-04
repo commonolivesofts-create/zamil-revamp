@@ -23,4 +23,4 @@ Record the business purpose, target users, CI3/current behavior, agreed fields a
 
 The owner plans improvements, but has **not yet selected individual redesign targets** in this handover. Create a separate scoped PR for each approved form or small set of related forms, with before/after screenshots, unchanged business rules, accessible error states and visual approval. Shared-component redesign or new dependencies require G3 approval.
 
-See client/docs/SHARED-COMPONENTS-AND-PATTERNS.md and docs/FEATURE-DELIVERY-WORKFLOW.md.
+See docs/client/SHARED-COMPONENTS-AND-PATTERNS.md and docs/FEATURE-DELIVERY-WORKFLOW.md.

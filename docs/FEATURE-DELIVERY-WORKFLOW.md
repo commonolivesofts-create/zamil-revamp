@@ -1,8 +1,8 @@
 # Feature Delivery Workflow
 
 One lifecycle for every feature, whether it is built by hand or with an AI assistant. It applies
-the approved process in [`server/docs/06` §5](../server/docs/06-ARCHITECTURE_DECISIONS_GUIDELINES.md)
-and the Git policy in [`CONTRIBUTING.md`](../CONTRIBUTING.md) to the whole repository.
+the approved process in [`docs/server/06` §5](server/06-ARCHITECTURE_DECISIONS_GUIDELINES.md)
+and the Git policy in [`CONTRIBUTING.md`](CONTRIBUTING.md) to the whole repository.
 
 ```text
 Requirement & acceptance criteria
@@ -59,7 +59,7 @@ gate.
 
 | Gate | Requires approval before implementation |
 |---|---|
-| **G1 — Database** | Any DDL; any new table, column, index, view, procedure or trigger; any change to an existing business object; any data fix or migration script; any change to the 11 locked RBAC tables; any write run against Oracle TEST outside an approved test plan. Follow [`server/docs/API-AND-DATABASE-CHANGE-WORKFLOW.md`](../server/docs/API-AND-DATABASE-CHANGE-WORKFLOW.md). |
+| **G1 — Database** | Any DDL; any new table, column, index, view, procedure or trigger; any change to an existing business object; any data fix or migration script; any change to the 11 locked RBAC tables; any write run against Oracle TEST outside an approved test plan. Follow [`docs/server/API-AND-DATABASE-CHANGE-WORKFLOW.md`](server/API-AND-DATABASE-CHANGE-WORKFLOW.md). |
 | **G2 — Security** | Changes to authentication, sessions, cookies, CSRF, MFA, password/recovery rules, the authorization evaluator, the administrator hierarchy, audit behaviour, rate limits or security headers. New permissions in the `SECURITY_ADMINISTRATION` module. |
 | **G3 — Shared architecture** | Changes to the **behaviour or contracts** of centralized infrastructure (`server/src/{app.js,config,database,middleware,routes,shared}`, `client/src/{services,config,routes,app,layouts,components}`, providers) — for example how the API client, guards, navigation model, permission evaluation, middleware, error/response formats or database helpers work. Also: new dependencies, new cross-cutting patterns, breaking API changes, and extracting or promoting feature code into a shared location. See [what G3 does not cover](#what-does-not-need-g3). |
 | **G4 — Legacy schema / CI3 coexistence** | Anything that changes data or behaviour the running CI3 application relies on, or moves write/job ownership between CI3 and the new backend. |
@@ -75,10 +75,10 @@ decision:
   (and a business-domain group in `registry/navigationGroups.js`), its route lines to
   `client/src/app/router.jsx` and lazy
   page exports to `client/src/routes/RouteComponents.jsx`, exactly as described in
-  [`client/docs/NEW-FEATURE-GUIDE.md`](../client/docs/NEW-FEATURE-GUIDE.md);
+  [`docs/client/NEW-FEATURE-GUIDE.md`](client/NEW-FEATURE-GUIDE.md);
 - mounting a new module router in `server/src/routes/api.routes.js` and documenting it in
   `server/docs/openapi/openapi.yaml` and `server/tests/api-docs.test.js`, as described in
-  [`server/docs/DEVELOPER-MODULE-GUIDE.md`](../server/docs/DEVELOPER-MODULE-GUIDE.md);
+  [`docs/server/DEVELOPER-MODULE-GUIDE.md`](server/DEVELOPER-MODULE-GUIDE.md);
 - reusing existing shared components and helpers without changing them.
 
 If the registration requires changing how any of those shared pieces behave, it is G3. This
@@ -92,7 +92,7 @@ the requirement before implementation. Two supported ways create them:
 
 - **Code-owned (preferred for new modules):** define the module, resources and actions in the
   registry (`client/src/config/registry/`) and register the missing rows with
-  `npm run db:rbac-register` ([runbook](../server/docs/RBAC-REGISTRATION.md)). The preview is
+  `npm run db:rbac-register` ([runbook](server/RBAC-REGISTRATION.md)). The preview is
   read-only; every apply is a database write under gate G1 and needs the owner's authorization for
   that target and plan fingerprint.
 - **Manual:** an authorized administrator uses the Permission Catalog screen (catalogue API,
@@ -102,13 +102,13 @@ Inserting catalogue rows by hand-written SQL remains a database change under gat
 
 ## 4. Branch
 
-Follow [`CONTRIBUTING.md` §5](../CONTRIBUTING.md): start from an updated `main`
+Follow [`CONTRIBUTING.md` §5](CONTRIBUTING.md): start from an updated `main`
 (`git pull --ff-only origin main`) and create `feat/<feature>`, `fix/<topic>`, etc. Never work on
 `main`.
 
 ## 5. Backend implementation
 
-Follow [`server/docs/DEVELOPER-MODULE-GUIDE.md`](../server/docs/DEVELOPER-MODULE-GUIDE.md):
+Follow [`docs/server/DEVELOPER-MODULE-GUIDE.md`](server/DEVELOPER-MODULE-GUIDE.md):
 
 - module folder with `*.routes.js`, `*.controller.js`, `*.service.js`, `*.repository.js`,
   `*.validation.js`;
@@ -120,7 +120,7 @@ Follow [`server/docs/DEVELOPER-MODULE-GUIDE.md`](../server/docs/DEVELOPER-MODULE
 
 ## 6. Frontend integration
 
-Follow [`client/docs/NEW-FEATURE-GUIDE.md`](../client/docs/NEW-FEATURE-GUIDE.md):
+Follow [`docs/client/NEW-FEATURE-GUIDE.md`](client/NEW-FEATURE-GUIDE.md):
 
 - feature folder under `client/src/features/<feature>/`;
 - service built on the shared `apiClient`, with a response contract reader;
@@ -160,15 +160,15 @@ than building a private copy.
 
 ## 9. Tests and evidence
 
-- Backend: `npm run check` in `server/` (lint, format, tests) — see [backend testing](../server/docs/BACKEND-TESTING.md).
-- Frontend: `npm run lint`, `npm test`, `npm run build` in `client/` — see [frontend testing](../client/docs/FRONTEND-TESTING.md).
+- Backend: `npm run check` in `server/` (lint, format, tests) — see [backend testing](server/BACKEND-TESTING.md).
+- Frontend: `npm run lint`, `npm test`, `npm run build` in `client/` — see [frontend testing](client/FRONTEND-TESTING.md).
 - Oracle TEST verification only when authorized, recorded separately from mocked test results.
 - Record the exact commands run and their results. **Never report a test as passed unless it was
   executed.**
 
 ## 10. Pull Request and merge
 
-Open a PR into `main` with the content required by [`CONTRIBUTING.md` §9](../CONTRIBUTING.md):
+Open a PR into `main` with the content required by [`CONTRIBUTING.md` §9](CONTRIBUTING.md):
 purpose, scope, files, validation, database/configuration impact, screenshots, limitations.
 Reviewers check the full diff, the gates, the tests and the absence of secrets. An approver merges
 (squash merge preferred). Authors do not merge their own unreviewed work.
@@ -177,7 +177,7 @@ Reviewers check the full diff, the gates, the tests and the absence of secrets. 
 
 Create `docs/handoffs/FEATURE-<NAME>.md` from the [handoff template](FEATURE-HANDOFF-TEMPLATE.md)
 in the same PR (or a follow-up docs PR if the merge commit hash is needed). Historical backend
-phase handoffs stay in `server/docs/handoffs/` and are not rewritten.
+phase handoffs stay in `docs/server/handoffs/` and are not rewritten.
 
 ## Definition of done
 

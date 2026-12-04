@@ -1,8 +1,8 @@
 # Security Essentials
 
 The rules every contributor must follow, and where each control is implemented. The full
-standards are [`server/docs/04-AUTHENTICATION_RBAC_SECURITY.md`](../server/docs/04-AUTHENTICATION_RBAC_SECURITY.md)
-and the locked decisions in [`server/docs/07-AUTHENTICATION_RBAC_LOCKED_REQUIREMENTS.md`](../server/docs/07-AUTHENTICATION_RBAC_LOCKED_REQUIREMENTS.md).
+standards are [`docs/server/04-AUTHENTICATION_RBAC_SECURITY.md`](server/04-AUTHENTICATION_RBAC_SECURITY.md)
+and the locked decisions in [`docs/server/07-AUTHENTICATION_RBAC_LOCKED_REQUIREMENTS.md`](server/07-AUTHENTICATION_RBAC_LOCKED_REQUIREMENTS.md).
 Changing any of these controls is a **security change** and needs explicit approval
 ([workflow gate G2](FEATURE-DELIVERY-WORKFLOW.md#approval-gates)).
 
@@ -17,7 +17,7 @@ Everything committed is visible to anyone, permanently (history included). Never
 
 Use obviously fictional fixtures (for example `example.invalid` addresses). If a secret is
 committed or pushed, stop and report it immediately; history cleanup and credential rotation
-follow the approved security process ([`CONTRIBUTING.md` §7](../CONTRIBUTING.md)).
+follow the approved security process ([`CONTRIBUTING.md` §7](CONTRIBUTING.md)).
 
 ## 2. Authentication and sessions
 
@@ -99,5 +99,5 @@ backend capability supports it; otherwise the dependency is reported, not simula
 - Do not run database writes, operator test flows, recovery e-mails or account changes against
   Oracle TEST without explicit authorization for that run.
 - No DDL or seeded rows in the locked RBAC tables (11 tables in
-  [`server/docs/rbac-schema/`](../server/docs/rbac-schema/README.md)) without owner approval.
+  [`docs/server/rbac-schema/`](server/rbac-schema/README.md)) without owner approval.
 - Report what was actually executed; never claim an untested operation passed.
