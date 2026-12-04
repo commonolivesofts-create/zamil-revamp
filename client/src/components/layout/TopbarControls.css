@@ -267,16 +267,21 @@
 
 .zrv-topbar-theme-trigger {
   position: relative;
-  display: grid;
-  width: 116px;
+  display: inline-flex;
+  width: 48px;
   height: 42px;
-  grid-template-columns: repeat(3, 1fr);
   align-items: center;
-  padding: 4px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface-solid) 94%, var(--mint, #63ad7b));
+  justify-content: center;
+  gap: 3px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-solid) 90%, var(--mint, #63ad7b));
   color: #27604a;
+}
+
+.zrv-topbar-theme-current-icon {
+  width: 19px;
+  height: 19px;
 }
 
 .zrv-topbar-theme-trigger:hover,
@@ -519,13 +524,77 @@
   }
 
   .zrv-topbar-theme-trigger {
-    width: 104px;
+    width: 44px;
   }
 }
 
 @media (max-width: 440px) {
   .zrv-topbar-theme-trigger {
-    width: 84px;
+    width: 40px;
+  }
+}
+
+.layout-settings-resize-handle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: grid;
+  width: 12px;
+  height: 100%;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: ew-resize;
+  touch-action: none;
+  transition: color 160ms ease, background 160ms ease;
+}
+
+.layout-settings-resize-handle:hover,
+.layout-settings-panel.is-resizing .layout-settings-resize-handle {
+  color: var(--primary-text, #2f7448);
+  background: color-mix(in srgb, var(--mint, #63ad7b) 10%, transparent);
+}
+
+.layout-settings-resize-handle svg {
+  width: 12px;
+  height: 20px;
+  opacity: 0.72;
+}
+
+.layout-settings-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.layout-settings-heading-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--mint, #63ad7b) 15%, var(--surface-solid));
+  color: var(--mint-text, #2f7448);
+}
+
+.layout-settings-heading-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 767px) {
+  .layout-settings-resize-handle {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layout-settings-resize-handle {
+    transition-duration: 0.01ms !important;
   }
 }
 

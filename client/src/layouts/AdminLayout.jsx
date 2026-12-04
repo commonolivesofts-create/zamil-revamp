@@ -280,18 +280,26 @@ export default function AdminLayout() {
         <Sidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
 
         {/* Existing main application area */}
-        <div id="app-main" className="min-h-screen transition-[padding] duration-300 lg:pl-72">
+        <div
+          id="app-main"
+          className="min-h-screen transition-[padding] duration-300 lg:pl-72"
+        >
           <Header
             onMobileOpen={() => setMobileOpen(true)}
             mobileOpen={mobileOpen}
             sidebarMode={preferences.sidebarMode}
             setSidebarMode={preferences.setSidebarMode}
-            density={preferences.density}
-            setDensity={preferences.setDensity}
             theme={preferences.theme}
             setTheme={preferences.setTheme}
             notificationAlertsActive={preferences.notificationAlertsActive}
             setNotificationAlertsEnabled={preferences.setNotificationAlertsEnabled}
+            layoutSettingsOpen={settingsOpen}
+            settingsOpen={settingsOpen}
+            onCloseSettings={() => {
+              setSettingsOpen(false)
+
+              document.getElementById('layout-settings-trigger')?.focus()
+            }}
             onOpenSettings={() => {
               setSettingsOpen(true)
               setCommandOpen(false)
@@ -347,11 +355,7 @@ export default function AdminLayout() {
           )}
 
           {/* Existing route content */}
-          <main
-            id="main-content"
-            className={`px-3 py-5 sm:px-5 lg:px-6 ${location.pathname === '/dashboard' ? 'zrv-dashboard-main' : ''}`}
-            tabIndex={-1}
-          >
+          <main id="main-content" className="py-5" tabIndex={-1}>
             <AppErrorBoundary
               key={contentReloadKey}
               inline
