@@ -705,6 +705,12 @@ describe('RBAC administration rules', () => {
         { effect: 'DENY', justification: '   ' },
       );
       assert.equal(blank.status, 200);
+
+      const overrides = await send('get', `/users/${f.user.userId}/overrides`, admin);
+      const blankOverride = overrides.body.data.find(
+        (override) => override.permissionId === f.approve.permissionId,
+      );
+      assert.equal(blankOverride.justification, null);
     });
 
     it('never overrides the Super Administrator account', async () => {
