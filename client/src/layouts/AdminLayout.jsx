@@ -280,7 +280,10 @@ export default function AdminLayout() {
         <Sidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
 
         {/* Existing main application area */}
-        <div id="app-main" className="min-h-screen transition-[padding] duration-300 lg:pl-72">
+        <div
+          id="app-main"
+          className={`min-h-screen transition-[padding] duration-300 ${preferences.sidebarMode === 'icon' ? 'lg:pl-16' : 'lg:pl-72'} ${location.pathname === '/dashboard' ? 'zrv-dashboard-main' : ''}`}
+        >
           <Header
             onMobileOpen={() => setMobileOpen(true)}
             mobileOpen={mobileOpen}
