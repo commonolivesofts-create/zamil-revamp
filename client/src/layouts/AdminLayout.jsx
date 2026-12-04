@@ -347,7 +347,11 @@ export default function AdminLayout() {
           )}
 
           {/* Existing route content */}
-          <main id="main-content" className="px-3 py-5 sm:px-5 lg:px-6" tabIndex={-1}>
+          <main
+            id="main-content"
+            className={`px-3 py-5 sm:px-5 lg:px-6 ${location.pathname === '/dashboard' ? 'zrv-dashboard-main' : ''}`}
+            tabIndex={-1}
+          >
             <AppErrorBoundary
               key={contentReloadKey}
               inline

@@ -9154,3 +9154,10 @@ html[data-accent-theme='yellow'] .hero-photo-reset-backdrop .zrv-dialog__actions
     min-height: 38px;
   }
 }
+
+/* Dashboard uses the full available content width: drop the shell's side
+   padding so cards and sections align edge-to-edge with the container. */
+#main-content.zrv-dashboard-main,
+main#main-content.zrv-dashboard-main {
+  padding-inline: 0;
+}
