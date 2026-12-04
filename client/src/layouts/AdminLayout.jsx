@@ -282,7 +282,7 @@ export default function AdminLayout() {
         {/* Existing main application area */}
         <div
           id="app-main"
-          className={`min-h-screen transition-[padding] duration-300 ${preferences.sidebarMode === 'icon' ? 'lg:pl-16' : 'lg:pl-72'} ${location.pathname === '/dashboard' ? 'zrv-dashboard-main' : ''}`}
+          className="min-h-screen transition-[padding] duration-300 lg:pl-72"
         >
           <Header
             onMobileOpen={() => setMobileOpen(true)}
@@ -355,7 +355,7 @@ export default function AdminLayout() {
           )}
 
           {/* Existing route content */}
-          <main id="main-content" className="px-3 py-5 sm:px-5 lg:px-6" tabIndex={-1}>
+          <main id="main-content" className="py-5" tabIndex={-1}>
             <AppErrorBoundary
               key={contentReloadKey}
               inline
