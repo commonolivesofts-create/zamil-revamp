@@ -1,5 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+
+const DEFAULT_DRAWER_WIDTH = 420
+const MIN_DRAWER_WIDTH = 320
+const MAX_DRAWER_WIDTH = 720
 
 export default function LayoutCustomizer({
   open,
@@ -17,6 +21,32 @@ export default function LayoutCustomizer({
 }) {
   const closeButton = useRef(null)
   const panelRef = useRef(null)
+  const widthRef = useRef(DEFAULT_DRAWER_WIDTH)
+  const [drawerWidth, setDrawerWidth] = useState(DEFAULT_DRAWER_WIDTH)
+  const [isResizing, setIsResizing] = useState(false)
+  const [isCompactViewport, setIsCompactViewport] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 768,
+  )
+
+  const clampDrawerWidth = useCallback((value) => {
+    if (typeof window === 'undefined') return value
+    const viewportLimit = Math.min(MAX_DRAWER_WIDTH, window.innerWidth - 16)
+    const minimum = Math.min(MIN_DRAWER_WIDTH, viewportLimit)
+    return Math.min(Math.max(value, minimum), viewportLimit)
+  }, [])
+
+  useEffect(() => {
+    widthRef.current = drawerWidth
+  }, [drawerWidth])
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
+    const media = window.matchMedia('(max-width: 767px)')
+    const onChange = (event) => setIsCompactViewport(event.matches)
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [])
+
   useEffect(() => {
     if (open) closeButton.current?.focus()
   }, [open])
@@ -41,6 +71,55 @@ export default function LayoutCustomizer({
     return () => document.removeEventListener('keydown', trapFocus)
   }, [open])
 
+  const beginResize = useCallback(
+    (event) => {
+      if (isCompactViewport) return
+      event.preventDefault()
+      setIsResizing(true)
+      const startX = event.clientX
+      const startWidth = widthRef.current
+      try {
+        event.currentTarget.setPointerCapture?.(event.pointerId)
+      } catch {
+        // Pointer capture is optional; mouse move still works.
+      }
+      const handleMove = (moveEvent) => {
+        const delta = startX - moveEvent.clientX
+        setDrawerWidth(clampDrawerWidth(startWidth + delta))
+      }
+      const handleEnd = (endEvent) => {
+        setIsResizing(false)
+        try {
+          event.currentTarget.releasePointerCapture?.(endEvent.pointerId)
+        } catch {
+          // Ignore capture release failures.
+        }
+        window.removeEventListener('pointermove', handleMove)
+        window.removeEventListener('pointerup', handleEnd)
+        window.removeEventListener('pointercancel', handleEnd)
+        document.body.style.removeProperty('user-select')
+      }
+      document.body.style.userSelect = 'none'
+      window.addEventListener('pointermove', handleMove)
+      window.addEventListener('pointerup', handleEnd)
+      window.addEventListener('pointercancel', handleEnd)
+    },
+    [clampDrawerWidth, isCompactViewport],
+  )
+
+  const resizeWithKeyboard = useCallback(
+    (event) => {
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        setDrawerWidth((current) => clampDrawerWidth(current + 16))
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        setDrawerWidth((current) => clampDrawerWidth(current - 16))
+      }
+    },
+    [clampDrawerWidth],
+  )
+
   return (
     <>
       <div
@@ -52,17 +131,34 @@ export default function LayoutCustomizer({
       <aside
         id="layout-settings-panel"
         ref={panelRef}
-        className={`layout-settings-panel ${open ? 'is-open' : ''}`}
+        className={`layout-settings-panel ${open ? 'is-open' : ''}${isResizing ? ' is-resizing' : ''}`}
         role="dialog"
         aria-modal={open ? 'true' : undefined}
         aria-hidden={!open}
         aria-labelledby="layout-settings-title"
         inert={!open}
+        style={isCompactViewport ? undefined : { width: `${drawerWidth}px` }}
       >
+        {!isCompactViewport && (
+          <button
+            type="button"
+            className="layout-settings-resize-handle"
+            aria-label="Resize layout settings drawer"
+            onPointerDown={beginResize}
+            onKeyDown={resizeWithKeyboard}
+          >
+            <OrvexaIcon name="grip-vertical" />
+          </button>
+        )}
         <div className="layout-settings-head">
-          <div>
-            <h2 id="layout-settings-title">Layout settings</h2>
-            <p>Choose how the navigation looks and behaves.</p>
+          <div className="layout-settings-heading">
+            <span className="layout-settings-heading-icon">
+              <OrvexaIcon name="layout-grid" />
+            </span>
+            <div>
+              <h2 id="layout-settings-title">Layout Settings</h2>
+              <p>Customize your workspace layout.</p>
+            </div>
           </div>
           <button
             type="button"
