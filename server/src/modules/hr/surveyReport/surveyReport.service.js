@@ -12,6 +12,8 @@ import * as repositoryDefault from './surveyReport.repository.js';
 
 import { QUESTIONS, SECTIONS, DEMOGRAPHICS, ANSWERS } from './surveyReport.validation.js';
 
+import { SURVEY_SECTIONS } from './surveyReport.questions.js';
+
 const BUCKETS = ['Strongly Agree', 'Agree', 'Disagree', 'Strongly Disagree'];
 
 const SCORE_FIELDS = ['stronglyAgree', 'agree', 'disagree', 'stronglyDisagree'];
@@ -20,8 +22,34 @@ const findQuestion = (key) => QUESTIONS.find((question) => question.key === key)
 
 const round = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
 
-function getWeights(slot) {
-  return [19, 20].includes(Number(slot)) ? [1, 2, 4, 5] : [5, 4, 2, 1];
+// Answer marks (Strongly Agree 5, Agree 4, Disagree 2, Strongly Disagree 1).
+// Every statement of the current questionnaire is positively worded, so none
+// is reverse-scored (the legacy slots 19 and 20 were).
+const ANSWER_MARKS = [5, 4, 2, 1];
+
+const SECTION_WEIGHTS = Object.fromEntries(
+  SURVEY_SECTIONS.map((section) => [section.key, section.weight]),
+);
+
+// The overall engagement score: the section scores weighted by the document's
+// section weights. A section without answers is left out and the remaining
+// weights are rescaled, so a partial selection still scores 0-5.
+function weightedOverall(sections) {
+  let weightTotal = 0;
+  let score = 0;
+
+  for (const { key, summary } of sections) {
+    if (summary.weightedScore === null) continue;
+
+    weightTotal += SECTION_WEIGHTS[key];
+    score += SECTION_WEIGHTS[key] * summary.weightedScore;
+  }
+
+  if (!weightTotal) return { weightedScore: null, weightedPercent: null };
+
+  const overall = score / weightTotal;
+
+  return { weightedScore: round(overall), weightedPercent: round((overall / 5) * 100) };
 }
 
 function mapHeader(row) {
@@ -54,7 +82,7 @@ function summarize(rows) {
     counts[row.BUCKET] += count;
     total += count;
 
-    weighted += count * getWeights(row.LINE_ID)[bucketIndex];
+    weighted += count * ANSWER_MARKS[bucketIndex];
   }
 
   const result = {};
@@ -107,37 +135,10 @@ export function createSurveyReportService({
 
   const transaction = (callback) => withTransaction(POOLS.LOW, callback);
 
-  async function catalogue() {
-    const texts = await read((connection) => repository.catalogueTexts(connection));
-
-    return QUESTIONS.map((question) => {
-      const matching = texts.filter((row) => Number(row.LINE_ID) === question.slot);
-
-      const english = matching.find((row) => !/[ء-ي]/.test(row.QUESTION || ''));
-
-      const arabic = matching.find((row) => /[ء-ي]/.test(row.QUESTION || ''));
-
-      return {
-        ...question,
-
-        text: {
-          en: english?.QUESTION ?? null,
-          ar: arabic?.QUESTION ?? null,
-        },
-      };
-    });
-  }
-
-  function requireQuestionTexts(questions, language) {
-    const missing = questions.some((question) => !question.text[language]);
-
-    if (missing) {
-      throw new AppError(
-        503,
-        'SURVEY_CATALOGUE_UNAVAILABLE',
-        'Canonical survey question text is unavailable for this language',
-      );
-    }
+  // The question texts are fixed in code (surveyReport.questions.js); reading
+  // them from XXZP_SURVEY_LINES scanned the whole table on every report request.
+  function catalogue() {
+    return QUESTIONS;
   }
 
   async function meta() {
@@ -150,14 +151,14 @@ export function createSurveyReportService({
         title: { en, ar },
       })),
 
-      questions: await catalogue(),
+      questions: catalogue(),
 
       answers: ANSWERS,
     };
   }
 
   async function questions() {
-    const items = await catalogue();
+    const items = catalogue();
 
     return items.map((question) => ({
       question_key: question.key,
@@ -171,9 +172,7 @@ export function createSurveyReportService({
   }
 
   async function create(body, ip) {
-    const questions = await catalogue();
-
-    requireQuestionTexts(questions, body.language);
+    const questions = catalogue();
 
     return transaction(async (connection) => {
       const headerId = await repository.createHeader(connection, {
@@ -204,7 +203,7 @@ export function createSurveyReportService({
 
       return {
         headerId: Number(headerId),
-        lineCount: 29,
+        lineCount: questions.length,
       };
     });
   }
@@ -313,18 +312,6 @@ export function createSurveyReportService({
   async function distribution({ question_key, ...filters }) {
     const question = findQuestion(question_key);
 
-    const rows = await read((connection) =>
-      repository.counts(connection, {
-        slots: [question.slot],
-        filters,
-      }),
-    );
-
-    const score = summarize(rows);
-    const hasData = score.totalCount > 0;
-
-    const charts = {};
-
     const chartDefinitions = [
       ['age', 'age', 'Age Level'],
       ['job', 'job_level', 'Job Level'],
@@ -332,34 +319,49 @@ export function createSurveyReportService({
       ['experience', 'experience', 'Experience Level'],
     ];
 
-    for (const [name, field, title] of chartDefinitions) {
-      // Legacy get_graph_report_data(): a dimension set to "All" (__ALL__) is chosen and charts every group.
-      const selected = Boolean(filters[field]);
+    // Legacy get_graph_report_data(): a dimension set to "All" (__ALL__) is chosen and charts every group.
+    const isSelected = (field) => Boolean(filters[field]);
 
+    // One connection for the summary and every chart (was one checkout per query).
+    const { rows, chartRows } = await read(async (connection) => {
+      const summary = await repository.counts(connection, {
+        slots: [question.slot],
+        filters,
+      });
+
+      const groups = {};
+
+      if (summary.length) {
+        for (const [name, field] of chartDefinitions) {
+          if (isSelected(field)) {
+            groups[name] = await repository.counts(connection, {
+              slots: [question.slot],
+              filters,
+              group: name,
+            });
+          }
+        }
+      }
+
+      return { rows: summary, chartRows: groups };
+    });
+
+    const score = summarize(rows);
+    const hasData = score.totalCount > 0;
+
+    const charts = {};
+
+    for (const [name, field, title] of chartDefinitions) {
       charts[name] = {
-        selected,
+        selected: isSelected(field),
         title,
 
-        data: {
-          categories: [],
-          series: [],
-        },
+        data:
+          chartRows[name] && hasData ? buildChart(chartRows[name]) : { categories: [], series: [] },
       };
-
-      if (selected && hasData) {
-        const chartRows = await read((connection) =>
-          repository.counts(connection, {
-            slots: [question.slot],
-            filters,
-            group: name,
-          }),
-        );
-
-        charts[name].data = buildChart(chartRows);
-      }
     }
 
-    const catalogueItems = await catalogue();
+    const catalogueItems = catalogue();
 
     const selectedQuestion = catalogueItems.find((item) => item.key === question.key);
 
@@ -375,7 +377,7 @@ export function createSurveyReportService({
       scoreSummary: {
         ...score,
 
-        scoringDirection: [19, 20].includes(question.slot) ? 'reverse' : 'standard',
+        scoringDirection: 'standard',
       },
 
       charts,
@@ -431,7 +433,7 @@ export function createSurveyReportService({
       }),
     );
 
-    const catalogueItems = await catalogue();
+    const catalogueItems = catalogue();
 
     const selectedQuestion = catalogueItems.find((item) => item.key === question_key);
 
@@ -478,6 +480,8 @@ export function createSurveyReportService({
 
         questionCount: QUESTIONS.filter((question) => question.section === key).length,
 
+        weight: SECTION_WEIGHTS[key],
+
         departments: Object.entries(departments).map(([department, records]) => ({
           department,
           ...summarize(records),
@@ -504,6 +508,14 @@ export function createSurveyReportService({
         department: 'All Categories / Total',
 
         ...summarize(rows),
+
+        // Weighted by section (owner document); the counts and answer shares
+        // above stay plain totals over every answer.
+        ...weightedOverall(
+          categories.map((category) => ({ key: category.categoryKey, summary: category.total })),
+        ),
+
+        scoring: 'section-weighted',
 
         categoryCount: SECTIONS.length,
 

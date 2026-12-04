@@ -706,6 +706,17 @@ const HR_CHARTER_ROUTES = [
     nav: false,
   },
 ]
+// Employee survey form: session-only (anonymous; no permission), behind the survey switch.
+const HR_SURVEY_FORM_ROUTE = {
+  id: 'hr-survey-form',
+  path: '/hr/employee-services/survey',
+  label: 'Employee survey',
+  icon: 'clipboard-list',
+  section: HR,
+  subgroup: ES,
+  implemented: false,
+  enabledBy: { env: 'VITE_FEATURE_HR_SURVEY_REPORT' },
+}
 // Salary Certificate (English and Arabic in one form): the HR.SALARY_CERTIFICATES resource.
 const SALARY = {
   section: HR,
@@ -1092,6 +1103,7 @@ const EXPECTED_ROUTES = [
   ...HR_EMPLOYEE_SERVICES_FORM_ROUTES,
   ...HR_EMPLOYEE_CLEARANCE_ROUTES,
   ...HR_CHARTER_ROUTES,
+  HR_SURVEY_FORM_ROUTE,
   ...HR_SALARY_CERTIFICATE_ROUTES,
   ...WORKFLOW_MANAGER_ROUTES,
   ...WORKFLOW_MANAGER_V2_ROUTES,

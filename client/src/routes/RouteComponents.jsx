@@ -150,6 +150,9 @@ export const CharterPage = lazy(
 export const CharterReportPage = lazy(
   () => import('@/features/hr-employee-services/charter/CharterReportPage.jsx'),
 )
+export const SurveyFormPage = lazy(
+  () => import('@/features/hr-employee-services/survey/SurveyFormPage.jsx'),
+)
 export const SurveyReportPage = lazy(
   () => import('@/features/hr-employee-services/survey/SurveyReportPage.jsx'),
 )

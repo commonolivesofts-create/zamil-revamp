@@ -28,37 +28,83 @@ import PermissionPicker from '../components/PermissionPicker.jsx'
 
 // Setting an override for a permission that already has one replaces that
 // record (effect, justification and expiry) on the server.
-function OverrideDialog({ userId, subject, active, action, onClose, onDone }) {
-  const [choice, setChoice] = useState(null)
-  const existing = choice ? active.find((item) => item.permissionId === choice.permissionId) : null
+function OverrideDialog({ userId, subject, action, onClose, onDone }) {
+  const [choices, setChoices] = useState([])
   const [effect, setEffect] = useState('DENY')
   const [justification, setJustification] = useState('')
   const [expiry, setExpiry] = useState('')
   const [errors, setErrors] = useState({})
+  const [batchNotice, setBatchNotice] = useState(null)
+
+  const toggleChoice = (item) => {
+    setChoices((current) =>
+      current.some((choice) => choice.permissionId === item.permissionId)
+        ? current.filter((choice) => choice.permissionId !== item.permissionId)
+        : [...current, item],
+    )
+    setErrors((current) => ({ ...current, permission: null, batch: null }))
+    setBatchNotice(null)
+  }
 
   const submit = async (event) => {
     event.preventDefault()
     const expiresAt = readFutureInstant(expiry)
     const next = {
-      permission: choice ? null : 'Choose a permission.',
+      permission: choices.length ? null : 'Choose at least one permission.',
       justification: checkJustification(justification),
       expiry: expiresAt.error,
     }
     setErrors(next)
     if (Object.values(next).some(Boolean)) return
-    onDone(
-      await action.run(
-        () =>
-          securityAdminService.setUserOverride(userId, choice.permissionId, {
-            effect,
-            justification: justification.trim(),
-            expiresAt: expiresAt.value,
-          }),
-        {
-          success: `${effect === 'ALLOW' ? 'Allowed' : 'Denied'} ${choice.key} for ${subject}.`,
-        },
-      ),
+    const outcome = await action.run(
+      async () => {
+        const results = await Promise.allSettled(
+          choices.map((choice) =>
+            securityAdminService.setUserOverride(userId, choice.permissionId, {
+              effect,
+              justification: justification.trim() || null,
+              expiresAt: expiresAt.value,
+            }),
+          ),
+        )
+        return {
+          succeeded: choices.filter((_, index) => results[index].status === 'fulfilled'),
+          failed: choices
+            .map((choice, index) => ({ choice, result: results[index] }))
+            .filter(({ result }) => result.status === 'rejected')
+            .map(({ choice, result }) => ({
+              ...choice,
+              reason: result.reason?.message || 'The override could not be saved.',
+            })),
+        }
+      },
+      {
+        success: ({ succeeded, failed }) =>
+          failed.length
+            ? `${succeeded.length} of ${choices.length} overrides saved; ${failed.length} need attention.`
+            : `${effect === 'ALLOW' ? 'Allowed' : 'Denied'} ${succeeded.length} permission${succeeded.length === 1 ? '' : 's'} for ${subject}.`,
+      },
     )
+    if (outcome.status !== 'success') {
+      onDone(outcome)
+      return
+    }
+    const { succeeded, failed } = outcome.value
+    if (!failed.length) {
+      onDone(outcome)
+      return
+    }
+    setChoices(
+      failed.map(({ permissionId, key, description }) => ({ permissionId, key, description })),
+    )
+    setBatchNotice(
+      `${succeeded.length} saved. Select the remaining ${failed.length} permission${failed.length === 1 ? '' : 's'} and retry.`,
+    )
+    setErrors((current) => ({
+      ...current,
+      batch: failed.map(({ key, reason }) => `${key}: ${reason}`).join('\n'),
+    }))
+    onDone({ ...outcome, status: 'partial' })
   }
 
   return (
@@ -71,8 +117,8 @@ function OverrideDialog({ userId, subject, active, action, onClose, onDone }) {
     >
       <form onSubmit={submit} noValidate className="zrv-admin-form">
         <PermissionPicker
-          selectedId={choice?.permissionId}
-          onSelect={setChoice}
+          selectedIds={choices.map((choice) => choice.permissionId)}
+          onToggle={toggleChoice}
           disabled={action.pending}
         />
         {errors.permission && (
@@ -80,10 +126,15 @@ function OverrideDialog({ userId, subject, active, action, onClose, onDone }) {
             {errors.permission}
           </p>
         )}
-        {existing && (
+        {choices.length > 0 && (
           <p className="zrv-admin-note" role="note">
-            This account already has an active {existing.effect} override for {choice.key}. Saving
-            replaces it.
+            {choices.length} permission{choices.length === 1 ? '' : 's'} selected. Existing active
+            overrides will be replaced.
+          </p>
+        )}
+        {errors.batch && (
+          <p className="zrv-auth-field-error" role="alert" style={{ whiteSpace: 'pre-line' }}>
+            {batchNotice} {errors.batch}
           </p>
         )}
         <fieldset className="zrv-admin-choices zrv-admin-choices--inline">
@@ -112,8 +163,8 @@ function OverrideDialog({ userId, subject, active, action, onClose, onDone }) {
         </fieldset>
         <Field
           id="override-justification"
-          label="Justification"
-          hint="Recorded with the override and in the audit trail"
+          label="Justification (optional)"
+          hint="Add a short reason if you want to record one with this override."
           error={errors.justification}
         >
           <textarea
@@ -141,7 +192,11 @@ function OverrideDialog({ userId, subject, active, action, onClose, onDone }) {
           submit
           onCancel={onClose}
           pending={action.pending}
-          confirmLabel={choice ? `${effect} ${choice.key}` : 'Save override'}
+          confirmLabel={
+            choices.length
+              ? `${effect} ${choices.length} permission${choices.length === 1 ? '' : 's'}`
+              : 'Save overrides'
+          }
           pendingLabel="Saving…"
         />
       </form>
@@ -320,7 +375,6 @@ export default function UserOverridesPage() {
           action={action}
           onClose={close}
           onDone={finish}
-          active={(overrides.data || []).filter((item) => item.isActive)}
         />
       )}
       {dialog?.type === 'revoke' && (

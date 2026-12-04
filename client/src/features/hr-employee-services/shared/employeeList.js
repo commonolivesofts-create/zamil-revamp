@@ -9,8 +9,13 @@ export function createEmployeeList({ load, shape = (item) => item }) {
   let pending = null
   const list = (options = {}) => {
     if (!pending) {
+      // This promise is shared across forms and reused as a cache. Do not tie its
+      // lifetime to the first page that asks for it: unmounting that page would
+      // abort the request for every other caller waiting on the same promise.
+      const loadOptions = { ...options }
+      delete loadOptions.signal
       pending = Promise.resolve()
-        .then(() => load(options))
+        .then(() => load(loadOptions))
         .then((rows) => {
           if (!Array.isArray(rows)) throw invalidResponse('employee list')
           return Object.freeze(rows.map(shape).filter(Boolean))

@@ -102,11 +102,17 @@ test('non-envelope or malformed success bodies are rejected', async () => {
 
 test('GET retries transient failures and returns the recovered lookup response', async () => {
   const recovered = setup((_url, _init, call) =>
-    call < 3 ? new Response('', { status: 503 }) : success([{ id: 'ready' }]),
+    call < 5 ? new Response('', { status: 503 }) : success([{ id: 'ready' }]),
   )
   const result = await recovered.client.get('/hr/lookups')
   assert.deepEqual(result.data, [{ id: 'ready' }])
-  assert.equal(recovered.calls.length, 3)
+  assert.equal(recovered.calls.length, 5)
+})
+
+test('a transient read failure exhausts its bounded retries before surfacing', async () => {
+  const unavailable = setup(() => new Response('', { status: 503 }))
+  await assert.rejects(unavailable.client.get('/hr/appraisals/12733'), { status: 503 })
+  assert.equal(unavailable.calls.length, 5)
 })
 
 test('GET retry can be disabled when a caller owns the retry policy', async () => {

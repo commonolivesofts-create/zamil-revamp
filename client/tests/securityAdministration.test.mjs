@@ -716,6 +716,18 @@ test('user overrides: list, set with justification, revoke', async () => {
   )
 })
 
+test('user override form supports selecting and saving multiple permissions together', async () => {
+  const picker = await read(
+    '../src/features/security-administration/components/PermissionPicker.jsx',
+  )
+  const page = await read('../src/features/security-administration/pages/UserOverridesPage.jsx')
+  assert.match(picker, /type="checkbox"/)
+  assert.match(picker, /selectedIds\.includes\(item\.permissionId\)/)
+  assert.match(page, /Promise\.allSettled\(/)
+  assert.match(page, /securityAdminService\.setUserOverride\(userId, choice\.permissionId/)
+  assert.match(page, /failed\.map\(\(\{ permissionId, key, description \}\)/)
+})
+
 // ------------------------------------------------------------ duplicate submissions, stale responses, outcomes
 
 test('duplicate submissions are ignored while one is pending', async () => {
@@ -854,7 +866,9 @@ test('client-side checks mirror the backend validation', () => {
   assert.match(checkCode('1ABC', 60), /upper-case/)
   assert.match(checkCode('A'.repeat(61), 60), /at most 60/)
   assert.equal(checkCode('ROLE_1', 60), null)
-  assert.equal(checkJustification('  '), 'A justification is required.')
+  assert.equal(checkJustification('  '), null)
+  assert.match(checkJustification('x'.repeat(501)), /at most 500/)
+  assert.match(checkJustification('invalid\u0001note'), /characters that are not allowed/)
   assert.equal(readFutureInstant('').value, null)
   assert.equal(readFutureInstant('2020-01-01T00:00').error, 'The expiry must be in the future.')
   assert.equal(readFutureInstant('not a date').error, 'Enter a valid date and time.')
