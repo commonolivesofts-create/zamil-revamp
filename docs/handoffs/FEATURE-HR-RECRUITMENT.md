@@ -164,7 +164,7 @@ were visible to every signed-in user in every build.
   - `config/registry/defineModule.js`: internal entries accept `enabledBy: { env: 'VITE_FEATURE_<NAME>' }`. It is validated like external `href` variables, rejected on external entries, and carried into the derived route.
   - `config/appNavigation.js`: `isFeatureEnabled` and `resolveNavigationEntries` resolve the switch: `'true'` shows, `'false'` hides, unset shows only in development builds. A switched-off entry is `implemented: false`.
   - `app/router.jsx`: registers only implemented routes (`implementedOnly`).
-  - No HR-specific code is in any shared file. Documented in `client/docs/FRONTEND-ARCHITECTURE.md`, `SHARED-COMPONENTS-AND-PATTERNS.md` and `NEW-FEATURE-GUIDE.md`.
+  - No HR-specific code is in any shared file. Documented in `docs/client/FRONTEND-ARCHITECTURE.md`, `SHARED-COMPONENTS-AND-PATTERNS.md` and `NEW-FEATURE-GUIDE.md`.
 - **HR use.** Every `HR_RECRUITMENT` entry has `enabledBy: { env: 'VITE_FEATURE_HR_RECRUITMENT' }`. `VITE_HR_RECRUITMENT_DEMO` remains a separate data-source switch. The four combinations are in the feature README. Production before the backend exists: hidden (unset). Production with the backend: `VITE_FEATURE_HR_RECRUITMENT=true` and `VITE_HR_RECRUITMENT_DEMO=false`.
 - **Tests.**
   - The route-list tests run as a production build with the switch unset, so the pinned sidebar and route lists no longer include HR. The registry test pins the HR entries as `implemented: false` with `enabledBy`.

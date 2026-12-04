@@ -51,7 +51,7 @@ level `error`) contains the Oracle cause (for example `NJS-040` queue timeout or
 | Modified | `client/src/pages/auth/MfaReplacementPage.jsx` | "within 5 minutes" |
 | New | `client/tests/authReliability.test.mjs` | 401/valid/502/network restore; login 401 vs 503 vs 502 vs network, one POST |
 | Modified | `client/tests/{mfa,apiClient,securityBoundaries,securityAdministration}.test.mjs` | 5-minute expiry, messages, proxy target |
-| Modified | `docs/DEVELOPER-ONBOARDING.md`, `server/docs/08-IMPLEMENTATION_STATUS.md` | Proxy target, troubleshooting, current MFA timing |
+| Modified | `docs/DEVELOPER-ONBOARDING.md`, `docs/server/08-IMPLEMENTATION_STATUS.md` | Proxy target, troubleshooting, current MFA timing |
 
 ## 5–7. Routes, API and Oracle
 

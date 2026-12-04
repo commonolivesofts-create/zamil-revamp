@@ -54,7 +54,7 @@
 | Modified | `client/src/features/hr-recruitment/{hrRecruitmentContract,hrRecruitmentService,hrRecruitmentText}.js`, `demo/*` | Readers, services, strings, demo adapter and data |
 | Modified | `client/src/features/hr-recruitment/shared/components/{RecruitmentShell,RecruitmentInputs,RecruitmentLoader}.jsx`, `shared/recruitmentFlow.js`, `interview/Scores.jsx` | 5-step flow (`--n`), breadcrumb prop, opt-in `demo` badge prop, radio cards, signed-in name, gauge labels; `onboardingClient` (demo or API) beside the live `apiClient` of the three forms |
 | Modified | `client/src/styles/hr-recruitment.css` | Scoped styles for the new screens; print rules; `--n` flow columns; 2-column grid |
-| Modified | `client/docs/FRONTEND-ARCHITECTURE.md`, `SHARED-COMPONENTS-AND-PATTERNS.md`, `NEW-FEATURE-GUIDE.md` | The `enabledBy` switch |
+| Modified | `docs/client/FRONTEND-ARCHITECTURE.md`, `SHARED-COMPONENTS-AND-PATTERNS.md`, `NEW-FEATURE-GUIDE.md` | The `enabledBy` switch |
 | Modified | `client/src/features/hr-recruitment/README.md`, `docs/handoffs/FEATURE-HR-RECRUITMENT.md` (§15) | Switches, four combinations, endpoints, placeholders |
 | New / Modified | `client/tests/hrOnboarding.test.mjs`; `hrRecruitment.test.mjs`, `navigation.test.mjs`, `registry.test.mjs`, `sidebarAccess.test.mjs`, `securityAdministration.test.mjs` | New tests; pinned route lists. The route tests now run as a production build with the switch unset, so the onboarding pages are pinned as switched off and the "on" state is tested explicitly. |
 

@@ -1,4 +1,4 @@
-// Where the EBS data comes from (see ../../../../EBS-CONNECTIVITY.md):
+// Where the EBS data comes from (see ../../../../docs/EBS-CONNECTIVITY.md):
 //   EBS_SOURCE=ebs  the E-Business Suite database itself, as CI3 does (Zamil LAN/VPN)  [default]
 //   EBS_SOURCE=adw  copies of the same tables in ADW, filled by the office sync job (Option B)
 // Repositories never name EBS objects directly; they use this map, so switching is configuration.

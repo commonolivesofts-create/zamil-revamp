@@ -14,7 +14,7 @@ the project's authorized channel.
 | Oracle access | Only if you will run the backend against the database: the TEST database user, password, wallet and wallet password, issued to you by the project owner |
 | Browser | A current Chromium, Firefox or Edge (the session cookie is a `Secure` `__Host-` cookie, accepted on `http://localhost`) |
 
-Your Git identity must be your own (see [`CONTRIBUTING.md` §3](../CONTRIBUTING.md)). Set it for this
+Your Git identity must be your own (see [`CONTRIBUTING.md` §3](CONTRIBUTING.md)). Set it for this
 repository only, without changing global configuration:
 
 ```powershell
@@ -61,11 +61,12 @@ A plain `git checkout -- <file>` is not enough: Git skips files it considers unc
 
 ```text
 zamil-revamp/
-├── client/            React 19 + Vite 8 frontend          → client/docs/README.md
-├── server/            Node.js 24 + Express 5 backend      → server/docs/README.md
-├── docs/              Team-wide guides (this folder)
+├── client/            React 19 + Vite 8 frontend          → docs/client/README.md
+├── server/            Node.js 24 + Express 5 backend      → docs/server/README.md
+├── docs/              All project documentation (this folder)
 ├── secrets/           Local Oracle wallets — git-ignored, never committed
-├── CONTRIBUTING.md    Approved Git & GitHub policy
+├── AGENTS.md          Agent instructions
+├── CLAUDE.md          Agent instructions (Claude)
 └── README.md
 ```
 
@@ -140,7 +141,7 @@ terminal stops all three frontends and both hub APIs. Use `npm run dev:web` in `
 need the Zamil frontend.
 
 **Attendance System** (Human resources → Attendance System) is the React + Node app in
-[`attendance/`](../attendance/README.md) (new machine: [setup guide](../attendance/SETUP.md)): web **http://localhost:7388**, API :7387. Once you have run
+[`attendance/`](attendance/README.md) (new machine: [setup guide](attendance/SETUP.md)): web **http://localhost:7388**, API :7387. Once you have run
 `npm install` in `attendance/`, the client's `npm run dev` starts it too. It signs users in with the
 Zamil session, like the hubs. Its sidebar link appears when `client/.env` sets
 `VITE_EXTERNAL_ATTENDANCE_SYSTEM=http://localhost:7388/`.
@@ -149,12 +150,12 @@ Zamil session, like the hubs. Its sidebar link appears when `client/.env` sets
   `zamil-attendance/.env`.
 - **EBS pages need the VPN:** Daily Attendance, Manager View and the Contractor pages read the
   office-hosted EBS database, so they work only on the Zamil VPN or the office network. Without it,
-  they show a "connect to the VPN" message. See [`EBS-CONNECTIVITY.md`](../EBS-CONNECTIVITY.md) for
+  they show a "connect to the VPN" message. See [`EBS-CONNECTIVITY.md`](EBS-CONNECTIVITY.md) for
   the plan after go-live.
 
 The legacy CodeIgniter 3 app (`zamil-attendance/`) is **frozen**: no new changes. It is kept as the
 reference for parity checks and as a fallback at `http://localhost/zamil-attendance/` (XAMPP; setup
-in [`zamil-attendance/README_LOCAL_SETUP.md`](../zamil-attendance/README_LOCAL_SETUP.md)).
+in [`zamil-attendance/README_LOCAL_SETUP.md`](zamil-attendance/README_LOCAL_SETUP.md)).
 
 ### The same-origin `/api` proxy
 
@@ -195,8 +196,8 @@ were authorized to use.
 | `client/` | `node scripts/verify-production.mjs` | Static release checks on `dist/` (run after a build) |
 | `client/` | `npm run preview` | Serves `dist/` on port 7382 with the same `/api` proxy |
 
-Details: [frontend testing](../client/docs/FRONTEND-TESTING.md),
-[backend testing](../server/docs/BACKEND-TESTING.md).
+Details: [frontend testing](client/FRONTEND-TESTING.md),
+[backend testing](server/BACKEND-TESTING.md).
 
 ## 8. Troubleshooting
 

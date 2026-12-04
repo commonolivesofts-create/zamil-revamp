@@ -269,7 +269,7 @@ test('the sample environment documents only real, public settings', async () => 
   assert.match(example, /http:\/\/localhost:7382/)
   assert.match(example, /AUTH_FRONTEND_BASE_URL=http:\/\/localhost:7382/)
   assert.equal(/password=|secret=|token=/i.test(example), false)
-  const readme = await read('../README.md')
+  const readme = await read('../../docs/client/APP-OVERVIEW.md')
   assert.equal(
     readme.includes('This template provides a minimal setup'),
     false,

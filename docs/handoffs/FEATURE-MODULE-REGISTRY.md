@@ -47,7 +47,7 @@
 | Modified | `client/src/config/appNavigation.js` | Data derived from the registry; helpers unchanged; `navigationEntries`; palette commands for external entries |
 | Modified | `client/src/components/layout/Sidebar.jsx`, `Header.jsx`, `CommandPalette.jsx`, `client/src/features/dashboard/DashboardPage.jsx` | External branch only; internal markup unchanged |
 | New | `client/tests/registry.test.mjs` | 11 regression and validation tests |
-| Modified | `client/docs/NEW-FEATURE-GUIDE.md`, `SHARED-COMPONENTS-AND-PATTERNS.md`, `FRONTEND-ARCHITECTURE.md`, `docs/FEATURE-DELIVERY-WORKFLOW.md` | Registration through the registry |
+| Modified | `docs/client/NEW-FEATURE-GUIDE.md`, `SHARED-COMPONENTS-AND-PATTERNS.md`, `FRONTEND-ARCHITECTURE.md`, `docs/FEATURE-DELIVERY-WORKFLOW.md` | Registration through the registry |
 
 ## 5. Implementation decisions
 

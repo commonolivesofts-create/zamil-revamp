@@ -16,7 +16,7 @@ export function describeStartupError(error) {
     return 'Oracle wallet validation failed. Check ORACLE_WALLET_DIR, the wallet files, the aliases and ORACLE_WALLET_PASSWORD (details are not shown).';
   }
   if (error?.code === 'ERR_MODULE_NOT_FOUND') {
-    return 'A required file is missing. The release must include server/ and client/src/config/registry/ (see server/docs/RBAC-REGISTRATION.md).';
+    return 'A required file is missing. The release must include server/ and client/src/config/registry/ (see docs/server/RBAC-REGISTRATION.md).';
   }
   const code = oracleErrorCode(error);
   return code

@@ -1,6 +1,6 @@
 # Working rules: attendance/
 
-Read [README.md](README.md) first: architecture, phases, parity method, known CI3 issues.
+Read [README.md](../docs/attendance/README.md) first: architecture, phases, parity method, known CI3 issues.
 
 - **Never modify `../zamil-attendance/`.** It is the reference implementation.
 - **Only the design changes.** Keep CI3 behaviour, access (no roles), defaults and exports exactly;
@@ -15,7 +15,7 @@ Read [README.md](README.md) first: architecture, phases, parity method, known CI
   (`zat-` prefix, tokens only). No Tailwind build, no new UI library.
 - **Contracts** live in `packages/shared` (zod). The API parses requests with them; the web validates
   responses with them.
-- **Per module:** fill `docs/parity/<module>.md` from the template and update the README phase table.
+- **Per module:** fill `docs/attendance/parity/<module>.md` from the template and update the README phase table.
 
 | Command                                         | Purpose                                                     |
 | ----------------------------------------------- | ----------------------------------------------------------- |
