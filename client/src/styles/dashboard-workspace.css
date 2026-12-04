@@ -3270,7 +3270,7 @@ html:not(.dark) .zrv-ws .scroll-indicator {
   color: var(--mute);
   font-size: 10px;
   margin-top: 4px;
-  padding-right: 20px;
+  padding-right: 40px;
   line-height: 1.35;
 }
 .zrv-ws .quick-form-arrow {
@@ -7602,9 +7602,10 @@ html:not(.dark) .zrv-ws .book-chapter.is-current {
 
 /* --------------------------------------------------------------- app canvas */
 
+/* The route surface is edge-to-edge like every other page; only the width
+   constraints of the old page shell are lifted here. */
 #main-content:has(> .zrv-ws) {
   margin: 0;
-  padding: 0;
   max-width: none;
 }
 
@@ -9153,4 +9154,17 @@ html[data-accent-theme='yellow'] .hero-photo-reset-backdrop .zrv-dialog__actions
   .zrv-ws .hero-profile-social-row .is-persistent .hero-social-link {
     min-height: 38px;
   }
+}
+
+/* Dashboard edge-to-edge layout.
+   The zero page gutter that this route used to force on
+   `#app-main > main` / `#main-content` is now the shared app-shell rule in
+   src/styles/workspace.css, so every module inherits it. Only the canvas
+   sizing stays dashboard-specific. */
+.zrv-ws {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box;
 }

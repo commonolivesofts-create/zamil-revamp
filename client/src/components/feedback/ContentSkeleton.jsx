@@ -117,6 +117,24 @@ export default function ContentSkeleton({
             <span className="zrv-content-skeleton__block" />
             <span className="zrv-content-skeleton__block" />
             {variant !== 'inline' && <span className="zrv-content-skeleton__block" />}
+            {variant !== 'inline' && (
+              <div className="zrv-content-skeleton__stats">
+                {Array.from({ length: 4 }, (_, stat) => (
+                  <div className="zrv-content-skeleton__stat" key={stat}>
+                    <span className="zrv-content-skeleton__block zrv-content-skeleton__stat-label" />
+                    <span className="zrv-content-skeleton__block zrv-content-skeleton__stat-value" />
+                    <span className="zrv-content-skeleton__block zrv-content-skeleton__stat-sub" />
+                  </div>
+                ))}
+              </div>
+            )}
+            {variant !== 'inline' && (
+              <div className="zrv-content-skeleton__panel">
+                {Array.from({ length: 5 }, (_, row) => (
+                  <span className="zrv-content-skeleton__block" key={row} />
+                ))}
+              </div>
+            )}
           </>
         )}
       </div>

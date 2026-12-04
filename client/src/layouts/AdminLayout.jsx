@@ -280,7 +280,10 @@ export default function AdminLayout() {
         <Sidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
 
         {/* Existing main application area */}
-        <div id="app-main" className="min-h-screen transition-[padding] duration-300 lg:pl-72">
+        <div
+          id="app-main"
+          className="min-h-screen transition-[padding] duration-300 lg:pl-72"
+        >
           <Header
             onMobileOpen={() => setMobileOpen(true)}
             mobileOpen={mobileOpen}
@@ -352,7 +355,9 @@ export default function AdminLayout() {
           )}
 
           {/* Existing route content */}
-          <main id="main-content" className="px-3 py-5 sm:px-5 lg:px-6" tabIndex={-1}>
+          {/* Page-level spacing is owned centrally by workspace.css; routes run
+              edge-to-edge inside the TopNav/sidebar area (same as the dashboard). */}
+          <main id="main-content" tabIndex={-1}>
             <AppErrorBoundary
               key={contentReloadKey}
               inline

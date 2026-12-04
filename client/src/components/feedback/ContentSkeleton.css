@@ -3,6 +3,12 @@
   min-width: 0;
 }
 
+/* Keep the loading placeholder from collapsing to a few lines at the top of
+   the content area, so the rest of the page does not read as blank. */
+.zrv-content-skeleton:not(.zrv-content-skeleton--inline) {
+  min-height: 50vh;
+}
+
 .zrv-content-skeleton__visual {
   display: grid;
   align-content: start;
