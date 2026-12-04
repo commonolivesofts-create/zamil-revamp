@@ -686,7 +686,9 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
           <nav id="primary-navigation" aria-label={`${appConfig.name} pages`}>
             {sections.map((section) =>
               section.standalone ? (
-                section.items.map((item) => (
+                section.items
+                  .filter((item) => item.id !== 'pending-worklist')
+                  .map((item) => (
                   <section
                     key={item.id}
                     data-sidebar-domain={item.id}

@@ -286,12 +286,17 @@ export default function AdminLayout() {
             mobileOpen={mobileOpen}
             sidebarMode={preferences.sidebarMode}
             setSidebarMode={preferences.setSidebarMode}
-            density={preferences.density}
-            setDensity={preferences.setDensity}
             theme={preferences.theme}
             setTheme={preferences.setTheme}
             notificationAlertsActive={preferences.notificationAlertsActive}
             setNotificationAlertsEnabled={preferences.setNotificationAlertsEnabled}
+            layoutSettingsOpen={settingsOpen}
+            settingsOpen={settingsOpen}
+            onCloseSettings={() => {
+              setSettingsOpen(false)
+
+              document.getElementById('layout-settings-trigger')?.focus()
+            }}
             onOpenSettings={() => {
               setSettingsOpen(true)
               setCommandOpen(false)
