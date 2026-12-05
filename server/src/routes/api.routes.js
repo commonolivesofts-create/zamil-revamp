@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { createOriginCheck } from '../middleware/csrf.js';
+import { createEmployeeDirectoryService } from '../modules/employee-directory/employeeDirectory.service.js';
 import { registerHrRoutes } from './registrars/hr.routes.js';
 import { registerSecurityRoutes } from './registrars/security.routes.js';
 import { prepareWorkflowIntegration } from './registrars/workflow.routes.js';
@@ -16,9 +17,16 @@ export function createApiRouter(appConfig, deps = {}) {
   router.use(createOriginCheck({ allowedOrigins: appConfig.auth.allowedOrigins }));
 
   const security = registerSecurityRoutes(router, appConfig, deps);
-  const { wf2Runtime, mountWorkflowRoutes } = prepareWorkflowIntegration(appConfig, deps, security);
+  const employeeDirectory =
+    deps.employeeDirectoryService ??
+    createEmployeeDirectoryService({
+      repository: deps.employeeDirectoryRepository,
+      withConnection: security.db.withConnection,
+    });
+  const shared = { ...security, employeeDirectory };
+  const { wf2Runtime, mountWorkflowRoutes } = prepareWorkflowIntegration(appConfig, deps, shared);
 
-  registerHrRoutes(router, appConfig, deps, { ...security, wf2Runtime });
+  registerHrRoutes(router, appConfig, deps, { ...shared, wf2Runtime });
   mountWorkflowRoutes(router);
 
   return router;

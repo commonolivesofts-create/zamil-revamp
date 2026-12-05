@@ -237,6 +237,7 @@ export default function DataSourceRegistryPage() {
         <ResourceState
           resource={sources}
           label="data sources"
+          loadingVariant="table"
           empty={
             filters.search || filters.sourceKind || filters.status
               ? 'No data source matches these filters.'

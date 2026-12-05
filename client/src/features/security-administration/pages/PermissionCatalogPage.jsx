@@ -341,6 +341,7 @@ export default function PermissionCatalogPage() {
             resource={catalog}
             label="permission catalog"
             empty="The permission catalog is empty."
+            loadingVariant="list"
           >
             {() => (
               <>

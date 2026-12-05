@@ -104,6 +104,7 @@ export default function FormRecordPage() {
       <ResourceState
         resource={form}
         label="form"
+        loadingVariant="detail"
         notFound="This form is not registered. It may have been entered incorrectly."
         empty="This form is not registered."
       >

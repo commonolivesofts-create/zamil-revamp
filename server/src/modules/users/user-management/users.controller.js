@@ -1,5 +1,5 @@
-import { requestContext } from '../../middleware/authenticate.js';
-import { sendPaginated, sendSuccess } from '../../shared/responses/apiResponse.js';
+import { requestContext } from '../../../middleware/authenticate.js';
+import { sendPaginated, sendSuccess } from '../../../shared/responses/apiResponse.js';
 import { searchPattern } from './users.service.js';
 
 /** HTTP adapter for user administration; rules live in users.service.js. */
