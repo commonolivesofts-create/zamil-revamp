@@ -19,8 +19,8 @@ import {
   routeAccess,
 } from '../src/config/appNavigation.js'
 import { registeredModules, registry } from '../src/config/registry/index.js'
-import { resolveEmployeeServicesDemoMode } from '../src/features/hr-employee-services/hrEmployeeServicesConfig.js'
-import { resolveDemoMode } from '../src/features/hr-recruitment/hrRecruitmentConfig.js'
+import { resolveEmployeeServicesDemoMode } from '../src/features/hr/employee-services/shared/hrEmployeeServicesConfig.js'
+import { resolveDemoMode } from '../src/features/hr/recruitment/shared/hrRecruitmentConfig.js'
 import {
   readAppraisal,
   readAppraisalTeam,
@@ -29,22 +29,22 @@ import {
   readRecordChange,
   readServiceEmployee,
   readTransfer,
-} from '../src/features/hr-employee-services/hrEmployeeServicesContract.js'
+} from '../src/features/hr/employee-services/shared/hrEmployeeServicesContract.js'
 import {
   createEmployeeServices,
   identifyEmployeeServicesUser,
   selectEmployeeServicesClient,
-} from '../src/features/hr-employee-services/hrEmployeeServicesService.js'
-import { createEmployeeServicesDemoClient } from '../src/features/hr-employee-services/demo/employeeServicesDemoClient.js'
+} from '../src/features/hr/employee-services/shared/hrEmployeeServicesService.js'
+import { createEmployeeServicesDemoClient } from '../src/features/hr/employee-services/shared/demo/employeeServicesDemoClient.js'
 import {
   DEMO_EMPLOYEE_SERVICES_LOOKUPS,
   DEMO_PERFORMANCE_LOOKUPS,
   DEMO_REQUESTER,
   DEMO_SERVICE_EMPLOYEES,
   DEMO_TEAM,
-} from '../src/features/hr-employee-services/demo/employeeServicesDemoData.js'
-import { filterAndSort, hijriDate } from '../src/features/hr-employee-services/shared/esFormat.js'
-import { inRange, localList } from '../src/features/hr-employee-services/shared/localList.js'
+} from '../src/features/hr/employee-services/shared/demo/employeeServicesDemoData.js'
+import { filterAndSort, hijriDate } from '../src/features/hr/employee-services/shared/esFormat.js'
+import { inRange, localList } from '../src/features/hr/employee-services/shared/localList.js'
 import {
   AMOUNT,
   AMOUNT_MAX_LENGTH,
@@ -66,8 +66,8 @@ import {
   totalGoesDown,
   validateRecordChange,
   validateRecordChangeForSubmit,
-} from '../src/features/hr-employee-services/recordChange/recordChangeModel.js'
-import { routeStates } from '../src/features/hr-employee-services/shared/approvals.js'
+} from '../src/features/hr/employee-services/personal-status-change/recordChangeModel.js'
+import { routeStates } from '../src/features/hr/employee-services/shared/approvals.js'
 import {
   OFFICE_APPROVALS,
   TRANSFER_ROUTE,
@@ -80,7 +80,7 @@ import {
   validateTransfer,
   withDestinationJob,
   withTransferEmployee,
-} from '../src/features/hr-employee-services/transfer/transferModel.js'
+} from '../src/features/hr/employee-services/transfer-request/transferModel.js'
 import {
   DEFAULT_DISTRIBUTION,
   DEFAULT_SCALE,
@@ -100,7 +100,7 @@ import {
   scaleFor,
   validateAppraisal,
   yearsUntil,
-} from '../src/features/hr-employee-services/performance/appraisalModel.js'
+} from '../src/features/hr/talent-management/performance-appraisal/appraisalModel.js'
 import {
   SESSION_TOKEN,
   forbidBrowserStorage,
@@ -110,7 +110,7 @@ import {
 } from './helpers/http.mjs'
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
-const FEATURE = '../src/features/hr-employee-services/'
+const FEATURE = '../src/features/hr/'
 const SWITCH = 'VITE_FEATURE_HR_EMPLOYEE_SERVICES'
 const employee = DEMO_SERVICE_EMPLOYEES[0]
 const current = employee.current
@@ -1061,7 +1061,9 @@ test('routes: transfers use HR permissions and list paths win over record ids', 
 // ------------------------------------------------------------ static checks of the screens
 
 test('record change page: not in the recruitment flow, services only, linked errors, reset per row', async () => {
-  const page = (await read(`${FEATURE}recordChange/RecordChangePage.jsx`)).replace(/\s+/g, ' ')
+  const page = (
+    await read(`${FEATURE}employee-services/personal-status-change/RecordChangePage.jsx`)
+  ).replace(/\s+/g, ' ')
   assert.match(
     page,
     /<RecruitmentLoader current="record-change" flow=\{false\} identify=\{NO_IDENTIFY\}/,
@@ -1091,7 +1093,9 @@ test('record change page: not in the recruitment flow, services only, linked err
     /editor\.reject\(\s*problems\[0\]\.step/,
     'validation opens the step with the first problem',
   )
-  const list = await read(`${FEATURE}recordChange/RecordChangeRequestsPage.jsx`)
+  const list = await read(
+    `${FEATURE}employee-services/personal-status-change/RecordChangeRequestsPage.jsx`,
+  )
   assert.match(
     list,
     /localList\(hrEmployeeServices\.recordChanges\.list,/,
@@ -1100,12 +1104,12 @@ test('record change page: not in the recruitment flow, services only, linked err
   assert.match(list, /onClick=\{exportAll\}/, 'the legacy CSV export stays')
   // Every employee services report is an insight report: collapsible filters, overview cards and a sortable table.
   for (const report of [
-    'transfer/TransferReportPage.jsx',
-    'recordChange/RecordChangeRequestsPage.jsx',
-    'performance/AppraisalReportPage.jsx',
-    'sickLeave/SickLeaveReportPage.jsx',
-    'reward/RewardReportPage.jsx',
-    'idea/IdeaReportPage.jsx',
+    'employee-services/transfer-request/TransferReportPage.jsx',
+    'employee-services/personal-status-change/RecordChangeRequestsPage.jsx',
+    'talent-management/performance-appraisal/AppraisalReportPage.jsx',
+    'employee-services/sick-leave/SickLeaveReportPage.jsx',
+    'talent-management/reward-nomination/RewardReportPage.jsx',
+    'employee-services/share-an-idea/IdeaReportPage.jsx',
   ]) {
     const source = await read(`${FEATURE}${report}`)
     assert.match(source, /<InsightReport\b/, report)
@@ -1120,7 +1124,7 @@ test('record change page: not in the recruitment flow, services only, linked err
       `${report}: the header actions come from InsightReport`,
     )
   }
-  const insight = await read('../src/features/hr-recruitment/shared/components/InsightReport.jsx')
+  const insight = await read('../src/features/hr/recruitment/shared/components/InsightReport.jsx')
   assert.match(insight, /aria-expanded=\{filtersOpen\}/)
   assert.match(insight, /aria-sort=\{/)
 })
@@ -1174,7 +1178,9 @@ test('employee services sources: no browser storage, no hard-coded people, text 
       else files.push(`${dir}${entry.name}`)
     }
   }
-  await walk(FEATURE)
+  for (const root of ['employee-services/', 'talent-management/', 'letters/']) {
+    await walk(`${FEATURE}${root}`)
+  }
   for (const file of files) {
     const source = await read(file)
     assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB/, file)
@@ -1783,7 +1789,9 @@ test('demo adapter: transfer save, submit, the report and 404, 409 and 422 error
 })
 
 test('transfer page: compact frame without the duplicate document banner, tight pickers, radio groups and a report view', async () => {
-  const page = (await read(`${FEATURE}transfer/TransferPage.jsx`)).replace(/\s+/g, ' ')
+  const page = (
+    await read(`${FEATURE}employee-services/transfer-request/TransferPage.jsx`)
+  ).replace(/\s+/g, ' ')
   assert.match(
     page,
     /<RecruitmentShell current="transfer" approvalReady=\{Boolean\(editor\.record\) && !editor\.dirty\} flow=\{false\} compact /,
@@ -1857,7 +1865,7 @@ test('transfer page: compact frame without the duplicate document banner, tight 
     /saved\?\.requestedBy \?\? \{ name: user\?\.fullName/,
     'requester from the server (before the first save: the session user)',
   )
-  const report = await read(`${FEATURE}transfer/TransferReportPage.jsx`)
+  const report = await read(`${FEATURE}employee-services/transfer-request/TransferReportPage.jsx`)
   assert.match(report, /<InsightReport\b/)
   assert.match(report, /localList\(hrEmployeeServices\.transfers\.list,/)
   assert.match(report, /onRefresh=\{transfers\.reset\}/, 'Refresh loads the requests again')
@@ -2416,8 +2424,10 @@ test('backend appraisal adapter uses eligible employee snapshots and creates the
 })
 
 test('appraisal page: compact frame, radio groups for ratings, development tabs, signatures and the report page', async () => {
-  const page = (await read(`${FEATURE}performance/AppraisalPage.jsx`)).replace(/\s+/g, ' ')
-  const text = await read(`${FEATURE}hrEmployeeServicesText.js`)
+  const page = (
+    await read(`${FEATURE}talent-management/performance-appraisal/AppraisalPage.jsx`)
+  ).replace(/\s+/g, ' ')
+  const text = await read(`${FEATURE}employee-services/shared/hrEmployeeServicesText.js`)
   assert.match(
     page,
     /<RecruitmentShell current="appraisal" approvalReady=\{Boolean\(editor\.record\) && !editor\.dirty\} flow=\{false\} compact /,

@@ -158,21 +158,17 @@ export function createAuthRouter({
     '/me/profile-image',
     authenticate,
     validate({ query: profileImageQuerySchema }),
-    async (req, res, next) => {
-      try {
-        const version = await profileImageService.getVersion(req.auth.userId);
-        if (!version) {
-          return res.set('Cache-Control', 'private, no-store').status(404).end();
-        }
-        res.set('Cache-Control', 'private, no-cache, must-revalidate').set('ETag', `"${version}"`);
-        if (req.fresh) return res.status(304).end();
-
-        const image = await profileImageService.get(req.auth.userId);
-        if (!image) return res.status(404).end();
-        res.type(image.mimeType).set('X-Content-Type-Options', 'nosniff').end(image.data);
-      } catch (error) {
-        next(error);
+    async (req, res) => {
+      const version = await profileImageService.getVersion(req.auth.userId);
+      if (!version) {
+        return res.set('Cache-Control', 'private, no-store').status(404).end();
       }
+      res.set('Cache-Control', 'private, no-cache, must-revalidate').set('ETag', `"${version}"`);
+      if (req.fresh) return res.status(304).end();
+
+      const image = await profileImageService.get(req.auth.userId);
+      if (!image) return res.status(404).end();
+      res.type(image.mimeType).set('X-Content-Type-Options', 'nosniff').end(image.data);
     },
   );
   router.put(
@@ -180,22 +176,14 @@ export function createAuthRouter({
     authenticate,
     requireCsrfToken,
     receiveProfileImage,
-    async (req, res, next) => {
-      try {
-        await profileImageService.save(req.auth.userId, req.file);
-        res.status(204).end();
-      } catch (error) {
-        next(error);
-      }
+    async (req, res) => {
+      await profileImageService.save(req.auth.userId, req.file);
+      res.status(204).end();
     },
   );
-  router.delete('/me/profile-image', authenticate, requireCsrfToken, async (req, res, next) => {
-    try {
-      await profileImageService.remove(req.auth.userId);
-      res.status(204).end();
-    } catch (error) {
-      next(error);
-    }
+  router.delete('/me/profile-image', authenticate, requireCsrfToken, async (req, res) => {
+    await profileImageService.remove(req.auth.userId);
+    res.status(204).end();
   });
   router.get('/csrf', validate({ query: emptyQuerySchema }), authenticate, controller.getCsrfToken);
   router.post(

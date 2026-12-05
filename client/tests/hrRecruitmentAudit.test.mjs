@@ -3,15 +3,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { createHrRecruitmentServices } from '../src/features/hr-recruitment/hrRecruitmentService.js'
+import { createHrRecruitmentServices } from '../src/features/hr/recruitment/shared/hrRecruitmentService.js'
 import {
   blankInterview,
   interviewPayload,
   SPEC_KEYS,
   COMP_KEYS,
-} from '../src/features/hr-recruitment/interview/interviewModel.js'
+} from '../src/features/hr/recruitment/interview-assessment/interviewModel.js'
 
-const FEATURE = new URL('../src/features/hr-recruitment/', import.meta.url)
+const FEATURE = new URL('../src/features/hr/recruitment/', import.meta.url)
 const TODAY = '2026-10-28'
 
 // Records every call; `routes` maps "METHOD path" to the response or a function of the call.
@@ -290,7 +290,7 @@ test('interview report rows include score totals and strengths for suggestions w
 })
 
 test('the interview page passes the derived position and remark limits match the backend', async () => {
-  const page = await readFile(new URL('interview/InterviewPage.jsx', FEATURE), 'utf8')
+  const page = await readFile(new URL('interview-assessment/InterviewPage.jsx', FEATURE), 'utf8')
   assert.match(page, /\.\.\.interviewPayload\(form\), positionTitle: position/)
   assert.doesNotMatch(page, /maxLength=\{1000\}/)
 })
@@ -470,7 +470,7 @@ test('orientation lookups load employees and managers from the API and the page 
   assert.equal(lookups.employees[0].employeeNumber, 'E-9002')
   assert.equal(lookups.managers[0].name, 'Sample HR Head A')
   assert.ok(client.calls.every((call) => call.options.signal === signal))
-  const page = await readFile(new URL('orientation/OrientationPage.jsx', FEATURE), 'utf8')
+  const page = await readFile(new URL('orientation-training/OrientationPage.jsx', FEATURE), 'utf8')
   assert.match(page, /loadLookups=\{\(signal\) => service\.getLookups\(\{ signal \}\)\}/)
 })
 
@@ -500,7 +500,7 @@ test('requisition list converts the legacy creation date and the budget lookup s
   const { items } = await services(client).requisitions.list()
   assert.equal(items[0].updatedAt, '2026-10-28')
   assert.ok(!Number.isNaN(Date.parse(items[0].updatedAt)))
-  const page = await readFile(new URL('requisition/RequisitionPage.jsx', FEATURE), 'utf8')
+  const page = await readFile(new URL('personnel-requisition/RequisitionPage.jsx', FEATURE), 'utf8')
   assert.match(page, /const budgetName = form\.replacementFor\.trim\(\)/)
 })
 
@@ -642,7 +642,7 @@ test('requisition capabilities come from the server and the form has no status e
     false,
     'optional capabilities do not block form options',
   )
-  const page = await readFile(new URL('requisition/RequisitionPage.jsx', FEATURE), 'utf8')
+  const page = await readFile(new URL('personnel-requisition/RequisitionPage.jsx', FEATURE), 'utf8')
   assert.doesNotMatch(page, /<SegmentedStatus|ticketStatusChanged/)
 })
 

@@ -4,12 +4,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import * as repo from '../src/modules/hr/business-visa-requests/businessVisaRequest.repository.js';
-import { createBusinessVisaRequestService } from '../src/modules/hr/business-visa-requests/businessVisaRequest.service.js';
+import * as repo from '../src/modules/hr/letters/business-visa-request/businessVisaRequest.repository.js';
+import { createBusinessVisaRequestService } from '../src/modules/hr/letters/business-visa-request/businessVisaRequest.service.js';
 import {
   listQuery,
   writeBody,
-} from '../src/modules/hr/business-visa-requests/businessVisaRequest.validation.js';
+} from '../src/modules/hr/letters/business-visa-request/businessVisaRequest.validation.js';
 
 const BODY = {
   division: '300000003618177',

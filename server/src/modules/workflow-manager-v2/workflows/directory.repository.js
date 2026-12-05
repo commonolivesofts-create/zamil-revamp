@@ -1,3 +1,4 @@
+import { searchPattern } from '../../../database/queryHelpers.js';
 import { rows } from '../forms/forms.repository.js';
 
 /*
@@ -28,7 +29,7 @@ export async function searchEmployees(connection, { search, limit }) {
       FETCH FIRST :limit ROWS ONLY`,
     {
       exact: search,
-      pattern: `%${search.toUpperCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`,
+      pattern: searchPattern(search),
       limit,
     },
   );

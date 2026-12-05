@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import * as repository from '../src/modules/hr/performance-appraisals/performanceAppraisal.repository.js';
+import * as repository from '../src/modules/hr/talent-management/performance-appraisal/performanceAppraisal.repository.js';
 
 function connectionWith(responses = []) {
   const calls = [];
@@ -97,5 +97,24 @@ describe('performance appraisal Oracle repository', () => {
       /STATUS\s*=|EMPLOYEE_|APPRAISAL_PERIOD|CREATED_BY|ATTRIBUTE[234]/,
     );
     assert.equal(conn.calls[0].binds.headerId, '7');
+  });
+
+  it('aggregates gradeStats counts in a single grouped query', async () => {
+    const conn = connectionWith([
+      {
+        rows: [
+          { GRADE: 'B', TOTAL: 3 },
+          { GRADE: 'E', TOTAL: 1 },
+        ],
+      },
+    ]);
+    const stats = await repository.gradeStats(conn, '44', 12);
+    assert.equal(conn.calls.length, 1);
+    assert.match(conn.calls[0].sql, /GROUP BY ATTRIBUTE10/);
+    assert.deepEqual(conn.calls[0].binds, { userId: '44' });
+    assert.deepEqual(stats, {
+      allocated: { A: 0, B: 3, C: 0, D: 0, E: 1 },
+      totalEmployees: 12,
+    });
   });
 });

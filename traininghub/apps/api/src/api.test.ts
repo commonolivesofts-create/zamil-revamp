@@ -357,3 +357,46 @@ describe('reports & sync', () => {
     expect(csv.text).toContain('"Request","Person number"');
   });
 });
+
+describe('dashboard endpoints (/me, /catalog, /team)', () => {
+  it('returns accurate inbox/open-exam counts in /me and matching eligibility in /catalog', async () => {
+    const zaid = await as(2172);
+    const [me, inbox, catalog] = await Promise.all([
+      zaid.get('/me'),
+      zaid.get('/approvals'),
+      zaid.get('/catalog?from=2026-11-06'),
+    ]);
+    expect(me.status).toBe(200);
+    expect(me.body.counts.approvals).toBe(inbox.body.waiting.length);
+    expect(catalog.status).toBe(200);
+    expect(catalog.body.length).toBeGreaterThan(0);
+    const first = catalog.body[0];
+    const single = (await zaid.get(`/sessions/${first.id}/eligibility`)).body;
+    expect(first.eligibility).toEqual(single);
+
+    const empty = await zaid.get('/catalog?from=2099-01-01');
+    expect(empty.status).toBe(200);
+    expect(empty.body).toEqual([]);
+
+    const ahmed = await as(2333);
+    const ahmedMeBefore = (await ahmed.get('/me')).body;
+    expect(ahmedMeBefore.counts.examsOpen).toBe(0);
+
+    const imran = await as(2377);
+    const sid = await sessionId('Fusion BIP & OTBI Reporting');
+    const roster = (await imran.get(`/trainer/sessions/${sid}/roster`)).body;
+    const marks = Object.fromEntries(roster.rows.map((r: { personId: number }) => [r.personId, 'PRESENT']));
+    await imran.put(`/trainer/sessions/${sid}/attendance`, { marks });
+    await imran.post(`/trainer/sessions/${sid}/lock`);
+
+    const [ahmedMeAfter, ahmedAssessments] = await Promise.all([
+      ahmed.get('/me'),
+      ahmed.get('/assessments'),
+    ]);
+    expect(ahmedMeAfter.status).toBe(200);
+    expect(ahmedMeAfter.body.counts.examsOpen).toBe(
+      ahmedAssessments.body.filter((a: { state: string }) => a.state === 'open').length,
+    );
+    expect(ahmedMeAfter.body.counts.examsOpen).toBe(1);
+  });
+});

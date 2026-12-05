@@ -84,10 +84,22 @@ export async function saveRule(
 
 const YEAR_CLOSED: RequestStatus[] = ['REJECTED', 'WITHDRAWN'];
 
+export interface EligibilityPreload {
+  dir?: Awaited<ReturnType<typeof directory>>;
+  session?: R<'sessions'>;
+  skillName?: string;
+  levels?: Map<number, R<'employeeSkills'>>;
+  profile?: Awaited<ReturnType<typeof effectiveProfile>> | null;
+  personRequests?: R<'requests'>[];
+  sessionsById?: Map<number, R<'sessions'>>;
+  sessionRequests?: R<'requests'>[];
+}
+
 export interface EligibilityOptions {
   ignoreRequestId?: number;
   /** Pre-loaded rules, to evaluate many sessions at once. */
   rules?: EligibilityRule[];
+  preload?: EligibilityPreload;
 }
 
 export async function eligibility(
@@ -96,8 +108,9 @@ export async function eligibility(
   sessionId: number,
   opts: EligibilityOptions = {},
 ): Promise<Eligibility> {
-  const dir = await directory(ctx);
-  const session = await ctx.store.one('sessions', { id: sessionId });
+  const pre = opts.preload;
+  const dir = pre?.dir ?? (await directory(ctx));
+  const session = pre?.session ?? (await ctx.store.one('sessions', { id: sessionId }));
   if (!session) throw notFound('Session');
   const rules = new Map((opts.rules ?? (await loadRules(ctx))).map((r) => [r.code, r]));
   const errors: EligibilityIssue[] = [];
@@ -114,8 +127,8 @@ export async function eligibility(
   const hard = (message: string) => errors.push({ code: 'CUTOFF_DAYS', severity: 'BLOCK', message });
 
   const person = dir.people.get(personId);
-  const skills = await ctx.store.find('skills', { id: session.skillId });
-  const skillName = skills[0]?.name ?? 'This skill';
+  const skillName =
+    pre?.skillName ?? (await ctx.store.find('skills', { id: session.skillId }))[0]?.name ?? 'This skill';
   const base = { currentLevel: 0, requirement: null, targetLevel: 0 } as const;
   const minReasonFor = () =>
     session.costHalalas > 0 && rule('REASON_MIN_LENGTH_PAID').enabled
@@ -156,7 +169,7 @@ export async function eligibility(
   let currentLevel = 0;
   let requirement: Eligibility['requirement'] = null;
   let targetLevel = 0;
-  const levels = await levelsOf(ctx, personId);
+  const levels = pre?.levels ?? (await levelsOf(ctx, personId));
   currentLevel = levels.get(session.skillId)?.skillLevel ?? 0;
   if (!pos)
     fail('POSITION_MAPPED', `${person.fullName} is not mapped to a position in the Job Skills Matrix.`);
@@ -166,7 +179,8 @@ export async function eligibility(
         'PROFILE_APPROVED',
         `The ${pos.name} skill profile has never been approved — HR must approve it first.`,
       );
-    const need = (await effectiveProfile(ctx, pos)).get(session.skillId);
+    const prof = pre?.profile !== undefined ? pre.profile! : await effectiveProfile(ctx, pos);
+    const need = prof.get(session.skillId);
     requirement = need?.requirement ?? null;
     targetLevel = need?.targetLevel ?? 0;
     if (!need || need.requirement === 'U') {
@@ -185,11 +199,22 @@ export async function eligibility(
       `Current level L${currentLevel} is outside this session's band (L${session.bandFrom}–L${session.bandTo}).`,
     );
 
-  const mine = (await ctx.store.find('requests', { personId })).filter((r) => r.id !== opts.ignoreRequestId);
+  const mine = (pre?.personRequests ?? (await ctx.store.find('requests', { personId }))).filter(
+    (r) => r.id !== opts.ignoreRequestId,
+  );
+  const loadSessionsByIds = async (ids: number[]) => {
+    if (!ids.length) return [];
+    if (pre?.sessionsById) {
+      const missing = ids.filter((id) => !pre.sessionsById!.has(id));
+      if (missing.length) {
+        for (const s of await ctx.store.find('sessions', { id: missing })) pre.sessionsById.set(s.id, s);
+      }
+      return ids.map((id) => pre.sessionsById!.get(id)).filter((s): s is R<'sessions'> => !!s);
+    }
+    return ctx.store.find('sessions', { id: ids });
+  };
   const active = mine.filter((r) => ACTIVE_STATUSES.includes(r.statusCode as RequestStatus));
-  const activeSessions = active.length
-    ? await ctx.store.find('sessions', { id: [...new Set(active.map((r) => r.sessionId))] })
-    : [];
+  const activeSessions = await loadSessionsByIds([...new Set(active.map((r) => r.sessionId))]);
   const sesOf = (r: R<'requests'>) => activeSessions.find((s) => s.id === r.sessionId);
   if (active.some((r) => r.sessionId === sessionId))
     fail('DUPLICATE_REQUEST', 'There is already an active request for this session.');
@@ -212,9 +237,7 @@ export async function eligibility(
   if (thisYear.length >= limit)
     fail('YEARLY_LIMIT', `Request limit reached (${thisYear.length} of ${limit} for ${year}).`);
   if (session.costHalalas > 0 && rule('YEARLY_COST_CAP').enabled) {
-    const yearSessions = thisYear.length
-      ? await ctx.store.find('sessions', { id: [...new Set(thisYear.map((r) => r.sessionId))] })
-      : [];
+    const yearSessions = await loadSessionsByIds([...new Set(thisYear.map((r) => r.sessionId))]);
     const spent = thisYear.reduce(
       (a, r) => a + (yearSessions.find((s) => s.id === r.sessionId)?.costHalalas ?? 0),
       0,
@@ -227,7 +250,10 @@ export async function eligibility(
       );
   }
 
-  const taken = seatsTaken(session, await ctx.store.find('requests', { sessionId }));
+  const taken = seatsTaken(
+    session,
+    pre?.sessionRequests ?? (await ctx.store.find('requests', { sessionId })),
+  );
   const willWaitlist = taken >= session.capacity;
   if (willWaitlist)
     fail('SEATS_FULL', 'Session is full — the request will join the waitlist after approval.');

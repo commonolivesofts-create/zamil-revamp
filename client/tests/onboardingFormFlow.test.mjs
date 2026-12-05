@@ -6,22 +6,22 @@ import {
   orientationReviewSections,
   orientationStepErrors,
   orientationValidationFields,
-} from '../src/features/hr-recruitment/orientation/orientationForm.js'
+} from '../src/features/hr/recruitment/orientation-training/orientationForm.js'
 import {
   blankProbation,
   probationFormFromRecord,
   probationReviewSections,
   probationStepErrors,
   probationValidationFields,
-} from '../src/features/hr-recruitment/probation/probationForm.js'
+} from '../src/features/hr/recruitment/probation-evaluation/probationForm.js'
 import {
   activeRecruitmentErrors,
   recruitmentValidation,
-} from '../src/features/hr-recruitment/shared/recruitmentFieldErrors.js'
+} from '../src/features/hr/recruitment/shared/recruitmentFieldErrors.js'
 import {
   recruitmentStepProgress,
   reviewCompletion,
-} from '../src/features/hr-recruitment/shared/recruitmentSteps.js'
+} from '../src/features/hr/recruitment/shared/recruitmentSteps.js'
 
 const employee = {
   name: 'Sample Employee',

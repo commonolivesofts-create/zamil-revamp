@@ -8,7 +8,7 @@ import { describe, it } from 'node:test';
 import {
   INTERVIEW_FORM_CODE,
   createInterviewAssessmentService,
-} from '../src/modules/hr/interview-assessments/interviewAssessment.service.js';
+} from '../src/modules/hr/recruitment/interview-assessment/interviewAssessment.service.js';
 
 function setup({ status = 'Incomplete', live = true } = {}) {
   const calls = { submit: [], sent: [] };

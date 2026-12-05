@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTouristVisaService } from '../src/modules/hr/tourist-visa-letters/tourist-visa-letter.service.js';
-import { writeBody } from '../src/modules/hr/tourist-visa-letters/tourist-visa-letter.validation.js';
+import { createTouristVisaService } from '../src/modules/hr/letters/tourist-visa-letter/touristVisaLetter.service.js';
+import { writeBody } from '../src/modules/hr/letters/tourist-visa-letter/touristVisaLetter.validation.js';
 
 const LETTER = {
   cur_date: '2026-11-07',

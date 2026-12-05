@@ -91,13 +91,23 @@ export function toSession(s: R<'sessions'>, L: SessionLookups): Session {
   };
 }
 
-export async function listSessions(ctx: Ctx, filter: { from?: string; to?: string; skillId?: number } = {}) {
-  let rows = await ctx.store.find('sessions', filter.skillId ? { skillId: filter.skillId } : {}, {
+export async function listSessions(
+  ctx: Ctx,
+  filter: { from?: string; to?: string; skillId?: number; statusCode?: string } = {},
+) {
+  const where: { skillId?: number; statusCode?: string } = {};
+  if (filter.skillId) where.skillId = filter.skillId;
+  if (filter.statusCode) where.statusCode = filter.statusCode;
+  let rows = await ctx.store.find('sessions', where, {
     orderBy: ['startDate', 'startTime'],
   });
   if (filter.from) rows = rows.filter((s) => s.endDate >= filter.from!);
   if (filter.to) rows = rows.filter((s) => s.startDate <= filter.to!);
-  const L = await sessionLookups(ctx);
+  if (!rows.length) return [];
+  const L = await sessionLookups(
+    ctx,
+    rows.map((s) => s.id),
+  );
   return rows.map((s) => toSession(s, L));
 }
 

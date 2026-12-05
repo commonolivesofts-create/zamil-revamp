@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createInterviewAssessmentService } from '../src/modules/hr/interview-assessments/interviewAssessment.service.js';
-import { createRequisitionService } from '../src/modules/hr/requisitions/requisition.service.js';
+import { createInterviewAssessmentService } from '../src/modules/hr/recruitment/interview-assessment/interviewAssessment.service.js';
+import { createRequisitionService } from '../src/modules/hr/recruitment/personnel-requisition/requisition.service.js';
 
 // Concurrent creates through the real services and repositories (audit §10.4). A simulated Oracle
 // connection yields before every statement so transactions interleave, shows each transaction only

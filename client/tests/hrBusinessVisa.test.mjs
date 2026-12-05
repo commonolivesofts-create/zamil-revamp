@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { authorizedNavigation, resolveNavigationEntries } from '../src/config/appNavigation.js'
 import { registry } from '../src/config/registry/index.js'
-import { NATIONALITIES } from '../src/features/hr-employee-services/businessVisa/nationalities.js'
+import { NATIONALITIES } from '../src/features/hr/letters/business-visa-request/nationalities.js'
 import {
   blankRequest,
   createBusinessVisaService,
@@ -15,7 +15,7 @@ import {
   readRequest,
   requestBody,
   validateRequest,
-} from '../src/features/hr-employee-services/businessVisa/businessVisaService.js'
+} from '../src/features/hr/letters/business-visa-request/businessVisaService.js'
 
 const FORM = {
   ...blankRequest('2026-11-04'),

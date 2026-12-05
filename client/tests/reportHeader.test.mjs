@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises'
 const read = (path) => readFile(new URL(`../src/${path}`, import.meta.url), 'utf8')
 
 test('the refresh stamp lives in the title block, not the action row', async () => {
-  const jsx = await read('features/hr-recruitment/shared/components/InsightReport.jsx')
+  const jsx = await read('features/hr/recruitment/shared/components/InsightReport.jsx')
   const title = jsx.match(/<div className="zrv-ir-head__title">([\s\S]*?)<\/div>/)?.[1] ?? ''
   assert.match(title, /zrv-ir-stamp/)
   const actions =
@@ -17,7 +17,7 @@ test('the refresh stamp lives in the title block, not the action row', async () 
 })
 
 test('utility actions are compact and keep accessible labels', async () => {
-  const jsx = await read('features/hr-recruitment/shared/components/InsightReport.jsx')
+  const jsx = await read('features/hr/recruitment/shared/components/InsightReport.jsx')
   assert.match(jsx, /zrv-ir-btn--utility/g)
   assert.match(jsx, /zrv-ir-btn__label/)
   assert.match(jsx, /aria-label=\{T\.filter\}/)

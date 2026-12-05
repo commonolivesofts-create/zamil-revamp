@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { searchPattern } from '../../../database/queryHelpers.js';
 import { idOut, iso, rows, userName, UTC_NOW } from '../forms/forms.repository.js';
 
 /*
@@ -243,7 +244,7 @@ export async function searchAccounts(connection, { search, limit }) {
       FETCH FIRST :limit ROWS ONLY`,
     {
       exact: search,
-      pattern: `%${search.toUpperCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`,
+      pattern: searchPattern(search),
       limit,
     },
     { USER_ID: ID },

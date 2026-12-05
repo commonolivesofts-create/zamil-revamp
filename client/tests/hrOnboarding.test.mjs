@@ -14,7 +14,7 @@ import {
   resolveNavigationEntries,
 } from '../src/config/appNavigation.js'
 import { registeredModules, registry } from '../src/config/registry/index.js'
-import { resolveDemoMode } from '../src/features/hr-recruitment/hrRecruitmentConfig.js'
+import { resolveDemoMode } from '../src/features/hr/recruitment/shared/hrRecruitmentConfig.js'
 import { createCsrfStore } from '../src/services/api/csrfStore.js'
 import {
   readEmployee,
@@ -22,11 +22,14 @@ import {
   readOrientation,
   readProbation,
   readReport,
-} from '../src/features/hr-recruitment/hrRecruitmentContract.js'
-import { createHrRecruitmentServices } from '../src/features/hr-recruitment/hrRecruitmentService.js'
-import { createDemoClient } from '../src/features/hr-recruitment/demo/demoClient.js'
-import { DEMO_EMPLOYEES, DEMO_LOOKUPS } from '../src/features/hr-recruitment/demo/demoData.js'
-import { RECRUITMENT_FLOW } from '../src/features/hr-recruitment/shared/recruitmentFlow.js'
+} from '../src/features/hr/recruitment/shared/hrRecruitmentContract.js'
+import { createHrRecruitmentServices } from '../src/features/hr/recruitment/shared/hrRecruitmentService.js'
+import { createDemoClient } from '../src/features/hr/recruitment/shared/demo/demoClient.js'
+import {
+  DEMO_EMPLOYEES,
+  DEMO_LOOKUPS,
+} from '../src/features/hr/recruitment/shared/demo/demoData.js'
+import { RECRUITMENT_FLOW } from '../src/features/hr/recruitment/shared/recruitmentFlow.js'
 import {
   SESSION_KEYS,
   addWorkdays,
@@ -46,7 +49,7 @@ import {
   sessionHours,
   totalHours,
   validateOrientation,
-} from '../src/features/hr-recruitment/orientation/orientationModel.js'
+} from '../src/features/hr/recruitment/orientation-training/orientationModel.js'
 import {
   PASS_MARK,
   QUICK_PICKS,
@@ -67,7 +70,7 @@ import {
   validateProbation,
   withEmployee,
   withFormType,
-} from '../src/features/hr-recruitment/probation/probationModel.js'
+} from '../src/features/hr/recruitment/probation-evaluation/probationModel.js'
 import {
   ALL_DEPARTMENTS,
   PAGE_SIZE,
@@ -87,12 +90,12 @@ import {
   withBom,
   yearlyFlow,
   yearsBetween,
-} from '../src/features/hr-recruitment/report/periodwiseModel.js'
-import { createDemoReportRows } from '../src/features/hr-recruitment/demo/demoData.js'
+} from '../src/features/hr/reports/employee-report/periodwiseModel.js'
+import { createDemoReportRows } from '../src/features/hr/recruitment/shared/demo/demoData.js'
 import { SESSION_TOKEN, recordingFetch, success } from './helpers/http.mjs'
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
-const FEATURE = '../src/features/hr-recruitment/'
+const FEATURE = '../src/features/hr/recruitment/'
 const HEADS = DEMO_LOOKUPS.orientation.departmentHeads
 const session = (overrides = {}) => ({
   headCode: 'HEAD_HR_A',
@@ -666,7 +669,9 @@ test('employee report service uses the contractor employee lookup and paginated 
 })
 
 test('employee report page always sends both dates, in order', async () => {
-  const page = (await read(`${FEATURE}report/EmployeeReportPage.jsx`)).replace(/\s+/g, ' ')
+  const page = (
+    await read('../src/features/hr/reports/employee-report/EmployeeReportPage.jsx')
+  ).replace(/\s+/g, ' ')
   // Blank dates are the legacy "Since 2000" period up to today; the API requires both.
   assert.match(page, /dateFrom: dateFrom \|\| SINCE, dateTo: dateTo \|\| businessToday\(\)/)
   assert.match(page, /dateTo: dateFrom && dateTo && dateTo < dateFrom \? I\.dateOrder : ''/)
@@ -748,7 +753,7 @@ test('orientation page: flow step 4 keeps the styled editor and uses backend emp
   assert.match(picker, /event\.key === ["']Escape["'] && open/)
   assert.match(picker, /event\.key === ["']ArrowDown["']/)
   assert.match(picker, /role="status"\s+aria-live="polite"/)
-  const page = await read(`${FEATURE}orientation/OrientationPage.jsx`)
+  const page = await read(`${FEATURE}orientation-training/OrientationPage.jsx`)
   assert.match(page, /<EmployeeLookup\s+id="ori-name"\s+label=\{T\.labels\.name\}\s+required/)
   assert.match(page, /loadLookups=\{\(signal\) => service\.getLookups\(\{ signal \}\)\}/)
   assert.match(page, /service\.employeeSetup\(picked\.employeeNumber\)/)
@@ -768,7 +773,7 @@ test('orientation page: flow step 4 keeps the styled editor and uses backend emp
   )
   // The report is its own page, opened on the schedule's table (Shared or Plant).
   assert.match(page, /leave\(`\$\{BASE\}\/report\?flag=\$\{savedRecord\?\.flag \|\| ['"]N['"]\}`\)/)
-  const report = await read(`${FEATURE}orientation/OrientationReportPage.jsx`)
+  const report = await read(`${FEATURE}orientation-training/OrientationReportPage.jsx`)
   assert.match(
     report,
     /pathOf=\{\(row\) => `\$\{BASE\}\/\$\{row\.scheduleId\}\?flag=\$\{row\.flag\}`\}/,
@@ -793,10 +798,10 @@ test('fictional demo data: every demo person follows the "Sample …" pattern; n
   // "SURNAME, Firstname" was the incoming app's style for real-looking people.
   const sources = await Promise.all(
     [
-      `${FEATURE}demo/demoData.js`,
-      `${FEATURE}hrRecruitmentText.js`,
-      `${FEATURE}orientation/orientationModel.js`,
-      `${FEATURE}probation/probationModel.js`,
+      `${FEATURE}shared/demo/demoData.js`,
+      `${FEATURE}shared/hrRecruitmentText.js`,
+      `${FEATURE}orientation-training/orientationModel.js`,
+      `${FEATURE}probation-evaluation/probationModel.js`,
     ].map(read),
   )
   for (const source of sources)
@@ -1188,7 +1193,7 @@ test('probation page connects to backend supported fields', async () => {
     RECRUITMENT_FLOW.map((item) => item.id),
     ['requisition', 'interview', 'offer', 'orientation', 'probation'],
   )
-  const page = (await read(`${FEATURE}probation/ProbationPage.jsx`)).replace(/\s+/g, ' ')
+  const page = (await read(`${FEATURE}probation-evaluation/ProbationPage.jsx`)).replace(/\s+/g, ' ')
   assert.match(page, /loadLookups=\{\(signal\) => service\.getLookups\(\{ signal \}\)\}/)
   assert.match(page, /searchService=\{searchEmployees\}/)
   assert.match(
@@ -1208,7 +1213,7 @@ test('probation page connects to backend supported fields', async () => {
     /role="radiogroup"\s+aria-labelledby=\{`\$\{id\}-label`\}\s+aria-required="true"/,
   )
   assert.match(inputs, /<input\s+type="radio"\s+name=\{name\}/)
-  const text = await read(`${FEATURE}hrRecruitmentText.js`)
+  const text = await read(`${FEATURE}shared/hrRecruitmentText.js`)
   assert.match(text, /officialEn: ["']Performance Appraisal Form \(PAF\) for Probation Period["']/)
   assert.match(text, /officialAr:/)
 })
@@ -1622,7 +1627,9 @@ test('report page: outside the flow, server rows and summary, column chooser, si
     false,
     'the report is not part of the flow',
   )
-  const page = (await read(`${FEATURE}report/PeriodwiseEmployeesPage.jsx`)).replace(/\s+/g, ' ')
+  const page = (
+    await read('../src/features/hr/reports/employee-report/PeriodwiseEmployeesPage.jsx')
+  ).replace(/\s+/g, ' ')
   assert.equal(/<FlowNav|<RecruitmentShell/.test(page), false)
   assert.match(
     page,
@@ -1667,7 +1674,7 @@ test('report page: outside the flow, server rows and summary, column chooser, si
   )
   assert.match(
     await readFile(
-      new URL('../src/features/hr-recruitment/shared/reportExport.js', import.meta.url),
+      new URL('../src/features/hr/recruitment/shared/reportExport.js', import.meta.url),
       'utf8',
     ),
     /new Blob\(\[withBom\(csv\)\], \{ type: ['"]text\/csv;charset=utf-8['"] \}\)/,
@@ -1802,7 +1809,8 @@ test('orientation, probation and employee report use backend HR permissions', ()
 // ------------------------------------------------------------ orientation: legacy CI3 rules (nht-new.php)
 
 test('orientation (legacy): days, time, statuses, save and submit rules', async () => {
-  const legacy = await import('../src/features/hr-recruitment/orientation/orientationLegacy.js')
+  const legacy =
+    await import('../src/features/hr/recruitment/orientation-training/orientationLegacy.js')
   assert.equal(legacy.orientationDays('2026-10-25', '2026-10-25'), 0, 'the same day is 0')
   assert.equal(legacy.orientationDays('2026-10-25', '2026-10-28'), 3)
   assert.equal(legacy.orientationDays('2026-10-25', '2026-10-24'), '')
