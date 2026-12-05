@@ -4,6 +4,7 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
 import { ConfirmDialog } from '@/features/security-administration/components/AdminUi.jsx'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
+import { deleteFeedback, recordFeedback } from '@/components/feedback/actionFeedback.js'
 import usePermissions from '@/features/access/usePermissions.js'
 import { HR_RECRUITMENT_ACTIONS as ACTIONS } from '../shared/hrRecruitmentActions.js'
 import { COMMON_TEXT, INTERVIEW_TEXT as T } from '../shared/hrRecruitmentText.js'
@@ -247,10 +248,11 @@ function InterviewEditor({
     if (!canSave) return editor.showProblem(T.readOnly || COMMON_TEXT.readOnly)
     if (!navigation.validateAll()) return
     setSaving(true)
+    const isUpdate = Boolean(editor.recordId)
     try {
       const outcome = await editor.perform(saveRecord, {
         success: (result) =>
-          `${T.saved(result.assessmentNumber)} Status: ${T.status[result.status] || result.status}.`,
+          recordFeedback('Interview assessment', result.assessmentNumber, { updated: isUpdate }),
         navigateOnCreate: false,
       })
       if (outcome.status === 'success')
@@ -293,7 +295,12 @@ function InterviewEditor({
           await service.remove(record.assessmentId)
           return true
         },
-        { success: T.deleted },
+        {
+          success: deleteFeedback(
+            'Interview assessment',
+            record.assessmentNumber || record.assessmentId,
+          ),
+        },
       )
       .then((outcome) => {
         if (outcome.status === 'success') navigate(BASE, { replace: true })

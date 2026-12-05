@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import usePermissions from '@/features/access/usePermissions.js'
+import { recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
 import { useRecruitmentForm } from '@/features/hr/recruitment/shared/useRecruitmentForm.js'
 import { NewFormDialog } from '@/features/hr/recruitment/shared/components/RecruitmentDialogs.jsx'
@@ -217,13 +218,21 @@ function IdeaEditor({ lookups, initial }) {
       )
       return
     }
+    const isUpdate = Boolean(editor.recordId)
     editor.perform(
       async ({ saved }) => {
         const result = await ideaService.save(editor.recordId, form)
         saved(result)
         return result
       },
-      { success: (result) => `Idea ${result.idNo} saved as draft; feasibility recalculated.` },
+      {
+        success: (result) =>
+          recordFeedback('Idea', result.idNo, {
+            updated: isUpdate,
+            draft: true,
+            suffix: 'Feasibility recalculated.',
+          }),
+      },
     )
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))

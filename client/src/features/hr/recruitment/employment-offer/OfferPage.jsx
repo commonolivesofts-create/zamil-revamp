@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { ConfirmDialog } from '@/features/security-administration/components/AdminUi.jsx'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
+import { deleteFeedback, recordFeedback } from '@/components/feedback/actionFeedback.js'
 import usePermissions from '@/features/access/usePermissions.js'
 import { HR_RECRUITMENT_ACTIONS as ACTIONS } from '../shared/hrRecruitmentActions.js'
 import { COMMON_TEXT, OFFER_TEXT as T } from '../shared/hrRecruitmentText.js'
@@ -301,10 +302,13 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
     if (!canSave) return editor.showProblem(COMMON_TEXT.readOnly)
     if (!navigation.validateAll()) return
     setSaving(true)
+    const isUpdate = Boolean(editor.recordId)
     try {
       const outcome = await editor.perform(saveRecord, {
         success: (result) =>
-          `${T.saved(result.offerNumber || result.offerId)} Status: ${T.status[result.status] || result.status}.`,
+          recordFeedback('Employment offer', result.offerNumber || result.offerId, {
+            updated: isUpdate,
+          }),
       })
       if (outcome.status === 'success')
         editor.resetToSaved(outcome.value, offerFormFromRecord(outcome.value))
@@ -346,10 +350,13 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
           await service.remove(record.offerId)
           return true
         },
-        { success: T.deleted },
+        {
+          success: deleteFeedback('Employment offer', record.offerNumber || record.offerId),
+        },
       )
       .then((outcome) => {
         if (outcome.status === 'success') navigate(BASE, { replace: true })
+        else setDialog(null)
       })
   // Leaving with unsaved answers asks first (New form and Report).
   const leave = (path) => (editor.dirty ? setDialog({ path }) : navigate(path))

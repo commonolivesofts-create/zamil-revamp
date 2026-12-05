@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import { toast } from '@/components/feedback/toastStore.js'
+import { announceFeedback, showsInlineFeedback } from '@/components/feedback/actionFeedback.js'
 import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
 import { describeFailure } from '../adminFeedback.js'
@@ -55,23 +55,13 @@ export function Panel({ title, description, actions, children, className = '' })
   )
 }
 
-// Messages already raised as global toasts (each feedback object once, whatever re-renders it).
-const announcedFeedback = new WeakSet()
-// V1 Workflow Manager pages keep their inline messages; every other page shows them as toasts.
-const showsInline = () =>
-  typeof window === 'undefined' || /\/workflow-manager(\/|$)/.test(window.location.pathname)
-
 // Result of an action: success (status) or failure / unknown outcome (alert). Shown as a global
-// toast (top right). An unknown outcome is already reported by the API client's save-failure
-// toast, so it is not raised twice. On V1 Workflow Manager pages it stays inline.
+// toast (top right) once per feedback object. On V1 Workflow Manager pages it stays inline.
 export function Feedback({ feedback, onDismiss }) {
-  const inline = showsInline()
+  const inline = showsInlineFeedback()
   useEffect(() => {
-    if (inline || !feedback || announcedFeedback.has(feedback)) return
-    announcedFeedback.add(feedback)
-    const { kind, message, details = [] } = feedback
-    if (kind === 'success') toast.success(message, { title: 'Done', details })
-    else if (kind !== 'unknown') toast.error(message, { title: 'Could not complete this', details })
+    if (inline || !feedback) return
+    announceFeedback(feedback)
   }, [inline, feedback])
   if (!feedback || !inline) return null
   const { kind, message, details = [] } = feedback

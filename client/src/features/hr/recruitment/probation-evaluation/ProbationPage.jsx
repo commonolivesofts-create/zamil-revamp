@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
+import { recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { enDate, initials } from '../shared/hrFormat.js'
@@ -189,6 +190,7 @@ function ProbationEditor({ lookups, record: savedRecord }) {
   const save = async () => {
     if (locked || saving || editor.pending || !navigation.validateAll()) return
     setSaving(true)
+    const isUpdate = Boolean(editor.recordId)
     try {
       const outcome = await editor.perform(
         async ({ saved: done }) => {
@@ -198,7 +200,10 @@ function ProbationEditor({ lookups, record: savedRecord }) {
         },
         {
           success: (result) =>
-            `Probation evaluation ${result.evaluationNumber} saved. Status: ${STATUS_TEXT[result.status] || result.status}.`,
+            recordFeedback('Probation evaluation', result.evaluationNumber, {
+              updated: isUpdate,
+              draft: true,
+            }),
         },
       )
       if (outcome.status === 'success')

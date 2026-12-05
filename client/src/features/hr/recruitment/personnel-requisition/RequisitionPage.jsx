@@ -7,6 +7,7 @@ import { useResource } from '@/features/security-administration/useAdminData.js'
 import usePermissions from '@/features/access/usePermissions.js'
 import { ConfirmDialog } from '@/features/security-administration/components/AdminUi.jsx'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
+import { deleteFeedback, recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 import { COMMON_TEXT, REQUISITION_TEXT as T } from '../shared/hrRecruitmentText.js'
 import { attachmentsSupported, hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
@@ -239,6 +240,7 @@ function RequisitionEditor({
       return
     }
     setSaving(true)
+    const isUpdate = Boolean(editor.recordId)
     try {
       return await editor.perform(
         async ({ saved }) => {
@@ -251,7 +253,13 @@ function RequisitionEditor({
           saved(result)
           return result
         },
-        { success: (result) => T.saved(result.requisitionNumber, result.status) },
+        {
+          success: (result) =>
+            recordFeedback('Personnel requisition', result.requisitionNumber, {
+              updated: isUpdate,
+              draft: true,
+            }),
+        },
       )
     } finally {
       setSaving(false)
@@ -304,6 +312,7 @@ function RequisitionEditor({
           return result
         },
         {
+          successTitle: 'Submitted',
           success: (result) =>
             result.resumed
               ? T.submitted.resumed(result.record.requisitionNumber)
@@ -341,10 +350,16 @@ function RequisitionEditor({
           await service.deleteDraft(record.requisitionId)
           return true
         },
-        { success: T.deleted },
+        {
+          success: deleteFeedback(
+            'Personnel requisition',
+            record.requisitionNumber || record.requisitionId,
+          ),
+        },
       )
       .then((outcome) => {
         if (outcome.status === 'success') navigate(BASE, { replace: true })
+        else setDialog(null)
       })
   // Leaving with unsaved answers asks first (New form and Report).
   const leave = (path) => (editor.dirty ? setDialog({ path }) : navigate(path))

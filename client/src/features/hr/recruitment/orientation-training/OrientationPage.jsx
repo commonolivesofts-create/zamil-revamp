@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router'
 import useAuth from '@/features/auth/useAuth.js'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
+import { recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
 import { COMMON_TEXT, ORIENTATION_TEXT as T } from '../shared/hrRecruitmentText.js'
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
@@ -236,6 +237,7 @@ function OrientationEditor({ lookups, record: savedRecord }) {
   }
   const save = async () => {
     setSaving(true)
+    const isUpdate = Boolean(editor.recordId)
     try {
       const outcome = await editor.perform(
         async ({ saved }) => {
@@ -247,7 +249,13 @@ function OrientationEditor({ lookups, record: savedRecord }) {
           saved(result)
           return result
         },
-        { success: (result) => `${T.saved(result.scheduleNumber)} Status: Draft.` },
+        {
+          success: (result) =>
+            recordFeedback('Orientation training', result.scheduleNumber, {
+              updated: isUpdate,
+              draft: true,
+            }),
+        },
       )
       if (outcome.status === 'success')
         editor.resetToSaved(outcome.value, orientationFormFromRecord(outcome.value))
