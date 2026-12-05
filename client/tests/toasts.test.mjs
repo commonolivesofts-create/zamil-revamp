@@ -2,7 +2,16 @@
 // report of a save that did not reach the server.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MAX_VISIBLE, createToastStore } from '../src/components/feedback/toastStore.js'
+import { readFile } from 'node:fs/promises'
+import { MAX_VISIBLE, createToastStore, toast } from '../src/components/feedback/toastStore.js'
+import {
+  announceFeedback,
+  deleteFeedback,
+  inferErrorTitle,
+  inferSuccessTitle,
+  normalizeSuccessFeedback,
+  recordFeedback,
+} from '../src/components/feedback/actionFeedback.js'
 import { createApiClient, describeWriteFailure } from '../src/services/api/apiClient.js'
 import { createCsrfStore } from '../src/services/api/csrfStore.js'
 
@@ -77,4 +86,80 @@ test('a save that does not reach the server is reported once through onWriteFail
   assert.equal(reported.length, 1)
   assert.equal(describeWriteFailure({ code: 'TIMEOUT' }).title, 'The server is taking too long')
   assert.equal(describeWriteFailure({ status: 500 }).title, 'The server could not save this')
+})
+
+test('standard feedback helpers distinguish save, update, delete and action errors', () => {
+  assert.deepEqual(recordFeedback('Personnel requisition', 'PR-101', { draft: true }), {
+    title: 'Saved',
+    message: 'Personnel requisition PR-101 saved as a draft.',
+  })
+  assert.deepEqual(
+    recordFeedback('Personnel requisition', 'PR-101', { updated: true, draft: true }),
+    {
+      title: 'Updated',
+      message: 'Personnel requisition PR-101 updated.',
+    },
+  )
+  assert.deepEqual(deleteFeedback('Employment offer', 'OF-09'), {
+    title: 'Deleted',
+    message: 'Employment offer OF-09 deleted.',
+  })
+  assert.equal(inferSuccessTitle('Workflow deleted.'), 'Deleted')
+  assert.equal(inferSuccessTitle('Template updated.'), 'Updated')
+  assert.equal(inferSuccessTitle('role.pdf removed.'), 'Removed')
+  assert.equal(inferSuccessTitle('The request was cancelled.'), 'Cancelled')
+  assert.equal(inferErrorTitle({ permissionChanged: true }), 'Permission denied')
+  assert.equal(inferErrorTitle({ stale: true }), 'Update conflict')
+  assert.equal(inferErrorTitle({ details: ['Name required'] }), 'Check the highlighted fields')
+  assert.deepEqual(normalizeSuccessFeedback('Workflow deleted.'), {
+    kind: 'success',
+    title: 'Deleted',
+    message: 'Workflow deleted.',
+    details: [],
+  })
+  assert.deepEqual(
+    normalizeSuccessFeedback({
+      kind: 'warning',
+      title: 'Partially deleted',
+      message: '2 of 3 requisitions deleted; 1 could not be deleted.',
+      details: ['Approved records cannot be deleted.'],
+    }),
+    {
+      kind: 'warning',
+      title: 'Partially deleted',
+      message: '2 of 3 requisitions deleted; 1 could not be deleted.',
+      details: ['Approved records cannot be deleted.'],
+    },
+  )
+})
+
+test('announceFeedback dedupes repeated feedback and skips global apiClient write failures', () => {
+  toast.clear()
+  const item = { kind: 'success', title: 'Deleted', message: 'Offer OF-09 deleted.' }
+  assert.equal(announceFeedback(item), true)
+  assert.equal(announceFeedback(item), false)
+  assert.equal(announceFeedback({ ...item, toasted: true }), false)
+  assert.equal(announceFeedback({ kind: 'unknown', message: 'Timeout' }), false)
+  assert.equal(announceFeedback({ kind: 'error', message: 'Down', globalWriteFailure: true }), false)
+  assert.equal(toast.getSnapshot().length, 1)
+  assert.equal(toast.getSnapshot()[0].title, 'Deleted')
+  assert.equal(toast.getSnapshot()[0].message, 'Offer OF-09 deleted.')
+  toast.clear()
+})
+
+test('source: delete and workflow popups raise toasts before unmount and preserve titles', async () => {
+  const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
+  const bulk = await read('../src/features/hr/recruitment/shared/useReportBulkDelete.jsx')
+  assert.match(bulk, /title:\s*'Deleted'/)
+  assert.match(bulk, /title:\s*'Partially deleted'/)
+  const appraisalReport = await read(
+    '../src/features/hr/talent-management/performance-appraisal/AppraisalReportPage.jsx',
+  )
+  assert.match(appraisalReport, /deleteFeedback\('Performance appraisal'/)
+  const wf2Action = await read('../src/features/workflow-manager-v2/useWf2Action.js')
+  assert.match(wf2Action, /inferSuccessTitle\(/)
+  assert.doesNotMatch(wf2Action, /title:\s*'Saved'/)
+  const adminData = await read('../src/features/security-administration/useAdminData.js')
+  assert.match(adminData, /announceFeedback\(/)
+  assert.match(adminData, /toasted\s*=\s*true/)
 })

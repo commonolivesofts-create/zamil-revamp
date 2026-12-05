@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
+import { recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { ConfirmDialog } from '@/features/security-administration/components/AdminUi.jsx'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
 import {
@@ -263,6 +264,7 @@ function TransferEditor({ lookups, record, user }) {
   const save = () => {
     if (locked) return
     if (!check(false)) return
+    const isUpdate = Boolean(editor.recordId)
     editor.perform(
       async ({ saved: keep }) => {
         const result = await service.save(
@@ -273,7 +275,13 @@ function TransferEditor({ lookups, record, user }) {
         keep(result)
         return result
       },
-      { success: (result) => T.saved(result.transferNumber) },
+      {
+        success: (result) =>
+          recordFeedback('Transfer request', result.transferNumber, {
+            updated: isUpdate,
+            draft: true,
+          }),
+      },
     )
   }
   const requestSubmit = () => {
@@ -286,6 +294,7 @@ function TransferEditor({ lookups, record, user }) {
   }
   const submit = () => {
     setDialog(null)
+    const isUpdate = Boolean(editor.recordId)
     editor.perform(
       async ({ saved: keep }) => {
         const result = await service.save(
@@ -296,7 +305,13 @@ function TransferEditor({ lookups, record, user }) {
         keep(result)
         return result
       },
-      { success: (result) => T.saved(result.transferNumber) },
+      {
+        success: (result) =>
+          recordFeedback('Transfer request', result.transferNumber, {
+            updated: isUpdate,
+            draft: true,
+          }),
+      },
     )
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))

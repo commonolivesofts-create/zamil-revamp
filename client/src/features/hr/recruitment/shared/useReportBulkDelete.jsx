@@ -66,20 +66,46 @@ export function useReportBulkDelete({
 
   const confirm = async () => {
     const rows = [...selected]
-    const outcome = await action.run(async () => {
-      const results = await Promise.allSettled(rows.map(remove))
-      const failed = results.find((result) => result.status === 'rejected')
-      if (failed) throw failed.reason
-      return rows.length
-    })
-    // The outcome of a delete is never certain enough to keep a stale selection:
-    // refresh the listing and clear the ticks, showing the failure feedback if
-    // the backend refused one of the rows.
+    let deletedCount = 0
+    const outcome = await action.run(
+      async () => {
+        const results = await Promise.allSettled(rows.map(remove))
+        const fulfilled = results.filter((result) => result.status === 'fulfilled')
+        const rejected = results.filter((result) => result.status === 'rejected')
+        deletedCount = fulfilled.length
+        if (rejected.length > 0 && deletedCount === 0) throw rejected[0].reason
+        return { deletedCount, failedCount: rejected.length, rejected }
+      },
+      {
+        success: ({ deletedCount: ok, failedCount, rejected }) => {
+          if (failedCount === 0) {
+            const label = rows.length === 1 ? labelOf?.(rows[0]) : ''
+            const itemNoun = singular ? `${singular.charAt(0).toUpperCase()}${singular.slice(1)}` : 'Record'
+            return {
+              title: 'Deleted',
+              message:
+                ok === 1 && label
+                  ? `${itemNoun} ${label} deleted.`
+                  : `${ok} ${ok === 1 ? singular : plural} deleted.`,
+            }
+          }
+          return {
+            kind: 'warning',
+            title: 'Partially deleted',
+            message: `${ok} of ${ok + failedCount} ${plural} deleted; ${failedCount} could not be deleted.`,
+            details: rejected.map((item) => item.reason?.message).filter(Boolean),
+          }
+        },
+      },
+    )
+    // Refresh the listing and clear ticks whenever rows were removed; errors already raised a toast.
     if (outcome.status === 'ignored') return
     setConfirming(false)
     action.setFeedback(null)
-    setSelected([])
-    setReloadToken((value) => value + 1)
+    if (outcome.status === 'success' || deletedCount > 0) {
+      setSelected([])
+      setReloadToken((value) => value + 1)
+    }
   }
 
   return {

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
+import { deleteFeedback } from '@/components/feedback/actionFeedback.js'
 import { useAdminAction } from '@/features/security-administration/useAdminData.js'
 import { ConfirmDialog } from '@/features/security-administration/components/AdminUi.jsx'
 import { monthRanges } from '@/features/hr/recruitment/shared/insightDates.js'
@@ -204,11 +205,12 @@ function AppraisalReportActions({ row, onClose, onChanged }) {
 
   const remove = async () => {
     const outcome = await action.run(() => hrEmployeeServices.appraisals.delete(row.appraisalId), {
-      success: R.deleted,
+      success: deleteFeedback('Performance appraisal', row.appraisalNumber || row.appraisalId),
     })
+    if (outcome.status === 'ignored') return
+    setConfirming(false)
+    action.setFeedback(null)
     if (outcome.status === 'success') {
-      setConfirming(false)
-      action.setFeedback(null)
       onChanged({})
       onClose()
     }

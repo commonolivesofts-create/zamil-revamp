@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import usePermissions from '@/features/access/usePermissions.js'
+import { recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { businessToday, enDate } from '@/features/hr/recruitment/shared/hrFormat.js'
@@ -179,13 +180,20 @@ function RewardEditor({ requestor, initial }) {
       editor.reject(stepOfErrors(next), 'Review the highlighted fields.')
       return
     }
+    const isUpdate = Boolean(editor.recordId)
     editor.perform(
       async ({ saved }) => {
         const result = await rewardService.save(editor.recordId, { ...form, lines }, employee)
         saved(result)
         return result
       },
-      { success: (result) => `Nomination ${result.requestNo} saved as draft.` },
+      {
+        success: (result) =>
+          recordFeedback('Reward nomination', result.requestNo, {
+            updated: isUpdate,
+            draft: true,
+          }),
+      },
     )
   }
 

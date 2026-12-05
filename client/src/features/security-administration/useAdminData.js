@@ -3,6 +3,11 @@ import usePermissions from '@/features/access/usePermissions.js'
 import { createLatestRequest, createSubmissionGuard } from './adminRequests.js'
 import { describeFailure } from './adminFeedback.js'
 import {
+  announceFeedback,
+  normalizeSuccessFeedback,
+  showsInlineFeedback,
+} from '@/components/feedback/actionFeedback.js'
+import {
   clearApiUnavailable,
   emitApiUnavailable,
   subscribeApiRetry,
@@ -102,7 +107,7 @@ export function useAdminAction() {
   const [feedback, setFeedback] = useState(null)
 
   const run = useCallback(
-    async (operation, { success, refreshAccess = false } = {}) => {
+    async (operation, { success, successTitle, refreshAccess = false } = {}) => {
       if (guard.isPending()) return { status: 'ignored' }
       setPending(true)
       setFeedback(null)
@@ -111,11 +116,22 @@ export function useAdminAction() {
       if (refreshAccess && (outcome.status === 'success' || outcome.status === 'unknown'))
         reloadPermissions()
       if (outcome.status === 'success') {
-        const message = typeof success === 'function' ? success(outcome.value) : success
-        if (message) setFeedback({ kind: 'success', message, details: [] })
+        const next = normalizeSuccessFeedback(success, outcome.value, successTitle)
+        if (next) {
+          if (!showsInlineFeedback()) {
+            announceFeedback(next)
+            next.toasted = true
+          }
+          setFeedback(next)
+        }
       } else if (outcome.status !== 'ignored') {
         const failure = describeFailure(outcome.error)
+        if (isGlobalDataLoadFailure(outcome.error)) failure.globalWriteFailure = true
         if (failure.permissionChanged) reloadPermissions()
+        if (!showsInlineFeedback()) {
+          announceFeedback(failure)
+          failure.toasted = true
+        }
         setFeedback(failure)
       }
       return outcome

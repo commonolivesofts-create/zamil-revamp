@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import usePermissions from '@/features/access/usePermissions.js'
+import { recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
 import { businessToday } from '@/features/hr/recruitment/shared/hrFormat.js'
 import { useRecruitmentForm } from '@/features/hr/recruitment/shared/useRecruitmentForm.js'
@@ -217,6 +218,7 @@ function VisaEditor({ lookups, initial }) {
       scrollToSection(first)
       return
     }
+    const isUpdate = Boolean(editor.recordId)
     editor.perform(
       async ({ saved: keep }) => {
         let result = await service.save(editor.recordId, form)
@@ -230,7 +232,10 @@ function VisaEditor({ lookups, initial }) {
         return result
       },
       {
-        success: (result) => `Business visa request ${result.requestNo || result.requestId} saved.`,
+        success: (result) =>
+          recordFeedback('Business visa request', result.requestNo || result.requestId, {
+            updated: isUpdate,
+          }),
       },
     )
   }

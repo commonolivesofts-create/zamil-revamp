@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import useAuth from '@/features/auth/useAuth.js'
 import usePermissions from '@/features/access/usePermissions.js'
+import { recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
 import { businessToday, enDate, initials } from '@/features/hr/recruitment/shared/hrFormat.js'
 import { useRecruitmentForm } from '@/features/hr/recruitment/shared/useRecruitmentForm.js'
@@ -169,13 +170,21 @@ function CharterEditor({ lookups, initial }) {
       )
       return
     }
+    const isUpdate = Boolean(editor.recordId)
     editor.perform(
       async ({ saved: keep }) => {
         const result = await charterService.save(editor.recordId, form)
         keep(result)
         return result
       },
-      { success: (result) => `Project charter for ${result.ideaNum || 'the idea'} saved.` },
+      {
+        success: (result) =>
+          recordFeedback(
+            'Project charter',
+            result.ideaNum ? `for ${result.ideaNum}` : '',
+            { updated: isUpdate },
+          ),
+      },
     )
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))

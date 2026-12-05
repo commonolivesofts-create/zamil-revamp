@@ -6,6 +6,7 @@ import {
   ResourceState,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
+import { deleteFeedback, recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { businessToday, enDate, initials } from '@/features/hr/recruitment/shared/hrFormat.js'
@@ -322,6 +323,7 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
   }
   const save = () => {
     if (locked || !check(true)) return
+    const isUpdate = Boolean(editor.recordId)
     editor.perform(
       async ({ saved: keep }) => {
         const value = await service.save(
@@ -333,7 +335,13 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
         keep(value)
         return value
       },
-      { success: (value) => T.saved(value.appraisalNumber) },
+      {
+        success: (value) =>
+          recordFeedback('Performance appraisal', value.appraisalNumber, {
+            updated: isUpdate,
+            draft: true,
+          }),
+      },
     )
   }
   const requestSubmit = () => {
@@ -341,6 +349,7 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
   }
   const submit = () => {
     setDialog(null)
+    const isUpdate = Boolean(editor.recordId)
     editor.perform(
       async ({ saved: keep }) => {
         const value = await service.save(
@@ -352,7 +361,13 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
         keep(value)
         return value
       },
-      { success: (value) => T.submitted(value.appraisalNumber) },
+      {
+        success: (value) =>
+          recordFeedback('Performance appraisal', value.appraisalNumber, {
+            updated: isUpdate,
+            draft: true,
+          }),
+      },
     )
   }
   const deleteRecord = () =>
@@ -362,10 +377,16 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
           await service.delete(saved.appraisalId)
           return true
         },
-        { success: T.deleted },
+        {
+          success: deleteFeedback(
+            'Performance appraisal',
+            saved?.appraisalNumber || saved?.appraisalId,
+          ),
+        },
       )
       .then((outcome) => {
         if (outcome.status === 'success') navigate(BASE, { replace: true })
+        else setDialog(null)
       })
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const onTabKey = (event) => {
