@@ -49,7 +49,7 @@ export default function Wf2OverviewPage() {
         )
       }
     >
-      <ResourceState resource={overview} label="overview" empty="No data." isEmpty={() => false} loadingVariant="content" skeletonPageChrome={false}>
+      <ResourceState resource={overview} label="overview" empty="No data." isEmpty={() => false} loadingVariant="dashboard" skeletonPageChrome={false}>
         {(data) => (
           <div className="zrv-wf2-stats">
             <StatTile icon="file-stack" label="Forms" value={data.forms.total} meta={`${data.forms.runtimeEnabled} live`} to={can(WF2.FORMS_VIEW) ? PATHS.forms : undefined} />

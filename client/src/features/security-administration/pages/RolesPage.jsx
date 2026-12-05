@@ -234,7 +234,12 @@ export default function RolesPage() {
               </label>
             </div>
 
-            <ResourceState resource={roles} label="roles" empty="No roles are defined.">
+            <ResourceState
+              resource={roles}
+              label="roles"
+              empty="No roles are defined."
+              loadingVariant="list"
+            >
               {({ pagination }) => (
                 <>
                   <div
@@ -424,6 +429,7 @@ export default function RolesPage() {
                     <ResourceState
                       resource={grants}
                       label="role permissions"
+                      loadingVariant="list"
                       empty="This role holds no permissions."
                       isEmpty={(data) => !data.some((grant) => grant.isActive)}
                     >

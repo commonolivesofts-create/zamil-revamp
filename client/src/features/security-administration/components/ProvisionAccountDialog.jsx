@@ -98,6 +98,7 @@ export default function ProvisionAccountDialog({ action, onClose, onProvisioned 
       <ResourceState
         resource={candidates}
         label="employees"
+        loadingVariant="content"
         empty="No employees without an account match this search."
       >
         {({ items, pagination }) => (

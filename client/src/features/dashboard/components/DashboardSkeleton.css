@@ -1,0 +1,655 @@
+
+/* ==========================================================
+   Dashboard skeleton loading
+   ========================================================== */
+
+.zrv-dashboard-skeleton {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+}
+
+.zrv-dashboard-skeleton *,
+.zrv-dashboard-skeleton *::before,
+.zrv-dashboard-skeleton *::after {
+  box-sizing: border-box;
+}
+
+.zrv-dashboard-skeleton .zrv-dws-scene {
+  flex: 1 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  opacity: 1;
+  transform: none;
+  animation: none;
+}
+
+.zrv-dws-shell {
+  width: 100%;
+  min-width: 0;
+  padding: 26px clamp(20px, 3vw, 40px);
+}
+
+.zrv-dws-block {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 0;
+}
+
+/* ==========================================================
+   Branding and social links
+   ========================================================== */
+
+.zrv-dws-brandbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  width: 100%;
+  margin-bottom: 34px;
+}
+
+.zrv-dws-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.zrv-dws-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 141px;
+  height: 56px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-solid);
+}
+
+.zrv-dws-brand-copy {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding-inline-start: 16px;
+  border-inline-start: 1px solid var(--line);
+}
+
+.zrv-dws-social {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.zrv-dws-social-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.zrv-dws-social-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  max-width: 100%;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-solid);
+}
+
+.zrv-dws-social-circle {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+}
+
+.zrv-dws-social-pill > .zrv-dws-block:last-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ==========================================================
+   Main dashboard layout
+   ========================================================== */
+
+.zrv-dws-main {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 0.8fr)
+    minmax(0, 1.2fr);
+  align-items: start;
+  gap: clamp(24px, 3vw, 44px);
+  width: 100%;
+  min-width: 0;
+}
+
+/* ==========================================================
+   Employee profile
+   ========================================================== */
+
+.zrv-dws-profile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  width: 100%;
+}
+
+.zrv-dws-date {
+  margin-bottom: 30px;
+}
+
+.zrv-dws-greeting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 18px;
+}
+
+.zrv-dws-greeting > .zrv-dws-block:last-child {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.zrv-dws-avatar-ring {
+  display: grid;
+  place-items: center;
+  width: 128px;
+  height: 128px;
+  max-width: 100%;
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: color-mix(
+    in srgb,
+    var(--primary) 8%,
+    var(--surface-2)
+  );
+}
+
+.zrv-dws-avatar {
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+}
+
+.zrv-dws-name {
+  margin-bottom: 22px;
+  border-radius: 8px;
+}
+
+.zrv-dws-profile-facts {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 16px;
+}
+
+.zrv-dws-profile-fact {
+  display: grid;
+  align-content: center;
+  gap: 9px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 14px;
+  border-inline-end: 1px solid var(--line);
+}
+
+.zrv-dws-profile-fact:first-child {
+  padding-inline-start: 0;
+}
+
+.zrv-dws-profile-fact:last-child {
+  border-inline-end: 0;
+}
+
+/* Employee social sharing */
+
+.zrv-dws-social--share {
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 8px;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-solid);
+}
+
+.zrv-dws-social--share .zrv-dws-social-pill {
+  height: 28px;
+}
+
+.zrv-dws-social-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+}
+
+/* ==========================================================
+   Workspace section
+   ========================================================== */
+
+.zrv-dws-workspace {
+  width: 100%;
+  min-width: 0;
+}
+
+.zrv-dws-workspace-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 34px;
+}
+
+.zrv-dws-workspace-label > .zrv-dws-block:last-child {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.zrv-dws-dot {
+  border-radius: 50%;
+}
+
+.zrv-dws-workspace-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 142px;
+  align-items: start;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* ==========================================================
+   Workspace card stack
+   ========================================================== */
+
+.zrv-dws-card-stack {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  margin-top: 8px;
+}
+
+.zrv-dws-card-stack::before,
+.zrv-dws-card-stack::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: '';
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: color-mix(
+    in srgb,
+    var(--primary) 9%,
+    var(--surface-2)
+  );
+  pointer-events: none;
+}
+
+.zrv-dws-card-stack::before {
+  transform: translate(-6px, -7px) rotate(-2deg);
+}
+
+.zrv-dws-card-stack::after {
+  transform: translate(-10px, -14px) rotate(-3deg);
+  opacity: 0.7;
+}
+
+.zrv-dws-workspace-card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  width: 100%;
+  min-width: 0;
+  min-height: 350px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface-solid);
+}
+
+.zrv-dws-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  margin-bottom: 9px;
+}
+
+.zrv-dws-card-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+}
+
+.zrv-dws-card-title {
+  margin-bottom: 8px;
+}
+
+.zrv-dws-card-description {
+  margin-bottom: 12px;
+}
+
+/* ==========================================================
+   HR forms and workspace rows
+   ========================================================== */
+
+.zrv-dws-workspace-rows {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+.zrv-dws-workspace-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface-2);
+}
+
+.zrv-dws-row-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+
+.zrv-dws-row-copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 6px;
+  min-width: 0;
+}
+
+.zrv-dws-row-arrow {
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+}
+
+/* ==========================================================
+   Right-side workspace navigation
+   HR / Finance / Approvals / Insights / Explore
+   ========================================================== */
+
+.zrv-dws-navigation {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  min-width: 0;
+  width: 100%;
+}
+
+.zrv-dws-nav-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 59px;
+  padding: 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface-solid);
+}
+
+.zrv-dws-nav-card--active {
+  background: color-mix(
+    in srgb,
+    var(--primary) 10%,
+    var(--surface-solid)
+  );
+
+  border-color: color-mix(
+    in srgb,
+    var(--primary) 20%,
+    var(--line)
+  );
+}
+
+.zrv-dws-nav-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+
+.zrv-dws-nav-copy {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 6px;
+}
+
+/* ==========================================================
+   Laptop responsive layout
+   ========================================================== */
+
+@media (max-width: 1200px) {
+  .zrv-dws-main {
+    grid-template-columns:
+      minmax(0, 0.85fr)
+      minmax(0, 1.15fr);
+
+    gap: 24px;
+  }
+
+  .zrv-dws-workspace-layout {
+    grid-template-columns: minmax(0, 1fr) 124px;
+  }
+
+  .zrv-dws-workspace-card {
+    padding: 16px;
+  }
+
+  .zrv-dws-profile-fact {
+    padding-inline: 10px;
+  }
+}
+
+/* ==========================================================
+   Tablet responsive layout
+   ========================================================== */
+
+@media (max-width: 1000px) {
+  .zrv-dws-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .zrv-dws-brandbar {
+    margin-bottom: 28px;
+  }
+
+  .zrv-dws-profile {
+    align-items: flex-start;
+  }
+
+  .zrv-dws-workspace-layout {
+    grid-template-columns: minmax(0, 1fr) 142px;
+  }
+}
+
+/* ==========================================================
+   Mobile responsive layout
+   ========================================================== */
+
+@media (max-width: 640px) {
+  .zrv-dws-shell {
+    padding: 16px;
+  }
+
+  .zrv-dws-brandbar {
+    gap: 16px;
+  }
+
+  .zrv-dws-brand {
+    gap: 10px;
+  }
+
+  .zrv-dws-logo {
+    width: 108px;
+    height: 46px;
+  }
+
+  .zrv-dws-brand-copy {
+    padding-inline-start: 10px;
+  }
+
+  .zrv-dws-brand-copy .zrv-dws-block {
+    max-width: 130px;
+  }
+
+  .zrv-dws-date {
+    margin-bottom: 22px;
+  }
+
+  .zrv-dws-avatar-ring {
+    width: 112px;
+    height: 112px;
+  }
+
+  .zrv-dws-avatar {
+    width: 94px;
+    height: 94px;
+  }
+
+  .zrv-dws-name {
+    height: 38px !important;
+  }
+
+  .zrv-dws-profile-facts {
+    gap: 12px;
+  }
+
+  .zrv-dws-profile-fact {
+    padding: 4px 8px;
+  }
+
+  .zrv-dws-workspace-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .zrv-dws-navigation {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .zrv-dws-nav-card {
+    flex-direction: column;
+    justify-content: center;
+    min-height: 70px;
+    padding: 7px 4px;
+  }
+
+  .zrv-dws-nav-copy {
+    flex: none;
+    width: 100%;
+  }
+
+  .zrv-dws-nav-icon {
+    width: 27px;
+    height: 27px;
+  }
+
+  .zrv-dws-workspace-card {
+    min-height: 0;
+    padding: 14px;
+  }
+}
+
+/* Extra small mobile screens */
+
+@media (max-width: 380px) {
+  .zrv-dws-shell {
+    padding: 12px;
+  }
+
+  .zrv-dws-brandbar {
+    gap: 12px;
+  }
+
+  .zrv-dws-profile-facts {
+    gap: 8px;
+  }
+
+  .zrv-dws-profile-fact {
+    padding-inline: 6px;
+  }
+
+  .zrv-dws-navigation {
+    gap: 4px;
+  }
+
+  .zrv-dws-nav-card {
+    min-height: 62px;
+    padding: 6px 3px;
+  }
+
+  .zrv-dws-nav-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .zrv-dws-workspace-row {
+    gap: 8px;
+    padding: 8px;
+  }
+}
+
+/* ==========================================================
+   Reduced motion
+   ========================================================== */
+
+html[data-motion='reduced']
+  .zrv-dashboard-skeleton
+  .zrv-dws-block::after {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zrv-dashboard-skeleton
+    .zrv-dws-block::after {
+    animation: none;
+  }
+
+  .zrv-dashboard-skeleton .zrv-dws-scene {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ==========================================================
+   Printing
+   ========================================================== */
+
+@media print {
+  .zrv-dashboard-skeleton {
+    display: none !important;
+  }
+}

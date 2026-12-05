@@ -1,3 +1,4 @@
+
 .zrv-content-skeleton {
   width: 100%;
   min-width: 0;
@@ -37,24 +38,29 @@
   width: 35%;
   height: 20px;
 }
+
 .zrv-content-skeleton--content .zrv-content-skeleton__visual > :last-child {
   width: 70%;
 }
+
 .zrv-content-skeleton__steps {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
+
 .zrv-content-skeleton__steps > span {
   height: 40px;
   border-radius: 11px;
 }
+
 .zrv-content-skeleton__layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
   align-items: start;
   gap: 14px;
 }
+
 .zrv-content-skeleton__panel {
   display: grid;
   align-content: start;
@@ -65,24 +71,29 @@
   border-radius: 20px;
   background: var(--surface-solid);
 }
+
 .zrv-content-skeleton__fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
+
 .zrv-content-skeleton__field {
   display: grid;
   gap: 8px;
   min-width: 0;
 }
+
 .zrv-content-skeleton__label {
   width: 42%;
   height: 10px;
 }
+
 .zrv-content-skeleton__input {
   height: 38px;
   border-radius: 10px;
 }
+
 .zrv-content-skeleton__actions {
   display: flex;
   justify-content: space-between;
@@ -90,21 +101,25 @@
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }
+
 .zrv-content-skeleton__actions > span {
   width: 100px;
   max-width: 40%;
   height: 34px;
   border-radius: 10px;
 }
+
 .zrv-content-skeleton__summary > :last-child {
   width: 65%;
 }
-/* Report page chrome: breadcrumb, title, actions and KPI cards. The real page
-   renders these above the table, so the skeleton reserves the same space. */
+
+/* Page header */
+
 .zrv-content-skeleton__page-head {
   display: grid;
   gap: 8px;
 }
+
 .zrv-content-skeleton__crumb {
   display: block;
   width: 150px;
@@ -113,33 +128,41 @@
   border-radius: 5px;
   background: color-mix(in srgb, var(--muted) 15%, var(--surface-2));
 }
+
 .zrv-content-skeleton__title {
   width: 30%;
   min-width: 130px;
   height: 22px;
 }
+
 .zrv-content-skeleton__subtitle {
   width: 46%;
   min-width: 180px;
   height: 12px;
 }
+
 .zrv-content-skeleton__page-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 4px;
 }
+
 .zrv-content-skeleton__action {
   width: 96px;
   max-width: 30%;
   height: 34px;
   border-radius: 10px;
 }
+
+/* KPI cards */
+
 .zrv-content-skeleton__stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
+
 .zrv-content-skeleton__stat {
   display: grid;
   align-content: start;
@@ -150,23 +173,24 @@
   border-radius: 16px;
   background: var(--surface-solid);
 }
+
 .zrv-content-skeleton__stat-label {
   width: 62%;
   height: 10px;
 }
+
 .zrv-content-skeleton__stat-value {
   width: 44%;
   height: 22px;
 }
+
 .zrv-content-skeleton__stat-sub {
   width: 76%;
   height: 9px;
 }
 
-/* Report table loading state mirrors the real zrv-report-table: a card with a
-   heading/tool row, a sticky-looking header, tinted data rows and a pager. */
-/* The heading is the card's own header, with the same breathing room as the
-   real report card (zrv-ir-card__head) instead of sitting flush on the table. */
+/* Reports and tables */
+
 .zrv-content-skeleton__report-head {
   display: flex;
   flex-wrap: wrap;
@@ -177,34 +201,39 @@
   border-bottom: 1px solid var(--line);
   background: var(--surface-solid);
 }
+
 .zrv-content-skeleton__report-head .zrv-content-skeleton__heading {
   width: 28%;
   height: 17px;
 }
+
 .zrv-content-skeleton__head-tools {
   width: 190px;
   max-width: 45%;
   height: 30px;
   border-radius: 9px;
 }
+
 .zrv-content-skeleton__table-panel {
   overflow: hidden;
   padding: 0;
 }
+
 .zrv-content-skeleton__table-head,
 .zrv-content-skeleton__row {
   display: grid;
   grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr));
   align-items: center;
   gap: 12px;
-  /* Real table cells have padding; the skeleton must not glue bars to the card. */
   padding: 12px 16px;
 }
+
 .zrv-content-skeleton__table-head {
   min-height: 46px;
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--surface-2) 82%, var(--surface-solid));
 }
+
 .zrv-content-skeleton__th {
   display: block;
   width: 82%;
@@ -212,49 +241,62 @@
   border-radius: 5px;
   background: color-mix(in srgb, var(--muted) 17%, var(--surface-2));
 }
+
 .zrv-content-skeleton__th:first-child {
   width: 62%;
 }
+
 .zrv-content-skeleton__table {
   display: grid;
 }
+
 .zrv-content-skeleton__row {
   --skeleton-row: var(--mint);
   min-height: 48px;
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--skeleton-row) 7%, transparent);
 }
+
 .zrv-content-skeleton__row--tone1 {
   --skeleton-row: var(--amber);
 }
+
 .zrv-content-skeleton__row--tone2 {
   --skeleton-row: var(--primary);
 }
+
 .zrv-content-skeleton__row:last-child {
   border-bottom: 0;
 }
+
 .zrv-content-skeleton__td {
-  /* Even, text-like lines instead of uneven shards; the row tint already
-     provides the visual rhythm of the real table. */
   width: var(--td-width, 92%);
   height: 12px;
   border-radius: 6px;
 }
+
 .zrv-content-skeleton__td--first {
   width: 86%;
 }
+
 .zrv-content-skeleton__td--w1 {
   --td-width: 88%;
 }
+
 .zrv-content-skeleton__td--w2 {
   --td-width: 96%;
 }
+
 .zrv-content-skeleton__td--w3 {
   --td-width: 90%;
 }
+
 .zrv-content-skeleton__td--w4 {
   --td-width: 84%;
 }
+
+/* Pagination */
+
 .zrv-content-skeleton__pager {
   display: flex;
   align-items: center;
@@ -263,28 +305,211 @@
   padding: 10px 12px;
   border-top: 1px solid var(--line);
 }
+
 .zrv-content-skeleton__pager span:first-child {
   width: 120px;
   max-width: 40%;
   height: 10px;
 }
+
 .zrv-content-skeleton__pager span:last-child {
   width: 104px;
   max-width: 32%;
   height: 24px;
   border-radius: 8px;
 }
+
+/* Filters and lists */
+
+.zrv-content-skeleton__filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.zrv-content-skeleton__search {
+  height: 38px;
+  border-radius: 10px;
+}
+
+.zrv-content-skeleton__select {
+  height: 38px;
+  border-radius: 10px;
+}
+
+.zrv-content-skeleton__list {
+  display: grid;
+}
+
+.zrv-content-skeleton__list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.zrv-content-skeleton__list > .zrv-content-skeleton__list-row:last-child,
+.zrv-content-skeleton__panel > .zrv-content-skeleton__list-row:last-child {
+  border-bottom: 0;
+}
+
+.zrv-content-skeleton__avatar {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.zrv-content-skeleton__avatar--lg {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+}
+
+.zrv-content-skeleton__list-copy {
+  display: grid;
+  flex: 1;
+  gap: 7px;
+  min-width: 0;
+}
+
+.zrv-content-skeleton__list-title {
+  width: 46%;
+  height: 11px;
+}
+
+.zrv-content-skeleton__list-meta {
+  width: 68%;
+  height: 9px;
+}
+
+.zrv-content-skeleton__list-pill {
+  flex: none;
+  width: 52px;
+  height: 18px;
+  border-radius: 999px;
+}
+
+/* Detail pages */
+
+.zrv-content-skeleton__identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.zrv-content-skeleton__identity .zrv-content-skeleton__list-copy {
+  gap: 9px;
+}
+
+.zrv-content-skeleton__identity .zrv-content-skeleton__title {
+  width: 42%;
+}
+
+.zrv-content-skeleton__identity .zrv-content-skeleton__subtitle {
+  width: 62%;
+}
+
+.zrv-content-skeleton__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.zrv-content-skeleton__value {
+  width: 78%;
+  height: 12px;
+}
+
+.zrv-content-skeleton__section {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+}
+
+.zrv-content-skeleton__section > .zrv-content-skeleton__block:last-child {
+  width: 64%;
+}
+
+/* Split administration layout */
+
+.zrv-content-skeleton__split {
+  display: grid;
+  grid-template-columns: minmax(0, 350px) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+/* Dashboard */
+
+.zrv-content-skeleton__dash-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.zrv-content-skeleton__chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  min-height: 150px;
+  padding-top: 8px;
+}
+
+.zrv-content-skeleton__chart > span {
+  flex: 1;
+  height: 55%;
+  border-radius: 8px 8px 0 0;
+}
+
+.zrv-content-skeleton__chart > span:nth-child(2) {
+  height: 82%;
+}
+
+.zrv-content-skeleton__chart > span:nth-child(3) {
+  height: 66%;
+}
+
+.zrv-content-skeleton__chart > span:nth-child(4) {
+  height: 94%;
+}
+
+.zrv-content-skeleton__chart > span:nth-child(5) {
+  height: 72%;
+}
+
+.zrv-content-skeleton__chart > span:nth-child(6) {
+  height: 88%;
+}
+
+.zrv-content-skeleton__chart > span:nth-child(7) {
+  height: 60%;
+}
+
+/* Inline loading */
+
 .zrv-content-skeleton--inline .zrv-content-skeleton__visual {
   display: flex;
   align-items: center;
   gap: 10px;
   padding-block: 4px;
 }
+
 .zrv-content-skeleton--inline .zrv-content-skeleton__block {
   width: 100px;
   max-width: 30%;
   height: 10px;
 }
+
+/* Animation */
 
 @keyframes zrv-skeleton-shimmer {
   to {
@@ -292,21 +517,39 @@
   }
 }
 
+/* Responsive layouts */
+
+@media (max-width: 1100px) {
+  .zrv-content-skeleton__split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 900px) {
   .zrv-content-skeleton__layout {
     grid-template-columns: minmax(0, 1fr);
   }
+
   .zrv-content-skeleton__summary {
     display: none;
   }
+
+  .zrv-content-skeleton__dash-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .zrv-content-skeleton__filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .zrv-content-skeleton__stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  /* Reports become labelled record cards on small screens; the skeleton does
-     the same so the swap doesn't reflow the page. */
+
   .zrv-content-skeleton__table-head {
     display: none;
   }
+
   .zrv-content-skeleton__row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px 12px;
@@ -315,9 +558,11 @@
     border: 1px solid var(--line);
     border-radius: 12px;
   }
+
   .zrv-content-skeleton__td {
     width: 100%;
   }
+
   .zrv-content-skeleton__td--first {
     grid-column: 1 / -1;
     box-shadow: none;
@@ -328,28 +573,76 @@
   .zrv-content-skeleton__stats {
     grid-template-columns: minmax(0, 1fr);
   }
+
   .zrv-content-skeleton__panel {
     padding: 16px;
   }
-  .zrv-content-skeleton__fields {
+
+  .zrv-content-skeleton__fields,
+  .zrv-content-skeleton__facts {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
+
   .zrv-content-skeleton__filters {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
+/* Accessibility */
+
 html[data-motion='reduced'] .zrv-content-skeleton__block::after {
   animation: none;
 }
+
 @media (prefers-reduced-motion: reduce) {
   .zrv-content-skeleton__block::after {
     animation: none;
   }
 }
+
 @media print {
   .zrv-content-skeleton {
     display: none;
+  }
+}
+
+/* Embedded report table */
+
+.zrv-content-skeleton__table-panel--embedded {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+}
+
+/* Consistent chart height */
+
+.zrv-content-skeleton__chart {
+  height: 150px;
+}
+
+/* Content width */
+
+.zrv-content-skeleton__visual > *,
+.zrv-content-skeleton__title,
+.zrv-content-skeleton__subtitle {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Configurable KPI grid */
+
+@media (min-width: 901px) {
+  .zrv-content-skeleton__stats {
+    grid-template-columns: repeat(var(--stat-count, 4), minmax(0, 1fr));
+  }
+}
+
+/* Mobile table spacing */
+
+@media (max-width: 520px) {
+  .zrv-content-skeleton__table-panel {
+    padding: 0;
   }
 }

@@ -9154,3 +9154,277 @@ html[data-accent-theme='yellow'] .hero-photo-reset-backdrop .zrv-dialog__actions
     min-height: 38px;
   }
 }
+/* ==========================================
+   Dashboard - Live approval worklist
+   ========================================== */
+
+.zrv-ws .attention-queue-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.zrv-ws .attention-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 32px;
+  height: 32px;
+
+  border: 1px solid currentColor;
+  border-radius: 8px;
+
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  transition: opacity 180ms ease;
+}
+
+.zrv-ws .attention-refresh-btn:hover {
+  opacity: 0.75;
+}
+
+.zrv-ws .attention-refresh-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.zrv-ws .attention-refresh-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.zrv-ws .attention-request-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.zrv-ws .attention-request-link:hover {
+  text-decoration: underline;
+}
+
+.zrv-ws .attention-level {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+/* Loading state */
+
+.zrv-ws .attention-skeleton {
+  display: block;
+
+  width: 100%;
+  max-width: 160px;
+  height: 13px;
+
+  margin: 8px 0;
+
+  border-radius: 6px;
+  background: currentColor;
+
+  opacity: 0.12;
+
+  animation: zrv-approval-skeleton 1.5s
+    ease-in-out infinite;
+}
+
+@keyframes zrv-approval-skeleton {
+  0%,
+  100% {
+    opacity: 0.08;
+  }
+
+  50% {
+    opacity: 0.2;
+  }
+}
+
+/* Empty and error states */
+
+.zrv-ws .attention-resource-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 10px;
+  min-height: 190px;
+  padding: 24px 16px;
+
+  text-align: center;
+  color: inherit;
+}
+
+.zrv-ws .attention-resource-state > svg {
+  width: 32px;
+  height: 32px;
+  opacity: 0.8;
+}
+
+.zrv-ws .attention-resource-state strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.zrv-ws .attention-resource-state p {
+  max-width: 380px;
+  margin: 0;
+
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: 0.7;
+}
+
+/* Approval queue footer */
+
+.zrv-ws .attention-queue-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.zrv-ws .attention-queue-footer > span {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.zrv-ws a.attention-action {
+  text-decoration: none;
+}
+
+@media (max-width: 640px) {
+  .zrv-ws .attention-queue-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .zrv-ws .attention-table-wrap {
+    overflow-x: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zrv-ws .attention-skeleton {
+    animation: none;
+  }
+
+  .zrv-ws .attention-refresh-btn {
+    transition: none;
+  }
+}
+/* ==========================================
+   Dashboard - Approval empty state
+   ========================================== */
+
+.zrv-ws .attention-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 220px;
+  padding: 24px 16px;
+  gap: 10px;
+
+  text-align: center;
+}
+
+.zrv-ws .attention-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 60px;
+  height: 60px;
+
+  margin-bottom: 4px;
+
+  border-radius: 50%;
+
+  color: #279653;
+  background: rgba(39, 150, 83, 0.10);
+  border: 1px solid rgba(39, 150, 83, 0.16);
+}
+
+.zrv-ws .attention-empty-icon svg {
+  width: 30px;
+  height: 30px;
+  stroke-width: 1.7;
+}
+
+.zrv-ws .attention-empty-title {
+  margin: 0;
+
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+
+  color: inherit;
+}
+
+.zrv-ws .attention-empty-description {
+  margin: 0;
+
+  font-size: 13px;
+  line-height: 1.6;
+
+  color: inherit;
+  opacity: 0.75;
+}
+
+.zrv-ws .attention-empty-note {
+  font-size: 12px;
+  line-height: 1.5;
+
+  color: inherit;
+  opacity: 0.6;
+}
+
+.zrv-ws .attention-empty-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 6px;
+  margin-top: 8px;
+
+  font-size: 12px;
+  font-weight: 600;
+
+  color: #279653;
+  text-decoration: none;
+}
+
+.zrv-ws .attention-empty-action:hover {
+  text-decoration: underline;
+}
+
+.zrv-ws .attention-empty-action svg {
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 640px) {
+  .zrv-ws .attention-empty-state {
+    min-height: 200px;
+    padding: 20px 12px;
+  }
+
+  .zrv-ws .attention-empty-title {
+    font-size: 16px;
+  }
+
+  .zrv-ws .attention-empty-icon {
+    width: 52px;
+    height: 52px;
+  }
+}

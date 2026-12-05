@@ -76,12 +76,18 @@ export default function RoleGrantDialog({
       <ResourceState
         resource={catalog}
         label="permission catalog"
+        loadingVariant="content"
         empty="The permission catalog is empty."
       >
         {() => (
           // The role's grant list: loading, its error with Retry (grants.reload) or, once loaded
           // (an empty list is valid), the picker. Selections are kept while it refreshes.
-          <ResourceState resource={grants} label="role's current grants" isEmpty={() => false}>
+          <ResourceState
+            resource={grants}
+            label="role's current grants"
+            loadingVariant="content"
+            isEmpty={() => false}
+          >
             {() =>
               state.kind === 'refreshing' ? (
                 <p className="zrv-admin-state" role="status">

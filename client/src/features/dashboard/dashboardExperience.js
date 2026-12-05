@@ -24,15 +24,21 @@ export const PROFILE_FIELDS = Object.freeze([
   { key: 'department', label: 'Department' },
 ])
 
-const text = (value) => (typeof value === 'string' ? value.trim() : '')
+const text = (value) =>
+  typeof value === 'string' ? value.trim() : ''
 
-const SAFE_AVATAR_PATH = /^\/(?!\/)[A-Za-z0-9._~!$&'()*+,;=:@%/?-]+$/
+const SAFE_AVATAR_PATH =
+  /^\/(?!\/)[A-Za-z0-9._~!$&'()*+,;=:@%/?-]+$/
 
 // Profile images are optional. Accept only a same-origin path so a malformed
 // session value can never become an unsafe img source or violate the CSP.
+
 function normalizeAvatarUrl(value) {
   const candidate = text(value)
-  return SAFE_AVATAR_PATH.test(candidate) ? candidate : ''
+
+  return SAFE_AVATAR_PATH.test(candidate)
+    ? candidate
+    : ''
 }
 
 export function profileAvatarUrl(profile) {
@@ -44,20 +50,34 @@ export function profileAvatarUrl(profile) {
 }
 
 export function profileImageEndpoint(userId) {
-  return userId ? `/api/v1/auth/me/profile-image?v=${encodeURIComponent(userId)}` : ''
+  return userId
+    ? `/api/v1/auth/me/profile-image?v=${encodeURIComponent(userId)}`
+    : ''
 }
 
 export function resolveProfile(user, status) {
-  if (status === 'preview') return { ...PREVIEW_PROFILE, avatarUrl: '', isPreview: true }
+  if (status === 'preview') {
+    return {
+      ...PREVIEW_PROFILE,
+      avatarUrl: '',
+      isPreview: true,
+    }
+  }
+
   return {
     id: user?.id,
-    fullName: text(user?.fullName) || text(user?.username) || 'Your workspace',
+    fullName:
+      text(user?.fullName) ||
+      text(user?.username) ||
+      'Your workspace',
     employeeNumber: text(user?.employeeNumber),
     username: text(user?.username),
     email: text(user?.email),
     jobTitle: text(user?.jobTitle),
     department: text(user?.department),
-    avatarUrl: profileAvatarUrl(user) || profileImageEndpoint(user?.id),
+    avatarUrl:
+      profileAvatarUrl(user) ||
+      profileImageEndpoint(user?.id),
     isPreview: false,
   }
 }
@@ -65,13 +85,19 @@ export function resolveProfile(user, status) {
 export function profileRows(profile) {
   return PROFILE_FIELDS.map((field) => ({
     ...field,
-    value: profile?.[field.key] || 'Not recorded on this account',
+    value:
+      profile?.[field.key] ||
+      'Not recorded on this account',
   }))
 }
 
 export function initialsOf(value) {
-  const words = text(value).split(/\s+/).filter(Boolean)
+  const words = text(value)
+    .split(/\s+/)
+    .filter(Boolean)
+
   if (!words.length) return 'ZW'
+
   return words
     .slice(0, 2)
     .map((word) => word[0])
@@ -80,7 +106,11 @@ export function initialsOf(value) {
 }
 
 export function displayName(profile) {
-  return text(profile?.fullName) || text(profile?.username) || 'Your workspace'
+  return (
+    text(profile?.fullName) ||
+    text(profile?.username) ||
+    'Your workspace'
+  )
 }
 
 export function formatDateLabel(date = new Date()) {
@@ -93,6 +123,7 @@ export function formatDateLabel(date = new Date()) {
 
 // ---------------------------------------------------------------------------
 // The five-page folio
+// ---------------------------------------------------------------------------
 
 export const BOOK_PAGES = Object.freeze([
   {
@@ -118,9 +149,18 @@ export const BOOK_PAGES = Object.freeze([
       kind: 'finance',
       number: 'CN / 2026',
       rows: [
-        { label: 'Invoice number', value: '12602886' },
-        { label: 'Customer', value: 'National Paints' },
-        { label: 'Next step', value: 'Prepare note →' },
+        {
+          label: 'Invoice number',
+          value: '12602886',
+        },
+        {
+          label: 'Customer',
+          value: 'National Paints',
+        },
+        {
+          label: 'Next step',
+          value: 'Prepare note →',
+        },
       ],
     },
   },
@@ -134,9 +174,18 @@ export const BOOK_PAGES = Object.freeze([
     body: {
       kind: 'approvals',
       rows: [
-        { label: 'Credit note review', team: 'Finance' },
-        { label: 'Supplier requests', team: 'Purchasing' },
-        { label: 'Policy sign-off', team: 'Compliance' },
+        {
+          label: 'Credit note review',
+          team: 'Finance',
+        },
+        {
+          label: 'Supplier requests',
+          team: 'Purchasing',
+        },
+        {
+          label: 'Policy sign-off',
+          team: 'Compliance',
+        },
       ],
     },
   },
@@ -176,18 +225,36 @@ export const BOOK_PAGES = Object.freeze([
 
 // ---------------------------------------------------------------------------
 // Quick links
+// ---------------------------------------------------------------------------
 
 export const QUICK_DEFINITIONS = Object.freeze({
   HR: {
     icon: 'users',
     sub: 'People operations, in one place.',
     forms: [
-      { name: 'Onboarding', desc: 'Start a new employee', icon: 'users' },
-      { name: 'Leave Request', desc: 'Plan time away', icon: 'clock' },
-      { name: 'Attendance', desc: 'Correct a time entry', icon: 'check' },
-      { name: 'Payroll Query', desc: 'Ask about a payslip', icon: 'wallet' },
+      {
+        name: 'Onboarding',
+        desc: 'Start a new employee',
+        icon: 'users',
+      },
+      {
+        name: 'Leave Request',
+        desc: 'Plan time away',
+        icon: 'clock',
+      },
+      {
+        name: 'Attendance',
+        desc: 'Correct a time entry',
+        icon: 'check',
+      },
+      {
+        name: 'Payroll Query',
+        desc: 'Ask about a payslip',
+        icon: 'wallet',
+      },
     ],
   },
+
   Finance: {
     icon: 'wallet',
     sub: 'Money flows, without detours.',
@@ -197,41 +264,86 @@ export const QUICK_DEFINITIONS = Object.freeze({
         desc: 'Create, adjust and review',
         icon: 'file-text',
       },
-      { name: 'Accounts Payable', desc: 'Catalog preview', icon: 'wallet' },
+      {
+        name: 'Accounts Payable',
+        desc: 'Catalog preview',
+        icon: 'wallet',
+      },
       {
         name: 'Bank Reconciliation',
         desc: 'Catalog preview',
         icon: 'chart-column',
       },
-      { name: 'Budgets', desc: 'Catalog preview', icon: 'layers' },
+      {
+        name: 'Budgets',
+        desc: 'Catalog preview',
+        icon: 'layers',
+      },
     ],
   },
+
   Supply: {
     icon: 'layers',
     sub: 'From request to receipt.',
     forms: [
-      { name: 'Purchase Requests', desc: 'Catalog preview', icon: 'file-text' },
-      { name: 'Purchase Orders', desc: 'Catalog preview', icon: 'layers' },
-      { name: 'Vendor Directory', desc: 'Catalog preview', icon: 'users' },
-      { name: 'Sourcing', desc: 'Catalog preview', icon: 'search' },
+      {
+        name: 'Purchase Requests',
+        desc: 'Catalog preview',
+        icon: 'file-text',
+      },
+      {
+        name: 'Purchase Orders',
+        desc: 'Catalog preview',
+        icon: 'layers',
+      },
+      {
+        name: 'Vendor Directory',
+        desc: 'Catalog preview',
+        icon: 'users',
+      },
+      {
+        name: 'Sourcing',
+        desc: 'Catalog preview',
+        icon: 'search',
+      },
     ],
   },
+
   Projects: {
     icon: 'layout-grid',
     sub: 'Momentum you can see.',
     forms: [
-      { name: 'Project Portfolio', desc: 'Catalog preview', icon: 'layers' },
-      { name: 'Milestones', desc: 'Catalog preview', icon: 'check' },
-      { name: 'Sprint Board', desc: 'Catalog preview', icon: 'layout-grid' },
-      { name: 'Project Timesheets', desc: 'Catalog preview', icon: 'clock' },
+      {
+        name: 'Project Portfolio',
+        desc: 'Catalog preview',
+        icon: 'layers',
+      },
+      {
+        name: 'Milestones',
+        desc: 'Catalog preview',
+        icon: 'check',
+      },
+      {
+        name: 'Sprint Board',
+        desc: 'Catalog preview',
+        icon: 'layout-grid',
+      },
+      {
+        name: 'Project Timesheets',
+        desc: 'Catalog preview',
+        icon: 'clock',
+      },
     ],
   },
 })
 
-export const QUICK_CATEGORY_IDS = Object.freeze(Object.keys(QUICK_DEFINITIONS))
+export const QUICK_CATEGORY_IDS = Object.freeze(
+  Object.keys(QUICK_DEFINITIONS),
+)
 
 // ---------------------------------------------------------------------------
 // Catalogue: twelve domains, eighteen topics each.
+// ---------------------------------------------------------------------------
 
 export const DOMAIN_DEFINITIONS = Object.freeze([
   { name: 'Finance', icon: 'wallet' },
@@ -269,6 +381,7 @@ export const MODULE_TOPICS = Object.freeze({
     'Journal Review',
     'Receipts',
   ],
+
   People: [
     'Employee Directory',
     'Leave Requests',
@@ -289,6 +402,7 @@ export const MODULE_TOPICS = Object.freeze({
     'Policies',
     'People Reports',
   ],
+
   Operations: [
     'Tasks',
     'Work Orders',
@@ -309,6 +423,7 @@ export const MODULE_TOPICS = Object.freeze({
     'Audits',
     'Daily Logs',
   ],
+
   Procurement: [
     'Purchase Requests',
     'Purchase Orders',
@@ -329,6 +444,7 @@ export const MODULE_TOPICS = Object.freeze({
     'Sourcing',
     'Requisitions',
   ],
+
   Sales: [
     'Leads',
     'Opportunities',
@@ -349,6 +465,7 @@ export const MODULE_TOPICS = Object.freeze({
     'Price Books',
     'Sales Campaigns',
   ],
+
   Projects: [
     'Project Portfolio',
     'Roadmaps',
@@ -369,6 +486,7 @@ export const MODULE_TOPICS = Object.freeze({
     'Project Files',
     'Project Intake',
   ],
+
   Compliance: [
     'Policy Register',
     'Risk Register',
@@ -389,6 +507,7 @@ export const MODULE_TOPICS = Object.freeze({
     'Corrective Actions',
     'Compliance Reports',
   ],
+
   Inventory: [
     'Products',
     'Stock Levels',
@@ -409,6 +528,7 @@ export const MODULE_TOPICS = Object.freeze({
     'Inventory Reports',
     'Adjustments',
   ],
+
   Service: [
     'Support Tickets',
     'Queues',
@@ -429,6 +549,7 @@ export const MODULE_TOPICS = Object.freeze({
     'Resolved Cases',
     'Customer Satisfaction',
   ],
+
   'IT & Access': [
     'User Access',
     'Permission Sets',
@@ -449,6 +570,7 @@ export const MODULE_TOPICS = Object.freeze({
     'Incident Response',
     'IT Reports',
   ],
+
   Analytics: [
     'Executive Pulse',
     'Finance Insights',
@@ -469,6 +591,7 @@ export const MODULE_TOPICS = Object.freeze({
     'Anomaly Review',
     'Metrics Catalog',
   ],
+
   Administration: [
     'Company Settings',
     'Branches',
@@ -491,7 +614,12 @@ export const MODULE_TOPICS = Object.freeze({
   ],
 })
 
-const DOMAIN_ICON = new Map(DOMAIN_DEFINITIONS.map((domain) => [domain.name, domain.icon]))
+const DOMAIN_ICON = new Map(
+  DOMAIN_DEFINITIONS.map((domain) => [
+    domain.name,
+    domain.icon,
+  ]),
+)
 
 export const MODULES = Object.freeze(
   DOMAIN_DEFINITIONS.flatMap(({ name: domain }) =>
@@ -506,43 +634,43 @@ export const MODULES = Object.freeze(
 
 export const MODULES_PER_PAGE = 32
 
-export function filterModules({ domain = 'all', query = '' } = {}) {
+export function filterModules({
+  domain = 'all',
+  query = '',
+} = {}) {
   const needle = text(query).toLowerCase()
+
   return MODULES.filter((module) => {
-    if (domain !== 'all' && module.domain !== domain) return false
+    if (
+      domain !== 'all' &&
+      module.domain !== domain
+    ) {
+      return false
+    }
+
     if (!needle) return true
-    return `${module.name} ${module.domain}`.toLowerCase().includes(needle)
+
+    return `${module.name} ${module.domain}`
+      .toLowerCase()
+      .includes(needle)
   })
 }
 
 // ---------------------------------------------------------------------------
 // Home content
+// ---------------------------------------------------------------------------
 
-export const ATTENTION_ITEMS = Object.freeze([
-  {
-    label: 'Credit note review',
-    team: 'Finance',
-    count: '03',
-    icon: 'wallet',
-    matchTerms: ['credit note', 'finance'],
-  },
-  {
-    label: 'Purchase requests',
-    team: 'Procurement',
-    count: '07',
-    icon: 'clipboard-list',
-    matchTerms: ['purchase', 'procurement'],
-  },
-  {
-    label: 'Policy sign-off',
-    team: 'Compliance',
-    count: '2 new',
-    icon: 'shield-check',
-    matchTerms: ['policy', 'compliance', 'approval'],
-  },
+export const WORKFLOW_BARS = Object.freeze([
+  36,
+  53,
+  41,
+  65,
+  56,
+  79,
+  72,
+  94,
+  84,
 ])
-
-export const WORKFLOW_BARS = Object.freeze([36, 53, 41, 65, 56, 79, 72, 94, 84])
 
 export const FOOTER_COUNTS = Object.freeze({
   modules: MODULES.length,

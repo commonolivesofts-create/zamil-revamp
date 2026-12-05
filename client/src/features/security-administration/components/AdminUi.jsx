@@ -1,3 +1,4 @@
+
 import { useEffect, useId, useRef } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { toast } from '@/components/feedback/toastStore.js'
@@ -25,17 +26,35 @@ export function AdminPage({
         <div>
           <p className="zrv-admin__eyebrow">{eyebrow}</p>
           <h1>{title}</h1>
-          {description && <p className="zrv-admin__lead">{description}</p>}
+
+          {description && (
+            <p className="zrv-admin__lead">
+              {description}
+            </p>
+          )}
         </div>
-        {actions && <div className="zrv-admin__actions">{actions}</div>}
+
+        {actions && (
+          <div className="zrv-admin__actions">
+            {actions}
+          </div>
+        )}
       </header>
+
       {children}
     </div>
   )
 }
 
-export function Panel({ title, description, actions, children, className = '' }) {
+export function Panel({
+  title,
+  description,
+  actions,
+  children,
+  className = '',
+}) {
   const id = useId()
+
   return (
     <section
       className={`zrv-admin-panel ${className}`.trim()}
@@ -47,34 +66,67 @@ export function Panel({ title, description, actions, children, className = '' })
             {title && <h2 id={id}>{title}</h2>}
             {description && <p>{description}</p>}
           </div>
-          {actions && <div className="zrv-admin__actions">{actions}</div>}
+
+          {actions && (
+            <div className="zrv-admin__actions">
+              {actions}
+            </div>
+          )}
         </div>
       )}
+
       {children}
     </section>
   )
 }
 
-// Messages already raised as global toasts (each feedback object once, whatever re-renders it).
 const announcedFeedback = new WeakSet()
-// V1 Workflow Manager pages keep their inline messages; every other page shows them as toasts.
-const showsInline = () =>
-  typeof window === 'undefined' || /\/workflow-manager(\/|$)/.test(window.location.pathname)
 
-// Result of an action: success (status) or failure / unknown outcome (alert). Shown as a global
-// toast (top right). An unknown outcome is already reported by the API client's save-failure
-// toast, so it is not raised twice. On V1 Workflow Manager pages it stays inline.
+const showsInline = () =>
+  typeof window === 'undefined' ||
+  /\/workflow-manager(\/|$)/.test(window.location.pathname)
+
 export function Feedback({ feedback, onDismiss }) {
   const inline = showsInline()
+
   useEffect(() => {
-    if (inline || !feedback || announcedFeedback.has(feedback)) return
+    if (
+      inline ||
+      !feedback ||
+      announcedFeedback.has(feedback)
+    ) {
+      return
+    }
+
     announcedFeedback.add(feedback)
-    const { kind, message, details = [] } = feedback
-    if (kind === 'success') toast.success(message, { title: 'Done', details })
-    else if (kind !== 'unknown') toast.error(message, { title: 'Could not complete this', details })
+
+    const {
+      kind,
+      message,
+      details = [],
+    } = feedback
+
+    if (kind === 'success') {
+      toast.success(message, {
+        title: 'Done',
+        details,
+      })
+    } else if (kind !== 'unknown') {
+      toast.error(message, {
+        title: 'Could not complete this',
+        details,
+      })
+    }
   }, [inline, feedback])
+
   if (!feedback || !inline) return null
-  const { kind, message, details = [] } = feedback
+
+  const {
+    kind,
+    message,
+    details = [],
+  } = feedback
+
   return (
     <div
       className={`zrv-admin-feedback zrv-admin-feedback--${kind}`}
@@ -82,12 +134,18 @@ export function Feedback({ feedback, onDismiss }) {
     >
       <OrvexaIcon
         name={
-          kind === 'success' ? 'circle-check' : kind === 'unknown' ? 'circle-help' : 'circle-alert'
+          kind === 'success'
+            ? 'circle-check'
+            : kind === 'unknown'
+              ? 'circle-help'
+              : 'circle-alert'
         }
         className="zrv-admin-feedback__icon"
       />
+
       <div>
         <p>{message}</p>
+
         {details.length > 0 && (
           <ul>
             {details.map((detail, index) => (
@@ -96,6 +154,7 @@ export function Feedback({ feedback, onDismiss }) {
           </ul>
         )}
       </div>
+
       {onDismiss && (
         <button
           type="button"
@@ -110,13 +169,13 @@ export function Feedback({ feedback, onDismiss }) {
   )
 }
 
-// Loading, error (with retry) and empty states of a useResource() result.
-// Renders children only when data is ready and not empty.
-// A paginated result ({ items, pagination }) is empty only when the whole
-// result is; a page past the end still renders, with its pagination.
 const defaultIsEmpty = (data) => {
   if (Array.isArray(data)) return data.length === 0
-  if (data?.pagination) return data.pagination.total === 0
+
+  if (data?.pagination) {
+    return data.pagination.total === 0
+  }
+
   return !data
 }
 
@@ -129,97 +188,169 @@ export function ResourceState({
   loadingVariant = 'content',
   skeletonColumns,
   skeletonRows,
-  skeletonPageChrome = true,
+  skeletonPageChrome = false,
+  skeletonFilters = true,
+  skeletonTableChrome = true,
   children,
 }) {
-  if (resource.status === 'idle') return null
-  if (resource.status === 'loading')
+  if (resource.status === 'idle') {
+    return null
+  }
+
+  if (resource.status === 'loading') {
     return (
       <ContentSkeleton
         variant={loadingVariant}
         label={`Loading ${label}`}
         columns={skeletonColumns}
         rows={skeletonRows}
+        filters={skeletonFilters}
+        tableChrome={skeletonTableChrome}
         pageChrome={skeletonPageChrome}
       />
     )
-  // A record that does not exist is not retried.
-  if (resource.status === 'error' && resource.error?.status === 404) {
+  }
+
+  if (
+    resource.status === 'error' &&
+    resource.error?.status === 404
+  ) {
     return (
-      <p className="zrv-admin-state" role="status">
+      <p
+        className="zrv-admin-state"
+        role="status"
+      >
         {notFound || empty}
       </p>
     )
   }
+
   if (resource.status === 'error') {
-    // A current resource should never surface an abort as a user-facing
-    // cancellation message: useResource discards requests cancelled by its own
-    // lifecycle. If an active required-data load still reports ABORTED, present
-    // the shared recovery state and let Retry issue that resource again.
     if (resource.error?.code === 'ABORTED') {
       return (
         <div className="zrv-global-error-slot">
-          <GlobalErrorScreen inline onRetry={resource.reload} retryAll={false} />
+          <GlobalErrorScreen
+            inline
+            onRetry={resource.reload}
+            retryAll={false}
+          />
         </div>
       )
     }
+
     if (isGlobalDataLoadFailure(resource.error)) {
-      if (!isApiUnavailableOwner(resource.resourceKey)) return null
+      if (!isApiUnavailableOwner(resource.resourceKey)) {
+        return null
+      }
+
       return (
         <div className="zrv-global-error-slot">
-          <GlobalErrorScreen inline onRetry={resource.reload} retryAll={false} />
+          <GlobalErrorScreen
+            inline
+            onRetry={resource.reload}
+            retryAll={false}
+          />
         </div>
       )
     }
+
     const failure = describeFailure(resource.error)
+
     return (
-      <div className="zrv-admin-state zrv-admin-state--error" role="alert">
+      <div
+        className="zrv-admin-state zrv-admin-state--error"
+        role="alert"
+      >
         <p>
           The {label} could not be loaded. {failure.message}
         </p>
+
         {!failure.sessionEnded && (
-          <button type="button" className="btn-secondary" onClick={resource.reload}>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={resource.reload}
+          >
             Retry
           </button>
         )}
       </div>
     )
   }
-  if (isEmpty(resource.data))
+
+  if (isEmpty(resource.data)) {
     return (
-      <p className="zrv-admin-state" role="status">
+      <p
+        className="zrv-admin-state"
+        role="status"
+      >
         {empty}
       </p>
     )
+  }
+
   return children(resource.data)
 }
 
-// Controls stay available on a page past the end (for example after records
-// were removed), so the user can always get back.
-export function Pagination({ pagination, onPage, disabled = false, label = 'Pages' }) {
-  if (!pagination || (pagination.totalPages <= 1 && pagination.page <= 1)) {
-    return pagination ? <p className="zrv-admin-pagination">{pagination.total} total</p> : null
+export function Pagination({
+  pagination,
+  onPage,
+  disabled = false,
+  label = 'Pages',
+}) {
+  if (
+    !pagination ||
+    (
+      pagination.totalPages <= 1 &&
+      pagination.page <= 1
+    )
+  ) {
+    return pagination ? (
+      <p className="zrv-admin-pagination">
+        {pagination.total} total
+      </p>
+    ) : null
   }
+
   return (
-    <nav className="zrv-admin-pagination" aria-label={label}>
+    <nav
+      className="zrv-admin-pagination"
+      aria-label={label}
+    >
       <button
         type="button"
         className="btn-secondary"
-        disabled={disabled || !pagination.hasPreviousPage}
+        disabled={
+          disabled || !pagination.hasPreviousPage
+        }
         onClick={() => onPage(pagination.page - 1)}
       >
-        <OrvexaIcon name="chevron-left" className="size-4" /> Previous
+        <OrvexaIcon
+          name="chevron-left"
+          className="size-4"
+        />
+        {' '}Previous
       </button>
+
       <span>
-        Page {pagination.page} of {Math.max(pagination.totalPages, 1)} · {pagination.total} total
+        Page {pagination.page} of{' '}
+        {Math.max(pagination.totalPages, 1)}
+        {' '}· {pagination.total} total
       </span>
+
       <button
         type="button"
         className="btn-secondary"
-        disabled={disabled || !pagination.hasNextPage}
+        disabled={
+          disabled || !pagination.hasNextPage
+        }
         onClick={() => onPage(pagination.page + 1)}
       >
-        Next <OrvexaIcon name="chevron-right" className="size-4" />
+        Next{' '}
+        <OrvexaIcon
+          name="chevron-right"
+          className="size-4"
+        />
       </button>
     </nav>
   )
@@ -234,12 +365,26 @@ const TONES = Object.freeze({
 })
 
 export function Badge({ children, tone }) {
-  const resolved = tone || TONES[children] || 'neutral'
-  return <span className={`zrv-admin-badge zrv-admin-badge--${resolved}`}>{children}</span>
+  const resolved =
+    tone || TONES[children] || 'neutral'
+
+  return (
+    <span
+      className={`zrv-admin-badge zrv-admin-badge--${resolved}`}
+    >
+      {children}
+    </span>
+  )
 }
 
-export const ActiveBadge = ({ active, activeLabel = 'Active', inactiveLabel = 'Inactive' }) => (
-  <Badge tone={active ? 'good' : 'neutral'}>{active ? activeLabel : inactiveLabel}</Badge>
+export const ActiveBadge = ({
+  active,
+  activeLabel = 'Active',
+  inactiveLabel = 'Inactive',
+}) => (
+  <Badge tone={active ? 'good' : 'neutral'}>
+    {active ? activeLabel : inactiveLabel}
+  </Badge>
 )
 
 export function DetailList({ items }) {
@@ -248,9 +393,14 @@ export function DetailList({ items }) {
       {items.filter(Boolean).map(([label, value]) => (
         <div key={label}>
           <dt>{label}</dt>
+
           <dd
             className={
-              value === null || value === undefined || value === '' ? 'is-empty' : undefined
+              value === null ||
+              value === undefined ||
+              value === ''
+                ? 'is-empty'
+                : undefined
             }
           >
             {value ?? 'Not recorded'}
@@ -261,9 +411,6 @@ export function DetailList({ items }) {
   )
 }
 
-// Modal dialog: focus moves in (first [data-autofocus] or focusable element),
-// Tab stays inside, Escape and the backdrop close it unless an action is
-// pending, and focus returns to the element that opened it.
 export function Dialog({
   title,
   description,
@@ -280,31 +427,62 @@ export function Dialog({
   useEffect(() => {
     const previous = document.activeElement
     const node = ref.current
-    const target = node?.querySelector('[data-autofocus]') || node?.querySelector(FOCUSABLE) || node
+
+    const target =
+      node?.querySelector('[data-autofocus]') ||
+      node?.querySelector(FOCUSABLE) ||
+      node
+
     target?.focus()
+
     return () => {
-      if (previous && typeof previous.focus === 'function' && document.contains(previous))
+      if (
+        previous &&
+        typeof previous.focus === 'function' &&
+        document.contains(previous)
+      ) {
         previous.focus()
+      }
     }
   }, [])
 
   const onKeyDown = (event) => {
     if (event.key === 'Escape') {
       event.stopPropagation()
+
       if (!busy) onClose()
+
       return
     }
-    if (event.key !== 'Tab' || !ref.current) return
-    const items = [...ref.current.querySelectorAll(FOCUSABLE)].filter(
+
+    if (
+      event.key !== 'Tab' ||
+      !ref.current
+    ) {
+      return
+    }
+
+    const items = [
+      ...ref.current.querySelectorAll(FOCUSABLE),
+    ].filter(
       (node) => node.getClientRects().length > 0,
     )
+
     if (!items.length) return
+
     const first = items[0]
     const last = items[items.length - 1]
-    if (event.shiftKey && document.activeElement === first) {
+
+    if (
+      event.shiftKey &&
+      document.activeElement === first
+    ) {
       event.preventDefault()
       last.focus()
-    } else if (!event.shiftKey && document.activeElement === last) {
+    } else if (
+      !event.shiftKey &&
+      document.activeElement === last
+    ) {
       event.preventDefault()
       first.focus()
     }
@@ -314,26 +492,40 @@ export function Dialog({
     <div
       className={`zrv-dialog-backdrop ${className}`.trim()}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose()
+        if (
+          event.target === event.currentTarget &&
+          !busy
+        ) {
+          onClose()
+        }
       }}
     >
       <div
         ref={ref}
-        className={`zrv-dialog ${wide ? 'zrv-dialog--wide' : ''}`.trim()}
+        className={`zrv-dialog ${
+          wide ? 'zrv-dialog--wide' : ''
+        }`.trim()}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-describedby={description ? descriptionId : undefined}
+        aria-describedby={
+          description ? descriptionId : undefined
+        }
         aria-busy={busy || undefined}
         tabIndex={-1}
         onKeyDown={onKeyDown}
       >
         <h2 id={titleId}>{title}</h2>
+
         {description && (
-          <p id={descriptionId} className="zrv-dialog__description">
+          <p
+            id={descriptionId}
+            className="zrv-dialog__description"
+          >
             {description}
           </p>
         )}
+
         {children}
       </div>
     </div>
@@ -352,12 +544,20 @@ export function DialogActions({
 }) {
   return (
     <div className="zrv-dialog__actions">
-      <button type="button" className="btn-secondary" onClick={onCancel} disabled={pending}>
+      <button
+        type="button"
+        className="btn-secondary"
+        onClick={onCancel}
+        disabled={pending}
+      >
         Cancel
       </button>
+
       <button
         type={submit ? 'submit' : 'button'}
-        className={`btn-primary ${danger ? 'zrv-admin-danger' : ''}`.trim()}
+        className={`btn-primary ${
+          danger ? 'zrv-admin-danger' : ''
+        }`.trim()}
         onClick={submit ? undefined : onConfirm}
         disabled={pending || confirmDisabled}
       >
@@ -367,7 +567,6 @@ export function DialogActions({
   )
 }
 
-// Confirmation for a sensitive change. `feedback` shows a failure inside the dialog.
 export function ConfirmDialog({
   title,
   description,
@@ -390,7 +589,15 @@ export function ConfirmDialog({
       className={className}
     >
       {children}
-      <Feedback feedback={feedback?.kind === 'success' ? null : feedback} />
+
+      <Feedback
+        feedback={
+          feedback?.kind === 'success'
+            ? null
+            : feedback
+        }
+      />
+
       <DialogActions
         onCancel={onClose}
         pending={pending}
@@ -403,18 +610,36 @@ export function ConfirmDialog({
   )
 }
 
-export function Field({ id, label, hint, error, children, className = '' }) {
+export function Field({
+  id,
+  label,
+  hint,
+  error,
+  children,
+  className = '',
+}) {
   return (
-    <div className={`field zrv-admin-field ${className}`.trim()}>
+    <div
+      className={`field zrv-admin-field ${className}`.trim()}
+    >
       <label htmlFor={id}>{label}</label>
+
       {children}
+
       {hint && !error && (
-        <small id={`${id}-hint`} className="zrv-admin-hint">
+        <small
+          id={`${id}-hint`}
+          className="zrv-admin-hint"
+        >
           {hint}
         </small>
       )}
+
       {error && (
-        <small id={`${id}-error`} className="zrv-auth-field-error">
+        <small
+          id={`${id}-error`}
+          className="zrv-auth-field-error"
+        >
           {error}
         </small>
       )}

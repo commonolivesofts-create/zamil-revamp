@@ -718,7 +718,8 @@ export function InsightReport({
             empty={empty}
             isEmpty={(data) => !data.items.length}
             loadingVariant="table"
-            skeletonColumns={columns.length}
+            skeletonColumns={columns.length + (rowSelection ? 1 : 0)}
+            skeletonTableChrome={false}
             skeletonRows={8}
             // The page header and stats are already rendered (with their own
             // loading states); only the table below them needs a skeleton.

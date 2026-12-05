@@ -11,7 +11,6 @@ import { orvexaNavigation } from '@/config/orvexaNavigation.js'
 import { getOrvexaRoute, getOrvexaSection } from '@/config/orvexaRoutes.js'
 import useAuth from '@/features/auth/useAuth.js'
 import usePermissions from '@/features/access/usePermissions.js'
-import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
 import useNavigationReveal from '@/components/navigation/useNavigationReveal.js'
 
 // -----------------------------------------------------
@@ -240,6 +239,47 @@ function SectionItems({ section, currentRoute, flyout, onFlyout, onNavigate }) {
         )
       })}
     </>
+  )
+}
+
+// -----------------------------------------------------
+// Existing navigation loading state
+// -----------------------------------------------------
+// Permission-gated links arrive after the access request, so the panel shows
+// navigation-shaped rows (icon tile, label, chevron, one open group) in their
+// place. The rows use their own geometry instead of page-content bars, which
+// kept the old placeholder from matching the real sidebar at any width.
+function SidebarNavigationSkeleton({ label = 'Loading navigation' }) {
+  return (
+    <div className="zrv-sidebar-skeleton" role="status" aria-live="polite" aria-busy="true">
+      <span className="sr-only">{label}</span>
+
+      <div className="zrv-sidebar-skeleton__rows" aria-hidden="true">
+        {[0, 1, 2, 3, 4].map((row) => (
+          <div className="zrv-sidebar-skeleton__group" key={row}>
+            <div className="zrv-sidebar-skeleton__row">
+              <span className="zrv-sidebar-skeleton__icon" />
+
+              <span className="zrv-sidebar-skeleton__label" />
+
+              <span className="zrv-sidebar-skeleton__chevron" />
+            </div>
+
+            {row === 1 && (
+              <div className="zrv-sidebar-skeleton__links">
+                {[0, 1, 2].map((link) => (
+                  <div className="zrv-sidebar-skeleton__link" key={link}>
+                    <span className="zrv-sidebar-skeleton__node" />
+
+                    <span className="zrv-sidebar-skeleton__label" />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -684,90 +724,87 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
         {/* Existing authorized navigation */}
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-5 pt-3">
           <nav id="primary-navigation" aria-label={`${appConfig.name} pages`}>
-            {sections.map((section) =>
-              section.standalone ? (
-                section.items
-                  .filter((item) => item.id !== 'pending-worklist')
-                  .map((item) => (
-                  <section
-                    key={item.id}
-                    data-sidebar-domain={item.id}
-                    className={`sidebar-domain sidebar-domain-standalone ${
-                      pathname === item.path ? 'is-active' : ''
-                    }`.trim()}
+            {access.status === 'loading' ? (
+              <SidebarNavigationSkeleton />
+            ) : (
+              sections.map((section) =>
+                section.standalone ? (
+                  section.items
+                    .filter((item) => item.id !== 'pending-worklist')
+                    .map((item) => (
+                      <section
+                        key={item.id}
+                        data-sidebar-domain={item.id}
+                        className={`sidebar-domain sidebar-domain-standalone ${
+                          pathname === item.path ? 'is-active' : ''
+                        }`.trim()}
+                      >
+                        <StandaloneLink item={item} onNavigate={navigate} />
+                      </section>
+                    ))
+                ) : section.id === 'human-resources' ? (
+                  <CollapsibleSection
+                    key={section.id}
+                    section={section}
+                    isOpen={openDomain === section.id}
+                    panelOpen={openDomain === section.id}
+                    isActive={activeDomain === section.id}
+                    onToggle={() => toggleDomain(section.id)}
                   >
-                    <StandaloneLink item={item} onNavigate={navigate} />
-                  </section>
-                ))
-              ) : section.id === 'human-resources' ? (
-                <CollapsibleSection
-                  key={section.id}
-                  section={section}
-                  isOpen={openDomain === section.id}
-                  panelOpen={openDomain === section.id}
-                  isActive={activeDomain === section.id}
-                  onToggle={() => toggleDomain(section.id)}
-                >
-                  <SectionItems
+                    <SectionItems
+                      section={section}
+                      currentRoute={currentRoute}
+                      flyout={flyout}
+                      onFlyout={openFlyout}
+                      onNavigate={navigate}
+                    />
+                  </CollapsibleSection>
+                ) : (
+                  <CollapsibleSection
+                    key={section.id}
                     section={section}
-                    currentRoute={currentRoute}
-                    flyout={flyout}
-                    onFlyout={openFlyout}
-                    onNavigate={navigate}
-                  />
-                </CollapsibleSection>
-              ) : (
-                <CollapsibleSection
-                  key={section.id}
-                  section={section}
-                  isOpen={
-                    section.id === 'security'
-                      ? flyout?.subgroupId === 'security-admin'
-                      : section.id === 'account'
-                        ? flyout?.subgroupId === 'account-settings'
-                        : openDomain === section.id
-                  }
-                  panelOpen={
-                    !['security', 'account'].includes(section.id) && openDomain === section.id
-                  }
-                  isActive={activeDomain === section.id}
-                  onToggle={(anchor, focusOnOpen) => {
-                    if (section.id === 'security' || section.id === 'account') {
-                      const subgroupId =
-                        section.id === 'security' ? 'security-admin' : 'account-settings'
-
-                      openFlyout(
-                        flyout?.subgroupId === subgroupId
-                          ? null
-                          : {
-                              subgroupId,
-                              anchor,
-                              focusOnOpen,
-                            },
-                      )
-
-                      return
+                    isOpen={
+                      section.id === 'security'
+                        ? flyout?.subgroupId === 'security-admin'
+                        : section.id === 'account'
+                          ? flyout?.subgroupId === 'account-settings'
+                          : openDomain === section.id
                     }
+                    panelOpen={
+                      !['security', 'account'].includes(section.id) && openDomain === section.id
+                    }
+                    isActive={activeDomain === section.id}
+                    onToggle={(anchor, focusOnOpen) => {
+                      if (section.id === 'security' || section.id === 'account') {
+                        const subgroupId =
+                          section.id === 'security' ? 'security-admin' : 'account-settings'
 
-                    toggleDomain(section.id)
-                  }}
-                >
-                  <SectionItems
-                    section={section}
-                    currentRoute={currentRoute}
-                    flyout={flyout}
-                    onFlyout={openFlyout}
-                    onNavigate={navigate}
-                  />
-                </CollapsibleSection>
-              ),
-            )}
+                        openFlyout(
+                          flyout?.subgroupId === subgroupId
+                            ? null
+                            : {
+                                subgroupId,
+                                anchor,
+                                focusOnOpen,
+                              },
+                        )
 
-            {/* Existing permission loading state */}
-            {access.status === 'loading' && (
-              <div className="zrv-sidebar-access">
-                <ContentSkeleton label="Loading navigation" />
-              </div>
+                        return
+                      }
+
+                      toggleDomain(section.id)
+                    }}
+                  >
+                    <SectionItems
+                      section={section}
+                      currentRoute={currentRoute}
+                      flyout={flyout}
+                      onFlyout={openFlyout}
+                      onNavigate={navigate}
+                    />
+                  </CollapsibleSection>
+                ),
+              )
             )}
 
             {/* Existing permission error state */}
