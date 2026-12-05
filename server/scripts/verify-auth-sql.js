@@ -19,7 +19,7 @@ import {
 } from '../src/modules/audit/securityAudit.service.js';
 import * as authorizationRepository from '../src/modules/access-control/authorization.repository.js';
 import * as rbacRepository from '../src/modules/access-control/rbac.repository.js';
-import * as usersRepository from '../src/modules/users/users.repository.js';
+import * as usersRepository from '../src/modules/users/user-management/users.repository.js';
 import * as recoveryRepository from '../src/modules/auth/recovery.repository.js';
 import { PASSWORD_POLICY } from '../src/modules/auth/auth.policy.js';
 import * as authRepository from '../src/modules/auth/auth.repository.js';

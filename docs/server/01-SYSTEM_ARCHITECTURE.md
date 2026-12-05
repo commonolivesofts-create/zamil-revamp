@@ -132,13 +132,18 @@ zamil-revamp/
     │   │
     │   ├── modules/
     │   │   ├── auth/                     # Added with approved authentication design
-    │   │   ├── users/                    # Added with approved user-management design
+    │   │   ├── users/                    # User feature submodules
+    │   │   │   ├── user-management/
+    │   │   │   └── profile-image/
     │   │   ├── access-control/           # Added with approved RBAC design
+    │   │   ├── employee-directory/       # Internal, read-only employee lookup service
     │   │   ├── hr/
-    │   │   │   ├── employees/
-    │   │   │   ├── attendance/
-    │   │   │   ├── leave/
-    │   │   │   └── reports/
+    │   │   │   ├── recruitment/
+    │   │   │   ├── employee-services/
+    │   │   │   ├── letters/
+    │   │   │   ├── reports/
+    │   │   │   └── talent-management/
+    │   │   ├── workflow-manager-v2/       # Grouped by workflow capability
     │   │   ├── finance/
     │   │   ├── production/
     │   │   │   ├── work-orders/
@@ -194,23 +199,23 @@ zamil-revamp/
 
 Each business domain contains its own features. **A form or report does not automatically require a separate module**; features should be grouped by business responsibility.
 
-A typical HR feature structure is:
+A current HR submodule structure is:
 
 ```text
 modules/
 └── hr/
-    ├── employees/
-    │   ├── employee.routes.js
-    │   ├── employee.controller.js
-    │   ├── employee.service.js
-    │   ├── employee.repository.js
-    │   └── employee.validation.js
-    ├── attendance/
-    ├── leave/
-    └── reports/
+    └── recruitment/
+        ├── recruitment.routes.js
+        ├── employment-offer/
+        ├── interview-assessment/
+        ├── orientation-training/
+        ├── personnel-requisition/
+        └── probation-evaluation/
 ```
 
-The feature names are architectural examples, not a verified inventory of existing CI3 modules.
+Each feature folder owns its routes, controller, service, repository and validation files where
+needed. The recruitment dashboard currently composes the feature modules' count and list APIs, so
+it has no separate server endpoint or dashboard module.
 
 ### 4.1 File responsibilities
 
@@ -228,6 +233,7 @@ A general `models/` folder is **not mandatory** for native SQL. Introduce separa
 
 - Features communicate through **documented service interfaces**, rather than accessing another feature's internal repositories.
 - Cross-domain workflows have a clear owning service that coordinates the necessary modules.
+- Shared employee lookups use an internal `employee-directory` service; each calling feature retains its route authorization and any assignment, hierarchy, or record-level scope. Do not expose an unrestricted global employee endpoint.
 - Shared infrastructure is implemented once; shared business rules retain a defined business owner.
 - Circular module dependencies are not permitted.
 - A new infrastructure dependency or abstraction must solve a demonstrated problem. Generic base-controller and base-repository frameworks are not required.

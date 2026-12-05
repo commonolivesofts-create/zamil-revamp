@@ -7,8 +7,8 @@ import { closeDatabase, createPool, POOLS, withConnection } from '../src/databas
 import { validateWallet } from '../src/database/wallet.js';
 import { SUPER_ADMINISTRATOR_EMPLOYEE_NUMBER } from '../src/modules/access-control/securityCatalog.js';
 import { findDatabaseName } from '../src/modules/notifications/databaseIdentity.repository.js';
-import { evaluateProvisioning } from '../src/modules/users/users.service.js';
-import * as usersRepository from '../src/modules/users/users.repository.js';
+import { evaluateProvisioning } from '../src/modules/users/user-management/users.service.js';
+import * as usersRepository from '../src/modules/users/user-management/users.repository.js';
 import { preflightProblems } from './setup-test-flow.js';
 
 export function parseArgs(argv) {

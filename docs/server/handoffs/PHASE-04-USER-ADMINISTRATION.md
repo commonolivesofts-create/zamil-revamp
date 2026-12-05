@@ -143,11 +143,11 @@ Zaid can still make the changes in every protected case. Mutation check: removin
 ## 4. Files
 
 **New:**
-- `src/modules/users/users.repository.js`
-- `src/modules/users/users.service.js`
-- `src/modules/users/users.validation.js`
-- `src/modules/users/users.controller.js`
-- `src/modules/users/users.routes.js`
+- `src/modules/users/user-management/users.repository.js`
+- `src/modules/users/user-management/users.service.js`
+- `src/modules/users/user-management/users.validation.js`
+- `src/modules/users/user-management/users.controller.js`
+- `src/modules/users/user-management/users.routes.js`
 - `tests/helpers/usersFakes.js`
 - `tests/users-admin.test.js`
 - `scripts/users-test-flow.js`: interactive operator tool (`npm run auth:users-test`)

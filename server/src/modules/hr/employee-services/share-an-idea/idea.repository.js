@@ -94,29 +94,6 @@ export async function employee(c, empNo) {
   return r;
 }
 
-export async function employees(c, q) {
-  return rows(
-    c,
-    `SELECT DISTINCT
-       EMPLOYEE_NUMBER AS "empNo",
-       FULL_NAME AS "empName",
-       ORGANIZATION_NAME AS "department"
-     FROM XX_DIGI_EMP_MASTER
-     WHERE ASSIGNMENT_STATUS_TYPE_ID = 1
-       AND CURRENT_EMP_FLAG = 'Y'
-       AND (
-         :q IS NULL
-         OR UPPER(EMPLOYEE_NUMBER)
-           LIKE '%' || UPPER(:q) || '%'
-         OR UPPER(FULL_NAME)
-           LIKE '%' || UPPER(:q) || '%'
-       )
-     ORDER BY "empNo"
-     FETCH FIRST 100 ROWS ONLY`,
-    { q: q || null },
-  );
-}
-
 export function isHr(c, userId) {
   return hasHrLookupTag(c, String(userId));
 }

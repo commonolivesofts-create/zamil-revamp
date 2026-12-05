@@ -14,9 +14,9 @@ import { createSessionService } from '../../modules/auth/session.service.js';
 import { findDatabaseName } from '../../modules/notifications/databaseIdentity.repository.js';
 import { createUnconfiguredDelivery } from '../../modules/notifications/delivery.js';
 import { createSmtpDelivery } from '../../modules/notifications/smtpDelivery.js';
-import { createProfileImageService } from '../../modules/users/profileImage.service.js';
-import { createUsersRouter } from '../../modules/users/users.routes.js';
-import { createUsersService } from '../../modules/users/users.service.js';
+import { createProfileImageService } from '../../modules/users/profile-image/profileImage.service.js';
+import { createUsersRouter } from '../../modules/users/user-management/users.routes.js';
+import { createUsersService } from '../../modules/users/user-management/users.service.js';
 
 /**
  * Composes and mounts core security modules (/auth, /access-control, /users) and returns the

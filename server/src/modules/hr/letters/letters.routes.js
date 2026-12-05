@@ -1,0 +1,104 @@
+import path from 'node:path';
+import { createVisitingVisaRouter } from './business-visa-letter/businessVisaLetter.routes.js';
+import { createVisitingVisaService } from './business-visa-letter/businessVisaLetter.service.js';
+import { createBusinessVisaRequestRouter } from './business-visa-request/businessVisaRequest.routes.js';
+import { createBusinessVisaRequestService } from './business-visa-request/businessVisaRequest.service.js';
+import { createSalaryCertificateRoutes } from './salary-certificate/salaryCertificateAr.routes.js';
+import { createSalaryCertificateService } from './salary-certificate/salaryCertificateAr.service.js';
+import { createSalaryCertificateEnglishRoutes } from './salary-certificate/salaryCertificateEnglish.routes.js';
+import { createSalaryCertificateEnglishService } from './salary-certificate/salaryCertificateEnglish.service.js';
+import { createTouristVisaRoutes } from './tourist-visa-letter/touristVisaLetter.routes.js';
+import { createTouristVisaService } from './tourist-visa-letter/touristVisaLetter.service.js';
+import { createWarningLetterRoutes } from './warning-letter/warningLetter.routes.js';
+import { createWarningLetterService } from './warning-letter/warningLetter.service.js';
+import { ATTACHMENTS_DIR, createDiskStorage } from '../../../shared/storage/diskStorage.js';
+
+/** Compose HR letter features under their existing API paths. */
+export function registerHrLetterRoutes(router, deps, shared) {
+  const { db, authenticate, authorize, auditService } = shared;
+
+  router.use(
+    '/salary-certificates-ar',
+    createSalaryCertificateRoutes({
+      service:
+        deps.salaryCertificateService ??
+        createSalaryCertificateService({
+          withConnection: db.withConnection,
+          withTransaction: db.withTransaction,
+          repository: deps.salaryCertificateRepository,
+        }),
+      authenticate,
+      authorize,
+      auditService,
+    }),
+  );
+  router.use(
+    '/hr/business-visa-letters',
+    createVisitingVisaRouter({
+      service: createVisitingVisaService({
+        withConnection: db.withConnection,
+        withTransaction: db.withTransaction,
+      }),
+      authorize,
+      authenticate,
+      auditService,
+    }),
+  );
+  router.use(
+    '/hr/business-visa-requests',
+    createBusinessVisaRequestRouter({
+      service:
+        deps.businessVisaRequestService ??
+        createBusinessVisaRequestService({
+          repository: deps.businessVisaRequestRepository,
+          withConnection: db.withConnection,
+          withTransaction: db.withTransaction,
+          storage:
+            deps.businessVisaRequestStorage ??
+            createDiskStorage({ dir: path.join(ATTACHMENTS_DIR, 'business-visa-requests') }),
+        }),
+      authenticate,
+      authorize,
+      auditService,
+    }),
+  );
+  router.use(
+    '/hr/tourist-visa-letters',
+    createTouristVisaRoutes({
+      service:
+        deps.touristVisaService ??
+        createTouristVisaService({
+          repository: deps.touristVisaRepository,
+          withConnection: db.withConnection,
+          withTransaction: db.withTransaction,
+        }),
+      authorize,
+      authenticate,
+      auditService,
+    }),
+  );
+  router.use(
+    '/salary-certificates',
+    createSalaryCertificateEnglishRoutes({
+      service:
+        deps.salaryCertificateEnglishService ??
+        createSalaryCertificateEnglishService({
+          withConnection: db.withConnection,
+          withTransaction: db.withTransaction,
+          repository: deps.salaryCertificateEnglishRepository,
+        }),
+      authenticate,
+      authorize,
+      auditService,
+    }),
+  );
+  router.use(
+    '/hr/warning-letters',
+    createWarningLetterRoutes({
+      service: createWarningLetterService(),
+      authenticate,
+      authorize,
+      auditService,
+    }),
+  );
+}

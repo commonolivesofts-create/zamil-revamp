@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { searchCertificateEmployees } from './employeePicker.repository.js';
 
 const opts = {
   outFormat: oracledb.OUT_FORMAT_OBJECT,
@@ -166,35 +167,7 @@ export const repository = {
     return result.rows;
   },
 
-  picker: async (c, { q = '', page = 1, pageSize = 100 } = {}) => {
-    const result = await c.execute(
-      `
-      SELECT EMPLOYEE_NUMBER, FULL_NAME_AR, FULL_NAME
-      FROM (
-        SELECT DISTINCT EMPLOYEE_NUMBER, FULL_NAME_AR, FULL_NAME
-        FROM XX_DIGI_EMP_MASTER
-        WHERE (
-          :q IS NULL
-          OR EMPLOYEE_NUMBER LIKE '%' || :q || '%'
-          OR UPPER(FULL_NAME_AR) LIKE '%' || UPPER(:q) || '%'
-          OR UPPER(FULL_NAME) LIKE '%' || UPPER(:q) || '%'
-        )
-      )
-      ORDER BY EMPLOYEE_NUMBER
-
-      OFFSET :offset ROWS
-      FETCH NEXT :pageSize ROWS ONLY
-      `,
-      {
-        q: q || null,
-        offset: (page - 1) * pageSize,
-        pageSize,
-      },
-      opts,
-    );
-
-    return result.rows;
-  },
+  picker: (c, filters) => searchCertificateEmployees(c, filters, { includeArabicName: true }),
 
   read: async (c, id, lock = false) => {
     const result = await c.execute(
