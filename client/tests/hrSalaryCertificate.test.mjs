@@ -13,7 +13,7 @@ import {
   readCertificate,
   readEmployee,
   validateCertificate,
-} from '../src/features/hr-employee-services/salaryCertificate/salaryCertificateService.js'
+} from '../src/features/hr/letters/salary-certificate/salaryCertificateService.js'
 
 const RECORD = {
   id: 12,

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import * as repository from '../src/modules/hr/periodwise-employees/periodwiseEmployee.repository.js';
+import * as repository from '../src/modules/hr/reports/employee-report/periodwiseEmployee.repository.js';
 import { createAuthStore, testAuthConfig } from './helpers/authFakes.js';
 import { installRbac, signIn } from './helpers/rbacFakes.js';
 

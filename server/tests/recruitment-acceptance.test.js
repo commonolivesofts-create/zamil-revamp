@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createEmploymentOfferService } from '../src/modules/hr/employment-offers/employmentOffer.service.js';
+import { createEmploymentOfferService } from '../src/modules/hr/recruitment/employment-offer/employmentOffer.service.js';
 
 function fixture({
   isHr = true,

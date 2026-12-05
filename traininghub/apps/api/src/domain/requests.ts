@@ -497,7 +497,36 @@ export async function inbox(ctx: Ctx) {
 }
 
 export async function countInbox(ctx: Ctx): Promise<number> {
-  return (await inbox(ctx)).waiting.length;
+  const dir = await directory(ctx);
+  const actor = ctx.actor!;
+  const pending = await ctx.store.find('approvalSteps', { statusCode: 'PENDING' });
+  if (!pending.length) return 0;
+
+  const hasRoleSteps = pending.some((p) => p.approverPersonId == null && p.roleCode != null);
+  const actingIds = hasRoleSteps ? await actingFor(ctx, actor, today(ctx)) : [];
+  const candidateSteps = pending.filter((step) => {
+    if (step.approverPersonId != null) return step.approverPersonId === actor;
+    if (!step.roleCode) return false;
+    const role = step.roleCode as RoleCode;
+    return (
+      !!dir.people.get(actor)?.roles.includes(role) ||
+      actingIds.some((id) => !!dir.people.get(id)?.roles.includes(role))
+    );
+  });
+  if (!candidateSteps.length) return 0;
+
+  const reqs = await ctx.store.find('requests', {
+    id: [...new Set(candidateSteps.map((s) => s.requestId))],
+    statusCode: 'PENDING',
+  });
+  const byReq = new Map(candidateSteps.map((s) => [`${s.requestId}:${s.stepNo}`, s]));
+  let count = 0;
+  for (const r of reqs) {
+    if (r.personId !== actor && r.currentStepNo != null && byReq.has(`${r.id}:${r.currentStepNo}`)) {
+      count++;
+    }
+  }
+  return count;
 }
 
 /** Re-notifies approvers whose step has waited longer than REMIND_AFTER_DAYS. */

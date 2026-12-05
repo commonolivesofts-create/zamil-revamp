@@ -7,11 +7,11 @@ import {
   blankInterview,
   HR_FIELDS,
   interviewPayload,
-} from '../src/features/hr-recruitment/interview/interviewModel.js'
-import { businessNowTime } from '../src/features/hr-recruitment/shared/hrFormat.js'
+} from '../src/features/hr/recruitment/interview-assessment/interviewModel.js'
+import { businessNowTime } from '../src/features/hr/recruitment/shared/hrFormat.js'
 
 const REPORT = new URL(
-  '../src/features/hr-recruitment/interview/InterviewReportPage.jsx',
+  '../src/features/hr/recruitment/interview-assessment/InterviewReportPage.jsx',
   import.meta.url,
 )
 const SHARED_CSS = new URL('../src/styles/hr-insight-report.css', import.meta.url)
@@ -43,14 +43,14 @@ test('assessment report uses the shared bulk delete instead of compare tools', a
 
 test('all recruitment report listings share the one bulk-delete implementation', async () => {
   const reports = [
-    'requisition/RequisitionReportPage.jsx',
-    'interview/InterviewReportPage.jsx',
-    'offer/OfferReportPage.jsx',
-    'orientation/OrientationReportPage.jsx',
-    'probation/ProbationReportPage.jsx',
+    'personnel-requisition/RequisitionReportPage.jsx',
+    'interview-assessment/InterviewReportPage.jsx',
+    'employment-offer/OfferReportPage.jsx',
+    'orientation-training/OrientationReportPage.jsx',
+    'probation-evaluation/ProbationReportPage.jsx',
   ]
   for (const name of reports) {
-    const url = new URL(`../src/features/hr-recruitment/${name}`, import.meta.url)
+    const url = new URL(`../src/features/hr/recruitment/${name}`, import.meta.url)
     const source = await readFile(url, 'utf8')
     assert.match(source, /useReportBulkDelete/, `${name} uses the shared bulk-delete hook`)
     assert.match(source, /\{confirmation\}/, `${name} renders the shared confirmation`)

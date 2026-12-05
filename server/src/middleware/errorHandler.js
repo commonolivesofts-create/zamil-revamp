@@ -31,6 +31,7 @@ export function notFoundHandler(_req, _res, next) {
 
 export function errorHandler(err, _req, res, next) {
   if (res.headersSent) return next(err);
+  if (res.writableEnded || res.destroyed) return;
 
   const appError = toAppError(err);
 

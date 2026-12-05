@@ -12,7 +12,7 @@ import {
   readEmployee,
   readLetter,
   validateLetter,
-} from '../src/features/hr-employee-services/businessVisaLetter/businessVisaLetterService.js'
+} from '../src/features/hr/letters/business-visa-letter/businessVisaLetterService.js'
 
 const ROW = {
   id: 4,

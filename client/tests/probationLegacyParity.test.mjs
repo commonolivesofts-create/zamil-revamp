@@ -5,14 +5,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { createHrRecruitmentServices } from '../src/features/hr-recruitment/hrRecruitmentService.js'
+import { createHrRecruitmentServices } from '../src/features/hr/recruitment/shared/hrRecruitmentService.js'
 import {
   blankProbation,
   evaluationTotals,
   resultFor,
   validateProbation,
   withEmployee,
-} from '../src/features/hr-recruitment/probation/probationModel.js'
+} from '../src/features/hr/recruitment/probation-evaluation/probationModel.js'
 import {
   ALLOCATED_POINTS,
   FORM_TYPE_LABELS,
@@ -25,9 +25,9 @@ import {
   totalRating,
   validateForCreate,
   validateForSubmit,
-} from '../src/features/hr-recruitment/probation/probationRules.js'
+} from '../src/features/hr/recruitment/probation-evaluation/probationRules.js'
 
-const PAGE = new URL('../src/features/hr-recruitment/probation/ProbationPage.jsx', import.meta.url)
+const PAGE = new URL('../src/features/hr/recruitment/probation-evaluation/ProbationPage.jsx', import.meta.url)
 const page = async () => (await readFile(PAGE, 'utf8')).replace(/\s+/g, ' ')
 const BASE = '/hr/probation-evaluations'
 const LEGACY_FORM_TYPES = [

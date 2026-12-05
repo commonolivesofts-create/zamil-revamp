@@ -84,8 +84,8 @@ body[data-app-shell='true']
   margin-inline: auto !important;
   /* Edge-to-edge layout: the page surface has no outer gutter. The shell width
      stays here; src/styles/workspace.css owns the route content spacing. */
-  /* padding-left: var(--app-page-gutter-x) !important; */
-  /* padding-right: var(--app-page-gutter-x) !important; */
+  padding-left: var(--app-page-gutter-x) !important; 
+padding-right: var(--app-page-gutter-x) !important; 
   box-sizing: border-box;
 }
 body[data-app-shell='true'][data-active-page='command-center'] .cc25-dashboard {

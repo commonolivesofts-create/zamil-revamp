@@ -3,7 +3,7 @@
 // by position, so opening an old record must still show every rating.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createEmployeeServices } from '../src/features/hr-employee-services/hrEmployeeServicesService.js'
+import { createEmployeeServices } from '../src/features/hr/employee-services/shared/hrEmployeeServicesService.js'
 
 const oldRecord = () => ({
   headerId: 7,

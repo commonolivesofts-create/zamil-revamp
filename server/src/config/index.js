@@ -275,6 +275,9 @@ const envSchema = Joi.object({
   AUTH_PASSWORD_SETUP_PATH: routePath.default('/password/setup'),
   AUTH_PASSWORD_RESET_PATH: routePath.default('/password/reset'),
   AUTH_MFA_RECOVERY_PATH: routePath.default('/mfa/recovery'),
+  // Optional HR visibility override for Sick Leave; when unset, non-HR callers see only their own requests.
+  SICK_LEAVE_HR_RESOURCE_KEY: Joi.string().trim().allow('').optional(),
+  SICK_LEAVE_HR_ACTION: Joi.string().trim().min(1).default('VIEW'),
 })
   .custom((value, helpers) => {
     // The local-development exception is loopback-only. The explicit Test profile may disable
@@ -401,6 +404,10 @@ export function loadConfig(env) {
     dashboard: Object.freeze({
       countsCacheTtlMs: value.DASHBOARD_COUNTS_CACHE_TTL_MS,
       countsCacheMaxEntries: value.DASHBOARD_COUNTS_CACHE_MAX_ENTRIES,
+    }),
+    sickLeave: Object.freeze({
+      hrResourceKey: value.SICK_LEAVE_HR_RESOURCE_KEY || null,
+      hrAction: value.SICK_LEAVE_HR_ACTION,
     }),
     auth: Object.freeze({
       cookie: Object.freeze({

@@ -56,139 +56,139 @@ export const UserOverridesPage = lazy(
 )
 // HR recruitment forms and employee reports.
 export const RecruitmentDashboardPage = lazy(
-  () => import('@/features/hr-recruitment/dashboard/RecruitmentDashboardPage.jsx'),
+  () => import('@/features/hr/recruitment/recruitment-dashboard/RecruitmentDashboardPage.jsx'),
 )
 // Talent Management overview (appraisals, nominations and TrainingHub figures).
 export const TalentDashboardPage = lazy(
-  () => import('@/features/hr-talent-management/dashboard/TalentDashboardPage.jsx'),
+  () => import('@/features/hr/talent-management/talent-dashboard/TalentDashboardPage.jsx'),
 )
 export const RequisitionPage = lazy(
-  () => import('@/features/hr-recruitment/requisition/RequisitionPage.jsx'),
+  () => import('@/features/hr/recruitment/personnel-requisition/RequisitionPage.jsx'),
 )
 export const RequisitionReportPage = lazy(
-  () => import('@/features/hr-recruitment/requisition/RequisitionReportPage.jsx'),
+  () => import('@/features/hr/recruitment/personnel-requisition/RequisitionReportPage.jsx'),
 )
 export const InterviewPage = lazy(
-  () => import('@/features/hr-recruitment/interview/InterviewPage.jsx'),
+  () => import('@/features/hr/recruitment/interview-assessment/InterviewPage.jsx'),
 )
 export const InterviewReportPage = lazy(
-  () => import('@/features/hr-recruitment/interview/InterviewReportPage.jsx'),
+  () => import('@/features/hr/recruitment/interview-assessment/InterviewReportPage.jsx'),
 )
 export const InterviewSuggestionsPage = lazy(
-  () => import('@/features/hr-recruitment/interview/HiringSuggestionsPage.jsx'),
+  () => import('@/features/hr/recruitment/interview-assessment/HiringSuggestionsPage.jsx'),
 )
 export const InterviewComparisonPage = lazy(
-  () => import('@/features/hr-recruitment/interview/InterviewComparisonPage.jsx'),
+  () => import('@/features/hr/recruitment/interview-assessment/InterviewComparisonPage.jsx'),
 )
-export const OfferPage = lazy(() => import('@/features/hr-recruitment/offer/OfferPage.jsx'))
+export const OfferPage = lazy(() => import('@/features/hr/recruitment/employment-offer/OfferPage.jsx'))
 export const OfferReportPage = lazy(
-  () => import('@/features/hr-recruitment/offer/OfferReportPage.jsx'),
+  () => import('@/features/hr/recruitment/employment-offer/OfferReportPage.jsx'),
 )
 export const OrientationPage = lazy(
-  () => import('@/features/hr-recruitment/orientation/OrientationPage.jsx'),
+  () => import('@/features/hr/recruitment/orientation-training/OrientationPage.jsx'),
 )
 export const OrientationReportPage = lazy(
-  () => import('@/features/hr-recruitment/orientation/OrientationReportPage.jsx'),
+  () => import('@/features/hr/recruitment/orientation-training/OrientationReportPage.jsx'),
 )
 export const ProbationPage = lazy(
-  () => import('@/features/hr-recruitment/probation/ProbationPage.jsx'),
+  () => import('@/features/hr/recruitment/probation-evaluation/ProbationPage.jsx'),
 )
 export const ProbationReportPage = lazy(
-  () => import('@/features/hr-recruitment/probation/ProbationReportPage.jsx'),
+  () => import('@/features/hr/recruitment/probation-evaluation/ProbationReportPage.jsx'),
 )
 export const EmployeeReportPage = lazy(
-  () => import('@/features/hr-recruitment/report/EmployeeReportPage.jsx'),
+  () => import('@/features/hr/reports/employee-report/EmployeeReportPage.jsx'),
 )
 export const PeriodwiseEmployeesPage = lazy(
-  () => import('@/features/hr-recruitment/report/PeriodwiseEmployeesPage.jsx'),
+  () => import('@/features/hr/reports/employee-report/PeriodwiseEmployeesPage.jsx'),
 )
 
 // HR employee services.
 export const RecordChangePage = lazy(
-  () => import('@/features/hr-employee-services/recordChange/RecordChangePage.jsx'),
+  () => import('@/features/hr/employee-services/personal-status-change/RecordChangePage.jsx'),
 )
 export const RecordChangeRequestsPage = lazy(
-  () => import('@/features/hr-employee-services/recordChange/RecordChangeRequestsPage.jsx'),
+  () => import('@/features/hr/employee-services/personal-status-change/RecordChangeRequestsPage.jsx'),
 )
 export const TransferPage = lazy(
-  () => import('@/features/hr-employee-services/transfer/TransferPage.jsx'),
+  () => import('@/features/hr/employee-services/transfer-request/TransferPage.jsx'),
 )
 export const TransferReportPage = lazy(
-  () => import('@/features/hr-employee-services/transfer/TransferReportPage.jsx'),
+  () => import('@/features/hr/employee-services/transfer-request/TransferReportPage.jsx'),
 )
 export const AppraisalPage = lazy(
-  () => import('@/features/hr-employee-services/performance/AppraisalPage.jsx'),
+  () => import('@/features/hr/talent-management/performance-appraisal/AppraisalPage.jsx'),
 )
 export const AppraisalReportPage = lazy(
-  () => import('@/features/hr-employee-services/performance/AppraisalReportPage.jsx'),
+  () => import('@/features/hr/talent-management/performance-appraisal/AppraisalReportPage.jsx'),
 )
 export const SickLeavePage = lazy(
-  () => import('@/features/hr-employee-services/sickLeave/SickLeavePage.jsx'),
+  () => import('@/features/hr/employee-services/sick-leave/SickLeavePage.jsx'),
 )
 export const SickLeaveReportPage = lazy(
-  () => import('@/features/hr-employee-services/sickLeave/SickLeaveReportPage.jsx'),
+  () => import('@/features/hr/employee-services/sick-leave/SickLeaveReportPage.jsx'),
 )
 export const RewardPage = lazy(
-  () => import('@/features/hr-employee-services/reward/RewardPage.jsx'),
+  () => import('@/features/hr/talent-management/reward-nomination/RewardPage.jsx'),
 )
 export const RewardReportPage = lazy(
-  () => import('@/features/hr-employee-services/reward/RewardReportPage.jsx'),
+  () => import('@/features/hr/talent-management/reward-nomination/RewardReportPage.jsx'),
 )
-export const IdeaPage = lazy(() => import('@/features/hr-employee-services/idea/IdeaPage.jsx'))
+export const IdeaPage = lazy(() => import('@/features/hr/employee-services/share-an-idea/IdeaPage.jsx'))
 export const IdeaReportPage = lazy(
-  () => import('@/features/hr-employee-services/idea/IdeaReportPage.jsx'),
+  () => import('@/features/hr/employee-services/share-an-idea/IdeaReportPage.jsx'),
 )
 export const ClearancePage = lazy(
-  () => import('@/features/hr-employee-services/clearance/ClearancePage.jsx'),
+  () => import('@/features/hr/employee-services/employee-clearance/ClearancePage.jsx'),
 )
 export const ClearanceReportPage = lazy(
-  () => import('@/features/hr-employee-services/clearance/ClearanceReportPage.jsx'),
+  () => import('@/features/hr/employee-services/employee-clearance/ClearanceReportPage.jsx'),
 )
 export const CharterPage = lazy(
-  () => import('@/features/hr-employee-services/charter/CharterPage.jsx'),
+  () => import('@/features/hr/employee-services/project-charter/CharterPage.jsx'),
 )
 export const CharterReportPage = lazy(
-  () => import('@/features/hr-employee-services/charter/CharterReportPage.jsx'),
+  () => import('@/features/hr/employee-services/project-charter/CharterReportPage.jsx'),
 )
 export const SurveyFormPage = lazy(
-  () => import('@/features/hr-employee-services/survey/SurveyFormPage.jsx'),
+  () => import('@/features/hr/employee-services/employee-survey/SurveyFormPage.jsx'),
 )
 export const SurveyReportPage = lazy(
-  () => import('@/features/hr-employee-services/survey/SurveyReportPage.jsx'),
+  () => import('@/features/hr/reports/survey-report/SurveyReportPage.jsx'),
 )
 export const SurveyResponsesPage = lazy(
-  () => import('@/features/hr-employee-services/survey/SurveyResponsesPage.jsx'),
+  () => import('@/features/hr/reports/survey-report/SurveyResponsesPage.jsx'),
 )
 export const SalaryCertificatePage = lazy(
-  () => import('@/features/hr-employee-services/salaryCertificate/SalaryCertificatePage.jsx'),
+  () => import('@/features/hr/letters/salary-certificate/SalaryCertificatePage.jsx'),
 )
 export const SalaryCertificateReportPage = lazy(
-  () => import('@/features/hr-employee-services/salaryCertificate/SalaryCertificateReportPage.jsx'),
+  () => import('@/features/hr/letters/salary-certificate/SalaryCertificateReportPage.jsx'),
 )
 export const BusinessVisaPage = lazy(
-  () => import('@/features/hr-employee-services/businessVisa/BusinessVisaPage.jsx'),
+  () => import('@/features/hr/letters/business-visa-request/BusinessVisaPage.jsx'),
 )
 export const BusinessVisaReportPage = lazy(
-  () => import('@/features/hr-employee-services/businessVisa/BusinessVisaReportPage.jsx'),
+  () => import('@/features/hr/letters/business-visa-request/BusinessVisaReportPage.jsx'),
 )
 export const WarningLetterPage = lazy(
-  () => import('@/features/hr-employee-services/warningLetter/WarningLetterPage.jsx'),
+  () => import('@/features/hr/letters/warning-letter/WarningLetterPage.jsx'),
 )
 export const WarningLetterReportPage = lazy(
-  () => import('@/features/hr-employee-services/warningLetter/WarningLetterReportPage.jsx'),
+  () => import('@/features/hr/letters/warning-letter/WarningLetterReportPage.jsx'),
 )
 export const TouristVisaPage = lazy(
-  () => import('@/features/hr-employee-services/touristVisa/TouristVisaPage.jsx'),
+  () => import('@/features/hr/letters/tourist-visa-letter/TouristVisaPage.jsx'),
 )
 export const TouristVisaReportPage = lazy(
-  () => import('@/features/hr-employee-services/touristVisa/TouristVisaReportPage.jsx'),
+  () => import('@/features/hr/letters/tourist-visa-letter/TouristVisaReportPage.jsx'),
 )
 export const BusinessVisaLetterPage = lazy(
-  () => import('@/features/hr-employee-services/businessVisaLetter/BusinessVisaLetterPage.jsx'),
+  () => import('@/features/hr/letters/business-visa-letter/BusinessVisaLetterPage.jsx'),
 )
 export const BusinessVisaLetterReportPage = lazy(
   () =>
-    import('@/features/hr-employee-services/businessVisaLetter/BusinessVisaLetterReportPage.jsx'),
+    import('@/features/hr/letters/business-visa-letter/BusinessVisaLetterReportPage.jsx'),
 )
 export const WorkflowOverviewPage = lazy(
   () => import('@/features/workflow-manager/pages/WorkflowOverviewPage.jsx'),

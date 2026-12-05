@@ -14,7 +14,7 @@ import useAuth from '@/features/auth/useAuth.js'
 import usePasswordPolicy from '@/features/auth/usePasswordPolicy.js'
 import { isGlobalDataLoadFailure, isOutcomeUnknown } from '@/services/api/apiClient.js'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
-import { RecruitmentHeader } from '@/features/hr-recruitment/shared/components/RecruitmentShell.jsx'
+import { RecruitmentHeader } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import '@/styles/auth.css'
 
 const PASSWORD_INPUT_MAX = 256

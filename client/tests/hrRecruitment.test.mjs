@@ -5,23 +5,23 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { apiClient } from '../src/services/api/apiClient.js'
 import { registeredModules, registry } from '../src/config/registry/index.js'
-import { HR_RECRUITMENT_ACTIONS as ACTIONS } from '../src/features/hr-recruitment/hrRecruitmentActions.js'
+import { HR_RECRUITMENT_ACTIONS as ACTIONS } from '../src/features/hr/recruitment/shared/hrRecruitmentActions.js'
 import {
   hrRecruitmentServices,
   createHrRecruitmentServices,
   segment,
-} from '../src/features/hr-recruitment/hrRecruitmentService.js'
+} from '../src/features/hr/recruitment/shared/hrRecruitmentService.js'
 import {
   blankRequisition,
   requisitionPayload,
   requisitionFieldIssues,
   requisitionProgress,
   REQUISITION_VALIDATION_FIELDS,
-} from '../src/features/hr-recruitment/requisition/requisitionModel.js'
+} from '../src/features/hr/recruitment/personnel-requisition/requisitionModel.js'
 import {
   activeRecruitmentErrors,
   recruitmentValidation,
-} from '../src/features/hr-recruitment/shared/recruitmentFieldErrors.js'
+} from '../src/features/hr/recruitment/shared/recruitmentFieldErrors.js'
 import {
   blankInterview,
   interviewPayload,
@@ -29,13 +29,13 @@ import {
   validateInterview,
   SPEC_KEYS,
   COMP_KEYS,
-} from '../src/features/hr-recruitment/interview/interviewModel.js'
+} from '../src/features/hr/recruitment/interview-assessment/interviewModel.js'
 import {
   blankOffer,
   offerPayload,
   validateOffer,
   BENEFIT_KEYS,
-} from '../src/features/hr-recruitment/offer/offerModel.js'
+} from '../src/features/hr/recruitment/employment-offer/offerModel.js'
 
 const TODAY = '2026-10-28'
 const rated = (keys) => Object.fromEntries(keys.map((key) => [key, { rating: 4, remark: '' }]))
@@ -327,11 +327,14 @@ test('employment offer applies the default probation terms and serializes biling
 
 test('employment offer live preview keeps the branch layout and three signature spaces separate from print', async () => {
   const preview = await readFile(
-    new URL('../src/features/hr-recruitment/offer/OfferLivePreview.jsx', import.meta.url),
+    new URL(
+      '../src/features/hr/recruitment/employment-offer/OfferLivePreview.jsx',
+      import.meta.url,
+    ),
     'utf8',
   )
   const page = await readFile(
-    new URL('../src/features/hr-recruitment/offer/OfferPage.jsx', import.meta.url),
+    new URL('../src/features/hr/recruitment/employment-offer/OfferPage.jsx', import.meta.url),
     'utf8',
   )
   const styles = await readFile(
@@ -434,19 +437,22 @@ test('all recruitment services use the supplied API client and validate path IDs
 test('the three forms show no demo text and keep live API wiring', async () => {
   const shell = await readFile(
     new URL(
-      '../src/features/hr-recruitment/shared/components/RecruitmentShell.jsx',
+      '../src/features/hr/recruitment/shared/components/RecruitmentShell.jsx',
       import.meta.url,
     ),
     'utf8',
   )
   const pages = await Promise.all(
-    ['requisition/RequisitionPage.jsx', 'interview/InterviewPage.jsx', 'offer/OfferPage.jsx'].map(
-      (page) =>
-        readFile(new URL(`../src/features/hr-recruitment/${page}`, import.meta.url), 'utf8'),
+    [
+      'personnel-requisition/RequisitionPage.jsx',
+      'interview-assessment/InterviewPage.jsx',
+      'employment-offer/OfferPage.jsx',
+    ].map((page) =>
+      readFile(new URL(`../src/features/hr/recruitment/${page}`, import.meta.url), 'utf8'),
     ),
   )
   const service = await readFile(
-    new URL('../src/features/hr-recruitment/hrRecruitmentService.js', import.meta.url),
+    new URL('../src/features/hr/recruitment/shared/hrRecruitmentService.js', import.meta.url),
     'utf8',
   )
   // The header badge is opt-in (onboarding screens on demo data only).

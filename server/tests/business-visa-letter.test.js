@@ -3,8 +3,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createVisitingVisaService } from '../src/modules/hr/business-visa-letters/visitingVisa.service.js';
-import { listQuery } from '../src/modules/hr/business-visa-letters/visitingVisa.validation.js';
+import { createVisitingVisaService } from '../src/modules/hr/letters/business-visa-letter/businessVisaLetter.service.js';
+import { listQuery } from '../src/modules/hr/letters/business-visa-letter/businessVisaLetter.validation.js';
 
 const run = (_pool, work) => work({});
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import test from 'node:test';
 import request from 'supertest';
-import { createWarningLetterRoutes } from '../src/modules/hr/warning-letters/warning-letter.routes.js';
+import { createWarningLetterRoutes } from '../src/modules/hr/letters/warning-letter/warningLetter.routes.js';
 
 test('Warning Letter routes require the matching resource action and CSRF on writes', async () => {
   const authorizationChecks = [];

@@ -16,7 +16,7 @@ import {
   totalOf,
   trendMonths,
   within,
-} from '../src/features/hr-recruitment/dashboard/dashboardModel.js'
+} from '../src/features/hr/recruitment/recruitment-dashboard/dashboardModel.js'
 
 const TODAY = '2026-11-04'
 const read = (path) => readFile(new URL(`../src/${path}`, import.meta.url), 'utf8')
@@ -97,7 +97,7 @@ test('dashboard requests: at most N in flight, equal queries share one request',
 
 test('dashboard page: registered, route-gated panels, counts from the list APIs only', async () => {
   const page = (
-    await read('features/hr-recruitment/dashboard/RecruitmentDashboardPage.jsx')
+    await read('features/hr/recruitment/recruitment-dashboard/RecruitmentDashboardPage.jsx')
   ).replace(/\s+/g, ' ')
   assert.match(
     page,

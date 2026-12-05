@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { validate } from '../src/middleware/validate.js';
-import { dbText } from '../src/modules/hr/formText.validation.js';
-import { createBodySchema as requisition } from '../src/modules/hr/requisitions/requisition.validation.js';
-import { writeBodySchema as interview } from '../src/modules/hr/interview-assessments/interviewAssessment.validation.js';
-import { writeBodySchema as offer } from '../src/modules/hr/employment-offers/employmentOffer.validation.js';
-import { createBodySchema as orientation } from '../src/modules/hr/orientation-trainings/orientationTraining.validation.js';
-import { updateBodySchema as probation } from '../src/modules/hr/probation-evaluations/probationEvaluation.validation.js';
+import { dbText } from '../src/shared/validation/formText.validation.js';
+import { createBodySchema as requisition } from '../src/modules/hr/recruitment/personnel-requisition/requisition.validation.js';
+import { writeBodySchema as interview } from '../src/modules/hr/recruitment/interview-assessment/interviewAssessment.validation.js';
+import { writeBodySchema as offer } from '../src/modules/hr/recruitment/employment-offer/employmentOffer.validation.js';
+import { createBodySchema as orientation } from '../src/modules/hr/recruitment/orientation-training/orientationTraining.validation.js';
+import { updateBodySchema as probation } from '../src/modules/hr/recruitment/probation-evaluation/probationEvaluation.validation.js';
 
 test('Oracle byte limits accept the boundary, reject an Arabic overflow, and preserve note line breaks', () => {
   const notes = dbText(500, { required: true, multiline: true });

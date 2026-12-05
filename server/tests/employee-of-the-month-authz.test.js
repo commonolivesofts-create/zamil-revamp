@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createEmployeeOfTheMonthController } from '../src/modules/hr/employee-of-the-month/employeeOfTheMonth.controller.js';
-import { createEmployeeOfTheMonthService } from '../src/modules/hr/employee-of-the-month/employeeOfTheMonth.service.js';
+import { createEmployeeOfTheMonthController } from '../src/modules/hr/talent-management/reward-nomination/employeeOfTheMonth.controller.js';
+import { createEmployeeOfTheMonthService } from '../src/modules/hr/talent-management/reward-nomination/employeeOfTheMonth.service.js';
 
 function createService({ creatorId = 7 } = {}) {
   const repository = {

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import {
   GRADE_POLICY,
+  cachedTalentLoad,
   overQuota,
   summarizeCatalog,
   summarizeMatrix,
@@ -14,8 +15,8 @@ import {
   yearMonths,
   yearRange,
   yearsUpTo,
-} from '../src/features/hr-talent-management/dashboard/talentDashboardModel.js'
-import { createTrainingHubClient } from '../src/features/hr-talent-management/dashboard/trainingHubClient.js'
+} from '../src/features/hr/talent-management/talent-dashboard/talentDashboardModel.js'
+import { createTrainingHubClient } from '../src/features/hr/talent-management/talent-dashboard/trainingHubClient.js'
 import { TRAINING_HUB_PROXY_PATH, trainingHubProxy } from '../vite.config.js'
 import { findAppRoute } from '../src/config/appNavigation.js'
 
@@ -238,7 +239,7 @@ test('page: routed and switched with appraisals, every area gated by its own pag
   assert.match(router, /path: 'hr\/talent-management\/dashboard'/)
   assert.match(router, /routeId: 'hr-talent-dashboard'/)
 
-  const page = await read('features/hr-talent-management/dashboard/TalentDashboardPage.jsx')
+  const page = await read('features/hr/talent-management/talent-dashboard/TalentDashboardPage.jsx')
   for (const path of [
     "'/hr/performance/appraisal/report'",
     "'/hr/talent-management/reward-nomination/report'",
@@ -256,7 +257,7 @@ test('page: routed and switched with appraisals, every area gated by its own pag
   assert.match(page, /useResource\(key\('hub', usesHub\)/, 'one TrainingHub load, only when used')
   assert.match(page, /hubFailed/, 'a TrainingHub failure leaves the Zamil figures')
   assert.doesNotMatch(page, /localStorage|sessionStorage|indexedDB/)
-  const client = await read('features/hr-talent-management/dashboard/trainingHubClient.js')
+  const client = await read('features/hr/talent-management/talent-dashboard/trainingHubClient.js')
   assert.doesNotMatch(client, /document\.cookie|localStorage|sessionStorage/)
 })
 
@@ -270,7 +271,7 @@ import {
   momentum,
   statusOf,
   talentIndex,
-} from '../src/features/hr-talent-management/dashboard/talentKpis.js'
+} from '../src/features/hr/talent-management/talent-dashboard/talentKpis.js'
 
 test('KPI status against target: good, watch within 10 points, act beyond', () => {
   assert.equal(statusOf(92, 90), 'good')
@@ -383,4 +384,37 @@ test('the scorecard lists only permitted areas, with targets, and feeds the Tale
   const index = talentIndex(ready)
   const parts = index.parts.map((item) => item.value)
   assert.equal(index.value, Math.round(parts.reduce((x, y) => x + y, 0) / parts.length))
+})
+
+test('cachedTalentLoad: reuses within active window and reloads on refresh, expiry, or error', async () => {
+  let time = 1_000
+  let calls = 0
+  const load = async () => ({ call: ++calls })
+  const opts = { maxAgeMs: 60_000, now: () => time }
+
+  assert.deepEqual(await cachedTalentLoad('k1', 100, load, opts), { call: 1 })
+  time += 10_000
+  assert.deepEqual(await cachedTalentLoad('k1', 100, load, opts), { call: 1 })
+  // Refresh updates windowAt
+  assert.deepEqual(await cachedTalentLoad('k1', 200, load, opts), { call: 2 })
+  // Expiry triggers fresh load
+  time += 60_000
+  assert.deepEqual(await cachedTalentLoad('k1', 200, load, opts), { call: 3 })
+
+  // Failures are never pinned in cache
+  let failCalls = 0
+  await assert.rejects(
+    cachedTalentLoad(
+      'k-err',
+      100,
+      async () => {
+        failCalls++
+        throw new Error('boom')
+      },
+      opts,
+    ),
+  )
+  assert.deepEqual(await cachedTalentLoad('k-err', 100, async () => ({ ok: ++failCalls }), opts), {
+    ok: 2,
+  })
 })
