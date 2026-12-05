@@ -20,6 +20,8 @@ export default function EffectivePermissions({ userId, version }) {
       <ResourceState
         resource={effective}
         label="effective permissions"
+        loadingVariant="list"
+        skeletonFilters={false}
         empty="The account holds no effective permissions."
       >
         {(data) => (
