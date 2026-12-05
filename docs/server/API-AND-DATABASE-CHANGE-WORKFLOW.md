@@ -67,7 +67,7 @@ which configuration allows only for development and test.
 | Rule | How |
 |---|---|
 | Bind every value | Named binds (`:employeeNumber`); never concatenate input into SQL |
-| Allowlist identifiers | Sort columns, directions and optional filter fragments from fixed server-side maps (see `SORT_COLUMNS`/`FILTERS` in `src/modules/users/users.repository.js`) |
+| Allowlist identifiers | Sort columns, directions and optional filter fragments from fixed server-side maps (see `SORT_COLUMNS`/`FILTERS` in `src/modules/users/user-management/users.repository.js`) |
 | Explicit columns | No `SELECT *` in API contracts |
 | Bounded results | `OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY` or `FETCH FIRST n ROWS ONLY` |
 | Stable order | `ORDER BY` with a unique tie-breaker |

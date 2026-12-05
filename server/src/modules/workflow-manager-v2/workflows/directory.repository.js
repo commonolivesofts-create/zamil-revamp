@@ -1,4 +1,3 @@
-import { searchPattern } from '../../../database/queryHelpers.js';
 import { rows } from '../forms/forms.repository.js';
 
 /*
@@ -18,23 +17,6 @@ const mapEmployee = (row) => ({
   division: row.DIVISION ?? null,
   hasAccount: row.HAS_ACCOUNT === 'Y',
 });
-
-export async function searchEmployees(connection, { search, limit }) {
-  const result = await rows(
-    connection,
-    `SELECT ${EMPLOYEE_COLUMNS} FROM xx_digi_emp_master e
-      WHERE e.current_emp_flag = 'Y'
-        AND (e.employee_number = :exact OR UPPER(e.full_name) LIKE :pattern ESCAPE '\\')
-      ORDER BY e.full_name
-      FETCH FIRST :limit ROWS ONLY`,
-    {
-      exact: search,
-      pattern: searchPattern(search),
-      limit,
-    },
-  );
-  return result.map(mapEmployee);
-}
 
 /** Current employees among the given numbers (to check named approvers). */
 export async function findEmployees(connection, employeeNumbers) {

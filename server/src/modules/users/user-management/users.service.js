@@ -2,17 +2,20 @@ import {
   POOLS,
   withConnection as defaultWithConnection,
   withTransaction as defaultWithTransaction,
-} from '../../database/oracle.js';
-import { searchPattern } from '../../database/queryHelpers.js';
-import { AppError } from '../../shared/errors/AppError.js';
-import * as defaultRbacRepository from '../access-control/rbac.repository.js';
-import { ACTOR_TYPES, AUDIT_EVENTS, AUDIT_OUTCOMES } from '../audit/securityAudit.service.js';
-import { evaluateEmployeeEligibility, evaluatePasswordExpiry } from '../auth/auth.eligibility.js';
-import { PRIVILEGE_CLASSIFICATION } from '../auth/auth.policy.js';
-import * as defaultSessionRepository from '../auth/session.repository.js';
+} from '../../../database/oracle.js';
+import { searchPattern } from '../../../database/queryHelpers.js';
+import { AppError } from '../../../shared/errors/AppError.js';
+import * as defaultRbacRepository from '../../access-control/rbac.repository.js';
+import { ACTOR_TYPES, AUDIT_EVENTS, AUDIT_OUTCOMES } from '../../audit/securityAudit.service.js';
+import {
+  evaluateEmployeeEligibility,
+  evaluatePasswordExpiry,
+} from '../../auth/auth.eligibility.js';
+import { PRIVILEGE_CLASSIFICATION } from '../../auth/auth.policy.js';
+import * as defaultSessionRepository from '../../auth/session.repository.js';
 import * as defaultRepository from './users.repository.js';
-import * as profileImageRepository from './profileImage.repository.js';
-import { validateImage } from './profileImage.service.js';
+import * as profileImageRepository from '../profile-image/profileImage.repository.js';
+import { validateImage } from '../profile-image/profileImage.service.js';
 
 /*
  * User administration (docs/07 §3–§5, §10B). `authorize` has already checked the actor's
