@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import oracledb from 'oracledb';
-import { createPersonalStatusRepository } from '../src/modules/hr/personal-status/personalStatusChange.repository.js';
+import { createPersonalStatusRepository } from '../src/modules/hr/employee-services/personal-status-change/personalStatusChange.repository.js';
 
 function mockConnection(results = []) {
   const calls = [];

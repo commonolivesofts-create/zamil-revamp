@@ -469,7 +469,7 @@ const HR_RECRUITMENT_ROUTES = [
   {
     id: 'hr-record-change',
     path: '/hr/employee-services/record-change',
-    label: 'Personal status change',
+    label: 'Personnel Record Change',
     icon: 'user-pen',
     section: HR,
     subgroup: EMPLOYEE_SERVICES,
@@ -494,7 +494,7 @@ const HR_RECRUITMENT_ROUTES = [
   {
     id: 'hr-record-change-record',
     path: '/hr/employee-services/record-change/:requestId',
-    label: 'Personal status change',
+    label: 'Personnel Record Change',
     icon: 'user-pen',
     section: HR,
     subgroup: EMPLOYEE_SERVICES,

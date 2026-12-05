@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import * as employeeOfTheMonth from '../src/modules/hr/employee-of-the-month/employeeOfTheMonth.repository.js';
-import * as orientationTraining from '../src/modules/hr/orientation-trainings/orientationTraining.repository.js';
-import * as performanceAppraisal from '../src/modules/hr/performance-appraisals/performanceAppraisal.repository.js';
-import * as projectCharter from '../src/modules/hr/project-charter/projectCharter.repository.js';
-import * as requisition from '../src/modules/hr/requisitions/requisition.repository.js';
-import * as transferRequest from '../src/modules/hr/transfer-requests/transferRequest.repository.js';
+import * as employeeOfTheMonth from '../src/modules/hr/talent-management/reward-nomination/employeeOfTheMonth.repository.js';
+import * as orientationTraining from '../src/modules/hr/recruitment/orientation-training/orientationTraining.repository.js';
+import * as performanceAppraisal from '../src/modules/hr/talent-management/performance-appraisal/performanceAppraisal.repository.js';
+import * as projectCharter from '../src/modules/hr/employee-services/project-charter/projectCharter.repository.js';
+import * as requisition from '../src/modules/hr/recruitment/personnel-requisition/requisition.repository.js';
+import * as transferRequest from '../src/modules/hr/employee-services/transfer-request/transferRequest.repository.js';
 
 // XX_DIGI_EMP_MASTER.USER_ID is the legacy EBS user ID; the session's userId is this application's
 // XX_ZRV_USERS user ID. Matching one against the other found nobody, so the signed-in user is

@@ -22,8 +22,8 @@ import { createApp } from '../src/app.js';
 import {
   createRequisitionWorkflowHandler,
   STATUS_BY_OUTCOME,
-} from '../src/modules/hr/requisitions/requisition.workflow.js';
-import * as requisitionRepository from '../src/modules/hr/requisitions/requisition.repository.js';
+} from '../src/modules/hr/recruitment/personnel-requisition/requisition.workflow.js';
+import * as requisitionRepository from '../src/modules/hr/recruitment/personnel-requisition/requisition.repository.js';
 
 const BASE = '/api/v1/hr/requisitions';
 

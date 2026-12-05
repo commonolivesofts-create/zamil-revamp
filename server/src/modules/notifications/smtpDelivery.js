@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import { PRODUCT } from '../../config/product.js';
 import { logger } from '../../shared/logger/index.js';
+import { escapeHtml } from '../../shared/utils/html.js';
 import { createRecipientResolver, DeliveryUnavailable } from './delivery.js';
 
 /*
@@ -40,12 +41,6 @@ const PURPOSE_TEXT = Object.freeze({
     action: `replace the authenticator app used for your ${APP} sign-in`,
   },
 });
-
-const escapeHtml = (value) =>
-  String(value).replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  );
 
 /** The frontend link; the token travels in the fragment, which browsers never send to servers. */
 export function buildLink(links, purpose, token) {
@@ -170,7 +165,12 @@ export function createSmtpDelivery({
 
   async function assertTestDatabase() {
     if (!hasTestOverride || identityVerified) return;
-    const name = await readDatabaseName().catch(() => null);
+    let name = null;
+    try {
+      name = await readDatabaseName();
+    } catch (error) {
+      logger.warn({ err: error }, 'Failed to read Oracle database identity for SMTP override');
+    }
     if (!name || name !== smtp.testDatabaseName) {
       logger.error(
         'Test recipient override refused: database identity is not the configured TEST database',

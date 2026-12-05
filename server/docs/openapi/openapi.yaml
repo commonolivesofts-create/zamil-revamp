@@ -6,7 +6,7 @@ info:
     Backend API for Zamil Digitalization (modernization of the CI3 application). Exposes the operational
     foundation and the authentication foundation (password login with
     database-backed cookie sessions); business endpoints are documented here as
-    they are implemented. Standards: server/docs/02-API_DEVELOPMENT_STANDARDS.md.
+    they are implemented. Standards: docs/server/02-API_DEVELOPMENT_STANDARDS.md.
 
 
     **Browser security model.** Authentication uses an opaque, HttpOnly, Secure

@@ -6,8 +6,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import * as clearance from '../src/modules/hr/employee-clearance/employee_clearance_repository.js';
-import * as survey from '../src/modules/hr/surveyReport/surveyReport.repository.js';
+import * as clearance from '../src/modules/hr/employee-services/employee-clearance/employeeClearance.repository.js';
+import * as survey from '../src/modules/hr/reports/survey-report/surveyReport.repository.js';
 
 function recordingConnection(
   rows = [{ TOTAL: 0, N: 0, CNT: 0, PERSON_ID: 1, EMPLOYEE_NUMBER: 1 }],
@@ -99,7 +99,7 @@ describe('Survey repository SQL', () => {
 describe('Employee clearance service connection use', () => {
   it('resolves VIEW_ALL before taking a connection (no nested pool acquisition)', async () => {
     const { createEmployeeClearanceService } =
-      await import('../src/modules/hr/employee-clearance/employee_clearance_service.js');
+      await import('../src/modules/hr/employee-services/employee-clearance/employeeClearance.service.js');
     let held = 0;
     const holdsWhileHeld = [];
     const withConnection = async (_pool, fn) => {
@@ -142,9 +142,9 @@ describe('Employee clearance service connection use', () => {
 describe('Salary certificate repository SQL', () => {
   it('lists and the employee picker bind no reserved word and only what they reference', async () => {
     const { repository: english } =
-      await import('../src/modules/hr/salary-certificates-english/salary-certificate-english.repository.js');
+      await import('../src/modules/hr/letters/salary-certificate/salaryCertificateEnglish.repository.js');
     const { repository: arabic } =
-      await import('../src/modules/hr/salary-certificates-ar/salary-certificate.repository.js');
+      await import('../src/modules/hr/letters/salary-certificate/salaryCertificateAr.repository.js');
     for (const repo of [english, arabic]) {
       const c = recordingConnection([{ TOTAL: 0 }]);
       await repo.list(c, { page: 1, pageSize: 5, q: 'a', from: '2026-01-01', to: '2026-12-31' });
@@ -166,7 +166,7 @@ describe('Salary certificate repository SQL', () => {
 
   it('Arabic create binds Arabic field values and the required employee-name column', async () => {
     const { repository: arabic } =
-      await import('../src/modules/hr/salary-certificates-ar/salary-certificate.repository.js');
+      await import('../src/modules/hr/letters/salary-certificate/salaryCertificateAr.repository.js');
     const statements = [];
     const c = {
       execute: async (sql, binds = {}) => {
@@ -226,7 +226,7 @@ describe('Salary certificate identity', () => {
 
   it('English: no identifier is blank, not an error; a non-Saudi falls back to ID or passport', async () => {
     const { createSalaryCertificateEnglishService } =
-      await import('../src/modules/hr/salary-certificates-english/salary-certificate-english.service.js');
+      await import('../src/modules/hr/letters/salary-certificate/salaryCertificateEnglish.service.js');
     const serviceWith = (r) =>
       createSalaryCertificateEnglishService({
         repository: { employee: async () => [r] },
@@ -254,7 +254,7 @@ describe('Salary certificate identity', () => {
 
   it('Arabic: no identifier is blank, not an error; a non-Saudi falls back to ID or passport', async () => {
     const { createSalaryCertificateService } =
-      await import('../src/modules/hr/salary-certificates-ar/salary-certificate.service.js');
+      await import('../src/modules/hr/letters/salary-certificate/salaryCertificateAr.service.js');
     const serviceWith = (r) =>
       createSalaryCertificateService({
         repository: { employee: async () => [r] },
@@ -280,7 +280,7 @@ describe('Salary certificate identity', () => {
 describe('Tourist visa letter repository SQL', () => {
   it('loads the selected employee by employee number and maps the national ID from details', async () => {
     const { repository: tourist } =
-      await import('../src/modules/hr/tourist-visa-letters/tourist-visa.repository.js');
+      await import('../src/modules/hr/letters/tourist-visa-letter/touristVisaLetter.repository.js');
     const c = recordingConnection([
       {
         EMPLOYEE_NO: '1001',
@@ -307,7 +307,7 @@ describe('Tourist visa letter repository SQL', () => {
 
   it('writes and reads the physical POSI_START_DATE and EMP_NATIONALITY columns (TEST, legacy model)', async () => {
     const { repository: tourist } =
-      await import('../src/modules/hr/tourist-visa-letters/tourist-visa.repository.js');
+      await import('../src/modules/hr/letters/tourist-visa-letter/touristVisaLetter.repository.js');
     const c = recordingConnection([]);
     const types = new Map([
       ['POSI_START_DATE', 'DATE'],

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import * as repository from '../src/modules/hr/transfer-requests/transferRequest.repository.js';
+import * as repository from '../src/modules/hr/employee-services/transfer-request/transferRequest.repository.js';
 
 function connection(results = []) {
   const calls = [];

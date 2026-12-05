@@ -8,14 +8,14 @@ import {
   interviewStepErrors,
   performanceSuggestion,
   SPEC_KEYS,
-} from '../src/features/hr-recruitment/interview/interviewModel.js'
+} from '../src/features/hr/recruitment/interview-assessment/interviewModel.js'
 import {
   candidateInsight,
   groupByRequisition,
   suggestionsSummary,
   waitingBuckets,
   waitingDays,
-} from '../src/features/hr-recruitment/interview/interviewSuggestionsModel.js'
+} from '../src/features/hr/recruitment/interview-assessment/interviewSuggestionsModel.js'
 import {
   MAX_COMPARE,
   comparisonCriteria,
@@ -28,7 +28,7 @@ import {
   profileSections,
   requisitionOf,
   totalsOf,
-} from '../src/features/hr-recruitment/interview/interviewComparisonModel.js'
+} from '../src/features/hr/recruitment/interview-assessment/interviewComparisonModel.js'
 import {
   arabicPeriod,
   autoArabic,
@@ -38,17 +38,17 @@ import {
   OFFER_VALIDATION_FIELDS,
   offerStepErrors,
   validateOffer,
-} from '../src/features/hr-recruitment/offer/offerModel.js'
-import { arDate, arabicDigits } from '../src/features/hr-recruitment/shared/hrFormat.js'
+} from '../src/features/hr/recruitment/employment-offer/offerModel.js'
+import { arDate, arabicDigits } from '../src/features/hr/recruitment/shared/hrFormat.js'
 import {
   recruitmentStepProgress,
   reviewCompletion,
   reviewField,
-} from '../src/features/hr-recruitment/shared/recruitmentSteps.js'
+} from '../src/features/hr/recruitment/shared/recruitmentSteps.js'
 import {
   activeRecruitmentErrors,
   recruitmentValidation,
-} from '../src/features/hr-recruitment/shared/recruitmentFieldErrors.js'
+} from '../src/features/hr/recruitment/shared/recruitmentFieldErrors.js'
 
 const TODAY = '2026-11-04'
 const progress = (form, validate, furthest = 0) => recruitmentStepProgress(validate(form), furthest)

@@ -3,6 +3,7 @@ import {
   withConnection as defaultWithConnection,
   withTransaction as defaultWithTransaction,
 } from '../../database/oracle.js';
+import { searchPattern } from '../../database/queryHelpers.js';
 import { parsePermission } from '../access-control/authorization.service.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { logger as defaultLogger } from '../../shared/logger/index.js';
@@ -38,10 +39,7 @@ import * as defaultRepository from './workflowManager.repository.js';
  */
 const UNIQUE_VIOLATION = 1; // ORA-00001
 
-export function searchPattern(search) {
-  if (!search) return undefined;
-  return `%${search.toUpperCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-}
+export { searchPattern };
 
 const notFound = (what) => new AppError(404, 'RESOURCE_NOT_FOUND', `${what} not found`);
 const stale = (what) =>
@@ -289,37 +287,39 @@ export function createWorkflowManagerService({
     },
 
     async updateSource(actor, sourceId, { rowVersion, ...body }) {
-      await withTransaction(POOLS.LOW, async (c) => {
-        // Parent-row lock shared with M2-A version creation: the version count read below is
-        // current, and no first version can be inserted until this identity change commits.
-        if (!(await repository.lockSource(c, sourceId))) throw notFound('Data source');
-        const existing = await repository.findSource(c, sourceId);
-        if (!existing) throw notFound('Data source');
-        if (!sameIdentity(existing, body)) {
-          if (existing.versionCount > 0) {
-            throw new AppError(
-              409,
-              'SOURCE_IDENTITY_LOCKED',
-              'The source object cannot change after source versions exist. Register a new data source instead.',
-            );
+      try {
+        await withTransaction(POOLS.LOW, async (c) => {
+          // Parent-row lock shared with M2-A version creation: the version count read below is
+          // current, and no first version can be inserted until this identity change commits.
+          if (!(await repository.lockSource(c, sourceId))) throw notFound('Data source');
+          const existing = await repository.findSource(c, sourceId);
+          if (!existing) throw notFound('Data source');
+          if (!sameIdentity(existing, body)) {
+            if (existing.versionCount > 0) {
+              throw new AppError(
+                409,
+                'SOURCE_IDENTITY_LOCKED',
+                'The source object cannot change after source versions exist. Register a new data source instead.',
+              );
+            }
+            await assertSourceIdentity(c, body);
           }
-          await assertSourceIdentity(c, body);
-        }
-        const changed = await repository.updateSource(c, {
-          ...body,
-          sourceId,
-          rowVersion,
-          actorUserId: actor.userId,
+          const changed = await repository.updateSource(c, {
+            ...body,
+            sourceId,
+            rowVersion,
+            actorUserId: actor.userId,
+          });
+          await requireChanged(
+            c,
+            changed,
+            (cc) => repository.findSource(cc, sourceId),
+            'Data source',
+          );
         });
-        await requireChanged(
-          c,
-          changed,
-          (cc) => repository.findSource(cc, sourceId),
-          'Data source',
-        );
-      }).catch((error) => {
+      } catch (error) {
         throw isLockTimeout(error) ? sourceBusy() : error;
-      });
+      }
       audit('WORKFLOW_DATA_SOURCE_UPDATED', { sourceId, actorUserId: actor.userId });
       return getSource(sourceId);
     },

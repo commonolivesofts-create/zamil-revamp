@@ -27,7 +27,7 @@ import {
   mergeLine,
   updateHeader,
   hijriDate,
-} from '../src/modules/hr/employment-offers/employmentOffer.repository.js';
+} from '../src/modules/hr/recruitment/employment-offer/employmentOffer.repository.js';
 
 const BASE = '/api/v1/hr/employment-offers';
 

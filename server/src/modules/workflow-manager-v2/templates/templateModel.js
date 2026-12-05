@@ -14,6 +14,10 @@
  * There is no logic, no expressions and no HTML from configuration: every value is escaped and the
  * body is rendered into a fixed, safe layout. Links never grant authority (sign-in required).
  */
+import { escapeHtml } from '../../../shared/utils/html.js';
+
+export { escapeHtml };
+
 export const TEMPLATE_EVENTS = Object.freeze([
   'SUBMITTED',
   'TASK_ASSIGNED',
@@ -288,12 +292,6 @@ const wrapEmailHtml = (content) =>
   BRAND.muted +
   ';font-size:12px">This message was sent by the Zamil Digitalization workflow. Links require sign-in.</td></tr>' +
   '</table></div>';
-
-export const escapeHtml = (value) =>
-  String(value).replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  );
 
 const plainValue = (value) =>
   value === null || value === undefined || value === '' ? '' : String(value);

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import * as employeeClearance from '../src/modules/hr/employee-clearance/employee_clearance_repository.js';
-import * as employmentOffer from '../src/modules/hr/employment-offers/employmentOffer.repository.js';
-import * as idea from '../src/modules/hr/ideas/idea form repository.js';
-import * as interviewAssessment from '../src/modules/hr/interview-assessments/interviewAssessment.repository.js';
-import * as orientationTraining from '../src/modules/hr/orientation-trainings/orientationTraining.repository.js';
-import * as performanceAppraisal from '../src/modules/hr/performance-appraisals/performanceAppraisal.repository.js';
-import * as requisition from '../src/modules/hr/requisitions/requisition.repository.js';
-import * as transferRequest from '../src/modules/hr/transfer-requests/transferRequest.repository.js';
+import * as employeeClearance from '../src/modules/hr/employee-services/employee-clearance/employeeClearance.repository.js';
+import * as employmentOffer from '../src/modules/hr/recruitment/employment-offer/employmentOffer.repository.js';
+import * as idea from '../src/modules/hr/employee-services/share-an-idea/idea.repository.js';
+import * as interviewAssessment from '../src/modules/hr/recruitment/interview-assessment/interviewAssessment.repository.js';
+import * as orientationTraining from '../src/modules/hr/recruitment/orientation-training/orientationTraining.repository.js';
+import * as performanceAppraisal from '../src/modules/hr/talent-management/performance-appraisal/performanceAppraisal.repository.js';
+import * as requisition from '../src/modules/hr/recruitment/personnel-requisition/requisition.repository.js';
+import * as transferRequest from '../src/modules/hr/employee-services/transfer-request/transferRequest.repository.js';
 
 function fakeConnection() {
   const statements = [];

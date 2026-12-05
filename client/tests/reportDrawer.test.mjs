@@ -6,22 +6,22 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
-const FEATURES = new URL('../src/features/hr-recruitment/', import.meta.url)
+const FEATURES = new URL('../src/features/hr/recruitment/', import.meta.url)
 const read = (path) => readFile(new URL(path, FEATURES), 'utf8')
 
 test('requisition drawer reads status from the top-level text catalogue', async () => {
-  const source = await read('requisition/RequisitionDetails.jsx')
+  const source = await read('personnel-requisition/RequisitionDetails.jsx')
   assert.match(source, /T\.status\[detail\.status\]/)
   assert.doesNotMatch(source, /R\.status/)
 })
 
 test('the interview shortcut lives in the drawer sticky bar with a highlight', async () => {
-  const report = await read('requisition/RequisitionReportPage.jsx')
+  const report = await read('personnel-requisition/RequisitionReportPage.jsx')
   assert.match(
     report,
     /drawerActions=\{\(row\) => <CreateInterviewAssessment row=\{row\} spotlight \/>\}/,
   )
-  const details = await read('requisition/RequisitionDetails.jsx')
+  const details = await read('personnel-requisition/RequisitionDetails.jsx')
   assert.doesNotMatch(details, /CreateInterviewAssessment/, 'no duplicate button in the body')
   const insight = await read('shared/components/InsightReport.jsx')
   assert.match(insight, /drawerActions\s*\?\s*drawerActions\(selected\)/)
@@ -35,9 +35,9 @@ test('the interview shortcut lives in the drawer sticky bar with a highlight', a
 
 test('reports keep their actions only in the drawer, not in a table column', async () => {
   const files = [
-    'requisition/RequisitionReportPage.jsx',
-    'interview/InterviewReportPage.jsx',
-    'offer/OfferReportPage.jsx',
+    'personnel-requisition/RequisitionReportPage.jsx',
+    'interview-assessment/InterviewReportPage.jsx',
+    'employment-offer/OfferReportPage.jsx',
   ]
   for (const file of files) {
     const source = await read(file)
@@ -46,7 +46,7 @@ test('reports keep their actions only in the drawer, not in a table column', asy
 })
 
 test('the interview drawer has no summary hero, band scores and trailing Hiring suggestions', async () => {
-  const report = await read('interview/InterviewReportPage.jsx')
+  const report = await read('interview-assessment/InterviewReportPage.jsx')
   assert.match(
     report,
     /drawerActions=\{\(row\) => <CreateEmploymentOffer row=\{row\} spotlight \/>\}/,
@@ -55,7 +55,7 @@ test('the interview drawer has no summary hero, band scores and trailing Hiring 
   assert.match(report, /Hiring suggestions/)
   assert.doesNotMatch(report, /\n\s*summary=\{\(row\)/, 'no summary hero in the drawer')
   assert.match(report, /resizableDrawer/)
-  const details = await read('interview/InterviewDetails.jsx')
+  const details = await read('interview-assessment/InterviewDetails.jsx')
   assert.match(details, /shared\/components\/ReportDrawer\.jsx/)
   assert.match(details, /<BandBar/)
   assert.match(details, /zrv-ir-detail-scores/)
@@ -82,7 +82,7 @@ test('workflow request offers an in-place interview assessment drawer between it
 })
 
 test('interview review drawer supports pointer, keyboard, and persisted width preferences', async () => {
-  const drawer = await read('interview/InterviewAssessmentReviewDrawer.jsx')
+  const drawer = await read('interview-assessment/InterviewAssessmentReviewDrawer.jsx')
   assert.match(drawer, /onPointerDown=\{startResize\}/)
   assert.match(drawer, /onPointerMove=\{resize\}/)
   assert.match(drawer, /onKeyDown=\{keyResize\}/)
@@ -106,7 +106,10 @@ test('every drawer pins its action bar to the bottom and the first section has n
   assert.match(body, /overflow-y:\s*auto/)
   const shared = await read('shared/components/ReportDrawer.jsx')
   assert.match(shared, /zrv-ir-detail--bare/)
-  for (const file of ['interview/InterviewDetails.jsx', 'requisition/RequisitionDetails.jsx']) {
+  for (const file of [
+    'interview-assessment/InterviewDetails.jsx',
+    'personnel-requisition/RequisitionDetails.jsx',
+  ]) {
     assert.match(await read(file), /<DetailSection[\s\S]*?bare/, file)
   }
 })
@@ -116,9 +119,9 @@ test('loading skeletons mirror the drawer sections with no top divider', async (
   assert.match(shared, /export function DetailSkeleton\(\{ sections = \[\] \}\)/)
   assert.match(shared, /bare=\{index === 0\}/)
   const files = [
-    'interview/InterviewDetails.jsx',
-    'requisition/RequisitionDetails.jsx',
-    'orientation/OrientationReportPage.jsx',
+    'interview-assessment/InterviewDetails.jsx',
+    'personnel-requisition/RequisitionDetails.jsx',
+    'orientation-training/OrientationReportPage.jsx',
   ]
   for (const file of files) {
     const source = await read(file)
@@ -159,9 +162,9 @@ test('the drawer uses one smooth GPU slide with no staggered content re-animatio
 
 test('all report drawers use the shared detail toolkit', async () => {
   const files = [
-    'requisition/RequisitionDetails.jsx',
-    'interview/InterviewDetails.jsx',
-    'orientation/OrientationReportPage.jsx',
+    'personnel-requisition/RequisitionDetails.jsx',
+    'interview-assessment/InterviewDetails.jsx',
+    'orientation-training/OrientationReportPage.jsx',
   ]
   for (const file of files) {
     const source = await read(file)

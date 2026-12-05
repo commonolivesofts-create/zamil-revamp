@@ -8,8 +8,8 @@ import DashboardMeta from '@/features/dashboard/components/DashboardMeta.jsx'
 import FolioBook from '@/features/dashboard/components/FolioBook.jsx'
 import EmployeeSpotlightFireworks from '@/features/dashboard/components/EmployeeSpotlightFireworks.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { rewardService } from '@/features/hr-employee-services/reward/rewardService.js'
-import { enDate } from '@/features/hr-recruitment/shared/hrFormat.js'
+import { rewardService } from '@/features/hr/talent-management/reward-nomination/rewardService.js'
+import { enDate } from '@/features/hr/recruitment/shared/hrFormat.js'
 import { ConfirmDialog } from '@/features/security-administration/components/AdminUi.jsx'
 import {
   ATTENTION_ITEMS,

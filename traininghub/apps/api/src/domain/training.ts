@@ -420,23 +420,74 @@ export async function releaseResults(ctx: Ctx, sessionId: number, force: boolean
 
 /* ----------------------------- Learner side ----------------------------- */
 
+export async function countOpenAssessments(ctx: Ctx): Promise<number> {
+  const reqs = await ctx.store.find('requests', {
+    personId: ctx.actor!,
+    statusCode: 'ATTENDED',
+  });
+  if (!reqs.length) return 0;
+  const exams = await ctx.store.find('exams', {
+    sessionId: [...new Set(reqs.map((r) => r.sessionId))],
+    statusCode: 'PUBLISHED',
+    releasedFlag: false,
+  });
+  if (!exams.length) return 0;
+  const results = await ctx.store.find('examResults', {
+    personId: ctx.actor!,
+    examId: exams.map((e) => e.id),
+  });
+  const submitted = new Set(results.filter((res) => !!res.submittedAt).map((res) => res.examId));
+  const examBySession = new Map(exams.map((e) => [e.sessionId, e]));
+  let open = 0;
+  for (const r of reqs) {
+    const e = examBySession.get(r.sessionId);
+    if (e && !submitted.has(e.id)) open++;
+  }
+  return open;
+}
+
 export async function myAssessments(ctx: Ctx): Promise<MyAssessment[]> {
   const reqs = await ctx.store.find('requests', {
     personId: ctx.actor!,
     statusCode: ['ATTENDED', 'COMPLETED', 'NOT_PASSED'],
   });
   if (!reqs.length) return [];
-  const exams = await ctx.store.find('exams', { sessionId: reqs.map((r) => r.sessionId) });
-  const sessions = await ctx.store.find('sessions', { id: reqs.map((r) => r.sessionId) });
-  const L = await sessionLookups(
-    ctx,
-    reqs.map((r) => r.sessionId),
-  );
+  const sessionIds = [...new Set(reqs.map((r) => r.sessionId))];
+  const [exams, sessions, L] = await Promise.all([
+    ctx.store.find('exams', { sessionId: sessionIds }),
+    ctx.store.find('sessions', { id: sessionIds }),
+    sessionLookups(ctx, sessionIds),
+  ]);
+  const examIds = exams.map((e) => e.id);
+  const results = examIds.length
+    ? await ctx.store.find('examResults', { personId: ctx.actor!, examId: examIds })
+    : [];
+  const resultByExam = new Map(results.map((x) => [x.examId, x]));
+  const openExamIds = reqs
+    .map((r) => {
+      const e = exams.find((x) => x.sessionId === r.sessionId);
+      if (!e || e.releasedFlag || resultByExam.get(e.id)?.submittedAt) return null;
+      return e.statusCode === 'PUBLISHED' && r.statusCode === 'ATTENDED' ? e.id : null;
+    })
+    .filter((id): id is number => id != null);
+  const allQuestions = openExamIds.length
+    ? await ctx.store.find(
+        'examQuestions',
+        { examId: [...new Set(openExamIds)] },
+        { orderBy: ['sortOrder', 'id'] },
+      )
+    : [];
+  const questionsByExam = new Map<number, R<'examQuestions'>[]>();
+  for (const q of allQuestions) {
+    const list = questionsByExam.get(q.examId) ?? [];
+    list.push(q);
+    questionsByExam.set(q.examId, list);
+  }
   const out: MyAssessment[] = [];
   for (const r of reqs) {
     const e = exams.find((x) => x.sessionId === r.sessionId);
     if (!e) continue;
-    const res = await ctx.store.one('examResults', { examId: e.id, personId: ctx.actor! });
+    const res = resultByExam.get(e.id);
     const state: MyAssessment['state'] = e.releasedFlag
       ? 'released'
       : res?.submittedAt
@@ -444,10 +495,7 @@ export async function myAssessments(ctx: Ctx): Promise<MyAssessment[]> {
         : e.statusCode === 'PUBLISHED' && r.statusCode === 'ATTENDED'
           ? 'open'
           : 'notready';
-    const qs =
-      state === 'open'
-        ? await ctx.store.find('examQuestions', { examId: e.id }, { orderBy: ['sortOrder', 'id'] })
-        : [];
+    const qs = state === 'open' ? (questionsByExam.get(e.id) ?? []) : [];
     out.push({
       requestId: r.id,
       session: toSession(

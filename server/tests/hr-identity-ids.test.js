@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import oracledb from 'oracledb';
-import * as orientationRepository from '../src/modules/hr/orientation-trainings/orientationTraining.repository.js';
-import * as interviewRepository from '../src/modules/hr/interview-assessments/interviewAssessment.repository.js';
-import * as probationRepository from '../src/modules/hr/probation-evaluations/probationEvaluation.repository.js';
-import * as requisitionRepository from '../src/modules/hr/requisitions/requisition.repository.js';
+import * as orientationRepository from '../src/modules/hr/recruitment/orientation-training/orientationTraining.repository.js';
+import * as interviewRepository from '../src/modules/hr/recruitment/interview-assessment/interviewAssessment.repository.js';
+import * as probationRepository from '../src/modules/hr/recruitment/probation-evaluation/probationEvaluation.repository.js';
+import * as requisitionRepository from '../src/modules/hr/recruitment/personnel-requisition/requisition.repository.js';
 
 // Probation (GENERATED ALWAYS) and orientation, requisition, interview and attachment (BY DEFAULT)
 // IDs come from Oracle identity columns: headers return theirs with RETURNING INTO, lines and the

@@ -161,7 +161,7 @@ Not changed:
 | Created in the catalogue | **Not yet.** The registration commands are below; they were not run. |
 | Record-level rules | Reward access is controlled by its VIEW/UPDATE/DELETE permissions; the dashboard spotlight is available to every authenticated user. Idea: owner or HR (`XXZP_HR` lookup). Sick leave: the employee, the creator, or HR through `SICK_LEAVE_HR_RESOURCE_KEY` (fail-closed when unset). Same-department access is not implemented (§13). |
 
-Registration (from `server/`, see `server/docs/RBAC-REGISTRATION.md`):
+Registration (from `server/`, see `docs/server/RBAC-REGISTRATION.md`):
 
 ```bash
 # 1. Read-only preview (Oracle TEST): lists MISSING rows and prints the fingerprint

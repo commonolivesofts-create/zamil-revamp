@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { approvalSummary, stageState, visibleActions } from '../src/features/hr-recruitment/requisition/approvalModel.js'
+import { approvalSummary, stageState, visibleActions } from '../src/features/hr/recruitment/personnel-requisition/approvalModel.js'
 
 const cycle = (overrides = {}) => ({
   cycleNo: 1,

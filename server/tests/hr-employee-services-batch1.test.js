@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { createEmployeeOfTheMonthService } from '../src/modules/hr/employee-of-the-month/employeeOfTheMonth.service.js';
-import { createSickLeaveService } from '../src/modules/hr/sick-leave/sickLeave.service.js';
-import { writeBody as sickLeaveBody } from '../src/modules/hr/sick-leave/sickLeave.validation.js';
+import { createEmployeeOfTheMonthService } from '../src/modules/hr/talent-management/reward-nomination/employeeOfTheMonth.service.js';
+import { createSickLeaveService } from '../src/modules/hr/employee-services/sick-leave/sickLeave.service.js';
+import { writeBody as sickLeaveBody } from '../src/modules/hr/employee-services/sick-leave/sickLeave.validation.js';
 import { testAuthConfig, createAuthStore } from './helpers/authFakes.js';
 import { installRbac, signIn } from './helpers/rbacFakes.js';
 
@@ -244,7 +244,7 @@ describe('Employee of the Month edit guard (DRAFT and REJECTED only)', () => {
 describe('Contract fixes', () => {
   it('Employee of the Month list uses the standard paginated envelope', async () => {
     const { createEmployeeOfTheMonthController } =
-      await import('../src/modules/hr/employee-of-the-month/employeeOfTheMonth.controller.js');
+      await import('../src/modules/hr/talent-management/reward-nomination/employeeOfTheMonth.controller.js');
     const controller = createEmployeeOfTheMonthController({
       service: { list: async () => ({ items: [{ headerId: 1 }], total: 26 }) },
     });

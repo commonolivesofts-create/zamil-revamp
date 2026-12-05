@@ -355,6 +355,8 @@ export default function AdminLayout() {
           )}
 
           {/* Existing route content */}
+          {/* Page-level spacing is owned centrally by workspace.css; routes run
+              edge-to-edge inside the TopNav/sidebar area (same as the dashboard). */}
           <main id="main-content" className="py-5" tabIndex={-1}>
             <AppErrorBoundary
               key={contentReloadKey}

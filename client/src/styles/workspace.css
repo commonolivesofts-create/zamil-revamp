@@ -21,12 +21,16 @@
     flex-shrink: 0;
   }
 
+  /* Edge-to-edge page surface for every module: the route content starts
+     directly below the TopNav and beside the sidebar, with no outer gutter.
+     Module shells keep their own internal card, table and form spacing. */
   body[data-app-shell='true'] #app-main > #main-content {
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+ 
   }
 
   #main-content > .zrv-main-route-content {

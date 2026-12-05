@@ -42,7 +42,7 @@ import { directory, hasRole, settings as loadSettings } from './domain/ctx';
 import { eligibility, loadRules, saveRule } from './domain/eligibility';
 import * as insight from './domain/insight';
 import * as jsm from './domain/positions';
-import { personSkills, saveAssessment } from './domain/profiles';
+import { personSkills, saveAssessment, effectiveProfile, levelsOf } from './domain/profiles';
 import * as requests from './domain/requests';
 import * as sessions from './domain/sessions';
 import * as training from './domain/training';
@@ -201,17 +201,65 @@ export function apiRouter(svc: Services): Router {
   r.get('/catalog', async (req, res) => {
     const c = ctx(req);
     const personId = Number(q(req, 'personId')) || req.personId!;
-    const list = (await sessions.listSessions(c, { from: q(req, 'from') || undefined })).filter(
-      (s) => s.status === 'SCHEDULED',
-    );
-    const rules = await loadRules(c);
+    const from = q(req, 'from') || undefined;
+    let rawSessions = await c.store.find('sessions', { statusCode: 'SCHEDULED' }, { orderBy: ['startDate', 'startTime'] });
+    if (from) rawSessions = rawSessions.filter((s) => s.endDate >= from);
+    if (!rawSessions.length) return res.json([]);
+
+    const sessionIds = rawSessions.map((s) => s.id);
     const dir = await directory(c);
     const canCheck = dir.people.get(personId)?.positionId != null || personId === req.personId;
+    const person = dir.people.get(personId);
+    const pos = person?.positionId ? dir.positions.get(person.positionId) : undefined;
+
+    const [lookups, rules, levels, profile, personRequests] = await Promise.all([
+      sessions.sessionLookups(c, sessionIds),
+      canCheck ? loadRules(c) : Promise.resolve(undefined),
+      canCheck && person ? levelsOf(c, personId) : Promise.resolve(undefined),
+      canCheck && pos ? effectiveProfile(c, pos) : Promise.resolve(null),
+      canCheck && person ? c.store.find('requests', { personId }) : Promise.resolve(undefined),
+    ]);
+
+    const sessionsById = new Map(rawSessions.map((s) => [s.id, s]));
+    if (personRequests?.length) {
+      const extraIds = [...new Set(personRequests.map((r) => r.sessionId))].filter(
+        (id) => !sessionsById.has(id),
+      );
+      if (extraIds.length) {
+        for (const extra of await c.store.find('sessions', { id: extraIds })) {
+          sessionsById.set(extra.id, extra);
+        }
+      }
+    }
+    const requestsBySession = new Map<number, typeof lookups.requests>();
+    for (const r of lookups.requests) {
+      const arr = requestsBySession.get(r.sessionId) ?? [];
+      arr.push(r);
+      requestsBySession.set(r.sessionId, arr);
+    }
+
     const out = await Promise.all(
-      list.map(async (s) => ({
-        ...s,
-        eligibility: canCheck ? await eligibility(c, personId, s.id, { rules }) : null,
-      })),
+      rawSessions.map(async (raw) => {
+        const dto = sessions.toSession(raw, lookups);
+        return {
+          ...dto,
+          eligibility: canCheck
+            ? await eligibility(c, personId, raw.id, {
+                rules,
+                preload: {
+                  dir,
+                  session: raw,
+                  skillName: dto.skillName || 'This skill',
+                  levels,
+                  profile,
+                  personRequests,
+                  sessionsById,
+                  sessionRequests: requestsBySession.get(raw.id) ?? [],
+                },
+              })
+            : null,
+        };
+      }),
     );
     res.json(out);
   });

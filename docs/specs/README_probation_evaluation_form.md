@@ -508,12 +508,12 @@ READ BEFORE WRITING CODE (base every statement on files you actually read)
 2. README_interview_assessment_form.md, README_employment_offer_form.md,
    README_personal_requisition_form.md, README_orientation_training_form.md — only for
    conventions/format; implement nothing else from them.
-3. server/CLAUDE.md and server/docs/01-SYSTEM_ARCHITECTURE.md,
+3. CLAUDE.md and docs/server/01-SYSTEM_ARCHITECTURE.md,
    02-API_DEVELOPMENT_STANDARDS.md, 03-ORACLE_DATABASE_ARCHITECTURE.md,
    06-ARCHITECTURE_DECISIONS_GUIDELINES.md (locked ADRs — do not work around them).
-4. server/docs/DEVELOPER-MODULE-GUIDE.md — section 4 "Adding a backend module" is your
+4. docs/server/DEVELOPER-MODULE-GUIDE.md — section 4 "Adding a backend module" is your
    step-by-step checklist; mirror the existing src/modules/users/ module end to end.
-5. server/docs/API-AND-DATABASE-CHANGE-WORKFLOW.md, BACKEND-TESTING.md, and
+5. docs/server/API-AND-DATABASE-CHANGE-WORKFLOW.md, BACKEND-TESTING.md, and
    docs/FEATURE-DELIVERY-WORKFLOW.md (approval gates).
 
 WHAT TO BUILD

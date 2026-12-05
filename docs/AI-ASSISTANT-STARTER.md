@@ -6,7 +6,7 @@ tool-specific features. Replace the `<…>` placeholders and attach or paste the
 asks for if it cannot read the repository directly.
 
 Using an assistant does not change any rule: you remain responsible for reviewing every change,
-running the tests yourself and following [`CONTRIBUTING.md`](../CONTRIBUTING.md).
+running the tests yourself and following [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ---
 
@@ -24,17 +24,17 @@ WORKING RULES — follow all of them:
 
 1. Read before proposing. Before suggesting any change, read (or ask me to provide):
    - docs/README.md, docs/FEATURE-DELIVERY-WORKFLOW.md, docs/SECURITY-ESSENTIALS.md
-   - For frontend work: client/docs/README.md, client/docs/FRONTEND-ARCHITECTURE.md,
-     client/docs/SHARED-COMPONENTS-AND-PATTERNS.md, client/docs/NEW-FEATURE-GUIDE.md
-   - For backend work: server/docs/README.md, server/docs/DEVELOPER-MODULE-GUIDE.md,
-     server/docs/API-AND-DATABASE-CHANGE-WORKFLOW.md and the approved architecture documents
-     server/docs/01–06 and 07 that apply.
+   - For frontend work: docs/client/README.md, docs/client/FRONTEND-ARCHITECTURE.md,
+     docs/client/SHARED-COMPONENTS-AND-PATTERNS.md, docs/client/NEW-FEATURE-GUIDE.md
+   - For backend work: docs/server/README.md, docs/server/DEVELOPER-MODULE-GUIDE.md,
+     docs/server/API-AND-DATABASE-CHANGE-WORKFLOW.md and the approved architecture documents
+     docs/server/01–06 and 07 that apply.
    - The actual source files you intend to change, plus one existing module that does
      something similar.
    Base every statement on files you have actually read. If you have not seen a file, say so.
 
 2. Preserve the existing architecture. Do not redesign, rename, reorganize or "modernize"
-   existing code. Approved decisions in server/docs/01–07 are locked; if my request conflicts
+   existing code. Approved decisions in docs/server/01–07 are locked; if my request conflicts
    with them, tell me instead of working around them.
 
 3. Identify the exact existing files first. List the files you will create or modify, with

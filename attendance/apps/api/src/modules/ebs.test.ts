@@ -79,7 +79,7 @@ describe('EBS connection (same setup as CI3)', () => {
     expect(isUnreachable(new Error('ORA-00942: table or view does not exist'))).toBe(false);
   });
 
-  it('EBS_SOURCE=adw reads the ADW copies instead (EBS-CONNECTIVITY.md, Option B)', () => {
+  it('EBS_SOURCE=adw reads the ADW copies instead (docs/EBS-CONNECTIVITY.md, Option B)', () => {
     const direct = dailyAttendanceSql(EBS_DIRECT, {
       fromDate: '2026-11-01',
       toDate: '2026-11-01',

@@ -3,15 +3,15 @@
 // Known gaps against the legacy behaviour are `todo` tests: they report, they do not fail the run.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import * as probationRepository from '../src/modules/hr/probation-evaluations/probationEvaluation.repository.js';
+import * as probationRepository from '../src/modules/hr/recruitment/probation-evaluation/probationEvaluation.repository.js';
 import {
   CRITERIA_COUNT,
   EDITABLE_STATUSES,
   evaluationResult,
   isEditable,
   submitProblems,
-} from '../src/modules/hr/probation-evaluations/probationEvaluation.rules.js';
-import { createProbationEvaluationService } from '../src/modules/hr/probation-evaluations/probationEvaluation.service.js';
+} from '../src/modules/hr/recruitment/probation-evaluation/probationEvaluation.rules.js';
+import { createProbationEvaluationService } from '../src/modules/hr/recruitment/probation-evaluation/probationEvaluation.service.js';
 import {
   FORM_TYPES,
   REQUEST_STATUSES,
@@ -19,7 +19,7 @@ import {
   criteriaQuerySchema,
   listQuerySchema,
   updateBodySchema,
-} from '../src/modules/hr/probation-evaluations/probationEvaluation.validation.js';
+} from '../src/modules/hr/recruitment/probation-evaluation/probationEvaluation.validation.js';
 import { testCriteria } from './helpers/probationEvaluationFakes.js';
 
 // The legacy create form posts: dropSelect, employee_name / employee_number, prf_date, from_date,

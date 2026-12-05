@@ -1,4 +1,7 @@
+import { searchPattern } from '../../database/queryHelpers.js';
 import { AppError } from '../../shared/errors/AppError.js';
+
+export { searchPattern };
 
 /* Error factories and Oracle error predicates shared by Workflow Manager V2 services. */
 
@@ -39,10 +42,4 @@ export async function withBusyMapping(work) {
     if (isLockTimeout(error)) throw busy();
     throw error;
   }
-}
-
-/** LIKE pattern for a free-text search (upper-cased, wildcards escaped with '\'). */
-export function searchPattern(search) {
-  if (!search) return undefined;
-  return `%${search.toUpperCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import * as repository from '../src/modules/hr/ideas/idea form repository.js';
+import * as repository from '../src/modules/hr/employee-services/share-an-idea/idea.repository.js';
 
 describe('Share an Idea Oracle repository', () => {
   it('uses non-reserved bind names for creation-date filters in both list queries', async () => {

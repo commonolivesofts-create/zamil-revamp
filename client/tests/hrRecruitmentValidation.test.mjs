@@ -3,17 +3,17 @@ import assert from 'node:assert/strict'
 import {
   blankRequisition,
   requisitionFieldIssues,
-} from '../src/features/hr-recruitment/requisition/requisitionModel.js'
+} from '../src/features/hr/recruitment/personnel-requisition/requisitionModel.js'
 import {
   blankInterview,
   validateInterview,
-} from '../src/features/hr-recruitment/interview/interviewModel.js'
-import { blankOffer, validateOffer } from '../src/features/hr-recruitment/offer/offerModel.js'
-import { orientationStepErrors } from '../src/features/hr-recruitment/orientation/orientationForm.js'
+} from '../src/features/hr/recruitment/interview-assessment/interviewModel.js'
+import { blankOffer, validateOffer } from '../src/features/hr/recruitment/employment-offer/offerModel.js'
+import { orientationStepErrors } from '../src/features/hr/recruitment/orientation-training/orientationForm.js'
 import {
   blankProbation,
   probationStepErrors,
-} from '../src/features/hr-recruitment/probation/probationForm.js'
+} from '../src/features/hr/recruitment/probation-evaluation/probationForm.js'
 
 const date = '2026-11-06'
 

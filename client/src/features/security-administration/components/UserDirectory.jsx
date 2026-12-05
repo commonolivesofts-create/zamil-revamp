@@ -15,7 +15,7 @@ import { securityAdminService } from '../securityAdminService.js'
 import { useResource } from '../useAdminData.js'
 import '@/styles/report-table.css'
 
-import { downloadCsv, loadAllRows } from '@/features/hr-recruitment/shared/reportExport.js'
+import { downloadCsv, loadAllRows } from '@/features/hr/recruitment/shared/reportExport.js'
 
 import { Badge, Field, Pagination, Panel, ResourceState } from './AdminUi.jsx'
 

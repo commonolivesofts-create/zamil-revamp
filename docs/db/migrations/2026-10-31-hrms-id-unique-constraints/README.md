@@ -18,7 +18,7 @@
 2. Run `01` only if every count is 0.
 3. Check the CI3 forms that insert into these tables still work.
 4. Repeat on the next environment.
-5. Once approved, store the applied scripts under `server/database-changes/` with this change ID, as `server/docs/API-AND-DATABASE-CHANGE-WORKFLOW.md` §B5 requires.
+5. Once approved, store the applied scripts under `server/database-changes/` with this change ID, as `docs/server/API-AND-DATABASE-CHANGE-WORKFLOW.md` §B5 requires.
 
 ## TEST results (2026-10-31, ZPADWTEST, read-only)
 

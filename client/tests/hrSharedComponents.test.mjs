@@ -5,10 +5,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { titleWords } from '../src/features/hr-recruitment/shared/hrFormat.js'
+import { titleWords } from '../src/features/hr/recruitment/shared/hrFormat.js'
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
-const SHARED = '../src/features/hr-recruitment/shared/components/'
+const SHARED = '../src/features/hr/recruitment/shared/components/'
 const CSS = '../src/styles/hr-recruitment.css'
 const ESF_CSS = '../src/styles/hr-employee-services-forms.css'
 
@@ -80,8 +80,8 @@ test('RecruitmentShell options: flow, compact and banner default to the earlier 
   assert.match(shell, /\{flow && <FlowNav current=\{current\} status=\{flowStatus\} \/>\}/)
   assert.match(
     shell,
-    /<div className="zrv-hr-toolbar__actions">[\s\S]*\{approval && !demo && <RecordApproval \/>\}\s*<\/div>/,
-    'the V2 approval action is placed at the end of the form toolbar actions',
+    /<div className="zrv-hr-toolbar__actions">[\s\S]*\{approval && !demo && approvalReady && !pending && <RecordApproval \/>\}\s*<\/div>/,
+    'the V2 approval action is shown only for a saved, ready form',
   )
   assert.match(
     shell,
@@ -215,9 +215,12 @@ test('EmployeePicker cancels a delayed blur when the field is reopened', async (
 })
 
 test('onboarding forms keep the full recruitment frame and navigation', async () => {
-  const pages = ['orientation/OrientationPage.jsx', 'probation/ProbationPage.jsx']
+  const pages = [
+    'orientation-training/OrientationPage.jsx',
+    'probation-evaluation/ProbationPage.jsx',
+  ]
   for (const page of pages) {
-    const source = await read(`../src/features/hr-recruitment/${page}`)
+    const source = await read(`../src/features/hr/recruitment/${page}`)
     assert.doesNotMatch(source, /flow=\{false\}/, page)
     const shellTags = source.match(/<RecruitmentShell\b[\s\S]*?>/g) ?? []
     assert.ok(
@@ -228,7 +231,9 @@ test('onboarding forms keep the full recruitment frame and navigation', async ()
 })
 
 test('requisition replacement uses its live-search employee picker', async () => {
-  const source = await read('../src/features/hr-recruitment/requisition/RequisitionPage.jsx')
+  const source = await read(
+    '../src/features/hr/recruitment/personnel-requisition/RequisitionPage.jsx',
+  )
   assert.match(
     source,
     /<EmployeePicker\s+id="rq-rep"\s+label=\{T\.labels\.replacementFor\}\s+required\s+tight/,
@@ -255,16 +260,16 @@ test('form section headings share one header style, not an input-label style', a
 
   // Recruitment and employee-services forms use the same shared class.
   for (const page of [
-    'hr-recruitment/interview/InterviewPage.jsx',
-    'hr-recruitment/offer/OfferPage.jsx',
-    'hr-recruitment/orientation/OrientationPage.jsx',
-    'hr-employee-services/clearance/ClearancePage.jsx',
-    'hr-employee-services/recordChange/RecordChangePage.jsx',
-    'hr-employee-services/performance/AppraisalPage.jsx',
-    'hr-employee-services/charter/CharterPage.jsx',
-    'hr-employee-services/businessVisaLetter/BusinessVisaLetterPage.jsx',
-    'hr-employee-services/touristVisa/TouristVisaPage.jsx',
-    'hr-employee-services/warningLetter/WarningLetterPage.jsx',
+    'hr/recruitment/interview-assessment/InterviewPage.jsx',
+    'hr/recruitment/employment-offer/OfferPage.jsx',
+    'hr/recruitment/orientation-training/OrientationPage.jsx',
+    'hr/employee-services/employee-clearance/ClearancePage.jsx',
+    'hr/employee-services/personal-status-change/RecordChangePage.jsx',
+    'hr/talent-management/performance-appraisal/AppraisalPage.jsx',
+    'hr/employee-services/project-charter/CharterPage.jsx',
+    'hr/letters/business-visa-letter/BusinessVisaLetterPage.jsx',
+    'hr/letters/tourist-visa-letter/TouristVisaPage.jsx',
+    'hr/letters/warning-letter/WarningLetterPage.jsx',
   ]) {
     const source = await read(`../src/features/${page}`)
     assert.match(source, /<h3 className="zrv-hr-subh(?: zrv-hr-mt)?">/, page)
@@ -285,10 +290,10 @@ test('form section headings share one header style, not an input-label style', a
   )
   assert.match(esf, /\.zrv-hr-esf-sectionhead h2::after\s*\{[^}]*background:\s*var\(--line\)/)
   for (const page of [
-    'hr-employee-services/salaryCertificate/SalaryCertificatePage.jsx',
-    'hr-employee-services/touristVisa/TouristVisaPage.jsx',
-    'hr-employee-services/businessVisa/BusinessVisaPage.jsx',
-    'hr-employee-services/sickLeave/SickLeavePage.jsx',
+    'hr/letters/salary-certificate/SalaryCertificatePage.jsx',
+    'hr/letters/tourist-visa-letter/TouristVisaPage.jsx',
+    'hr/letters/business-visa-request/BusinessVisaPage.jsx',
+    'hr/employee-services/sick-leave/SickLeavePage.jsx',
   ]) {
     const source = await read(`../src/features/${page}`)
     assert.match(source, /<div className="zrv-hr-esf-sectionhead">\s*<h2>/, page)

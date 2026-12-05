@@ -27,7 +27,7 @@ import { wf2Service } from '../wf2Service.js'
 import '@/styles/workflow-manager-v2.css'
 
 const InterviewAssessmentReviewDrawer = lazy(
-  () => import('@/features/hr-recruitment/interview/InterviewAssessmentReviewDrawer.jsx'),
+  () => import('@/features/hr/recruitment/interview-assessment/InterviewAssessmentReviewDrawer.jsx'),
 )
 
 const CONFIRM = {

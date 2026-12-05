@@ -6,7 +6,7 @@ import {
   blankRequest,
   requestBody,
   validateRequest,
-} from '../src/features/hr-employee-services/businessVisa/businessVisaService.js'
+} from '../src/features/hr/letters/business-visa-request/businessVisaService.js'
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
 
@@ -33,7 +33,7 @@ test('business visa requires, saves and returns the other expense details', () =
 })
 
 test('business visa only renders the specification field for an Other expense', async () => {
-  const page = await read('../src/features/hr-employee-services/businessVisa/BusinessVisaPage.jsx')
+  const page = await read('../src/features/hr/letters/business-visa-request/BusinessVisaPage.jsx')
   assert.match(page, /const hasOtherExpense = Boolean\(form\.travelOther \|\| form\.hotelOther\)/)
   assert.match(
     page,

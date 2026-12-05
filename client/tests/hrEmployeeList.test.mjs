@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createEmployeeList } from '../src/features/hr-employee-services/shared/employeeList.js'
+import { createEmployeeList } from '../src/features/hr/employee-services/shared/employeeList.js'
 
 test('a page abort does not cancel a shared employee-list request another page awaits', async () => {
   let resolveLoad

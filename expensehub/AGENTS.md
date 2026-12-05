@@ -3,9 +3,9 @@
 ExpenseHub is the employee expense-claim web app for Zamil Plastic Industries (IPP, FPP, APP). Oracle Fusion stays the system of record; ExpenseHub captures, approves, audits and hands approved claims to Fusion Payables.
 
 ## Read first
-1. `docs/DECISIONS.md` — **settled**; never re-open a decision.
-2. `docs/OPEN-QUESTIONS.md` — 🔴 do not build past without an answer *unless D-33 says to use the proposal*; 🟡 build behind config using the proposal; ⚪ later phase.
-3. `docs/BUILD-PLAN.md` — the current milestone and its "Done when".
+1. `docs/expensehub/DECISIONS.md` — **settled**; never re-open a decision.
+2. `docs/expensehub/OPEN-QUESTIONS.md` — 🔴 do not build past without an answer *unless D-33 says to use the proposal*; 🟡 build behind config using the proposal; ⚪ later phase.
+3. `docs/expensehub/BUILD-PLAN.md` — the current milestone and its "Done when".
 4. Then the spec you need: `PRD` (what), `TRD` (how), `DRD` (data), `INTEGRATION` (Fusion), `API` (endpoints), `UI-UX` (screens).
 5. `docs/reference/expensehub.html`, if present, is a **visual reference only**.
 
