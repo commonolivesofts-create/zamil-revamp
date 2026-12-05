@@ -267,7 +267,13 @@ function RequisitionEditor({
     save()
   }
   // Saves unsaved answers first, then hands the requisition to its approval workflow.
-  const canSubmit = canSave && (!record || ['Draft', 'Rejected'].includes(record.status))
+  const canSubmit = Boolean(
+    record &&
+      canSave &&
+      !editor.dirty &&
+      !editor.pending &&
+      ['Draft', 'Rejected'].includes(record.status),
+  )
   const resubmit = record?.status === 'Rejected'
   const askSubmit = () => {
     if (progress.missing.length || fieldIssues.length) {
@@ -514,6 +520,7 @@ function RequisitionEditor({
     <>
       <RecruitmentShell
         current="requisition"
+        approvalReady={Boolean(record) && !editor.dirty}
         title={T.title}
         flowStatus={
           record ? [record.requisitionNumber, statusLabel].filter(Boolean).join(' · ') : null

@@ -236,6 +236,7 @@ function LetterEditor({ lookups, initial }) {
     <>
       <RecruitmentShell
         current="tourist-visa"
+        approvalReady={Boolean(editor.record) && !editor.dirty}
         flow={false}
         compact
         singlePage

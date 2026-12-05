@@ -225,6 +225,7 @@ function RewardEditor({ requestor, initial }) {
     <>
       <RecruitmentShell
         current="reward"
+        approvalReady={Boolean(editor.record) && !editor.dirty}
         flow={false}
         compact
         breadcrumb={C.breadcrumb}

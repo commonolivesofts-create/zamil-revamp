@@ -28,10 +28,15 @@ function readFlash() {
 /** Adds the live form's approval action at the end of the form toolbar actions. */
 export function RecordApproval({ api = recordWorkflowApi }) {
   const { pathname } = useLocation()
-  const [lookup, setLookup] = useState(() => ({ path: pathname, state: null, loading: true }))
-  const [confirming, setConfirming] = useState(false)
+  const [lookup, setLookup] = useState(() => ({
+    path: pathname,
+    state: null,
+    loading: true,
+    error: null,
+  }))
+  const [confirmingPath, setConfirmingPath] = useState(null)
   const [sending, setSending] = useState(false)
-  const [failure, setFailure] = useState(null)
+  const [retry, setRetry] = useState(0)
   const [message, setMessage] = useState(() => {
     const flash = readFlash()
     return flash ? { kind: 'success', text: flash } : null
@@ -39,60 +44,76 @@ export function RecordApproval({ api = recordWorkflowApi }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    setConfirming(false)
     api
       .forPath(pathname, { signal: controller.signal })
       .then((value) => {
-        if (!controller.signal.aborted) setLookup({ path: pathname, state: value, loading: false })
+        if (!controller.signal.aborted) {
+          setConfirmingPath(null)
+          setLookup({ path: pathname, state: value, loading: false, error: null })
+        }
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setLookup({ path: pathname, state: null, loading: false })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setConfirmingPath(null)
+          setLookup({ path: pathname, state: null, loading: false, error })
+        }
       })
     return () => controller.abort()
-  }, [api, pathname])
+  }, [api, pathname, retry])
 
   const currentLookup =
     lookup.path === pathname ? lookup : { path: pathname, state: null, loading: true }
-  if (currentLookup.loading) {
+  const confirming = confirmingPath === pathname
+  if (currentLookup.loading) return null
+
+  if (currentLookup.error) {
     return (
-      <button
-        type="button"
-        className="btn-secondary zrv-hr-btn"
-        disabled
-        aria-label="Checking approval availability"
-      >
-        <OrvexaIcon name="send" size={16} />
-        <span>Submit for approval</span>
-      </button>
+      <div className="zrv-record-approval__actions" aria-label="Approval actions">
+        <span
+          className="zrv-record-approval__message zrv-record-approval__message--error"
+          role="status"
+        >
+          Approval availability couldn’t be checked.
+        </span>
+        <button
+          type="button"
+          className="btn-secondary zrv-hr-btn"
+          onClick={() => {
+            setLookup({ path: pathname, state: null, loading: true, error: null })
+            setRetry((value) => value + 1)
+          }}
+        >
+          <OrvexaIcon name="refresh-cw" size={16} />
+          <span>Retry approval check</span>
+        </button>
+      </div>
     )
   }
 
   const state = currentLookup.state
   if (!state) return null
+  if (state.phase === 'NEW') return null
   const resubmit = state.eventCode === 'RESUBMIT'
   const label = resubmit ? 'Resubmit for approval' : 'Submit for approval'
 
   const openConfirm = () => {
-    setFailure(null)
-    setConfirming(true)
+    setConfirmingPath(pathname)
   }
   const closeConfirm = () => {
     if (sending) return
-    setConfirming(false)
-    setFailure(null)
+    setConfirmingPath(null)
   }
 
   const submit = async () => {
     if (sending) return
     setSending(true)
     setMessage(null)
-    setFailure(null)
     try {
       const result = await api.submit({ formCode: state.formCode, recordKey: state.recordKey })
       const text =
         result.eventCode === 'RESUBMIT' ? 'Resubmitted for approval.' : 'Submitted for approval.'
       setLookup({ path: pathname, state: result.state, loading: false })
-      setConfirming(false)
+      setConfirmingPath(null)
       setSending(false)
       setMessage({ kind: 'success', text })
       try {
@@ -102,14 +123,12 @@ export function RecordApproval({ api = recordWorkflowApi }) {
         // Keep the successful local state if this browser blocks session storage or reload.
       }
     } catch (error) {
-      // The dialog stays open and shows why, so the user can retry or cancel.
-      setFailure({
-        kind: 'error',
-        message: error?.message || 'The record could not be submitted.',
-        details: (error?.details ?? [])
-          .map((item) => item.message)
-          .filter((item) => item && item !== error?.message),
-      })
+      const text = error?.message || 'The record could not be submitted.'
+      const details = (error?.details ?? [])
+        .map((item) => item.message)
+        .filter((item) => item && item !== text)
+      setConfirmingPath(null)
+      setMessage({ kind: 'error', text, details })
       setSending(false)
     }
   }
@@ -127,7 +146,6 @@ export function RecordApproval({ api = recordWorkflowApi }) {
           }
           confirmLabel={label}
           pending={sending}
-          feedback={failure}
           onConfirm={submit}
           onClose={closeConfirm}
         />,

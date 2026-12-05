@@ -584,6 +584,7 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
     <>
       <RecruitmentShell
         current="offer"
+        approvalReady={Boolean(editor.record) && !editor.dirty}
         title={T.title}
         flowStatus={
           record ? [record.offerId, T.status[record.status]].filter(Boolean).join(' · ') : null

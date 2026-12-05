@@ -605,6 +605,7 @@ function RecordChangeEditor({ lookups, record }) {
     <>
       <RecruitmentShell
         current="record-change"
+        approvalReady={Boolean(editor.record) && !editor.dirty}
         flow={false}
         compact
         breadcrumb={EMPLOYEE_SERVICES_BREADCRUMB}

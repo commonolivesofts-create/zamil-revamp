@@ -244,6 +244,7 @@ function ProbationEditor({ lookups, record: savedRecord }) {
     <>
       <RecruitmentShell
         current="probation"
+        approvalReady={Boolean(editor.record) && !editor.dirty}
         title={TITLE}
         subtitle={SUBTITLE}
         flowStatus={

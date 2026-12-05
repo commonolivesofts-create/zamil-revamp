@@ -134,6 +134,7 @@ export function RecruitmentShell({
   singlePage = false,
   // Workflow Manager V2 approval block; shows only when a live workflow serves this page's record.
   approval = true,
+  approvalReady = false,
   children,
 }) {
   const [direction, setDirection] = useState({ step, value: 'fwd' })
@@ -246,7 +247,7 @@ export function RecruitmentShell({
                 <span>{secondaryAction.label}</span>
               </button>
             )}
-            {approval && !demo && <RecordApproval />}
+            {approval && !demo && approvalReady && !pending && <RecordApproval />}
           </div>
         </div>
 

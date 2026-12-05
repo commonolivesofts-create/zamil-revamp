@@ -247,6 +247,7 @@ function LetterEditor({ initial }) {
     <>
       <RecruitmentShell
         current="warning-letter"
+        approvalReady={Boolean(editor.record) && !editor.dirty}
         flow={false}
         compact
         singlePage

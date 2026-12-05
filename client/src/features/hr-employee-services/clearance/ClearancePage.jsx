@@ -416,6 +416,7 @@ function ClearanceEditor({ lookups, initial }) {
     <>
       <RecruitmentShell
         current="clearance"
+        approvalReady={Boolean(editor.record) && !editor.dirty}
         flow={false}
         compact
         breadcrumb={EMPLOYEE_SERVICES_BREADCRUMB}

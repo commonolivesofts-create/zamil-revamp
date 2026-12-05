@@ -292,6 +292,7 @@ function OrientationEditor({ lookups, record: savedRecord }) {
     <>
       <RecruitmentShell
         current="orientation"
+        approvalReady={Boolean(editor.record) && !editor.dirty}
         title={T.title}
         demo={false}
         flowStatus={record ? `${record.scheduleNumber} · ${T.status[status] ?? status}` : null}

@@ -273,6 +273,7 @@ function CertificateEditor({ initial }) {
     <>
       <RecruitmentShell
         current="salary-certificate"
+        approvalReady={Boolean(editor.record) && !editor.dirty}
         flow={false}
         compact
         singlePage

@@ -1069,7 +1069,10 @@ test('record change page: not in the recruitment flow, services only, linked err
     page,
     /<RecruitmentLoader current="record-change" flow=\{false\} identify=\{NO_IDENTIFY\}/,
   )
-  assert.match(page, /<RecruitmentShell current="record-change" flow=\{false\}/)
+  assert.match(
+    page,
+    /<RecruitmentShell current="record-change" approvalReady=\{Boolean\(editor\.record\) && !editor\.dirty\} flow=\{false\}/,
+  )
   assert.match(page, /cacheKey="hr-service-employees"/)
   assert.match(
     page,
@@ -1782,7 +1785,10 @@ test('demo adapter: transfer save, submit, the report and 404, 409 and 422 error
 
 test('transfer page: compact frame without the duplicate document banner, tight pickers, radio groups and a report view', async () => {
   const page = (await read(`${FEATURE}transfer/TransferPage.jsx`)).replace(/\s+/g, ' ')
-  assert.match(page, /<RecruitmentShell current="transfer" flow=\{false\} compact /)
+  assert.match(
+    page,
+    /<RecruitmentShell current="transfer" approvalReady=\{Boolean\(editor\.record\) && !editor\.dirty\} flow=\{false\} compact /,
+  )
   assert.doesNotMatch(
     page,
     /zrv-hr-es-docstrip/,
@@ -2413,7 +2419,10 @@ test('backend appraisal adapter uses eligible employee snapshots and creates the
 test('appraisal page: compact frame, radio groups for ratings, development tabs, signatures and the report page', async () => {
   const page = (await read(`${FEATURE}performance/AppraisalPage.jsx`)).replace(/\s+/g, ' ')
   const text = await read(`${FEATURE}hrEmployeeServicesText.js`)
-  assert.match(page, /<RecruitmentShell current="appraisal" flow=\{false\} compact /)
+  assert.match(
+    page,
+    /<RecruitmentShell current="appraisal" approvalReady=\{Boolean\(editor\.record\) && !editor\.dirty\} flow=\{false\} compact /,
+  )
   assert.match(page, /breadcrumb=\{C\.performanceBreadcrumb\}/)
   assert.match(
     page,
