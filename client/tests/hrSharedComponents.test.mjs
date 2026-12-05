@@ -80,8 +80,8 @@ test('RecruitmentShell options: flow, compact and banner default to the earlier 
   assert.match(shell, /\{flow && <FlowNav current=\{current\} status=\{flowStatus\} \/>\}/)
   assert.match(
     shell,
-    /<div className="zrv-hr-toolbar__actions">[\s\S]*\{approval && !demo && <RecordApproval \/>\}\s*<\/div>/,
-    'the V2 approval action is placed at the end of the form toolbar actions',
+    /<div className="zrv-hr-toolbar__actions">[\s\S]*\{approval && !demo && approvalReady && !pending && <RecordApproval \/>\}\s*<\/div>/,
+    'the V2 approval action is shown only for a saved, ready form',
   )
   assert.match(
     shell,

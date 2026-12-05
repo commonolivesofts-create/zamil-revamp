@@ -340,6 +340,7 @@ function SickLeaveEditor({ initial, halfDaysSupported }) {
     <>
       <RecruitmentShell
         current="sick-leave"
+        approvalReady={Boolean(editor.record) && !editor.dirty && !newFiles.length}
         flow={false}
         compact
         singlePage

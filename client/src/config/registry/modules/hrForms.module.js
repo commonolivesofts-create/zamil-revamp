@@ -185,13 +185,13 @@ export default defineModule({
     },
     {
       code: 'PERSONNEL_RECORD_CHANGES',
-      name: 'Personal Status Change Form',
+      name: 'Personnel Record Change',
       actions: ['VIEW', 'CREATE', 'UPDATE', 'DELETE'],
       navigation: [
         {
           id: 'hr-record-change',
           path: '/hr/employee-services/record-change',
-          title: 'Personal status change',
+          title: 'Personnel Record Change',
           icon: 'user-pen',
           group: 'human-resources',
           subgroup: 'hr-employee-services',
@@ -212,7 +212,7 @@ export default defineModule({
         {
           id: 'hr-record-change-record',
           path: '/hr/employee-services/record-change/:requestId',
-          title: 'Personal status change',
+          title: 'Personnel Record Change',
           icon: 'user-pen',
           group: 'human-resources',
           subgroup: 'hr-employee-services',

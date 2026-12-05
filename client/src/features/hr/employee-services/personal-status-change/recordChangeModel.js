@@ -251,8 +251,8 @@ export const RECORD_CHANGE_ROUTE = Object.freeze(['NOTED_BY', 'APPROVED_BY'])
 // may be submitted (again).
 const NOT_SUBMITTABLE = Object.freeze(['APPROVED', 'ACCEPTED', 'INPROCESS'])
 
-// Problems that block submitting a saved request, as { field, code } (same rules as the server's
-// submitProblems). Not wired to a button: the shared approval workflow is not built yet.
+// Legacy submit-rule parity checks for a saved request, as { field, code } (same rules as the
+// server's submitProblems). The shared Workflow Manager V2 action handles live submission.
 export function validateRecordChangeForSubmit(record) {
   if (!record?.requestId) return [{ field: 'requestId', code: 'notSaved' }]
   const problems = []

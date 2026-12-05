@@ -332,6 +332,7 @@ function VisaEditor({ lookups, initial }) {
     <>
       <RecruitmentShell
         current="business-visa"
+        approvalReady={Boolean(editor.record) && !editor.dirty && !files.length}
         flow={false}
         compact
         singlePage

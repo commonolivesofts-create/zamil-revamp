@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import usePermissions from '@/features/access/usePermissions.js'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import { ConfirmDialog } from '@/features/security-administration/components/AdminUi.jsx'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
 import { businessToday, enDate, initials } from '@/features/hr/recruitment/shared/hrFormat.js'
 import { reviewCompletion, reviewField } from '@/features/hr/recruitment/shared/recruitmentSteps.js'
@@ -322,29 +321,6 @@ function RecordChangeEditor({ lookups, record }) {
       { success: (result) => T.saved(result.requestNumber) },
     )
   }
-  const requestSubmit = () => {
-    if (locked) return
-    if (step !== 3) {
-      setStep(3)
-      return
-    }
-    if (check()) setDialog('submit')
-  }
-  const submit = () => {
-    setDialog(null)
-    editor.perform(
-      async ({ saved: keep }) => {
-        const draft = await service.save(
-          editor.recordId,
-          recordChangePayload(form, employee),
-          employee,
-        )
-        keep(draft)
-        return draft
-      },
-      { success: (result) => T.savedForReview(result.requestNumber) },
-    )
-  }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
 
   const tools = [
@@ -356,7 +332,6 @@ function RecordChangeEditor({ lookups, record }) {
     },
     { icon: 'file-plus', label: T.tools.newRequest, onClick: () => leave(RECORD_CHANGE_BASE) },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },
-    { icon: 'save', label: C.save, onClick: save, disabled: locked || editor.pending },
   ]
   const filled =
     [employee, form.effectiveDate, revised?.positionCode].filter(Boolean).length +
@@ -605,12 +580,14 @@ function RecordChangeEditor({ lookups, record }) {
     <>
       <RecruitmentShell
         current="record-change"
+        approvalReady={Boolean(saved?.requestId) && !editor.dirty}
+        finalAction={false}
         flow={false}
         compact
         breadcrumb={EMPLOYEE_SERVICES_BREADCRUMB}
         title={T.title}
         tools={tools}
-        primary={{ label: T.submit, icon: 'save', onClick: requestSubmit, disabled: !canSave }}
+        primary={{ label: T.saveDraft, icon: 'save', onClick: save, disabled: !canSave }}
         feedback={editor.feedback}
         onDismissFeedback={editor.dismiss}
         locked={locked}
@@ -667,8 +644,6 @@ function RecordChangeEditor({ lookups, record }) {
         doneSteps={doneSteps}
         lockedSteps={lockedSteps}
         onContinue={continueStep}
-        finalLabel={T.submit}
-        onFinal={requestSubmit}
         side={
           <>
             <Tilt aria-label={T.card.label}>
@@ -984,22 +959,6 @@ function RecordChangeEditor({ lookups, record }) {
           </>
         )}
       </RecruitmentShell>
-      {dialog === 'submit' && (
-        <ConfirmDialog
-          title={T.confirm.title}
-          confirmLabel={T.confirm.action}
-          pending={editor.pending}
-          onClose={() => setDialog(null)}
-          onConfirm={submit}
-          description={T.confirm.body(
-            employee.name,
-            enDate(form.effectiveDate),
-            types.map((type) => T.changeTypes[type]).join(', '),
-            C.money(totalNow),
-            C.money(totalRevised),
-          )}
-        />
-      )}
       {dialog?.path && (
         <NewFormDialog
           onConfirm={() => {

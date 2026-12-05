@@ -254,6 +254,7 @@ function IdeaEditor({ lookups, initial }) {
     <>
       <RecruitmentShell
         current="idea"
+        approvalReady={Boolean(editor.record) && !editor.dirty}
         flow={false}
         compact
         singlePage

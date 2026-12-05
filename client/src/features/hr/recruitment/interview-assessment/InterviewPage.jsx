@@ -119,7 +119,16 @@ function InterviewEditor({
   const canSave = record
     ? permissions.can(ACTIONS.INTERVIEW_UPDATE)
     : permissions.can(ACTIONS.INTERVIEW_CREATE)
-  const canDelete = Boolean(record && permissions.can(ACTIONS.INTERVIEW_DELETE))
+  const canDelete = Boolean(
+    record && record.status !== 'APPROVED' && permissions.can(ACTIONS.INTERVIEW_DELETE),
+  )
+  const canSubmit = Boolean(
+    record &&
+      canSave &&
+      !editor.dirty &&
+      !editor.pending &&
+      ['INCOMPLETE', 'REJECTED'].includes(record.status),
+  )
   const locked = isInterviewLocked(record?.status) || !canSave
 
   // The backend lookup is restricted to approved requisitions.
@@ -288,6 +297,7 @@ function InterviewEditor({
       )
       .then((outcome) => {
         if (outcome.status === 'success') navigate(BASE, { replace: true })
+        else setDialog(null)
       })
   // Leaving with unsaved answers asks first (New form and Report).
   const leave = (path) => (editor.dirty ? setDialog({ path }) : navigate(path))
@@ -551,6 +561,7 @@ function InterviewEditor({
       <RecruitmentShell
         current="interview"
         approval={false}
+        approvalReady={Boolean(record) && !editor.dirty}
         title={T.title}
         flowStatus={record ? `${record.assessmentNumber} · ${T.status[record.status]}` : null}
         tools={tools}
@@ -561,7 +572,7 @@ function InterviewEditor({
           disabled: !canSave || editor.feedback?.kind === 'unknown',
         }}
         secondaryAction={
-          canSave && (!record || ['INCOMPLETE', 'REJECTED'].includes(record.status))
+          canSubmit
             ? {
                 icon: 'send',
                 label: saving ? 'Submitting...' : 'Submit for Approval',

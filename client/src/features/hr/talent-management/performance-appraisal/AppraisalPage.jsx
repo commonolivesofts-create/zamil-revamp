@@ -470,6 +470,7 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
     <>
       <RecruitmentShell
         current="appraisal"
+        approvalReady={Boolean(editor.record) && !editor.dirty}
         flow={false}
         compact
         breadcrumb={C.performanceBreadcrumb}

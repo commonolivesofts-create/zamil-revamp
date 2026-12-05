@@ -116,6 +116,7 @@ export function RecruitmentShell({
   onStep,
   doneSteps,
   finalLabel,
+  finalAction = true,
   onFinal,
   side,
   locked,
@@ -134,6 +135,7 @@ export function RecruitmentShell({
   singlePage = false,
   // Workflow Manager V2 approval block; shows only when a live workflow serves this page's record.
   approval = true,
+  approvalReady = false,
   children,
 }) {
   const [direction, setDirection] = useState({ step, value: 'fwd' })
@@ -246,7 +248,7 @@ export function RecruitmentShell({
                 <span>{secondaryAction.label}</span>
               </button>
             )}
-            {approval && !demo && <RecordApproval />}
+            {approval && !demo && approvalReady && !pending && <RecordApproval />}
           </div>
         </div>
 
@@ -348,7 +350,7 @@ export function RecruitmentShell({
                   <span className="zrv-hr-btn__label">{COMMON_TEXT.continue}</span>{' '}
                   <OrvexaIcon name="arrow-right" size={16} />
                 </button>
-              ) : (
+              ) : finalAction ? (
                 <button
                   type="button"
                   className="btn-primary zrv-hr-btn"
@@ -358,7 +360,7 @@ export function RecruitmentShell({
                   <OrvexaIcon name="check" size={16} />{' '}
                   <span className="zrv-hr-btn__label">{finalLabel}</span>
                 </button>
-              )}
+              ) : null}
             </div>
           )}
         </form>

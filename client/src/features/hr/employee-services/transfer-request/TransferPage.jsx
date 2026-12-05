@@ -378,6 +378,7 @@ function TransferEditor({ lookups, record, user }) {
     <>
       <RecruitmentShell
         current="transfer"
+        approvalReady={Boolean(editor.record) && !editor.dirty}
         flow={false}
         compact
         breadcrumb={EMPLOYEE_SERVICES_BREADCRUMB}

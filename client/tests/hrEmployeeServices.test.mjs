@@ -398,9 +398,6 @@ test('record change (legacy): validate-for-submit follows Rec_flow::submit and t
   )
 })
 
-test.todo(
-  'record change: Submit button sends the request to the shared approval workflow (not built)',
-)
 test.todo('record change: approve / reject per step and the e-mail notifications (not built)')
 
 test('record change: remarks and views allow 2000 characters each, with a live counter', () => {
@@ -1071,7 +1068,12 @@ test('record change page: not in the recruitment flow, services only, linked err
     page,
     /<RecruitmentLoader current="record-change" flow=\{false\} identify=\{NO_IDENTIFY\}/,
   )
-  assert.match(page, /<RecruitmentShell current="record-change" flow=\{false\}/)
+  assert.match(
+    page,
+    /<RecruitmentShell current="record-change" approvalReady=\{Boolean\(saved\?\.requestId\) && !editor\.dirty\} finalAction=\{false\} flow=\{false\}/,
+  )
+  assert.match(page, /primary=\{\{ label: T\.saveDraft, icon: 'save', onClick: save/)
+  assert.doesNotMatch(page, /savedForReview|current API does not support submission yet|dialog === 'submit'/)
   assert.match(page, /cacheKey="hr-service-employees"/)
   assert.match(
     page,
@@ -1790,7 +1792,10 @@ test('transfer page: compact frame without the duplicate document banner, tight 
   const page = (
     await read(`${FEATURE}employee-services/transfer-request/TransferPage.jsx`)
   ).replace(/\s+/g, ' ')
-  assert.match(page, /<RecruitmentShell current="transfer" flow=\{false\} compact /)
+  assert.match(
+    page,
+    /<RecruitmentShell current="transfer" approvalReady=\{Boolean\(editor\.record\) && !editor\.dirty\} flow=\{false\} compact /,
+  )
   assert.doesNotMatch(
     page,
     /zrv-hr-es-docstrip/,
@@ -2423,7 +2428,10 @@ test('appraisal page: compact frame, radio groups for ratings, development tabs,
     await read(`${FEATURE}talent-management/performance-appraisal/AppraisalPage.jsx`)
   ).replace(/\s+/g, ' ')
   const text = await read(`${FEATURE}employee-services/shared/hrEmployeeServicesText.js`)
-  assert.match(page, /<RecruitmentShell current="appraisal" flow=\{false\} compact /)
+  assert.match(
+    page,
+    /<RecruitmentShell current="appraisal" approvalReady=\{Boolean\(editor\.record\) && !editor\.dirty\} flow=\{false\} compact /,
+  )
   assert.match(page, /breadcrumb=\{C\.performanceBreadcrumb\}/)
   assert.match(
     page,
