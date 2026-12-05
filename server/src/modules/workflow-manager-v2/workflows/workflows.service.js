@@ -14,6 +14,7 @@ import {
   stale,
   withBusyMapping,
 } from '../wf2.errors.js';
+import { createEmployeeDirectoryService } from '../../employee-directory/employeeDirectory.service.js';
 import * as defaultForms from '../forms/forms.repository.js';
 import * as defaultMappings from '../mapping/mapping.repository.js';
 import { sha256 } from '../mapping/mapping.service.js';
@@ -74,6 +75,7 @@ const fingerprint = (designMode, config, bindings) =>
 export function createWorkflowsService({
   repository = defaultRepository,
   directory = defaultDirectory,
+  employeeDirectory: sharedEmployeeDirectory,
   forms = defaultForms,
   mappings = defaultMappings,
   publication = createPublication(),
@@ -88,6 +90,8 @@ export function createWorkflowsService({
   clock = () => new Date(),
 }) {
   const read = (work) => withConnection(POOLS.LOW, work);
+  const employeeSearch =
+    sharedEmployeeDirectory ?? createEmployeeDirectoryService({ withConnection });
   const write = (work) => withBusyMapping(() => withTransaction(POOLS.LOW, work));
   const audit = (event, fields) => logger.info({ event, ...fields }, 'Workflow V2 design changed');
 
@@ -525,8 +529,7 @@ export function createWorkflowsService({
   return {
     // --- lookups -------------------------------------------------------------------------------------
     resolvers: () => resolverCatalog(),
-    searchEmployees: ({ search }) =>
-      read((c) => directory.searchEmployees(c, { search, limit: 20 })),
+    searchEmployees: ({ search }) => employeeSearch.searchCurrentEmployees({ search, limit: 20 }),
     listRoles: () => read((c) => directory.listRoles(c)),
     async checkApproverList({ lookupType, lookupCode = '' }) {
       return read(async (c) => {

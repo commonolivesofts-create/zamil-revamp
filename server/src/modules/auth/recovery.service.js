@@ -8,7 +8,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { logger } from '../../shared/logger/index.js';
 import { ACTOR_TYPES, AUDIT_EVENTS, AUDIT_OUTCOMES } from '../audit/securityAudit.service.js';
 import { createUnconfiguredDelivery, DeliveryUnavailable } from '../notifications/delivery.js';
-import * as defaultUsersRepository from '../users/users.repository.js';
+import * as defaultUsersRepository from '../users/user-management/users.repository.js';
 import * as defaultAuthRepository from './auth.repository.js';
 import { evaluateEmployeeEligibility } from './auth.eligibility.js';
 import { createFailureRecorder, revokeSessionsAfterLockout } from './auth.lockout.js';

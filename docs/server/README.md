@@ -45,6 +45,6 @@ data types.
 
 | Item | Detail |
 |---|---|
-| Module layout | The foundation modules are single-level folders (`src/modules/auth`, `users`, `access-control`, `audit`, `notifications`), as listed in 01 §3. Business features follow the domain-first layout of 01 §3–4 (`src/modules/<domain>/<feature>/`). |
+| Module layout | The foundation modules are single-level folders (`src/modules/auth`, `access-control`, `audit`, `notifications`); user administration is grouped under `src/modules/users/user-management/` and profile images under `src/modules/users/profile-image/`. The internal read-only employee lookup service lives at `src/modules/employee-directory/`. Business features follow the domain-first layout of 01 §3–4 (`src/modules/<domain>/<feature>/`). |
 | `server/database-changes/` | Defined in 01 §3 as the home of approved versioned SQL changes; not created yet (no approved change has been delivered through it). |
 | `src/integrations/`, `src/jobs/` | Target folders in 01 §3; not created yet. |

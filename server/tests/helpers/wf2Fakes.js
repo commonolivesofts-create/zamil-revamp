@@ -873,7 +873,7 @@ export function installWf2(store) {
     hasAccount: p.hasAccount !== undefined ? p.hasAccount : Boolean(p.userId),
   });
   const directory = instrumentAll({
-    async searchEmployees(_c, { search, limit }) {
+    async searchCurrentEmployees(_c, { search, limit }) {
       return directoryState.people
         .filter(
           (p) =>
