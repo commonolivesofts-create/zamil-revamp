@@ -113,8 +113,6 @@ export function RecordApproval({ api = recordWorkflowApi }) {
       const text =
         result.eventCode === 'RESUBMIT' ? 'Resubmitted for approval.' : 'Submitted for approval.'
       setLookup({ path: pathname, state: result.state, loading: false })
-      setConfirmingPath(null)
-      setSending(false)
       setMessage({ kind: 'success', text })
       try {
         sessionStorage.setItem(FLASH, text)
@@ -123,12 +121,18 @@ export function RecordApproval({ api = recordWorkflowApi }) {
         // Keep the successful local state if this browser blocks session storage or reload.
       }
     } catch (error) {
-      const text = error?.message || 'The record could not be submitted.'
-      const details = (error?.details ?? [])
-        .map((item) => item.message)
-        .filter((item) => item && item !== text)
-      setConfirmingPath(null)
+      const text =
+        typeof error?.message === 'string' && error.message.trim()
+          ? error.message
+          : 'The record could not be submitted.'
+      const details = Array.isArray(error?.details)
+        ? error.details
+            .map((item) => item?.message)
+            .filter((item) => typeof item === 'string' && item && item !== text)
+        : []
       setMessage({ kind: 'error', text, details })
+    } finally {
+      setConfirmingPath(null)
       setSending(false)
     }
   }

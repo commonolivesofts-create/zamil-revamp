@@ -89,10 +89,10 @@ export const RECORD_CHANGE_TEXT = Object.freeze({
     Object.freeze(['Employee', 'Who and from when']),
     Object.freeze(['Revised record', 'What changes']),
     Object.freeze(['Remarks', 'Reasons and documents']),
-    Object.freeze(['Review', 'Check and submit']),
+    Object.freeze(['Review', 'Review and save draft']),
   ]),
   tools: Object.freeze({ newRequest: 'Request form', requests: 'Change requests' }),
-  submit: 'Save as draft',
+  saveDraft: 'Save draft',
   ticket: Object.freeze({
     ref: 'Ref #',
     date: 'Date',
@@ -111,22 +111,22 @@ export const RECORD_CHANGE_TEXT = Object.freeze({
     totalNow: 'Total SR now',
     totalRevised: 'Total SR revised',
   }),
-  routeTitle: 'Approval route (submission unavailable)',
+  routeTitle: 'Approval route',
   route: Object.freeze([
     Object.freeze({
       code: 'REQUESTER',
       label: 'Requester',
-      note: 'The backend currently saves a draft only',
+      note: 'Save the draft before submitting for approval',
     }),
     Object.freeze({
       code: 'NOTED_BY',
       label: 'Noted by HR & Admin. Manager',
-      note: 'Approval endpoint not available',
+      note: 'Workflow Manager V2 approval step',
     }),
     Object.freeze({
       code: 'APPROVED_BY',
       label: 'Approved by President',
-      note: 'Approval endpoint not available',
+      note: 'Workflow Manager V2 approval step',
       added: true,
     }),
   ]),
@@ -253,14 +253,6 @@ export const RECORD_CHANGE_TEXT = Object.freeze({
     views: 'Views & Suggestions',
   }),
   saved: (number) => `Draft ${number} saved.`,
-  savedForReview: (number) =>
-    `Draft ${number} saved. The current API does not support submission yet.`,
-  confirm: Object.freeze({
-    title: 'Save personnel record change?',
-    action: 'Save draft',
-    body: (name, effective, types, from, to) =>
-      `${name} · effective ${effective}. ${types || 'No changes yet'}. Total SR ${from} → ${to}. The current API saves drafts; submission and approval are not available yet.`,
-  }),
   list: Object.freeze({
     title: 'Change requests',
     noun: 'change requests',

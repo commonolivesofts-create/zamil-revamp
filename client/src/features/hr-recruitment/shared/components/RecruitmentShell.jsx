@@ -116,6 +116,7 @@ export function RecruitmentShell({
   onStep,
   doneSteps,
   finalLabel,
+  finalAction = true,
   onFinal,
   side,
   locked,
@@ -349,7 +350,7 @@ export function RecruitmentShell({
                   <span className="zrv-hr-btn__label">{COMMON_TEXT.continue}</span>{' '}
                   <OrvexaIcon name="arrow-right" size={16} />
                 </button>
-              ) : (
+              ) : finalAction ? (
                 <button
                   type="button"
                   className="btn-primary zrv-hr-btn"
@@ -359,7 +360,7 @@ export function RecruitmentShell({
                   <OrvexaIcon name="check" size={16} />{' '}
                   <span className="zrv-hr-btn__label">{finalLabel}</span>
                 </button>
-              )}
+              ) : null}
             </div>
           )}
         </form>

@@ -398,9 +398,6 @@ test('record change (legacy): validate-for-submit follows Rec_flow::submit and t
   )
 })
 
-test.todo(
-  'record change: Submit button sends the request to the shared approval workflow (not built)',
-)
 test.todo('record change: approve / reject per step and the e-mail notifications (not built)')
 
 test('record change: remarks and views allow 2000 characters each, with a live counter', () => {
@@ -1071,8 +1068,10 @@ test('record change page: not in the recruitment flow, services only, linked err
   )
   assert.match(
     page,
-    /<RecruitmentShell current="record-change" approvalReady=\{Boolean\(editor\.record\) && !editor\.dirty\} flow=\{false\}/,
+    /<RecruitmentShell current="record-change" approvalReady=\{Boolean\(saved\?\.requestId\) && !editor\.dirty\} finalAction=\{false\} flow=\{false\}/,
   )
+  assert.match(page, /primary=\{\{ label: T\.saveDraft, icon: 'save', onClick: save/)
+  assert.doesNotMatch(page, /savedForReview|current API does not support submission yet|dialog === 'submit'/)
   assert.match(page, /cacheKey="hr-service-employees"/)
   assert.match(
     page,

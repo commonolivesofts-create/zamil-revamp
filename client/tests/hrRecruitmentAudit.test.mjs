@@ -668,7 +668,7 @@ test('HR registry modules and resources match the Oracle catalogue exactly', asy
         INTERVIEW_ASSESSMENTS: 'Interview Assessments',
         EMPLOYMENT_OFFERS: 'Employment Offers',
         TRANSFER_REQUESTS: 'Transfer Request Form',
-        PERSONNEL_RECORD_CHANGES: 'Personal Status Change Form',
+        PERSONNEL_RECORD_CHANGES: 'Personnel Record Change',
         CONTRACTOR_EMPLOYEES: 'Employee report',
         PROBATION_EVALUATIONS: 'Probation Evaluation Form',
         ORIENTATION_TRAININGS: 'Orientation Training Form',
