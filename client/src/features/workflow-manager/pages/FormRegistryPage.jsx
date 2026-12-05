@@ -202,6 +202,7 @@ export default function FormRegistryPage() {
         <ResourceState
           resource={forms}
           label="registered forms"
+          loadingVariant="table"
           empty={
             filters.search || filters.moduleCode || filters.status
               ? 'No registered form matches these filters.'
