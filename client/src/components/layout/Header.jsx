@@ -206,10 +206,7 @@ export default function Header({
   const openMenu = menuState.routeKey === routeKey ? menuState.menu : null
   const setOpenMenu = useCallback((menu) => setMenuState({ menu, routeKey }), [routeKey])
   const dropdownRegion = useRef(null)
-  const themeTriggerRef = useRef(null)
-  const themePanelRef = useRef(null)
   const layoutOpen = isLayoutSettingsOpen
-  const themeOpen = openMenu === 'theme'
 
   useEffect(() => {
     const outsideClick = (event) => {
@@ -336,35 +333,23 @@ export default function Header({
             alertsActive={notificationAlertsActive}
             setAlertsEnabled={setNotificationAlertsEnabled}
           />
-          <div
-            className={`dropdown relative zrv-topbar-control${themeOpen ? ' is-open' : ''}`}
-            data-orvexa-dropdown
-          >
+          <div className="zrv-topbar-control">
             <button
-              ref={themeTriggerRef}
               id="theme-toggle"
               type="button"
               className="dropdown-trigger zrv-topbar-theme-trigger"
-              aria-label={`Theme selection, currently ${theme}`}
-              aria-controls="theme-panel"
-              aria-haspopup="dialog"
-              aria-expanded={themeOpen}
-              title="Choose theme"
-              onClick={() => setOpenMenu(themeOpen ? null : 'theme')}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+              onClick={() => {
+                setOpenMenu(null)
+                setTheme(theme === 'dark' ? 'light' : 'dark')
+              }}
             >
               <OrvexaIcon
-                name={theme === 'dark' ? 'moon' : theme === 'system' ? 'monitor' : 'sun'}
+                name={theme === 'dark' ? 'sun' : 'moon'}
                 className="zrv-topbar-theme-current-icon"
               />
             </button>
-            <ThemePopover
-              open={themeOpen}
-              triggerRef={themeTriggerRef}
-              panelRef={themePanelRef}
-              theme={theme}
-              setTheme={setTheme}
-              onClose={() => setOpenMenu(null)}
-            />
           </div>
           <Dropdown
             menu="profile"
