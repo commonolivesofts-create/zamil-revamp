@@ -172,20 +172,20 @@ export function createRecoveryService({
           context,
         });
         // Last step: if the provider refuses, the transaction (token and audit row) rolls back.
-        await delivery
-          .deliver({
+        try {
+          await delivery.deliver({
             purpose: actionType,
             recipient,
             userId: account.userId,
             employeeNumber: account.employeeNumber,
             token,
             expiresAt: issued.expiresAt,
-          })
-          .catch((error) => {
-            throw error instanceof DeliveryUnavailable
-              ? error
-              : new DeliveryUnavailable('DELIVERY_FAILED');
           });
+        } catch (error) {
+          throw error instanceof DeliveryUnavailable
+            ? error
+            : new DeliveryUnavailable('DELIVERY_FAILED');
+        }
         return issued;
       });
     } catch (error) {

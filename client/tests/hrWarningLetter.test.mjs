@@ -13,7 +13,7 @@ import {
   readLetter,
   readLetterPage,
   validateLetter,
-} from '../src/features/hr-employee-services/warningLetter/warningLetterService.js'
+} from '../src/features/hr/letters/warning-letter/warningLetterService.js'
 
 const ROW = {
   id: 5,

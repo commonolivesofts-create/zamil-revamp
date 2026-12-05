@@ -4,9 +4,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createProjectCharterService } from '../src/modules/hr/project-charter/projectCharter.service.js';
-import { createSurveyReportService } from '../src/modules/hr/surveyReport/surveyReport.service.js';
-import * as surveyRepository from '../src/modules/hr/surveyReport/surveyReport.repository.js';
+import { createProjectCharterService } from '../src/modules/hr/employee-services/project-charter/projectCharter.service.js';
+import { createSurveyReportService } from '../src/modules/hr/reports/survey-report/surveyReport.service.js';
+import * as surveyRepository from '../src/modules/hr/reports/survey-report/surveyReport.repository.js';
 
 const run = async (_pool, fn) => fn({});
 

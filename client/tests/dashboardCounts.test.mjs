@@ -10,11 +10,11 @@ import {
   MAX_BATCH,
   createCounter,
   dashboardCounter,
-} from '../src/features/hr-recruitment/dashboard/dashboardModel.js'
+} from '../src/features/hr/recruitment/recruitment-dashboard/dashboardModel.js'
 import { MAX_COUNT_QUERIES, postCounts } from '../src/services/api/listCounts.js'
-import { createHrRecruitmentServices } from '../src/features/hr-recruitment/hrRecruitmentService.js'
-import { createRewardService } from '../src/features/hr-employee-services/reward/rewardService.js'
-import { createEmployeeServices } from '../src/features/hr-employee-services/hrEmployeeServicesService.js'
+import { createHrRecruitmentServices } from '../src/features/hr/recruitment/shared/hrRecruitmentService.js'
+import { createRewardService } from '../src/features/hr/talent-management/reward-nomination/rewardService.js'
+import { createEmployeeServices } from '../src/features/hr/employee-services/shared/hrEmployeeServicesService.js'
 
 // A manual timer: the counter's batch is sent when the test flushes it.
 const manualSchedule = () => {

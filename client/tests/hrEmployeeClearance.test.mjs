@@ -14,7 +14,7 @@ import {
   readClearancePage,
   readClearanceRecord,
   readDestinations,
-} from '../src/features/hr-employee-services/clearance/clearanceContract.js'
+} from '../src/features/hr/employee-services/employee-clearance/clearanceContract.js'
 import {
   DISABLED_UNTIL,
   IT_SUBJECTS,
@@ -24,8 +24,8 @@ import {
   sectionApprovers,
   validateClearance,
   withItAction,
-} from '../src/features/hr-employee-services/clearance/clearanceModel.js'
-import { createClearanceService } from '../src/features/hr-employee-services/clearance/clearanceService.js'
+} from '../src/features/hr/employee-services/employee-clearance/clearanceModel.js'
+import { createClearanceService } from '../src/features/hr/employee-services/employee-clearance/clearanceService.js'
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
 const ready = (keys) => {
@@ -418,7 +418,7 @@ test('sidebar: the form appears in Employee Services only with its switch on AND
 })
 
 test('source: live API only, no browser storage, routed, permission-gated writes, legacy create-screen locks', async () => {
-  const dir = new URL('../src/features/hr-employee-services/clearance/', import.meta.url)
+  const dir = new URL('../src/features/hr/employee-services/employee-clearance/', import.meta.url)
   const files = await readdir(dir)
   assert.deepEqual(files.sort(), [
     'ClearancePage.jsx',
@@ -432,9 +432,13 @@ test('source: live API only, no browser storage, routed, permission-gated writes
     assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB/, file)
     assert.doesNotMatch(source, /\/demo\/|DemoClient|DemoData/, `${file}: no demo data`)
   }
-  const service = await read('../src/features/hr-employee-services/clearance/clearanceService.js')
+  const service = await read(
+    '../src/features/hr/employee-services/employee-clearance/clearanceService.js',
+  )
   assert.match(service, /createClearanceService\(\{ client: apiClient \}\)/)
-  const page = await read('../src/features/hr-employee-services/clearance/ClearancePage.jsx')
+  const page = await read(
+    '../src/features/hr/employee-services/employee-clearance/ClearancePage.jsx',
+  )
   assert.match(
     page,
     /type=\{key === 'contact' \? 'tel' : 'text'\}/,

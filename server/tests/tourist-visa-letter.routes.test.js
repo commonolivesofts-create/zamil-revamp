@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import test from 'node:test';
 import request from 'supertest';
-import { createTouristVisaRoutes } from '../src/modules/hr/tourist-visa-letters/tourist-visa-letter.routes.js';
+import { createTouristVisaRoutes } from '../src/modules/hr/letters/tourist-visa-letter/touristVisaLetter.routes.js';
 
 test('Tourist Visa routes require the matching resource action and CSRF on writes', async () => {
   const authorizationChecks = [];

@@ -3,7 +3,7 @@ import { beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
 
 import { createApp } from '../src/app.js';
-import { columns } from '../src/modules/hr/employee-clearance/employee_clearance_repository.js';
+import { columns } from '../src/modules/hr/employee-services/employee-clearance/employeeClearance.repository.js';
 import { createAuthStore, testAuthConfig } from './helpers/authFakes.js';
 import { installRbac, signIn } from './helpers/rbacFakes.js';
 

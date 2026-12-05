@@ -9,38 +9,41 @@ import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { authorizedNavigation, resolveNavigationEntries } from '../src/config/appNavigation.js'
 import { NAVIGATION_GROUPS, registry } from '../src/config/registry/index.js'
-import { resolveFormDemo } from '../src/features/hr-employee-services/employeeServicesFormsConfig.js'
+import { resolveFormDemo } from '../src/features/hr/employee-services/shared/employeeServicesFormsConfig.js'
 import {
   isEditable,
   normalizeStatus,
   pageOf,
-} from '../src/features/hr-employee-services/shared/formRecords.js'
-import { createRewardService } from '../src/features/hr-employee-services/reward/rewardService.js'
+} from '../src/features/hr/employee-services/shared/formRecords.js'
+import { createRewardService } from '../src/features/hr/talent-management/reward-nomination/rewardService.js'
 import {
   readRewardRecord,
   readRewardListItem,
   rewardBody,
-} from '../src/features/hr-employee-services/reward/rewardContract.js'
+} from '../src/features/hr/talent-management/reward-nomination/rewardContract.js'
 import {
   duplicateOf,
   monthRange,
   ratingSummary,
   validateReward,
-} from '../src/features/hr-employee-services/reward/rewardModel.js'
-import { createRewardDemoClient } from '../src/features/hr-employee-services/demo/rewardDemoClient.js'
-import { createIdeaService } from '../src/features/hr-employee-services/idea/ideaService.js'
+} from '../src/features/hr/talent-management/reward-nomination/rewardModel.js'
+import { createRewardDemoClient } from '../src/features/hr/employee-services/shared/demo/rewardDemoClient.js'
+import { createIdeaService } from '../src/features/hr/employee-services/share-an-idea/ideaService.js'
 import {
   ideaBody,
   readIdeaLookups,
   readIdeaRecord,
-} from '../src/features/hr-employee-services/idea/ideaContract.js'
-import { cleanAmount, validateIdea } from '../src/features/hr-employee-services/idea/ideaModel.js'
-import { createIdeaDemoClient } from '../src/features/hr-employee-services/demo/ideaDemoClient.js'
-import { createSickLeaveService } from '../src/features/hr-employee-services/sickLeave/sickLeaveService.js'
+} from '../src/features/hr/employee-services/share-an-idea/ideaContract.js'
+import {
+  cleanAmount,
+  validateIdea,
+} from '../src/features/hr/employee-services/share-an-idea/ideaModel.js'
+import { createIdeaDemoClient } from '../src/features/hr/employee-services/shared/demo/ideaDemoClient.js'
+import { createSickLeaveService } from '../src/features/hr/employee-services/sick-leave/sickLeaveService.js'
 import {
   readSickLeaveRecord,
   sickLeaveFields,
-} from '../src/features/hr-employee-services/sickLeave/sickLeaveContract.js'
+} from '../src/features/hr/employee-services/sick-leave/sickLeaveContract.js'
 import {
   backToWork,
   leaveDays,
@@ -48,13 +51,13 @@ import {
   sickLeaveFormFromRecord,
   validateSickLeave,
   workingDays,
-} from '../src/features/hr-employee-services/sickLeave/sickLeaveModel.js'
-import { createSickLeaveDemoClient } from '../src/features/hr-employee-services/demo/sickLeaveDemoClient.js'
-import { errorsInStep } from '../src/features/hr-employee-services/shared/stepGating.js'
+} from '../src/features/hr/employee-services/sick-leave/sickLeaveModel.js'
+import { createSickLeaveDemoClient } from '../src/features/hr/employee-services/shared/demo/sickLeaveDemoClient.js'
+import { errorsInStep } from '../src/features/hr/employee-services/shared/stepGating.js'
 import {
   stepOfErrors,
   RATING_ORDER,
-} from '../src/features/hr-employee-services/reward/rewardModel.js'
+} from '../src/features/hr/talent-management/reward-nomination/rewardModel.js'
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
 const fast = { latencyMs: 0 }
@@ -430,10 +433,9 @@ test('idea: client validation (required lists, title, 40-character idea, amounts
 })
 
 test('idea page: one compact page with tabs that scroll to each section, no review step', async () => {
-  const page = (await read('../src/features/hr-employee-services/idea/IdeaPage.jsx')).replace(
-    /\s+/g,
-    ' ',
-  )
+  const page = (
+    await read('../src/features/hr/employee-services/share-an-idea/IdeaPage.jsx')
+  ).replace(/\s+/g, ' ')
   assert.match(page, /compact singlePage/)
   assert.match(page, /onStep=\{goToSection\}/)
   assert.match(page, /id="idea-section-0"/)
@@ -660,7 +662,7 @@ test('sick leave: records read camelCase attachments and YYYY-MM-DD dates', () =
 
 test('sick leave page: one compact page with a live preview and tabs that scroll to each section', async () => {
   const page = (
-    await read('../src/features/hr-employee-services/sickLeave/SickLeavePage.jsx')
+    await read('../src/features/hr/employee-services/sick-leave/SickLeavePage.jsx')
   ).replace(/\s+/g, ' ')
   assert.match(page, /compact singlePage/, 'the form is one page, not a step wizard')
   assert.doesNotMatch(page, /\bTilt\b|\bOrbit\b/, 'the old green summary card is gone')
@@ -668,7 +670,7 @@ test('sick leave page: one compact page with a live preview and tabs that scroll
   assert.match(page, /onStep=\{goToSection\}/, 'the top tabs scroll instead of changing steps')
   assert.match(page, /scrollIntoView/)
   for (const index of [0, 1, 2]) assert.match(page, new RegExp(`id="sl-section-${index}"`))
-  const preview = await read('../src/features/hr-employee-services/sickLeave/SickLeavePreview.jsx')
+  const preview = await read('../src/features/hr/employee-services/sick-leave/SickLeavePreview.jsx')
   assert.match(preview, /Sick Leave Request/)
   assert.match(preview, /No\. of days/)
   assert.match(preview, /Comments/)
@@ -676,7 +678,7 @@ test('sick leave page: one compact page with a live preview and tabs that scroll
 
 test('sick leave report: a row opens the saved request like the employment offer drawer', async () => {
   const report = (
-    await read('../src/features/hr-employee-services/sickLeave/SickLeaveReportPage.jsx')
+    await read('../src/features/hr/employee-services/sick-leave/SickLeaveReportPage.jsx')
   ).replace(/\s+/g, ' ')
   assert.match(report, /<SickLeaveReportPreview /, 'the drawer shows the saved request preview')
   assert.match(
@@ -693,7 +695,7 @@ test('sick leave report: a row opens the saved request like the employment offer
   )
 
   const preview = (
-    await read('../src/features/hr-employee-services/sickLeave/SickLeaveReportPreview.jsx')
+    await read('../src/features/hr/employee-services/sick-leave/SickLeaveReportPreview.jsx')
   ).replace(/\s+/g, ' ')
   assert.match(
     preview,
@@ -725,7 +727,7 @@ test('sick leave report: a row opens the saved request like the employment offer
   )
 
   const actions = await read(
-    '../src/features/hr-employee-services/sickLeave/SickLeaveReportActions.jsx',
+    '../src/features/hr/employee-services/sick-leave/SickLeaveReportActions.jsx',
   )
   assert.match(actions, /to=\{path\}/, 'Edit opens the request form')
   assert.match(actions, /usePrintSickLeave/)
@@ -736,7 +738,7 @@ test('sick leave report: a row opens the saved request like the employment offer
     'printing renders the request in a hidden target',
   )
 
-  const print = await read('../src/features/hr-employee-services/sickLeave/printSickLeave.js')
+  const print = await read('../src/features/hr/employee-services/sick-leave/printSickLeave.js')
   assert.match(print, /document\.fonts\?\.ready/)
   assert.match(print, /PRINT_TARGET = '\.zrv-ir-sick-leave-print \.zrv-hr-esf-preview'/)
   assert.match(print, /window\.print\(\)/)
@@ -810,7 +812,7 @@ test('sick leave: the service runs unchanged on the demo adapter (multipart crea
 const LETTER_REPORTS = [
   {
     name: 'salary certificate',
-    module: 'salaryCertificate',
+    module: 'salary-certificate',
     page: 'SalaryCertificateReportPage.jsx',
     preview: 'SalaryCertificateReportPreview.jsx',
     id: 'certificateId',
@@ -819,7 +821,7 @@ const LETTER_REPORTS = [
   },
   {
     name: 'business visa request',
-    module: 'businessVisa',
+    module: 'business-visa-request',
     page: 'BusinessVisaReportPage.jsx',
     preview: 'BusinessVisaReportPreview.jsx',
     id: 'requestId',
@@ -828,7 +830,7 @@ const LETTER_REPORTS = [
   },
   {
     name: 'business visa letter',
-    module: 'businessVisaLetter',
+    module: 'business-visa-letter',
     page: 'BusinessVisaLetterReportPage.jsx',
     preview: 'BusinessVisaLetterReportPreview.jsx',
     id: 'letterId',
@@ -837,7 +839,7 @@ const LETTER_REPORTS = [
   },
   {
     name: 'tourist visa letter',
-    module: 'touristVisa',
+    module: 'tourist-visa-letter',
     page: 'TouristVisaReportPage.jsx',
     preview: 'TouristVisaReportPreview.jsx',
     id: 'letterId',
@@ -846,7 +848,7 @@ const LETTER_REPORTS = [
   },
   {
     name: 'warning letter',
-    module: 'warningLetter',
+    module: 'warning-letter',
     page: 'WarningLetterReportPage.jsx',
     preview: 'WarningLetterReportPreview.jsx',
     id: 'letterId',
@@ -857,7 +859,7 @@ const LETTER_REPORTS = [
 
 test('letters reports: a row opens the saved record like the sick leave drawer', async () => {
   for (const item of LETTER_REPORTS) {
-    const report = await read(`../src/features/hr-employee-services/${item.module}/${item.page}`)
+    const report = await read(`../src/features/hr/letters/${item.module}/${item.page}`)
     assert.match(report, /closeInDetail/, `${item.name}: the preview owns the close button`)
     assert.match(
       report,
@@ -867,9 +869,7 @@ test('letters reports: a row opens the saved record like the sick leave drawer',
     assert.doesNotMatch(report, /summary=/, `${item.name}: the old facts cards are gone`)
     assert.doesNotMatch(report, /pathOf=|openLabel=/, `${item.name}: the Open link is gone`)
 
-    const preview = await read(
-      `../src/features/hr-employee-services/${item.module}/${item.preview}`,
-    )
+    const preview = await read(`../src/features/hr/letters/${item.module}/${item.preview}`)
     assert.match(preview, /<LetterReportPreview/, `${item.name}: uses the shared drawer preview`)
     assert.match(
       preview,
@@ -903,7 +903,7 @@ test('letters reports: a row opens the saved record like the sick leave drawer',
 })
 
 test('letters reports: no placeholder approval decision (decided in the Workflow Manager worklist)', async () => {
-  const shared = await read('../src/features/hr-employee-services/shared/LetterReportActions.jsx')
+  const shared = await read('../src/features/hr/employee-services/shared/LetterReportActions.jsx')
   assert.match(
     shared,
     /zrv-ir-letter-print/,
@@ -912,13 +912,11 @@ test('letters reports: no placeholder approval decision (decided in the Workflow
   assert.doesNotMatch(shared, /approval workflow is pending setup|LetterWorkflowActions/)
 
   const businessVisa = await read(
-    '../src/features/hr-employee-services/businessVisa/BusinessVisaReportPreview.jsx',
+    '../src/features/hr/letters/business-visa-request/BusinessVisaReportPreview.jsx',
   )
   assert.doesNotMatch(businessVisa, /LetterWorkflowActions/)
   for (const item of LETTER_REPORTS) {
-    const preview = await read(
-      `../src/features/hr-employee-services/${item.module}/${item.preview}`,
-    )
+    const preview = await read(`../src/features/hr/letters/${item.module}/${item.preview}`)
     assert.doesNotMatch(
       preview,
       /LetterWorkflowActions|Approve|Reject/,
@@ -926,7 +924,7 @@ test('letters reports: no placeholder approval decision (decided in the Workflow
     )
   }
 
-  const print = await read('../src/features/hr-employee-services/shared/printLetter.js')
+  const print = await read('../src/features/hr/employee-services/shared/printLetter.js')
   assert.match(print, /document\.fonts\?\.ready/)
   assert.match(print, /PRINT_TARGET = '\.zrv-ir-letter-print'/)
   assert.match(print, /window\.print\(\)/)
@@ -1115,11 +1113,11 @@ async function sources(dir) {
 }
 
 test('source: no browser storage, no *Data.js or demo imports in production paths, dates as strings', async () => {
-  const files = (await sources('../src/features/hr-employee-services/')).filter(
+  const files = (await sources('../src/features/hr/')).filter(
     (path) =>
-      /\/(reward|idea|sickLeave)\//.test(path) ||
-      /\/shared\/(formRecords|ServerRecordList|FormParts)/.test(path) ||
-      /\/demo\/(reward|idea|sickLeave|formsDemoKit)/.test(path),
+      /\/(reward-nomination|share-an-idea|sick-leave)\//.test(path) ||
+      /\/employee-services\/shared\/(formRecords|ServerRecordList|FormParts)/.test(path) ||
+      /\/employee-services\/shared\/demo\/(reward|idea|sickLeave|formsDemoKit)/.test(path),
   )
   assert.ok(files.length >= 18, `found ${files.length} files`)
   for (const path of files) {
@@ -1145,11 +1143,11 @@ test('source: no browser storage, no *Data.js or demo imports in production path
     }
   }
   for (const form of [
-    'reward/rewardService.js',
-    'idea/ideaService.js',
-    'sickLeave/sickLeaveService.js',
+    'talent-management/reward-nomination/rewardService.js',
+    'employee-services/share-an-idea/ideaService.js',
+    'employee-services/sick-leave/sickLeaveService.js',
   ]) {
-    const text = await read(`../src/features/hr-employee-services/${form}`)
+    const text = await read(`../src/features/hr/${form}`)
     assert.match(
       text,
       /employeeServicesFormsConfig\.demo\./,

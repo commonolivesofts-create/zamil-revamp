@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { AppError } from '../src/shared/errors/AppError.js';
-import { createSickLeaveController } from '../src/modules/hr/sick-leave/sickLeave.controller.js';
+import { createSickLeaveController } from '../src/modules/hr/employee-services/sick-leave/sickLeave.controller.js';
 
 function response() {
   return {

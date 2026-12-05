@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { validationCode } from '../src/modules/hr/employee-of-the-month/employeeOfTheMonth.validation.js';
+import { validationCode } from '../src/modules/hr/talent-management/reward-nomination/employeeOfTheMonth.validation.js';
 
 test('EMF validator maps documented errors', () => {
   assert.equal(validationCode('department', 'any.only'), 'INVALID_DEPARTMENT');
@@ -19,7 +19,7 @@ test('EMF validator maps documented errors', () => {
 test('EMF endpoint registration uses UPDATE and lookup routing before ID', () => {
   const routes = readFileSync(
     new URL(
-      '../src/modules/hr/employee-of-the-month/employeeOfTheMonth.routes.js',
+      '../src/modules/hr/talent-management/reward-nomination/employeeOfTheMonth.routes.js',
       import.meta.url,
     ),
     'utf8',

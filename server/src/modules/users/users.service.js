@@ -3,6 +3,7 @@ import {
   withConnection as defaultWithConnection,
   withTransaction as defaultWithTransaction,
 } from '../../database/oracle.js';
+import { searchPattern } from '../../database/queryHelpers.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import * as defaultRbacRepository from '../access-control/rbac.repository.js';
 import { ACTOR_TYPES, AUDIT_EVENTS, AUDIT_OUTCOMES } from '../audit/securityAudit.service.js';
@@ -38,11 +39,7 @@ const notFound = (what) => new AppError(404, 'RESOURCE_NOT_FOUND', `The ${what} 
 const isUniqueViolation = (error) =>
   error?.errorNum === 1 || /ORA-00001/.test(error?.message ?? '');
 
-/** Escapes LIKE wildcards and builds an upper-case contains-pattern for the repository. */
-export function searchPattern(search) {
-  if (!search) return undefined;
-  return `%${search.toUpperCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-}
+export { searchPattern };
 
 /** Provisioning eligibility: employment (Decision 01) plus a present, unambiguous login username. */
 export function evaluateProvisioning(candidates) {

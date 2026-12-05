@@ -2,6 +2,11 @@ import oracledb from 'oracledb';
 import { config } from '../config/index.js';
 import { AppError } from '../shared/errors/AppError.js';
 import { logger } from '../shared/logger/index.js';
+import {
+  createClientAbortedError,
+  getRequestSignal,
+  throwIfAborted,
+} from '../shared/utils/requestContext.js';
 import { validateWallet } from './wallet.js';
 
 /**
@@ -75,25 +80,69 @@ async function release(connection) {
   }
 }
 
+async function acquireConnectionWithAbort(pool, signal) {
+  const get = async () => {
+    try {
+      return await pool.getConnection();
+    } catch {
+      throwIfAborted(signal);
+      // Bounded retry for transient cold-start or queue contention: if the pool is
+      // completing its initial TLS handshake or recovering, retry once to absorb the delay.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      throwIfAborted(signal);
+      return pool.getConnection();
+    }
+  };
+
+  if (!signal) {
+    return get();
+  }
+
+  throwIfAborted(signal);
+  const acquisition = get();
+
+  let onAbort;
+  const aborted = new Promise((_, reject) => {
+    onAbort = () => reject(createClientAbortedError(signal.reason));
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+
+  try {
+    return await Promise.race([acquisition, aborted]);
+  } catch (error) {
+    // Release a connection that resolves after queue-wait cancellation instead of leaking it.
+    if (error?.code === 'CLIENT_CLOSED_REQUEST') {
+      acquisition.then(release, () => {});
+    }
+    throw error;
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+  }
+}
+
 /**
  * Runs `work` with a connection from the named pool and always releases it.
  * Acquisition failures (database unreachable, queue full or timed out) become a 503.
+ * Read-only calls respect client-disconnect `AbortSignal`s before queue entry, during
+ * pool-queue waits, and via `connection.breakExecution()` while never releasing mid-query.
  */
-export async function withConnection(poolName, work) {
+export async function withConnection(
+  poolName,
+  work,
+  { signal = getRequestSignal(), cancellable = true } = {},
+) {
+  throwIfAborted(signal);
+
   const pool = findPool(poolName);
   let connection;
 
   try {
     if (!pool) throw new Error(`Oracle pool ${poolName} is not initialized`);
-    try {
-      connection = await pool.getConnection();
-    } catch {
-      // Bounded retry for transient cold-start or queue contention: if the pool is
-      // completing its initial TLS handshake or recovering, retry once to absorb the delay.
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      connection = await pool.getConnection();
-    }
+    connection = await acquireConnectionWithAbort(pool, signal);
   } catch (error) {
+    if (error?.code === 'CLIENT_CLOSED_REQUEST') {
+      throw error;
+    }
     throw new AppError(
       503,
       'SERVICE_UNAVAILABLE',
@@ -103,9 +152,31 @@ export async function withConnection(poolName, work) {
     );
   }
 
+  let onAbortExecution;
+  if (cancellable && signal) {
+    onAbortExecution = () => {
+      if (typeof connection.breakExecution === 'function') {
+        Promise.resolve(connection.breakExecution()).catch(() => {});
+      }
+    };
+    if (signal.aborted) {
+      await release(connection);
+      throw createClientAbortedError(signal.reason);
+    }
+    signal.addEventListener('abort', onAbortExecution, { once: true });
+  }
+
   try {
     return await work(connection);
+  } catch (error) {
+    if (cancellable && signal?.aborted) {
+      throw createClientAbortedError(error);
+    }
+    throw error;
   } finally {
+    if (onAbortExecution && signal) {
+      signal.removeEventListener('abort', onAbortExecution);
+    }
     await release(connection);
   }
 }
@@ -113,23 +184,27 @@ export async function withConnection(poolName, work) {
 /**
  * Service-owned transaction: every repository call inside `work` must use the given
  * connection. Commits once on success, rolls back on any failure. The pool is fixed
- * for the whole transaction; writes belong on LOW.
+ * for the whole transaction; writes belong on LOW and are never interrupted mid-flight.
  */
-export function withTransaction(poolName, work) {
-  return withConnection(poolName, async (connection) => {
-    try {
-      const result = await work(connection);
-      await connection.commit();
-      return result;
-    } catch (error) {
+export function withTransaction(poolName, work, { signal = getRequestSignal() } = {}) {
+  return withConnection(
+    poolName,
+    async (connection) => {
       try {
-        await connection.rollback();
-      } catch (rollbackError) {
-        logger.error({ err: rollbackError }, 'Oracle rollback failed');
+        const result = await work(connection);
+        await connection.commit();
+        return result;
+      } catch (error) {
+        try {
+          await connection.rollback();
+        } catch (rollbackError) {
+          logger.error({ err: rollbackError }, 'Oracle rollback failed');
+        }
+        throw error;
       }
-      throw error;
-    }
-  });
+    },
+    { signal, cancellable: false },
+  );
 }
 
 /**

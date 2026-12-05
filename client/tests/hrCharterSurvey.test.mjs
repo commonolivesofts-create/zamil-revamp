@@ -11,21 +11,21 @@ import {
   charterBody,
   readCharterPage,
   readCharterRecord,
-} from '../src/features/hr-employee-services/charter/charterContract.js'
+} from '../src/features/hr/employee-services/project-charter/charterContract.js'
 import {
   MILESTONES,
   blankCharter,
   isCharterEditable,
   scheduleProgress,
   validateCharter,
-} from '../src/features/hr-employee-services/charter/charterModel.js'
-import { createCharterService } from '../src/features/hr-employee-services/charter/charterService.js'
+} from '../src/features/hr/employee-services/project-charter/charterModel.js'
+import { createCharterService } from '../src/features/hr/employee-services/project-charter/charterService.js'
 import {
   ALL,
   createSurveyService,
   readChart,
   readDistribution,
-} from '../src/features/hr-employee-services/survey/surveyService.js'
+} from '../src/features/hr/employee-services/employee-survey/surveyService.js'
 
 const ready = (keys) => {
   const set = new Set(keys)
@@ -224,7 +224,7 @@ test('survey: charts read as per-group answer rows; "All" is sent for every unse
 
 test('survey report: empty and failed resources have visible states and retry controls', async () => {
   const report = await readFile(
-    new URL('../src/features/hr-employee-services/survey/SurveyReportPage.jsx', import.meta.url),
+    new URL('../src/features/hr/reports/survey-report/SurveyReportPage.jsx', import.meta.url),
     'utf8',
   )
   assert.match(report, /No survey questions are available\./)
@@ -268,8 +268,12 @@ test('sidebar: charter (Employee Services) and survey report (Reports) need thei
 })
 
 test('source: live APIs only, no browser storage, routed', async () => {
-  for (const folder of ['charter', 'survey']) {
-    const dir = new URL(`../src/features/hr-employee-services/${folder}/`, import.meta.url)
+  for (const folder of [
+    'employee-services/project-charter',
+    'employee-services/employee-survey',
+    'reports/survey-report',
+  ]) {
+    const dir = new URL(`../src/features/hr/${folder}/`, import.meta.url)
     for (const file of await readdir(dir)) {
       const source = await readFile(new URL(file, dir), 'utf8')
       assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB/, file)
@@ -291,7 +295,10 @@ test('source: live APIs only, no browser storage, routed', async () => {
 test('charter form: the manager is the shared employee dropdown and the Idea heading is not duplicated', async () => {
   const page = (
     await readFile(
-      new URL('../src/features/hr-employee-services/charter/CharterPage.jsx', import.meta.url),
+      new URL(
+        '../src/features/hr/employee-services/project-charter/CharterPage.jsx',
+        import.meta.url,
+      ),
       'utf8',
     )
   ).replace(/\s+/g, ' ')
@@ -352,7 +359,10 @@ test('survey form: routed for every signed-in user and posts no employee identit
   assert.equal(entry.permission, undefined)
   assert.equal(entry.subgroup, 'hr-employee-services')
   const page = await readFile(
-    new URL('../src/features/hr-employee-services/survey/SurveyFormPage.jsx', import.meta.url),
+    new URL(
+      '../src/features/hr/employee-services/employee-survey/SurveyFormPage.jsx',
+      import.meta.url,
+    ),
     'utf8',
   )
   assert.match(page, /surveyService\.submit\(\{ language, demographics, answers, remarks \}\)/)
@@ -399,7 +409,7 @@ test('survey report: overall engagement reads the weighted score and each sectio
     ],
   )
   const page = await readFile(
-    new URL('../src/features/hr-employee-services/survey/SurveyReportPage.jsx', import.meta.url),
+    new URL('../src/features/hr/reports/survey-report/SurveyReportPage.jsx', import.meta.url),
     'utf8',
   )
   assert.match(page, /<OverallEngagement resource=\{overall\}/)

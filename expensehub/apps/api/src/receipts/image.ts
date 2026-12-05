@@ -1,5 +1,4 @@
 // Image work for receipts (TRD §9): strip metadata (EXIF GPS), render PDF page 1, find QR codes.
-import { createCanvas } from '@napi-rs/canvas';
 import jsQR from 'jsqr';
 import sharp from 'sharp';
 import type { ReceiptMime } from './files';
@@ -18,6 +17,8 @@ export async function sanitize(buffer: Buffer, mime: ReceiptMime): Promise<Buffe
 
 /** TRD §9: PDF → render page 1 → image for QR / OCR. */
 async function renderPdfFirstPage(buffer: Buffer): Promise<Buffer> {
+  // Load dynamically alongside pdfjs-dist so hosts without @napi-rs/canvas native binary still boot APIs and handle image receipts.
+  const { createCanvas } = await import('@napi-rs/canvas');
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const doc = await pdfjs.getDocument({
     data: new Uint8Array(buffer),

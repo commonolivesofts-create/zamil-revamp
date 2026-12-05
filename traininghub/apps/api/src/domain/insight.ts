@@ -11,10 +11,10 @@ import { daysBetween } from '../lib/dates';
 import { forbidden } from '../lib/errors';
 import { directory, hasRole, nameOf, settingInt, settings, teamOf, today, type Ctx } from './ctx';
 import { canEditAnyJsm } from './positions';
-import { effectiveProfile, personRef, readiness, toPositionSkill } from './profiles';
+import { personRef, readiness, toPositionSkill } from './profiles';
 import { countInbox } from './requests';
 import { activeDelegation } from './workflow';
-import { myAssessments } from './training';
+import { countOpenAssessments } from './training';
 import { sar, sessionHours } from './sessions';
 
 export async function me(ctx: Ctx, mustChangePassword: boolean): Promise<Me> {
@@ -23,10 +23,10 @@ export async function me(ctx: Ctx, mustChangePassword: boolean): Promise<Me> {
   const p = dir.people.get(id)!;
   const pos = p.positionId ? dir.positions.get(p.positionId) : undefined;
   const team = teamOf(dir, id);
-  const [approvals, myOpen, assessments, unread, deleg, trainer] = await Promise.all([
+  const [approvals, myOpen, examsOpen, unread, deleg, trainer] = await Promise.all([
     countInbox(ctx),
     ctx.store.count('requests', { personId: id, statusCode: 'PENDING' }),
-    myAssessments(ctx),
+    countOpenAssessments(ctx),
     ctx.store.count('notifications', { personId: id, readFlag: false }),
     activeDelegation(ctx, id, today(ctx)),
     ctx.store.count('sessions', { trainerPersonId: id }),
@@ -51,7 +51,7 @@ export async function me(ctx: Ctx, mustChangePassword: boolean): Promise<Me> {
     counts: {
       approvals,
       myOpen,
-      examsOpen: assessments.filter((a) => a.state === 'open').length,
+      examsOpen,
       unread,
       profilesPending: hasRole(dir, id, 'HR_ADMIN')
         ? [...dir.positions.values()].filter((x) => x.statusCode === 'PENDING').length
@@ -82,7 +82,27 @@ export async function matrix(ctx: Ctx) {
 
 async function profilesFor(ctx: Ctx, positions: R<'positions'>[]) {
   const map = new Map<number, Map<number, PositionSkill>>();
-  for (const p of positions) map.set(p.id, await effectiveProfile(ctx, p));
+  if (!positions.length) return map;
+  const approved = positions.filter((p) => p.versionNo > 0);
+  const draft = positions.filter((p) => p.versionNo <= 0);
+  const [approvedRows, draftRows] = await Promise.all([
+    approved.length
+      ? ctx.store.find('positionSkillsApproved', { positionId: approved.map((p) => p.id) })
+      : Promise.resolve([]),
+    draft.length
+      ? ctx.store.find('positionSkills', { positionId: draft.map((p) => p.id) })
+      : Promise.resolve([]),
+  ]);
+  const versionByPos = new Map(approved.map((p) => [p.id, p.versionNo]));
+  for (const p of positions) map.set(p.id, new Map());
+  for (const r of approvedRows) {
+    if (r.versionNo === versionByPos.get(r.positionId)) {
+      map.get(r.positionId)?.set(r.skillId, toPositionSkill(r));
+    }
+  }
+  for (const r of draftRows) {
+    map.get(r.positionId)?.set(r.skillId, toPositionSkill(r));
+  }
   return map;
 }
 

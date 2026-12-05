@@ -3,8 +3,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { repository } from '../src/modules/hr/warning-letters/warning-letter.repository.js';
-import { normalizeBody } from '../src/modules/hr/warning-letters/warning-letter.validation.js';
+import { repository } from '../src/modules/hr/letters/warning-letter/warningLetter.repository.js';
+import { normalizeBody } from '../src/modules/hr/letters/warning-letter/warningLetter.validation.js';
 
 const connection = (rows) => ({
   statements: [],

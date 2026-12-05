@@ -20,16 +20,16 @@ import {
 } from '../src/database/conditionalCounts.js';
 import { cachedCounts } from '../src/shared/cache/cachedCounts.js';
 import { createTtlCache } from '../src/shared/cache/ttlCache.js';
-import { countOffers } from '../src/modules/hr/employment-offers/employmentOffer.repository.js';
-import { countAssessments } from '../src/modules/hr/interview-assessments/interviewAssessment.repository.js';
-import { countEvaluations } from '../src/modules/hr/probation-evaluations/probationEvaluation.repository.js';
+import { countOffers } from '../src/modules/hr/recruitment/employment-offer/employmentOffer.repository.js';
+import { countAssessments } from '../src/modules/hr/recruitment/interview-assessment/interviewAssessment.repository.js';
+import { countEvaluations } from '../src/modules/hr/recruitment/probation-evaluation/probationEvaluation.repository.js';
 import {
   countTrainings,
   TABLES,
-} from '../src/modules/hr/orientation-trainings/orientationTraining.repository.js';
-import { countRequisitions } from '../src/modules/hr/requisitions/requisition.repository.js';
-import { countAppraisals } from '../src/modules/hr/performance-appraisals/performanceAppraisal.repository.js';
-import { count as countNominations } from '../src/modules/hr/employee-of-the-month/employeeOfTheMonth.repository.js';
+} from '../src/modules/hr/recruitment/orientation-training/orientationTraining.repository.js';
+import { countRequisitions } from '../src/modules/hr/recruitment/personnel-requisition/requisition.repository.js';
+import { countAppraisals } from '../src/modules/hr/talent-management/performance-appraisal/performanceAppraisal.repository.js';
+import { count as countNominations } from '../src/modules/hr/talent-management/reward-nomination/employeeOfTheMonth.repository.js';
 
 // A connection double: records each statement and answers one row of counts.
 const capture = (row = {}) => {

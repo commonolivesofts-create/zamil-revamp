@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { statusLabel } from '../../src/modules/hr/orientation-trainings/orientationTraining.rules.js';
+import { statusLabel } from '../../src/modules/hr/recruitment/orientation-training/orientationTraining.rules.js';
 
 const copy = (value) => structuredClone(value);
 

@@ -27,7 +27,7 @@ test('the table skeleton renders a report-shaped table with configurable columns
 })
 
 test('report loading states use the table skeleton with real column count', async () => {
-  const report = await read('src/features/hr-recruitment/shared/components/InsightReport.jsx')
+  const report = await read('src/features/hr/recruitment/shared/components/InsightReport.jsx')
   assert.match(report, /loadingVariant="table"/)
   assert.match(report, /skeletonColumns=\{columns\.length\}/)
   const admin = await read('src/features/security-administration/components/AdminUi.jsx')
@@ -39,7 +39,7 @@ test('in-report loading shows only the table, not a second page header and stats
   const jsx = await read('src/components/feedback/ContentSkeleton.jsx')
   assert.match(jsx, /pageChrome = true/)
   assert.match(jsx, /\{pageChrome && \(/)
-  const report = await read('src/features/hr-recruitment/shared/components/InsightReport.jsx')
+  const report = await read('src/features/hr/recruitment/shared/components/InsightReport.jsx')
   assert.match(report, /skeletonPageChrome=\{false\}/)
   const admin = await read('src/features/security-administration/components/AdminUi.jsx')
   assert.match(admin, /pageChrome=\{skeletonPageChrome\}/)

@@ -13,7 +13,7 @@ import {
   payTotal,
   referenceNumber,
   submitProblems,
-} from '../src/modules/hr/personal-status/personalStatusChange.rules.js';
+} from '../src/modules/hr/employee-services/personal-status-change/personalStatusChange.rules.js';
 
 const BASE = '/api/v1/hr/personnel-record-changes';
 const BIG_ID = '9007199254740993';

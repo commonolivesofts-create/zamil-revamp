@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import * as orientationRepository from '../src/modules/hr/orientation-trainings/orientationTraining.repository.js';
-import * as probationRepository from '../src/modules/hr/probation-evaluations/probationEvaluation.repository.js';
+import * as orientationRepository from '../src/modules/hr/recruitment/orientation-training/orientationTraining.repository.js';
+import * as probationRepository from '../src/modules/hr/recruitment/probation-evaluation/probationEvaluation.repository.js';
 
 // Date-only columns (JOINING_DATE) must reach the client as 'YYYY-MM-DD' strings. A DATE fetched as
 // a JS Date is local midnight of the Node process and serialises in UTC, so on any server east of

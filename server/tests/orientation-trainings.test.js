@@ -17,7 +17,7 @@ import {
   orientationPeriod,
   statusLabel,
   submitProblems,
-} from '../src/modules/hr/orientation-trainings/orientationTraining.rules.js';
+} from '../src/modules/hr/recruitment/orientation-training/orientationTraining.rules.js';
 
 const BASE = '/api/v1/hr/orientation-trainings';
 const BODY = {

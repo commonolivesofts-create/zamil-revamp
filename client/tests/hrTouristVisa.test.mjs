@@ -13,7 +13,7 @@ import {
   letterFormOf,
   readLetter,
   validateLetter,
-} from '../src/features/hr-employee-services/touristVisa/touristVisaService.js'
+} from '../src/features/hr/letters/tourist-visa-letter/touristVisaService.js'
 
 const UUID = '1b4e28ba-2fa1-41d2-883f-0016d3cca427'
 const ROW = {
