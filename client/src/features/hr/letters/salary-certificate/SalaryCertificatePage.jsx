@@ -15,6 +15,7 @@ import {
 import { EmployeePicker } from '@/features/hr/recruitment/shared/components/EmployeePicker.jsx'
 import { RecruitmentShell } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
+import { recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 import { ES_COMMON_TEXT as C } from '../../employee-services/shared/hrEmployeeServicesText.js'
 import { LETTERS_BREADCRUMB, SALARY_CERTIFICATE_PATHS as PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
@@ -201,6 +202,7 @@ function CertificateEditor({ initial }) {
       scrollToSection(first)
       return
     }
+    const isUpdate = Boolean(editor.recordId)
     editor.perform(
       async ({ saved: keep }) => {
         // The server compares joining date and allowance with the current master: send the current values.
@@ -215,7 +217,7 @@ function CertificateEditor({ initial }) {
       },
       {
         success: (result) =>
-          result.refNo ? `Salary certificate ${result.refNo} saved.` : 'Salary certificate saved.',
+          recordFeedback('Salary certificate', result.refNo, { updated: isUpdate }),
       },
     )
   }

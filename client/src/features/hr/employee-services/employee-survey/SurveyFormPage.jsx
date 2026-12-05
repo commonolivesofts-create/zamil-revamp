@@ -167,8 +167,14 @@ function SurveyForm({ meta }) {
       focusFirstMissing(first)
       return
     }
-    const outcome = await action.run(() =>
-      surveyService.submit({ language, demographics, answers, remarks }),
+    const outcome = await action.run(
+      () => surveyService.submit({ language, demographics, answers, remarks }),
+      {
+        success: {
+          title: 'Submitted',
+          message: 'Employee survey response submitted.',
+        },
+      },
     )
     if (outcome.status === 'success') {
       setDone(true)

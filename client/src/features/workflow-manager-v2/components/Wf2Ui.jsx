@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react'
 import { Link } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { toast } from '@/components/feedback/toastStore.js'
+import { inferSuccessTitle } from '@/components/feedback/actionFeedback.js'
 import { Badge } from '@/features/security-administration/components/AdminUi.jsx'
 import { showFailure } from '../useWf2Action.js'
 import { LIFECYCLE_LABELS, LIFECYCLE_TONES, formJourney, readinessOf } from '../wf2Model.js'
@@ -114,8 +115,9 @@ export function Wf2Feedback({ feedback, onReload, focus = false }) {
   useEffect(() => {
     if (!feedback || feedback.toasted || announced.has(feedback)) return
     announced.add(feedback)
-    if (feedback.kind === 'success') toast.success(feedback.message, { title: 'Saved' })
-    else showFailure(feedback)
+    if (feedback.kind === 'success') {
+      toast.success(feedback.message, { title: inferSuccessTitle(feedback.message, feedback.title) })
+    } else showFailure(feedback)
   }, [feedback])
   useEffect(() => {
     if (focus && reloadable) ref.current?.focus()

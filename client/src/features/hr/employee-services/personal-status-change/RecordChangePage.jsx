@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import usePermissions from '@/features/access/usePermissions.js'
+import { recordFeedback } from '@/components/feedback/actionFeedback.js'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
 import { businessToday, enDate, initials } from '@/features/hr/recruitment/shared/hrFormat.js'
@@ -308,6 +309,7 @@ function RecordChangeEditor({ lookups, record }) {
   }
   const save = () => {
     if (locked || !check()) return
+    const isUpdate = Boolean(editor.recordId)
     editor.perform(
       async ({ saved: keep }) => {
         const result = await service.save(
@@ -318,7 +320,13 @@ function RecordChangeEditor({ lookups, record }) {
         keep(result)
         return result
       },
-      { success: (result) => T.saved(result.requestNumber) },
+      {
+        success: (result) =>
+          recordFeedback('Personnel record change', result.requestNumber, {
+            updated: isUpdate,
+            draft: true,
+          }),
+      },
     )
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))

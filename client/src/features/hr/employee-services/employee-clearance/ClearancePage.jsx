@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import usePermissions from '@/features/access/usePermissions.js'
+import { recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { enDate, initials } from '@/features/hr/recruitment/shared/hrFormat.js'
@@ -328,6 +329,7 @@ function ClearanceEditor({ lookups, initial }) {
       )
       return
     }
+    const isUpdate = Boolean(editor.recordId)
     const outcome = await editor.perform(
       async ({ saved: keep }) => {
         const result = await clearanceService.save(editor.recordId, form, record)
@@ -336,7 +338,10 @@ function ClearanceEditor({ lookups, initial }) {
       },
       {
         success: (result) =>
-          `Employee clearance ${result.referenceNo || result.clearanceId} saved.`,
+          recordFeedback('Employee clearance', result.referenceNo || result.clearanceId, {
+            updated: isUpdate,
+            draft: true,
+          }),
       },
     )
     if (outcome.status === 'unknown') setSaveUnknown(true)

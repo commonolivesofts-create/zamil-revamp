@@ -10,6 +10,7 @@ import { HrField } from '@/features/hr/recruitment/shared/components/Recruitment
 import { EmployeePicker } from '@/features/hr/recruitment/shared/components/EmployeePicker.jsx'
 import { RecruitmentShell } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
+import { recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 import { ES_COMMON_TEXT as C } from '../../employee-services/shared/hrEmployeeServicesText.js'
 import { LETTERS_BREADCRUMB, WARNING_LETTER_PATHS as PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
@@ -159,13 +160,19 @@ function LetterEditor({ initial }) {
       scrollToSection(first)
       return
     }
+    const isUpdate = Boolean(editor.recordId)
     editor.perform(
       async ({ saved: keep }) => {
         const result = await service.save(editor.recordId, form)
         keep(result)
         return result
       },
-      { success: (result) => `Warning letter ${result.referenceNo || result.letterId} saved.` },
+      {
+        success: (result) =>
+          recordFeedback('Warning letter', result.referenceNo || result.letterId, {
+            updated: isUpdate,
+          }),
+      },
     )
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))

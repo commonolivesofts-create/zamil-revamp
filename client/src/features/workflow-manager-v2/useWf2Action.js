@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import usePermissions from '@/features/access/usePermissions.js'
 import { toast } from '@/components/feedback/toastStore.js'
+import { inferSuccessTitle, normalizeSuccessFeedback } from '@/components/feedback/actionFeedback.js'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 import { createSubmissionGuard } from '../security-administration/adminRequests.js'
 import { describeWf2Failure, fieldErrorsFrom } from './wf2Model.js'
@@ -34,7 +35,7 @@ export default function useWf2Action() {
   const [fieldErrors, setFieldErrors] = useState({})
 
   const run = useCallback(
-    async (operation, { success } = {}) => {
+    async (operation, { success, successTitle } = {}) => {
       if (guard.isPending()) return { status: 'ignored' }
       setPending(true)
       setFeedback(null)
@@ -42,10 +43,13 @@ export default function useWf2Action() {
       const outcome = await guard.run(operation)
       setPending(false)
       if (outcome.status === 'success') {
-        const message = typeof success === 'function' ? success(outcome.value) : success
-        if (message) {
-          toast.success(message, { title: 'Saved' })
-          setFeedback({ kind: 'success', message, details: [], toasted: true })
+        const next = normalizeSuccessFeedback(success, outcome.value, successTitle)
+        if (next) {
+          toast.success(next.message, {
+            title: inferSuccessTitle(next.message, next.title),
+            details: next.details,
+          })
+          setFeedback({ ...next, toasted: true })
         }
       } else if (outcome.status !== 'ignored') {
         const failure = describeWf2Failure(outcome.error)

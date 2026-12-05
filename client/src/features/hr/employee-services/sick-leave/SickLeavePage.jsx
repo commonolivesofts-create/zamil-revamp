@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import usePermissions from '@/features/access/usePermissions.js'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
+import { recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
@@ -282,6 +283,7 @@ function SickLeaveEditor({ initial, halfDaysSupported }) {
       )
       return
     }
+    const isUpdate = Boolean(editor.recordId)
     editor.perform(
       async ({ saved }) => {
         const result = await sickLeaveService.save(editor.recordId, payload(), newFiles)
@@ -291,7 +293,11 @@ function SickLeaveEditor({ initial, halfDaysSupported }) {
       },
       {
         success: (result) =>
-          `Sick leave request ${result.leaveId} saved as draft (${result.days} day${result.days === 1 ? '' : 's'}).`,
+          recordFeedback('Sick leave request', result.leaveId, {
+            updated: isUpdate,
+            draft: true,
+            suffix: `(${result.days} day${result.days === 1 ? '' : 's'})`,
+          }),
       },
     )
   }

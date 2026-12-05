@@ -1,5 +1,9 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+import {
+  normalizeSuccessFeedback,
+  showsInlineFeedback,
+} from '@/components/feedback/actionFeedback.js'
 import { useAdminAction } from '@/features/security-administration/useAdminData.js'
 import { describeFailure } from '@/features/security-administration/adminFeedback.js'
 import { activeRecruitmentErrors, recruitmentValidation } from './recruitmentFieldErrors.js'
@@ -11,15 +15,25 @@ const readStep = (state, stepCount) =>
 const readNotice = (state) =>
   state?.notice &&
   typeof state.notice.message === 'string' &&
-  ['success', 'error', 'unknown'].includes(state.notice.kind)
-    ? { kind: state.notice.kind, message: state.notice.message, details: [] }
+  ['success', 'error', 'unknown', 'warning', 'info'].includes(state.notice.kind)
+    ? {
+        kind: state.notice.kind,
+        ...(state.notice.title ? { title: state.notice.title } : {}),
+        message: state.notice.message,
+        details: [],
+        toasted: Boolean(state.notice.toasted),
+      }
     : null
 
-const outcomeFeedback = (outcome, success) => {
-  if (outcome.status === 'success') return success ? { kind: 'success', message: success } : null
+const outcomeFeedback = (outcome, success, successTitle) => {
+  const toasted = !showsInlineFeedback()
+  if (outcome.status === 'success') {
+    const normalized = normalizeSuccessFeedback(success, outcome.value, successTitle)
+    return normalized ? { ...normalized, toasted } : null
+  }
   if (outcome.status === 'ignored') return null
   const failure = describeFailure(outcome.error)
-  return { kind: failure.kind, message: failure.message }
+  return { kind: failure.kind, message: failure.message, toasted }
 }
 
 // Form state of one recruitment record: answers, step, the last saved record,
@@ -91,7 +105,7 @@ export function useRecruitmentForm({
 
   // Runs a change. `operation({ saved })` reports each record the server
   // returns, so a new record keeps its id even if a later call fails.
-  async function perform(operation, { success, navigateOnCreate = true } = {}) {
+  async function perform(operation, { success, successTitle, navigateOnCreate = true } = {}) {
     setNotice(null)
     setServerErrors({})
     const snapshot = JSON.stringify(form)
@@ -100,7 +114,7 @@ export function useRecruitmentForm({
       if (!record && !created) created = saved
       setRecord(saved)
     }
-    const outcome = await action.run(() => operation({ saved: keep }), { success })
+    const outcome = await action.run(() => operation({ saved: keep }), { success, successTitle })
     const validation = recruitmentValidation(
       outcome.error,
       typeof validationFields === 'function' ? validationFields(form) : validationFields,
@@ -112,13 +126,9 @@ export function useRecruitmentForm({
     }
     if (outcome.status === 'success') setBaseline(snapshot)
     if (created && navigateOnCreate) {
-      const message =
-        typeof success === 'function' && outcome.status === 'success'
-          ? success(outcome.value)
-          : success
       navigate(`${basePath}/${created[idKey]}`, {
         replace: true,
-        state: { step, notice: outcomeFeedback(outcome, message) },
+        state: { step, notice: outcomeFeedback(outcome, success, successTitle) },
       })
     }
     return outcome
