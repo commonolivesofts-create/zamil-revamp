@@ -5,6 +5,7 @@ import {
   withConnection as defaultWithConnection,
   withTransaction as defaultWithTransaction,
 } from '../../../../database/oracle.js';
+import { createEmployeeDirectoryService } from '../../../employee-directory/employeeDirectory.service.js';
 
 import { AppError } from '../../../../shared/errors/AppError.js';
 
@@ -146,8 +147,11 @@ export function createIdeaService({
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   repo = repository,
+  employeeDirectory,
 } = {}) {
   const read = (callback) => withConnection(POOLS.LOW, callback);
+  const sharedEmployeeDirectory =
+    employeeDirectory ?? createEmployeeDirectoryService({ withConnection });
 
   const write = (callback) => withTransaction(POOLS.LOW, callback);
 
@@ -259,7 +263,17 @@ export function createIdeaService({
         );
       }),
 
-    employees: (query) => read((connection) => repo.employees(connection, query)),
+    employees: async (search) => {
+      const employees = await sharedEmployeeDirectory.searchCurrentAssignees({
+        search,
+        limit: 100,
+      });
+      return employees.map(({ employeeNumber, fullName, department }) => ({
+        empNo: employeeNumber,
+        empName: fullName,
+        department,
+      }));
+    },
 
     employee: (empNo) =>
       read(async (connection) => {

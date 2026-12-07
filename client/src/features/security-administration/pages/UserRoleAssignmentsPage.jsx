@@ -62,6 +62,7 @@ function AssignRoleDialog({ userId, subject, assignedIds, action, onClose, onDon
         <ResourceState
           resource={roles}
           label="roles"
+          loadingVariant="content"
           empty="No roles are defined."
           isEmpty={(data) => data.items.length === 0}
         >
@@ -210,6 +211,7 @@ export default function UserRoleAssignmentsPage() {
           <ResourceState
             resource={assignments}
             label="role assignments"
+            loadingVariant="list"
             empty="No roles are assigned to this account."
           >
             {(data) => (

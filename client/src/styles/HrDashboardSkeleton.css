@@ -1,0 +1,430 @@
+
+/* ==========================================================
+   Recruitment and talent dashboard loading states
+   ========================================================== */
+
+.zrv-hds {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  pointer-events: none;
+}
+
+.zrv-hds *,
+.zrv-hds *::before,
+.zrv-hds *::after {
+  box-sizing: border-box;
+}
+
+.zrv-hds-block {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 6px;
+
+  background: color-mix(
+    in srgb,
+    var(--muted, #819589) 18%,
+    var(--surface-2, #edf4ef)
+  );
+}
+
+.zrv-hds-block::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(
+      in srgb,
+      var(--surface-solid, #fff) 45%,
+      transparent
+    ),
+    transparent
+  );
+
+  transform: translateX(-100%);
+  animation: zrv-hds-shimmer 1.8s ease-in-out infinite;
+}
+
+@keyframes zrv-hds-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.zrv-hds-pill {
+  border-radius: 999px;
+}
+
+.zrv-hds-circle {
+  border-radius: 50%;
+}
+
+.zrv-hds-copy {
+  display: grid;
+  align-content: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* ==========================================================
+   Recruitment header
+   ========================================================== */
+
+.zrv-hds .zrv-rd-head > div {
+  min-width: 0;
+}
+
+.zrv-hds .zrv-rd-title {
+  margin-top: 10px;
+  margin-bottom: 7px;
+}
+
+.zrv-hds .zrv-rd-head__tools {
+  flex-wrap: wrap;
+}
+
+.zrv-hds .zrv-rd-periods {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.zrv-hds .zrv-rd-periods .zrv-hds-block {
+  border-radius: 10px;
+}
+
+/* ==========================================================
+   Recruitment KPI banner
+   ========================================================== */
+
+.zrv-hds .zrv-rd-banner {
+  min-width: 0;
+  margin-top: 0;
+}
+
+.zrv-hds-banner .zrv-hds-block {
+  background: rgba(208, 239, 220, 0.16);
+}
+
+.zrv-hds-banner .zrv-hds-block::after {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(220, 255, 235, 0.16),
+    transparent
+  );
+}
+
+.zrv-hds .zrv-rd-banner__hero {
+  min-width: 0;
+}
+
+.zrv-hds .zrv-rd-banner__hero small {
+  display: grid;
+  gap: 7px;
+  margin-block: 8px;
+}
+
+.zrv-hds .zrv-rd-banner__counters li {
+  min-width: 0;
+}
+
+.zrv-hds .zrv-rd-banner__dot {
+  flex-shrink: 0;
+}
+
+.zrv-hds .zrv-rd-banner__gauge-n {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.zrv-hds .zrv-rd-banner__gauge-n .zrv-hds-block {
+  flex-shrink: 1;
+}
+
+/* ==========================================================
+   Recruitment journey
+   ========================================================== */
+
+.zrv-hds .zrv-rd-journey__head p {
+  max-width: 100%;
+}
+
+.zrv-hds .zrv-rd-stage {
+  min-width: 0;
+  --c: var(--muted);
+}
+
+.zrv-hds .zrv-rd-stage__title {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.zrv-hds .zrv-rd-stage__card {
+  min-width: 0;
+}
+
+.zrv-hds .zrv-rd-stage__icon {
+  overflow: hidden;
+}
+
+.zrv-hds .zrv-rd-stage__kpis li {
+  min-width: 0;
+}
+
+.zrv-hds .zrv-rd-stage__label {
+  min-width: 0;
+}
+
+/* ==========================================================
+   Talent masthead and KPI cards
+   ========================================================== */
+
+.zrv-hds .td-masthead {
+  width: 100%;
+  min-width: 0;
+}
+
+.zrv-hds .td-masthead__bar {
+  min-width: 0;
+}
+
+.zrv-hds .td-masthead__tools {
+  flex-wrap: wrap;
+}
+
+.zrv-hds .td-years {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.zrv-hds .td-years .zrv-hds-block {
+  border-radius: 999px;
+}
+
+.zrv-hds .td-masthead__intro {
+  min-width: 0;
+}
+
+.zrv-hds .td-masthead__stamp {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.zrv-hds .td-pulse li {
+  min-width: 0;
+}
+
+.zrv-hds .td-pulse__label {
+  display: block;
+  margin-block: 6px;
+}
+
+.zrv-hds .td-pulse__row {
+  min-width: 0;
+}
+
+.zrv-hds .td-index {
+  min-width: 0;
+}
+
+.zrv-hds .td-index__score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.zrv-hds .td-index__parts li {
+  min-width: 0;
+}
+
+.zrv-hds .td-index__parts li > .zrv-hds-block:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ==========================================================
+   Below-the-fold panels
+   ========================================================== */
+
+.zrv-hds-panel {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-width: 0;
+  min-height: 280px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface-solid);
+}
+
+.zrv-hds-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  min-width: 0;
+  height: 180px;
+  padding-top: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.zrv-hds-chart .zrv-hds-block {
+  flex: 1 1 0;
+  width: auto !important;
+  min-width: 0;
+  border-radius: 7px 7px 0 0;
+}
+
+.zrv-hds-funnel-row {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.zrv-hds-ticker {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
+  padding: 12px 16px;
+  overflow: hidden;
+}
+
+.zrv-hds-ticker-item {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.zrv-hds-talent-summary {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.zrv-hds-ring {
+  width: 110px;
+  height: 110px;
+  flex: none;
+  border: 12px solid
+    color-mix(
+      in srgb,
+      var(--muted) 15%,
+      var(--surface-2)
+    );
+  border-radius: 50%;
+}
+
+.zrv-hds-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.zrv-hds-mini-grid > div {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+/* ==========================================================
+   Dark theme
+   ========================================================== */
+
+html.dark .zrv-hds-block {
+  background: color-mix(
+    in srgb,
+    var(--muted, #809389) 16%,
+    var(--surface-2, #172c24)
+  );
+}
+
+html.dark .zrv-hds-banner .zrv-hds-block {
+  background: rgba(208, 239, 220, 0.16);
+}
+
+/* ==========================================================
+   Responsive support
+   Existing dashboard styles control the main grids.
+   ========================================================== */
+
+@media (max-width: 760px) {
+  .zrv-hds .zrv-rd-head__tools,
+  .zrv-hds .td-masthead__tools {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .zrv-hds .td-years,
+  .zrv-hds .zrv-rd-periods {
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .zrv-hds .td-years .zrv-hds-block,
+  .zrv-hds .zrv-rd-periods .zrv-hds-block {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .zrv-hds-title {
+    height: 38px !important;
+  }
+
+  .zrv-hds-panel {
+    min-height: 240px;
+    padding: 16px;
+  }
+
+  .zrv-hds-chart {
+    height: 145px;
+    gap: 7px;
+  }
+
+  .zrv-hds-mini-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================================
+   Accessibility
+   ========================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .zrv-hds *,
+  .zrv-hds *::before,
+  .zrv-hds *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+html[data-motion='reduced'] .zrv-hds-block::after {
+  animation: none;
+}
+
+@media print {
+  .zrv-hds {
+    display: none !important;
+  }
+}

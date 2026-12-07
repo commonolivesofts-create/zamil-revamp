@@ -1,5 +1,5 @@
-import { POOLS, withConnection, withTransaction } from '../../database/oracle.js';
-import { AppError } from '../../shared/errors/AppError.js';
+import { POOLS, withConnection, withTransaction } from '../../../database/oracle.js';
+import { AppError } from '../../../shared/errors/AppError.js';
 import * as repository from './profileImage.repository.js';
 
 const MAX_BYTES = 5 * 1024 * 1024;
