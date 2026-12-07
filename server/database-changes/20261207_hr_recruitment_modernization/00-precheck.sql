@@ -1,0 +1,23 @@
+-- Read-only precheck for the approved Personnel Requisition modernization columns.
+-- Run as the owner of XXZPI_PER_REQUISITIONS_ALL. Do not apply the migration unless
+-- the table exists and none of the ten columns below are present.
+SELECT COUNT(*) AS REQUISITION_TABLE
+FROM USER_TABLES
+WHERE TABLE_NAME = 'XXZPI_PER_REQUISITIONS_ALL';
+
+SELECT COLUMN_NAME, DATA_TYPE, DATA_LENGTH, NULLABLE
+FROM USER_TAB_COLUMNS
+WHERE TABLE_NAME = 'XXZPI_PER_REQUISITIONS_ALL'
+  AND COLUMN_NAME IN (
+    'HIRING_CASE_ID',
+    'REQUISITION_TYPE',
+    'HEADCOUNT',
+    'EMPLOYMENT_TYPE',
+    'JOB_GRADE',
+    'WORK_LOCATION',
+    'SALARY_MIN',
+    'SALARY_MAX',
+    'SAUDIZATION_REQUIRED',
+    'SAUDIZATION_JUSTIFICATION'
+  )
+ORDER BY COLUMN_NAME;
