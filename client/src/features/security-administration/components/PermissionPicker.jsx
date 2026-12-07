@@ -39,6 +39,7 @@ export default function PermissionPicker({
       <ResourceState
         resource={catalog}
         label="permission catalog"
+        loadingVariant="content"
         empty="The permission catalog is empty."
       >
         {(data) => {

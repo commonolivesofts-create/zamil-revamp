@@ -131,7 +131,12 @@ export default function UserAccountDetailPage() {
           }}
         />
       )}
-      <ResourceState resource={detail} label="account" empty="The account was not found.">
+      <ResourceState
+        resource={detail}
+        label="account"
+        empty="The account was not found."
+        loadingVariant="detail"
+      >
         {(account) => (
           <>
             <AccountNotices user={account} isSelf={isSelf} />

@@ -327,7 +327,12 @@ export default function RolePermissionsPage() {
               </label>
             </div>
 
-            <ResourceState resource={roles} label="roles" empty="No roles are defined.">
+            <ResourceState
+              resource={roles}
+              label="roles"
+              empty="No roles are defined."
+              loadingVariant="list"
+            >
               {({ pagination }) => (
                 <>
                   <div className="zrv-rp-role-list">
@@ -456,6 +461,7 @@ export default function RolePermissionsPage() {
                 <ResourceState
                   resource={grants}
                   label="role permissions"
+                  loadingVariant="list"
                   empty={
                     showRevoked ? 'This role has no grants.' : 'This role holds no permissions.'
                   }

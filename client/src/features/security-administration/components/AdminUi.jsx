@@ -119,7 +119,9 @@ export function ResourceState({
   loadingVariant = 'content',
   skeletonColumns,
   skeletonRows,
-  skeletonPageChrome = true,
+  skeletonPageChrome = false,
+  skeletonFilters = true,
+  skeletonTableChrome = true,
   children,
 }) {
   if (resource.status === 'idle') return null
@@ -130,6 +132,8 @@ export function ResourceState({
         label={`Loading ${label}`}
         columns={skeletonColumns}
         rows={skeletonRows}
+        filters={skeletonFilters}
+        tableChrome={skeletonTableChrome}
         pageChrome={skeletonPageChrome}
       />
     )

@@ -115,7 +115,7 @@ export function RecruitmentLoader({
         </div>
       </div>
       {loading ? (
-        <ContentSkeleton variant="form" label={`Loading ${title}`} />
+        <ContentSkeleton variant="form" label={`Loading ${title}`} pageChrome={false} />
       ) : (
         <div className="zrv-admin-panel">{content}</div>
       )}

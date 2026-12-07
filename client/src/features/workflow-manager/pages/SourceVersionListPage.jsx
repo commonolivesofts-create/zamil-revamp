@@ -189,6 +189,7 @@ export default function SourceVersionListPage() {
           <ResourceState
             resource={versions}
             label="field versions"
+            loadingVariant="table"
             empty={
               canCreate
                 ? 'No versions yet. Use Start a new version to choose the information forms may use.'

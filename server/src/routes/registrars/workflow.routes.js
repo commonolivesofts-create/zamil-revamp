@@ -12,8 +12,16 @@ import { registerRequisitionWorkflow } from '../../modules/hr/recruitment/person
  * Prepares the shared Workflow Manager V2 runtime (for form integrations such as requisitions)
  * and returns a route registrar for Workflow Manager V1 (/workflow-manager) and V2 (/workflow-v2).
  */
-export function prepareWorkflowIntegration(appConfig, deps, security) {
-  const { db, authenticate, authorize, auditService, authorizationService, delivery } = security;
+export function prepareWorkflowIntegration(appConfig, deps, shared) {
+  const {
+    db,
+    authenticate,
+    authorize,
+    auditService,
+    authorizationService,
+    delivery,
+    employeeDirectory,
+  } = shared;
   const wf2EmailsInBackground = deps.wf2EmailsInBackground ?? true;
   const wf2Runtime =
     deps.wf2Runtime ??
@@ -65,6 +73,7 @@ export function prepareWorkflowIntegration(appConfig, deps, security) {
         delivery,
         linkBase: appConfig.links?.baseUrl ?? null,
         emailsInBackground: wf2EmailsInBackground,
+        employeeDirectory,
         holds: (userId, permission) => authorizationService.holds(userId, permission),
         authenticate,
         authorize,

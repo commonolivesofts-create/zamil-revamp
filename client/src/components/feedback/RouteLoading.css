@@ -1,26 +1,19 @@
+
 .zrv-route-loading {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
   width: 100%;
   min-width: 0;
   flex: 1 1 auto;
   min-height: 60vh;
   padding-block: 8px;
-  opacity: 0;
-  animation: zrv-route-loading-reveal 120ms ease-out 160ms forwards;
+  max-width: none;
+  margin: 0;
 }
 
-@keyframes zrv-route-loading-reveal {
-  to {
-    opacity: 1;
-  }
-}
-
-html[data-motion='reduced'] .zrv-route-loading {
-  opacity: 1;
-  animation: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .zrv-route-loading {
-    opacity: 1;
-    animation: none;
-  }
+.zrv-route-loading > * {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
 }

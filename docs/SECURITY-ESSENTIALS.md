@@ -65,7 +65,7 @@ There is no frontend MFA setting: the frontend only mirrors `adminMfaRequired` r
   must be active, and `SECURITY_ADMINISTRATION` permissions also require an MFA-verified session
   (waived only under the local-development exception described above).
 - Services enforce record-level rules and protected-account hierarchies (for example
-  `server/src/modules/users/users.service.js`, `server/src/modules/access-control/rbac.service.js`).
+  `server/src/modules/users/user-management/users.service.js`, `server/src/modules/access-control/rbac.service.js`).
 - The **frontend only mirrors** the backend's effective permissions
   (`GET /api/v1/access-control/me/permissions`) to decide what to show:
   `client/src/features/access/` and `client/src/config/appNavigation.js`. Hiding a button is never
