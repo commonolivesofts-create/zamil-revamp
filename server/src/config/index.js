@@ -17,7 +17,7 @@ const SERVER_ROOT = resolve(import.meta.dirname, '../..');
 // Office 365 SMTP (owner decision, Phase 05): fixed endpoint, STARTTLS on 587, verified certificates.
 export const SMTP_ENDPOINT = Object.freeze({ host: 'smtp.office365.com', port: 587 });
 // The only mailbox that may receive redirected ordinary-user messages outside production.
-export const APPROVED_TEST_RECIPIENT = 'shaikh.azim@olivesofts.com';
+export const APPROVED_TEST_RECIPIENT = 'mugalhassan40@gmail.com';
 export const USER_CREATION_TEST_RECIPIENT = 'mugalhassan40@gmail.com';
 const email = Joi.string()
   .trim()
