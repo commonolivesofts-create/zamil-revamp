@@ -25,6 +25,8 @@ const HEADER_COLUMNS = `
   REPLACEMENT_FOR, REASON, BUDGETED, BUDGETED_SAL,
   HIGH_SCHOOL, DIPLOMA, HIGHER_DIPLOMA, DEGREE, MASTER_DEGREE,
   GCC_EXP, WORK_EXP, SKILLS, OTHER, REMARK, TOTAL_PACKAGE,
+  HIRING_CASE_ID, REQUISITION_TYPE, HEADCOUNT, EMPLOYMENT_TYPE, JOB_GRADE,
+  WORK_LOCATION, SALARY_MIN, SALARY_MAX, SAUDIZATION_REQUIRED, SAUDIZATION_JUSTIFICATION,
   ATTRIBUTE1, ATTRIBUTE14, ATTRIBUTE15`;
 
 const mapHeader = (row) => ({
@@ -55,6 +57,16 @@ const mapHeader = (row) => ({
   other: row.OTHER,
   remark: row.REMARK,
   totalPackage: row.TOTAL_PACKAGE,
+  hiringCaseId: row.HIRING_CASE_ID,
+  requisitionType: row.REQUISITION_TYPE,
+  headcount: row.HEADCOUNT,
+  employmentType: row.EMPLOYMENT_TYPE,
+  jobGrade: row.JOB_GRADE,
+  workLocation: row.WORK_LOCATION,
+  salaryMin: row.SALARY_MIN,
+  salaryMax: row.SALARY_MAX,
+  saudizationRequired: row.SAUDIZATION_REQUIRED,
+  saudizationJustification: row.SAUDIZATION_JUSTIFICATION,
   ticketStatus: row.ATTRIBUTE1 ?? 'Open',
   acceptedDate: row.ATTRIBUTE14,
   closedDate: row.ATTRIBUTE15,
@@ -86,6 +98,8 @@ export async function insertHeader(connection, h) {
         NVL(:degree, 'N'), NVL(:masterDegree, 'N'),
         NVL(:gccExp, '0 - 2'), NVL(:workExp, '0 - 2'),
         :skills, :other, :remark, :totalPackage,
+        NULL, :requisitionType, :headcount, :employmentType, :jobGrade,
+        :workLocation, :salaryMin, :salaryMax, :saudizationRequired, :saudizationJustification,
         NVL(:ticketStatus, 'Open'), NULL, NULL,
         SYSDATE, :createdBy)
      RETURNING REQUISITION_ID INTO :reqId`,
@@ -98,7 +112,8 @@ export async function insertHeader(connection, h) {
 export async function setRequisitionNumber(connection, requisitionId) {
   await connection.execute(
     `UPDATE XXZPI_PER_REQUISITIONS_ALL
-        SET REQUISITION_NUMBER = TO_CHAR(REQUISITION_ID)
+        SET REQUISITION_NUMBER = TO_CHAR(REQUISITION_ID),
+            HIRING_CASE_ID = 'REQ-' || TO_CHAR(REQUISITION_ID)
       WHERE REQUISITION_ID = :requisitionId`,
     { requisitionId },
   );
@@ -151,6 +166,15 @@ const UPDATABLE = Object.freeze({
   other: 'OTHER = :other',
   remark: 'REMARK = :remark',
   totalPackage: 'TOTAL_PACKAGE = :totalPackage',
+  requisitionType: 'REQUISITION_TYPE = :requisitionType',
+  headcount: 'HEADCOUNT = :headcount',
+  employmentType: 'EMPLOYMENT_TYPE = :employmentType',
+  jobGrade: 'JOB_GRADE = :jobGrade',
+  workLocation: 'WORK_LOCATION = :workLocation',
+  salaryMin: 'SALARY_MIN = :salaryMin',
+  salaryMax: 'SALARY_MAX = :salaryMax',
+  saudizationRequired: 'SAUDIZATION_REQUIRED = :saudizationRequired',
+  saudizationJustification: 'SAUDIZATION_JUSTIFICATION = :saudizationJustification',
 });
 
 /*
@@ -303,6 +327,9 @@ const FILTERS = Object.freeze({
   jobName: () => "UPPER(JOB_NAME) LIKE '%'||UPPER(:jobName)||'%'",
   deptName: () => "UPPER(DEPT_NAME) LIKE '%'||UPPER(:deptName)||'%'",
   reasonOfReq: () => 'REASON_OF_REQ = :reasonOfReq',
+  requisitionType: () => 'REQUISITION_TYPE = :requisitionType',
+  workLocation: () => 'WORK_LOCATION = :workLocation',
+  saudizationRequired: () => 'SAUDIZATION_REQUIRED = :saudizationRequired',
   dateFrom: () => "REQUEST_DATE >= TO_DATE(:dateFrom, 'YYYY-MM-DD')",
   dateTo: () => "REQUEST_DATE < TO_DATE(:dateTo, 'YYYY-MM-DD') + 1",
   search: () => `(UPPER(REQUESTER_NAME) LIKE :search ESCAPE '\\'
@@ -335,7 +362,9 @@ const LIST_COLUMNS = `
   TO_CHAR(REQUEST_DATE, 'DD-Mon-YY')  AS REQUEST_DATE,
   TO_CHAR(DATE_NEEDED, 'DD-Mon-YY')   AS DATE_NEEDED,
   JOB_NAME, DEPT_NAME, REASON_OF_REQ, REPLACEMENT_FOR,
-  BUDGETED, TOTAL_PACKAGE,
+  BUDGETED, TOTAL_PACKAGE, HIRING_CASE_ID, REQUISITION_TYPE, HEADCOUNT,
+  EMPLOYMENT_TYPE, JOB_GRADE, WORK_LOCATION, SALARY_MIN, SALARY_MAX,
+  SAUDIZATION_REQUIRED, SAUDIZATION_JUSTIFICATION,
   NVL(ATTRIBUTE1, 'Open')             AS TICKET_STATUS,
   ATTRIBUTE14                         AS ACCEPTED_DATE,
   ATTRIBUTE15                         AS CLOSED_DATE,
@@ -355,6 +384,16 @@ const mapListItem = (row) => ({
   replacementFor: row.REPLACEMENT_FOR,
   budgeted: row.BUDGETED,
   totalPackage: row.TOTAL_PACKAGE,
+  hiringCaseId: row.HIRING_CASE_ID,
+  requisitionType: row.REQUISITION_TYPE,
+  headcount: row.HEADCOUNT,
+  employmentType: row.EMPLOYMENT_TYPE,
+  jobGrade: row.JOB_GRADE,
+  workLocation: row.WORK_LOCATION,
+  salaryMin: row.SALARY_MIN,
+  salaryMax: row.SALARY_MAX,
+  saudizationRequired: row.SAUDIZATION_REQUIRED,
+  saudizationJustification: row.SAUDIZATION_JUSTIFICATION,
   ticketStatus: row.TICKET_STATUS,
   acceptedDate: row.ACCEPTED_DATE,
   closedDate: row.CLOSED_DATE,
@@ -452,6 +491,44 @@ export async function listRequisitions(
   return { total, items: result.map(mapListItem) };
 }
 
+/** Soft duplicate warning candidates, restricted to the same record scope as the report. */
+export async function findDuplicateRequisitions(
+  connection,
+  { jobName, deptName, workLocation, excludeId, limit = 5, scopeUserId },
+) {
+  const scope = scopeOf(scopeUserId);
+  const conditions = [
+    'UPPER(TRIM(JOB_NAME)) = UPPER(TRIM(:jobName))',
+    "REQUISITION_STATUS IN ('Draft', 'Inprocess', 'Approved')",
+    ...scope.conditions,
+  ];
+  const binds = { jobName, limit, ...scope.binds };
+  if (deptName) {
+    conditions.push('UPPER(TRIM(DEPT_NAME)) = UPPER(TRIM(:deptName))');
+    binds.deptName = deptName;
+  }
+  if (workLocation) {
+    conditions.push('WORK_LOCATION = :workLocation');
+    binds.workLocation = workLocation;
+  }
+  if (excludeId) {
+    conditions.push('TO_CHAR(REQUISITION_ID) <> :excludeId');
+    binds.excludeId = excludeId;
+  }
+  return rows(
+    connection,
+    `${scope.prefix}
+     SELECT REQUISITION_ID, REQUISITION_NUMBER, JOB_NAME, DEPT_NAME, WORK_LOCATION,
+            TO_CHAR(REQUEST_DATE, 'DD-Mon-YY') AS REQUEST_DATE, REQUISITION_STATUS
+       FROM XXZPI_PER_REQUISITIONS_ALL
+      WHERE ${conditions.join(' AND ')}
+      ORDER BY REQUISITION_ID DESC
+      FETCH FIRST :limit ROWS ONLY`,
+    binds,
+    { REQUISITION_ID: ID },
+  );
+}
+
 // --- HR membership & scope (README §7.4) --------------------------------------------------------
 
 /** Whether the user is an HR user (XXZP_HR lookup tag) — decides listing scope and ticket rights. */
@@ -526,6 +603,17 @@ export async function listJobTitlesForOrganization(connection, departmentId, sec
       ORDER BY NAME`,
     { departmentId, sectionId },
     { JOB_ID: ID, DEPARTMENT_ID: ID },
+  );
+}
+
+/** Optional grade lookup; callers must keep job-title selection usable when this query fails. */
+export async function listJobGrades(connection) {
+  return rows(
+    connection,
+    `SELECT NAME, APPROVAL_AUTHORITY AS JOB_GRADE
+       FROM XX_DIGI_JOB_MASTER
+      WHERE NAME IS NOT NULL AND APPROVAL_AUTHORITY IS NOT NULL`,
+    {},
   );
 }
 

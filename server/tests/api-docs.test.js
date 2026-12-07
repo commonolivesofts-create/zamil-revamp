@@ -309,6 +309,7 @@ describe('API documentation', () => {
       ['get', '/lookups/replacement-for'],
       ['get', '/lookups/budget'],
       ['get', '/lookups/filter-options'],
+      ['get', '/lookups/duplicate-check'],
       ['get', '/{requisitionId}'],
       ['post', '/{requisitionId}/recruitment-status'],
       ['post', '/{requisitionId}/submit'],
