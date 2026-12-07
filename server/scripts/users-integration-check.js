@@ -7,8 +7,8 @@ import { config } from '../src/config/index.js';
 import { closeDatabase, createPool, POOLS, withConnection } from '../src/database/oracle.js';
 import { validateWallet } from '../src/database/wallet.js';
 import { SUPER_ADMINISTRATOR_EMPLOYEE_NUMBER } from '../src/modules/access-control/securityCatalog.js';
-import { evaluateProvisioning } from '../src/modules/users/users.service.js';
-import * as usersRepository from '../src/modules/users/users.repository.js';
+import { evaluateProvisioning } from '../src/modules/users/user-management/users.service.js';
+import * as usersRepository from '../src/modules/users/user-management/users.repository.js';
 
 export function parseArgs(argv) {
   const args = { hours: 3 };

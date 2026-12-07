@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import multer from 'multer';
-import { AppError } from '../../shared/errors/AppError.js';
-import { createRequireCsrfToken } from '../../middleware/csrf.js';
-import { validate } from '../../middleware/validate.js';
+import { AppError } from '../../../shared/errors/AppError.js';
+import { createRequireCsrfToken } from '../../../middleware/csrf.js';
+import { validate } from '../../../middleware/validate.js';
 import { createUsersController } from './users.controller.js';
 import {
   candidatesQuerySchema,

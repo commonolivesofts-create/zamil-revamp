@@ -72,6 +72,7 @@ export function createWorkflowManagerV2Router({
   delivery,
   linkBase = null,
   emailsInBackground = false,
+  employeeDirectory,
   // holds(userId, { moduleCode, resourceCode, actionCode }) from the authorization service.
   holds = async () => false,
   authenticate,
@@ -158,6 +159,7 @@ export function createWorkflowManagerV2Router({
       ...common,
       repository: repositories.workflows,
       directory: repositories.directory,
+      employeeDirectory,
       forms: repositories.forms,
       mappings: repositories.mappings,
       dictionary: repositories.dictionary,
