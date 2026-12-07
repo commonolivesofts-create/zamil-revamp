@@ -263,25 +263,25 @@ export default function Header({
         <button
           type="button"
           id="mobile-menu"
-          className="icon-button lg:hidden"
+          className="icon-button zrv-topbar-icon-button lg:hidden"
           aria-label="Open navigation"
           aria-controls="sidebar"
           aria-expanded={mobileOpen}
           onClick={onMobileOpen}
         >
-          <OrvexaIcon name="menu" className="size-[18px]" />
+          <OrvexaIcon name="menu" className="zrv-topbar-action-icon" />
         </button>
         <button
           type="button"
           id="sidebar-toggle"
-          className="icon-button hidden lg:inline-flex"
+          className="icon-button zrv-topbar-icon-button hidden lg:inline-flex"
           aria-label={sidebarMode === 'full' ? 'Use icon sidebar' : 'Use full sidebar'}
           title={sidebarMode === 'full' ? 'Use icon sidebar' : 'Use full sidebar'}
           onClick={() => setSidebarMode(sidebarMode === 'full' ? 'icon' : 'full')}
         >
           <OrvexaIcon
             name={sidebarMode === 'full' ? 'panel-left-close' : 'panel-left-open'}
-            className="size-[18px]"
+            className="zrv-topbar-action-icon"
           />
         </button>
         <button
@@ -305,7 +305,7 @@ export default function Header({
             ⌘ K
           </span>
         </button>
-        <div className="ml-auto flex items-center gap-1.5 topbar-tools" ref={dropdownRegion}>
+        <div className="ml-auto flex items-center gap-1.5 topbar-tools zrv-topbar-tools" ref={dropdownRegion}>
           <div
             className={`dropdown relative zrv-topbar-control${layoutOpen ? ' is-open' : ''}`}
             data-orvexa-dropdown
@@ -328,7 +328,6 @@ export default function Header({
               }}
             >
               <OrvexaIcon name="layout-grid" className="zrv-topbar-layout-icon" />
-              <OrvexaIcon name="chevron-down" className="zrv-topbar-control-chevron" />
             </button>
           </div>
           <Wf2NotificationBell
@@ -357,7 +356,6 @@ export default function Header({
                 name={theme === 'dark' ? 'moon' : theme === 'system' ? 'monitor' : 'sun'}
                 className="zrv-topbar-theme-current-icon"
               />
-              <OrvexaIcon name="chevron-down" className="zrv-topbar-control-chevron" />
             </button>
             <ThemePopover
               open={themeOpen}
