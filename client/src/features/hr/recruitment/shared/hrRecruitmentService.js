@@ -974,8 +974,8 @@ export function createInterviewService({ client }) {
 }
 
 export function createOfferService({ client }) {
-  const getById = async (id, { signal } = {}) =>
-    offerRecord((await client.get(`${OFFERS_BASE}/${segment(id)}`, { signal })).data)
+  const getById = async (id, { signal, retryRead } = {}) =>
+    offerRecord((await client.get(`${OFFERS_BASE}/${segment(id)}`, { signal, retryRead })).data)
   return Object.freeze({
     async getLookups({ signal } = {}) {
       const allowanceEntries = Object.entries(OFFER_ALLOWANCE_TYPES)
@@ -1061,9 +1061,12 @@ export function createOfferService({ client }) {
       })
     },
     async numberToArabic(number, { signal } = {}) {
+      const numeric = Number(number)
+      if (!Number.isFinite(numeric) || numeric < 0) return ''
       const { data } = await client.get(`${OFFERS_BASE}/lookups/number-to-arabic`, {
-        params: { number },
+        params: { number: numeric },
         signal,
+        retryRead: false,
       })
       return offerText(data?.output)
     },
@@ -1071,6 +1074,7 @@ export function createOfferService({ client }) {
       const { data } = await client.get(`${OFFERS_BASE}/lookups/hijri-date`, {
         params: { date },
         signal,
+        retryRead: false,
       })
       return offerText(data?.hijri)
     },
@@ -1104,7 +1108,35 @@ export function createOfferService({ client }) {
         throw new ApiError('The server did not return an employment offer ID.', {
           code: 'INVALID_RESPONSE',
         })
-      return getById(savedId)
+      try {
+        return await getById(savedId, { retryRead: false })
+      } catch (error) {
+        if (error?.status === 404 || error?.status === 401 || error?.status === 403) throw error
+        const benefits = Object.fromEntries(
+          BENEFIT_KEYS.map((key) => {
+            const row = body?.benefits?.[key] ?? {}
+            return [
+              key,
+              {
+                en: String(row.en ?? ''),
+                ar: String(row.ar ?? ''),
+                autoArabic: typeof row.autoArabic === 'boolean' ? row.autoArabic : Boolean(row.linked),
+              },
+            ]
+          }),
+        )
+        return readOffer({
+          ...body,
+          offerId: savedId,
+          offerNumber: null,
+          status: body?.status === 'ACCEPTED' ? 'ACCEPTED' : 'COMPLETE',
+          canRecordAcceptance: false,
+          acceptedDate: null,
+          benefits,
+          currency: body?.currency || 'SAR',
+          updatedAt: body?.updatedAt ?? null,
+        })
+      }
     },
     async remove(id) {
       await client.delete(`${OFFERS_BASE}/${segment(id)}`)

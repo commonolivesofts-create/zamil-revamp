@@ -1228,7 +1228,7 @@ export default function HomeView({
                 : 'MY APPROVALS'}
             </span>
 
-            {approvals.enabled && (
+            {/* {approvals.enabled && (
               <button
                 type="button"
                 className="attention-refresh-btn"
@@ -1242,7 +1242,40 @@ export default function HomeView({
               >
                 <OrvexaIcon name="refresh-cw" />
               </button>
-            )}
+            )} */}
+
+   
+{approvals.enabled && (
+  <button
+    type="button"
+    className="attention-refresh-btn"
+    title={
+      approvalRefreshing
+        ? 'Refreshing approvals'
+        : 'Refresh approvals'
+    }
+    aria-label={
+      approvalRefreshing
+        ? 'Refreshing approvals'
+        : 'Refresh approvals'
+    }
+    data-refreshing={approvalRefreshing}
+    aria-busy={
+      approvalLoading ||
+      approvalRefreshing
+    }
+    disabled={
+      approvalLoading ||
+      approvalRefreshing
+    }
+    onClick={() => approvals.reload()}
+  >
+    <OrvexaIcon name="refresh-cw" />
+  </button>
+)}
+
+
+
           </div>
         </div>
 
@@ -1322,7 +1355,7 @@ export default function HomeView({
               be retrieved. Please try again.
             </p>
 
-            <button
+            {/* <button
               type="button"
               className="attention-action"
               disabled={approvalRefreshing}
@@ -1330,7 +1363,23 @@ export default function HomeView({
             >
               Try again{' '}
               <OrvexaIcon name="refresh-cw" />
-            </button>
+            </button> */}
+
+
+<button
+  type="button"
+  className="attention-action"
+  disabled={
+    approvalLoading ||
+    approvalRefreshing
+  }
+  onClick={() => approvals.reload()}
+>
+  Try again{' '}
+  <OrvexaIcon name="refresh-cw" />
+</button>
+
+
           </div>
         ) : !approvalReady ? (
 

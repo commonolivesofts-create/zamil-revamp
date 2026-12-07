@@ -7,7 +7,13 @@ import {
 import { searchPattern } from '../../../../database/queryHelpers.js';
 import { cachedCounts } from '../../../../shared/cache/cachedCounts.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
-import { riyadhTodayIso, toLegacyDate } from '../../../../shared/utils/date.js';
+import {
+  isValidIsoDate,
+  LEGACY_MONTHS,
+  riyadhTodayIso,
+  toIsoDateOnly,
+  toLegacyDate,
+} from '../../../../shared/utils/date.js';
 import * as defaultRepository from './employmentOffer.repository.js';
 import { BU_VALUES } from './employmentOffer.validation.js';
 import { recordRecruitmentChange } from '../../shared/recruitmentAudit.js';
@@ -38,6 +44,22 @@ const applicant = (value) => (value === undefined || value === null || value ===
 const reqNo = (value) => (value === undefined || value === null || value === '' ? 0 : value);
 
 const notFound = () => new AppError(404, 'RESOURCE_NOT_FOUND', 'Employment offer not found');
+const LEGACY_DATE_PATTERN = /^(\d{1,2})-([A-Za-z]{3})-(\d{2}|\d{4})$/;
+
+function parseAcceptedDate(value) {
+  if (value instanceof Date) return toIsoDateOnly(value);
+  const raw = String(value ?? '').trim();
+  if (!raw) return null;
+  if (isValidIsoDate(raw)) return raw;
+  const match = LEGACY_DATE_PATTERN.exec(raw);
+  if (!match) return null;
+  const monthIndex = LEGACY_MONTHS.findIndex((m) => m.toLowerCase() === match[2].toLowerCase());
+  if (monthIndex < 0) return null;
+  const yy = Number(match[3]);
+  const year = match[3].length === 2 ? String(yy >= 50 ? 1900 + yy : 2000 + yy) : match[3];
+  const candidate = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+  return isValidIsoDate(candidate) ? candidate : null;
+}
 
 export function createEmploymentOfferService({
   repository = defaultRepository,
@@ -154,8 +176,9 @@ export function createEmploymentOfferService({
         const line = await repository.findLine(c, headerId);
         // A header saved without a line (partial data) reads back as `line: null` (README §4).
         const canRecordAcceptance = actor ? await repository.isHrUser(c, actor.userId) : false;
+        const hasReqNo = Boolean(header.reqNo && String(header.reqNo).trim() !== '0');
         const linked =
-          header.reqNo && (canRecordAcceptance || header.status === 'Accepted')
+          hasReqNo && (canRecordAcceptance || header.status === 'Accepted')
             ? await repository.findRequisitionsForAcceptance(c, header.reqNo)
             : [];
         return {
@@ -167,7 +190,7 @@ export function createEmploymentOfferService({
             linked.length === 1 &&
             linked[0].APPROVAL_STATUS === 'Approved' &&
             linked[0].RECRUITMENT_STATUS === 'Open',
-          acceptedDate: linked[0]?.ACCEPTED_DATE ?? null,
+          acceptedDate: parseAcceptedDate(linked[0]?.ACCEPTED_DATE),
         };
       });
     },
@@ -198,9 +221,9 @@ export function createEmploymentOfferService({
           );
         }
         const requisition = linked[0];
+        const currentAcceptedDate = parseAcceptedDate(requisition.ACCEPTED_DATE);
         const result = { headerId, requisitionId: requisition.REQUISITION_ID, acceptedDate };
-        if (offer.status === 'Accepted' && requisition.ACCEPTED_DATE === acceptedDate)
-          return result;
+        if (offer.status === 'Accepted' && currentAcceptedDate === acceptedDate) return result;
         if (requisition.APPROVAL_STATUS !== 'Approved') {
           throw new AppError(
             409,
@@ -210,7 +233,7 @@ export function createEmploymentOfferService({
         }
         if (
           offer.status === 'Accepted' ||
-          requisition.ACCEPTED_DATE ||
+          currentAcceptedDate ||
           requisition.RECRUITMENT_STATUS === 'Accepted'
         ) {
           throw new AppError(
@@ -292,7 +315,13 @@ export function createEmploymentOfferService({
     businessUnits: () => ({ businessUnits: [...BU_VALUES] }),
 
     numberToArabic: (number) =>
-      read(async (c) => ({ output: await repository.numberToArabic(c, number) })),
+      read(async (c) => {
+        try {
+          return { output: await repository.numberToArabic(c, number) };
+        } catch {
+          return { output: null };
+        }
+      }),
 
     hijriDate: (date) => read(async (c) => ({ hijri: await repository.hijriDate(c, date) })),
   };
