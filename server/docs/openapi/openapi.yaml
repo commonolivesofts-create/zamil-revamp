@@ -8680,8 +8680,20 @@ paths:
       operationId: listEmployeeSurveyQuestions
       tags: [Employee Survey]
       summary: List Employee Survey report questions
-      description: Requires an authenticated session and the existing configured survey `VIEW` permission.
+      description: >-
+        Requires an authenticated session and the existing configured survey `VIEW` permission.
+        Lists the statements of one questionnaire: a year from 2026 on uses the 2026
+        questionnaire (v2), an earlier year the legacy one (v1); without a year, `version`
+        decides (default v2).
       security: [{ sessionCookie: [] }]
+      parameters:
+        - name: version
+          in: query
+          description: Questionnaire for "All years" (default v2). A specific year decides by itself.
+          schema: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
+        - name: year
+          in: query
+          schema: { $ref: '#/components/schemas/SurveyCategoryDepartmentYear' }
       responses:
         '200':
           description: Question keys and bilingual catalogue text.
@@ -8700,8 +8712,18 @@ paths:
       description: >-
         Requires an authenticated session and the existing configured survey `VIEW` permission.
         Returned demographic values are restricted to values accepted by the survey submission
-        validation; `years` contains years present in the stored response data.
+        validation; `years` contains every year present in the stored response data, with
+        `yearVersions` naming each year's questionnaire. The demographic lists cover the
+        questionnaire of the requested year/version only.
       security: [{ sessionCookie: [] }]
+      parameters:
+        - name: version
+          in: query
+          description: Questionnaire for "All years" (default v2). A specific year decides by itself.
+          schema: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
+        - name: year
+          in: query
+          schema: { $ref: '#/components/schemas/SurveyCategoryDepartmentYear' }
       responses:
         '200':
           description: Available global report filter values.
@@ -8817,10 +8839,15 @@ paths:
       summary: Get category and department analysis
       description: >-
         Requires an authenticated session and the existing configured survey `VIEW` permission.
-        Returns all survey categories, their department summaries, and an overall summary for
-        the selected year and demographic filters.
+        Returns the categories of one questionnaire (a year from 2026 on: the 2026
+        questionnaire, 7 weighted categories; earlier: the legacy one, 8 unweighted
+        categories), their department summaries, and an overall summary for the selected year
+        and demographic filters. For "All years", `version` picks the questionnaire.
       security: [{ sessionCookie: [] }]
       parameters:
+        - name: version
+          in: query
+          schema: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
         - name: year
           in: query
           schema: { $ref: '#/components/schemas/SurveyCategoryDepartmentYear' }
@@ -25276,18 +25303,40 @@ components:
           additionalProperties:
             type: string
             maxLength: 500
+    SurveyQuestionnaireVersion:
+      type: string
+      enum: [v2, v1]
+      description: v2 = 2026 questionnaire (2026 on); v1 = legacy questionnaire (up to 2025).
+    SurveyReportQuestionKey:
+      type: string
+      description: >-
+        A statement of either questionnaire. It must belong to the questionnaire of the
+        requested year/version, or the request fails with
+        SURVEY_QUESTION_NOT_IN_QUESTIONNAIRE (400).
+      pattern: '^(alignment|leadership|teamwork|growth|resources|wellbeing|engagement|relation|info|official|career|notes|work|fairness)_[1-7]$'
+    SurveyReportCategoryKey:
+      type: string
+      enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement, relation, info, official, career, notes, work, fairness]
     SurveyQuestionRequest:
       type: object
       additionalProperties: false
       required: [question_key]
       properties:
-        question_key: { $ref: '#/components/schemas/SurveyQuestionKey' }
+        question_key: { $ref: '#/components/schemas/SurveyReportQuestionKey' }
+        version: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
+        year:
+          anyOf:
+            - $ref: '#/components/schemas/SurveyYear'
+            - type: string
+              enum: [__ALL__, ALL]
+            - type: 'null'
     SurveyDistributionRequest:
       type: object
       additionalProperties: false
       required: [question_key]
       properties:
-        question_key: { $ref: '#/components/schemas/SurveyQuestionKey' }
+        question_key: { $ref: '#/components/schemas/SurveyReportQuestionKey' }
+        version: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
         age: { $ref: '#/components/schemas/SurveyOptionalAge' }
         job_level: { $ref: '#/components/schemas/SurveyOptionalJobLevel' }
         department: { $ref: '#/components/schemas/SurveyOptionalDepartment' }
@@ -25303,9 +25352,8 @@ components:
       additionalProperties: false
       required: [category_key]
       properties:
-        category_key:
-          type: string
-          enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
+        category_key: { $ref: '#/components/schemas/SurveyReportCategoryKey' }
+        version: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
         age: { $ref: '#/components/schemas/SurveyOptionalAge' }
         job_level: { $ref: '#/components/schemas/SurveyOptionalJobLevel' }
         department: { $ref: '#/components/schemas/SurveyOptionalDepartment' }
@@ -25321,11 +25369,14 @@ components:
       additionalProperties: false
       required: [question_key, years]
       properties:
-        question_key: { $ref: '#/components/schemas/SurveyQuestionKey' }
+        question_key: { $ref: '#/components/schemas/SurveyReportQuestionKey' }
         years:
           type: array
           minItems: 1
           uniqueItems: true
+          description: >-
+            Years of one questionnaire; mixing years before and from 2026 fails with
+            SURVEY_YEARS_MIXED_QUESTIONNAIRES (400).
           items: { $ref: '#/components/schemas/SurveyYear' }
     SurveyLocalizedText:
       type: object
@@ -25350,7 +25401,7 @@ components:
           enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
         code:
           type: integer
-          enum: [10, 20, 30, 40, 50, 60, 70, 80]
+          enum: [110, 120, 130, 140, 150, 160, 170]
         title: { $ref: '#/components/schemas/SurveySectionTitle' }
         text: { $ref: '#/components/schemas/SurveyLocalizedText' }
     SurveyMetaSection:
@@ -25362,7 +25413,7 @@ components:
           enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
         code:
           type: integer
-          enum: [10, 20, 30, 40, 50, 60, 70, 80]
+          enum: [110, 120, 130, 140, 150, 160, 170]
         title: { $ref: '#/components/schemas/SurveySectionTitle' }
     SurveyMetaData:
       type: object
@@ -25397,7 +25448,7 @@ components:
       type: object
       required: [question_key, section_en, section_ar, question_en, question_ar]
       properties:
-        question_key: { $ref: '#/components/schemas/SurveyQuestionKey' }
+        question_key: { $ref: '#/components/schemas/SurveyReportQuestionKey' }
         section_en: { type: string }
         section_ar: { type: string }
         question_en: { type: [string, 'null'] }
@@ -25436,7 +25487,7 @@ components:
       type: object
       required: [questionKey, slot, text, answer, remark]
       properties:
-        questionKey: { $ref: '#/components/schemas/SurveyQuestionKey' }
+        questionKey: { $ref: '#/components/schemas/SurveyReportQuestionKey' }
         slot: { type: integer, minimum: 1, maximum: 33 }
         text: { $ref: '#/components/schemas/SurveyLocalizedText' }
         answer:
@@ -25447,12 +25498,10 @@ components:
       type: object
       required: [key, code, title, answers]
       properties:
-        key:
-          type: string
-          enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
+        key: { $ref: '#/components/schemas/SurveyReportCategoryKey' }
         code:
           type: integer
-          enum: [10, 20, 30, 40, 50, 60, 70, 80]
+          enum: [10, 20, 30, 40, 50, 60, 70, 80, 110, 120, 130, 140, 150, 160, 170]
         title: { $ref: '#/components/schemas/SurveySectionTitle' }
         answers:
           type: array
@@ -25461,8 +25510,9 @@ components:
       allOf:
         - $ref: '#/components/schemas/SurveyHeader'
         - type: object
-          required: [sections]
+          required: [version, sections]
           properties:
+            version: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
             sections:
               type: array
               minItems: 8
@@ -25525,9 +25575,10 @@ components:
         data: { $ref: '#/components/schemas/SurveyChart' }
     SurveyDistributionData:
       type: object
-      required: [has_data, question, scoreSummary, charts]
+      required: [has_data, version, question, scoreSummary, charts]
       properties:
         has_data: { type: boolean }
+        version: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
         question:
           type: object
           required: [key, en, ar]
@@ -25543,8 +25594,8 @@ components:
               properties:
                 scoringDirection:
                   type: string
-                  enum: [standard]
-                  description: Every statement of the current questionnaire is positively worded.
+                  enum: [standard, reverse]
+                  description: Only legacy statements 19 and 20 (career_4, career_5) are reverse-scored.
         charts:
           type: object
           required: [age, job, department, experience]
@@ -25558,20 +25609,20 @@ components:
           description: Present only when no matching response data exists.
     SurveyCategoryScoreData:
       type: object
-      required: [has_data, categoryKey, section, questionCount, scoreSummary]
+      required: [has_data, version, categoryKey, section, questionCount, scoreSummary]
       properties:
         has_data: { type: boolean }
-        categoryKey:
-          type: string
-          enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
+        version: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
+        categoryKey: { $ref: '#/components/schemas/SurveyReportCategoryKey' }
         section: { $ref: '#/components/schemas/SurveySectionTitle' }
         questionCount: { type: integer, minimum: 1 }
         scoreSummary: { $ref: '#/components/schemas/SurveyScoreSummary' }
     SurveyYearwiseData:
       type: object
-      required: [has_data, question, chart]
+      required: [has_data, version, question, chart]
       properties:
         has_data: { type: boolean }
+        version: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
         question:
           type: object
           required: [key, en, ar]
@@ -25591,28 +25642,29 @@ components:
       type: object
       required: [categoryKey, section, questionCount, weight, departments, total]
       properties:
-        categoryKey:
-          type: string
-          enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
+        categoryKey: { $ref: '#/components/schemas/SurveyReportCategoryKey' }
         section: { $ref: '#/components/schemas/SurveySectionTitle' }
         questionCount: { type: integer, minimum: 1 }
         weight:
-          type: integer
-          description: The section's share of the overall score, in percent (sections total 100).
+          type: [integer, 'null']
+          description: >-
+            The section's share of the overall score, in percent (2026 questionnaire; sections
+            total 100). Null for the unweighted legacy questionnaire.
         departments:
           type: array
           items: { $ref: '#/components/schemas/SurveyDepartmentSummary' }
         total: { $ref: '#/components/schemas/SurveyDepartmentSummary' }
     SurveyCategoryDepartmentData:
       type: object
-      required: [has_data, selectedYear, categories, overallSummary]
+      required: [has_data, version, selectedYear, categories, overallSummary]
       properties:
         has_data: { type: boolean }
+        version: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
         selectedYear: { type: string }
         categories:
           type: array
           minItems: 7
-          maxItems: 7
+          maxItems: 8
           items: { $ref: '#/components/schemas/SurveyCategoryDepartment' }
         overallSummary:
           allOf:
@@ -25620,16 +25672,17 @@ components:
             - type: object
               required: [categoryCount, selectedYear, scoring]
               description: >-
-                The answer counts and shares are plain totals over every answer;
-                weightedScore and weightedPercent are the section scores weighted by
-                section (Alignment 15, Leadership & Communication 25, Teamwork & Culture
-                15, Growth & Recognition 20, Resources & Empowerment 10, Wellbeing 5,
-                Overall Engagement 10). Sections without answers are left out and the
-                remaining weights rescaled.
+                The answer counts and shares are plain totals over every answer. For the
+                2026 questionnaire (scoring section-weighted) weightedScore and
+                weightedPercent are the section scores weighted by section (Alignment 15,
+                Leadership & Communication 25, Teamwork & Culture 15, Growth & Recognition
+                20, Resources & Empowerment 10, Wellbeing 5, Overall Engagement 10);
+                sections without answers are left out and the remaining weights rescaled.
+                For the legacy questionnaire (scoring plain) they are the plain average.
               properties:
-                categoryCount: { type: integer, const: 7 }
+                categoryCount: { type: integer, enum: [7, 8] }
                 selectedYear: { type: string }
-                scoring: { type: string, const: section-weighted }
+                scoring: { type: string, enum: [section-weighted, plain] }
     SurveyMetaResponse:
       type: object
       required: [success, data, meta]
@@ -25693,6 +25746,24 @@ components:
           type: object
           required: [ages, jobs, departments, experiences, years]
           properties:
+            version:
+              description: Global filters only; the questionnaire of the demographic lists.
+              $ref: '#/components/schemas/SurveyQuestionnaireVersion'
+            versions:
+              description: Global filters only; the questionnaires and their year ranges.
+              type: array
+              items:
+                type: object
+                required: [id, label, fromYear, toYear]
+                properties:
+                  id: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
+                  label: { type: string }
+                  fromYear: { type: [integer, 'null'] }
+                  toYear: { type: [integer, 'null'] }
+            yearVersions:
+              description: Global filters only; each listed year's questionnaire.
+              type: object
+              additionalProperties: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
             ages:
               type: array
               items: { $ref: '#/components/schemas/SurveyAge' }

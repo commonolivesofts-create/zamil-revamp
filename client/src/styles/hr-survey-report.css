@@ -12,7 +12,8 @@
 }
 .zrv-hr-sv-filters__grid {
   display: grid;
-  grid-template-columns: minmax(0, 2.4fr) repeat(4, minmax(0, 1fr)) auto;
+  /* Survey year, question, the four demographics, Apply. */
+  grid-template-columns: minmax(120px, 0.9fr) minmax(0, 2.4fr) repeat(4, minmax(0, 1fr)) auto;
   gap: 10px 12px;
   align-items: end;
 }
@@ -159,8 +160,9 @@
   .zrv-hr-sv-filters__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .zrv-hr-sv-filters__grid > :first-child {
-    grid-column: 1 / -1;
+  /* The question (after the survey year) takes the rest of the first row. */
+  .zrv-hr-sv-filters__grid > :nth-child(2) {
+    grid-column: 2 / -1;
   }
 }
 @media (max-width: 860px) {
@@ -175,6 +177,9 @@
   .zrv-hr-sv-filters__grid,
   .zrv-hr-sv-cat {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .zrv-hr-sv-filters__grid > :nth-child(2) {
+    grid-column: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -261,4 +266,193 @@
   .zrv-hr-sv-overall__grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Category report (legacy survey/categoryReport): the year filter beside the
+   overall score, then one card per question category with a department
+   table. */
+.zrv-hr-sv-catrep-top {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  gap: 12px 16px;
+  align-items: start;
+  padding: 12px 16px;
+}
+.zrv-hr-sv-catrep-top > .zrv-ir-ov {
+  min-height: 0;
+}
+.zrv-hr-sv-catrep-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0 4px;
+  list-style: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.zrv-hr-sv-catrep-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.zrv-hr-sv-catrep-legend i,
+.zrv-hr-sv-catrep__table th i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.zrv-hr-sv-catrep {
+  overflow: hidden;
+  padding: 0;
+}
+.zrv-hr-sv-catrep__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  align-items: center;
+  padding: 14px 16px;
+}
+.zrv-hr-sv-catrep__n {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--zrv-hr-accent) 14%, transparent);
+  color: var(--zrv-hr-accent-text);
+  font-size: 13px;
+  font-weight: 800;
+}
+.zrv-hr-sv-catrep__titles h2 {
+  margin: 0;
+  font-size: 15.5px;
+}
+.zrv-hr-sv-catrep__titles p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: start;
+}
+.zrv-hr-sv-catrep__titles small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.zrv-hr-sv-catrep__score {
+  display: grid;
+  justify-items: end;
+}
+.zrv-hr-sv-catrep__score b {
+  color: var(--text);
+  font-size: 22px;
+  line-height: 1.1;
+}
+.zrv-hr-sv-catrep__score small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.zrv-hr-sv-catrep__wrap {
+  overflow-x: auto;
+  border-top: 1px solid var(--line);
+}
+.zrv-hr-sv-catrep__table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.zrv-hr-sv-catrep__table :is(th, td) {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: end;
+  white-space: nowrap;
+}
+.zrv-hr-sv-catrep__table :is(thead th, tbody th, tfoot th) {
+  text-align: start;
+}
+.zrv-hr-sv-catrep__table thead th {
+  background: var(--zrv-hr-soft);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.zrv-hr-sv-catrep__table thead th:not(:first-child) {
+  text-align: end;
+}
+.zrv-hr-sv-catrep__table thead th i {
+  margin-inline-end: 6px;
+}
+.zrv-hr-sv-catrep__table tbody th {
+  font-weight: 600;
+}
+.zrv-hr-sv-catrep__table td small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+.zrv-hr-sv-catrep__table tfoot :is(th, td) {
+  border-bottom: 0;
+  background: color-mix(in srgb, var(--zrv-hr-accent) 7%, transparent);
+  font-weight: 700;
+}
+.zrv-hr-sv-catrep__bar {
+  display: inline-block;
+  overflow: hidden;
+  width: 56px;
+  height: 6px;
+  margin-inline-end: 8px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--line) 80%, transparent);
+  vertical-align: middle;
+}
+.zrv-hr-sv-catrep__bar i {
+  display: block;
+  height: 100%;
+  background: var(--mint);
+}
+.zrv-hr-sv-catrep__none {
+  margin: 0;
+  padding: 0 16px 14px;
+}
+@media (max-width: 640px) {
+  .zrv-hr-sv-catrep-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .zrv-hr-sv-catrep__head {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .zrv-hr-sv-catrep__score {
+    grid-column: 2;
+    justify-items: start;
+  }
+}
+@media print {
+  .zrv-hr-sv-catrep {
+    break-inside: avoid;
+  }
+  .zrv-hr-sv-catrep__table {
+    min-width: 0;
+  }
+}
+
+/* The questionnaire the selected survey year uses. */
+.zrv-hr-sv-catrep-q {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.zrv-hr-sv-scope {
+  justify-content: flex-start;
+}
+.zrv-hr-sv-scope span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }

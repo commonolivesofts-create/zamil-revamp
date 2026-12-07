@@ -65,6 +65,43 @@ export function readQuestions(data) {
   )
 }
 
+// The questionnaires: v2 (2026 on) and v1 (legacy, up to 2025). A report shows
+// one: a year decides by itself; "All years" is offered per questionnaire.
+export const VERSIONS = Object.freeze(['v2', 'v1'])
+const ALL_YEARS = 'ALL:'
+export const NEW_QUESTIONNAIRE_YEAR = 2026
+export const versionOfYear = (year) => (Number(year) >= NEW_QUESTIONNAIRE_YEAR ? 'v2' : 'v1')
+// A scope value is a survey year or "ALL:<version>" ("All years" of one questionnaire).
+export const allYearsOf = (version) => `${ALL_YEARS}${version}`
+export const scopeVersion = (scope) =>
+  String(scope).startsWith(ALL_YEARS) ? String(scope).slice(ALL_YEARS.length) : versionOfYear(scope)
+export const scopeYear = (scope) => (String(scope).startsWith(ALL_YEARS) ? '' : String(scope))
+// Request parameters for a scope: a year decides the questionnaire, else the version.
+const scopeParams = (scope) => {
+  if (!scope) return {}
+  const year = scopeYear(scope)
+  return year ? { year } : { version: scopeVersion(scope) }
+}
+
+// The year options of the reports: each survey year, then "All years" per questionnaire.
+export function scopeOptions(filters) {
+  const labelOf = (version) =>
+    filters.versions.find((item) => item.id === version)?.label ||
+    (version === 'v2' ? '2026 questionnaire' : 'Legacy questionnaire')
+  return Object.freeze([
+    ...filters.years.map((year) =>
+      Object.freeze({ value: year, label: year, version: versionOfYear(year) }),
+    ),
+    ...VERSIONS.map((version) =>
+      Object.freeze({
+        value: allYearsOf(version),
+        label: `All years · ${labelOf(version)}`,
+        version,
+      }),
+    ),
+  ])
+}
+
 export function readFilters(data) {
   if (!data || typeof data !== 'object') throw invalidResponse('report filters')
   return Object.freeze({
@@ -73,6 +110,19 @@ export function readFilters(data) {
     departments: strings(data.departments),
     experiences: strings(data.experiences),
     years: Object.freeze(strings(data.years)),
+    version: VERSIONS.includes(data.version) ? data.version : null,
+    versions: Object.freeze(
+      (Array.isArray(data.versions) ? data.versions : [])
+        .filter((item) => VERSIONS.includes(item?.id))
+        .map((item) =>
+          Object.freeze({
+            id: item.id,
+            label: text(item.label),
+            fromYear: optionalNumber(item.fromYear),
+            toYear: optionalNumber(item.toYear),
+          }),
+        ),
+    ),
   })
 }
 
@@ -185,14 +235,61 @@ export function readOverall(data) {
     throw invalidResponse('overall engagement score')
   return Object.freeze({
     hasData: data.has_data,
+    version: text(data.version),
+    weighted: data.overallSummary?.scoring === 'section-weighted',
     score: readScore(data.overallSummary),
     sections: Object.freeze(
       data.categories.map((category) =>
         Object.freeze({
           key: text(category?.categoryKey),
           en: text(category?.section?.en),
-          weight: optionalNumber(category?.weight) ?? 0,
+          weight: optionalNumber(category?.weight),
           score: readScore(category?.total),
+        }),
+      ),
+    ),
+  })
+}
+
+// One row of the category report: answer counts and shares, and the weighted score.
+function readScoreRow(row) {
+  const count = (value) => optionalNumber(value) ?? 0
+  return Object.freeze({
+    ...readScore(row),
+    counts: Object.freeze([
+      count(row?.stronglyAgreeCount),
+      count(row?.agreeCount),
+      count(row?.disagreeCount),
+      count(row?.stronglyDisagreeCount),
+    ]),
+  })
+}
+
+// The category report (legacy survey/categoryReport): per section, the total
+// and each department's scores, plus the overall score (section-weighted).
+export function readCategoryReport(data) {
+  if (!data || typeof data.has_data !== 'boolean' || !Array.isArray(data.categories))
+    throw invalidResponse('category report')
+  return Object.freeze({
+    hasData: data.has_data,
+    version: text(data.version),
+    selectedYear: text(data.selectedYear),
+    overall: readScoreRow(data.overallSummary),
+    weighted: data.overallSummary?.scoring === 'section-weighted',
+    categories: Object.freeze(
+      data.categories.map((category) =>
+        Object.freeze({
+          key: text(category?.categoryKey),
+          en: text(category?.section?.en),
+          ar: text(category?.section?.ar),
+          questionCount: optionalNumber(category?.questionCount) ?? 0,
+          weight: optionalNumber(category?.weight),
+          total: readScoreRow(category?.total),
+          departments: Object.freeze(
+            (Array.isArray(category?.departments) ? category.departments : []).map((row) =>
+              Object.freeze({ department: text(row?.department), score: readScoreRow(row) }),
+            ),
+          ),
         }),
       ),
     ),
@@ -225,29 +322,46 @@ export function createSurveyService({ client }) {
         throw invalidResponse('survey response')
       return Object.freeze({ responseId: String(data.headerId) })
     },
-    async questions({ signal } = {}) {
-      return readQuestions((await client.get(`${SURVEY_BASE}/reports/questions`, { signal })).data)
+    // The statements of the questionnaire of `scope` (a year or "All years" of one).
+    async questions(scope, { signal } = {}) {
+      return readQuestions(
+        (
+          await client.get(`${SURVEY_BASE}/reports/questions`, {
+            params: scopeParams(scope),
+            signal,
+          })
+        ).data,
+      )
     },
-    async filters({ signal } = {}) {
-      return readFilters((await client.get(`${SURVEY_BASE}/reports/filters`, { signal })).data)
+    // Every survey year, and the demographic lists of the questionnaire of `scope`.
+    async filters(scope, { signal } = {}) {
+      return readFilters(
+        (
+          await client.get(`${SURVEY_BASE}/reports/filters`, {
+            params: scopeParams(scope),
+            signal,
+          })
+        ).data,
+      )
     },
     // Legacy: changing the question narrows the demographic lists to its answers.
-    async questionFilters(questionKey, { signal } = {}) {
+    async questionFilters(questionKey, scope, { signal } = {}) {
       return readFilters(
         (
           await client.post(
             `${SURVEY_BASE}/reports/question-filters`,
-            { question_key: questionKey },
+            { question_key: questionKey, ...scopeParams(scope) },
             { signal },
           )
         ).data,
       )
     },
-    async distribution(questionKey, filter, { signal } = {}) {
+    async distribution(questionKey, filter, scope, { signal } = {}) {
       const { data } = await client.post(
         `${SURVEY_BASE}/reports/distribution`,
         {
           question_key: questionKey,
+          ...scopeParams(scope),
           age: dimension(filter.age),
           job_level: dimension(filter.jobLevel),
           department: dimension(filter.department),
@@ -257,11 +371,12 @@ export function createSurveyService({ client }) {
       )
       return readDistribution(data)
     },
-    async categoryScore(categoryKey, filter, { signal } = {}) {
+    async categoryScore(categoryKey, filter, scope, { signal } = {}) {
       const { data } = await client.post(
         `${SURVEY_BASE}/reports/category-score`,
         {
           category_key: categoryKey,
+          ...scopeParams(scope),
           age: dimension(filter.age),
           job_level: dimension(filter.jobLevel),
           department: dimension(filter.department),
@@ -276,11 +391,12 @@ export function createSurveyService({ client }) {
         score: readScore(data.scoreSummary),
       })
     },
-    // All survey years; "All" demographics are left out (no restriction).
-    async overall(filter, { signal } = {}) {
+    // The overall score of `scope`; "All" demographics are left out (no restriction).
+    async overall(filter, scope, { signal } = {}) {
       const only = (value) => (value && value !== ALL ? value : undefined)
       const { data } = await client.get(`${SURVEY_BASE}/reports/category-department`, {
         params: params({
+          ...scopeParams(scope),
           age: only(filter.age),
           jobLevel: only(filter.jobLevel),
           department: only(filter.department),
@@ -289,6 +405,14 @@ export function createSurveyService({ client }) {
         signal,
       })
       return readOverall(data)
+    },
+    // The category report of `scope`: one year, or "All years" of one questionnaire.
+    async categoryReport(scope, { signal } = {}) {
+      const { data } = await client.get(`${SURVEY_BASE}/reports/category-department`, {
+        params: scopeParams(scope),
+        signal,
+      })
+      return readCategoryReport(data)
     },
     async yearwise(questionKey, years, { signal } = {}) {
       const { data } = await client.post(
