@@ -941,6 +941,7 @@ describe('requisition API', () => {
         {
           jobId: '11',
           name: 'Forklift Operator',
+          jobGrade: '',
           departmentId: '55',
           departmentName: 'Production',
           sectionId: 'Production Section',
@@ -949,6 +950,7 @@ describe('requisition API', () => {
         {
           jobId: '10',
           name: 'Machine Operator',
+          jobGrade: '',
           departmentId: '55',
           departmentName: 'Production',
           sectionId: 'Production Section',
@@ -963,6 +965,7 @@ describe('requisition API', () => {
         {
           jobId: '11',
           name: 'Forklift Operator',
+          jobGrade: '',
           departmentId: '55',
           departmentName: 'Production',
           sectionId: 'Production Section',
@@ -971,6 +974,7 @@ describe('requisition API', () => {
         {
           jobId: '10',
           name: 'Machine Operator',
+          jobGrade: '',
           departmentId: '55',
           departmentName: 'Production',
           sectionId: 'Production Section',
