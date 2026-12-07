@@ -7,6 +7,8 @@ import {
   orientationStepErrors,
   orientationValidationFields,
 } from '../src/features/hr/recruitment/orientation-training/orientationForm.js'
+import { addDays } from '../src/features/hr/recruitment/orientation-training/orientationModel.js'
+import { businessToday } from '../src/features/hr/recruitment/shared/hrFormat.js'
 import {
   blankProbation,
   probationFormFromRecord,
@@ -39,10 +41,15 @@ const session = () => ({
   timeTo: '',
   remarks: '',
 })
+const today = businessToday()
+const tomorrow = addDays(today, 1)
+const nextDay = addDays(today, 2)
+const yesterday = addDays(today, -1)
+
 const orientation = () => ({
   ...blankOrientation(),
   employee,
-  fromOrient: '2026-11-04',
+  fromOrient: today,
   lines: [session(), { ...session(), department: 'Training with IT Dept' }],
 })
 const probation = () => ({
@@ -73,32 +80,48 @@ test('orientation unlocks from valid employee setup and From without requiring o
     orientationStepErrors(orientation(), { setupError: 'Setup failed' })[0].employee,
     'Setup failed',
   )
+  assert.equal(
+    orientationStepErrors({ ...orientation(), fromOrient: yesterday }, { today })[0].fromOrient,
+    'From date must be today or a future date.',
+  )
+  assert.equal(
+    orientationStepErrors({ ...orientation(), fromOrient: tomorrow }, { today })[0].fromOrient,
+    undefined,
+  )
 })
 
 test('orientation locates optional date and time mistakes on the exact row and allows same-day sessions', () => {
   const form = orientation()
   form.lines[0] = {
     ...session(),
-    fromDate: '2026-11-05',
-    toDate: '2026-11-04',
+    fromDate: tomorrow,
+    toDate: today,
     timeFrom: '11:30:00',
     timeTo: '10:30:00',
   }
-  const errors = orientationStepErrors(form)
+  const errors = orientationStepErrors(form, { today })
   assert.equal(firstInvalid(errors), 1)
   assert.deepEqual(Object.keys(errors[1]), ['line:0:toDate', 'line:0:timeTo'])
-  form.lines[0].toDate = '2026-11-05'
+  assert.equal(errors[1]['line:0:toDate'], 'To date must be on or after From date.')
+  form.lines[0].toDate = tomorrow
   form.lines[0].timeTo = '12:30:00'
-  assert.equal(firstInvalid(orientationStepErrors(form)), -1)
+  assert.equal(firstInvalid(orientationStepErrors(form, { today })), -1)
   const rows = orientationReviewSections(form, null)[2].rows
   assert.equal(rows.find((row) => row.label === 'Orientation days').value, 0)
   assert.equal(rows.find((row) => row.label === 'Orientation time').value, '1.00 Hrs')
+  form.lines[0].fromDate = yesterday
+  form.lines[0].toDate = yesterday
+  const pastErrors = orientationStepErrors(form, { today })[1]
+  assert.equal(pastErrors['line:0:fromDate'], 'From date must be today or a future date.')
+  assert.equal(pastErrors['line:0:toDate'], 'To date must be today or a future date.')
+  form.lines[0].fromDate = tomorrow
+  form.lines[0].toDate = tomorrow
   form.lines[1].fromDate = '2026-02-30'
-  form.lines[1].toDate = '2026-11-06'
+  form.lines[1].toDate = nextDay
   form.lines[1].timeFrom = '24:01'
   form.lines[1].timeTo = '12:00:00'
   form.lines[1].remarks = 'a'.repeat(1001)
-  assert.deepEqual(Object.keys(orientationStepErrors(form)[1]), [
+  assert.deepEqual(Object.keys(orientationStepErrors(form, { today })[1]), [
     'line:1:fromDate',
     'line:1:timeFrom',
     'line:1:remarks',
@@ -110,8 +133,8 @@ test('orientation review includes employee, derived To, each session field and a
   form.lines[0] = {
     ...session(),
     departmentHead: 'Sample Manager',
-    fromDate: '2026-11-04',
-    toDate: '2026-11-05',
+    fromDate: today,
+    toDate: tomorrow,
     timeFrom: '09:00:00',
     timeTo: '10:30:00',
     remarks: 'Bring ID',

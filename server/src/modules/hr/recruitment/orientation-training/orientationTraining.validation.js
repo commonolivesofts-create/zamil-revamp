@@ -6,6 +6,7 @@ import {
 } from '../../../../shared/validation/common.validation.js';
 import { countsBodySchema } from '../../../../shared/validation/countsBody.js';
 import { dbText } from '../../../../shared/validation/formText.validation.js';
+import { riyadhTodayIso } from '../../../../shared/utils/date.js';
 import { STATUS_LABELS } from './orientationTraining.rules.js';
 
 const id = positiveIdSchema;
@@ -104,6 +105,15 @@ const time = Joi.string()
   .pattern(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/)
   .allow('', null);
 const optionalDate = isoDate.allow('', null);
+const notPastDate = (value, helpers) => {
+  if (!value) return value;
+  if (value < riyadhTodayIso()) return helpers.error('date.past');
+  return value;
+};
+const optionalFutureDate = (label) =>
+  optionalDate
+    .custom(notPastDate)
+    .messages({ 'date.past': `${label} must be today or a future date.` });
 
 // Legacy line inputs: Training (read only), Department Head, From/To Date, Time From/To and Remark;
 // none is required. Orientation Days and Orientation Time are computed by the server.
@@ -111,8 +121,8 @@ const line = Joi.object({
   lineId: id,
   department: dbText(1000, { required: true }),
   departmentHead: dbText(1000, { nullable: true }),
-  fromDate: optionalDate,
-  toDate: optionalDate,
+  fromDate: optionalFutureDate('From date'),
+  toDate: optionalFutureDate('To date'),
   orientationDays: Joi.any().strip(),
   timeFrom: time,
   timeTo: time,
@@ -125,7 +135,10 @@ const line = Joi.object({
 const ignored = Joi.any().strip();
 const header = {
   empNo: requiredText(50),
-  fromOrient: isoDate.required(),
+  fromOrient: isoDate
+    .required()
+    .custom(notPastDate)
+    .messages({ 'date.past': 'From date must be today or a future date.' }),
   toOrient: ignored,
   startDate: ignored,
   orientationBy: ignored,
@@ -154,7 +167,12 @@ const validateLines = (value, helpers) => {
         row,
       });
     }
-    if (item.fromDate && item.toDate && item.toDate < item.fromDate) {
+    if (
+      item.fromDate &&
+      item.toDate &&
+      item.toDate >= riyadhTodayIso() &&
+      item.toDate < item.fromDate
+    ) {
       return helpers.error('date.lineOrder', { field: `lines.${index}.toDate`, row });
     }
     if (Boolean(item.timeFrom) !== Boolean(item.timeTo)) {

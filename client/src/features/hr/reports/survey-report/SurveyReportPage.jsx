@@ -34,6 +34,10 @@ const TITLE = 'Survey report'
 const BREADCRUMB = Object.freeze(['Human resources', 'Reports'])
 const USE_TOP = '__USE_TOP__'
 const TONES = Object.freeze(['zrv-hr-sv-sa', 'zrv-hr-sv-a', 'zrv-hr-sv-d', 'zrv-hr-sv-sd'])
+const CHART_SERIES = Object.freeze(
+  ANSWERS.map((label, index) => Object.freeze({ index, label, toneClass: TONES[index] })),
+)
+const Y_TICKS = Object.freeze([100, 80, 60, 40, 20, 0])
 const DIMENSIONS = Object.freeze([
   ['age', 'Age', 'ages'],
   ['jobLevel', 'Job level', 'jobs'],
@@ -41,19 +45,117 @@ const DIMENSIONS = Object.freeze([
   ['experience', 'Experience', 'experiences'],
 ])
 const CHARTS = Object.freeze([
-  ['age', 'By age'],
-  ['job', 'By job level'],
-  ['department', 'By department'],
-  ['experience', 'By experience'],
+  ['age', 'By age', 'users'],
+  ['job', 'By job level', 'briefcase'],
+  ['department', 'By department', 'building-2'],
+  ['experience', 'By experience', 'clock'],
 ])
 const BLANK = Object.freeze({ age: ALL, jobLevel: ALL, department: ALL, experience: ALL })
-const pct = (value) => `${Number(value).toFixed(value % 1 ? 1 : 0)}%`
+const pct = (value) => {
+  const num = Number(value) || 0
+  return `${Number(num.toFixed(1))}%`
+}
 const isGlobalLoadError = (resource) =>
   resource.status === 'error' &&
   (resource.error?.code === 'ABORTED' || isGlobalDataLoadFailure(resource.error))
 
 function retryGlobalFailures(resources) {
   resources.filter(isGlobalLoadError).forEach((resource) => resource.reload())
+}
+
+const Legend = () => (
+  <div className="zrv-hr-sv-legend" role="list" aria-label="Answer scale">
+    {CHART_SERIES.map((series) => (
+      <span key={series.label} className="zrv-hr-sv-legend__item" role="listitem">
+        <i className={`zrv-hr-sv-legend__dot ${series.toneClass}`} aria-hidden="true" />
+        {series.label}
+      </span>
+    ))}
+  </div>
+)
+
+// Grouped vertical percentage bar chart (0% to 100%) per category.
+export function GroupedBarChart({ chart, label }) {
+  if (!chart.rows.length) return <p className="zrv-hr-sv-empty">No responses for this selection.</p>
+  return (
+    <div className="zrv-hr-sv-chart">
+      <div className="zrv-hr-sv-chart__scroll">
+        <div
+          className="zrv-hr-sv-chart__frame"
+          style={{ '--groups': chart.rows.length }}
+          role="img"
+          aria-label={`${label}: ${chart.rows
+            .map(
+              (row) =>
+                `${row.label} (${CHART_SERIES.map((s) => `${s.label} ${pct(row.values[s.index])}`).join(', ')})`,
+            )
+            .join('; ')}`}
+        >
+          <div className="zrv-hr-sv-chart__yaxis" aria-hidden="true">
+            {Y_TICKS.map((tick) => (
+              <span key={tick} style={{ bottom: `${tick}%` }}>
+                {tick}%
+              </span>
+            ))}
+          </div>
+          <div className="zrv-hr-sv-chart__plot">
+            <div className="zrv-hr-sv-chart__grid" aria-hidden="true">
+              {Y_TICKS.map((tick) => (
+                <span key={tick} style={{ bottom: `${tick}%` }} />
+              ))}
+            </div>
+            <ul className="zrv-hr-sv-chart__groups">
+              {chart.rows.map((row, index) => {
+                const summary = CHART_SERIES.map(
+                  (s) => `${s.label}: ${pct(row.values[s.index])}`,
+                ).join(' · ')
+                return (
+                  <li
+                    key={row.label}
+                    className="zrv-hr-sv-col"
+                    style={{ '--i': index }}
+                    title={`${row.label} — ${summary}`}
+                  >
+                    <div className="zrv-hr-sv-col__bars">
+                      {CHART_SERIES.map((series) => {
+                        const raw = Number(row.values[series.index]) || 0
+                        const clamped = Math.max(0, Math.min(100, raw))
+                        return (
+                          <div
+                            key={series.label}
+                            className="zrv-hr-sv-col__slot"
+                            title={`${row.label} · ${series.label}: ${pct(raw)}`}
+                          >
+                            <div
+                              className={`zrv-hr-sv-col__fill ${series.toneClass}${
+                                clamped === 0 ? ' zrv-hr-is-zero' : ''
+                              }`}
+                              style={{ height: `${clamped}%` }}
+                            />
+                            <span
+                              className={`zrv-hr-sv-col__val${
+                                clamped === 0 ? ' zrv-hr-is-zero' : ''
+                              }`}
+                              style={{ bottom: clamped > 0 ? `calc(${clamped}% + 5px)` : '6px' }}
+                            >
+                              {pct(raw)}
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                    <span className="zrv-hr-sv-col__label" title={row.label}>
+                      {row.label}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 // Answers as 100 % stacked bars, one per group (each group's four answers sum to 100).
@@ -90,17 +192,6 @@ export function StackedBars({ chart, label }) {
     </ul>
   )
 }
-
-const Legend = () => (
-  <div className="zrv-hr-rp-legend zrv-hr-sv-legend">
-    {ANSWERS.map((name, at) => (
-      <span key={name}>
-        <i className={TONES[at]} />
-        {name}
-      </span>
-    ))}
-  </div>
-)
 
 // One select of the filter row.
 function Pick({ id, label, value, onChange, disabled = false, children }) {
@@ -662,23 +753,38 @@ function SurveyReport({ questions, filters, scope, choices, onScope, years: vers
         <>
           <Legend />
           <section className="zrv-hr-sv-charts" aria-label="Answers by group">
-            {CHARTS.map(([key, title]) => (
-              <article key={key} className="zrv-ir-card">
-                <header className="zrv-ir-card__head">
-                  <h2>{title}</h2>
-                </header>
-                <div className="zrv-hr-sv-body">
-                  <StackedBars chart={result.charts[key].chart} label={title} />
-                </div>
-              </article>
-            ))}
+            {CHARTS.map(([key, title, icon]) => {
+              const entry = result.charts[key]
+              const count = entry.chart.rows.length
+              return (
+                <article key={key} className="zrv-ir-card">
+                  <header className="zrv-ir-card__head zrv-hr-sv-chart__head">
+                    <h2>
+                      <OrvexaIcon name={icon} size={16} />
+                      {title}
+                    </h2>
+                    {count > 0 && (
+                      <Hint>
+                        {count} {count === 1 ? 'group' : 'groups'}
+                      </Hint>
+                    )}
+                  </header>
+                  <div className="zrv-hr-sv-body">
+                    <GroupedBarChart chart={entry.chart} label={title} />
+                  </div>
+                </article>
+              )
+            })}
           </section>
         </>
       )}
 
       <section className="zrv-ir-card" aria-labelledby="sv-years-title">
         <header className="zrv-ir-card__head zrv-hr-sv-years__head">
-          <h2 id="sv-years-title">By survey year · {questionnaire}</h2>
+          <h2 id="sv-years-title">
+            <OrvexaIcon name="calendar" size={16} />
+            By survey year · {questionnaire}
+          </h2>
           <form
             className="zrv-hr-sv-years__f"
             onSubmit={(event) => {
@@ -711,7 +817,7 @@ function SurveyReport({ questions, filters, scope, choices, onScope, years: vers
           {!yearsApplied.length ? (
             <p className="zrv-hr-sv-empty">Select at least one survey year.</p>
           ) : yearwise.status === 'ready' ? (
-            <StackedBars chart={yearwise.data.chart} label="Answers by survey year" />
+            <GroupedBarChart chart={yearwise.data.chart} label="Answers by survey year" />
           ) : (
             <ResourceState resource={yearwise} label="year comparison" empty="—">
               {() => null}

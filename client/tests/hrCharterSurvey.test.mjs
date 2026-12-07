@@ -242,6 +242,26 @@ test('survey report: empty and failed resources have visible states and retry co
   assert.match(report, /resource=\{category\}/)
 })
 
+test('survey report: demographic breakdown renders grouped percentage bar charts for age, job, department and experience', async () => {
+  const report = await readFile(
+    new URL('../src/features/hr/reports/survey-report/SurveyReportPage.jsx', import.meta.url),
+    'utf8',
+  )
+  const css = await readFile(new URL('../src/styles/hr-survey-report.css', import.meta.url), 'utf8')
+  for (const title of ['By age', 'By job level', 'By department', 'By experience']) {
+    assert.ok(report.includes(`'${title}'`), title)
+  }
+  assert.match(report, /export function GroupedBarChart/)
+  assert.match(report, /<GroupedBarChart chart=\{entry\.chart\}/)
+  assert.match(report, /\[100, 80, 60, 40, 20, 0\]/)
+  assert.match(report, /toFixed\(1\)/)
+  assert.match(report, /CHART_SERIES\.map\(\(series\) =>/)
+  assert.doesNotMatch(report, /\{clamped > 0 &&/)
+  assert.match(css, /\.zrv-hr-sv-chart__groups/)
+  assert.match(css, /\.zrv-hr-sv-col__fill/)
+  assert.match(css, /\.zrv-hr-sv-col__val/)
+})
+
 test('sidebar: charter (Employee Services) and survey report (Reports) need their switch AND VIEW', () => {
   const ids = (env, keys) =>
     authorizedNavigation(ready(keys), resolveNavigationEntries(registry.entries, env))
