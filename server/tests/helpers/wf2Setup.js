@@ -61,6 +61,7 @@ export async function setupWf2({ roles = {}, handlers = [], delivery } = {}) {
       authorizationRepository: store.authorizationRepository,
       rbacRepository: store.rbacRepository,
       wf2Repositories: wf2.repositories,
+      employeeDirectoryRepository: wf2.repositories.directory,
       wf2FormHandlers: formHandlers,
       // Tests check the e-mails right after each step.
       wf2EmailsInBackground: false,

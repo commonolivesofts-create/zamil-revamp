@@ -17,18 +17,26 @@ src/
 ├── middleware/          authenticate, authorize, csrf (Origin + token), validate, rateLimit, mfaChallenge, requestId, errorHandler
 ├── routes/              api.routes.js (composes /api/v1), docs.routes.js, health.routes.js
 ├── shared/              errors/AppError.js, responses/apiResponse.js, logger/, utils/
-└── modules/             auth, users, access-control, audit, notifications (foundation modules)
+└── modules/             auth, users, access-control, audit, notifications, employee-directory
 ```
 
 Business features follow the **domain-first** layout of [01 §3–4](01-SYSTEM_ARCHITECTURE.md):
-`src/modules/<domain>/<feature>/` (for example `modules/hr/employees/`). The foundation modules
-above are single-level folders, as listed in 01 §3.
+`src/modules/<domain>/<feature>/`. A domain registrar composes its submodule registrars; each leaf
+feature keeps its HTTP and business logic together. For example,
+`modules/hr/recruitment/recruitment.routes.js` wires the recruitment feature folders while preserving
+their existing API paths. The users and Workflow Manager V2 structures group related capabilities
+under their parent modules.
 
-## 2. The flow in a working module — `src/modules/users/`
+`modules/employee-directory/` is an internal read-only service for employee lookup rules that are
+shared across domains. It does not add a public route or replace feature authorization. Callers keep
+their existing permissions and data scope; specialized queries for active assignments, reporting
+hierarchies, historical records, or letter-specific fields remain feature-owned.
+
+## 2. The flow in a working module — `src/modules/users/user-management/`
 
 `GET /api/v1/users/:userId` and `POST /api/v1/users/:userId/disable`, end to end.
 
-### 2.1 Routes — `users.routes.js` (abridged)
+### 2.1 Routes — `users/user-management/users.routes.js` (abridged)
 
 The router is a **factory** that receives its dependencies (so tests can inject doubles). Each
 route lists its guards in the approved order: authenticate → (CSRF for changes) → authorize → Joi.
@@ -62,7 +70,7 @@ export function createUsersRouter({ usersService, recoveryService, authorize, au
 Authorization runs **before** validation so callers without permission learn nothing about the
 input contract. Every protected response is `Cache-Control: no-store`.
 
-### 2.2 Validation — `users.validation.js`
+### 2.2 Validation — `users/user-management/users.validation.js`
 
 ```js
 const id = Joi.string().pattern(/^[1-9][0-9]{0,18}$/);   // NUMBER(19,0) IDs travel as strings
@@ -73,7 +81,7 @@ export const emptyBodySchema = Joi.object({});           // unknown fields are r
 `validate({ params, query, body })` (`src/middleware/validate.js`) converts values, collects all
 errors into `400 VALIDATION_ERROR` with `details[{ field, message }]`, and never echoes input.
 
-### 2.3 Controller — `users.controller.js`
+### 2.3 Controller — `users/user-management/users.controller.js`
 
 Thin: pass validated input and request context to the service, send the envelope. No SQL, no
 try/catch (Express 5 forwards rejected promises to `errorHandler`).
@@ -87,7 +95,7 @@ async disable(req, res) {
 `req.auth` is set by `authenticate` (the trusted actor); `requestContext(req)` supplies request ID,
 IP and user agent for audit. Lists use `sendPaginated(res, items, { page, limit, total })`.
 
-### 2.4 Service — `users.service.js` (abridged)
+### 2.4 Service — `users/user-management/users.service.js` (abridged)
 
 Business rules, hierarchy checks, transactions and audit. Factory with injectable dependencies and
 production defaults:
@@ -117,7 +125,7 @@ Expected failures are thrown as `new AppError(status, CODE, safeMessage, details
 (`src/shared/errors/AppError.js`); only `errorHandler` formats them. Unexpected errors become
 `500 INTERNAL_ERROR` without internal details.
 
-### 2.5 Repository — `users.repository.js` (abridged)
+### 2.5 Repository — `users/user-management/users.repository.js` (abridged)
 
 Verified SQL with bind variables; receives the connection from the service; never commits.
 

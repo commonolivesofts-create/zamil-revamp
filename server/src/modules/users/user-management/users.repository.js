@@ -4,7 +4,7 @@ import {
   mapEmployee,
   mapPrivilegeFlags,
   PRIVILEGE_COLUMNS,
-} from '../auth/auth.repository.js';
+} from '../../auth/auth.repository.js';
 
 // User administration SQL. Values are always bound; sort columns and filter fragments come only from
 // the fixed maps below. PASSWORD_HASH, MFA_TOTP_SECRET_ENCRYPTED and token hashes are never

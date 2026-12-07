@@ -176,7 +176,7 @@ Login already refuses expired passwords (`403 PASSWORD_EXPIRED`), and the renewa
 - `src/modules/auth/mfaSecret.js`: `recoverySecret`.
 - `src/modules/access-control/securityCatalog.js`: the pinned recovery address.
 - `src/modules/audit/securityAudit.service.js`: three codes.
-- `src/modules/users/users.{routes,controller,validation}.js`: two issuance routes.
+- `src/modules/users/user-management/users.{routes,controller,validation}.js`: two issuance routes.
 - `src/routes/api.routes.js`: wiring; the keyring is shared with the MFA service.
 - `server/docs/openapi/openapi.yaml`: 8 operations, the tag, schemas and 5 responses.
 - `scripts/verify-auth-sql.js`.
