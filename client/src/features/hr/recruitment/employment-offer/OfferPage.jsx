@@ -146,6 +146,15 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
   // Guards the optional backend salary-words lookup; local conversion is
   // synchronous, so the Arabic field is never left waiting for the network.
   const conversionRevision = useRef(0)
+  const conversionTimer = useRef(null)
+  const conversionController = useRef(null)
+  useEffect(
+    () => () => {
+      if (conversionTimer.current) window.clearTimeout(conversionTimer.current)
+      conversionController.current?.abort()
+    },
+    [],
+  )
   const printRequested = searchParams.get('print') === '1'
   useEffect(() => {
     if (!savedRecord?.offerId || !printRequested) return undefined
@@ -204,22 +213,30 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
     const arabic = autoArabic(key, value, { currency })
     setRow(key, { ar: arabic })
     if (key !== 'basic') return
+    if (conversionTimer.current) window.clearTimeout(conversionTimer.current)
+    conversionController.current?.abort()
+    const numeric = Number(String(value).replaceAll(',', '').trim())
+    if (!Number.isFinite(numeric) || numeric < 0) return
     // Arabic words from the backend are an enhancement; a missing or slow
     // helper must not undo the conversion we just showed.
     const revision = ++conversionRevision.current
-    service
-      .numberToArabic(Number(String(value).replaceAll(',', '')))
-      .then((words) => {
-        if (!words || revision !== conversionRevision.current) return
-        patch((current) =>
-          current.benefits[key]?.linked && current.benefits[key]?.en === value
-            ? { benefits: { ...current.benefits, [key]: { ...current.benefits[key], ar: words } } }
-            : {},
-        )
-      })
-      .catch(() => {
-        // Keep the local Arabic amount if the backend helper is unavailable.
-      })
+    conversionTimer.current = window.setTimeout(() => {
+      const controller = new AbortController()
+      conversionController.current = controller
+      service
+        .numberToArabic(numeric, { signal: controller.signal })
+        .then((words) => {
+          if (!words || controller.signal.aborted || revision !== conversionRevision.current) return
+          patch((current) =>
+            current.benefits[key]?.linked && current.benefits[key]?.en === value
+              ? { benefits: { ...current.benefits, [key]: { ...current.benefits[key], ar: words } } }
+              : {},
+          )
+        })
+        .catch(() => {
+          // Keep the local Arabic amount if the backend helper is unavailable.
+        })
+    }, 150)
   }
   const allowanceType = {
     housing: 'housing',

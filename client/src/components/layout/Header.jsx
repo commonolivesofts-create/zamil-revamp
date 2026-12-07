@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import ExternalNavigationLink from '@/components/navigation/ExternalNavigationLink.jsx'
@@ -13,7 +12,6 @@ import {
   resolveProfile,
 } from '@/features/dashboard/dashboardExperience.js'
 import Wf2NotificationBell from '@/features/workflow-manager-v2/components/Wf2NotificationBell.jsx'
-import { positionNotificationPanel } from '@/features/workflow-manager-v2/wf2NotificationLayout.js'
 import './TopbarControls.css'
 
 // There is no language selector: the interface is only available in English.
@@ -51,124 +49,6 @@ function Dropdown({
       </button>
       {children}
     </div>
-  )
-}
-
-function AnchoredPopover({ id, open, triggerRef, panelRef, className, children }) {
-  const [position, setPosition] = useState(null)
-
-  useLayoutEffect(() => {
-    if (!open) return undefined
-
-    const updatePosition = () => {
-      const trigger = triggerRef.current
-      const panel = panelRef.current
-      if (!trigger || !panel) return
-      const next = positionNotificationPanel(
-        trigger.getBoundingClientRect(),
-        panel.offsetWidth,
-        panel.scrollHeight,
-        document.documentElement.clientWidth,
-        window.innerHeight,
-      )
-      setPosition((previous) =>
-        previous?.left === next.left &&
-        previous?.top === next.top &&
-        previous?.maxHeight === next.maxHeight
-          ? previous
-          : next,
-      )
-    }
-
-    updatePosition()
-    window.addEventListener('resize', updatePosition)
-    window.addEventListener('scroll', updatePosition, true)
-    window.visualViewport?.addEventListener('resize', updatePosition)
-    window.visualViewport?.addEventListener('scroll', updatePosition)
-    const observer =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updatePosition)
-    if (triggerRef.current) observer?.observe(triggerRef.current)
-    if (panelRef.current) observer?.observe(panelRef.current)
-
-    return () => {
-      window.removeEventListener('resize', updatePosition)
-      window.removeEventListener('scroll', updatePosition, true)
-      window.visualViewport?.removeEventListener('resize', updatePosition)
-      window.visualViewport?.removeEventListener('scroll', updatePosition)
-      observer?.disconnect()
-    }
-  }, [open, triggerRef, panelRef])
-
-  if (!open) return null
-  return createPortal(
-    <div data-orvexa-dropdown-portal="topbar">
-      <section
-        ref={panelRef}
-        id={id}
-        className={`zrv-topbar-popover ${className}`}
-        role="dialog"
-        aria-modal="false"
-        style={{
-          left: position?.left ?? 0,
-          top: position?.top ?? 0,
-          maxHeight: position?.maxHeight ?? 'min(70dvh, 38rem)',
-          visibility: position ? 'visible' : 'hidden',
-        }}
-      >
-        {children}
-      </section>
-    </div>,
-    document.body,
-  )
-}
-
-function ThemePopover({ open, triggerRef, panelRef, theme, setTheme, onClose }) {
-  return (
-    <AnchoredPopover
-      id="theme-panel"
-      open={open}
-      triggerRef={triggerRef}
-      panelRef={panelRef}
-      className="zrv-topbar-popover--theme"
-    >
-      <div className="zrv-topbar-popover-head">
-        <span className="zrv-topbar-popover-heading-icon">
-          <OrvexaIcon name={theme === 'dark' ? 'moon' : theme === 'system' ? 'monitor' : 'sun'} />
-        </span>
-        <div>
-          <h2>Theme Settings</h2>
-          <p>Choose your preferred appearance.</p>
-        </div>
-      </div>
-      <div className="zrv-topbar-popover-options" role="group" aria-label="Appearance theme">
-        {[
-          ['light', 'Light', 'sun'],
-          ['dark', 'Dark', 'moon'],
-          ['system', 'System', 'monitor'],
-        ].map(([value, label, icon]) => (
-          <button
-            key={value}
-            type="button"
-            className={`zrv-topbar-option${theme === value ? ' is-selected' : ''}`}
-            aria-pressed={theme === value}
-            onClick={() => {
-              setTheme(value)
-              onClose()
-              triggerRef.current?.focus()
-            }}
-          >
-            <OrvexaIcon name={icon} />
-            <span>{label}</span>
-            {theme === value && (
-              <>
-                <small>Current</small>
-                <OrvexaIcon name="check" className="zrv-topbar-option-check" />
-              </>
-            )}
-          </button>
-        ))}
-      </div>
-    </AnchoredPopover>
   )
 }
 
