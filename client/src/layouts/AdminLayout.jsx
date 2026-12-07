@@ -36,6 +36,10 @@ import '@/styles/workspace.css'
 export default function AdminLayout() {
   const location = useLocation()
 
+  const isDashboardPage =
+    location.pathname === '/dashboard' ||
+    location.pathname === '/dashboard/'
+
   const { status, password } = useAuth()
 
   const preferences = useOrvexaLayout()
@@ -357,7 +361,11 @@ export default function AdminLayout() {
           {/* Existing route content */}
           {/* Page-level spacing is owned centrally by workspace.css; routes run
               edge-to-edge inside the TopNav/sidebar area (same as the dashboard). */}
-          <main id="main-content" className="py-5" tabIndex={-1}>
+          <main
+  id="main-content"
+  className={`py-5${isDashboardPage ? ' zrv-dashboard-full-width' : ''}`}
+  tabIndex={-1}
+>
             <AppErrorBoundary
               key={contentReloadKey}
               inline

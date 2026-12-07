@@ -1,4 +1,11 @@
-import { useEffect } from 'react'
+
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 
 import useAuth from '@/features/auth/useAuth.js'
 import usePermissions from '@/features/access/usePermissions.js'
@@ -36,15 +43,54 @@ export default function useDashboardApprovals() {
       ),
   )
 
-  const { reload } = approvals
+  const {
+    reload,
+    status: approvalStatus,
+    refreshing,
+    requestKey,
+  } = approvals
+
+  const busy =
+    approvalStatus === 'loading' || refreshing
+
+  const refreshPending = useRef(false)
+
+  // Release the refresh guard when the request
+  // completes, fails, or the resource scope changes.
+  useLayoutEffect(() => {
+    if (!enabled || !busy) {
+      refreshPending.current = false
+    }
+  }, [
+    enabled,
+    userId,
+    busy,
+    requestKey,
+    approvalStatus,
+  ])
+
+  // Prevent duplicate manual and automatic requests.
+  const refresh = useCallback(() => {
+    if (!enabled || busy || refreshPending.current) {
+      return
+    }
+
+    refreshPending.current = true
+
+    reload()
+  }, [enabled, busy, reload])
+
+  const refreshWhenVisible = useEffectEvent(() => {
+    if (document.visibilityState === 'visible') {
+      refresh()
+    }
+  })
 
   useEffect(() => {
     if (!enabled) return undefined
 
     const refresh = () => {
-      if (document.visibilityState === 'visible') {
-        reload()
-      }
+      refreshWhenVisible()
     }
 
     const timer = window.setInterval(
@@ -62,17 +108,22 @@ export default function useDashboardApprovals() {
     return () => {
       window.clearInterval(timer)
 
-      window.removeEventListener('focus', refresh)
+      window.removeEventListener(
+        'focus',
+        refresh,
+      )
 
       document.removeEventListener(
         'visibilitychange',
         refresh,
       )
     }
-  }, [enabled, userId, reload])
+  }, [enabled, userId])
 
   const items = approvals.data?.items ?? []
-  const total = approvals.data?.pagination?.total ?? null
+
+  const total =
+    approvals.data?.pagination?.total ?? null
 
   const hasLoaded =
     enabled &&
@@ -94,6 +145,7 @@ export default function useDashboardApprovals() {
 
   return {
     ...approvals,
+    reload: refresh,
     enabled,
     items,
     total,
