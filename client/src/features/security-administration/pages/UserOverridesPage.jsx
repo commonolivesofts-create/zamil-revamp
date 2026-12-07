@@ -296,6 +296,7 @@ export default function UserOverridesPage() {
           <ResourceState
             resource={overrides}
             label="overrides"
+            loadingVariant="list"
             empty={
               showInactive
                 ? 'This account has no overrides.'

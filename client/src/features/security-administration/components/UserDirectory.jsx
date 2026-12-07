@@ -742,7 +742,13 @@ export default function UserDirectory({
   // ====================================================
 
   const accountsTable = (
-    <ResourceState resource={users} label="accounts" empty="No accounts match these filters.">
+    <ResourceState
+      resource={users}
+      label="accounts"
+      empty="No accounts match these filters."
+      loadingVariant="table"
+      skeletonColumns={6}
+    >
       {({ items, pagination }) => (
         <>
           {/* ==================================

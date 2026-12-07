@@ -496,7 +496,7 @@ test('the page binds dialogs to their role, refuses unavailable or inactive role
   // The grant list's loading and error states (with Retry = grants.reload) come from ResourceState; an empty list is valid.
   assert.match(
     dialog,
-    /<ResourceState resource=\{grants\} label="role's current grants" isEmpty=\{\(\) => false\}>/,
+    /<ResourceState[\s\S]{0,200}?resource=\{grants\}[\s\S]{0,200}?label="role's current grants"[\s\S]{0,200}?isEmpty=\{\(\) => false\}/,
   )
   assert.doesNotMatch(
     dialog,
