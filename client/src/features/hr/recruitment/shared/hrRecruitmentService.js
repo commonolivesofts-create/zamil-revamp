@@ -58,6 +58,7 @@ const EDUCATION_OPTIONS = Object.freeze(
   Object.entries(SECONDARY_EDUCATION).map(([code, name]) => Object.freeze({ code, name })),
 )
 const uploadedFiles = new WeakSet()
+const NULLABLE_REQUISITION_NUMBERS = new Set(['headcount', 'salaryMin', 'salaryMax'])
 
 function legacyDate(value) {
   if (value == null || value === '') return ''
@@ -126,6 +127,16 @@ function requisitionRecord(data) {
     skills: text(data.skills),
     otherRequirements: text(data.other),
     totalPackage: data.totalPackage ?? null,
+    hiringCaseId: text(data.hiringCaseId),
+    requisitionType: text(data.requisitionType),
+    headcount: data.headcount == null ? null : Number(data.headcount),
+    employmentType: text(data.employmentType),
+    jobGrade: text(data.jobGrade),
+    workLocation: text(data.workLocation),
+    salaryMin: data.salaryMin == null ? null : Number(data.salaryMin),
+    salaryMax: data.salaryMax == null ? null : Number(data.salaryMax),
+    saudizationRequired: text(data.saudizationRequired),
+    saudizationJustification: text(data.saudizationJustification),
     ticketStatus: text(data.ticketStatus),
     acceptedDate: legacyDate(data.acceptedDate),
     closedDate: legacyDate(data.closedDate),
@@ -168,6 +179,15 @@ function requisitionBody(body, requestDate) {
     remark: body.remark || '',
     totalPackage:
       body.totalPackage === '' || body.totalPackage == null ? null : Number(body.totalPackage),
+    requisitionType: body.requisitionType || '',
+    headcount: body.headcount == null || body.headcount === '' ? null : Number(body.headcount),
+    employmentType: body.employmentType || '',
+    jobGrade: body.jobGrade || '',
+    workLocation: body.workLocation || '',
+    salaryMin: body.salaryMin === '' || body.salaryMin == null ? null : Number(body.salaryMin),
+    salaryMax: body.salaryMax === '' || body.salaryMax == null ? null : Number(body.salaryMax),
+    saudizationRequired: body.saudizationRequired || '',
+    saudizationJustification: body.saudizationJustification || '',
   }
   return result
 }
@@ -588,6 +608,7 @@ function createBackendRequisitionService({ client }) {
             .map((item) => ({
               id: String(item.jobId ?? ''),
               name: String(item.name ?? ''),
+              jobGrade: String(item.jobGrade ?? ''),
               departmentId: String(item.departmentId ?? ''),
               departmentName: String(item.departmentName ?? ''),
               sectionId: String(item.sectionId ?? ''),
@@ -628,10 +649,31 @@ function createBackendRequisitionService({ client }) {
       return data.map((item) => ({
         id: String(item.jobId),
         name: String(item.name),
+        jobGrade: String(item.jobGrade ?? ''),
         departmentId: String(item.departmentId ?? ''),
         departmentName: String(item.departmentName ?? ''),
         sectionId: String(item.sectionId ?? ''),
         sectionName: String(item.sectionName ?? ''),
+      }))
+    },
+    async checkDuplicates({ jobName, deptName, workLocation, excludeId }, { signal } = {}) {
+      const result = await client.get(`${REQUISITIONS_BASE}/lookups/duplicate-check`, {
+        params: { jobName, deptName, workLocation, excludeId },
+        signal,
+      })
+      if (!Array.isArray(result.data)) {
+        throw new ApiError('The server returned an unexpected duplicate check response.', {
+          code: 'INVALID_RESPONSE',
+        })
+      }
+      return result.data.map((item) => ({
+        requisitionId: String(item.requisitionId),
+        requisitionNumber: String(item.requisitionNumber ?? ''),
+        jobName: String(item.jobName ?? ''),
+        deptName: String(item.deptName ?? ''),
+        workLocation: String(item.workLocation ?? ''),
+        requestDate: String(item.requestDate ?? ''),
+        requisitionStatus: String(item.requisitionStatus ?? ''),
       }))
     },
     getById,
@@ -770,6 +812,10 @@ function createBackendRequisitionService({ client }) {
         ? (() => {
             const form = new FormData()
             for (const [key, value] of Object.entries(payload)) {
+              if (value == null && NULLABLE_REQUISITION_NUMBERS.has(key)) {
+                form.append(key, '')
+                continue
+              }
               if (value !== null && value !== undefined) form.append(key, String(value))
             }
             for (const item of files) form.append('files', item.file, item.fileName)
@@ -808,6 +854,7 @@ function createBackendRequisitionService({ client }) {
               requestDate: legacyDate(item.requestDate),
               neededDate: legacyDate(item.dateNeeded),
               reason: String(item.reasonOfReq ?? ''),
+              workLocation: String(item.workLocation ?? ''),
               ticketStatus: String(item.ticketStatus ?? ''),
               updatedAt: item.lastUpdateDate ?? (legacyDate(item.creationDate) || null),
             }),

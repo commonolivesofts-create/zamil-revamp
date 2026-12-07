@@ -744,6 +744,15 @@ export const REQUISITION_TEXT = Object.freeze({
     workExperience: 'Total work experience',
     skills: 'Skills & knowledge',
     otherRequirements: 'Other requirements',
+    requisitionType: 'Requisition type',
+    headcount: 'Number of positions',
+    employmentType: 'Employment type',
+    jobGrade: 'Job grade',
+    workLocation: 'Work location',
+    salaryMin: 'Salary band from (SAR)',
+    salaryMax: 'Salary band to (SAR)',
+    saudizationRequired: 'Saudi national required?',
+    saudizationJustification: 'Justification',
   }),
   // Short names used in "Still needed" messages and the progress hint.
   checks: Object.freeze({
@@ -759,6 +768,12 @@ export const REQUISITION_TEXT = Object.freeze({
     gccExperience: 'GCC experience',
     workExperience: 'work experience',
     skills: 'skills',
+    requisitionType: 'requisition type',
+    headcount: 'number of positions',
+    employmentType: 'employment type',
+    workLocation: 'work location',
+    saudizationRequired: 'Saudization plan',
+    saudizationJustification: 'justification',
   }),
   placeholders: Object.freeze({
     jobTitle: 'Choose a job title',
@@ -771,9 +786,16 @@ export const REQUISITION_TEXT = Object.freeze({
     basicSalary: 'Filled by HR',
     skills: 'Type a skill and press Enter',
     otherRequirements: 'Languages, shifts, licences, travel',
+    jobGrade: 'From the job master, if available',
+    salaryMin: 'Minimum monthly salary',
+    salaryMax: 'Maximum monthly salary',
+    saudizationJustification: 'Explain why a Saudi national is not required',
   }),
   hints: Object.freeze({
     skills: 'Press Enter or comma after each skill.',
+    duplicate: (count) =>
+      `${count} similar requisition${count === 1 ? '' : 's'} already open. Review before saving.`,
+    duplicateWarning: 'This is a warning only; you can still save this request.',
   }),
   // Tab headings are read by screen readers only: the active tab already shows the name.
   heads: Object.freeze([
@@ -864,6 +886,7 @@ export const REQUISITION_TEXT = Object.freeze({
       search: 'Search requester, job, department or number',
       ticketStatus: 'Recruitment status',
       reason: 'Reason',
+      workLocation: 'Work location',
       from: 'Requested from',
       to: 'Requested to',
     }),
@@ -881,6 +904,7 @@ export const REQUISITION_TEXT = Object.freeze({
       requester: 'Requester',
       requestDate: 'Request date',
       neededDate: 'Date needed',
+      workLocation: 'Work location',
       reason: 'Reason',
       ticketStatus: 'Recruitment status',
       status: 'Approval status',
