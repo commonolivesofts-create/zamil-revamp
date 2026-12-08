@@ -98,6 +98,17 @@ export default function AppraisalPage() {
 const loadTeam = (periodCode) => (signal) =>
   hrEmployeeServices.performance.team(periodCode, { signal })
 
+// Section loading placeholder built from the shared skeleton blocks and field
+// sizes, so it stands in for the content it replaces without moving the form.
+function FieldSkeleton({ count }) {
+  return Array.from({ length: count }, (_, index) => (
+    <div key={index} className="zrv-content-skeleton__field">
+      <span className="zrv-content-skeleton__block zrv-content-skeleton__label" />
+      <span className="zrv-content-skeleton__block zrv-content-skeleton__input" />
+    </div>
+  ))
+}
+
 // The team (and the appraiser) of the first review period loads before the form.
 function AppraisalEditor({ lookups, record }) {
   const T = EN_TEXT
@@ -170,44 +181,49 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
   const scale = arabic
     ? lookups.scale.map((item) => ({ ...item, ...APPRAISAL_SCALE_AR[item.grade] }))
     : lookups.scale
-  // Another period loads its own team; until it is ready its employee list stays empty.
+  // The team loaded before the form belongs to the initial period. Any other
+  // period loads its own team, and its employee list stays hidden until that
+  // team is ready, so no member of the previous period is shown meanwhile.
+  const usingInitialTeam = form.periodCode === initialPeriod
   const teamResource = useResource(
-    `hr-appraisal-team:${form.periodCode}`,
+    usingInitialTeam ? null : `hr-appraisal-team:${form.periodCode}`,
     loadTeam(form.periodCode),
   )
-  const team =
-    teamResource.status === 'ready'
+  const team = usingInitialTeam
+    ? initialTeam
+    : teamResource.status === 'ready'
       ? teamResource.data
-      : form.periodCode === initialPeriod
-        ? initialTeam
-        : { appraiser: initialTeam.appraiser, members: [] }
-  const teamLoading = form.periodCode !== initialPeriod && teamResource.status !== 'ready'
-  const teamNotice =
-    teamResource.status === 'ready' || form.periodCode === initialPeriod ? null : (
-      <ResourceState
-        resource={teamResource}
-        label={T.employeeStep.loadingTeam}
-        empty={T.common.empty}
-      >
-        {() => null}
-      </ResourceState>
-    )
+      : { appraiser: initialTeam.appraiser, members: [] }
+  // `error` is a failure, never loading, and `idle` means there was nothing to
+  // load. A same-key refresh keeps its `ready` status with data that belongs to
+  // the selected period, so that data stays visible while it refreshes.
+  const teamLoading = teamResource.status === 'loading'
+  const teamError = teamResource.status === 'error'
   const members = team.members
   const appraiser = saved?.appraiser ?? team.appraiser
   const selectedEmployee = members.find((member) => member.employeeId === form.employeeId) ?? null
-  const employeeLookup = useResource(
+  const employeeKey =
     selectedEmployee && !saved
       ? `hr-appraisal-employee:${form.periodCode}:${selectedEmployee.employeeId}`
-      : null,
-    (signal) =>
-      hrEmployeeServices.performance.employee(
-        selectedEmployee.employeeNumber || selectedEmployee.name,
-        form.periodCode,
-        { signal },
-      ),
+      : null
+  const employeeLookup = useResource(employeeKey, (signal) =>
+    hrEmployeeServices.performance.employee(
+      selectedEmployee.employeeNumber || selectedEmployee.name,
+      form.periodCode,
+      { signal },
+    ),
   )
-  const employee =
-    saved?.employee ?? (employeeLookup.status === 'ready' ? employeeLookup.data : selectedEmployee)
+  // The picked employee's identity is known from the team list, but the details
+  // exist only once the lookup is ready: the form never fills its detail fields
+  // from the identity, so a loading section cannot show partial information.
+  const employeeIdentity = saved?.employee ?? selectedEmployee
+  const employeeDetails =
+    saved?.employee ?? (employeeLookup.status === 'ready' ? employeeLookup.data : null)
+  const employee = employeeDetails ?? employeeIdentity
+  const employeeLoading = employeeKey !== null && employeeLookup.status === 'loading'
+  const employeeError = employeeKey !== null && employeeLookup.status === 'error'
+  const employeeEmpty =
+    employeeKey !== null && employeeLookup.status === 'ready' && !employeeLookup.data
   const period = periods.find((item) => item.code === form.periodCode) ?? periods[0]
   const today = businessToday()
   const result = appraisalResult(form, criteria, members, scale, distribution, lookups.gradeStats)
@@ -428,7 +444,7 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
   ]
   const lockedSteps = lockedStepsOf(doneSteps)
   const years = (from, serverValue) =>
-    employee ? ((serverValue ?? yearsUntil(from, period.to, today))?.toFixed(1) ?? '') : ''
+    employeeDetails ? ((serverValue ?? yearsUntil(from, period.to, today))?.toFixed(1) ?? '') : ''
 
   const listEditor = (key, label, max, min, placeholder) => {
     const items = form[key]
@@ -503,7 +519,6 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
         primary={{ label: T.save, icon: 'save', onClick: save }}
         feedback={editor.feedback}
         onDismissFeedback={editor.dismiss}
-        lookupNotice={teamNotice}
         locked={locked}
         pending={editor.pending}
         focusError={editor.focusError}
@@ -551,7 +566,9 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
                 <div>
                   <h3 className="zrv-hr-dark__title">{employee?.name || T.card.employee}</h3>
                   <div className="zrv-hr-dark__sub">
-                    {employee ? `${employee.jobTitle} · ${employee.grade}` : T.card.employeeHint}
+                    {employeeDetails
+                      ? `${employeeDetails.jobTitle} · ${employeeDetails.grade}`
+                      : T.card.employeeHint}
                   </div>
                 </div>
               </div>
@@ -575,31 +592,49 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
               <div className="zrv-hr-bar zrv-hr-es-progress" aria-hidden="true">
                 <i style={{ transform: `scaleX(${rated / criteria.length})` }} />
               </div>
+              {/* Allocations are for the selected period's team: while that team
+                  loads they stay blank instead of showing the previous one. */}
               <div
                 className="zrv-hr-es-dist"
                 role="img"
-                aria-label={`${T.card.distribution}: ${GRADES.map((grade) => `${grade} ${result.allocation[grade]}/${result.quotas[grade]}`).join(', ')}`}
+                aria-busy={teamLoading || undefined}
+                aria-label={
+                  teamLoading
+                    ? T.card.distribution
+                    : `${T.card.distribution}: ${GRADES.map((grade) => `${grade} ${result.allocation[grade]}/${result.quotas[grade]}`).join(', ')}`
+                }
               >
                 {GRADES.map((grade) => (
                   <div
                     key={grade}
-                    className={`${result.band?.grade === grade && result.complete ? 'zrv-hr-is-mine' : ''}${result.allocation[grade] > result.quotas[grade] ? ' zrv-hr-is-over' : ''}`}
+                    className={`${result.band?.grade === grade && result.complete && !teamLoading ? 'zrv-hr-is-mine' : ''}${!teamLoading && result.allocation[grade] > result.quotas[grade] ? ' zrv-hr-is-over' : ''}`}
                   >
                     <span className="zrv-hr-es-dist__c">
                       <i
                         style={{
-                          height: `${Math.min(100, (result.allocation[grade] / Math.max(result.quotas[grade], result.allocation[grade], 1)) * 100)}%`,
+                          height: teamLoading
+                            ? '0%'
+                            : `${Math.min(100, (result.allocation[grade] / Math.max(result.quotas[grade], result.allocation[grade], 1)) * 100)}%`,
                         }}
                       />
                     </span>
                     <b>{grade}</b>
                     <small>
-                      {result.allocation[grade]}/{result.quotas[grade]}
+                      {teamLoading ? '–/–' : `${result.allocation[grade]}/${result.quotas[grade]}`}
                     </small>
                   </div>
                 ))}
               </div>
-              <p className="zrv-hr-es-dist__n">{T.card.teamNote(members.length)}</p>
+              <p className="zrv-hr-es-dist__n" role="status" aria-live="polite">
+                {teamLoading ? (
+                  <>
+                    <span className="zrv-hr-sr">{`Loading ${T.employeeStep.loadingTeam}`}</span>
+                    <span className="zrv-content-skeleton__block" aria-hidden="true" />
+                  </>
+                ) : (
+                  T.card.teamNote(members.length)
+                )}
+              </p>
             </Tilt>
             <Orbit
               done={
@@ -645,27 +680,71 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
                   ))}
                 </select>
               </HrField>
-              <EmployeePicker
-                id="ap-employee"
-                label={T.employeeStep.employee}
-                required
-                tight
-                placeholder={T.employeeStep.employeePlaceholder}
-                value={employee}
-                onPick={pickEmployee}
-                error={errors.employeeId}
-                disabled={Boolean(saved) || teamLoading}
-                loading={teamLoading}
-                loadingLabel={T.employeeStep.loadingTeam}
-                searchService={searchEmployees}
-                cacheKey={`hr-appraisal-employees:${form.periodCode}`}
-                noResults={
-                  members.length
-                    ? T.employeeStep.noEmployeeMatch
-                    : T.employeeStep.noEligibleEmployees
-                }
-              />
-              {selectedEmployee && employeeLookup.status !== 'ready' && (
+              {teamLoading ? (
+                <div
+                  className="zrv-content-skeleton__field"
+                  role="status"
+                  aria-live="polite"
+                  aria-busy="true"
+                >
+                  <span className="zrv-hr-sr">{`Loading ${T.employeeStep.loadingTeam}`}</span>
+                  <span className="zrv-content-skeleton__block zrv-content-skeleton__label" />
+                  <span className="zrv-content-skeleton__block zrv-content-skeleton__input" />
+                </div>
+              ) : teamError ? null : (
+                <EmployeePicker
+                  id="ap-employee"
+                  label={T.employeeStep.employee}
+                  required
+                  tight
+                  placeholder={T.employeeStep.employeePlaceholder}
+                  value={employee}
+                  onPick={pickEmployee}
+                  error={errors.employeeId}
+                  disabled={Boolean(saved) || teamLoading}
+                  loading={teamLoading}
+                  searchService={searchEmployees}
+                  cacheKey={`hr-appraisal-employees:${form.periodCode}`}
+                  noResults={
+                    members.length
+                      ? T.employeeStep.noEmployeeMatch
+                      : T.employeeStep.noEligibleEmployees
+                  }
+                />
+              )}
+            </div>
+            {teamLoading ? (
+              <div
+                className="zrv-hr-grid zrv-hr-is-4 zrv-hr-mt"
+                role="status"
+                aria-live="polite"
+                aria-busy="true"
+              >
+                <span className="zrv-hr-sr">{`Loading ${T.employeeStep.loadingEmployee}`}</span>
+                <FieldSkeleton count={8} />
+              </div>
+            ) : teamError ? (
+              <div className="zrv-hr-mt">
+                <ResourceState
+                  resource={teamResource}
+                  label={T.employeeStep.loadingTeam}
+                  empty={T.common.empty}
+                >
+                  {() => null}
+                </ResourceState>
+              </div>
+            ) : employeeLoading ? (
+              <div
+                className="zrv-hr-grid zrv-hr-is-4 zrv-hr-mt"
+                role="status"
+                aria-live="polite"
+                aria-busy="true"
+              >
+                <span className="zrv-hr-sr">{`Loading ${T.employeeStep.loadingEmployee}`}</span>
+                <FieldSkeleton count={8} />
+              </div>
+            ) : employeeError || employeeEmpty ? (
+              <div className="zrv-hr-mt">
                 <ResourceState
                   resource={employeeLookup}
                   label={T.employeeStep.loadingEmployee}
@@ -673,30 +752,37 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
                 >
                   {() => null}
                 </ResourceState>
-              )}
-            </div>
-            <div className="zrv-hr-grid zrv-hr-is-4 zrv-hr-mt">
-              {[
-                ['employeeNumber', employee?.employeeNumber],
-                ['jobTitle', employee?.jobTitle],
-                ['grade', employee?.grade],
-                ['company', employee?.companyName],
-                ['department', employee?.departmentName],
-                ['yearsCompany', years(employee?.joinedDate, employee?.yearsInCompany)],
-                ['yearsPosition', years(employee?.positionDate, employee?.yearsInPosition)],
-                ['appraiser', appraiser.name],
-              ].map(([key, value]) => (
-                <HrField key={key} id={`ap-info-${key}`} label={T.employeeStep.info[key]}>
-                  <input
-                    id={`ap-info-${key}`}
-                    className="ux-input zrv-hr-input"
-                    readOnly
-                    value={value ?? ''}
-                    placeholder={T.common.fillsFromEmployee}
-                  />
-                </HrField>
-              ))}
-            </div>
+              </div>
+            ) : (
+              <div className="zrv-hr-grid zrv-hr-is-4 zrv-hr-mt">
+                {[
+                  ['employeeNumber', employeeDetails?.employeeNumber],
+                  ['jobTitle', employeeDetails?.jobTitle],
+                  ['grade', employeeDetails?.grade],
+                  ['company', employeeDetails?.companyName],
+                  ['department', employeeDetails?.departmentName],
+                  [
+                    'yearsCompany',
+                    years(employeeDetails?.joinedDate, employeeDetails?.yearsInCompany),
+                  ],
+                  [
+                    'yearsPosition',
+                    years(employeeDetails?.positionDate, employeeDetails?.yearsInPosition),
+                  ],
+                  ['appraiser', appraiser.name],
+                ].map(([key, value]) => (
+                  <HrField key={key} id={`ap-info-${key}`} label={T.employeeStep.info[key]}>
+                    <input
+                      id={`ap-info-${key}`}
+                      className="ux-input zrv-hr-input"
+                      readOnly
+                      value={value ?? ''}
+                      placeholder={T.common.fillsFromEmployee}
+                    />
+                  </HrField>
+                ))}
+              </div>
+            )}
             <h3 className="zrv-hr-subh">{T.employeeStep.scale}</h3>
             <ul className="zrv-hr-es-scale">
               {scale.map((item) => (
