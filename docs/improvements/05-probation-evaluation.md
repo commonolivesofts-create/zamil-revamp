@@ -223,3 +223,19 @@ normalize on all numeric fields.
 8. Should a "Convert to Permanent / Confirmed" status automatically trigger an appraisal record, or
    only offer a draft hand-off?
 9. May we resolve the duplicate `probationForm.js` / `probationModel.js` models as part of this work?
+
+## 12. Implemented minimum — 2026-12-08
+
+The approved first phase adds Probation's own Workflow Manager V2 submit/resubmit integration and
+approval history. It retains the current evaluation form, score bands, four stored status values,
+record access rules, and existing `HR.PROBATION_EVALUATIONS` permissions. V2 outcomes update the
+existing `REQUEST_STATUS`; Returned and Cancelled map to `DRAFT`. No business-table columns,
+permissions, employment decisions, checkpoint reviews, or cross-module hand-offs were added.
+
+The module uses `PROBATION_EVALUATION`, the code suggested in Guide 14. The Oracle TEST catalog
+could not be reached on 2026-12-08, so the code, published mapping, workflow and level-two approver
+remain unverified. The current repository has a shared standard-PAF criteria fallback when a type
+has no stored full set; the older TEST comparison reports only Department Managers had a set.
+HR must confirm the fallback for all five types, and the owner must confirm the legacy `EPRBF`
+bypass and single-engine behavior, before Workflow Manager V2 is switched on. This implementation
+does not activate the workflow or write to Oracle.

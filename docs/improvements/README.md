@@ -1,7 +1,7 @@
 # HR Recruitment — Improvement & Modernization Library
 
-> **Status: Under owner review.** No product-feature scope is approved yet. The approved first step is
-> documentation correction in file 00. Follow the [review and implementation plan](HR-RECRUITMENT-PLAN.md).
+> **Status: Owner-approved scopes are being implemented incrementally.** Follow the
+> [review and implementation plan](HR-RECRUITMENT-PLAN.md) for completed and pending work.
 > Read [`00-cross-cutting.md`](00-cross-cutting.md) first, then review one module at a time.
 > Each module file ends with **Open questions for the owner** — resolve those before coding.
 
@@ -33,9 +33,10 @@ requirements. The review will prioritize:
 | 2 | [`02-interview-assessment.md`](02-interview-assessment.md) | Interview Assessment | 1061 | `client/src/features/hr/recruitment/interview-assessment` | Proposal |
 | 3 | [`03-employment-offer.md`](03-employment-offer.md) | Employment Offer | 1062 | `client/src/features/hr/recruitment/employment-offer` | Proposal |
 | 4 | [`04-orientation-training.md`](04-orientation-training.md) | Orientation Training (New Hire Training) | 1101 | `client/src/features/hr/recruitment/orientation-training` | Proposal |
-| 5 | [`05-probation-evaluation.md`](05-probation-evaluation.md) | Probation Evaluation | 1064 | `client/src/features/hr/recruitment/probation-evaluation` | Proposal |
+| 5 | [`05-probation-evaluation.md`](05-probation-evaluation.md) | Probation Evaluation | 1064 | `client/src/features/hr/recruitment/probation-evaluation` | Proposal; minimum V2 integration implemented, Go Live blocked |
 
 Backend counterparts live under `server/src/modules/hr/recruitment/` in form-specific subfolders.
+The current Probation implementation plan is [`05-probation-evaluation-implementation-plan.md`](05-probation-evaluation-implementation-plan.md).
 
 ---
 
@@ -55,7 +56,8 @@ These are **not** suggestions. They come from `docs/FORM-UX-QUALITY.md`, `docs/A
    (the form specs call it **G1**). Where a proposal says "new field", the module file states
    whether it fits an existing `ATTRIBUTE*` column, is derived/computed, or needs DDL.
 5. **No new workflow / approval / email / status transitions** until the owner explicitly approves
-   the change. Requisition and interview already have V2 submit integrations; future proposals must
+   the change. Requisition, interview, Production Orientation and Probation have module-specific V2
+   integration code; live configuration is a separate operational gate. Future proposals must
    distinguish existing behavior from additional workflow changes.
 6. **No invented table/column/endpoint/permission.** If the repo and the proposal disagree, stop and ask.
 7. **Respect approved KSA-specific rules** for currency, dates, Arabic text, and work calendars where a
