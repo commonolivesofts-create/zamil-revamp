@@ -8,6 +8,7 @@ import {
 } from '../../modules/workflow-manager-v2/index.js';
 import { registerRequisitionWorkflow } from '../../modules/hr/recruitment/personnel-requisition/requisition.workflow.js';
 import { registerOrientationTrainingWorkflow } from '../../modules/hr/recruitment/orientation-training/orientationTraining.workflow.js';
+import { registerProbationEvaluationWorkflow } from '../../modules/hr/recruitment/probation-evaluation/probationEvaluation.workflow.js';
 
 /**
  * Prepares the shared Workflow Manager V2 runtime (for form integrations such as requisitions)
@@ -39,6 +40,11 @@ export function prepareWorkflowIntegration(appConfig, deps, shared) {
     registerOrientationTrainingWorkflow({
       runtime: wf2Runtime,
       repository: deps.orientationTrainingRepository,
+      holds: (userId, permission) => authorizationService.holds(userId, permission),
+    });
+    registerProbationEvaluationWorkflow({
+      runtime: wf2Runtime,
+      repository: deps.probationEvaluationRepository,
       holds: (userId, permission) => authorizationService.holds(userId, permission),
     });
   }

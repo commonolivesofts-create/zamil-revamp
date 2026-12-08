@@ -176,6 +176,7 @@ describe('API documentation', () => {
       ['get', '/lookups/requestor'],
       ['get', '/lookups/employee-details'],
       ['get', '/{headerId}'],
+      ['post', '/{headerId}/submit'],
       ['put', '/{headerId}'],
       ['delete', '/{headerId}'],
     ];

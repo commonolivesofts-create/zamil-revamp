@@ -3425,16 +3425,64 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/hr/probation-evaluations/{headerId}/submit:
+    post:
+      operationId: submitProbationEvaluation
+      tags: [HR Probation Evaluations]
+      summary: Submit a probation evaluation for approval
+      description: >-
+        The preparer or HR may submit a saved DRAFT or REJECTED evaluation. The server rechecks
+        every rating and both comments, then starts or resumes Workflow Manager V2. A V2-rejected
+        cycle is resubmitted as a new cycle; a legacy REJECTED record without a V2 cycle starts a
+        first V2 cycle. Queued email is sent after the database transaction commits. Requires
+        `HR.PROBATION_EVALUATIONS:UPDATE` and the X-CSRF-Token header. Returns
+        `APPROVAL_NOT_LIVE` until the form is configured and switched on.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: headerId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200':
+          description: Submitted, resubmitted, or resumed approval.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [headerId, requestStatus, eventCode]
+                        properties:
+                          headerId: { $ref: '#/components/schemas/Id' }
+                          requestStatus: { type: string, const: INPROCESS }
+                          eventCode: { type: string, enum: [SUBMIT, RESUBMIT] }
+                          cycleNo: { type: [integer, 'null'] }
+                          resumed: { type: boolean }
+                          alreadySubmitted: { type: boolean }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccessDenied' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /api/v1/hr/probation-evaluations/{headerId}:
     get:
       operationId: getProbationEvaluation
       tags: [HR Probation Evaluations]
       summary: Read a probation evaluation
       description: >-
-        Returns the header and ordered evaluation lines. Requires `HR.PROBATION_EVALUATIONS:VIEW`.
-        Record access (also for PUT and DELETE): the creator, an HR user (XXZP_HR lookup) or a user
-        in the evaluated employee's department (XX_DIGI_EMP_MASTER.ORGANIZATION_ID) holding
-        `HR.PROBATION_EVALUATIONS:VIEW`; anyone else receives 403 `FORBIDDEN`.
+        Returns the header, ordered evaluation lines and Workflow Manager V2 approval history.
+        Requires `HR.PROBATION_EVALUATIONS:VIEW`. Record access for GET also includes requester,
+        HR, same-department users holding VIEW, and approval participants holding VIEW. PUT and
+        DELETE retain the existing creator, HR and same-department access rule.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: headerId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
@@ -22210,6 +22258,60 @@ components:
         lines:
           type: array
           items: { $ref: '#/components/schemas/ProbationEvaluationLine' }
+        approval: { $ref: '#/components/schemas/ProbationApproval' }
+    ProbationApproval:
+      type: object
+      required: [live, cycles]
+      properties:
+        live: { type: boolean }
+        cycles:
+          type: array
+          items: { $ref: '#/components/schemas/ProbationApprovalCycle' }
+    ProbationApprovalCycle:
+      type: object
+      required: [cycleNo, eventCode, status, stages, tasks, actions]
+      properties:
+        cycleNo: { type: integer }
+        eventCode: { type: string }
+        status: { type: string, enum: [IN_PROCESS, RETURNED, APPROVED, REJECTED, CANCELLED] }
+        currentStageNo: { type: [integer, 'null'] }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        submittedByName: { type: [string, 'null'] }
+        completedAt: { type: [string, 'null'], format: date-time }
+        stages:
+          type: array
+          items:
+            type: object
+            required: [stageNo, levelName, status]
+            properties:
+              stageNo: { type: integer }
+              levelName: { type: string }
+              status: { type: string }
+              completedAt: { type: [string, 'null'], format: date-time }
+        tasks:
+          type: array
+          items:
+            type: object
+            required: [status]
+            properties:
+              stageNo: { type: [integer, 'null'] }
+              holderName: { type: [string, 'null'] }
+              originalName: { type: [string, 'null'] }
+              status: { type: string }
+              outcome: { type: [string, 'null'] }
+              dueAt: { type: [string, 'null'], format: date-time }
+              completedAt: { type: [string, 'null'], format: date-time }
+        actions:
+          type: array
+          items:
+            type: object
+            required: [actionCode]
+            properties:
+              actionCode: { type: string }
+              actorName: { type: [string, 'null'] }
+              toName: { type: [string, 'null'] }
+              comment: { type: [string, 'null'] }
+              actedAt: { type: [string, 'null'], format: date-time }
     ProbationEvaluationEmployeeDetails:
       type: object
       properties:
