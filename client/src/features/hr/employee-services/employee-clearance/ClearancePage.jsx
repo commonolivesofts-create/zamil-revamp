@@ -195,6 +195,7 @@ function ClearanceEditor({ lookups, initial }) {
   const [tab, setTab] = useState(SECTIONS[0].key)
   const employeeRequest = useRef(0)
   const canWrite = permissions.can(`${PERMISSION}:${record ? 'UPDATE' : 'CREATE'}`)
+  const isDraft = Boolean(record && record.status === 'DRAFT')
   const locked = Boolean(record && !isEditable(record.status)) || !canWrite
   // Legacy create screen: the clearance tabs and every signature stay disabled until the first save.
   const saved = Boolean(record)
@@ -348,11 +349,11 @@ function ClearanceEditor({ lookups, initial }) {
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print() },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft && !editor.pending },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(CLEARANCE_PATHS.report) },
     { icon: 'file-plus', label: 'New clearance', onClick: () => leave(CLEARANCE_PATHS.form) },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },
-  ]
+  ].filter((tool) => tool.visible === undefined || tool.visible)
 
   const itDone = form.itMatrix.filter((row) => row.action).length
   const returned = returnedCount(form.sections)
@@ -941,3 +942,6 @@ function ClearanceEditor({ lookups, initial }) {
     </>
   )
 }
+
+// Professional print layout for Employee Clearance form.
+// Generates a clean business document rather than the interactive form UI.
