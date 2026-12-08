@@ -54,6 +54,7 @@ export function installInterviewAssessments(
   const toReadHeader = (h) => ({
     headerId: h.headerId,
     candidateName: h.candidateName,
+    candidateSource: h.candidateSource ?? null,
     positionName: h.positionName,
     requisitionNo: h.requisitionNo,
     attribute3: h.attribute3,
@@ -189,6 +190,7 @@ export function installInterviewAssessments(
           ) {
             return false;
           }
+          if (f.candidateSource && h.candidateSource !== f.candidateSource) return false;
           if (f.requisitionNo && h.requisitionNo.toUpperCase() !== f.requisitionNo.toUpperCase()) {
             return false;
           }
@@ -228,6 +230,7 @@ export function installInterviewAssessments(
             headerId: h.headerId,
             intNo: h.intNo,
             candidateName: h.candidateName,
+            candidateSource: h.candidateSource ?? null,
             positionName: h.positionName,
             nationality: h.nationality,
             interviewDate: h.interviewDate,
@@ -256,10 +259,15 @@ export function installInterviewAssessments(
       );
     },
 
-    async updateHeaderSection(_c, { headerId, updatedBy, ...fields }) {
+    async updateHeaderSection(_c, { headerId, updatedBy, candidateSource, ...fields }) {
       const h = headerOf(headerId);
       if (!h) return false;
-      Object.assign(h, fields, { updatedAt: store.now(), updatedBy });
+      Object.assign(
+        h,
+        fields,
+        candidateSource !== null && candidateSource !== undefined ? { candidateSource } : {},
+        { updatedAt: store.now(), updatedBy },
+      );
       return true;
     },
     async mergePersonalSpec(_c, { headerId, createdBy, updatedBy, ...fields }) {
@@ -369,6 +377,7 @@ export function installInterviewAssessments(
     interviewDate = '25-Oct-2026',
     division = 'Food',
     interviewType = 'Online',
+    candidateSource = null,
     nationality = 'Saudi',
     children = true,
     headerId,
@@ -380,6 +389,7 @@ export function installInterviewAssessments(
       uuid: `seed-uuid-${id}`,
       intNo: `${attribute3}-${id.padStart(3, '0')}`,
       candidateName,
+      candidateSource,
       positionName,
       requisitionNo,
       attribute3,

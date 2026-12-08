@@ -3516,6 +3516,18 @@ paths:
                             type: string
                           evaluationStatus:
                             type: string
+                          candidateSource:
+                            enum:
+                              [
+                                DIRECT_APPLICATION,
+                                EMPLOYEE_REFERRAL,
+                                JOB_BOARD,
+                                RECRUITMENT_AGENCY,
+                                WALK_IN,
+                                CAMPUS_JOB_FAIR,
+                                INTERNAL_MOBILITY,
+                                OTHER,
+                              ]
                           requisitionNo:
                             type: string
                           positionName:
@@ -3582,6 +3594,21 @@ paths:
           in: query
           schema:
             enum: [Passed, Hold, Failed]
+        - name: candidateSource
+          in: query
+          description: Exact controlled source code stored in header ATTRIBUTE5.
+          schema:
+            enum:
+              [
+                DIRECT_APPLICATION,
+                EMPLOYEE_REFERRAL,
+                JOB_BOARD,
+                RECRUITMENT_AGENCY,
+                WALK_IN,
+                CAMPUS_JOB_FAIR,
+                INTERNAL_MOBILITY,
+                OTHER,
+              ]
         - name: requisitionNo
           in: query
           schema:
@@ -3659,7 +3686,8 @@ paths:
       description: >-
         Inserts the header and the three section rows (XXZP_PERSONAL_SPEC_T,
         XXZP_JOB_COMPETENCY_T, XXZP_INTERVIEW_EVAL_T) in ONE transaction. The
-        requisitionNo must be an approved requisition (XXZPI_PER_REQUISITIONS_ALL,
+        candidateSource must be a controlled lookup value and requisitionNo must be an approved
+        requisition (XXZPI_PER_REQUISITIONS_ALL,
         REQUISITION_STATUS 'Approved'); the totals rate9 / cRating7 are recomputed
         server-side from the numeric ratings; empty text stores '-', empty numbers
         store 0; business dates travel as 'YYYY-MM-DD' and are stored as 'DD-Mon-YY'.
@@ -3677,7 +3705,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InterviewAssessmentWrite'
+              $ref: '#/components/schemas/InterviewAssessmentCreate'
       responses:
         '201':
           description: Created.
@@ -3736,6 +3764,58 @@ paths:
                           properties:
                             code: { type: string, example: '300000003618177' }
                             name: { type: string, example: IPP }
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/hr/interview-assessments/lookups/candidate-sources:
+    get:
+      operationId: listInterviewAssessmentCandidateSources
+      tags: [HR Interview Assessments]
+      summary: Candidate source lookup
+      description: >-
+        Controlled values stored in interview header ATTRIBUTE5 and used by the assessment form
+        and report filter. Requires HR.INTERVIEW_ASSESSMENTS:VIEW. No query parameters are accepted.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          required: [code, name]
+                          properties:
+                            code:
+                              enum:
+                                [
+                                  DIRECT_APPLICATION,
+                                  EMPLOYEE_REFERRAL,
+                                  JOB_BOARD,
+                                  RECRUITMENT_AGENCY,
+                                  WALK_IN,
+                                  CAMPUS_JOB_FAIR,
+                                  INTERNAL_MOBILITY,
+                                  OTHER,
+                                ]
+                            name: { type: string }
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -3953,7 +4033,9 @@ paths:
         whole payload) in ONE transaction. Missing section rows are created (MERGE);
         the totals are recomputed; the mirror columns INTERVIEWED_BY / INTERVIEWEDBY2 /
         INTERVIEWEDBY3 / ATTRIBUTE3 on the header follow the payload. STATUS is never
-        changed. The same requisition, normalization and date rules as insert apply.
+        changed. The same requisition, normalization and date rules as insert apply. candidateSource
+        is optional on update so legacy assessments may remain blank; an omitted or blank value
+        preserves the stored source.
         Requires `HR.INTERVIEW_ASSESSMENTS:UPDATE` and the `X-CSRF-Token` header.
       security:
         - sessionCookie: []
@@ -22916,6 +22998,20 @@ components:
       description: Stored text limits use UTF-8 bytes in the Oracle columns.
       properties:
         candidateName: { type: string, maxLength: 200 }
+        candidateSource:
+          enum:
+            [
+              DIRECT_APPLICATION,
+              EMPLOYEE_REFERRAL,
+              JOB_BOARD,
+              RECRUITMENT_AGENCY,
+              WALK_IN,
+              CAMPUS_JOB_FAIR,
+              INTERNAL_MOBILITY,
+              OTHER,
+              '',
+            ]
+          description: ATTRIBUTE5 candidate source; optional on update for pre-existing rows.
         requisitionNo:
           type: string
           maxLength: 50
@@ -22964,6 +23060,14 @@ components:
         personalSpec: { $ref: '#/components/schemas/InterviewAssessmentPersonalSpec' }
         jobCompetency: { $ref: '#/components/schemas/InterviewAssessmentJobCompetency' }
         evaluation: { $ref: '#/components/schemas/InterviewAssessmentEvaluation' }
+    InterviewAssessmentCreate:
+      allOf:
+        - $ref: '#/components/schemas/InterviewAssessmentWrite'
+        - type: object
+          required: [candidateSource]
+          properties:
+            candidateSource:
+              not: { const: '' }
     InterviewAssessmentCreated:
       type: object
       required: [headerId, intNo, uuid]
@@ -22984,6 +23088,21 @@ components:
         candidateName: { type: string }
         positionName: { type: string }
         requisitionNo: { type: string }
+        candidateSource:
+          type: [string, 'null']
+          enum:
+            [
+              DIRECT_APPLICATION,
+              EMPLOYEE_REFERRAL,
+              JOB_BOARD,
+              RECRUITMENT_AGENCY,
+              WALK_IN,
+              CAMPUS_JOB_FAIR,
+              INTERNAL_MOBILITY,
+              OTHER,
+              null,
+            ]
+          description: Header ATTRIBUTE5; null on legacy rows created before source capture.
         attribute3: { type: string }
         nationality: { type: string }
         materialStatus: { type: string }
@@ -23063,6 +23182,20 @@ components:
           type: string
           description: Stored legacy 'DD-Mon-YY' form, as returned by the listing.
         requisitionNo: { type: string }
+        candidateSource:
+          type: [string, 'null']
+          enum:
+            [
+              DIRECT_APPLICATION,
+              EMPLOYEE_REFERRAL,
+              JOB_BOARD,
+              RECRUITMENT_AGENCY,
+              WALK_IN,
+              CAMPUS_JOB_FAIR,
+              INTERNAL_MOBILITY,
+              OTHER,
+              null,
+            ]
         division: { type: string }
         interviewType: { type: string }
         createdBy: { $ref: '#/components/schemas/Id' }

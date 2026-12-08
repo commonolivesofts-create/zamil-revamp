@@ -27,7 +27,7 @@ export async function insertHeader(connection, h) {
         INTERVIEW_DATE, INTERVIEW_TIME, INTERVIEW_TYPE, SECONDARY_EDUCATION, SECONDARY_EDUCATION_CHK,
         LAST_POSITION_HELD, COMPANY_NAME, RELEVANT_YEARS_EXPERIENCE, INTERVIEWED_BY,
         PERSONAL_SPEC_TOTAL, PERSONAL_SPEC_RESULT, JOB_COMPETENCY_TOTAL, JOB_COMPETENCY_RESULT,
-        CREATED_BY, CREATION_DATE, ATTRIBUTE3, ATTRIBUTE4, STATUS,
+        CREATED_BY, CREATION_DATE, ATTRIBUTE3, ATTRIBUTE4, ATTRIBUTE5, STATUS,
         INTERVIEWEDBY2, INTERVIEWEDBY3, LOCATION, CURR_EMPLOYER, JOINING, MAJOR, DIVISION,
         CUR_SAL_BASIC, EXP_SAL_BASIC, CUR_SAL_TOTAL, EXP_SAL_TOTAL)
      VALUES
@@ -35,7 +35,7 @@ export async function insertHeader(connection, h) {
         TO_DATE(:interviewDate, 'DD-Mon-YY'), :interviewTime, :interviewType, :secondaryEducation, :secondaryEducationChk,
         :lastPositionHeld, :companyName, NVL(:relevantYearsExperience, 0), :interviewedBy,
         NVL(:personalSpecTotal, 0), :personalSpecResult, NVL(:jobCompetencyTotal, 0), :jobCompetencyResult,
-        :createdBy, SYSDATE, :attribute3, :requisitionNo, :status,
+        :createdBy, SYSDATE, :attribute3, :requisitionNo, :candidateSource, :status,
         :interviewedBy2, :interviewedBy3, :location, :currentEmployer,
         TO_DATE(:joining, 'DD-Mon-YY'), :major, :division,
         :curSalBasic, :expSalBasic, :curSalTotal, :expSalTotal)
@@ -109,6 +109,7 @@ const mapHeader = (row) => ({
   candidateName: row.CANDIDATE_NAME,
   positionName: row.POSITION_NAME,
   requisitionNo: row.ATTRIBUTE4,
+  candidateSource: row.ATTRIBUTE5,
   attribute3: row.ATTRIBUTE3,
   nationality: row.NATIONALITY,
   materialStatus: row.MARITAL_STATUS,
@@ -145,7 +146,7 @@ const mapHeader = (row) => ({
 });
 
 const HEADER_COLUMNS = `
-  INT.HEADER_ID, INT.CANDIDATE_NAME, INT.POSITION_NAME, INT.ATTRIBUTE4, INT.ATTRIBUTE3,
+  INT.HEADER_ID, INT.CANDIDATE_NAME, INT.POSITION_NAME, INT.ATTRIBUTE4, INT.ATTRIBUTE5, INT.ATTRIBUTE3,
   INT.NATIONALITY, INT.MARITAL_STATUS, INT.AGE,
   TO_CHAR(INT.INTERVIEW_DATE, 'DD-Mon-YY') AS INTERVIEW_DATE, INT.INTERVIEW_TIME, INT.INTERVIEW_TYPE,
   INT.SECONDARY_EDUCATION, INT.SECONDARY_EDUCATION_CHK, INT.LAST_POSITION_HELD, INT.COMPANY_NAME,
@@ -294,6 +295,7 @@ const FILTERS = Object.freeze({
                  OR UPPER(INV.POSITION_NAME) LIKE :search ESCAPE '\\')`,
   status: () => 'UPPER(INV.STATUS) = UPPER(:status)',
   evaluationStatus: () => 'UPPER(EVAL.STATUS) = UPPER(:evaluationStatus)',
+  candidateSource: () => 'UPPER(INV.ATTRIBUTE5) = UPPER(:candidateSource)',
   requisitionNo: () => 'UPPER(INV.ATTRIBUTE4) = UPPER(:requisitionNo)',
   positionName: () => "UPPER(INV.POSITION_NAME) LIKE '%'||UPPER(:positionName)||'%'",
   division: () => 'UPPER(INV.DIVISION) = UPPER(:division)',
@@ -305,7 +307,8 @@ const FILTERS = Object.freeze({
 const LIST_COLUMNS = `
   INV.HEADER_ID, INV.CANDIDATE_NAME, INV.POSITION_NAME, INV.NATIONALITY,
   TO_CHAR(INV.INTERVIEW_DATE, 'DD-Mon-YY') AS INTERVIEW_DATE, INV.INT_NO,
-  INV.ATTRIBUTE4 AS REQUISITION_NO, INV.DIVISION, INV.INTERVIEW_TYPE,
+  INV.ATTRIBUTE4 AS REQUISITION_NO, INV.ATTRIBUTE5 AS CANDIDATE_SOURCE,
+  INV.DIVISION, INV.INTERVIEW_TYPE,
   INV.CREATED_BY, TO_CHAR(INV.CREATION_DATE, 'YYYY-MM-DD') AS CREATION_DATE,
   INV.STATUS AS HEADER_STATUS, EVAL.STATUS AS EVALUATION_STATUS,
   INV.PERSONAL_SPEC_TOTAL, INV.JOB_COMPETENCY_TOTAL,
@@ -323,6 +326,7 @@ const mapListItem = (row) => ({
   nationality: row.NATIONALITY,
   interviewDate: row.INTERVIEW_DATE,
   requisitionNo: row.REQUISITION_NO,
+  candidateSource: row.CANDIDATE_SOURCE,
   division: row.DIVISION,
   interviewType: row.INTERVIEW_TYPE,
   createdBy: row.CREATED_BY,
@@ -443,6 +447,7 @@ export async function updateHeaderSection(connection, h) {
             COMPANY_NAME = :companyName,
             RELEVANT_YEARS_EXPERIENCE = NVL(:relevantYearsExperience, 0),
             ATTRIBUTE4 = :requisitionNo,
+            ATTRIBUTE5 = COALESCE(:candidateSource, ATTRIBUTE5),
             LOCATION = :location,
             CURR_EMPLOYER = :currentEmployer,
             JOINING = TO_DATE(:joining, 'DD-Mon-YY'),

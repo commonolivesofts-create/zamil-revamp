@@ -136,6 +136,7 @@ describe('API documentation', () => {
       ['get', ''],
       ['post', ''],
       ['get', '/lookups/payroll-units'],
+      ['get', '/lookups/candidate-sources'],
       ['get', '/lookups/nationalities'],
       ['get', '/lookups/requisitions'],
       ['get', '/lookups/employees'],
