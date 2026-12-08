@@ -274,8 +274,12 @@ describe('API documentation', () => {
       ['get', '/lookups/business-units'],
       ['get', '/lookups/number-to-arabic'],
       ['get', '/lookups/hijri-date'],
+      ['get', '/lookups/salary-band'],
       ['get', '/{headerId}'],
       ['post', '/{headerId}/accept'],
+      ['post', '/{headerId}/send'],
+      ['get', '/{headerId}/versions'],
+      ['get', '/{headerId}/versions/{versionNo}'],
       ['put', '/{headerId}'],
       ['delete', '/{headerId}'],
     ];

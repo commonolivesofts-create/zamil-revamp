@@ -4605,6 +4605,123 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/hr/employment-offers/lookups/salary-band:
+    get:
+      operationId: getEmploymentOfferSalaryBand
+      tags: [Employment Offers]
+      summary: Look up approved basic salary and headcount acceptance for a requisition
+      description: Each summary is independently null when unavailable or when the caller is outside HR.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: reqNo
+          in: query
+          required: true
+          schema: { type: string, pattern: '^(?=.*[1-9])[0-9]{1,38}$' }
+      responses:
+        '200':
+          description: The monthly basic salary range in SAR and the accepted and approved counts.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          salaryBand:
+                            type: [object, 'null']
+                            properties:
+                              min: { type: number }
+                              max: { type: number }
+                          headcountAcceptance:
+                            type: [object, 'null']
+                            properties:
+                              accepted: { type: integer, minimum: 0 }
+                              approved: { type: integer, minimum: 1 }
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+  /api/v1/hr/employment-offers/{headerId}/send:
+    post:
+      operationId: markEmploymentOfferSent
+      tags: [Employment Offers]
+      summary: Record external delivery of a saved offer
+      description: HR only. Stores an immutable bilingual version and returns its offer number and version number.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: headerId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [acceptByDate]
+              properties:
+                acceptByDate: { type: string, format: date }
+      responses:
+        '200':
+          description: Sent version recorded, or the identical latest version returned on retry.
+        '400':
+          description: Invalid date or date precedes the offer date.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          description: Offer not found.
+        '409':
+          description: Offer is not a saved draft with one benefits line.
+  /api/v1/hr/employment-offers/{headerId}/versions:
+    get:
+      operationId: listSentEmploymentOfferVersions
+      tags: [Employment Offers]
+      summary: List sent versions of an accessible offer
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: headerId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+      responses:
+        '200':
+          description: Sent versions in descending version order, plus whether HR may mark the offer sent.
+        '404':
+          description: Offer not found.
+  /api/v1/hr/employment-offers/{headerId}/versions/{versionNo}:
+    get:
+      operationId: getSentEmploymentOfferVersion
+      tags: [Employment Offers]
+      summary: Read an immutable sent offer snapshot
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: headerId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+        - name: versionNo
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Sent metadata and the bilingual offer snapshot.
+        '404':
+          description: Offer or version not found.
   /api/v1/hr/employment-offers/{headerId}/accept:
     post:
       operationId: recordEmploymentOfferAcceptance
@@ -4612,10 +4729,10 @@ paths:
       summary: Record actual offer acceptance and update linked recruitment status
       description: >-
         Requires offer UPDATE permission, CSRF and server-verified HR membership.
-        Locks the offer and linked requisition and atomically stores offer status Accepted,
-        requisition ATTRIBUTE1 Accepted (Offer Accepted) and the actual acceptance date in
-        ATTRIBUTE14. Approval status is untouched. Identical retries are idempotent;
-        a different acceptance or a non-open requisition returns 409.
+        Locks the offer and linked requisition, checks remaining approved headcount, and
+        stores the offer's actual acceptance date. The requisition remains Open until
+        the last approved position is accepted, then records Offer Accepted and the final
+        acceptance date. Approval status is untouched. Identical retries are idempotent.
       security:
         - sessionCookie: []
       parameters:
@@ -4640,7 +4757,7 @@ paths:
                 reason: { type: string, maxLength: 1000 }
       responses:
         '200':
-          description: Offer and requisition acceptance recorded atomically.
+          description: Offer acceptance recorded and requisition updated atomically if headcount is filled.
           content:
             application/json:
               schema:
@@ -4663,7 +4780,7 @@ paths:
         '404':
           description: Offer not found.
         '409':
-          description: Requisition link is missing or ambiguous, recruitment is not open, or acceptance is already recorded.
+          description: Requisition link is missing or ambiguous, recruitment is not open, or all approved positions are filled.
   /api/v1/hr/employment-offers/{headerId}:
     get:
       operationId: getEmploymentOffer

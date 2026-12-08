@@ -480,7 +480,7 @@ function offerRecord(data) {
   const updatedAt = data.updatedAt ?? data.createdAt
   return readOffer({
     offerId: String(data.headerId),
-    offerNumber: null,
+    offerNumber: data.offerNumber ?? null,
     status: backendOfferStatus(data.status),
     canRecordAcceptance: data.canRecordAcceptance === true,
     acceptedDate: data.acceptedDate ?? null,
@@ -1231,6 +1231,24 @@ export function createOfferService({ client }) {
     async accept(id, acceptedDate, reason = '') {
       await client.post(`${OFFERS_BASE}/${segment(id)}/accept`, { acceptedDate, reason })
       return getById(id)
+    },
+    async listSentVersions(id, { signal } = {}) {
+      return (await client.get(`${OFFERS_BASE}/${segment(id)}/versions`, { signal })).data
+    },
+    async getCompensationSummary(reqNo, { signal } = {}) {
+      const result = await client.get(`${OFFERS_BASE}/lookups/salary-band`, {
+        params: { reqNo },
+        signal,
+        retryRead: false,
+      })
+      return result.data
+    },
+    async markSent(id, acceptByDate) {
+      return (await client.post(`${OFFERS_BASE}/${segment(id)}/send`, { acceptByDate })).data
+    },
+    async getSentVersion(id, versionNo) {
+      const { data } = await client.get(`${OFFERS_BASE}/${segment(id)}/versions/${segment(versionNo)}`)
+      return offerRecord({ ...data.snapshot, offerNumber: data.offerNumber })
     },
   })
 }
