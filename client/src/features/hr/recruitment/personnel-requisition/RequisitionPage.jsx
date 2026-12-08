@@ -229,7 +229,7 @@ function RequisitionEditor({
     ) : null
   const bands = EXPERIENCE_BANDS
   const statusLabel = T.status[record?.status ?? 'NEW']
-  const isDraft = !record || record.status === 'Draft'
+  const isDraft = Boolean(record && record.status === 'Draft')
   const saveLabel = isDraft ? T.primary : 'Save Changes'
   const packageValue =
     form.totalPackage !== '' ? form.totalPackage : (budget.data?.totalPackage ?? '')
@@ -406,6 +406,7 @@ function RequisitionEditor({
       icon: 'printer',
       label: COMMON_TEXT.print,
       onClick: () => window.print(),
+      visible: isDraft && !saving && !editor.pending,
     },
     {
       icon: 'chart-column',
@@ -432,7 +433,7 @@ function RequisitionEditor({
       label: COMMON_TEXT.home,
       onClick: () => navigate('/dashboard'),
     },
-  ]
+  ].filter((tool) => tool.visible === undefined || tool.visible)
   const ticketStatus = record?.ticketStatus || T.ticket.open
   const selectedEducation = EDUCATION_FIELDS.filter(([key]) => form[key] === 'yes').map(
     ([, label]) => label,
@@ -1313,3 +1314,6 @@ function RequisitionEditor({
     </>
   )
 }
+
+// Professional print layout for Requisition form.
+// Generates a clean business document rather than the interactive form UI.

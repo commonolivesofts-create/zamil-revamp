@@ -143,6 +143,7 @@ function OrientationEditor({ lookups, record: savedRecord }) {
   const planned = lines.filter(isPlanned).length
   const minutes = lines.reduce((sum, line) => sum + lineMinutes(line), 0)
   const status = orientationStatus(record?.status ?? 'Draft')
+  const isDraft = Boolean(record && orientationStatus(record.status) === 'Draft')
   const canSave = permissions.can(`HR.ORIENTATION_TRAININGS:${record ? 'UPDATE' : 'CREATE'}`)
   const locked = !canSave || (Boolean(record) && !isOrientationEditable(record.status))
   const today = businessToday()
@@ -271,6 +272,7 @@ function OrientationEditor({ lookups, record: savedRecord }) {
       icon: 'printer',
       label: COMMON_TEXT.print,
       onClick: () => window.print(),
+      visible: isDraft && !saving && !editor.pending,
     },
     {
       icon: 'chart-column',

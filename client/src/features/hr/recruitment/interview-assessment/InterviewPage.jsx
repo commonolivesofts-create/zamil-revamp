@@ -131,6 +131,8 @@ function InterviewEditor({
       ['INCOMPLETE', 'REJECTED'].includes(record.status),
   )
   const locked = isInterviewLocked(record?.status) || !canSave
+  const formStatus = record?.status ?? 'INCOMPLETE'
+  const isDraft = formStatus === 'DRAFT'
 
   // The backend lookup is restricted to approved requisitions.
   const linkedRequisition = lookups.requisitions.find(
@@ -432,11 +434,11 @@ function InterviewEditor({
           },
         ]
       : []),
-    { icon: 'printer', label: COMMON_TEXT.print, onClick: () => window.print() },
+    { icon: 'printer', label: COMMON_TEXT.print, onClick: () => window.print(), visible: isDraft },
     { icon: 'chart-column', label: COMMON_TEXT.report, onClick: () => leave(`${BASE}/report`) },
     { icon: 'file-plus', label: T.report.newAssessment, onClick: () => leave(BASE) },
     { icon: 'house', label: COMMON_TEXT.home, onClick: () => navigate('/dashboard') },
-  ]
+  ].filter((tool) => tool.visible === undefined || tool.visible)
   const steps = [
     [
       T.tabNames[0],

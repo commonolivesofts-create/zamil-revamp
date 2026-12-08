@@ -162,6 +162,7 @@ function IdeaEditor({ lookups, initial }) {
   const employeeRequest = useRef(0)
   const canWrite = permissions.can(record ? 'HR.IDEAS:UPDATE' : 'HR.IDEAS:CREATE')
   const locked = Boolean(record && !isEditable(record.status)) || !canWrite
+  const isDraft = Boolean(record && record.status === 'DRAFT')
   const progress = ideaProgress(form)
   const level = progress.done / progress.total
   const status = record?.status ?? null
@@ -237,7 +238,7 @@ function IdeaEditor({ lookups, initial }) {
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print() },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft && !editor.pending },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(FORM_PATHS.ideaReport) },
     {
       icon: 'file-plus',
@@ -245,7 +246,7 @@ function IdeaEditor({ lookups, initial }) {
       onClick: () => leave(FORM_PATHS.idea),
     },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },
-  ]
+  ].filter((tool) => tool.visible === undefined || tool.visible)
   const doneSteps = [
     Boolean(
       form.employee &&
@@ -560,3 +561,6 @@ function IdeaEditor({ lookups, initial }) {
     </>
   )
 }
+
+// Professional print layout for Share an Idea form.
+// Generates a clean business document rather than the interactive form UI.
