@@ -30,6 +30,7 @@ export function registerRecruitmentRoutes(router, deps, shared, countsCache) {
   });
   const orientationTrainingService = createOrientationTrainingService({
     countsCache,
+    workflowRuntime: wf2Runtime,
     repository: deps.orientationTrainingRepository,
     withConnection: db.withConnection,
     withTransaction: db.withTransaction,

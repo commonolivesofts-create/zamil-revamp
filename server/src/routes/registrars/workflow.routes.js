@@ -7,6 +7,7 @@ import {
   createWorkflowRuntime,
 } from '../../modules/workflow-manager-v2/index.js';
 import { registerRequisitionWorkflow } from '../../modules/hr/recruitment/personnel-requisition/requisition.workflow.js';
+import { registerOrientationTrainingWorkflow } from '../../modules/hr/recruitment/orientation-training/orientationTraining.workflow.js';
 
 /**
  * Prepares the shared Workflow Manager V2 runtime (for form integrations such as requisitions)
@@ -33,7 +34,14 @@ export function prepareWorkflowIntegration(appConfig, deps, shared) {
       linkBase: appConfig.links?.baseUrl ?? null,
       emailsInBackground: wf2EmailsInBackground,
     });
-  if (!deps.wf2FormHandlers) registerRequisitionWorkflow({ runtime: wf2Runtime });
+  if (!deps.wf2FormHandlers) {
+    registerRequisitionWorkflow({ runtime: wf2Runtime });
+    registerOrientationTrainingWorkflow({
+      runtime: wf2Runtime,
+      repository: deps.orientationTrainingRepository,
+      holds: (userId, permission) => authorizationService.holds(userId, permission),
+    });
+  }
 
   function mountWorkflowRoutes(router) {
     // Workflow Manager M1 (Form Registry, Data Source Registry) and M2-A (source version mapping):

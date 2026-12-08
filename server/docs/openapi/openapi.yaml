@@ -2903,11 +2903,12 @@ paths:
       tags: [HR Orientation Trainings]
       summary: Read an orientation training record
       description: >-
-        Resolves the table pair (see the flag parameter) and returns header with lines. Requires
-        `HR.ORIENTATION_TRAININGS:VIEW`. Record access (also for PUT, DELETE and line DELETE): the
-        creator, an HR user (XXZP_HR lookup) or a user in the trained employee's department
-        (XX_DIGI_EMP_MASTER.ORGANIZATION_ID) holding `HR.ORIENTATION_TRAININGS:VIEW`; anyone else
-        receives 403 `FORBIDDEN`.
+        Resolves the table pair (see the flag parameter) and returns the header, lines, and (for
+        Production records) Workflow Manager V2 approval history. Requires
+        `HR.ORIENTATION_TRAININGS:VIEW`. Record details are available to the creator, an HR user
+        (XXZP_HR lookup), a user in the trained employee's department, or a participant in the
+        Production record's V2 approval. Mutation routes also enforce their action permission and
+        the record's lifecycle rules.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: headerId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
@@ -2982,6 +2983,54 @@ paths:
         - { $ref: '#/components/parameters/CsrfToken' }
       responses:
         '200': { description: Record deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccessDenied' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/hr/orientation-trainings/{headerId}/submit:
+    post:
+      operationId: submitOrientationTrainingForApproval
+      tags: [HR Orientation Trainings]
+      summary: Submit an orientation training schedule for approval (Workflow Manager V2)
+      description: >-
+        Requires `HR.ORIENTATION_TRAININGS:UPDATE` and CSRF. Only the requester or HR may submit a
+        Production (`flag=N`) schedule. Draft and legacy-rejected records start a V2 cycle; a record
+        rejected by V2 is resubmitted as a new cycle, while Returned records continue their current
+        cycle. Refused until the Orientation Training form is live in Workflow Manager V2.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: headerId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+        - name: flag
+          in: query
+          schema: { type: string, enum: [N] }
+          description: V2 is mapped to the Production table only; Shared Services IDs may collide.
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200':
+          description: Submitted or resubmitted for approval.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { const: true }
+                  data:
+                    type: object
+                    required: [headerId, status, eventCode, resumed, alreadySubmitted]
+                    properties:
+                      headerId: { $ref: '#/components/schemas/Id' }
+                      status: { type: string, enum: [Inprocess] }
+                      eventCode: { type: string, enum: [SUBMIT, RESUBMIT] }
+                      cycleNo: { type: [integer, 'null'] }
+                      resumed: { type: boolean }
+                      alreadySubmitted: { type: boolean }
+        '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/AccessDenied' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -21907,6 +21956,28 @@ components:
         reqType: { type: [string, 'null'] }
         flag: { type: string, enum: [Y, N] }
         lines: { type: array, items: { $ref: '#/components/schemas/OrientationTrainingLine' } }
+        approval:
+          type: object
+          required: [live, cycles]
+          properties:
+            live: { type: boolean }
+            cycles:
+              type: array
+              items:
+                type: object
+                required: [cycleNo, eventCode, status, stages, tasks, actions]
+                properties:
+                  cycleNo: { type: integer }
+                  eventCode: { type: string, enum: [SUBMIT, RESUBMIT] }
+                  status:
+                    { type: string, enum: [IN_PROCESS, RETURNED, APPROVED, REJECTED, CANCELLED] }
+                  currentStageNo: { type: [integer, 'null'] }
+                  submittedAt: { type: [string, 'null'], format: date-time }
+                  submittedByName: { type: [string, 'null'] }
+                  completedAt: { type: [string, 'null'], format: date-time }
+                  stages: { type: array, items: { type: object, additionalProperties: true } }
+                  tasks: { type: array, items: { type: object, additionalProperties: true } }
+                  actions: { type: array, items: { type: object, additionalProperties: true } }
     OrientationTrainingCreate:
       type: object
       additionalProperties: false

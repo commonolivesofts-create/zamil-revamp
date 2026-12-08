@@ -618,6 +618,10 @@ export const ORIENTATION_TEXT = Object.freeze({
   saveTitle: 'Save orientation training?',
   saveBody:
     'This orientation training will be saved as a draft. It can be edited until it is submitted.',
+  submitted: Object.freeze({
+    action: 'Submit for Approval',
+    resubmitAction: 'Resubmit for Approval',
+  }),
   // Legacy "Select type to view report".
   report: Object.freeze({
     title: 'Orientation report',

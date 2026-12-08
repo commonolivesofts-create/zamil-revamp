@@ -210,6 +210,7 @@ describe('API documentation', () => {
       ['get', '/lookups/employee-details'],
       ['get', '/lookups/skills'],
       ['get', '/{headerId}'],
+      ['post', '/{headerId}/submit'],
       ['put', '/{headerId}'],
       ['delete', '/{headerId}'],
       ['delete', '/{headerId}/lines/{lineId}'],
