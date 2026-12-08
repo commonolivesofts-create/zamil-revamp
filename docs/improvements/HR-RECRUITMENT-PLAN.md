@@ -10,10 +10,10 @@ Keep the recruitment documentation and workflows accurate, easy to use, and safe
 
 **Sources and verified baseline**
 
-- `docs/client/features/hr-recruitment.md` describes the five forms and current API flows, but its requisition and interview workflow notes are stale. Current source has Workflow Manager V2 submit/resubmit and approval-timeline integrations for both forms. Their services check the runtime live switch; its current environment value was not checked. Requisition-to-interview and interview-to-offer hand-offs exist. HR records offer acceptance through a separate action that updates the linked requisition. Orientation and probation remain separate forms with pending-workflow notices.
+- `docs/client/features/hr-recruitment.md` describes the five forms and current API flows, but its requisition and interview workflow notes are stale. Current source has Workflow Manager V2 submit/resubmit and approval-timeline integrations for requisition, interview and Production Orientation. Their services check the runtime live switch; live configuration was not verified. Requisition-to-interview and interview-to-offer hand-offs exist. HR records offer acceptance through a separate action that updates the linked requisition. Probation remains separate with pending-workflow notices.
 - `docs/testing/hrms-recruitment-audit.md` reports missing report filters and sorting, but current requisition-report source contradicts that finding: its filters and sortable columns are passed through the shared report component. Treat the audit finding as stale for requisitions and verify remaining reports before recommending changes. The audit also reports that no recruitment form uses local or session storage.
 - `server/src/modules/hr/recruitment/employment-offer/employmentOffer.routes.js` and `employmentOffer.service.js` define the HR acceptance action. There is no current offer-expiry or candidate-token acceptance flow in the recruitment implementation.
-- V2 configuration guides do not prove that a workflow is live. Source confirms requisition and interview handlers and submit integration; this review did not check their live configuration. The orientation and probation guides explicitly identify missing form integration.
+- V2 configuration guides do not prove that a workflow is live. Source confirms requisition, interview and Production Orientation handlers and submit integration. TEST shows the Orientation catalog entry `ORIENTATION_TRAININGS` is active and runtime-enabled; its published mapping/workflow and end-to-end acceptance remain unverified. Probation still needs form integration.
 - `feat/hr-recruitment-modernization` records Module 1 requisition and Module 2 interview work as approved and implemented. It is a separate, divergent branch using older feature paths; its code is evidence of prior work, not a patch to apply wholesale.
 - The branch's requisition migration adds ten columns and backfills `HIRING_CASE_ID`. Its implementation summary contradicts itself about whether the migration was applied to Oracle TEST. No live database state has been checked, so G1 remains pending.
 - The current branch's requisition form is under `client/src/features/hr/recruitment/personnel-requisition/` with its API under `server/src/modules/hr/recruitment/personnel-requisition/`. Compare this implementation with the approved branch scope and port only missing, compatible behavior.
@@ -110,6 +110,7 @@ Keep the recruitment documentation and workflows accurate, easy to use, and safe
 **Owner-approved direction**
 
 Implement proposal 03 except the following explicit exclusions:
+
 - Structured contract fields: contract type/duration, probation months, GOSI/WPS, gratuity, leave, and address.
 - All AI features.
 - The proposed candidate panel, status header/countdown, revision-diff screen, collapsible contract section, salary gauge, hand-off cards, and general accessibility redesign.
@@ -123,6 +124,7 @@ Keep the current form structure, bilingual letter, print layout, and HR acceptan
 **Progress:** Source and legacy behavior have been reconciled, and the proposal/API documentation now distinguishes legacy `Incomplete` from revamp `Complete`/`Accepted` behavior. The provided CI3 source review found that legacy create writes `Incomplete`, update leaves `STATUS` unchanged, and the report reads all rows without filtering on status; the offer tables are referenced by one legacy PHP model. The read-only Oracle TEST schema check remains pending after repeated LOW and HIGH connection timeouts. No schema facts were inferred from those failed checks.
 
 **What to do**
+
 - Reconciled proposal 03 and the offer API README against current client/server source.
 - Reviewed the legacy offer controller/model/create/edit views read-only. Create writes `Incomplete`; update does not change status; the legacy report does not filter by status.
 - Read the Oracle TEST data dictionary for both offer tables and constraints. Do not read wallets or credentials; do not run DDL or DML.
@@ -132,6 +134,7 @@ Keep the current form structure, bilingual letter, print layout, and HR acceptan
 **Documentation references:** proposal 03 §§1–11; docs/specs/README_employment_offer_form.md §§1–12; server/src/modules/hr/recruitment/employment-offer/employmentOffer.service.js:198–266; server/src/modules/hr/recruitment/employment-offer/employmentOffer.repository.js:125–158, 443–468; client/src/features/hr/recruitment/employment-offer/OfferReportPage.jsx:27–63; docs/FEATURE-DELIVERY-WORKFLOW.md §3; docs/server/API-AND-DATABASE-CHANGE-WORKFLOW.md §§B1, B4–B6; docs/SECURITY-ESSENTIALS.md §§3–6.
 
 **Verification checklist**
+
 - Offer status, acceptance, requisition update, report, and legacy mappings match source.
 - Oracle object and column definitions are verified rather than inferred.
 - Candidate delivery and multiple-position behavior have owner decisions.
@@ -144,6 +147,7 @@ Keep the current form structure, bilingual letter, print layout, and HR acceptan
 **How this serves the primary outcome:** HR can tell a saved offer from an offer sent to a candidate and can identify which revision was accepted.
 
 **What to implement after Phase 0 decisions and G1/G4 approval**
+
 - Add the approved status lifecycle, accept-by date, sent/viewed/accepted timestamps, and decline/withdraw reasons with server-owned transitions and actor audit.
 - Add a business-facing offer number and immutable versions for sent offers; preserve the exact bilingual terms and any approved salary-band snapshot for each version.
 - Keep edits to unsent offers simple. A revision after send creates the next version; the accepted version is retained.
@@ -153,6 +157,7 @@ Keep the current form structure, bilingual letter, print layout, and HR acceptan
 **Documentation references:** current offer write/accept pattern in employmentOffer.service.js:198–300 and employmentOffer.repository.js:141–158; module guards in employmentOffer.routes.js:44–94; database change request and TEST-first workflow in docs/server/API-AND-DATABASE-CHANGE-WORKFLOW.md §B5.
 
 **Verification checklist**
+
 - New and revised offers follow only owner-approved transitions.
 - A sent version cannot be overwritten; acceptance points to one retained version.
 - Existing offer records remain readable and editable according to the approved compatibility mapping.
@@ -165,6 +170,7 @@ Keep the current form structure, bilingual letter, print layout, and HR acceptan
 **How this serves the primary outcome:** A candidate can respond to the correct offer version, and HR can retain the approved response evidence.
 
 **What to implement after the delivery method and G1/G2 review**
+
 - If approved, issue a single-use, expiring acceptance link that contains no candidate PII and supports the approved accept/decline actions.
 - Add the approved evidence record/upload path only after storage, file limits, access, retention, and CI3 compatibility are confirmed.
 - Do not send email in this phase unless the owner separately approves a delivery channel. The initial plan may generate a copyable link for HR to send outside the application.
@@ -173,6 +179,7 @@ Keep the current form structure, bilingual letter, print layout, and HR acceptan
 **Documentation references:** proposal 03 §§3–5; docs/FEATURE-DELIVERY-WORKFLOW.md approval gates G1/G2/G4; docs/SECURITY-ESSENTIALS.md §§3–6; existing authenticated offer routes in employmentOffer.routes.js:44–94.
 
 **Verification checklist**
+
 - A token is single-use, expires, cannot reveal offer data before validation, and cannot alter another offer.
 - Candidate responses update the approved version and audit trail exactly once.
 - Evidence access follows the approved permissions and retention rule.
@@ -185,6 +192,7 @@ Keep the current form structure, bilingual letter, print layout, and HR acceptan
 **How this serves the primary outcome:** HR can identify a repeat offer and see whether the proposed salary falls outside the approved requisition range.
 
 **What to implement after Phase 0**
+
 - Implemented a non-blocking duplicate-offer warning by comparing the existing candidate lookup with its `excludeOffered` result. It detects any prior offer regardless of status; candidates remain selectable and saving remains available while the detailed re-offer/version policy is pending.
 - Add an advisory salary-band warning using the linked requisition's verified salaryMin/salaryMax. Do not block saving or require an override reason until HR approves that policy.
 - Extend the current-status report filter with accept-by date, version, and source after lifecycle data is approved and available. Read source through the linked interview number; do not duplicate it in the offer row.
@@ -195,6 +203,7 @@ Keep the current form structure, bilingual letter, print layout, and HR acceptan
 **Documentation references:** current candidate lookup in employmentOffer.repository.js:443–468; requisition salary range fields in requisition.repository.js:62–67, 101–102; OfferReportPage.jsx:27–63; InsightReport.jsx:350–370.
 
 **Verification checklist**
+
 - Duplicate warning is server-backed and does not hide a valid reoffer.
 - Salary comparison uses only the approved requisition range and never invents missing bounds.
 - Filter options and report columns match the API contract; exports include the supported filtered rows.
@@ -210,12 +219,14 @@ Keep the current form structure, bilingual letter, print layout, and HR acceptan
 **Documentation references:** proposal 03 §§5–7; current offer acceptance service; orientation and probation module specs and create routes, to be read before any approved hand-off work.
 
 **Verification checklist**
+
 - No duplicate requisition update is added.
 - No onboarding record is created without an approved trigger and verified destination contract.
 
 **Anti-patterns to avoid:** Do not create unrequested records in the background; do not assume offer acceptance supplies every required orientation/probation field.
 
 **Open questions for the owner**
+
 1. Confirm the authoritative mapping: ID 300000002689294 is FPP or IPP, and ID 300000002689307 is the other.
 2. Can one requisition with headcount greater than one have multiple accepted offers? The current service allows one.
 3. What are the offer-status owners and transitions; what accept-by SLA and extension rules apply?
@@ -228,6 +239,7 @@ Keep the current form structure, bilingual letter, print layout, and HR acceptan
 10. Should accepting an offer automatically create orientation/probation drafts? Recommendation: keep those flows manual while hand-off UI is excluded.
 
 **Gates and scope boundary**
+
 - G1: exact new columns/tables, indexes, data migration, acceptance evidence storage, and TEST execution require the specific approved database plan.
 - G2: a public candidate-response route, token lifecycle, and any new personal-data handling require security/privacy review before implementation.
 - G4: any change to the shared offer tables or status meanings requires CI3 compatibility review.
@@ -238,6 +250,7 @@ Keep the current form structure, bilingual letter, print layout, and HR acceptan
 **How this serves the primary outcome:** HR can trust offer states and reports without corrupting legacy data or creating unapproved records.
 
 **Verification checklist**
+
 - Confirm every implementation item has owner approval and meets its phase acceptance criteria.
 - Confirm API/OpenAPI, client contract, state and legacy compatibility are aligned.
 - Run backend and client checks plus focused tests; do not claim unexecuted checks.
@@ -282,4 +295,4 @@ Keep the current form structure, bilingual letter, print layout, and HR acceptan
 - **Explicitly excluded on the feature branch:** Nitaqat category values (until supplied by the owner), workflow/approval/email changes, and AI features.
 - **Pending gate:** Requisition schema migration and its one-time Hiring Case ID backfill. Do not run either until G1 approval and the actual Oracle TEST schema state are confirmed.
 - **Declined for the current scope:** Persistent candidate data in browser storage, shared document storage, and bulk actions.
-- **Existing workflows:** Requisition → interview → offer; requisition and interview submit to Workflow Manager V2 when their runtime live switch is enabled (not checked here); HR acceptance updates the requisition. Orientation and probation remain separate, with no form integration established by their V2 guides.
+- **Existing workflows:** Requisition → interview → offer; requisition, interview and Production Orientation submit to Workflow Manager V2 when each runtime live switch is enabled (not checked here); HR acceptance updates the requisition. Shared Services Orientation remains outside the V2 mapping; probation still has no form integration.

@@ -1,12 +1,29 @@
 # 04 — Orientation Training / New Hire Training (Form 1101) — Improvement Proposal
 
-> Proposal only. Read [`00-cross-cutting.md`](00-cross-cutting.md) first.
-> Feature folder: `client/src/features/hr-recruitment/orientation/` ·
-> Backend: `server/src/modules/hr/orientation-trainings/` ·
+> Proposal and decision record. Read [`00-cross-cutting.md`](00-cross-cutting.md) first.
+> Feature folder: `client/src/features/hr/recruitment/orientation-training/` ·
+> Backend: `server/src/modules/hr/recruitment/orientation-training/` ·
 > Tables (two variants, Y=Shared Services / N=Production): `XXZP_NEW_HIRETRAINING_SS_HDR_T`,
 > `XXZP_NEW_HIRETRAIN_SS_LINE_T`, `XXZP_NEW_HIRETRAIN_PROD_HDR_T`,
 > `XXZP_NEW_HIRETRA_PROD_LINES_T`, `XXZP_NHT_MASTER_FLAG` ·
 > Spec: `docs/specs/README_orientation_training_form.md`.
+
+**Owner-approved scope (2026-12-08):** integrate Production (`flag=N`) approval with Workflow
+Manager V2; add per-session Planned/Completed/Cancelled tracking with server-owned completion
+actor/time; derive completion totals in the existing report. Header approval status stays separate
+from session completion. V2 code integration uses the existing `ORIENTATION_TRAININGS` catalog
+entry. TEST shows that entry as active and runtime-enabled; published mapping/workflow and end-to-end
+acceptance remain unverified. Completion persistence awaits explicit G1/G4 approval and confirmation
+of who may record completion.
+
+**Excluded from this scope:** onboarding checklist; e-signatures, attachments, materials and
+certificates; template manager, role/JD-generated plans and AI; expanded scheduling and holiday or
+cross-plan integrations; new header lifecycle statuses; general accessibility redesign. The
+broader proposal below is historical where it conflicts with this decision.
+
+Sections 2–8 preserve ideas from the original broad proposal for review history. They are not
+implementation requirements. The approved acceptance criteria are in §10; do not treat the extra
+fields, validation, UI, integration, or automation ideas below as approved.
 
 ---
 
@@ -19,8 +36,8 @@
 | Per-line department head, from/to date, from/to time, remarks, computed days/hours | ✅ | |
 | Live validation | ✅ | paired dates/times, `timeTo > timeFrom`, no overlaps, line within range, byte limits, Arabic digits — strong already. |
 | Single-line delete, report page, employee/manager/skills lookups | ✅ | |
-| Workflow (NHTF) | ❌ | Explicitly out of scope; status written only as `'Draft'`. |
-| **Completion tracking & sign-off** | ❌ | Sessions are planned, never marked complete or acknowledged. |
+| Workflow (NHTF) | ⚠️ | V2 handler and submit/resubmit are wired for Production; configuration and Go live are unverified. |
+| **Session completion tracking** | ⏳ | Approved minimum: Planned/Completed/Cancelled with completion actor/time; G1/G4 review is pending. |
 | **Checklist of documents/equipment/access** | ❌ | No onboarding checklist beyond training sessions. |
 | **Attachments / materials / certificate** | ❌ | No evidence a session happened. |
 | **Feedback / attendance / trainer** | ❌ | No trainer field per line, no rating, no attendance. |
@@ -49,7 +66,7 @@ prefilled division/name/personId/position/empType, `reference` (`ATTRIBUTE5`); l
    proof that orientation completed.
 7. **Scheduling gaps.** No mode/location/link, language (AR/EN), KSA holiday awareness, or conflict
    check with other new hires/rooms (the existing time-overlap check is per plan only).
-8. **Status is only `'Draft'`** — no "Planned / In Progress / Completed / Overdue" view for HR.
+8. **Header status is approval lifecycle** — it is separate from session completion, which is not stored yet.
 
 ---
 
@@ -178,39 +195,44 @@ to the exact row via existing field-path contracts (`lines.1.timeFrom`).
 
 ## 9. Delivery plan & priorities
 
-| Priority | Items | Gates |
+| Priority | Items | Status / gates |
 |---|---|---|
-| **P0 (do first)** | `planTemplateId`; `mode`; per-line `sessionStatus` + `trainerEmployeeId` + `dueDate` + `mandatory`; checklist child table; acknowledgement; status field (owner decision); offer→plan hand-off. | G1 for status/columns/child tables; no workflow. |
-| **P1** | Attendance, feedback, materials, certificate, calendar view, conflict check, completion→probation hand-off, saved views, notifications. | G1 for files/child tables; security for certificate generation. |
-| **P2** | AI plan generator, summarizers, missing-mandatory detector, schedule optimizer, translation, learning recommendations. | PDPL/legal + provider approval. |
+| **Approved** | Production V2 approval integration and administrator intervention through the existing V2 recovery permission. | Code integrated; workflow mapping, legacy-engine confirmation and TEST acceptance remain before Go live. |
+| **Approved, pending G1/G4** | Per-session Planned/Completed/Cancelled and completion actor/time; derived totals in the existing report. | Verify both line-table schemas and CI3 compatibility before choosing or applying columns. |
+| **Excluded** | Checklist, signatures/evidence, template manager/AI, expanded scheduling, new header statuses, and accessibility redesign. | Do not implement under the current approval. |
 
 ---
 
 ## 10. Acceptance criteria
 
-1. A plan created from an accepted offer pre-fills employee, joining date, BU, grade and a versioned
-   session list; no data re-typing.
-2. Each mandatory session has a trainer and due date; online sessions require a link; completing a
-   session requires attendance.
-3. The existing overlap/pairing validation still blocks bad dates/times, and the conflicting row is
-   focused with an inline message; direct API bypass returns the same field-path error.
-4. Checklist required items can be marked Done with evidence or N/A with a reason; acknowledgement
-   is required before status can be Completed.
-5. `completionPct` and hours match server-computed values after reload; certificate generates once
-   (idempotent) at 100% + acknowledgement.
-6. Completing the plan offers a one-click probation draft pre-filled with joining date and evidence.
-7. All new labels are bilingual; RTL and keyboard-only line editing work; no PII in logs.
+1. Production (`flag=N`) schedules submit and resubmit through the existing Workflow Manager V2
+   integration; Shared Services remains outside V2 until its key collision is resolved.
+2. V2 outcomes update the existing approval `STATUS`; approval history is visible in the current
+   record report. Session completion remains independent of that header status.
+3. An administrator with the existing V2 recovery permission can reassign an open task, then act
+   only as its configured current holder and under the task's allowed actions. There is no approval
+   bypass.
+4. Each session has only `Planned`, `Completed`, or `Cancelled` state. The server records completion
+   actor and time; the existing report derives a simple completed/total summary from session rows.
+5. Existing scheduling validation and form layout remain intact. The excluded groups above are not
+   added as part of this work.
 
 ---
 
-## 11. Open questions for the owner
+## 11. Remaining implementation checks
 
-1. Is a data `orientationStatus` field approved, and who may move it to Completed?
-2. Which **onboarding checklist items** are mandatory in KSA for your operations (ID/Iqama, national
-   address, GOSI, WPS, bank, PPE, badge, IT…)?
-3. Is **new-hire acknowledgement** a simple checkbox, an uploaded signature, or an e-signature flow?
-4. What are the standard **session lists and day offsets** per role/location, and who maintains the template?
-5. Should training rooms/trainers be a shared resource with conflict checking across plans?
-6. Is generating a **completion certificate** approved (design, wording, signature authority)?
-7. Are materials/attendance stored in `xxzp_all_attachments` with a new `FORM_NAME='Orientation'`, or in a new document table?
-8. Should a KSA public-holiday calendar be integrated (and from which approved source)?
+1. Read-only TEST metadata confirms both `XXZP_NEW_HIRETRAIN_SS_LINE_T` and
+   `XXZP_NEW_HIRETRA_PROD_LINES_T` lack completion-specific columns. Do not repurpose `ATTRIBUTE1`–
+   `ATTRIBUTE15`; their data use is not established.
+2. Proposed additive columns on each line table (proposal only):
+   - `SESSION_STATUS VARCHAR2(20 BYTE) DEFAULT 'Planned' NOT NULL`
+   - `COMPLETED_BY_USER_ID NUMBER NULL`
+   - `COMPLETED_AT DATE NULL`
+   No DDL has been written or applied.
+3. The recommended actor policy is the requester or HR with the existing Orientation `UPDATE`
+   permission. The owner must confirm it before a completion endpoint is implemented.
+4. Inspect the legacy CI3 line insert/update path for compatibility (G4), then obtain explicit G1/G4
+   approval for the exact additive DDL. Only after that may the migration and completion/report
+   implementation proceed.
+5. Confirm the V2 mapping and workflow are published, legacy NHT is not also handling the same
+   event, and end-to-end TEST acceptance passes before Go live.
