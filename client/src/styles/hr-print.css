@@ -6,8 +6,8 @@
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   color: #1f2937;
   background: #ffffff;
-  font-size: 9.5pt;
-  line-height: 1.35;
+  font-size: 10.5pt;
+  line-height: 1.4;
 }
 
 /* ---- Screen: keep hidden ---- */
@@ -74,7 +74,7 @@
     margin-bottom: 8px;
   }
   .zrv-print-doc__brand {
-    font-size: 8.5pt;
+    font-size: 9pt;
     font-weight: 600;
     letter-spacing: 0.08em;
     color: #1e4d3a;
@@ -82,14 +82,14 @@
   }
   .zrv-print-doc__title {
     margin: 2px 0 0;
-    font-size: 17pt;
+    font-size: 19pt;
     font-weight: 700;
     color: #1e4d3a;
     line-height: 1.1;
   }
   .zrv-print-doc__sub {
     margin-top: 2px;
-    font-size: 9pt;
+    font-size: 9.5pt;
     color: #4b5563;
   }
 
@@ -130,12 +130,12 @@
   .zrv-print-doc__section-num {
     font-weight: 700;
     color: #1e4d3a;
-    font-size: 9.5pt;
+    font-size: 10.5pt;
   }
   .zrv-print-doc__section-title {
     font-weight: 700;
     color: #1e4d3a;
-    font-size: 9.5pt;
+    font-size: 10.5pt;
   }
 
   /* Field grid */
@@ -154,18 +154,18 @@
     grid-template-columns: 1fr;
   }
   .zrv-print-doc__cell {
-    padding: 4px 8px;
+    padding: 6px 8px;
     border-right: 1px solid #e5e7eb;
     border-bottom: 1px solid #e5e7eb;
     display: flex;
     flex-direction: column;
-    min-height: 28px;
+    min-height: 32px;
   }
   .zrv-print-doc__cell--wide {
     grid-column: 1 / -1;
   }
   .zrv-print-doc__label {
-    font-size: 7.5pt;
+    font-size: 8.5pt;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -173,7 +173,7 @@
     margin-bottom: 2px;
   }
   .zrv-print-doc__value {
-    font-size: 9.5pt;
+    font-size: 10.5pt;
     color: #111827;
     word-wrap: break-word;
     white-space: pre-wrap;
@@ -181,7 +181,7 @@
 
   .zrv-print-doc__note {
     margin: 4px 0 0;
-    font-size: 8.5pt;
+    font-size: 9pt;
     color: #4b5563;
     font-style: italic;
   }
@@ -190,7 +190,7 @@
     margin-top: 10px;
     padding-top: 6px;
     border-top: 1px solid #d1d5db;
-    font-size: 8pt;
+    font-size: 9pt;
     color: #6b7280;
     display: flex;
     justify-content: space-between;
