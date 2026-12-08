@@ -24073,7 +24073,8 @@ components:
           description: Section label corresponding to the cost center.
     RequisitionDuplicate:
       type: object
-      required: [requisitionId, requisitionNumber, jobName, deptName, requestDate, requisitionStatus]
+      required:
+        [requisitionId, requisitionNumber, jobName, deptName, requestDate, requisitionStatus]
       properties:
         requisitionId:
           $ref: '#/components/schemas/Id'
