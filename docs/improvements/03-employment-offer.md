@@ -1,10 +1,12 @@
 # 03 — Employment Offer (Form 1062) — Improvement Proposal
 
 > Proposal only. Read [`00-cross-cutting.md`](00-cross-cutting.md) first.
-> Feature folder: `client/src/features/hr-recruitment/offer/` ·
-> Backend: `server/src/modules/hr/employment-offers/` ·
+> Feature folder: `client/src/features/hr/recruitment/employment-offer/` ·
+> Backend: `server/src/modules/hr/recruitment/employment-offer/` ·
 > Tables: `XXZP_EMPLOYMENT_OFFER_HEADER_T` + `XXZP_EMPLOYMENT_OFFER_LINES_T` ·
 > Spec: `docs/specs/README_employment_offer_form.md`.
+
+> **Owner-approved exclusions:** Do not implement structured contract type/duration/probation/GOSI/WPS/gratuity/leave/address fields; any AI features; or the candidate panel, status header/countdown, revision-diff screen, collapsible contract section, salary gauge, hand-off cards, or general accessibility redesign.
 
 ---
 
@@ -13,33 +15,35 @@
 | Capability | Present? | Notes |
 |---|---|---|
 | Header + single bilingual benefits line (basic, housing, transport, vacation, ticket, medical, contract, start date, probation) | ✅ | AR/EN twins, salary→Arabic words, Hijri date helpers, A4 print. |
-| Candidate lookup (Approved + Passed interviews), titles, allowance lookups | ✅ | `excludeOffered` optional; BU labels swapped in legacy — raw IDs used. |
+| Candidate lookup (Approved + Passed interviews), titles, allowance lookups | ✅ | The form uses the existing `excludeOffered` query to warn when any prior offer exists; the warning does not hide candidates or block reoffers. The legacy BU labels conflict; confirm the IDs before changing labels. |
+| Offer report filters | ✅ | Search/date filters and a status filter for legacy `Incomplete` plus revamp `Complete` and `Accepted`; lifecycle-specific filters remain pending. |
 | Live bilingual preview + print | ✅ | `OfferLivePreview`, `OfferPrintPage`, `printOfferLetter.js` — already modern. |
 | Acceptance action (`acceptedDate`, `reason`) | ✅ | `POST /:id/accept`. |
 | Live validation | ✅ | required header/start date, salary regex, digits-only `reqNo`, byte limits, requisition-number hint. |
-| Offer lifecycle (Draft/Sent/Accepted/Declined/Expired/Withdrawn) | ❌ | `STATUS` is write-once `'Incomplete'`; only `acceptedDate`/`reason` recorded. |
+| Offer status | ⚠️ | A saved offer is `Complete`; HR acceptance changes it to `Accepted`. No sent, viewed, declined, withdrawn, or expired states are implemented. Legacy `Incomplete` rows may still exist. |
 | Offer number / version / expiry / accept-by deadline | ❌ | No business number, no version history, no deadline. |
 | Structured KSA contract data (contract type, GOSI/WPS, national address, ID) | ❌ | Only free-text benefit lines. |
 | Budget-band check against requisition | ❌ | No validation that offer salary matches approved band. |
 | Hand-off to onboarding / probation on acceptance | ❌ | Biggest missing connection. |
 | Secure acceptance (candidate-facing token/link) | ❌ | Acceptance is a back-office action only. |
-| Requisition ticket status update | ⚠️ | Possible via requisition API (HR-only data field), not automatically tied to acceptance. |
+| Requisition status update on acceptance | ✅ | HR acceptance sets the linked requisition to `Accepted` and records the accepted date in the same transaction. |
 
 **Current fields:** `position`, `offerDate`, `division` (2 BU ids), salutation EN/AR, candidate name
-EN/AR, `intNo`, `reqNo`, applicant signature, comments, 9 bilingual benefit rows, acceptance
-`acceptedDate`/`reason`.
+EN/AR, `intNo`, `reqNo`, applicant signature, comments, and 9 bilingual benefit rows. Acceptance
+date is stored on the linked requisition; the optional reason is recorded in the audit event.
 
 ---
 
 ## 2. Gaps / problems
 
-1. **No lifecycle.** An offer is effectively "created and forgotten". We cannot filter by "sent",
-   "expiring", "declined", or report acceptance rate — a basic recruiting KPI.
+1. **No candidate-facing lifecycle.** HR can distinguish saved (`Complete`) and accepted offers,
+   but the system does not record whether an offer was sent, viewed, declined, withdrawn, or expired.
 2. **No expiry / accept-by date.** Offers can sit open forever; no automatic reminder or expiry.
 3. **No business offer number or version.** `HEADER_ID` is the only key; revised offers overwrite
    history with no audit trail of what was sent to the candidate.
-4. **The spec's status is deliberately write-once** because workflow is out of scope — we need an
-   owner decision to introduce a *data* status (not a workflow transition) before UI can show it.
+4. **Save does not mean sent.** The existing `Complete` status means the offer was saved; it is not
+   evidence that the offer was sent to the candidate. A richer lifecycle needs agreed states and
+   transition ownership, while keeping the existing HR acceptance action.
 5. **KSA contract essentials are missing:** contract type (limited/unlimited term), duration,
    probation clause length, GOSI registration, WPS eligibility, end-of-service gratuity, leave
    entitlement, national address, National ID/Iqama, mobile/email. The printed letter is bilingual
@@ -56,13 +60,14 @@ EN/AR, `intNo`, `reqNo`, applicant signature, comments, 9 bilingual benefit rows
 
 ## 3. Proposed new fields
 
-> **Status change needs an owner decision** (data field, not workflow). New repeating groups
+> **Additional status transitions need an owner decision** (the current `STATUS` column stores
+> `Complete` or `Accepted`; a save is not evidence that an offer was sent). New repeating groups
 > (approval/acceptance evidence, version history) need G1 tables.
 
 | Field (camelCase) | Label EN / AR | Type & values | Req. | Storage | Validation / notes |
 |---|---|---|---|---|---|
 | `offerNumber` | Offer no. / رقم العرض | string, e.g. `OFF-<yy>-<seq>` | auto | NEW / `ATTRIBUTE12` | Business-facing number; stable across versions. |
-| `offerStatus` | Status / الحالة | `Draft`, `Sent`, `Viewed`, `Accepted`, `Declined`, `Expired`, `Withdrawn` | ✅ (data field) | NEW `STATUS` change — **owner approval** | Keep legacy `'Incomplete'` as initial display alias if needed; no workflow engine. |
+| `offerStatus` | Status / الحالة | `Complete`, `Sent`, `Viewed`, `Accepted`, `Declined`, `Expired`, `Withdrawn` | owner-defined transitions | Existing `STATUS` column; verify values and CI3 consumers before extending | Keep legacy `'Incomplete'` rows readable; `Complete` means saved, not sent. No generic workflow engine. |
 | `version` | Version / الإصدار | integer 1..n | auto | NEW child/table or `ATTRIBUTE13` | Each "send" increments; old version read-only. |
 | `acceptByDate` | Accept by / الموعد النهائي للقبول | ISO date | ⚙️ | NEW | ≥ `offerDate`; default +7/14 days by policy. |
 | `sentAt`, `viewedAt` | Sent / viewed timestamps | ISO datetime | auto | NEW | Needed for funnel KPI. |
@@ -185,9 +190,9 @@ BU label. On server rejection, reuse `recruitmentFieldErrors.js` mapping for all
 
 | Priority | Items | Gates |
 |---|---|---|
-| **P0 (do first)** | Owner decision on **data status lifecycle**; offer number/version; accept-by + expiry; candidate identity from interview; band snapshot + warning; duplicate-offer guard; acceptance evidence. | G1 for columns/tables; **owner approval for status field** (no workflow engine). |
-| **P1** | KSA contract fields (contract type/duration, GOSI/WPS, leave, gratuity, national address, ID); acceptance token flow; hand-off drafts to orientation/probation + ticket status; saved views; expiry reminders. | G1; **public acceptance route + token design needs security approval**; no email. |
-| **P2** | AI drafting, salary/compliance/anomaly advisory, candidate Q&A, intent extraction, hand-off prep. | PDPL/legal + provider approval. |
+| **P0 (do first)** | Owner decision on additional **status transitions**; offer number/version; accept-by + expiry; candidate identity from interview; band snapshot + warning; duplicate-offer guard; acceptance evidence. | G1 for columns/tables; G4 review for new status values and legacy consumers; no generic workflow engine. |
+| **P1 (pending policy and gates)** | Candidate acceptance link; possible orientation/probation draft creation; saved views; expiry reminders. | G1/G2 and owner decisions; no email unless separately approved. Requisition acceptance update already exists. |
+| **Excluded by owner** | Structured KSA contract fields and all AI drafting, recommendations, checks, Q&A, and reply extraction. | Do not implement under this plan. |
 
 ---
 
@@ -209,13 +214,15 @@ BU label. On server rejection, reuse `recruitmentFieldErrors.js` mapping for all
 
 ## 11. Open questions for the owner
 
-1. **May we introduce a data `offerStatus` field** (Draft/Sent/Accepted/Declined/Expired/Withdrawn)
-   without invoking workflow? Who may change it?
+1. Which additional `STATUS` values and transitions should follow the existing `Complete` and
+   `Accepted` states? Who may record sent, viewed, declined, withdrawn, or expired, and what legacy
+   compatibility checks are required?
 2. What is the standard **accept-by SLA** (7/14 days) and who may extend it?
 3. Resolve the **BU label swap** in the legacy views — which id is FPP and which is IPP?
 4. Is a **candidate-facing acceptance link** allowed (public route, token, PDPL notice), or should
    acceptance remain back-office only?
 5. Exact **KSA contract defaults**: type, duration, probation clause, GOSI/WPS flags, leave, gratuity.
-6. Is the requisition **ticket status** to be auto-set on acceptance, or must HR do it manually?
+6. **Resolved:** the existing HR acceptance action sets the linked requisition status to `Accepted`
+   and records its acceptance date atomically. Do not add a duplicate ticket-status action.
 7. Are revised offers **new versions** or edits in place, and how long must history be retained?
 8. Should out-of-band salary be a hard block, an HR-override-with-reason, or advisory only?

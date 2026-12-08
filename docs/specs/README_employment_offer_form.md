@@ -1,9 +1,8 @@
 # Employment Offer Form — Backend API README (React + Node.js Revamp)
 
-> **Scope of this document:** Only the CRUD APIs for the Employment Offer Form —
-> **Insert, Read, Update, Delete, and Listing with filters**, plus the lookup (dropdown and
-> bilingual helper) APIs the form needs. **Workflow / approval / email logic is out of scope**
-> (the legacy Employment Offer module has none — see §11) and is intentionally not documented.
+> **Scope of this document:** The current backend contract for the Employment Offer Form — create, read, update, delete, filtered listing, lookups, and the HR-only acceptance action.
+> There is no generic approval workflow, candidate-facing acceptance route, or email delivery. The legacy CI3 offer module had no acceptance action; the revamp current behavior is documented in §11.
+>
 > **PDF/print rendering is also out of scope** for this phase (legacy uses mPDF — future task).
 >
 > **Legacy source of truth (PHP/CodeIgniter, for reference only):**
@@ -15,9 +14,10 @@
 > **Database:** Oracle, schema/owner `XXZP`. All SQL below uses **bind variables** — never
 > string-concatenate user input (the legacy code does; do not copy that habit).
 >
-> **Related spec:** `README_interview_assessment_form.md` (repository root) — only §8.5 of that
+> **Related spec:** `docs/specs/README_interview_assessment_form.md` — only §8.5 of that
 > file (the approved+passed candidates query) is a contract for this module. Everything else in
-> that README belongs to the Interview module. **Do not implement workflow from anywhere.**
+> that README belongs to the Interview module. **Do not import its workflow or add a generic
+> offer-approval workflow.**
 
 ---
 
@@ -41,7 +41,7 @@ Exactly **2 tables**, keyed by the same `HEADER_ID`. The app always writes **one
 | `EMPLOYEE_NAME` | VARCHAR2 | `name` (candidate datalist) | required |
 | `EMPLOYEE_NAME_AR` | VARCHAR2 | `arabic_name` | Arabic candidate name (optional) |
 | `POSITION` | VARCHAR2 | `position` | autofilled from interview `POSITION_NAME` |
-| `STATUS` | VARCHAR2 | — | **write-once `'Incomplete'` on insert**; never updated by legacy; plain stored field for us |
+| `STATUS` | VARCHAR2 | — | Legacy CI3 inserted `Incomplete` and did not update status; the revamp saves `Complete` and HR acceptance sets `Accepted`. |
 | `ATTRIBUTE1` | VARCHAR2 | `division` (select) | **Business unit / report format**: `300000002689294` or `300000002689307` (see §9 caveat) |
 | `ATTRIBUTE2` | VARCHAR2 | `applicant` | Applicant signature name; insert default `'-'` |
 | `ATTRIBUTE3` | VARCHAR2 | `to` | Mr/Mrs title, English (from lookup `XXZP_TITLE`) |
@@ -186,7 +186,7 @@ INSERT INTO XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
    CREATED_BY, CREATION_DATE, ATTRIBUTE1, ATTRIBUTE2, ATTRIBUTE3, ATTRIBUTE4,
    ATTRIBUTE10, ATTRIBUTE11)
 VALUES
-  (:uuid, TO_DATE(:offerDate, 'DD-Mon-YYYY'), :employeeName, :position, 'Incomplete',
+  (:uuid, TO_DATE(:offerDate, 'DD-Mon-YYYY'), :employeeName, :position, 'Complete',
    :employeeNameAr, :createdBy, SYSDATE, :division, NVL(:applicant, '-'),
    :to, :toArabic, :intNo, NVL(:reqNo, 0));
 ```
@@ -261,13 +261,14 @@ WHERE HEADER_ID = :headerId;
 ## 5. UPDATE — `PUT /api/v1/hr/employment-offers/:headerId`
 
 Legacy `updateemp()` = exactly two statements (header, then line), in one flow. Reproduce as
-**one transaction**. `STATUS` is **not** touched. Audit trio on every statement:
+**one transaction**. `STATUS` is set to `Complete` on save; accepted offers cannot be updated. Audit trio on every statement:
 `LAST_UPDATED_BY = :updatedBy`, `LAST_UPDATE_LOGIN = :updatedBy`, `LAST_UPDATE_DATE = SYSDATE`.
 
 ```sql
 -- 5.1 Header
 UPDATE XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
 SET OFFER_DATE = TO_DATE(:offerDate, 'DD-Mon-YYYY'),
+    STATUS = 'Complete',
     EMPLOYEE_NAME = :employeeName,
     EMPLOYEE_NAME_AR = :employeeNameAr,
     POSITION = :position,
@@ -339,10 +340,8 @@ DELETE FROM XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T WHERE HEADER_ID = :headerId;
 
 **Rules**
 - Select the header first (§4.1) → `404` if absent.
-- No other table references these rows (verified — nothing downstream reads offers via FK), so no
-  conflict guard is required today. Recommended (optional, confirm with owner): refuse deletion
-  when `STATUS <> 'Incomplete'` should the status ever become mutable — currently it is
-  write-once, so plain delete is safe.
+- No other table references these rows (verified — nothing downstream reads offers via FK), so no conflict guard is required today.
+- The API refuses to delete an `Accepted` offer; other offer rows may be deleted under the existing HR-authorized delete route.
 - `BEGIN` → deletes → `COMMIT`; check row counts (header delete = 0 → `404`); rollback on error.
 - **Response:** `200 { success: true, data: { headerId, deleted: true } }`
 
@@ -365,7 +364,7 @@ server-side filters below and applies proper scoping.
 | `intNo` | string | `ATTRIBUTE10` | exact (interview no) |
 | `requisitionNo` | string | `ATTRIBUTE11` | exact |
 | `division` | string | `ATTRIBUTE1` | BU id exact |
-| `status` | string | `STATUS` | only value today: `Incomplete` |
+| `status` | string | `STATUS` | current revamp values include `Complete` and `Accepted`; legacy rows may be `Incomplete` |
 | `dateFrom` | date | `OFFER_DATE` | `>=` |
 | `dateTo` | date | `OFFER_DATE` | `<=` |
 | `createdBy` | number | `CREATED_BY` | server-side scoping (§7.4) |
@@ -436,7 +435,7 @@ OFFSET :offset ROWS FETCH NEXT :pageSize ROWS ONLY
         "applicant": "-",
         "intNo": "300000003618177-636",
         "requisitionNo": "REQ-1024",
-        "status": "Incomplete",
+        "status": "Complete",
         "createdBy": 9311,
         "creationDate": "25-Oct-26",
         "lastUpdateDate": null
@@ -478,7 +477,7 @@ ORDER BY 5 DESC;
 > Legacy had a **commented-out** dedupe clause (`INT_NO NOT IN (SELECT NVL(ATTRIBUTE10,0) FROM
 > XXZP_EMPLOYMENT_OFFER_HEADER_T)`) — i.e., candidates already offered were once excluded. Return
 > it as an **optional query param** `?excludeOffered=true` (implement the subquery only when
-> provided); default `false` preserves legacy behaviour. Agree the default with the owner.
+> provided); default `false` preserves legacy behaviour. The current offer form does not pass this parameter.
 > `ORDER BY 5` = requisition number (`ATTRIBUTE4`) — keep or move to an explicit alias.
 
 ### 8.2 Titles (Mr/Mrs)
@@ -615,117 +614,27 @@ FROM DUAL;
 7. ✅ Validation per §9 → `400 VALIDATION_ERROR` with `details[{field,message}]`.
 8. ✅ Keep exact legacy column spellings and semantics (`b_sallary` → `BASIC_SALARY`,
    `ATTRIBUTE1` = division, `ATTRIBUTE2` = applicant / line salary-arabic dup,
-   `PROBATIONARY_PERIOD` not updatable, write-once `STATUS`) — renaming needs a DB migration,
+   `PROBATIONARY_PERIOD` not updatable; revamp `STATUS` is `Complete` on save and `Accepted` on acceptance) — renaming needs a DB migration,
    which is out of scope. Do not reproduce the legacy stray-space values.
 9. ✅ Document every operation in `server/docs/openapi/openapi.yaml` + add routes to
    `tests/api-docs.test.js`; Supertest tests with injected doubles: success, 400, 401, 403 (+
    DENY), 404, pagination bounds, CSRF on changes, transaction rollback for both insert and
    delete. Run `cd server; npm run check`.
-10. ✅ **No workflow, no XXPHP_WORKFLOW, no email/SMTP, no status transitions, no PDF** in this
-    phase — `STATUS` is just a stored field written as `'Incomplete'`.
+ 10. **No generic workflow, no XXPHP_WORKFLOW, no email/SMTP, and no PDF endpoint** in this phase. The revamp API writes `Complete` on save and `Accepted` on HR acceptance; see §11.
 
 ---
 
-## 11. Workflow / approval — explicitly OUT (verified absent in legacy)
+## 11. Workflow / acceptance — current revamp behavior and legacy distinction
 
-For the record (so nobody "adds it back"): the legacy Employment Offer module contains **zero**
-workflow integration — no `callXXPHP_WORKFLOW`, no `Zmailer`, no mail, no approval steps, and no
-form code in `wf_form_codes()`. `XXPHP_WORKFLOW` is used only by *other* modules (Requisition,
-Interview, Clearance, New-Hire Training) — do not touch them. The requisition lifecycle string
-`'OFFER ACCEPTED'` in `Requisition_model.php` belongs to the **Requisition** module and is never
-written by this module. Nothing in this API may send email or change any status.
+The legacy CI3 Employment Offer module has no workflow or acceptance action. The revamp has a specific HR-only back-office acceptance operation; it is not a generic approval workflow.
 
+- Create and update save the offer with `STATUS = 'Complete'`.
+- `POST /api/v1/hr/employment-offers/{headerId}/accept` requires the HR check and records the acceptance date and reason in the audit event. In one transaction it sets the offer status to `Accepted`, sets the linked requisition ticket status to `Accepted`, records the requisition acceptance date, and writes the audit entry.
+- Acceptance requires exactly one linked, approved, open requisition. The current implementation blocks a second accepted offer for the same requisition; confirm this against multi-position requisitions before changing that rule.
+- Accepted offers cannot be updated or deleted.
+- There is no candidate-facing acceptance link or email delivery. Do not infer either from the HR action.
 ---
 
-## 12. AGENT PROMPT (copy-paste this to your coding assistant)
+## 12. Current implementation reference
 
-```text
-You are helping me implement a change in the Zamil Digitalization repository
-(GitHub: commonolivesofts-create/zamil-revamp). React 19 + Vite 8 frontend (client/) and
-Node.js 24 + Express 5 ES-module backend (server/) over an existing Oracle Autonomous
-Database schema. The repository is public.
-
-MY TASK (backend-only — do not touch client/)
-Implement the Employment Offer Form CRUD API, fully specified in
-README_employment_offer_form.md at the repository root. Scope is strictly: INSERT, READ,
-UPDATE, DELETE, and LISTING WITH FILTERS, plus the lookup/helper endpoints defined in that
-file (candidates, titles, benefit allowances, number-to-arabic, hijri-date).
-The legacy PHP (CodeIgniter 3) implementation exists only at C:\xampp\htdocs\zpil_codebase
-(controllers/Emp_offer.php, models/emp_offer_model.php, views/ZPIL/emp_offer.php,
-views/update/empoffer.php, views/ZPIL/emp_offer1.php) — use it ONLY to verify field
-behaviour if the README is unclear.
-
-EXPLICIT EXCLUSIONS
-- NO workflow/approval/email logic of any kind: no XXPHP_WORKFLOW, no status transitions,
-  no SMTP. STATUS is a write-once stored column set to 'Incomplete' on insert and used only
-  as a list filter. (Verified: the legacy offer module has no workflow — see README §11.)
-- No PDF/print rendering (legacy mPDF), no frontend work, no DDL/tables/sequences or schema
-  changes (needs my explicit approval), no new dependencies.
-
-READ BEFORE WRITING CODE (base every statement on files you actually read)
-1. README_employment_offer_form.md — the authoritative spec: 2 tables, full column↔field
-   mapping, payload, exact SQL for every operation, filter list, validation rules,
-   lookups, known legacy quirks (PK-by-UUID readback, swapped BU labels, insert-only
-   columns) — follow it exactly and flag conflicts instead of choosing silently.
-2. README_interview_assessment_form.md — ONLY §8.5 (candidates query) is a contract for
-   this module; do not implement anything else from it.
-3. CLAUDE.md and docs/server/01-SYSTEM_ARCHITECTURE.md,
-   02-API_DEVELOPMENT_STANDARDS.md, 03-ORACLE_DATABASE_ARCHITECTURE.md,
-   06-ARCHITECTURE_DECISIONS_GUIDELINES.md (locked ADRs — do not work around them).
-4. docs/server/DEVELOPER-MODULE-GUIDE.md — section 4 "Adding a backend module" is your
-   step-by-step checklist; mirror the existing src/modules/users/ module end to end.
-5. docs/server/API-AND-DATABASE-CHANGE-WORKFLOW.md, BACKEND-TESTING.md, and
-   docs/FEATURE-DELIVERY-WORKFLOW.md (approval gates).
-
-WHAT TO BUILD
-- New feature folder src/modules/hr/employment-offers/ with
-  employmentOffer.routes.js / .controller.js / .service.js / .repository.js /
-  employmentOffer.validation.js (factory functions with injectable dependencies, exactly
-  like the users module).
-- Endpoints under /api/v1/hr/employment-offers:
-    POST   /                  insert header + ONE line inside ONE withTransaction(POOLS.LOW):
-                               insert header WITHOUT PK columns (UUID generated in Node),
-                               read back HEADER_ID by UUID, insert line, commit; rollback on
-                               failure. STATUS = 'Incomplete'.
-    GET    /                  listing with filters + pagination + total (README §7.1 params;
-                              allowlisted sortBy/sortOrder; OFFSET/FETCH; HR vs non-HR
-                              scoping enforced server-side from req.auth — README §7.4)
-    GET    /:headerId         read (header + single line; line may be null; 404 if no header)
-    PUT    /:headerId         update header + line (README §5), one transaction, 404 if
-                              absent, sqlRowCounts checked; do NOT update STATUS,
-                              PROBATIONARY_PERIOD(_AR) or line ATTRIBUTE2
-    DELETE /:headerId         delete line then header in one transaction; 404 if absent
-    GET    /lookups/candidates | /titles | /allowances?type=... |
-           /number-to-arabic?number= | /hijri-date?date=      (README §8 exact SQL)
-- Guards in approved order on every route: authenticate → requireCsrfToken (unsafe) →
-  authorize('HR.EMPLOYMENT_OFFERS', 'ACTION') → validate({ params, query, body });
-  Cache-Control: no-store. Controllers thin; SQL ONLY in the repository with named bind
-  variables; business rules only in the service; AppError for expected failures;
-  sendSuccess / sendPaginated envelopes; IDs (NUMBER(19,0)) travel as strings; rows mapped
-  to camelCase; explicit column lists (no SELECT *); reads and writes on POOLS.LOW.
-
-RULES I WILL HOLD YOU TO
-- Never invent tables, columns, endpoints, permissions or business rules — if the README and
-  the real Oracle schema disagree, stop and ask me.
-- The BU labels in README §8.9 are contradictory in the legacy views (FPP/IPP swapped):
-  expose raw ids only; do not label them until I confirm.
-- Reuse shared infrastructure only (config, logger, validate, AppError, apiResponse,
-  withConnection/withTransaction); never read process.env, never console.*, no ORMs, no
-  generic base repositories, no parallel helpers.
-- Register the router in src/routes/api.routes.js (accepting deps.*Repository and db.* for
-  tests), document every operation in server/docs/openapi/openapi.yaml in the same change,
-  and add the routes to tests/api-docs.test.js.
-- Permission codes (e.g. HR.EMPLOYMENT_OFFERS {VIEW, CREATE, EDIT, DELETE}) must be
-  registered in the RBAC catalogue — tell me which codes you need and wait for my approval
-  before assuming they exist; default-deny otherwise.
-- Supertest + node:test tests with injected doubles: success paths, 400 validation, 401,
-  403 (missing permission + DENY), 404, pagination bounds, CSRF on changes, and transaction
-  rollback for insert and delete.
-- Before writing code, list the exact files you will create/modify with full paths and why.
-- Never claim tests pass unless you executed them: run `cd server; npm run check` and show
-  the output; otherwise say "not executed".
-- No credentials, wallet contents, .env values or real employee data anywhere.
-
-Start by reading the documents above, then summarize your understanding of the spec and the
-users module pattern, then propose your file list and endpoint contract before coding.
-```
+The original copy-paste implementation prompt has been removed because it described the initial CRUD-only build and conflicts with the current routes and status behavior. Use this README for the current backend contract, `docs/improvements/HR-RECRUITMENT-PLAN.md` for approved next steps, and repository `AGENTS.md` for coding and gate requirements.
