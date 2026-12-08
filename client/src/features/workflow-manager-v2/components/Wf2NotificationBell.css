@@ -1,6 +1,8 @@
 .zrv-wf2-notification,
 .zrv-wf2-notification-panel,
-.zrv-wf2-notification-page {
+.zrv-wf2-notification-page,
+.zrv-wf2-notification-summary,
+.zrv-wf2-notification-settings-panel {
   --notification-green: var(--mint, #63ad7b);
   --notification-green-strong: var(--mint-text, #2f7448);
   --notification-green-soft: color-mix(
@@ -210,18 +212,14 @@
   text-decoration: none;
   cursor: pointer;
   transition:
-    background 150ms ease,
-    border-color 150ms ease,
-    transform 130ms ease;
+    background-color 200ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 200ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* Same hover treatment as .sidebar-link in orvexa/app.css. */
 .zrv-wf2-notification-preference-row:hover {
-  border-color: color-mix(in srgb, var(--notification-green) 17%, transparent);
-  background: color-mix(in srgb, var(--notification-green) 8%, var(--surface-solid));
-}
-
-.zrv-wf2-notification-preference-row:active {
-  transform: scale(0.99);
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  transform: translateX(2px);
 }
 
 .zrv-wf2-notification-preference-icon {
@@ -291,33 +289,23 @@
   transform: rotate(90deg);
 }
 
-.zrv-wf2-notification-preference-detail {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px 12px;
-  margin: 0 7px 7px 52px;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface-solid));
-  color: var(--text);
-  font-size: 10px;
-  font-weight: 750;
+/* Notification Preferences: icon + title/subtitle + inline ON/OFF switch. */
+.zrv-wf2-notification-preference-inline {
+  cursor: default;
 }
 
-.zrv-wf2-notification-preference-detail p {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--muted);
-  font-size: 9px;
-  font-weight: 500;
-  line-height: 1.45;
+.zrv-wf2-notification-preference-inline .zrv-wf2-notification-preference-icon {
+  flex-shrink: 0;
 }
 
-.zrv-wf2-notification-preference-detail .zrv-wf2-notification-switch {
-  transform: scale(0.9);
-  transform-origin: right center;
+.zrv-wf2-notification-preference-inline .zrv-wf2-notification-switch {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+
+.zrv-wf2-notification-preference-inline .zrv-wf2-notification-preference-copy small {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .zrv-wf2-notification-mute-options {
@@ -341,11 +329,15 @@
   font-size: 10px;
   text-align: left;
   cursor: pointer;
+  transition:
+    background-color 200ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 200ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* Same hover treatment as .sidebar-link in orvexa/app.css. */
 .zrv-wf2-notification-mute-options button:hover {
-  background: color-mix(in srgb, var(--notification-green) 12%, var(--surface-solid));
-  color: var(--notification-green-strong);
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  transform: translateX(2px);
 }
 
 .zrv-wf2-notification-briefing {
@@ -1108,17 +1100,30 @@
   transform: rotate(180deg);
 }
 
+
 .zrv-wf2-notification-settings-panel {
+  position: fixed;
+  z-index: 75;
+
   display: grid;
   gap: 4px;
-  width: min(390px, calc(100% - 24px));
-  margin: 0 12px 12px auto;
+
+  width: min(390px, calc(100vw - 24px));
+  margin: 0;
   padding: 7px;
+
+  box-sizing: border-box;
+
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
   border: 1px solid var(--line);
   border-radius: 12px;
+
   background: var(--surface-solid);
   box-shadow: var(--shadow);
 }
+
 
 .zrv-wf2-notification-settings-panel .zrv-wf2-notification-preference-row {
   min-height: 52px;
@@ -1399,4 +1404,686 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* =====================================================
+   NOTIFICATION CENTER - SUMMARY CARDS
+   ===================================================== */
+
+.zrv-wf2-notification-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+
+/* Summary card */
+
+.zrv-wf2-notification-stat {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  min-width: 0;
+  min-height: 100px;
+
+  padding: 16px;
+  box-sizing: border-box;
+
+  border: 1px solid
+    color-mix(
+      in srgb,
+      var(--notification-green) 30%,
+      var(--line)
+    );
+
+  border-radius: 16px;
+
+  background: color-mix(
+    in srgb,
+    var(--notification-green) 4%,
+    var(--surface-solid)
+  );
+
+  color: var(--text);
+}
+
+
+/* Summary card background decoration */
+
+.zrv-wf2-notification-stat::after {
+  position: absolute;
+  z-index: -1;
+
+  right: 0;
+  bottom: 0;
+
+  width: 55%;
+  height: 42%;
+
+  content: '';
+  pointer-events: none;
+
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(
+      in srgb,
+      var(--notification-green) 22%,
+      transparent
+    )
+  );
+
+  clip-path: polygon(
+    0 85%,
+    20% 74%,
+    40% 78%,
+    62% 45%,
+    76% 54%,
+    100% 0,
+    100% 100%,
+    0 100%
+  );
+}
+
+
+/* Summary card icon */
+
+.zrv-wf2-notification-stat-icon {
+  display: grid;
+
+  width: 42px;
+  height: 42px;
+
+  flex: 0 0 42px;
+
+  place-items: center;
+  align-self: flex-start;
+
+  border-radius: 50%;
+
+  background: var(--notification-green-soft);
+  color: var(--notification-green-strong);
+}
+
+.zrv-wf2-notification-stat-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+
+/* Summary card content */
+
+.zrv-wf2-notification-stat > div {
+  min-width: 0;
+}
+
+
+/* Summary card label */
+
+.zrv-wf2-notification-stat-label {
+  display: block;
+
+  color: var(--text);
+
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.5;
+
+  overflow-wrap: anywhere;
+}
+
+
+/* Summary card value */
+
+.zrv-wf2-notification-stat-value {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.zrv-wf2-notification-stat-value strong {
+  color: var(--text);
+
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* Percentage indicator */
+
+.zrv-wf2-notification-stat-value small {
+  display: inline-flex;
+  align-items: center;
+
+  padding: 3px 7px;
+
+  border-radius: 999px;
+
+  background: var(--notification-green-soft);
+  color: var(--notification-green-strong);
+
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1.4;
+
+  white-space: nowrap;
+}
+
+
+/* Summary retry button */
+
+.zrv-wf2-notification-summary > button {
+  grid-column: 1 / -1;
+  justify-self: start;
+
+  padding: 4px 0;
+
+  border: 0;
+  background: transparent;
+
+  color: var(--notification-green-strong);
+
+  font-size: 12px;
+  font-weight: 600;
+
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+
+/* =====================================================
+   NOTIFICATION CENTER - TABLE
+   Visual design reused from the User Accounts table
+   (.zrv-report-table + shared theme tokens).
+   ===================================================== */
+
+.zrv-wf2-notification-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface-solid);
+
+  -webkit-overflow-scrolling: touch;
+}
+
+
+/* Main table */
+
+.zrv-wf2-notification-table {
+  width: 100%;
+  min-width: 760px;
+
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+
+  text-align: start;
+}
+
+
+/* =====================================================
+   NOTIFICATION TABLE - HEADERS
+   ===================================================== */
+
+.zrv-wf2-notification-table thead th {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  padding: 8px;
+
+  background: color-mix(in srgb, var(--surface-2) 92%, var(--surface-solid));
+
+  color: var(--muted);
+
+  border-bottom: 1px solid var(--line);
+
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.4;
+
+  text-align: start;
+  text-transform: uppercase;
+
+  letter-spacing: 0.025em;
+  white-space: normal;
+}
+
+
+/* Column widths */
+
+.zrv-wf2-notification-table th:nth-child(1) {
+  width: 35%;
+}
+
+.zrv-wf2-notification-table th:nth-child(2) {
+  width: 14%;
+}
+
+.zrv-wf2-notification-table th:nth-child(3) {
+  width: 15%;
+}
+
+.zrv-wf2-notification-table th:nth-child(4) {
+  width: 17%;
+}
+
+.zrv-wf2-notification-table th:nth-child(5) {
+  width: 19%;
+}
+
+
+/* =====================================================
+   NOTIFICATION TABLE - ROWS AND CELLS
+   ===================================================== */
+
+.zrv-wf2-notification-table tbody td {
+  padding: 7px 8px;
+
+  border-bottom: 1px solid var(--line);
+
+  background: color-mix(in srgb, var(--report-row, var(--mint)) 7%, transparent);
+  color: var(--text);
+
+  font-size: 12px;
+  line-height: 1.4;
+
+  text-align: start;
+  vertical-align: middle;
+
+  overflow-wrap: anywhere;
+}
+
+.zrv-wf2-notification-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+
+/* Read rows keep the shared .zrv-report-table mint/amber rhythm,
+   the same colour treatment the User Accounts table uses. */
+
+/* Unread notifications use the green state accent. */
+.zrv-wf2-notification-table.zrv-report-table tbody tr[data-state="unread"] {
+  --report-row: var(--mint);
+}
+
+/* Priority notifications use the amber state accent. */
+.zrv-wf2-notification-table.zrv-report-table tbody tr[data-state="priority"] {
+  --report-row: var(--amber);
+}
+
+
+/* Colored left-side row border, reused from .zrv-report-table. */
+.zrv-wf2-notification-table tbody td:first-child {
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--report-row, var(--mint)) 55%, transparent);
+}
+
+
+/* Row hover */
+
+.zrv-wf2-notification-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--report-row, var(--mint)) 14%, transparent);
+}
+
+
+/* =====================================================
+   NOTIFICATION TABLE - MAIN INFORMATION
+   ===================================================== */
+
+.zrv-wf2-notification-table-main {
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+  min-width: 0;
+}
+
+.zrv-wf2-notification-table-main > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.zrv-wf2-notification-table-main
+.zrv-wf2-notification-icon {
+  flex-shrink: 0;
+}
+
+
+/* Notification title */
+
+.zrv-wf2-notification-table
+.zrv-wf2-notification-title {
+  display: inline-block;
+
+  max-width: 100%;
+
+  color: var(--text);
+
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+
+  text-align: start;
+
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.zrv-wf2-notification-table
+.zrv-wf2-notification-title:hover {
+  color: var(--notification-green-strong);
+}
+
+
+/* Notification description */
+
+.zrv-wf2-notification-table
+.zrv-wf2-notification-description {
+  margin-top: 3px;
+
+  color: var(--muted);
+
+  font-size: 11px;
+  line-height: 1.5;
+
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+
+/* Notification reference */
+
+.zrv-wf2-notification-table
+.zrv-wf2-notification-reference {
+  margin-top: 4px;
+
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.5;
+
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+
+/* =====================================================
+   NOTIFICATION TABLE - CATEGORY AND STATUS
+   ===================================================== */
+
+.zrv-wf2-notification-table-category,
+.zrv-wf2-notification-table-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  max-width: 100%;
+  min-height: 21px;
+
+  padding: 3px 9px;
+  box-sizing: border-box;
+
+  border-radius: 999px;
+
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.2;
+
+  white-space: nowrap;
+}
+
+
+/* Category badge */
+
+.zrv-wf2-notification-table-category {
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+
+
+/* Unread status badge */
+
+.zrv-wf2-notification-table-status[data-tone="unread"] {
+  color: var(--mint-text);
+  border: 1px solid color-mix(in srgb, var(--mint) 45%, var(--line));
+  background: color-mix(in srgb, var(--mint) 14%, var(--surface-solid));
+}
+
+
+/* Priority status badge */
+
+.zrv-wf2-notification-table-status[data-tone="priority"] {
+  color: var(--amber-text);
+  border: 1px solid color-mix(in srgb, var(--amber) 50%, var(--line));
+  background: color-mix(in srgb, var(--amber) 12%, var(--surface-solid));
+}
+
+
+/* Read status badge */
+
+.zrv-wf2-notification-table-status[data-tone="read"] {
+  color: var(--mint-text);
+  border: 1px solid color-mix(in srgb, var(--mint) 35%, var(--line));
+  background: color-mix(in srgb, var(--mint) 8%, var(--surface-solid));
+}
+
+
+/* =====================================================
+   NOTIFICATION TABLE - RECEIVED DATE
+   ===================================================== */
+
+.zrv-wf2-notification-table time {
+  display: block;
+
+  font-size: 12px;
+  font-weight: 500;
+
+  color: var(--text);
+}
+
+.zrv-wf2-notification-table-date {
+  display: block;
+
+  margin-top: 4px;
+
+  color: var(--muted);
+
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+
+/* =====================================================
+   NOTIFICATION TABLE - ACTIONS
+   ===================================================== */
+
+.zrv-wf2-notification-table
+.zrv-wf2-notification-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 4px 10px;
+}
+
+
+/* Action links and buttons */
+
+.zrv-wf2-notification-table
+.zrv-wf2-notification-actions > * {
+  display: inline-flex;
+  align-items: center;
+
+  min-height: 28px;
+
+  color: var(--notification-green-strong);
+
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.4;
+
+  white-space: normal;
+}
+
+.zrv-wf2-notification-table
+.zrv-wf2-notification-actions a,
+.zrv-wf2-notification-table
+.zrv-wf2-notification-actions button {
+  color: var(--notification-green-strong);
+  font-weight: 650;
+}
+
+.zrv-wf2-notification-table
+.zrv-wf2-notification-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+
+/* =====================================================
+   NOTIFICATION CENTER - ACCESSIBILITY
+   ===================================================== */
+
+.zrv-wf2-notification-settings-panel :focus-visible,
+.zrv-wf2-notification-table-scroll :focus-visible,
+.zrv-wf2-notification-summary :focus-visible {
+  outline: 2px solid var(--notification-green);
+  outline-offset: 2px;
+}
+
+
+/* =====================================================
+   RESPONSIVE DESIGN - TABLET
+   ===================================================== */
+
+@media (max-width: 1000px) {
+  .zrv-wf2-notification-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .zrv-wf2-notification-stat {
+    min-height: 95px;
+  }
+}
+
+
+/* =====================================================
+   RESPONSIVE DESIGN - MOBILE
+   ===================================================== */
+
+@media (max-width: 480px) {
+  .zrv-wf2-notification-summary {
+    grid-template-columns: 1fr;
+
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .zrv-wf2-notification-stat {
+    min-height: 80px;
+
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .zrv-wf2-notification-stat-icon {
+    width: 36px;
+    height: 36px;
+
+    flex-basis: 36px;
+  }
+
+  .zrv-wf2-notification-stat-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .zrv-wf2-notification-stat-value strong {
+    font-size: 25px;
+  }
+
+  .zrv-wf2-notification-table thead th,
+  .zrv-wf2-notification-table tbody td {
+    padding: 11px 12px;
+  }
+}
+
+/* =====================================================
+   DASHBOARD - FULL WIDTH LAYOUT
+   Remove horizontal padding from the parent main
+   container only when the Dashboard is rendered.
+   ===================================================== */
+
+/* Dashboard - Full width layout
+
+main:has(> .zrv-ws) {
+  padding-inline: 0 !important;
+  margin-inline: 0 !important;
+}
+
+main:has(> .zrv-ws) > .zrv-ws {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+} */
+
+/* =====================================================
+   NOTIFICATION SETTINGS - ACCESSIBILITY
+   ===================================================== */
+
+.zrv-wf2-notification-preference-inline:focus-within {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+.zrv-wf2-notification-mute-options button:focus-visible {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+[dir='rtl'] .zrv-wf2-notification-preference-row:hover,
+[dir='rtl'] .zrv-wf2-notification-mute-options button:hover {
+  transform: translateX(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zrv-wf2-notification-preference-row,
+  .zrv-wf2-notification-mute-options button {
+    transition: none;
+    transform: none;
+  }
+
+  .zrv-wf2-notification-preference-row:hover,
+  .zrv-wf2-notification-mute-options button:hover {
+    transform: none;
+  }
+}
+
+html[data-motion='reduced'] .zrv-wf2-notification-preference-row,
+html[data-motion='reduced'] .zrv-wf2-notification-mute-options button {
+  transition: none;
+  transform: none;
+}
+
+html[data-motion='reduced'] .zrv-wf2-notification-preference-row:hover,
+html[data-motion='reduced'] .zrv-wf2-notification-mute-options button:hover {
+  transform: none;
 }

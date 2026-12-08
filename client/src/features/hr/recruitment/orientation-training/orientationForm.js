@@ -1,4 +1,4 @@
-import { enDate, isIsoDate } from '../shared/hrFormat.js'
+import { businessToday, enDate, isIsoDate } from '../shared/hrFormat.js'
 import { reviewField } from '../shared/recruitmentSteps.js'
 import { orientationDays, orientationPeriod } from './orientationLegacy.js'
 import { textLimitError } from '../shared/formValidation.js'
@@ -59,9 +59,15 @@ const hasTimeRange = (line) =>
   validTime(line.timeTo) &&
   seconds(line.timeTo) > seconds(line.timeFrom)
 
+const pastDateError = (value, label, today) =>
+  isIsoDate(value) && value < today ? `${label} must be today or a future date.` : ''
+
 // Session fields remain optional. Check provided values, row order and
 // cross-row time clashes; a blank session must not block a legacy draft.
-export function orientationStepErrors(form, { setupLoading = false, setupError = '' } = {}) {
+export function orientationStepErrors(
+  form,
+  { setupLoading = false, setupError = '', today = businessToday() } = {},
+) {
   const employee = {}
   const sessions = {}
   if (!form.employee?.employeeNumber) employee.employee = 'Select an employee.'
@@ -70,6 +76,10 @@ export function orientationStepErrors(form, { setupLoading = false, setupError =
   else if (!form.lines.length) employee.employee = 'Select an employee to load the training rows.'
   if (!form.fromOrient) employee.fromOrient = 'From date is required.'
   else if (!isIsoDate(form.fromOrient)) employee.fromOrient = 'Enter a valid From date.'
+  else {
+    const past = pastDateError(form.fromOrient, 'From date', today)
+    if (past) employee.fromOrient = past
+  }
   form.lines.forEach((line, index) => {
     const fail = (field, message) => {
       sessions[orientationLineKey(index, field)] = message
@@ -80,10 +90,19 @@ export function orientationStepErrors(form, { setupLoading = false, setupError =
     if (headError) fail('departmentHead', headError)
     for (const field of ['fromDate', 'toDate']) {
       if (line[field] && !isIsoDate(line[field])) fail(field, 'Enter a valid date.')
+      else {
+        const past = pastDateError(line[field], labels[field], today)
+        if (past) fail(field, past)
+      }
     }
     if (Boolean(line.fromDate) !== Boolean(line.toDate))
       fail(line.fromDate ? 'toDate' : 'fromDate', 'Enter both From and To dates for this training.')
-    if (isIsoDate(line.fromDate) && isIsoDate(line.toDate) && line.toDate < line.fromDate)
+    if (
+      !sessions[orientationLineKey(index, 'toDate')] &&
+      isIsoDate(line.fromDate) &&
+      isIsoDate(line.toDate) &&
+      line.toDate < line.fromDate
+    )
       fail('toDate', 'To date must be on or after From date.')
     for (const field of ['timeFrom', 'timeTo']) {
       if (line[field] && !validTime(line[field])) fail(field, 'Enter a valid time.')

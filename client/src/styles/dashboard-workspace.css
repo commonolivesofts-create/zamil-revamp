@@ -7604,11 +7604,12 @@ html:not(.dark) .zrv-ws .book-chapter.is-current {
 
 /* The route surface is edge-to-edge like every other page; only the width
    constraints of the old page shell are lifted here. */
-#main-content:has(> .zrv-ws) {
+#main-content:has(> .zrv-ws),
+#main-content:has(> .zrv-main-route-content > .zrv-ws) {
   margin: 0;
+  padding: 0;
   max-width: none;
 }
-
 .zrv-ws {
   --grn-rgb: 45, 212, 160;
   --grn2-rgb: 13, 74, 56;
@@ -9165,8 +9166,11 @@ html[data-accent-theme='yellow'] .hero-photo-reset-backdrop .zrv-dialog__actions
   width: 100% !important;
   max-width: none !important;
   margin: 0 !important;
-  padding: 0 !important;
+
+  padding: 0 clamp(12px, 1.5vw, 24px) !important;
+
   box-sizing: border-box;
+  min-width: 0;
 }
 
 /* ==========================================
@@ -9210,6 +9214,29 @@ html[data-accent-theme='yellow'] .hero-photo-reset-backdrop .zrv-dialog__actions
   width: 15px;
   height: 15px;
 }
+
+
+/* Items to Review - Refresh loading animation */
+
+.zrv-ws .attention-refresh-btn[data-refreshing="true"] svg {
+  animation: attention-approval-refresh-spin 800ms linear infinite;
+}
+
+@keyframes attention-approval-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Respect reduced-motion accessibility preferences */
+
+@media (prefers-reduced-motion: reduce) {
+  .zrv-ws .attention-refresh-btn[data-refreshing="true"] svg {
+    animation: none;
+  }
+}
+
+
 
 .zrv-ws .attention-request-link {
   color: inherit;
@@ -9441,5 +9468,36 @@ html[data-accent-theme='yellow'] .hero-photo-reset-backdrop .zrv-dialog__actions
   .zrv-ws .attention-empty-icon {
     width: 52px;
     height: 52px;
+  }
+}
+/* Dashboard internal content spacing */
+
+/* =====================================================
+   DASHBOARD - OUTER HORIZONTAL SPACING
+   ===================================================== */
+
+.zrv-ws > .scene {
+  padding-inline: 0;
+  margin-inline: 0;
+}
+/* Dashboard hero - readable internal content spacing */
+
+
+
+/* Tablet */
+
+@media (max-width: 1024px) {
+  .zrv-ws .hero-top.zamil-hero.gateway-layout {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 640px) {
+  .zrv-ws .hero-top.zamil-hero.gateway-layout {
+    padding-left: 12px;
+    padding-right: 12px;
   }
 }

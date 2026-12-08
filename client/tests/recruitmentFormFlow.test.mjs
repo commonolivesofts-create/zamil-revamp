@@ -40,6 +40,8 @@ import {
   validateOffer,
 } from '../src/features/hr/recruitment/employment-offer/offerModel.js'
 import { arDate, arabicDigits } from '../src/features/hr/recruitment/shared/hrFormat.js'
+import { createOfferService } from '../src/features/hr/recruitment/shared/hrRecruitmentService.js'
+import { recordWorkflowApi } from '../src/features/workflow-manager-v2/recordWorkflow/recordWorkflowModel.js'
 import {
   recruitmentStepProgress,
   reviewCompletion,
@@ -455,4 +457,45 @@ test('Arabic dates use the Gregorian calendar with Arabic numerals', () => {
   assert.equal(arabicPeriod('6 months'), '٦ شهر')
   assert.equal(autoArabic('probation', '3 months'), '٣ أشهر')
   assert.equal(autoArabic('probation', '6 months'), '٦ أشهر')
+})
+
+test('offer optional Arabic conversion and post-save follow-up do not trigger unavailable screen', async () => {
+  const calls = []
+  const fakeClient = {
+    async get(path, options = {}) {
+      calls.push({ method: 'GET', path, options })
+      if (path.endsWith('/lookups/number-to-arabic')) {
+        throw Object.assign(new Error('DB function error'), { status: 500 })
+      }
+      if (path === '/hr/employment-offers/88') {
+        throw Object.assign(new Error('Transient read error'), { status: 500 })
+      }
+      return { data: {} }
+    },
+    async post(path, body) {
+      calls.push({ method: 'POST', path, body })
+      return { data: { headerId: '88' } }
+    },
+  }
+  const offers = createOfferService({ client: fakeClient })
+  assert.equal(await offers.numberToArabic(Number.NaN), '')
+  assert.equal(await offers.numberToArabic(-5), '')
+  assert.equal(calls.length, 0, 'invalid salary numbers do not hit the API')
+
+  await assert.rejects(offers.numberToArabic(8500))
+  assert.equal(calls[0].options.retryRead, false, 'optional Arabic lookup never triggers onUnavailable')
+
+  const form = blankOffer(TODAY)
+  form.offerDate = TODAY
+  form.division = '300000002689294'
+  form.candidateNameEn = 'Test Candidate'
+  form.position = 'Technician'
+  form.intNo = 'INT-10'
+  form.benefits.start = { en: TODAY, ar: '٢٠/١١/٢٠٢٦', linked: true }
+  const saved = await offers.save(null, form)
+  assert.equal(saved.offerId, '88')
+  assert.equal(saved.status, 'COMPLETE')
+  const followUpGet = calls.find((c) => c.method === 'GET' && c.path === '/hr/employment-offers/88')
+  assert.equal(followUpGet?.options.retryRead, false)
+  assert.equal(typeof recordWorkflowApi.forPath, 'function')
 })

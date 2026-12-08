@@ -10,12 +10,14 @@ import {
 } from '../src/features/hr/recruitment/interview-assessment/interviewModel.js'
 import { blankOffer, validateOffer } from '../src/features/hr/recruitment/employment-offer/offerModel.js'
 import { orientationStepErrors } from '../src/features/hr/recruitment/orientation-training/orientationForm.js'
+import { businessToday } from '../src/features/hr/recruitment/shared/hrFormat.js'
 import {
   blankProbation,
   probationStepErrors,
 } from '../src/features/hr/recruitment/probation-evaluation/probationForm.js'
 
 const date = '2026-11-06'
+const orientationDate = businessToday()
 
 test('form text checks use stored byte limits for Arabic, not only input character limits', () => {
   const requisition = { ...blankRequisition(date), jobTitle: 'ع'.repeat(76) }
@@ -54,13 +56,17 @@ test('interview rejects scientific notation, letters, fractions and out-of-range
 test('orientation detects a conflicting row and accepts adjacent sessions', () => {
   const first = {
     department: 'HR',
-    fromDate: date,
-    toDate: date,
+    fromDate: orientationDate,
+    toDate: orientationDate,
     timeFrom: '12:00:00',
     timeTo: '13:00:00',
   }
   const second = { ...first, department: 'Safety' }
-  const form = { employee: { employeeNumber: 'E100' }, fromOrient: date, lines: [first, second] }
+  const form = {
+    employee: { employeeNumber: 'E100' },
+    fromOrient: orientationDate,
+    lines: [first, second],
+  }
   assert.match(orientationStepErrors(form)[1]['line:1:timeFrom'], /overlaps/)
   form.lines[1].timeFrom = '13:00:00'
   form.lines[1].timeTo = '14:00:00'

@@ -37,7 +37,7 @@ export async function insertHeader(connection, h) {
         CREATED_BY, CREATION_DATE, ATTRIBUTE1, ATTRIBUTE2, ATTRIBUTE3, ATTRIBUTE4,
         ATTRIBUTE10, ATTRIBUTE11)
      VALUES
-       (:uuid, TO_DATE(:offerDate, 'DD-Mon-YYYY'), :employeeName, :position, 'Complete',
+       (:uuid, TO_DATE(:offerDate, 'DD-Mon-YYYY', 'NLS_DATE_LANGUAGE=English'), :employeeName, :position, 'Complete',
         :employeeNameAr, :createdBy, SYSDATE, :division, NVL(:applicant, '-'),
         :recipientTitle, :toArabic, :intNo, NVL(:reqNo, 0))`,
     headerSqlBinds(h),
@@ -75,7 +75,7 @@ export async function insertLine(connection, l) {
         :annualVacation, :annualVacationAr,
         :ticket, :ticketAr, :medical, :medicalAr,
         :contractPeriod, :contractPeriodAr,
-        TO_DATE(:approxStartingDate, 'DD-Mon-YYYY'), :approxStartingDateAr,
+        TO_DATE(:approxStartingDate, 'DD-Mon-YYYY', 'NLS_DATE_LANGUAGE=English'), :approxStartingDateAr,
         NVL(:probationaryPeriod, '3 months with the possibility to be extend to 6 Months.'),
         NVL(:probationaryPeriodAr, 'ثلاثة أشهر مع قابلية تمديدها إلى ستة أشهر.'),
         :createdBy, SYSDATE, :offerComment, :basicSalaryAr)`,
@@ -130,7 +130,7 @@ export async function findRequisitionsForAcceptance(
   return rows(
     connection,
     `SELECT REQUISITION_ID, REQUISITION_STATUS AS APPROVAL_STATUS, NVL(ATTRIBUTE1, 'Open') AS RECRUITMENT_STATUS,
-            TO_CHAR(TO_DATE(ATTRIBUTE14, 'DD-Mon-RR', 'NLS_DATE_LANGUAGE=English'), 'YYYY-MM-DD') AS ACCEPTED_DATE
+            ATTRIBUTE14 AS ACCEPTED_DATE
        FROM XXZPI_PER_REQUISITIONS_ALL
       WHERE REQUISITION_NUMBER = :requisitionNo${forUpdate ? ' FOR UPDATE' : ''}`,
     { requisitionNo: String(requisitionNo) },
@@ -219,7 +219,7 @@ export async function findLine(connection, headerId) {
 export async function updateHeader(connection, h) {
   const result = await connection.execute(
     `UPDATE XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
-        SET OFFER_DATE = TO_DATE(:offerDate, 'DD-Mon-YYYY'),
+        SET OFFER_DATE = TO_DATE(:offerDate, 'DD-Mon-YYYY', 'NLS_DATE_LANGUAGE=English'),
             STATUS = 'Complete',
             EMPLOYEE_NAME = :employeeName,
             EMPLOYEE_NAME_AR = :employeeNameAr,
@@ -264,7 +264,7 @@ export async function mergeLine(connection, l) {
         MEDICAL_AR = :medicalAr,
         CONTRACT_PERIOD = :contractPeriod,
         CONTRACT_PERIOD_AR = :contractPeriodAr,
-        APPROXIMATE_STARTING_DATE = TO_DATE(:approxStartingDate, 'DD-Mon-YYYY'),
+        APPROXIMATE_STARTING_DATE = TO_DATE(:approxStartingDate, 'DD-Mon-YYYY', 'NLS_DATE_LANGUAGE=English'),
         APPROXIMATE_STARTING_DATE_AR = :approxStartingDateAr,
         ATTRIBUTE1 = :offerComment,
         LAST_UPDATED_BY = :updatedBy,
@@ -287,7 +287,7 @@ export async function mergeLine(connection, l) {
          :annualVacation, :annualVacationAr,
          :ticket, :ticketAr, :medical, :medicalAr,
          :contractPeriod, :contractPeriodAr,
-         TO_DATE(:approxStartingDate, 'DD-Mon-YYYY'), :approxStartingDateAr,
+         TO_DATE(:approxStartingDate, 'DD-Mon-YYYY', 'NLS_DATE_LANGUAGE=English'), :approxStartingDateAr,
          NVL(:probationaryPeriod, '3 months with the possibility to be extend to 6 Months.'),
          NVL(:probationaryPeriodAr, 'ثلاثة أشهر مع قابلية تمديدها إلى ستة أشهر.'),
          :createdBy, SYSDATE, :offerComment, :basicSalaryAr)`,

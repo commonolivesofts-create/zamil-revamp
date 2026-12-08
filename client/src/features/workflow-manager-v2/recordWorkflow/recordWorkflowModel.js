@@ -6,7 +6,7 @@ const BASE = '/workflow-v2/record-workflow'
 
 export const recordWorkflowApi = Object.freeze({
   async forPath(path, { signal } = {}) {
-    const { data } = await apiClient.get(BASE, { params: { path }, signal })
+    const { data } = await apiClient.get(BASE, { params: { path }, signal, retryRead: false })
     return data ?? null
   },
   async submit({ formCode, recordKey }) {
