@@ -63,14 +63,12 @@ tags:
       and Passed.
   - name: Employment Offers
     description: >-
-      Employment Offer Form CRUD (README_employment_offer_form.md): insert, read,
-      update, delete and filtered listing of the two-table record (header + one
-      line), plus the approved-candidate, title, allowance, business-unit,
-      number-to-Arabic and Hijri-date lookups. Requires
-      HR.EMPLOYMENT_OFFERS:VIEW / CREATE / UPDATE / DELETE (default
-      deny without the catalogue grant). STATUS is write-once 'Incomplete' on insert
-      and only a list filter afterwards; PROBATIONARY_PERIOD(_AR) and the line
-      salary-arabic duplicate are insert-only and never updated.
+      Employment Offer API (README_employment_offer_form.md): two-table CRUD, filtered listing, and
+      candidate, title, allowance, business-unit, Arabic-number and Hijri-date lookups. Requires
+      HR.EMPLOYMENT_OFFERS:VIEW / CREATE / UPDATE / DELETE (default deny without the catalogue grant).
+      A saved offer is Complete; the HR-only acceptance action records Accepted on the offer and
+      linked requisition atomically. There is no generic approval workflow, candidate-facing link, or
+      email delivery. Probation text and the line salary-Arabic duplicate remain insert-only.
   - name: HR Requisitions
     description: >-
       Personal Requisition Form CRUD (README_personal_requisition_form.md): insert,
@@ -4113,8 +4111,9 @@ paths:
         with filters and an allowlisted sort. Row scoping is decided server-side
         (README Â§7.4): HR users (XX_DIGI_LOOKUP_VALUES LOOKUP_TYPE 'XXZP_HR') see
         every record and may narrow by createdBy; other users only see rows they
-        created, whatever they pass in the query. STATUS is write-once 'Incomplete'
-        on insert and only a filter here. Requires `HR.EMPLOYMENT_OFFERS:VIEW`
+        created, whatever they pass in the query. A save writes STATUS 'Complete'; HR
+        acceptance changes it to 'Accepted' and updates the linked requisition
+        atomically. Requires `HR.EMPLOYMENT_OFFERS:VIEW`
         (re-evaluated in Oracle on every request).
       security:
         - sessionCookie: []
@@ -4166,8 +4165,8 @@ paths:
             type: string
             maxLength: 30
           description: >-
-            STATUS filter; the only value today is 'Incomplete' (the column is
-            write-once and never updated).
+            Filter by stored STATUS, such as Complete or Accepted. Legacy Incomplete
+            records may remain.
         - name: dateFrom
           in: query
           description: Offer-date lower bound, inclusive (calendar date).
@@ -4227,8 +4226,8 @@ paths:
         (XXZP_EMPLOYMENT_OFFER_LINES_T) in ONE transaction: a v4 UUID is generated
         in Node, the header is inserted WITHOUT primary-key columns, the
         trigger-generated HEADER_ID is read back by UUID, then the line is inserted;
-        any failure rolls the whole transaction back (README Â§3.1, Â§3.3). STATUS is
-        written 'Incomplete' only and never updated. An empty applicant stores '-',
+        any failure rolls the whole transaction back (README Â§3.1, Â§3.3). STATUS is written 'Complete' on save; HR acceptance later sets it to 'Accepted'. An empty
+        applicant stores '-',
         an empty reqNo stores 0, absent probationary-period text takes the hardcoded
         defaults from the SQL (NVL), and a comma salary ("8,500") is stripped to a
         number server-side; business dates travel as 'YYYY-MM-DD' and are stored as
@@ -4631,9 +4630,9 @@ paths:
       description: >-
         Updates the header (README Â§5.1) and MERGEs the line (Â§5.2, creating it when
         the header was saved without one) in ONE transaction; both row counts are
-        checked and a missing header is 404. STATUS, CREATED_BY / CREATION_DATE,
-        PROBATIONARY_PERIOD(_AR) and the line salary-arabic duplicate (ATTRIBUTE2)
-        are never touched â€” they are insert-only legacy columns. Requires
+        checked and a missing header is 404. Save sets STATUS to 'Complete'; accepted
+        offers cannot be updated. CREATED_BY / CREATION_DATE, PROBATIONARY_PERIOD(_AR)
+        and the line salary-arabic duplicate (ATTRIBUTE2) are not updated. Requires
         `HR.EMPLOYMENT_OFFERS:UPDATE` (re-evaluated in Oracle on every request) and
         the `X-CSRF-Token` header.
       security:
@@ -4674,6 +4673,8 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: Accepted offers cannot be updated.
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -4684,8 +4685,7 @@ paths:
       summary: Delete an employment offer
       description: >-
         Deletes the line first (FK) and then the header in ONE transaction
-        (README Â§6 â€” the legacy module has no delete at all). No conflict guard is
-        needed while STATUS stays write-once. Requires
+        (README Â§6 â€” the legacy module has no delete at all). Accepted offers cannot be deleted; other offers follow the API delete rule. Requires
         `HR.EMPLOYMENT_OFFERS:DELETE` (re-evaluated in Oracle on every request) and
         the `X-CSRF-Token` header.
       security:
@@ -4722,6 +4722,8 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: Accepted offers cannot be deleted.
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -23320,8 +23322,10 @@ components:
         employeeNameAr: { type: [string, 'null'] }
         position: { type: string }
         status:
-          enum: [Incomplete, Accepted]
-          description: Incomplete on insert; Accepted only through the HR offer acceptance action.
+          enum: [Incomplete, Complete, Accepted]
+          description: >-
+            Legacy records may be Incomplete; the revamp saves Complete and the HR
+            acceptance action sets Accepted.
         canRecordAcceptance:
           type: boolean
           description: Server-verified HR capability for recording acceptance; offer UPDATE permission is also required.
@@ -23367,7 +23371,7 @@ components:
         requisitionNo:
           type: [string, 'number', 'null']
           description: ATTRIBUTE11; called reqNo in the write payload and detail read.
-        status: { enum: [Incomplete] }
+        status: { enum: [Incomplete, Complete, Accepted] }
         createdBy: { $ref: '#/components/schemas/Id' }
         creationDate: { type: string, format: date }
         lastUpdateDate: { type: [string, 'null'], format: date }
