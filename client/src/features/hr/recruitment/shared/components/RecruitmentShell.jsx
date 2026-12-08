@@ -212,7 +212,7 @@ export function RecruitmentShell({
 
         <div className="zrv-hr-toolbar" role="toolbar" aria-label={COMMON_TEXT.toolbarLabel}>
           <div className="zrv-hr-tools">
-            {tools.map((tool) => (
+            {tools.filter((tool) => tool.visible === undefined || tool.visible).map((tool) => (
               <button
                 key={tool.label}
                 type="button"

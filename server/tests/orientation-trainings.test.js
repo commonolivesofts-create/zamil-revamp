@@ -7,6 +7,7 @@ import { createApp } from '../src/app.js';
 import { createAuthStore, testAuthConfig } from './helpers/authFakes.js';
 import { installRbac, signIn } from './helpers/rbacFakes.js';
 import { installOrientationTrainings } from './helpers/orientationTrainingFakes.js';
+import { riyadhTodayIso } from '../src/shared/utils/date.js';
 import {
   divisionName,
   employeeType,
@@ -19,12 +20,22 @@ import {
   submitProblems,
 } from '../src/modules/hr/recruitment/orientation-training/orientationTraining.rules.js';
 
+const shiftDays = (iso, days) => {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+const TODAY = riyadhTodayIso();
+const YESTERDAY = shiftDays(TODAY, -1);
+const TOMORROW = shiftDays(TODAY, 1);
+const TWO_DAYS = shiftDays(TODAY, 2);
+
 const BASE = '/api/v1/hr/orientation-trainings';
 const BODY = {
   empNo: 'E-100Y',
-  fromOrient: '2026-10-25',
+  fromOrient: TODAY,
   // Values an older client still sends; the server ignores them (legacy read-only fields).
-  toOrient: '2026-10-30',
+  toOrient: shiftDays(TODAY, 5),
   startDate: '2026-10-01',
   section: 'Forged section',
   empname: 'Forged name',
@@ -37,8 +48,8 @@ const BODY = {
     {
       department: 'Training with safety Dept',
       departmentHead: 'Manager Example',
-      fromDate: '2026-10-25',
-      toDate: '2026-10-25',
+      fromDate: TODAY,
+      toDate: TODAY,
       orientationDays: 99,
       timeFrom: '09:00',
       timeTo: '17:00',
@@ -169,13 +180,13 @@ describe('orientation training API', () => {
   it('lines: every legacy row field is optional; days and time follow the legacy formulas', async () => {
     const created = await send('post', '', hr, {
       empNo: 'E-100Y',
-      fromOrient: '2026-10-25',
+      fromOrient: TODAY,
       lines: [
         { department: 'Training with HR Dept' },
         {
           department: 'Tour around factory',
-          fromDate: '2026-10-25',
-          toDate: '2026-10-27',
+          fromDate: TODAY,
+          toDate: TWO_DAYS,
           timeFrom: '08:00:00',
           timeTo: '09:30:00',
         },
@@ -198,7 +209,26 @@ describe('orientation training API', () => {
     assert.equal(await bad({ ...BODY, fromOrient: undefined }), 400);
     assert.equal(await bad({ ...BODY, empNo: '' }), 400);
     assert.equal(await bad({ ...BODY, lines: [] }), 400);
-    assert.equal(await bad({ ...BODY, lines: [{ ...BODY.lines[0], toDate: '2026-10-24' }] }), 400);
+    assert.equal(
+      await bad({ ...BODY, lines: [{ ...BODY.lines[0], fromDate: TOMORROW, toDate: TODAY }] }),
+      400,
+    );
+    const pastHeader = await send('post', '', hr, { ...BODY, fromOrient: YESTERDAY });
+    assert.equal(pastHeader.status, 400);
+    assert.equal(pastHeader.body.error.code, 'VALIDATION_ERROR');
+    assert.deepEqual(pastHeader.body.error.details, [
+      { field: 'fromOrient', message: 'From date must be today or a future date.' },
+    ]);
+    const pastSession = await send('post', '', hr, {
+      ...BODY,
+      lines: [{ ...BODY.lines[0], fromDate: YESTERDAY, toDate: YESTERDAY }],
+    });
+    assert.equal(pastSession.status, 400);
+    assert.deepEqual(pastSession.body.error.details, [
+      { field: 'lines.0.fromDate', message: 'From date must be today or a future date.' },
+      { field: 'lines.0.toDate', message: 'To date must be today or a future date.' },
+    ]);
+    assert.equal((await send('post', '', hr, { ...BODY, fromOrient: TOMORROW })).status, 201);
     assert.equal(await bad({ ...BODY, lines: [{ ...BODY.lines[0], timeTo: '08:00' }] }), 400);
     assert.equal(
       await bad({ ...BODY, lines: [{ ...BODY.lines[0], remarks: 'x'.repeat(1001) }] }),

@@ -7,7 +7,7 @@ import { recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
 import { COMMON_TEXT, ORIENTATION_TEXT as T } from '../shared/hrRecruitmentText.js'
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
-import { enDate, initials, isIsoDate } from '../shared/hrFormat.js'
+import { businessToday, enDate, initials, isIsoDate } from '../shared/hrFormat.js'
 import { useRecruitmentForm } from '../shared/useRecruitmentForm.js'
 import { useRecruitmentSteps } from '../shared/useRecruitmentSteps.js'
 import { reviewCompletion } from '../shared/recruitmentSteps.js'
@@ -143,9 +143,11 @@ function OrientationEditor({ lookups, record: savedRecord }) {
   const planned = lines.filter(isPlanned).length
   const minutes = lines.reduce((sum, line) => sum + lineMinutes(line), 0)
   const status = orientationStatus(record?.status ?? 'Draft')
+  const isDraft = Boolean(record && orientationStatus(record.status) === 'Draft')
   const canSave = permissions.can(`HR.ORIENTATION_TRAININGS:${record ? 'UPDATE' : 'CREATE'}`)
   const locked = !canSave || (Boolean(record) && !isOrientationEditable(record.status))
-  const stepErrors = orientationStepErrors(form, { setupLoading, setupError })
+  const today = businessToday()
+  const stepErrors = orientationStepErrors(form, { setupLoading, setupError, today })
   Object.entries(editor.fieldErrors).forEach(([key, message]) => {
     stepErrors[key === 'employee' || key === 'fromOrient' ? 0 : 1][key] = message
   })
@@ -270,6 +272,7 @@ function OrientationEditor({ lookups, record: savedRecord }) {
       icon: 'printer',
       label: COMMON_TEXT.print,
       onClick: () => window.print(),
+      visible: isDraft && !saving && !editor.pending,
     },
     {
       icon: 'chart-column',
@@ -464,6 +467,7 @@ function OrientationEditor({ lookups, record: savedRecord }) {
                   type="date"
                   className="ux-input zrv-hr-input"
                   value={form.fromOrient}
+                  min={today}
                   onChange={(event) => {
                     const fromOrient = event.target.value
                     patch((current) => ({
@@ -629,7 +633,13 @@ function OrientationEditor({ lookups, record: savedRecord }) {
                                     value={line[field] || ''}
                                     step={type === 'time' ? '1' : undefined}
                                     min={
-                                      field === 'toDate' ? line.fromDate || undefined : undefined
+                                      field === 'fromDate'
+                                        ? today
+                                        : field === 'toDate'
+                                          ? line.fromDate && line.fromDate >= today
+                                            ? line.fromDate
+                                            : today
+                                          : undefined
                                     }
                                     maxLength={type === 'text' ? 1000 : undefined}
                                     placeholder={

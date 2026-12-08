@@ -167,6 +167,7 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
   const [language, setLanguage] = useState('en')
   const tabs = useRef({})
   const locked = isAppraisalLocked(saved?.status)
+  const isDraft = saved?.status === 'DRAFT'
   const T = language === 'ar' ? AR_TEXT : EN_TEXT
   const arabic = language === 'ar'
   const periods = lookups.periods
@@ -433,8 +434,8 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
     },
     { icon: 'save', label: T.submit, onClick: requestSubmit, disabled: locked || editor.pending },
     { icon: 'file-plus', label: T.tools.newAppraisal, onClick: () => leave(BASE) },
-    { icon: 'printer', label: T.common.print, onClick: () => window.print() },
-  ]
+    { icon: 'printer', label: T.common.print, onClick: () => window.print(), visible: isDraft },
+  ].filter((tool) => tool.visible === undefined || tool.visible)
   const doneSteps = [
     Boolean(employee),
     result.complete && !unexplained.length,
