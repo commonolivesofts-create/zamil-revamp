@@ -233,6 +233,7 @@ test('interview payload keeps API field names, scores and required assessment an
     divisionCode: 'Food',
     interviewTypeCode: 'Personal',
     candidateName: 'Candidate',
+    candidateSource: 'DIRECT_APPLICATION',
     payroll: '300000003618177',
     spec: rated(SPEC_KEYS),
     comp: rated(COMP_KEYS),
@@ -241,6 +242,7 @@ test('interview payload keeps API field names, scores and required assessment an
   assert.equal(validateInterview(form).valid, true)
   const payload = interviewPayload(form)
   assert.equal(payload.requisitionNumber, 'PR-100')
+  assert.equal(payload.candidateSource, 'DIRECT_APPLICATION')
   assert.equal(payload.preScreeningDate, TODAY)
   assert.equal(payload.personalSpecification.conf.rating, 4)
   assert.equal(payload.competency.jrk.rating, 4)

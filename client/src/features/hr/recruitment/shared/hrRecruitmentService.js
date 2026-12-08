@@ -17,6 +17,7 @@ import {
 } from './hrRecruitmentContract.js'
 import { COMP_KEYS, SPEC_KEYS } from '../interview-assessment/interviewModel.js'
 import { BENEFIT_KEYS } from '../employment-offer/offerModel.js'
+import { INTERVIEW_TEXT } from './hrRecruitmentText.js'
 
 export const HR_BASE = '/hr/recruitment'
 export const HR_REPORTS_BASE = '/hr/reports'
@@ -47,6 +48,11 @@ const DIVISION_OPTIONS = Object.freeze(
 )
 const INTERVIEW_TYPE_OPTIONS = Object.freeze(
   ['Personal', 'Online'].map((name) => Object.freeze({ code: name, name })),
+)
+const CANDIDATE_SOURCE_OPTIONS = Object.freeze(
+  Object.entries(INTERVIEW_TEXT.candidateSources).map(([code, name]) =>
+    Object.freeze({ code, name }),
+  ),
 )
 const MARITAL_OPTIONS = Object.freeze(
   ['Single', 'Married'].map((name) => Object.freeze({ code: name, name })),
@@ -274,6 +280,7 @@ function interviewRecord(data) {
     interviewTime: cleanBackendText(data.interviewTime),
     interviewTypeCode: lookupValue(data.interviewType, INTERVIEW_TYPE_OPTIONS),
     candidateName: cleanBackendText(data.candidateName),
+    candidateSource: lookupValue(data.candidateSource, CANDIDATE_SOURCE_OPTIONS),
     candidateAge: numericOrBlank(data.age),
     nationality: cleanBackendText(data.nationality),
     maritalStatusCode: lookupValue(data.materialStatus, MARITAL_OPTIONS),
@@ -340,6 +347,7 @@ function backendInterviewPayload(body) {
   }
   const result = {
     candidateName: String(body.candidateName ?? '').trim(),
+    candidateSource: String(body.candidateSource ?? ''),
     requisitionNo: String(body.requisitionNumber ?? '').trim(),
     positionName: String(body.positionTitle ?? '').trim(),
     attribute3: payroll,
@@ -418,6 +426,7 @@ function interviewListItem(data) {
     assessmentNumber: cleanBackendText(data.intNo) || null,
     status: interviewStatus(data.headerStatus),
     candidateName: cleanBackendText(data.candidateName),
+    candidateSource: lookupValue(data.candidateSource, CANDIDATE_SOURCE_OPTIONS),
     positionTitle: cleanBackendText(data.positionName) || null,
     outcome: interviewOutcome(data.evaluationStatus),
     requisitionNo: cleanBackendText(data.requisitionNo) || null,
@@ -903,12 +912,13 @@ export function createInterviewService({ client }) {
     interviewRecord((await client.get(`${INTERVIEWS_BASE}/${segment(id)}`, { signal })).data)
   return Object.freeze({
     async getLookups({ signal } = {}) {
-      const keys = ['nationalities', 'requisitions', 'employees', 'payrollUnits']
+      const keys = ['nationalities', 'requisitions', 'employees', 'payrollUnits', 'candidateSources']
       const results = await Promise.allSettled([
         client.get(`${INTERVIEWS_BASE}/lookups/nationalities`, { signal }),
         client.get(`${INTERVIEWS_BASE}/lookups/requisitions`, { signal }),
         client.get(`${INTERVIEWS_BASE}/lookups/employees`, { signal }),
         client.get(`${INTERVIEWS_BASE}/lookups/payroll-units`, { signal }),
+        client.get(`${INTERVIEWS_BASE}/lookups/candidate-sources`, { signal }),
       ])
       if (signal?.aborted)
         throw (
@@ -931,6 +941,16 @@ export function createInterviewService({ client }) {
       return Object.freeze({
         payrollBusinessUnits: Object.freeze(
           (Array.isArray(data[3]) ? data[3] : [])
+            .map((item) =>
+              Object.freeze({
+                code: String(item?.code ?? ''),
+                name: String(item?.name ?? '') || String(item?.code ?? ''),
+              }),
+            )
+            .filter((item) => item.code),
+        ),
+        candidateSources: Object.freeze(
+          (Array.isArray(data[4]) ? data[4] : [])
             .map((item) =>
               Object.freeze({
                 code: String(item?.code ?? ''),

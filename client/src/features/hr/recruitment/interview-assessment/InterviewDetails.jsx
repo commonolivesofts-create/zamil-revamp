@@ -214,6 +214,10 @@ export function InterviewDetails({ row }) {
                 columns={3}
                 facts={[
                   [T.labels.candidateName, detail.candidateName],
+                  [
+                    T.labels.candidateSource,
+                    T.candidateSources[detail.candidateSource] || COMMON_TEXT.dash,
+                  ],
                   [T.labels.candidateAge, detail.candidateAge ?? COMMON_TEXT.dash],
                   [T.labels.nationality, detail.nationality],
                   [T.labels.maritalStatusCode, detail.maritalStatusCode],

@@ -40,7 +40,10 @@ import {
   validateOffer,
 } from '../src/features/hr/recruitment/employment-offer/offerModel.js'
 import { arDate, arabicDigits } from '../src/features/hr/recruitment/shared/hrFormat.js'
-import { createOfferService } from '../src/features/hr/recruitment/shared/hrRecruitmentService.js'
+import {
+  createInterviewService,
+  createOfferService,
+} from '../src/features/hr/recruitment/shared/hrRecruitmentService.js'
 import { recordWorkflowApi } from '../src/features/workflow-manager-v2/recordWorkflow/recordWorkflowModel.js'
 import {
   recruitmentStepProgress,
@@ -55,6 +58,31 @@ import {
 const TODAY = '2026-11-04'
 const progress = (form, validate, furthest = 0) => recruitmentStepProgress(validate(form), furthest)
 
+test('interview lookups provide the controlled candidate-source choices', async () => {
+  const sources = [
+    { code: 'DIRECT_APPLICATION', name: 'Direct application' },
+    { code: 'EMPLOYEE_REFERRAL', name: 'Employee referral' },
+    { code: 'JOB_BOARD', name: 'Job board' },
+    { code: 'RECRUITMENT_AGENCY', name: 'Recruitment agency' },
+    { code: 'WALK_IN', name: 'Walk-in' },
+    { code: 'CAMPUS_JOB_FAIR', name: 'Campus/job fair' },
+    { code: 'INTERNAL_MOBILITY', name: 'Internal mobility' },
+    { code: 'OTHER', name: 'Other' },
+  ]
+  const responses = {
+    '/hr/interview-assessments/lookups/nationalities': ['Saudi'],
+    '/hr/interview-assessments/lookups/requisitions': [],
+    '/hr/interview-assessments/lookups/employees': [],
+    '/hr/interview-assessments/lookups/payroll-units': [],
+    '/hr/interview-assessments/lookups/candidate-sources': sources,
+  }
+  const service = createInterviewService({
+    client: { get: async (path) => ({ data: responses[path] }) },
+  })
+  const lookups = await service.getLookups()
+  assert.deepEqual(lookups.candidateSources, sources)
+})
+
 test('interview requires candidate details, each rating group and evaluation before review', () => {
   const form = blankInterview(TODAY)
   assert.equal(form.preScreeningDate, TODAY)
@@ -62,6 +90,7 @@ test('interview requires candidate details, each rating group and evaluation bef
   Object.assign(form, {
     requisitionNumber: 'PR-100',
     candidateName: 'Candidate',
+    candidateSource: 'DIRECT_APPLICATION',
     divisionCode: 'Food',
     interviewTypeCode: 'Personal',
   })
@@ -78,6 +107,17 @@ test('interview requires candidate details, each rating group and evaluation bef
   const revisited = progress(form, interviewStepErrors, 4)
   assert.equal(revisited.unlocked, 4, 'previously unlocked steps stay reachable')
   assert.equal(revisited.firstInvalid, 0, 'saving still returns to the incomplete field')
+})
+
+test('new assessments require a candidate source while blank legacy records remain editable', () => {
+  const form = blankInterview(TODAY)
+  assert.match(interviewStepErrors(form)[0].candidateSource, /required/i)
+  assert.equal(
+    interviewStepErrors(form, { candidateSourceRequired: false })[0].candidateSource,
+    undefined,
+  )
+  form.candidateSource = 'JOB_BOARD'
+  assert.equal(interviewStepErrors(form)[0].candidateSource, undefined)
 })
 
 test('offer requires candidate details before compensation and terms, then unlocks Review; allowances stay optional', () => {
