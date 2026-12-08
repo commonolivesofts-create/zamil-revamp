@@ -1028,12 +1028,17 @@ export function createOfferService({ client }) {
       const allowanceEntries = Object.entries(OFFER_ALLOWANCE_TYPES)
       const keys = [
         'candidates',
+        'duplicateCheck',
         'titles',
         'businessUnits',
         ...allowanceEntries.map(([key]) => `allowance:${key}`),
       ]
       const requests = [
         client.get(`${OFFERS_BASE}/lookups/candidates`, { signal }),
+        client.get(`${OFFERS_BASE}/lookups/candidates`, {
+          params: { excludeOffered: true },
+          signal,
+        }),
         client.get(`${OFFERS_BASE}/lookups/titles`, { signal }),
         client.get(`${OFFERS_BASE}/lookups/business-units`, { signal }),
         ...allowanceEntries.map(([, type]) =>
@@ -1053,14 +1058,14 @@ export function createOfferService({ client }) {
         result.status === 'fulfilled' ? result.value?.data : null,
       )
       const valid = data.map((value, index) =>
-        index === 2 ? Array.isArray(value?.businessUnits) : Array.isArray(value),
+        index === 3 ? Array.isArray(value?.businessUnits) : Array.isArray(value),
       )
       const lookupErrors = Object.freeze(
         keys.filter((_, index) => results[index].status === 'rejected' || !valid[index]),
       )
       const allowances = Object.fromEntries(
         allowanceEntries.map(([key], index) => {
-          const value = data[index + 3]
+          const value = data[index + 4]
           return [
             key,
             Object.freeze(
@@ -1076,22 +1081,37 @@ export function createOfferService({ client }) {
           ]
         }),
       )
-      return Object.freeze({
-        candidates: Object.freeze(
-          (Array.isArray(data[0]) ? data[0] : [])
-            .map((item) =>
-              Object.freeze({
-                headerId: String(item?.headerId ?? ''),
-                intNo: String(item?.intNo ?? ''),
-                candidateName: offerText(item?.candidateName),
-                positionName: offerText(item?.positionName),
-                requisitionNo: item?.requisitionNo == null ? '' : String(item.requisitionNo),
-              }),
+      const candidates = Object.freeze(
+        (Array.isArray(data[0]) ? data[0] : [])
+          .map((item) =>
+            Object.freeze({
+              headerId: String(item?.headerId ?? ''),
+              intNo: String(item?.intNo ?? ''),
+              candidateName: offerText(item?.candidateName),
+              positionName: offerText(item?.positionName),
+              requisitionNo: item?.requisitionNo == null ? '' : String(item.requisitionNo),
+            }),
+          )
+          .filter((item) => item.intNo && item.candidateName),
+      )
+      const eligibleInterviewNos = new Set(
+        (Array.isArray(data[1]) ? data[1] : [])
+          .map((item) => String(item?.intNo ?? '').trim().toLowerCase())
+          .filter(Boolean),
+      )
+      const existingOfferInterviewNos = Object.freeze(
+        valid[1]
+          ? [...new Set(candidates.map((item) => item.intNo.trim().toLowerCase()))].filter(
+              (intNo) => intNo && !eligibleInterviewNos.has(intNo),
             )
-            .filter((item) => item.intNo && item.candidateName),
-        ),
+          : [],
+      )
+      return Object.freeze({
+        candidates,
+        existingOfferInterviewNos,
+        duplicateCheckAvailable: valid[1],
         titles: Object.freeze(
-          (Array.isArray(data[1]) ? data[1] : [])
+          (Array.isArray(data[2]) ? data[2] : [])
             .map((item) =>
               Object.freeze({
                 meaning: offerText(item?.meaning),
@@ -1101,7 +1121,7 @@ export function createOfferService({ client }) {
             .filter((item) => item.meaning),
         ),
         businessUnits: Object.freeze(
-          Array.isArray(data[2]?.businessUnits) ? data[2].businessUnits.map(String) : [],
+          Array.isArray(data[3]?.businessUnits) ? data[3].businessUnits.map(String) : [],
         ),
         allowances: Object.freeze(allowances),
         lookupErrors,

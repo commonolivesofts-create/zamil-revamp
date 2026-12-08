@@ -1128,6 +1128,9 @@ export const OFFER_TEXT = Object.freeze({
   tabHints: Object.freeze({ done: 'Done', open: 'To do' }),
   primary: 'Save offer',
   final: 'Save offer',
+  duplicateOfferWarning:
+    'An offer already exists for this interview. Review it before saving; you can still save.',
+  duplicateOfferCheckUnavailable: 'Could not check whether this interview already has an offer.',
   status: Object.freeze({
     INCOMPLETE: 'Incomplete',
     COMPLETE: 'Completed',

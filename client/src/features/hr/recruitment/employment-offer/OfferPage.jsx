@@ -554,6 +554,18 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
       .join(' '),
     candidate,
   }))
+  const selectedInterviewNo = String(form.intNo ?? '').trim().toLowerCase()
+  const hasExistingOffer =
+    !savedRecord &&
+    selectedInterviewNo &&
+    lookups.existingOfferInterviewNos?.includes(selectedInterviewNo)
+  const duplicateOfferHint = savedRecord
+    ? undefined
+    : hasExistingOffer
+      ? T.duplicateOfferWarning
+      : selectedInterviewNo && lookups.duplicateCheckAvailable === false
+        ? T.duplicateOfferCheckUnavailable
+        : undefined
   const arabicReview = (label, value, error) => ({
     ...reviewField(label, value, false, error),
     lang: 'ar',
@@ -785,7 +797,13 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
                   maxLength={50}
                 />
               </HrField>
-              <HrField id="of-name" label={T.labels.nameEn} required error={errors.candidateNameEn}>
+              <HrField
+                id="of-name"
+                label={T.labels.nameEn}
+                required
+                error={errors.candidateNameEn}
+                hint={duplicateOfferHint}
+              >
                 <SearchableLookup
                   id="of-name"
                   value={
