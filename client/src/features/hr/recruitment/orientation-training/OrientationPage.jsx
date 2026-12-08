@@ -11,6 +11,7 @@ import { businessToday, enDate, initials, isIsoDate } from '../shared/hrFormat.j
 import { useRecruitmentForm } from '../shared/useRecruitmentForm.js'
 import { useRecruitmentSteps } from '../shared/useRecruitmentSteps.js'
 import { reviewCompletion } from '../shared/recruitmentSteps.js'
+import { PrintDocument } from '../../shared/print/PrintDocument.jsx'
 import { RecruitmentLoader } from '../shared/components/RecruitmentLoader.jsx'
 import { NewFormDialog } from '../shared/components/RecruitmentDialogs.jsx'
 import {
@@ -327,7 +328,6 @@ function OrientationEditor({ lookups, record: savedRecord }) {
                 </span>
               </p>
             )}
-            <PrintSheet employee={employee} record={record} form={form} status={status} />
           </>
         }
         steps={T.tabNames.map((name, index) => [
@@ -780,6 +780,25 @@ function OrientationEditor({ lookups, record: savedRecord }) {
           </>
         )}
       </RecruitmentShell>
+
+      <PrintDocument
+        title="Orientation training"
+        module="Human Resources"
+        submodule="Recruitment"
+        info={[
+          { label: 'SCHEDULE NO.', value: record?.scheduleNumber || 'Draft' },
+          { label: 'STATUS', value: status },
+        ]}
+        sections={reviewSections.map((section) => ({
+          title: section.title,
+          fields: (section.rows || []).map((row) => ({
+            label: row.label,
+            value: row.value,
+          })),
+        }))}
+        footerNote="CONFIDENTIAL"
+      />
+
       {dialog?.path && (
         <NewFormDialog
           onConfirm={() => {
@@ -794,68 +813,3 @@ function OrientationEditor({ lookups, record: savedRecord }) {
   )
 }
 
-// The legacy printout (Newhiretrain/pdf, nhtpdf.php): the schedule on one page whichever step is
-// open. Hidden on screen.
-function PrintSheet({ employee, record, form, status }) {
-  const P = T.print
-  return (
-    <section className="zrv-hr-ori-print" aria-hidden="true">
-      <h2>{P.title}</h2>
-      <table>
-        <tbody>
-          <tr>
-            <th>{P.division}</th>
-            <td>{employee?.section ?? ''}</td>
-            <th>{P.name}</th>
-            <td>{employee?.name ?? ''}</td>
-          </tr>
-          <tr>
-            <th>{P.reference}</th>
-            <td>{record?.scheduleNumber ?? ''}</td>
-            <th>{P.startDate}</th>
-            <td>{employee?.startDate ? enDate(employee.startDate) : ''}</td>
-          </tr>
-          <tr>
-            <th>{P.from}</th>
-            <td>{form.fromOrient ? enDate(form.fromOrient) : ''}</td>
-            <th>{P.to}</th>
-            <td>{form.fromOrient ? enDate(form.fromOrient) : ''}</td>
-          </tr>
-        </tbody>
-      </table>
-      <table>
-        <thead>
-          <tr>
-            {P.columns.map((column) => (
-              <th key={column}>{column}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {form.lines.map((line, index) => (
-            <tr key={`${line.department}-${index}`}>
-              <td>{line.department}</td>
-              <td>{line.departmentHead}</td>
-              <td>{orientationPeriod(line.timeFrom, line.timeTo)}</td>
-              <td>{line.timeFrom}</td>
-              <td>{line.timeTo}</td>
-              <td>{line.remarks}</td>
-              <td />
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p>
-        <b>{P.scheduledBy}</b> {record?.scheduledByName ?? ''}
-      </p>
-      <div className="zrv-hr-ori-print__signs">
-        {P.signs.map((sign) => (
-          <p key={sign}>
-            <span>{T.status[status] ?? status}</span>
-            <b>{sign}</b>
-          </p>
-        ))}
-      </div>
-    </section>
-  )
-}

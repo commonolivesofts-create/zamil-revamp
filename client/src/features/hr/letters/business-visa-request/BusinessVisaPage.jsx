@@ -140,8 +140,7 @@ function VisaEditor({ lookups, initial }) {
   const [dialog, setDialog] = useState(null)
   const [language, setLanguage] = useState('en')
   const canWrite = permissions.can(`${RESOURCE}:${record ? 'UPDATE' : 'CREATE'}`)
-  const formStatus = record?.status ?? 'DRAFT'
-  const isDraft = formStatus === 'DRAFT'
+  const isDraft = Boolean(record && record.status === 'DRAFT')
   const canAttach = permissions.can(`${RESOURCE}:UPDATE`) || !record
   const locked = Boolean(record && !isEditable(record.status)) || !canWrite
   const documents = record?.documents ?? []

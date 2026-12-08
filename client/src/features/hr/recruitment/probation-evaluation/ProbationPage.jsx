@@ -22,6 +22,7 @@ import {
 import { HrField, Review, SearchableLookup } from '../shared/components/RecruitmentInputs.jsx'
 import { EmployeeLookup } from '../shared/components/EmployeeLookup.jsx'
 import { Gauge } from '../interview-assessment/Scores.jsx'
+import { PrintDocument } from '../../shared/print/PrintDocument.jsx'
 import {
   ALLOCATED_POINTS,
   RESULT_TEXT,
@@ -623,6 +624,23 @@ function ProbationEditor({ lookups, record: savedRecord }) {
           onClose={() => setDialog(null)}
         />
       )}
+
+      <PrintDocument
+        title="Probation evaluation"
+        module="Human Resources"
+        submodule="Recruitment"
+        info={[
+          { label: 'STATUS', value: record?.status ?? 'Draft' },
+        ]}
+        sections={reviewSections.map((section) => ({
+          title: section.title,
+          fields: (section.rows || []).map((row) => ({
+            label: row.label,
+            value: row.value,
+          })),
+        }))}
+        footerNote="CONFIDENTIAL"
+      />
     </>
   )
 }

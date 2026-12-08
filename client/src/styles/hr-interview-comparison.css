@@ -1220,7 +1220,7 @@
    the same body:has() approach the offer letter print stylesheet uses. */
 @page {
   size: A4 portrait;
-  margin: 10mm;
+  margin: 10mm 2mm 12mm 2mm;
 }
 @media print {
   body:has(.zrv-ix),

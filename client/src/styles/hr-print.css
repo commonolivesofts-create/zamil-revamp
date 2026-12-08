@@ -1,0 +1,213 @@
+/* Shared professional document print layout.
+   Used by hidden print targets rendered via PrintDocument. */
+
+.zrv-print-doc {
+  display: none;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color: #1f2937;
+  background: #ffffff;
+  font-size: 9.5pt;
+  line-height: 1.35;
+}
+
+/* ---- Screen: keep hidden ---- */
+@media screen {
+  .zrv-print-doc {
+    display: none !important;
+  }
+}
+
+/* ---- Print isolation ---- */
+@page {
+  size: A4 portrait;
+  margin: 10mm 2mm 12mm 2mm;
+}
+
+@page {
+  @bottom-right {
+    content: 'Page ' counter(page) ' of ' counter(pages);
+    font-size: 8pt;
+    color: #6b7280;
+  }
+}
+
+@media print {
+  body {
+    margin: 0;
+    padding: 0;
+  }
+  .zrv-print-doc {
+    display: block !important;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  body:has(.zrv-print-doc) * {
+    visibility: hidden;
+  }
+  body:has(.zrv-print-doc) .zrv-hr,
+  body:has(.zrv-print-doc) .zrv-hr * {
+    display: none !important;
+  }
+  .zrv-print-doc,
+  .zrv-print-doc * {
+    visibility: visible !important;
+  }
+
+  /* Top dark-green strip */
+  .zrv-print-doc::before {
+    content: '';
+    display: block;
+    height: 4px;
+    background: #1e4d3a;
+    margin-bottom: 10px;
+  }
+
+  .zrv-print-doc__header {
+    margin-bottom: 8px;
+  }
+  .zrv-print-doc__brand {
+    font-size: 8.5pt;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: #1e4d3a;
+    text-transform: uppercase;
+  }
+  .zrv-print-doc__title {
+    margin: 2px 0 0;
+    font-size: 17pt;
+    font-weight: 700;
+    color: #1e4d3a;
+    line-height: 1.1;
+  }
+  .zrv-print-doc__sub {
+    margin-top: 2px;
+    font-size: 9pt;
+    color: #4b5563;
+  }
+
+  /* Info band */
+  .zrv-print-doc__info {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+    background: #e2ede5;
+    border: 1px solid #c9dbd0;
+    margin: 8px 0 10px;
+    padding: 6px 8px;
+  }
+  .zrv-print-doc__info-cell {
+    display: flex;
+    flex-direction: column;
+    padding: 2px 6px;
+    border-right: 1px solid #c9dbd0;
+  }
+  .zrv-print-doc__info-cell:last-child {
+    border-right: 0;
+  }
+
+  /* Section */
+  .zrv-print-doc__section {
+    margin-bottom: 8px;
+    page-break-inside: avoid;
+  }
+  .zrv-print-doc__section-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #e2ede5;
+    border-left: 3px solid #1e4d3a;
+    padding: 4px 8px;
+    margin-bottom: 4px;
+  }
+  .zrv-print-doc__section-num {
+    font-weight: 700;
+    color: #1e4d3a;
+    font-size: 9.5pt;
+  }
+  .zrv-print-doc__section-title {
+    font-weight: 700;
+    color: #1e4d3a;
+    font-size: 9.5pt;
+  }
+
+  /* Field grid */
+  .zrv-print-doc__grid {
+    display: grid;
+    gap: 0;
+    border: 1px solid #d1d5db;
+  }
+  .zrv-print-doc__grid--3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .zrv-print-doc__grid--2 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .zrv-print-doc__grid--1 {
+    grid-template-columns: 1fr;
+  }
+  .zrv-print-doc__cell {
+    padding: 4px 8px;
+    border-right: 1px solid #e5e7eb;
+    border-bottom: 1px solid #e5e7eb;
+    display: flex;
+    flex-direction: column;
+    min-height: 28px;
+  }
+  .zrv-print-doc__cell--wide {
+    grid-column: 1 / -1;
+  }
+  .zrv-print-doc__label {
+    font-size: 7.5pt;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #4b5563;
+    margin-bottom: 2px;
+  }
+  .zrv-print-doc__value {
+    font-size: 9.5pt;
+    color: #111827;
+    word-wrap: break-word;
+    white-space: pre-wrap;
+  }
+
+  .zrv-print-doc__note {
+    margin: 4px 0 0;
+    font-size: 8.5pt;
+    color: #4b5563;
+    font-style: italic;
+  }
+
+  .zrv-print-doc__footer {
+    margin-top: 10px;
+    padding-top: 6px;
+    border-top: 1px solid #d1d5db;
+    font-size: 8pt;
+    color: #6b7280;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* Avoid orphan section titles */
+  .zrv-print-doc__section-head {
+    page-break-after: avoid;
+  }
+  .zrv-print-doc__cell {
+    page-break-inside: avoid;
+  }
+}
+
+/* Ensure the printable target is hidden on screen */
+@media screen {
+  .zrv-print-doc {
+    display: none !important;
+  }
+}

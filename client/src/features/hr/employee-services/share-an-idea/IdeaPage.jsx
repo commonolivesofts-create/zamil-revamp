@@ -18,6 +18,7 @@ import {
   Tilt,
 } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import { EMPLOYEE_SERVICES_BREADCRUMB, ES_COMMON_TEXT as C } from '../shared/hrEmployeeServicesText.js'
+import { PrintDocument } from '../../shared/print/PrintDocument.jsx'
 import { FORM_PATHS } from '../shared/employeeServicesPaths.js'
 import { STATUS_TEXT, isEditable } from '../shared/formRecords.js'
 import { NO_IDENTIFY } from '../shared/useEmployeeServicesUser.js'
@@ -558,6 +559,34 @@ function IdeaEditor({ lookups, initial }) {
           onClose={() => setDialog(null)}
         />
       )}
+
+      <PrintDocument
+        title="Share an idea"
+        module="Human Resources"
+        submodule="Employee Services"
+        info={[
+          { label: 'IDEA NO.', value: record?.ideaNumber || record?.ideaId || 'Draft' },
+          { label: 'STATUS', value: record?.status || 'Draft' },
+        ]}
+        sections={[
+          {
+            title: 'Idea',
+            fields: [
+              { label: 'EMPLOYEE', value: form.employee?.name },
+              { label: 'DEPARTMENT', value: form.employee?.departmentName },
+              { label: 'DIVISION', value: form.division },
+              { label: 'INVESTMENT CATEGORY', value: nameOf(lookups.investmentCategories, form.investmentCategory) },
+              { label: 'PROJECT TYPE', value: nameOf(lookups.projectTypes, form.projectType) },
+              { label: 'TITLE', value: form.title, wide: true },
+              { label: 'IDEA', value: form.idea, wide: true },
+              { label: 'HAS INVESTMENT', value: form.hasInvestment },
+              { label: 'INVESTMENT VALUE', value: form.investmentValue },
+              { label: 'SAVING', value: form.saving },
+            ],
+          },
+        ]}
+        footerNote="CONFIDENTIAL"
+      />
     </>
   )
 }

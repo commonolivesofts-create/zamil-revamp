@@ -40,6 +40,7 @@ import {
 } from './rewardModel.js'
 import { warmEmployeeList } from '../../employee-services/shared/employeeList.js'
 import { rewardDemo, rewardService } from './rewardService.js'
+import { PrintDocument } from '../../shared/print/PrintDocument.jsx'
 
 const TITLE = 'Employee Reward Nomination'
 const STEPS = ['Nominee', 'Ratings', 'Recommend']
@@ -584,6 +585,36 @@ function RewardEditor({ requestor, initial }) {
           onClose={() => setDialog(null)}
         />
       )}
+
+      <PrintDocument
+        title="Reward nomination"
+        module="Human Resources"
+        submodule="Talent Management"
+        info={[
+          { label: 'STATUS', value: record?.status || 'Draft' },
+        ]}
+        sections={[
+          {
+            title: 'Nomination',
+            fields: [
+              { label: 'DEPARTMENT', value: department },
+              { label: 'EMPLOYEE', value: employee?.name },
+              { label: 'EMPLOYEE NUMBER', value: employee?.employeeNumber },
+              { label: 'ACTIVITY DATE', value: enDate(form.activityDate) },
+              { label: 'OVERALL RATING', value: scale.find((item) => item.code === form.overallRating)?.label || form.overallRating },
+              { label: 'REMARKS', value: form.remark, wide: true },
+            ],
+          },
+          {
+            title: 'Criteria',
+            fields: lines.map((line, index) => ({
+              label: criteriaList[index]?.label || `CRITERION ${index + 1}`,
+              value: `${line.rating || '—'}${line.remark ? ' — ' + line.remark : ''}`,
+            })),
+          },
+        ]}
+        footerNote="CONFIDENTIAL"
+      />
     </>
   )
 }

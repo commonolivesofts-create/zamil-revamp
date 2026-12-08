@@ -34,6 +34,7 @@ import {
   TRANSFER_TEXT as T,
 } from '../shared/hrEmployeeServicesText.js'
 import { hrEmployeeServices } from '../shared/hrEmployeeServicesService.js'
+import { PrintDocument } from '../../shared/print/PrintDocument.jsx'
 import { ES_PATHS } from '../shared/employeeServicesPaths.js'
 import { NO_IDENTIFY, useEmployeeServicesUser } from '../shared/useEmployeeServicesUser.js'
 import { warmEmployeeList } from '../shared/employeeList.js'
@@ -932,6 +933,54 @@ function TransferEditor({ lookups, record, user }) {
           onClose={() => setDialog(null)}
         />
       )}
+
+      <PrintDocument
+        title="Transfer request"
+        module="Human Resources"
+        submodule="Employee Services"
+        info={[
+          { label: 'REQUEST NO.', value: saved?.transferNumber || 'Draft' },
+          { label: 'REQUEST DATE', value: enDate(form.requestDate) },
+          { label: 'STATUS', value: C.status[status] || status },
+        ]}
+        sections={[
+          {
+            title: 'Employee',
+            fields: [
+              { label: 'EMPLOYEE NAME', value: employee?.name },
+              { label: 'EMPLOYEE NUMBER', value: employee?.employeeNumber },
+              { label: 'DEPARTMENT', value: employee?.departmentName },
+              { label: 'SECTION', value: employee?.sectionName },
+              { label: 'JOB TITLE', value: currentOf.jobTitleCode },
+              { label: 'JOINED DATE', value: employee?.startDate ? enDate(employee.startDate) : '' },
+            ],
+          },
+          {
+            title: 'Transfer',
+            fields: [
+              { label: 'COMPANY', value: nameIn(lookups.companies, form.companyCode) },
+              { label: 'JOB TITLE (TO)', value: targetOf.jobTitleCode },
+              { label: 'DEPARTMENT (TO)', value: targetOf.departmentCode },
+              { label: 'SECTION (TO)', value: targetOf.sectionCode },
+              { label: 'EFFECTIVE DATE', value: enDate(form.effectiveDate) },
+              { label: 'DIRECTOR', value: director ? `${director.name} (${director.directorId})` : '' },
+              { label: 'BLOOD TYPE', value: selectedBloodType?.name },
+              { label: 'SALARY CHANGE', value: yesNoLabel(form.salaryChange) },
+              { label: 'BUDGETED SALARY', value: yesNoLabel(form.budgetedSalary) },
+            ],
+          },
+          {
+            title: 'Approvals',
+            fields: [
+              ...approvals.map((item, index) => ({
+                label: `${T.route[item.role] || item.role} (${index + 1})`,
+                value: `${item.state}${item.date ? ' · ' + enDate(item.date) : ''}`,
+              })),
+            ],
+          },
+        ]}
+        footerNote="CONFIDENTIAL"
+      />
     </>
   )
 }

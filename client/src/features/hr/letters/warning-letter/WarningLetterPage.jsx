@@ -88,8 +88,7 @@ function LetterEditor({ initial }) {
   const [failedEmployee, setFailedEmployee] = useState(null)
   const employeeRequest = useRef(0)
   const locked = !permissions.can(`${RESOURCE}:${record ? 'UPDATE' : 'CREATE'}`)
-  const formStatus = record?.status ?? 'DRAFT'
-  const isDraft = formStatus === 'DRAFT'
+  const isDraft = Boolean(record && record.status === 'DRAFT')
   const employee = form.employee
 
   const clear = (...keys) =>

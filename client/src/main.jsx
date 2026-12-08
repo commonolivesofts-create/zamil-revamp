@@ -4,6 +4,7 @@ import App from './App.jsx'
 import AppProviders from '@/app/AppProviders.jsx'
 import Toaster from '@/components/feedback/Toaster.jsx'
 import './index.css'
+import './styles/hr-print.css'
 
 const rootElement = document.getElementById('root')
 

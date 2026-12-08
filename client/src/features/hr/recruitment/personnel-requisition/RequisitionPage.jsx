@@ -48,6 +48,7 @@ import {
   REQUISITION_VALIDATION_FIELDS,
 } from './requisitionModel.js'
 import { ApprovalProgress } from './ApprovalProgress.jsx'
+import { PrintDocument } from '../../shared/print/PrintDocument.jsx'
 
 const BASE = '/hr/recruitment/requisition'
 const service = hrRecruitmentServices.requisitions
@@ -1076,6 +1077,84 @@ function RequisitionEditor({
           onClose={() => setDialog(null)}
         />
       )}
+
+      <PrintDocument
+        title="Personnel requisition"
+        module="Human Resources"
+        submodule="Recruitment"
+        info={[
+          { label: 'REQUEST NO.', value: record?.requisitionNumber || 'Draft' },
+          { label: 'REQUEST DATE', value: enDate(form.requestDate || record?.requestDate) },
+          { label: 'STATUS', value: statusLabel },
+        ]}
+        sections={[
+          {
+            title: 'Position',
+            fields: [
+              { label: 'REQUESTER', value: form.requesterName || record?.requesterName },
+              { label: 'DEPARTMENT', value: department },
+              { label: 'SECTION', value: form.sectionName || record?.sectionName },
+              { label: 'JOB TITLE', value: form.jobTitle },
+              { label: 'NEEDED DATE', value: enDate(form.neededDate) },
+            ],
+          },
+          {
+            title: 'Reason & budget',
+            fields: [
+              {
+                label: 'HIRING REASON',
+                value:
+                  form.reason === 'REPLACEMENT'
+                    ? 'Replacement'
+                    : form.reason === 'ADDITION'
+                      ? 'Additional headcount'
+                      : '',
+              },
+              { label: 'REPLACEMENT FOR', value: form.replacementFor },
+              { label: 'ADDITION REASON', value: form.additionReason },
+              {
+                label: 'BUDGETED',
+                value: form.budgeted === 'yes' ? 'Yes' : form.budgeted === 'no' ? 'No' : '',
+              },
+              { label: 'BUDGETED SALARY', value: form.budgetedSalary },
+              { label: 'MONTHLY SALARY / PERSON', value: packageValue },
+              { label: 'REMARKS', value: form.remark, wide: true },
+            ],
+          },
+          {
+            title: 'Candidate',
+            fields: [
+              { label: 'EDUCATION', value: selectedEducation.join(', ') },
+              { label: 'GCC EXPERIENCE', value: form.gccExp },
+              { label: 'TOTAL WORK EXPERIENCE', value: form.workExp },
+              { label: 'SKILLS', value: form.skills, wide: true },
+              { label: 'OTHER REQUIREMENTS', value: form.otherRequirements, wide: true },
+              {
+                label: 'SUPPORTING DOCUMENTS',
+                value: form.attachments.length
+                  ? form.attachments.map((file) => file.fileName).join(', ')
+                  : '',
+                wide: true,
+              },
+            ],
+          },
+          {
+            title: 'Review',
+            fields: [
+              { label: 'TICKET STATUS', value: record?.ticketStatus || ticketStatus },
+              {
+                label: 'ACCEPTED DATE',
+                value: record?.acceptedDate ? enDate(record.acceptedDate) : '',
+              },
+              {
+                label: 'CLOSED / FILLED DATE',
+                value: record?.closedDate ? enDate(record.closedDate) : '',
+              },
+            ],
+          },
+        ]}
+        footerNote="CONFIDENTIAL"
+      />
     </>
   )
 }

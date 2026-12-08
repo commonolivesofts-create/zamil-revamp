@@ -1252,7 +1252,7 @@
    with the same plain-page treatment as the employment offer. */
 @page sick-leave-request {
   size: A4 portrait;
-  margin: 8mm;
+  margin: 10mm 2mm 12mm 2mm;
 }
 @media print {
   .zrv-ir-sick-leave-print {
@@ -1501,7 +1501,7 @@
    paper, with the same plain-page treatment as the employment offer. */
 @page letter-report {
   size: A4 portrait;
-  margin: 8mm;
+  margin: 10mm 2mm 12mm 2mm;
 }
 @media print {
   .zrv-ir-letter-print {

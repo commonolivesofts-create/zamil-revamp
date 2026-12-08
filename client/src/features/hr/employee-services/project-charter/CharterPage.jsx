@@ -20,6 +20,7 @@ import {
   Tilt,
 } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import { EMPLOYEE_SERVICES_BREADCRUMB, ES_COMMON_TEXT as C } from '../shared/hrEmployeeServicesText.js'
+import { PrintDocument } from '../../shared/print/PrintDocument.jsx'
 import { CHARTER_PATHS } from '../shared/employeeServicesPaths.js'
 import { NO_IDENTIFY } from '../shared/useEmployeeServicesUser.js'
 import { INCOMPLETE_STEP, lockedStepsOf, problemsInStep } from '../shared/stepGating.js'
@@ -540,6 +541,47 @@ function CharterEditor({ lookups, initial }) {
           onClose={() => setDialog(null)}
         />
       )}
+
+      <PrintDocument
+        title="Project charter"
+        module="Human Resources"
+        submodule="Employee Services"
+        info={[
+          { label: 'IDEA NO.', value: form.idea?.ideaNum || 'Draft' },
+          { label: 'STATUS', value: record?.status || 'Pending' },
+        ]}
+        sections={[
+          {
+            title: 'Project',
+            fields: [
+              { label: 'PROJECT TITLE', value: form.idea?.title },
+              { label: 'BUSINESS UNIT', value: form.businessUnit },
+              { label: 'PROJECT MANAGER', value: form.projectManager },
+              { label: 'EXPECTED START', value: enDate(form.expectedStartDate) },
+              { label: 'EXPECTED END', value: enDate(form.expectedEndDate) },
+              { label: 'PURPOSE', value: form.purpose, wide: true },
+              { label: 'EXPECTED DELIVERABLES', value: form.expectedDeliverables, wide: true },
+            ],
+          },
+          {
+            title: 'Team',
+            fields: [
+              { label: 'PROCESS OWNER', value: form.processOwner, wide: true },
+              { label: 'KEY STAKEHOLDERS', value: form.keyStakeholders, wide: true },
+              { label: 'FINAL CUSTOMER', value: form.finalCustomer, wide: true },
+              { label: 'PROJECT TEAM', value: form.projectTeam, wide: true },
+            ],
+          },
+          {
+            title: 'Milestones',
+            fields: Object.entries(form.milestones || {}).map(([key, value]) => ({
+              label: key,
+              value: `${value?.startDate ? enDate(value.startDate) : '—'} → ${value?.endDate ? enDate(value.endDate) : '—'}`,
+            })),
+          },
+        ]}
+        footerNote="CONFIDENTIAL"
+      />
     </>
   )
 }

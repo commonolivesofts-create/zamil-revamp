@@ -486,7 +486,7 @@
 
 @page employment-offer {
   size: A4 portrait;
-  margin: 5mm;
+  margin: 10mm 2mm 12mm 2mm;
 }
 @media print {
   .zrv-hr--offer .zrv-offer-live {

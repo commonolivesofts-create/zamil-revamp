@@ -43,6 +43,7 @@ import {
 } from './clearanceModel.js'
 import { warmEmployeeList } from '../shared/employeeList.js'
 import { clearanceService } from './clearanceService.js'
+import { PrintDocument } from '../../shared/print/PrintDocument.jsx'
 
 // The legacy form: views/ZPIL/empclearance.php creates a request,
 // views/update/empClearance.php edits it (form 1063, workflow EMCF).
@@ -939,6 +940,54 @@ function ClearanceEditor({ lookups, initial }) {
           onClose={() => setDialog(null)}
         />
       )}
+
+      <PrintDocument
+        title="Employee clearance"
+        module="Human Resources"
+        submodule="Employee Services"
+        info={[
+          { label: 'CLEARANCE NO.', value: record?.clearanceNumber || record?.clearanceId || 'Draft' },
+          { label: 'STATUS', value: record?.status || 'Draft' },
+        ]}
+        sections={[
+          {
+            title: 'Employee',
+            fields: [
+              { label: 'EMPLOYEE', value: form.employee?.name },
+              { label: 'EMPLOYEE NUMBER', value: form.employee?.employeeNumber },
+              { label: 'DEPARTMENT', value: form.employee?.departmentName },
+              { label: 'CONTACT', value: form.contact },
+              { label: 'PURPOSE', value: form.purpose, wide: true },
+              { label: 'VACATION FROM', value: form.vacationFrom ? enDate(form.vacationFrom) : '' },
+              { label: 'VACATION TO', value: form.vacationTo ? enDate(form.vacationTo) : '' },
+            ],
+          },
+          ...SECTIONS.map((section) => ({
+            title: section.label || section.key,
+            fields: (form.sections?.[section.key]?.items || []).map((item) => ({
+              label: item.label || item.name || 'ITEM',
+              value: `${item.status || ''}${item.remark ? ' — ' + item.remark : ''}`.trim() || '—',
+            })),
+          })),
+          {
+            title: 'IT access',
+            fields: (form.itMatrix || []).map((row) => ({
+              label: row.subject || row.label || 'ITEM',
+              value: `${row.action || ''}${row.accessTo ? ' → ' + row.accessTo : ''}`.trim() || '—',
+            })),
+          },
+          {
+            title: 'Signatures',
+            fields: [
+              { label: 'DEPARTMENT MANAGER', value: form.departmentManager?.name || form.departmentManager },
+              { label: 'IT MANAGER', value: form.itManager?.name || form.itManager },
+              { label: 'COMPUTER RECEIVED BY', value: form.computerReceivedBy },
+              { label: 'COMPUTER SIGNATURE', value: form.computerSignature },
+            ],
+          },
+        ]}
+        footerNote="CONFIDENTIAL"
+      />
     </>
   )
 }

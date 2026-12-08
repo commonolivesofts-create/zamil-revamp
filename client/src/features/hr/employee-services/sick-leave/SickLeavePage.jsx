@@ -41,6 +41,7 @@ import {
 import { sickLeaveDemo, sickLeaveService } from './sickLeaveService.js'
 import PreviewLanguageSwitch from '../shared/PreviewLanguageSwitch.jsx'
 import SickLeavePreview from './SickLeavePreview.jsx'
+import { PrintDocument } from '../../shared/print/PrintDocument.jsx'
 
 const TITLE = 'Sick Leave Request'
 const SECTIONS = ['Dates', 'Certificate', 'Comments']
@@ -620,6 +621,49 @@ function SickLeaveEditor({ initial, halfDaysSupported }) {
           onClose={() => setDialog(null)}
         />
       )}
+
+      <PrintDocument
+        title="Sick leave request"
+        module="Human Resources"
+        submodule="Employee Services"
+        info={[
+          { label: 'LEAVE NO.', value: record?.leaveId || 'Draft' },
+          { label: 'STATUS', value: record?.status || 'Draft' },
+        ]}
+        sections={[
+          {
+            title: 'Employee',
+            fields: [
+              { label: 'EMPLOYEE', value: form.employee?.name },
+              { label: 'EMPLOYEE NUMBER', value: form.employee?.employeeNumber },
+              { label: 'DEPARTMENT', value: form.employee?.departmentName },
+            ],
+          },
+          {
+            title: 'Leave',
+            fields: [
+              { label: 'LEAVE TYPE', value: 'Sick leave' },
+              { label: 'FROM DATE', value: form.fromDate ? enDate(form.fromDate) : '' },
+              { label: 'TO DATE', value: form.toDate ? enDate(form.toDate) : '' },
+              { label: 'FROM DAY TYPE', value: form.fromDayType },
+              { label: 'TO DAY TYPE', value: single ? form.fromDayType : form.toDayType },
+              { label: 'DAYS', value: days },
+              { label: 'COMMENTS', value: form.comments, wide: true },
+            ],
+          },
+          {
+            title: 'Attachments',
+            fields: [
+              {
+                label: 'FILES',
+                value: files.length ? files.map((file) => file.fileName).join(', ') : '',
+                wide: true,
+              },
+            ],
+          },
+        ]}
+        footerNote="CONFIDENTIAL"
+      />
     </>
   )
 }

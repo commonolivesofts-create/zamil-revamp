@@ -55,6 +55,7 @@ import {
   yearsUntil,
 } from './appraisalModel.js'
 import SignaturePad from './SignaturePad.jsx'
+import { PrintDocument } from '../../shared/print/PrintDocument.jsx'
 
 const BASE = ES_PATHS.appraisal
 const service = hrEmployeeServices.appraisals
@@ -1044,6 +1045,70 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
           onClose={() => setDialog(null)}
         />
       )}
+
+      <PrintDocument
+        title="Performance appraisal"
+        module="Human Resources"
+        submodule="Talent Management"
+        info={[
+          { label: 'APPRAISAL NO.', value: saved?.appraisalNumber || 'Draft' },
+          { label: 'PERIOD', value: period?.name || form.periodCode },
+          { label: 'STATUS', value: saved?.status || 'Draft' },
+        ]}
+        sections={[
+          {
+            title: 'Employee',
+            fields: [
+              { label: 'EMPLOYEE', value: selectedEmployee?.name || form.employeeId },
+              { label: 'EMPLOYEE NUMBER', value: selectedEmployee?.employeeNumber },
+              { label: 'DEPARTMENT', value: selectedEmployee?.departmentName },
+              { label: 'JOB TITLE', value: selectedEmployee?.position },
+            ],
+          },
+          {
+            title: 'Ratings',
+            fields: criteria.map((item) => {
+              const entry = form.ratings[item.code] ?? { rating: null, explanation: '' }
+              return {
+                label: item.label,
+                value: `${entry.rating ?? '—'}${entry.explanation ? ' — ' + entry.explanation : ''}`,
+              }
+            }),
+          },
+          {
+            title: 'Goals',
+            fields: goals.map((goal, index) => ({
+              label: `GOAL ${index + 1}`,
+              value: goal,
+              wide: true,
+            })),
+          },
+          {
+            title: 'Training needs',
+            fields: training.map((item, index) => ({
+              label: `TRAINING ${index + 1}`,
+              value: item,
+              wide: true,
+            })),
+          },
+          {
+            title: 'Remarks',
+            fields: [
+              { label: 'EMPLOYEE REMARKS', value: form.employeeRemarks, wide: true },
+              { label: 'APPRAISER REMARKS', value: form.appraiserRemarks, wide: true },
+            ],
+          },
+          {
+            title: 'Signatures',
+            fields: [
+              { label: 'APPRAISER', value: form.signatures?.appraiser ? 'Signed' : 'Not signed' },
+              { label: 'REVIEWER', value: form.signatures?.reviewer ? 'Signed' : 'Not signed' },
+              { label: 'EMPLOYEE', value: form.signatures?.employee ? 'Signed' : 'Not signed' },
+            ],
+          },
+        ]}
+        footerNote="CONFIDENTIAL"
+      />
     </>
   )
 }

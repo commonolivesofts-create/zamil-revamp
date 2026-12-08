@@ -32,6 +32,7 @@ import {
 import { Gauge, Radar, RatingRows } from './Scores.jsx'
 import '@/styles/hr-interview-responsive.css'
 import { NATIONALITIES as BUSINESS_NATIONALITIES } from '@/features/hr/letters/business-visa-request/nationalities.js'
+import { PrintDocument } from '../../shared/print/PrintDocument.jsx'
 import {
   BANDS,
   COMP_KEYS,
@@ -1002,6 +1003,24 @@ function InterviewEditor({
           onClose={() => setDialog(null)}
         />
       )}
+
+      <PrintDocument
+        title="Interview assessment"
+        module="Human Resources"
+        submodule="Recruitment"
+        info={[
+          { label: 'ASSESSMENT NO.', value: record?.assessmentNumber || 'Draft' },
+          { label: 'STATUS', value: T.status[record?.status ?? 'DRAFT'] },
+        ]}
+        sections={reviewSections.map((section) => ({
+          title: section.title,
+          fields: (section.rows || []).map((row) => ({
+            label: row.label,
+            value: row.value,
+          })),
+        }))}
+        footerNote="CONFIDENTIAL"
+      />
     </>
   )
 }

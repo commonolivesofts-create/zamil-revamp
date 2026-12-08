@@ -94,8 +94,7 @@ function LetterEditor({ lookups, initial }) {
   const [language, setLanguage] = useState('en')
   const employeeRequest = useRef(0)
   const locked = !permissions.can(`${RESOURCE}:${record ? 'UPDATE' : 'CREATE'}`)
-  const formStatus = record?.status ?? 'DRAFT'
-  const isDraft = formStatus === 'DRAFT'
+  const isDraft = Boolean(record && record.status === 'DRAFT')
   const employee = form.employee
   const approver = lookups.approvers.find((item) => item.name === form.approvalName)
 
