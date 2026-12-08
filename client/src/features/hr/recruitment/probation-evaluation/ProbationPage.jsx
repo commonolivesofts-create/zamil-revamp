@@ -106,6 +106,7 @@ function ProbationEditor({ lookups, record: savedRecord }) {
   const saved = Boolean(record)
   const canSave = permissions.can(`HR.PROBATION_EVALUATIONS:${saved ? 'UPDATE' : 'CREATE'}`)
   const locked = !canSave || (saved && !isEditable(record.status))
+  const isDraft = record?.status === 'DRAFT'
   const total = totalRating(form.lines)
   const result = formResult(form.lines)
   const rated = form.lines.filter((line) => line.rating !== '').length
@@ -214,11 +215,11 @@ function ProbationEditor({ lookups, record: savedRecord }) {
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
-    { icon: 'printer', label: 'Print', onClick: () => window.print() },
+    { icon: 'printer', label: 'Print', onClick: () => window.print(), visible: isDraft },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(`${BASE}/report`) },
     { icon: 'file-plus', label: 'New evaluation', onClick: () => leave(BASE) },
     { icon: 'house', label: 'Home', onClick: () => navigate('/dashboard') },
-  ]
+  ].filter((tool) => tool.visible === undefined || tool.visible)
   const readOnly = (id, label, value) => (
     <HrField id={id} label={label}>
       <input id={id} className="ux-input zrv-hr-input" readOnly value={value ?? ''} />

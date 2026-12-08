@@ -125,6 +125,8 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
   )
   const locked = isOfferLocked(record?.status) || !canSave
   const status = record?.status ?? 'INCOMPLETE'
+  const formStatus = status
+  const isDraft = formStatus === 'DRAFT'
   const { parts, monthly, yearly } = monthlyPackage(form.benefits)
   const stepErrors = offerStepErrors(form)
   Object.entries(editor.fieldErrors).forEach(([key, message]) => {
@@ -510,11 +512,12 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
       icon: 'printer',
       label: COMMON_TEXT.print,
       onClick: () => printOfferLetter(document.querySelector('.zrv-hr--offer .zrv-offer-letter')),
+      visible: isDraft,
     },
     { icon: 'chart-column', label: COMMON_TEXT.report, onClick: () => leave(`${BASE}/report`) },
     { icon: 'file-plus', label: T.report.newOffer, onClick: () => leave(BASE) },
     { icon: 'house', label: COMMON_TEXT.home, onClick: () => navigate('/dashboard') },
-  ]
+  ].filter((tool) => tool.visible === undefined || tool.visible)
   const steps = T.tabNames.map((name, index) => [
     name,
     index === 2

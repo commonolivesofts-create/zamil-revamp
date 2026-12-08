@@ -90,7 +90,6 @@ export function RecruitmentLoader({
       <div className="zrv-hr-toolbar" role="toolbar" aria-label={COMMON_TEXT.toolbarLabel}>
         <div className="zrv-hr-tools">
           {[
-            { icon: 'printer', label: COMMON_TEXT.print, onClick: () => window.print() },
             { icon: 'chart-column', label: COMMON_TEXT.report, onClick: () => navigate(`${basePath}/report`) },
             { icon: 'file-plus', label: newLabel, onClick: () => navigate(basePath) },
             { icon: 'house', label: COMMON_TEXT.home, onClick: () => navigate('/dashboard') },
