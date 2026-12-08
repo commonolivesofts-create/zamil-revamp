@@ -111,6 +111,11 @@ export function installEmploymentOffers(
     async findRequisitionsForAcceptance() {
       return [];
     },
+    async countAcceptedOffers(_connection, requisitionNo) {
+      return table().headers.filter(
+        (header) => header.reqNo === requisitionNo && header.status === 'Accepted',
+      ).length;
+    },
     async insertHeader(_c, h) {
       const t = table();
       const headerId = String(t.nextHeaderId++);
