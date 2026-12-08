@@ -26,9 +26,11 @@ const B = R.breakdown
 const WEEKS = 8
 const date = (value) => (value ? enDate(value) : COMMON_TEXT.dash)
 // The overview follows offer dates; saving completes an offer independently of acceptance.
-const INITIAL = Object.freeze({ search: '', dateFrom: '', dateTo: '' })
+const INITIAL = Object.freeze({ search: '', status: '', dateFrom: '', dateTo: '' })
+const STATUS_OPTIONS = Object.entries(T.status).map(([value, label]) => ({ value, label }))
 const FIELDS = [
   { key: 'search', label: INSIGHT_TEXT.search, type: 'search', placeholder: R.filters.search },
+  { key: 'status', label: R.columns.status, type: 'select', options: STATUS_OPTIONS },
   { key: 'dateFrom', label: R.filters.from, type: 'date' },
   { key: 'dateTo', label: R.filters.to, type: 'date' },
 ]
