@@ -1684,6 +1684,12 @@ export function createProbationService({ client }) {
       throw new ApiError('The server returned an unexpected probation evaluation.', {
         code: 'INVALID_RESPONSE',
       })
+    const approval = data.approval ?? { live: false, cycles: [] }
+    if (typeof approval.live !== 'boolean' || !Array.isArray(approval.cycles)) {
+      throw new ApiError('The server returned unexpected probation approval details.', {
+        code: 'INVALID_RESPONSE',
+      })
+    }
     return Object.freeze({
       evaluationId: String(data.headerId),
       evaluationNumber: String(data.headerId),
@@ -1719,6 +1725,37 @@ export function createProbationService({ client }) {
           }),
         ),
       ),
+      approval: Object.freeze({
+        live: approval.live,
+        cycles: Object.freeze(
+          approval.cycles.map((cycle) => {
+            if (
+              !cycle ||
+              !Number.isInteger(Number(cycle.cycleNo)) ||
+              typeof cycle.status !== 'string' ||
+              !Array.isArray(cycle.stages) ||
+              !Array.isArray(cycle.tasks) ||
+              !Array.isArray(cycle.actions)
+            ) {
+              throw new ApiError('The server returned unexpected probation approval history.', {
+                code: 'INVALID_RESPONSE',
+              })
+            }
+            return Object.freeze({
+              cycleNo: Number(cycle.cycleNo),
+              eventCode: String(cycle.eventCode ?? 'SUBMIT'),
+              status: cycle.status,
+              currentStageNo: cycle.currentStageNo ?? null,
+              submittedAt: cycle.submittedAt ?? null,
+              submittedByName: cycle.submittedByName ?? null,
+              completedAt: cycle.completedAt ?? null,
+              stages: Object.freeze(cycle.stages.map((stage) => Object.freeze({ ...stage }))),
+              tasks: Object.freeze(cycle.tasks.map((task) => Object.freeze({ ...task }))),
+              actions: Object.freeze(cycle.actions.map((action) => Object.freeze({ ...action }))),
+            })
+          }),
+        ),
+      }),
     })
   }
   const listItem = (data) =>
@@ -1893,6 +1930,17 @@ export function createProbationService({ client }) {
     },
     async remove(id) {
       await client.delete(`${PROBATION_BASE}/${segment(id)}`)
+    },
+    async submitForApproval(id) {
+      const result = await client.post(
+        `${PROBATION_BASE}/${segment(id)}/submit`,
+        {},
+        { timeout: 60_000 },
+      )
+      return {
+        record: await getById(id),
+        eventCode: result.data?.eventCode ?? 'SUBMIT',
+      }
     },
   })
 }
