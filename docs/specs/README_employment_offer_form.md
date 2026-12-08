@@ -83,12 +83,12 @@ those values** — both INSERTs **omit the PK columns**, and the header id is re
 ```js
 // legacy: get_column_value(..., ['UUID' => $headerUUID])
 ```
-⇒ IDs are produced by a **DB trigger/identity**. For the API:
+⇒ IDs are produced by Oracle sequence defaults, verified from the supplied TEST metadata. For the API:
 - **Primary approach (legacy-compatible):** generate `UUID` in Node (`crypto.randomUUID()`),
   insert **without** the PK columns, read back with `SELECT HEADER_ID WHERE UUID = :uuid`.
 - **Alternative (if allowed after verification on Oracle TEST):** `INSERT ... RETURNING HEADER_ID INTO :id`.
 - Do **not** hardcode the fallbacks `144`/`230`; they are stale data leftovers.
-- No business "offer number" exists — the natural key is `HEADER_ID`.
+- No business offer number exists. The supplied TEST export shows no indexes; `UUID` has no database-enforced uniqueness, so future relational use requires a G1 duplicate preflight and approved key/index plan.
 
 ---
 

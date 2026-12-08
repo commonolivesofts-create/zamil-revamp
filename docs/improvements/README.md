@@ -1,7 +1,8 @@
 # HR Recruitment — Improvement & Modernization Library
 
-> **Status: Proposal only.** Nothing in this folder is approved for implementation yet.
-> Read [`00-cross-cutting.md`](00-cross-cutting.md) first, then the module you are reviewing.
+> **Status: Under owner review.** No product-feature scope is approved yet. The approved first step is
+> documentation correction in file 00. Follow the [review and implementation plan](HR-RECRUITMENT-PLAN.md).
+> Read [`00-cross-cutting.md`](00-cross-cutting.md) first, then review one module at a time.
 > Each module file ends with **Open questions for the owner** — resolve those before coding.
 
 ---
@@ -13,14 +14,13 @@ Zamil Digitalization (the five legacy forms 1060, 1061, 1062, 1101, 1064). It is
 you can review one module at a time, approve a scope, and hand a single file to the coding
 assistant as the implementation brief.
 
-The goal is not a cosmetic refresh. The goal is a **Saudi-industry-standard, modern hiring
-platform** that gives the client capabilities the legacy PHP system never had:
+The goal is a practical, easy-to-use recruitment flow. Proposals are options for review, not
+requirements. The review will prioritize:
 
-- one continuous **Hiring Case** from request to probation confirmation,
-- **zero-surprise data entry** (live validation everywhere, server-authoritative),
-- **bilingual AR/EN + Hijri/Gregorian** by design,
-- **KSA labour-compliance guardrails** (Saudization, Iqama/work permit, GOSI/WPS, probation limits),
-- **rules-based automation first**, then **assistive AI with human approval**.
+- keeping the current request-to-interview-to-offer flow straightforward;
+- fixing specific, documented user problems before adding new infrastructure;
+- collecting only data needed for an approved HR process; and
+- considering assistive AI only after its data and governance needs are approved.
 
 ---
 
@@ -29,14 +29,13 @@ platform** that gives the client capabilities the legacy PHP system never had:
 | # | File | Business module | Legacy form | Current feature folder | Status |
 |---|------|-----------------|-------------|------------------------|--------|
 | 0 | [`00-cross-cutting.md`](00-cross-cutting.md) | Shared standards, KSA baseline, module connections, automation strategy | — | all | Read first |
-| 1 | [`01-personnel-requisition.md`](01-personnel-requisition.md) | Personnel / Personal Requisition | 1060 | `client/src/features/hr-recruitment/requisition` | Proposal |
-| 2 | [`02-interview-assessment.md`](02-interview-assessment.md) | Interview Assessment | 1061 | `client/src/features/hr-recruitment/interview` | Proposal |
-| 3 | [`03-employment-offer.md`](03-employment-offer.md) | Employment Offer | 1062 | `client/src/features/hr-recruitment/offer` | Proposal |
-| 4 | [`04-orientation-training.md`](04-orientation-training.md) | Orientation Training (New Hire Training) | 1101 | `client/src/features/hr-recruitment/orientation` | Proposal |
-| 5 | [`05-probation-evaluation.md`](05-probation-evaluation.md) | Probation Evaluation | 1064 | `client/src/features/hr-recruitment/probation` | Proposal |
+| 1 | [`01-personnel-requisition.md`](01-personnel-requisition.md) | Personnel / Personal Requisition | 1060 | `client/src/features/hr/recruitment/personnel-requisition` | Proposal |
+| 2 | [`02-interview-assessment.md`](02-interview-assessment.md) | Interview Assessment | 1061 | `client/src/features/hr/recruitment/interview-assessment` | Proposal |
+| 3 | [`03-employment-offer.md`](03-employment-offer.md) | Employment Offer | 1062 | `client/src/features/hr/recruitment/employment-offer` | Proposal |
+| 4 | [`04-orientation-training.md`](04-orientation-training.md) | Orientation Training (New Hire Training) | 1101 | `client/src/features/hr/recruitment/orientation-training` | Proposal |
+| 5 | [`05-probation-evaluation.md`](05-probation-evaluation.md) | Probation Evaluation | 1064 | `client/src/features/hr/recruitment/probation-evaluation` | Proposal |
 
-Backend counterparts live under `server/src/modules/hr/{requisitions,interview-assessments,
-employment-offers,orientation-trainings,probation-evaluations}/`.
+Backend counterparts live under `server/src/modules/hr/recruitment/` in form-specific subfolders.
 
 ---
 
@@ -55,11 +54,12 @@ These are **not** suggestions. They come from `docs/FORM-UX-QUALITY.md`, `docs/A
 4. **No DDL, new columns, tables, sequences or data backfill** without the database approval gate
    (the form specs call it **G1**). Where a proposal says "new field", the module file states
    whether it fits an existing `ATTRIBUTE*` column, is derived/computed, or needs DDL.
-5. **No workflow / approval / email / status transitions** until the owner explicitly approves it.
-   The five specs put workflow **out of scope**; several propose it as a future phase only.
+5. **No new workflow / approval / email / status transitions** until the owner explicitly approves
+   the change. Requisition and interview already have V2 submit integrations; future proposals must
+   distinguish existing behavior from additional workflow changes.
 6. **No invented table/column/endpoint/permission.** If the repo and the proposal disagree, stop and ask.
-7. **KSA business time, SAR currency, Arabic-Indic digit normalization, byte-limited Oracle text,
-   Hijri/Gregorian dual dates, RTL** are first-class requirements, not afterthoughts.
+7. **Respect approved KSA-specific rules** for currency, dates, Arabic text, and work calendars where a
+   form needs them. Do not invent legal policy or apply every localization field to every form.
 8. **AI is assistive only.** No autonomous write to business data, no PII sent to an unapproved
    provider, every AI output needs a visible "AI suggested — review" state and a human accept/reject.
 
@@ -84,18 +84,18 @@ For each module the file contains the same 11 sections:
 
 ---
 
-## 5. One-line summary of the biggest wins
+## 5. Review focus by module
 
-| Module | The single most valuable thing to add |
+These are review topics, not implementation approvals. The review will confirm current behavior and user value before accepting any change.
+
+| Module | Initial review focus |
 |---|---|
-| Requisition | Turn it into the **hub of a Hiring Case** (headcount, budget, Saudization, location, sourcing plan) with a live "days open" and a one-click interview hand-off that already exists today — but with budget/compliance context attached. |
-| Interview | **`candidateSource` + stable candidate identity + contact fields + interview rounds.** We literally cannot report "where did this hire come from" today. |
-| Offer | A real **offer lifecycle + expiry + acceptance link**, structured KSA contract fields, and an automatic hand-off to onboarding/probation on acceptance. |
-| Orientation | A **completion checklist with new-hire acknowledgement** and per-session status, replacing "a list of dates" with a measurable onboarding plan. |
-| Probation | **30/60/90-day reviews, goals, signatures and a confirm/extend/terminate decision**, auto-created from the accepted offer. |
-| Cross | A single **Hiring Case timeline** connecting all five, plus one shared live-validation contract so users never see a server error they could have prevented. |
-
----
+| Requisition | Check whether existing request context and report filters meet recruiter and manager needs before proposing a shared Hiring Case. |
+| Interview | Assess candidate-source capture as a minimal reporting field. Review candidate identity and contact data separately because they raise privacy and storage questions. |
+| Offer | The HR acceptance action already exists. Review only a demonstrated need for expiry or a candidate-facing response path. |
+| Orientation | Review the current session-entry flow before proposing checklists or automatic creation. |
+| Probation | Review the current evaluation form before proposing goals, recurring reviews, or automatic decisions. |
+| Cross-module | Prefer existing links and supported report filters. Defer new data models, shared storage, notifications, and AI until a specific need is approved. |
 
 ## 6. What is deliberately NOT in this library
 

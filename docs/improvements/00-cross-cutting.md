@@ -9,57 +9,62 @@
 
 ---
 
-## 1. As-is (what the recruitment module already is)
+## Review status (2026-12-07)
+
+The owner approved documentation corrections and the documentation-first plan. No product-feature
+implementation is approved by that decision. See [`HR-RECRUITMENT-PLAN.md`](HR-RECRUITMENT-PLAN.md).
+
+- **Deferred:** Hiring Case storage/timeline, candidate identity profile, broad KSA fields, downstream
+  offer automation, durable notifications, and AI features.
+- **Declined for the current scope:** browser `localStorage` drafts, shared document storage, and bulk actions.
+- **Next review:** candidate-source capture as a focused item in file 02. No field values or storage
+  choice are approved yet.
+
+## 1. Verified current state
 
 | Area | Today |
 |---|---|
-| Forms | Five React wizards in `client/src/features/hr-recruitment/{requisition,interview,offer,orientation,probation}` with locked steps, shared `HrField` live byte/number/phone validation, dirty tracking, server-error→field mapping, autosave of unsaved input *on error* (not to storage). |
-| Already-built "modern" features | Recruitment dashboard (KPIs, funnel, trends, batched counts), interview comparison, hiring suggestions, offer live preview + bilingual A4 print, insight reports, employee/periodwise reports, searchable employee pickers, attachments on requisition. **Do not re-propose these.** |
-| Backend | Express 5 + Joi 18 + Oracle (`XXZP*` legacy tables), thin controllers, services, repositories, CSRF/RBAC, `countsBody` batch endpoint, Supertest tests. |
-| Statuses | Two vocabularies coexist: legacy mixed-case (`Draft`/`Inprocess`/`Approved`/`Rejected`, `Incomplete`) and client uppercase labels (`COMPLETE`/`SUBMITTED`). This causes confusion. |
-| Hand-offs (existing) | Requisition → "Create interview assessment"; Interview → "Create employment offer". Offer → orientation/probation is **not** connected today. |
-| Workflow | Explicitly out of scope in all five specs. "Submit for Approval" shows a pending notice only. |
-| Data gaps | No candidate source, no stable candidate ID, no phone/email, no offer lifecycle/expiry, no probation goals/reviews/signatures, no unified timeline. |
+| Forms | Five recruitment forms use the authenticated backend APIs. Their current routes and behavior are documented in docs/client/features/hr-recruitment.md. |
+| Existing capabilities | A recruitment dashboard and reports, searchable pickers, requisition attachments, and bilingual offer preview and print are present. Do not re-propose these without identifying a specific remaining gap. |
+| Backend | Express, Joi, and Oracle use the existing recruitment routes and repositories with RBAC, CSRF, and audit behavior. The current implementation is authoritative over this proposal. |
+| Statuses | Statuses are form-specific and preserve legacy values. Offer saves use Complete (shown as Completed in the client). HR acceptance changes the offer to Accepted and updates the linked requisition. Do not introduce a global stored status vocabulary without a separate decision. |
+| Hand-offs | Requisition to interview and interview to offer exist. HR can record offer acceptance, which updates the linked requisition. Offer to orientation or probation is not connected. |
+| Workflow | Requisition and interview have Workflow Manager V2 submit/resubmit and approval-timeline integrations. Their services check whether each form is live at runtime; the live configuration was not checked for this review. Orientation and probation remain separate forms, and their V2 setup guidance does not prove form integration is live. |
+| Data gaps | No candidate-source or stable candidate ID field, shared Hiring Case timeline, browser-persisted draft, offer expiry or candidate-token acceptance flow, or offer-to-orientation/probation hand-off was found in current recruitment source. |
 
----
+The recruitment audit says report dialogs do not pass supported filters and sort options. Current requisition-report source contradicts that finding: it configures search, status, reason, and date filters plus sortable columns through the shared report component. Treat the audit finding as stale for requisitions and verify each remaining report before proposing a fix.
 
-## 2. Strategic goals
+Historical status notes in a removed summary are not implementation evidence. Use the current feature guide, audit, and source to verify status.
 
-1. **One Hiring Case, not five forms.** Every record carries a `hiringCaseId`/correlation key so a
-   manager can open one timeline: request → interviews → offer → onboarding → probation → decision.
-2. **Zero-surprise entry.** A user should never be able to submit something the server rejects:
-   inline live validation, a pre-submit validity summary, and preserved unsaved input.
-3. **Saudi-first by default.** Bilingual AR/EN, RTL, Hijri/Gregorian, SAR, Arabic-Indic digits,
-   KSA labour-compliance guardrails.
-4. **Automation before AI.** Exhaust deterministic rules first; add AI only where it removes real
-   human effort, always with human approval.
-5. **Evidence at every step.** Attachments, checklists, audit history and timestamps — not just
-   text fields.
+## 2. Direction for future reviews (not an approved feature scope)
 
----
+1. Keep the existing forms and hand-offs easy to follow; add a shared case model only if existing links cannot answer a confirmed user need.
+2. Prevent predictable field errors in the client while keeping server validation and authorization authoritative.
+3. Add localization, identity, and compliance data only where a specific form needs it and HR/legal owners approve the source and rules.
+4. Automate repeated steps only after the trigger, owner, downstream record, and legacy-data effects are clear. Consider AI later, with human review and an approved data boundary.
+5. Capture documents and audit evidence only where the current process requires them.
 
-## 3. KSA localization & compliance baseline (applies to all five)
+## 3. Localization and compliance topics for review
 
-> Legal values below are **HR/legal-owner confirmations**, not assumptions. Where a limit is
-> quoted (e.g. probation duration), the UI must show "confirm with HR policy" until approved.
+These are questions to resolve for a specific form, not requirements to apply across all five forms. Do not add a field or enforce a rule until HR/legal owners confirm the need, allowed data, source, and policy.
 
-| Capability | Why it matters in Saudi Arabia | Where it lands |
-|---|---|---|
-| **Bilingual AR/EN with RTL** | Official documents and candidate names are often Arabic; offers are bilingual today but other forms are EN-first. | Shared `HrField`/shell; per-field `_ar` twins where printed. |
-| **Dual Hijri/Gregorian dates** | Contracts, offer start dates and HRSD correspondence use Hijri. Offer already has a Hijri helper (`CON_NUM_TO_ARABIC`, `NLS_CALENDAR='Arabic Hijrah'`). | All date fields: show both, store ISO/Gregorian + server-derived Hijri. |
-| **Employee/National ID & Iqama fields** | `iqamaNumber`, `iqamaExpiry`, `workPermitStatus`, `sponsorshipTransferRequired`, `nationalAddress`, `mobile`, `email`. Validation: Iqama/National ID length + check-digit where applicable, expiry must be in the future. | Interview, Offer, Orientation, Probation (prefill from employee master where possible). |
-| **Saudization / Nitaqat** | Requisitions must record whether a Saudi national is required or an expat is permitted and under which quota category; reporting needs this. | Requisition (planning), Offer/Onboarding (actual nationality), dashboard. |
-| **GOSI & WPS** | Social insurance registration and Wage Protection System eligibility affect offer/onboarding data and downstream payroll. | Offer, Onboarding → future payroll/employee-services link. |
-| **HRSD / Mudad e-contract** | Contract type (limited/unlimited term), duration, probation clause. Data must be captured even if the e-contract integration is a later phase. | Offer (contract fields), Probation (duration evidence). |
-| **Saudi Labour Law probation limit** | Common practice caps probation (often quoted as 90 days, extendable once) — **confirm exact policy with legal/HR owner before enforcing any cap**. | Offer default, Probation validation, Extension rule. |
-| **Saudi working week / Friday–Saturday weekend** | Scheduling of interviews, training sessions and review dates must skip the correct weekly holiday and public holidays. | Interview scheduling, Orientation session dates, Probation review dates. |
-| **SAR currency & Arabic-Indic digits** | Salary fields already normalize Arabic-Indic digits; extend the same primitive to all numeric inputs and show `SAR` unit. | Shared numeric field. |
-| **PDPL (Personal Data Protection Law)** | Candidate CVs, phone, email, interview notes and AI processing need a recorded consent + retention rule. | Interview `consentAt`/`consentVersion`; AI section below. |
-| **Data residency** | Keep Oracle as system of record; any AI provider must be owner-approved and must not retain PII. | AI governance below. |
+| Topic | Decision needed before implementation |
+|---|---|
+| Arabic labels and RTL | Which users and screens need Arabic UI, and who owns reviewed translations? |
+| Hijri and Gregorian dates | Which dates need both calendars, and which calendar is authoritative for storage? |
+| Candidate identity and work authorization | Which exact fields may be stored, at which recruitment stage, and under what retention rule? |
+| Saudization categories | Which approved HR policy and category list applies to each form? Do not assume quota rules or overrides. |
+| GOSI, WPS, and contract terms | Which data is required in recruitment, and which downstream system owns it? |
+| Probation duration and extension | Use an owner-approved HR/legal rule; do not set a default legal cap in this proposal. |
+| Work calendar and holidays | Use the organization's approved calendar; do not hardcode a weekend or public-holiday schedule here. |
+| Currency and digit handling | Keep existing numeric behavior unless a specific form has a demonstrated localization gap. |
+| Candidate consent and retention | Confirm the approved consent text, purpose, retention period, and deletion process before adding candidate data or AI processing. |
+| AI data boundary | No provider or candidate-data processing is approved by this proposal. |
 
----
+## 4. Hiring Case concept (deferred)
 
-## 4. The "Hiring Case" — the connection model that ties everything together
+> **Concept only, not current workflow:** The diagram below shows the unapproved target-state idea.
+
 
 ```
                           ┌───────────────────────────────────────────────┐
@@ -90,144 +95,96 @@
                                                      └──────────────────────────────────────────┘
 ```
 
-**Storage decision (needs G1 approval):** a small `XX_ZRV_*` (or `XXZP`) "hiring case" header +
-a mapping table `case ↔ requisition / interview / offer / orientation / probation` is the clean
-solution. A lower-DDL interim option is a shared correlation key stored in the existing
-`ATTRIBUTE*` columns of each header (e.g. `ATTRIBUTE12`) with a documented convention — but that
-is fragile and must be agreed, not assumed.
+**Decision: deferred.** No Hiring Case header, mapping table, or ATTRIBUTE correlation convention
+is approved. The existing requisition, interview, offer, and requisition-acceptance links remain the
+current flow. If users later need a combined view, first assess whether a read-only timeline can use
+those links; any new storage needs a separate G1 decision.
 
 ---
 
-## 5. Cross-module connection matrix
+## 5. Cross-module connections and decisions
 
-| From → To | Data passed | Trigger | Touchpoint today | New capability proposed |
-|---|---|---|---|---|
-| Requisition → Interview | `requisitionNumber`, `jobName`, grade, budget, location, Saudization flag | HR clicks "Create interview assessment" (exists) | `CreateInterviewAssessment.jsx`, `ATTRIBUTE4`/`ATTRIBUTE4` of interview header | Prefill location/BU/grade/budget band; carry `hiringCaseId`. |
-| Interview → Offer | `intNo`, candidate, position, `reqNo`, outcome `Passed` + status `Approved` | "Create employment offer" (exists) | `CreateEmploymentOffer.jsx`, `candidates` lookup §8.5 | Carry source, CV, scores, salary expectation and consent into offer. |
-| Offer → Requisition | `ticketStatus` `Accepted` (HR-only data field) | Offer acceptance | Existing `POST /:id/recruitment-status` + `ATTRIBUTE1/14/15` | Auto-set with full audit + "Offer accepted" event on the timeline. |
-| Offer → Orientation | employee no., joining date, BU, grade, contract/probation clause | Offer accepted + employee exists | **None today** | Auto-create a role-based orientation plan draft (not auto-save). |
-| Offer → Probation | joining date + probation period from line | Offer accepted | **None today** | Auto-create probation draft with 30/60/90 review dates. |
-| Orientation → Probation | completion %, mandatory sessions, sign-off | Manager confirms orientation | **None today** | Attach completion evidence to the probation record. |
-| Probation → Appraisal / Employee Services | final decision, rating, development needs | Probation confirmed | **None today** | Hand-off to existing performance appraisal / training hub. |
-| Any → Dashboard | counts, funnel, aging, time-to-fill, source effectiveness | Batched `countsBody` | `dashboardModel.js` | New KPIs: sourcing ROI, offer acceptance rate, 90-day retention, Saudization mix. |
-| Any → Document store | CV, JD, certificates, signed offer, checklist evidence | Per form | Requisition attachments only | Shared document drawer on the Hiring Case with versioning + virus scan. |
-| Any → Notifications | "action needed", "overdue", "hand-off ready" | Rule triggers | In-app toast component exists | Notification centre (in-app only; no email until approved). |
-| Training Hub (`traininghub/`, `hr-talent-management`) | recommended courses from skill gaps | Probation final review / low rating | Separate root folder | "Recommend learning" action with explicit user trigger. |
-
----
-
-## 6. Shared live-validation contract ("no errors at all")
-
-One rule set, two implementations (client `HrField` + server Joi), one error message.
-
-| Primitive | Client behaviour | Server behaviour |
+| From to | Current behavior | Recommendation |
 |---|---|---|
-| `required` |Inline "Required" on blur; submit button disabled with a summary of missing fields. | Joi `.required()`, `400 VALIDATION_ERROR` with `details[{field,message}]`. |
-| `utf8Bytes(max)` | Counter shows bytes used, turns amber at 90%, red at max; Arabic counts ~2 bytes (already implemented). | `dbText(max)` byte check; never let Oracle raise. |
-| `number(min,max,decimals)` | Strip commas/Arabic-Indic digits, reject `e`/`+`/negative before submit (already implemented). | Joi number with same bounds; store NVL defaults. |
-| `isoDate` | Date picker + manual ISO entry validated as a real calendar date; Hijri preview. | `isoDate` custom regex + real-date check. |
-| `dateOrder(a,b)` | "To must be on/after From" shown immediately on either change. | Cross-field Joi `.min()` / custom compare. |
-| `conditional(requiredWhen)` | Show/hide with focus management and clear the hidden value (e.g. Replacement → `replacementFor`). | Joi `.when()`; reject contradictory payloads. |
-| `enum` | Autocomplete/select only allowed values; free text rejected with allowed-values hint. | Joi `.valid(...)`. |
-| `identity` (Iqama/National ID/mobile) | Format mask + check-digit/length hint; no error until complete. | Joi pattern + optional check-digit helper. |
-| `duplicate` | Debounced lookup while typing (name+mobile or national ID); "Possible existing candidate" soft warning, never a hard block. | Server duplicate query; returns candidates for review, does not reject. |
-| `pair/overlap` (orientation times) | Inline per-row error, focus the row (already implemented). | Same rules in Joi; reject even if browser bypassed (already implemented). |
+| Requisition to Interview | Existing create-interview action. | Keep. Add context only where review shows users re-enter data today. |
+| Interview to Offer | Existing create-offer action for eligible assessments. | Keep. Review candidate-source data separately in file 02. |
+| Offer acceptance to Requisition | HR acceptance action updates the linked requisition and records the acceptance event. | Already implemented; do not re-propose as new work. |
+| Offer to Orientation | No direct hand-off. Orientation uses existing employee data. | Defer until the employee mapping and CI3 impact are defined (G1/G4). |
+| Offer to Probation | No direct hand-off. Probation remains a separate form. | Defer until the accepted-offer and employee-record lifecycle is defined (G1/G4). |
+| Orientation to Probation | No direct hand-off is documented. | Defer; no confirmed user need or evidence contract yet. |
+| Probation to Appraisal or Training Hub | No direct hand-off is documented. | Defer until HR defines a concrete action and recipient. |
+| Dashboard measures | Dashboard and reports exist. | Define source data and metric rules before adding sourcing ROI, acceptance, retention, or Saudization measures. |
+| Shared document store | Requisition attachments exist; a shared versioned store is not present. | Declined for the current scope. Keep evidence with its form unless a cross-form requirement is demonstrated. |
+| Durable notifications | Toast feedback exists; a notification center and deadline jobs are not established. | Defer pending approved triggers, owners, timing rules, and workflow integration. |
+| Training Hub recommendations | No recruitment hand-off is documented. | Defer; do not auto-enroll or add a new integration now. |
 
-**Error-state rules:** every error is linked with `aria-describedby`, focus moves to the first invalid
-field on the relevant step, the invalid value is **never saved**, and the message explains how to fix
-it (not "invalid input"). Use an `aria-live` summary: "3 fields need attention" with links.
+## 6. Validation and draft safety
 
-**Draft safety:** extend today's "preserve on error" into real **local autosave** (debounced to
-`localStorage` keyed by form+id, cleared on successful save) plus a "Recover unsaved draft?" banner.
-No PII in the browser beyond the session; clear on logout.
+Keep the existing client validation and server Joi validation. Client feedback should prevent predictable input mistakes; the server remains authoritative for validation, authorization, and business-state changes. Do not promise that a user can never receive a server rejection.
 
----
+For any future approved field, verify its exact field path, accepted values, length limits, and date/number rules against the backend contract. Map known validation failures to the relevant field and keep database details out of client messages.
 
-## 7. UX system upgrades (shared, benefit all five)
+**Browser draft storage is declined for the current scope.** The recruitment audit found no local or session storage use. Do not persist candidate data in browser storage. If durable draft recovery is later required, define access, retention, and deletion rules before considering a server-side draft.
 
-| Upgrade | User value | Build note |
+## 7. UX proposals and priority
+
+| Upgrade | User value | Recommendation |
 |---|---|---|
-| **Hiring Case timeline** | One place to see every step, owner, timestamp, attachment and next action. | New shared component; reads counts/detail endpoints — no new API unless case header approved. |
-| **Command palette / quick actions** (`Ctrl/Cmd+K`) | Create requisition, jump to record, "Create interview" without hunting menus. | Reuse registry actions; no new dependency. |
-| **Saved views & filters** | Per-user "My urgent requisitions", "Offers expiring this week". | Store filter JSON in user preference/localStorage; server keeps authoritative filters. |
-| **Table density + column chooser** | Handle 100s of rows on small screens. | Extend existing report pager/drawer. |
-| **Bulk actions** | Export CSV/XLSX, assign owner, change ticket status (HR only) with confirm + undo where possible. | Server-side export endpoint; never retry uncertain POST/PUT automatically. |
-| **In-app notification centre** | Overdue interviews, expiring offers, unsigned probation reviews. | Rules engine + toast component; no SMTP yet. |
-| **RTL + bilingual switch** | Arabic labels/layout without losing field semantics; keep EN for printed legal docs. | `dir="rtl"` on shell; per-field `_ar`. |
-| **Accessibility** | Keyboard-only wizard, visible focus, live regions, contrast, 44px targets. | Extend `HrField`; verify with the manual guide in `docs/HR-RECRUITMENT-FORM-VALIDATION-TESTING.md`. |
-| **Empty/loading/permission/timeout states** | No blank screens or "undefined". | Standard components already exist (`RecruitmentLoader`, `RecruitmentPending`, `RecruitmentToast`). |
-| **Performance** | Virtualize/ paginate long lists (pageSize ≤100 already), debounce lookups, batch counts (already), memoize derived scores. | Measure with representative KSA data volumes before optimizing. |
+| Hiring Case timeline | One view of records and next actions. | Defer until the existing record links and a real cross-form user need are verified. |
+| Command palette | Faster navigation for frequent users. | Defer; no documented navigation problem requires it. |
+| Saved views and filters | Requisition already has report filters and sortable columns. | Defer saved-view storage. Verify current filter behavior per report before proposing further work. |
+| Table density and column chooser | Fit large reports to user needs. | Defer until users report a density or column problem. |
+| Bulk actions | Apply changes to many records. | Declined for the current scope; mass status and ownership changes need separate permission, audit, and recovery design. |
+| In-app notification center | Keep durable action reminders. | Defer; a toast is not a notification service, and triggers and ownership are not approved. |
+| RTL and bilingual switch | Support Arabic-speaking users. | Per-screen decision after language needs and translations are defined; no global RTL switch now. |
+| Accessibility | Support keyboard, assistive technology, focus, and contrast needs. | Keep as a quality requirement for each approved screen change, not a separate shared-framework project. |
+| Empty, loading, permission, and timeout states | Avoid blank or confusing screens. | Existing recruitment state components are documented; fix a specific missing state if one is found. |
+| Performance | Keep large lists responsive. | Measure representative use before adding virtualization or other optimization. |
 
----
+## 8. Automation strategy — rules first, only when approved
 
-## 8. Automation strategy — Layer 0 → Layer 3
+No new rules engine, background job runner, routing service, or AI integration is approved in this review. The first two manual hand-offs already exist. Additional automation must identify the trigger, owner, target record, retry behavior, and effect on CI3 before implementation.
 
-```
-Layer 3  AUTONOMOUS AI            ❌ Not recommended now (legal/PDPL/explainability)
-Layer 2  ASSISTIVE AI             ✅ Drafts, summaries, extraction, predictions — human accepts/rejects
-Layer 1  RULES / NO AI            ✅ Do this first: triggers, validation, routing, reminders, defaults
-Layer 0  MANUAL (today)           ⚠️ Current state
-```
+### 8.1 Deterministic automation candidates
 
-### 8.1 Phase A — automation **without AI** (deterministic, build first)
+| Pattern | Current status and recommendation |
+|---|---|
+| Triggered hand-offs | Requisition to interview and interview to offer already exist. Offer to orientation/probation is deferred. |
+| Derived fields | Use the existing server-side calculations. Add new derived values only with a module-specific need and acceptance rule. |
+| Eligibility and compliance checks | Defer until HR/legal owners provide approved rules. Do not enforce guessed legal limits. |
+| Candidate duplicate detection | Defer until candidate identity fields, permitted data, and retention are decided. |
+| Checklist generation | Orientation has existing session behavior. Defer new role-based templates and template version storage. |
+| Deadline jobs | Defer; no recruitment job runner or approved due-date policy is established. |
+| Routing and reminders | Defer until ownership rules and notification behavior are approved. |
+| Idempotency | Require safe retry behavior for any future approved automated action; do not build a general automation framework now. |
 
-| Pattern | Example across modules | Guardrail |
+### 8.2 Assistive AI candidates
+
+No AI features are enabled or approved. CV extraction, interview summaries, matching, salary suggestions, bilingual drafting, compliance explanations, and learning recommendations remain future options, not commitments. AI must not set hiring outcomes or write business data autonomously.
+
+If an AI feature is reviewed later, first approve the provider and data boundary, candidate consent and retention, human accept/reject behavior, logging, and fairness review. Never send candidate PII to an unapproved provider.
+
+## 9. Phased roadmap
+
+| Phase | Scope | Approval |
 |---|---|---|
-| **Trigger → action hand-off** | Requisition saved → interview draft; Passed+Approved → offer draft; Offer accepted → orientation + probation drafts. | Create **drafts**, never auto-commit business facts. Existing hand-offs already do this for the first two. |
-| **Derived fields** | ID/INT_NO/reference, totals, scores/bands, Hijri & Arabic words, orientation days/hours, aging "days open", due dates (30/60/90). | Server computes; client displays. No user override of derived values. |
-| **Eligibility & compliance checks** | Requisition needs Saudization justification; Iqama expiry in future; offer within requisition budget band; probation ≤ approved limit. | Hard block only for legal/compliance; soft warning otherwise. HR override recorded with reason. |
-| **Duplicate detection (exact)** | Candidate by mobile/national ID; open requisition by job+dept; offer by `intNo`. | Warning + reviewer decision, not silent block. |
-| **Checklist generation** | Role-based orientation sessions (already static), onboarding/docs checklist, probation review schedule. | Template version stored on the record so old records stay reproducible. |
-| **Deadline jobs** | Overdue interview, offer `acceptBy` expires, orientation session incomplete, probation review due. | Time-based job runner needed → **approval gate**; prefer Workflow Manager if owner approves these forms. |
-| **Routing** | Assign to HR owner by BU/location; notify hiring manager on new hand-off. | In-app only; no email until workflow/email scope approved. |
-| **Idempotency** | Every automated action keyed by `{form, recordId, action, version}` so retries cannot double-create. | Required for all triggers. |
+| **P0 — Documentation correction** | Correct this cross-cutting file and link the review plan. | Approved; documentation only. |
+| **P1 — One-file review** | Review files 01–05 in order, recording implemented, approved, deferred, and declined items. | Owner decision per proposal. |
+| **P2 — Scoped implementation** | Implement only a concrete module change the owner explicitly approves. | Apply G1–G4 gates where relevant. |
+| **P3 — Future architecture** | Workflow integration, shared data models, durable notifications, and AI. | Separate business and architecture decisions. |
 
-### 8.2 Phase B — automation **with AI** (assistive, human-in-the-loop)
+## 10. Acceptance criteria for this review
 
-| Capability | Input | Output | Human approval | Risk / guardrail |
-|---|---|---|---|---|
-| JD → structured requisition | Uploaded JD (PDF/DOCX) | title, grade, skills, qualifications, experience bands, location | User reviews every field before it enters the form | Store extracted text; never auto-save; PDPL/consent for uploaded docs. |
-| Salary & effort guidance | Historical requisitions/offers, grade, location | suggested salary band, time-to-fill risk, sourcing mix | Advisory badge only | No automatic decision; show data sources and confidence. |
-| CV → candidate profile | CV + consent | name, contact, nationality, Iqama status, experience, education, skills | User confirms/corrects | No PII to unapproved provider; redact before logging; retention rule. |
-| Interview copilot | JD + scorecard + (optionally) transcript with consent | suggested ratings, evidence quotes, bilingual summary | Interviewer accepts/edits each rating | **Bias monitor**; never let AI set `outcome`; log prompt/model/version. |
-| Source attribution & funnel insight | `candidateSource` + outcomes | channel effectiveness, cost-per-hire, drop-off | Read-only report | Requires the new source field first. |
-| Bilingual drafting | English/Arabic source text | offer clauses, orientation plan, probation narrative | User edits/accepts | Keep legal wording under HR control; template versioning. |
-| Compliance pre-check | Captured KSA fields | "Possible issue: probation > approved limit", "Iqama expires in 30 days" | HR decides | Rules engine remains the authority; AI explains, never overrides. |
-| Gap → learning recommendation | Probation ratings, JD skills | courses from Training Hub | Employee/manager accepts | Explainable recommendation; no auto-enrolment. |
-
-**AI governance (mandatory):** owner-approved provider and data boundary; no candidate PII in
-logs/prompts without consent; explicit "AI suggested" UI state; accept/reject audit trail;
-confidence threshold below which no suggestion is shown; prompt/model version stored with the
-record; bias/fairness review before any AI output influences a decision.
-
----
-
-## 9. Phased roadmap (high level)
-
-| Phase | Scope | Gates |
-|---|---|---|
-| **P0 — data & validation** | New source/contact/identity fields, shared validation contract, draft autosave, status label normalization, Hiring Case correlation key. | G1 for columns/correlation table; shared-infra gate for `HrField` changes. |
-| **P1 — connections & rules automation** | Offer→onboarding/probation drafts, timeline, saved views, notifications, derived compliance checks, bulk export. | G1 if new tables; workflow approval if any status transition/email is added. |
-| **P2 — AI assist** | CV parsing, interview copilot, bilingual drafting, insights, learning recommendations. | PDPL/legal review, provider approval, bias review. |
-| **P3 — not now** | Autonomous decisions, email workflow integration, schema migration to `XX_ZRV_*`. | Separate architecture decision. |
-
----
-
-## 10. Acceptance criteria for the cross-cutting layer
-
-1. A user can follow one `hiringCaseId` from requisition to probation decision without re-typing
-   candidate/job data; each hand-off creates a **draft**, never a committed downstream record.
-2. Every rule in §5 exists in client and server with the same field path and message; a direct API
-   bypass returns `400 VALIDATION_ERROR` with no Oracle error text.
-3. A browser refresh after 10 minutes of typing restores the unsaved draft; logout clears it.
-4. All date/identity fields show AR/EN and Hijri/Gregorian where applicable; Arabic-Indic digits
-   normalize to ASCII before save.
-5. No PII appears in logs or unapproved AI prompts; every AI suggestion is visibly labelled and
-   requires an explicit accept.
-
----
+1. The current-state description matches the feature guide, audit, and recruitment source.
+2. Existing hand-offs and workflow limits are distinguished from future proposals.
+3. Each proposal has a recorded state: implemented, approved pending, deferred, or declined.
+4. No product feature, database change, workflow, shared component, or AI integration is implemented from proposal text alone.
+5. Any later approved feature has its own measurable, module-specific acceptance criteria and respects G1–G4.
 
 ## 11. Open questions for the owner
+
+Resolve a question only if its related proposal is selected for further review; none of these questions blocks the documentation correction.
+
 
 1. Is a **Hiring Case** header + mapping table approved (G1), or should we use an `ATTRIBUTE*` correlation convention?
 2. What is the **approved Saudization/Nitaqat policy** and who may override it?
