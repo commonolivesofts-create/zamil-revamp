@@ -860,6 +860,44 @@ describe('employment offer API', () => {
       assert.equal(withQuery.status, 400);
       assert.equal(withQuery.body.error.code, 'VALIDATION_ERROR');
     });
+
+    it('returns null Arabic words when the Oracle helper throws instead of 500', async () => {
+      f.store.employmentOfferRepository.numberToArabic = async () => {
+        throw new Error('ORA-00904: CON_NUM_TO_ARABIC invalid identifier');
+      };
+      const res = await get('/lookups/number-to-arabic?number=8500');
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.body.data, { output: null });
+    });
+
+    it('parses legacy DD-Mon-RR accepted dates and ignores malformed ATTRIBUTE14 values on get', async () => {
+      f.store.employmentOfferRepository.findRequisitionsForAcceptance = async () => [
+        {
+          APPROVAL_STATUS: 'Approved',
+          REQUISITION_ID: '20',
+          RECRUITMENT_STATUS: 'Open',
+          ACCEPTED_DATE: '07-Dec-26',
+        },
+      ];
+      const created = await send('post', '/', hr, { ...BODY, reqNo: '20' });
+      assert.equal(created.status, 201);
+      const id = created.body.data.headerId;
+      const legacy = await get(`/${id}`);
+      assert.equal(legacy.status, 200);
+      assert.equal(legacy.body.data.acceptedDate, '2026-12-07');
+
+      f.store.employmentOfferRepository.findRequisitionsForAcceptance = async () => [
+        {
+          APPROVAL_STATUS: 'Approved',
+          REQUISITION_ID: '20',
+          RECRUITMENT_STATUS: 'Open',
+          ACCEPTED_DATE: 'unexpected-text',
+        },
+      ];
+      const badDate = await get(`/${id}`);
+      assert.equal(badDate.status, 200);
+      assert.equal(badDate.body.data.acceptedDate, null);
+    });
   });
 });
 

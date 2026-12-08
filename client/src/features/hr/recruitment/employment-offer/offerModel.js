@@ -203,11 +203,14 @@ export async function completeOfferTranslations(form, converters) {
       if (!row.linked || !row.en || row.ar) return
       let ar = autoArabic(key, row.en)
       if (key === 'basic' && converters?.numberToArabic) {
-        try {
-          const words = await converters.numberToArabic(Number(row.en.replaceAll(',', '')))
-          if (words) ar = words
-        } catch {
-          // Keep the local Arabic amount; the API helper is optional.
+        const numeric = Number(String(row.en).replaceAll(',', '').trim())
+        if (Number.isFinite(numeric) && numeric >= 0) {
+          try {
+            const words = await converters.numberToArabic(numeric)
+            if (words) ar = words
+          } catch {
+            // Keep the local Arabic amount; the API helper is optional.
+          }
         }
       }
       benefits[key] = { ...row, ar }
