@@ -415,6 +415,8 @@ function Editor({
                   <DraftSaveActions
                     dirty={dirty}
                     pending={action.pending}
+                    discardLabel="Reset"
+                    saveLabel="Save template"
                     onDiscard={() => setConfig(detail.config)}
                     onSave={save}
                   />
