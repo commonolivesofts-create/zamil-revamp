@@ -23,7 +23,22 @@ const edit = (lineIds, rating = 5) => ({
   lines: lineIds.map((lineId) => ({ lineId, rating })),
 });
 
-function setup({ identityStart } = {}) {
+function fakeWorkflowRuntime() {
+  return {
+    async isLive() {
+      return false;
+    },
+    async timeline() {
+      return [];
+    },
+    async submit() {
+      throw new Error('The probation workflow is not live in this API fixture.');
+    },
+    async sendQueued() {},
+  };
+}
+
+function setup({ identityStart, workflowRuntime = fakeWorkflowRuntime() } = {}) {
   const store = createAuthStore();
   const rbac = installRbac(store, { syncPrivilegeFlags: true });
   const addPerson = (employeeNumber, fullName) => {
@@ -58,6 +73,7 @@ function setup({ identityStart } = {}) {
   const app = createApp(testAuthConfig(), {
     checkReadiness: async () => ({ LOW: true, HIGH: true }),
     api: {
+      wf2Runtime: workflowRuntime,
       db: store.db,
       authRepository: store.authRepository,
       sessionRepository: store.sessionRepository,
