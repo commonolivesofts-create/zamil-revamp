@@ -69,9 +69,8 @@ export const fromStoredDate = (value) =>
 const NOT_SUBMITTABLE = Object.freeze(['APPROVED', 'ACCEPTED', 'INPROCESS']);
 
 /**
- * Problems that block submitting a saved orientation to the workflow (legacy submitWorkflow). Not
- * wired to a route: the shared workflow is not built yet. Legacy checks the status only; the saved
- * record already has its employee and From date (required on save).
+ * Legacy pre-submit checks for a saved orientation. The V2 submit service additionally checks the
+ * live workflow cycle so it can distinguish a rejection resubmission from a returned cycle.
  */
 export function submitProblems(header) {
   if (!header?.headerId) {

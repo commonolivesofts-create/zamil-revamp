@@ -12,43 +12,66 @@ import * as repositoryDefault from './surveyReport.repository.js';
 
 import { QUESTIONS, SECTIONS, DEMOGRAPHICS, ANSWERS } from './surveyReport.validation.js';
 
-import { SURVEY_SECTIONS } from './surveyReport.questions.js';
+import {
+  CURRENT_VERSION,
+  QUESTIONNAIRES,
+  versionOfCodes,
+  versionOfYear,
+} from './surveyReport.questions.js';
 
 const BUCKETS = ['Strongly Agree', 'Agree', 'Disagree', 'Strongly Disagree'];
 
 const SCORE_FIELDS = ['stronglyAgree', 'agree', 'disagree', 'stronglyDisagree'];
 
-const QUESTIONS_BY_KEY = new Map(QUESTIONS.map((question) => [question.key, question]));
-const QUESTIONS_BY_SLOT = new Map(QUESTIONS.map((question) => [question.slot, question]));
-const QUESTION_COUNT_BY_SECTION = new Map(
-  SECTIONS.map(([key]) => [key, QUESTIONS.filter((question) => question.section === key).length]),
-);
-
-const findQuestion = (key) => QUESTIONS_BY_KEY.get(key);
-
 const round = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
 
-// Answer marks (Strongly Agree 5, Agree 4, Disagree 2, Strongly Disagree 1).
-// Every statement of the current questionnaire is positively worded, so none
-// is reverse-scored (the legacy slots 19 and 20 were).
+// Answer marks: Strongly Agree 5, Agree 4, Disagree 2, Strongly Disagree 1.
+// A reverse-scored statement (legacy slots 19 and 20) uses them backwards.
 const ANSWER_MARKS = [5, 4, 2, 1];
+const REVERSE_MARKS = [1, 2, 4, 5];
 
-const SECTION_WEIGHTS = Object.fromEntries(
-  SURVEY_SECTIONS.map((section) => [section.key, section.weight]),
-);
+const SPECIFIC_YEAR = /^\d{4}$/;
 
-// The overall engagement score: the section scores weighted by the document's
-// section weights. A section without answers is left out and the remaining
-// weights are rescaled, so a partial selection still scores 0-5.
+// A report covers one questionnaire. A specific year decides it (2026 on: the
+// 2026 questionnaire; earlier: the legacy one); "All years" uses `version`
+// (default: the current questionnaire).
+function questionnaireFor({ year, version } = {}) {
+  if (year !== undefined && year !== null && SPECIFIC_YEAR.test(String(year))) {
+    return QUESTIONNAIRES[versionOfYear(year)];
+  }
+
+  return QUESTIONNAIRES[version ?? CURRENT_VERSION];
+}
+
+function questionIn(questionnaire, key) {
+  const question = questionnaire.byKey.get(key);
+
+  if (!question) {
+    throw new AppError(
+      400,
+      'SURVEY_QUESTION_NOT_IN_QUESTIONNAIRE',
+      `This question is not part of the ${questionnaire.label}`,
+    );
+  }
+
+  return question;
+}
+
+// The report filters without the questionnaire selector.
+const withoutVersion = ({ version: _version, ...filters }) => filters;
+
+// The overall score of a weighted questionnaire: the section scores weighted by
+// the sections' weights. A section without answers is left out and the
+// remaining weights are rescaled, so a partial selection still scores 0-5.
 function weightedOverall(sections) {
   let weightTotal = 0;
   let score = 0;
 
-  for (const { key, summary } of sections) {
-    if (summary.weightedScore === null) continue;
+  for (const { weight, summary } of sections) {
+    if (summary.weightedScore === null || !weight) continue;
 
-    weightTotal += SECTION_WEIGHTS[key];
-    score += SECTION_WEIGHTS[key] * summary.weightedScore;
+    weightTotal += weight;
+    score += weight * summary.weightedScore;
   }
 
   if (!weightTotal) return { weightedScore: null, weightedPercent: null };
@@ -70,7 +93,7 @@ function mapHeader(row) {
   };
 }
 
-function summarize(rows) {
+function summarize(rows, reverseSlots = []) {
   const counts = Object.fromEntries(BUCKETS.map((bucket) => [bucket, 0]));
 
   let total = 0;
@@ -88,7 +111,9 @@ function summarize(rows) {
     counts[row.BUCKET] += count;
     total += count;
 
-    weighted += count * ANSWER_MARKS[bucketIndex];
+    const marks = reverseSlots.includes(Number(row.LINE_ID)) ? REVERSE_MARKS : ANSWER_MARKS;
+
+    weighted += count * marks[bucketIndex];
   }
 
   const result = {};
@@ -112,7 +137,7 @@ function summarize(rows) {
   return result;
 }
 
-function buildChart(rows) {
+function buildChart(rows, reverseSlots = []) {
   const groups = Object.groupBy(rows, (row) => String(row.G));
 
   const categories = Object.keys(groups);
@@ -124,7 +149,7 @@ function buildChart(rows) {
       name: bucket,
 
       data: categories.map((category) => {
-        const summary = summarize(groups[category]);
+        const summary = summarize(groups[category], reverseSlots);
 
         return summary.totalCount ? summary[SCORE_FIELDS[index]] : 0;
       }),
@@ -141,12 +166,8 @@ export function createSurveyReportService({
 
   const transaction = (callback) => withTransaction(POOLS.LOW, callback);
 
-  // The question texts are fixed in code (surveyReport.questions.js); reading
-  // them from XXZP_SURVEY_LINES scanned the whole table on every report request.
-  function catalogue() {
-    return QUESTIONS;
-  }
-
+  // The survey form always uses the current questionnaire; its texts are fixed
+  // in code (surveyReport.questions.js).
   async function meta() {
     return {
       demographics: DEMOGRAPHICS,
@@ -157,16 +178,17 @@ export function createSurveyReportService({
         title: { en, ar },
       })),
 
-      questions: catalogue(),
+      questions: QUESTIONS,
 
       answers: ANSWERS,
     };
   }
 
-  async function questions() {
-    const items = catalogue();
+  // The statements of the questionnaire of the requested year/version.
+  async function questions(scope = {}) {
+    const questionnaire = questionnaireFor(scope);
 
-    return items.map((question) => ({
+    return questionnaire.questions.map((question) => ({
       question_key: question.key,
 
       section_en: question.title.en,
@@ -178,8 +200,6 @@ export function createSurveyReportService({
   }
 
   async function create(body, ip) {
-    const questions = catalogue();
-
     return transaction(async (connection) => {
       const headerId = await repository.createHeader(connection, {
         uuid: randomUUID(),
@@ -189,7 +209,7 @@ export function createSurveyReportService({
         ip: ip ?? null,
       });
 
-      const linePayloads = questions.map((question) => ({
+      const linePayloads = QUESTIONS.map((question) => ({
         headerId,
 
         slot: question.slot,
@@ -215,7 +235,7 @@ export function createSurveyReportService({
 
       return {
         headerId: Number(headerId),
-        lineCount: questions.length,
+        lineCount: QUESTIONS.length,
       };
     });
   }
@@ -251,11 +271,14 @@ export function createSurveyReportService({
       throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Survey response not found');
     }
 
-    const answersBySection = new Map(SECTIONS.map(([key]) => [key, []]));
+    // A stored response belongs to the questionnaire its lines' codes name.
+    const questionnaire = QUESTIONNAIRES[versionOfCodes(lines.map((line) => line.CATEGORY_CODE))];
+
+    const answersBySection = new Map(questionnaire.sections.map((section) => [section.key, []]));
 
     for (const line of lines) {
       const slot = Number(line.LINE_ID);
-      const question = QUESTIONS_BY_SLOT.get(slot);
+      const question = questionnaire.bySlot.get(slot);
 
       if (!question) continue;
 
@@ -268,15 +291,16 @@ export function createSurveyReportService({
       });
     }
 
-    const sections = SECTIONS.map(([key, , code, en, ar]) => ({
-      key,
-      code,
-      title: { en, ar },
-      answers: answersBySection.get(key) ?? [],
+    const sections = questionnaire.sections.map((section) => ({
+      key: section.key,
+      code: section.code,
+      title: section.title,
+      answers: answersBySection.get(section.key) ?? [],
     }));
 
     return {
       ...mapHeader(header),
+      version: questionnaire.id,
       sections,
     };
   }
@@ -307,22 +331,51 @@ export function createSurveyReportService({
     };
   }
 
-  async function filters() {
-    const data = await read((connection) => repository.filterLovs(connection));
+  // The demographic lists of the questionnaire of the requested year/version,
+  // and every survey year with the questionnaire it uses.
+  async function filters(scope = {}) {
+    const questionnaire = questionnaireFor(scope);
+
+    const { lists, all } = await read(async (connection) => ({
+      lists: await repository.filterLovs(connection, { codes: [...questionnaire.codes] }),
+      all: await repository.filterLovs(connection),
+    }));
+
+    return {
+      ...cleanLovs(lists),
+
+      years: all.years,
+
+      version: questionnaire.id,
+
+      versions: Object.values(QUESTIONNAIRES).map((item) => ({
+        id: item.id,
+        label: item.label,
+        fromYear: item.fromYear,
+        toYear: item.toYear,
+      })),
+
+      yearVersions: Object.fromEntries(all.years.map((value) => [value, versionOfYear(value)])),
+    };
+  }
+
+  async function questionFilters({ question_key, ...scope }) {
+    const questionnaire = questionnaireFor(scope);
+    const question = questionIn(questionnaire, question_key);
+
+    const data = await read((connection) =>
+      repository.filterLovs(connection, { slot: question.slot, codes: [...questionnaire.codes] }),
+    );
 
     return cleanLovs(data);
   }
 
-  async function questionFilters(questionKey) {
-    const question = findQuestion(questionKey);
-
-    const data = await read((connection) => repository.filterLovs(connection, question.slot));
-
-    return cleanLovs(data);
-  }
-
-  async function distribution({ question_key, ...filters }) {
-    const question = findQuestion(question_key);
+  async function distribution({ question_key, ...body }) {
+    const questionnaire = questionnaireFor(body);
+    const question = questionIn(questionnaire, question_key);
+    const filters = withoutVersion(body);
+    const codes = [...questionnaire.codes];
+    const reverse = questionnaire.reverseSlots;
 
     const chartDefinitions = [
       ['age', 'age', 'Age Level'],
@@ -338,6 +391,7 @@ export function createSurveyReportService({
     const { rows, chartRows } = await read(async (connection) => {
       const summary = await repository.counts(connection, {
         slots: [question.slot],
+        codes,
         filters,
       });
 
@@ -348,6 +402,7 @@ export function createSurveyReportService({
           if (isSelected(field)) {
             groups[name] = await repository.counts(connection, {
               slots: [question.slot],
+              codes,
               filters,
               group: name,
             });
@@ -358,7 +413,7 @@ export function createSurveyReportService({
       return { rows: summary, chartRows: groups };
     });
 
-    const score = summarize(rows);
+    const score = summarize(rows, reverse);
     const hasData = score.totalCount > 0;
 
     const charts = {};
@@ -369,27 +424,27 @@ export function createSurveyReportService({
         title,
 
         data:
-          chartRows[name] && hasData ? buildChart(chartRows[name]) : { categories: [], series: [] },
+          chartRows[name] && hasData
+            ? buildChart(chartRows[name], reverse)
+            : { categories: [], series: [] },
       };
     }
-
-    const catalogueItems = catalogue();
-
-    const selectedQuestion = catalogueItems.find((item) => item.key === question.key);
 
     return {
       has_data: hasData,
 
+      version: questionnaire.id,
+
       question: {
         key: question.key,
-        en: selectedQuestion.text.en,
-        ar: selectedQuestion.text.ar,
+        en: question.text.en,
+        ar: question.text.ar,
       },
 
       scoreSummary: {
         ...score,
 
-        scoringDirection: 'standard',
+        scoringDirection: reverse.includes(question.slot) ? 'reverse' : 'standard',
       },
 
       charts,
@@ -402,31 +457,40 @@ export function createSurveyReportService({
     };
   }
 
-  async function categoryScore({ category_key, ...filters }) {
-    const section = SECTIONS.find((item) => item[0] === category_key);
+  async function categoryScore({ category_key, ...body }) {
+    const questionnaire = questionnaireFor(body);
+    const section = questionnaire.sections.find((item) => item.key === category_key);
 
-    const slots = QUESTIONS.filter((question) => question.section === category_key).map(
-      (question) => question.slot,
-    );
+    if (!section) {
+      throw new AppError(
+        400,
+        'SURVEY_CATEGORY_NOT_IN_QUESTIONNAIRE',
+        `This category is not part of the ${questionnaire.label}`,
+      );
+    }
+
+    const slots = questionnaire.questions
+      .filter((question) => question.section === category_key)
+      .map((question) => question.slot);
 
     const rows = await read((connection) =>
       repository.counts(connection, {
         slots,
-        filters,
+        codes: [...questionnaire.codes],
+        filters: withoutVersion(body),
       }),
     );
 
-    const score = summarize(rows);
+    const score = summarize(rows, questionnaire.reverseSlots);
 
     return {
       has_data: score.totalCount > 0,
 
+      version: questionnaire.id,
+
       categoryKey: category_key,
 
-      section: {
-        en: section[3],
-        ar: section[4],
-      },
+      section: section.title,
 
       questionCount: slots.length,
 
@@ -434,80 +498,94 @@ export function createSurveyReportService({
     };
   }
 
+  // Compares one statement across years of the same questionnaire.
   async function yearwise({ question_key, years }) {
-    const question = findQuestion(question_key);
+    const versions = new Set(years.map((value) => versionOfYear(value)));
+
+    if (versions.size > 1) {
+      throw new AppError(
+        400,
+        'SURVEY_YEARS_MIXED_QUESTIONNAIRES',
+        'The selected years use different questionnaires; compare years of one questionnaire',
+      );
+    }
+
+    const questionnaire = QUESTIONNAIRES[[...versions][0]];
+    const question = questionIn(questionnaire, question_key);
 
     const rows = await read((connection) =>
       repository.counts(connection, {
         slots: [question.slot],
+        codes: [...questionnaire.codes],
         years,
         group: 'year',
       }),
     );
 
-    const catalogueItems = catalogue();
-
-    const selectedQuestion = catalogueItems.find((item) => item.key === question_key);
-
     return {
       has_data: rows.length > 0,
 
+      version: questionnaire.id,
+
       question: {
         key: question.key,
-        en: selectedQuestion.text.en,
-        ar: selectedQuestion.text.ar,
+        en: question.text.en,
+        ar: question.text.ar,
       },
 
-      chart: buildChart(rows),
+      chart: buildChart(rows, questionnaire.reverseSlots),
     };
   }
 
-  async function categoryDepartment(filters) {
+  async function categoryDepartment(query) {
+    const questionnaire = questionnaireFor(query);
+    const filters = withoutVersion(query);
+    const reverse = questionnaire.reverseSlots;
+
     const rows = await read((connection) =>
       repository.counts(connection, {
-        slots: QUESTIONS.map((question) => question.slot),
+        slots: questionnaire.questions.map((question) => question.slot),
 
-        filters: {
-          ...filters,
-          year: filters.year,
-        },
+        codes: [...questionnaire.codes],
+
+        filters,
 
         group: 'department',
       }),
     );
 
-    const rowsBySection = new Map(SECTIONS.map(([key]) => [key, []]));
+    const rowsBySection = new Map(questionnaire.sections.map((section) => [section.key, []]));
 
     for (const row of rows) {
-      const question = QUESTIONS_BY_SLOT.get(Number(row.LINE_ID));
+      const question = questionnaire.bySlot.get(Number(row.LINE_ID));
 
       if (question) {
         rowsBySection.get(question.section)?.push(row);
       }
     }
 
-    const categories = SECTIONS.map(([key, , , en, ar]) => {
-      const categoryRows = rowsBySection.get(key) ?? [];
+    const categories = questionnaire.sections.map((section) => {
+      const categoryRows = rowsBySection.get(section.key) ?? [];
 
       const departments = Object.groupBy(categoryRows, (row) => String(row.G));
 
       return {
-        categoryKey: key,
+        categoryKey: section.key,
 
-        section: { en, ar },
+        section: section.title,
 
-        questionCount: QUESTION_COUNT_BY_SECTION.get(key) ?? 0,
+        questionCount: section.questionCount,
 
-        weight: SECTION_WEIGHTS[key],
+        weight: section.weight,
 
         departments: Object.entries(departments).map(([department, records]) => ({
           department,
-          ...summarize(records),
+          ...summarize(records, reverse),
         })),
 
         total: {
           department: 'All Departments / Total',
-          ...summarize(categoryRows),
+          ...summarize(categoryRows, reverse),
         },
       };
     });
@@ -518,6 +596,8 @@ export function createSurveyReportService({
     return {
       has_data: rows.length > 0,
 
+      version: questionnaire.id,
+
       selectedYear,
 
       categories,
@@ -525,17 +605,22 @@ export function createSurveyReportService({
       overallSummary: {
         department: 'All Categories / Total',
 
-        ...summarize(rows),
+        ...summarize(rows, reverse),
 
-        // Weighted by section (owner document); the counts and answer shares
-        // above stay plain totals over every answer.
-        ...weightedOverall(
-          categories.map((category) => ({ key: category.categoryKey, summary: category.total })),
-        ),
+        // The 2026 questionnaire weights its sections (owner document); the
+        // legacy one is the plain average. Counts and shares stay plain totals.
+        ...(questionnaire.weighted
+          ? weightedOverall(
+              categories.map((category) => ({
+                weight: category.weight,
+                summary: category.total,
+              })),
+            )
+          : {}),
 
-        scoring: 'section-weighted',
+        scoring: questionnaire.weighted ? 'section-weighted' : 'plain',
 
-        categoryCount: SECTIONS.length,
+        categoryCount: questionnaire.sections.length,
 
         selectedYear,
       },

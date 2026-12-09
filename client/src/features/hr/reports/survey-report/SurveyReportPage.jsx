@@ -19,11 +19,17 @@ import '@/styles/hr-survey-report.css'
 import {
   ALL,
   ANSWERS,
+  allYearsOf,
+  scopeOptions,
+  scopeVersion,
   surveyService,
+  versionOfYear,
 } from '../../employee-services/employee-survey/surveyService.js'
 
 // The legacy graphical report: pmform_codebase/views/survey/graph_report.php,
-// laid out like the recruitment insight reports.
+// laid out like the recruitment insight reports. The survey year decides the
+// questionnaire (2026 on: the 2026 questionnaire; earlier: the legacy one), and
+// with it the questions, categories, scoring and comparable years.
 const TITLE = 'Survey report'
 const BREADCRUMB = Object.freeze(['Human resources', 'Reports'])
 const USE_TOP = '__USE_TOP__'
@@ -199,10 +205,10 @@ function Pick({ id, label, value, onChange, disabled = false, children }) {
   )
 }
 
-// The headline score: the seven section scores weighted by the questionnaire's
-// section weights (server: category-department overallSummary), with each
-// section's own score and weight underneath.
-function OverallEngagement({ resource, activeFilters }) {
+// The headline score (server: category-department overallSummary): for the
+// 2026 questionnaire the section scores weighted by section, for the legacy one
+// the plain average; each section's own score (and weight) underneath.
+function OverallEngagement({ resource, activeFilters, scopeLabel }) {
   const data = resource.status === 'ready' ? resource.data : null
   const score = data?.hasData ? data.score : null
   return (
@@ -217,7 +223,12 @@ function OverallEngagement({ resource, activeFilters }) {
         label="Overall engagement score"
         theme="primary"
         wide
-        aside={<Hint>Weighted by section · all years</Hint>}
+        aside={
+          <Hint>
+            {data && !data.weighted ? 'Average of all answers' : 'Weighted by section'} ·{' '}
+            {scopeLabel}
+          </Hint>
+        }
       >
         <div className="zrv-hr-sv-overall__grid">
           <div className="zrv-hr-sv-overall__main">
@@ -254,16 +265,23 @@ function OverallEngagement({ resource, activeFilters }) {
                     <span className="zrv-hr-sv-overall__name" title={section.en}>
                       {section.en}
                     </span>
-                    <span className="zrv-hr-sv-overall__weight" title="Weight in the overall score">
-                      {section.weight}%
-                    </span>
+                    {section.weight !== null ? (
+                      <span
+                        className="zrv-hr-sv-overall__weight"
+                        title="Weight in the overall score"
+                      >
+                        {section.weight}%
+                      </span>
+                    ) : (
+                      <span aria-hidden="true" />
+                    )}
                     <span
                       className="zrv-hr-sv-overall__track"
                       role="img"
                       aria-label={
                         percent === null
                           ? `${section.en}: no answers`
-                          : `${section.en}: ${Math.round(percent)}%, weight ${section.weight}%`
+                          : `${section.en}: ${Math.round(percent)}%${section.weight !== null ? `, weight ${section.weight}%` : ''}`
                       }
                     >
                       <i style={{ width: `${percent ?? 0}%` }} />
@@ -288,17 +306,8 @@ function SurveyMetric({ status, hasData, value, suffix, unit }) {
 }
 
 export default function SurveyReportPage() {
-  const questions = useResource('hr-survey-questions', (signal) =>
-    surveyService.questions({ signal }),
-  )
-  const filters = useResource('hr-survey-filters', (signal) => surveyService.filters({ signal }))
-  const ready = questions.status === 'ready' && filters.status === 'ready'
-  const initialResources = [questions, filters]
-  const initialGlobalFailure = initialResources.some(isGlobalLoadError)
-  const initialResource =
-    initialResources.find((resource) => resource.status === 'error') ??
-    (questions.status !== 'ready' ? questions : filters)
-  const initialResourceIsQuestions = initialResource === questions
+  // Every survey year (and the questionnaires), loaded once.
+  const base = useResource('hr-survey-filters', (signal) => surveyService.filters(null, { signal }))
   return (
     <div className="zrv-hr zrv-hr--survey zrv-hr--compact zrv-ir">
       <header className="zrv-ir-head">
@@ -321,37 +330,25 @@ export default function SurveyReportPage() {
             <OrvexaIcon name="table" size={16} />
             Responses
           </Link>
+          <Link className="zrv-ir-btn" to={SURVEY_PATHS.categories}>
+            <OrvexaIcon name="layers" size={16} />
+            Category report
+          </Link>
           <button type="button" className="zrv-ir-btn" onClick={() => window.print()}>
             <OrvexaIcon name="printer" size={16} />
             Print
           </button>
         </div>
       </header>
-      {initialGlobalFailure ? (
+      {isGlobalLoadError(base) ? (
         <div className="zrv-global-error-slot zrv-global-error-slot--card">
-          <GlobalErrorScreen
-            inline
-            onRetry={() => retryGlobalFailures(initialResources)}
-            retryAll={false}
-          />
+          <GlobalErrorScreen inline onRetry={() => retryGlobalFailures([base])} retryAll={false} />
         </div>
-      ) : ready ? (
-        questions.data.length ? (
-          <SurveyReport questions={questions.data} filters={filters.data} />
-        ) : (
-          <section className="zrv-ir-card zrv-hr-sv-pad">
-            <p className="zrv-hr-sv-nodata" role="status">
-              No survey questions are available.
-            </p>
-          </section>
-        )
+      ) : base.status === 'ready' ? (
+        <SurveyScope base={base.data} />
       ) : (
         <section className="zrv-ir-card zrv-hr-sv-pad">
-          <ResourceState
-            resource={initialResource}
-            label={initialResourceIsQuestions ? 'survey questions' : 'report filters'}
-            empty={initialResourceIsQuestions ? 'No survey questions.' : 'No report filters.'}
-          >
+          <ResourceState resource={base} label="report filters" empty="No report filters.">
             {() => null}
           </ResourceState>
         </section>
@@ -360,7 +357,65 @@ export default function SurveyReportPage() {
   )
 }
 
-function SurveyReport({ questions, filters }) {
+// Holds the selected survey year (or "All years" of one questionnaire) and
+// loads that questionnaire's questions and demographic lists. A change of
+// questionnaire starts the report afresh (its questions and categories differ);
+// another year of the same questionnaire keeps the chosen question and filters.
+function SurveyScope({ base }) {
+  const [scope, setScope] = useState(() => base.years[0] ?? allYearsOf('v2'))
+  const version = scopeVersion(scope)
+  const choices = scopeOptions(base)
+  const questions = useResource(`hr-survey-questions:${version}`, (signal) =>
+    surveyService.questions(allYearsOf(version), { signal }),
+  )
+  const lists = useResource(`hr-survey-filters:${version}`, (signal) =>
+    surveyService.filters(allYearsOf(version), { signal }),
+  )
+  const resources = [questions, lists]
+  if (resources.some(isGlobalLoadError)) {
+    return (
+      <div className="zrv-global-error-slot zrv-global-error-slot--card">
+        <GlobalErrorScreen inline onRetry={() => retryGlobalFailures(resources)} retryAll={false} />
+      </div>
+    )
+  }
+  if (questions.status !== 'ready' || lists.status !== 'ready') {
+    const pending = questions.status !== 'ready' ? questions : lists
+    return (
+      <section className="zrv-ir-card zrv-hr-sv-pad">
+        <ResourceState
+          resource={pending}
+          label={pending === questions ? 'survey questions' : 'report filters'}
+          empty="No survey questions."
+        >
+          {() => null}
+        </ResourceState>
+      </section>
+    )
+  }
+  if (!questions.data.length) {
+    return (
+      <section className="zrv-ir-card zrv-hr-sv-pad">
+        <p className="zrv-hr-sv-nodata" role="status">
+          No survey questions are available.
+        </p>
+      </section>
+    )
+  }
+  return (
+    <SurveyReport
+      key={version}
+      questions={questions.data}
+      filters={lists.data}
+      scope={scope}
+      choices={choices}
+      onScope={setScope}
+      years={base.years.filter((year) => versionOfYear(year) === version)}
+    />
+  )
+}
+
+function SurveyReport({ questions, filters, scope, choices, onScope, years: versionYears }) {
   const categories = [...new Map(questions.map((item) => [item.category, item])).values()]
   const [draft, setDraft] = useState({ question: questions[0]?.key ?? '', ...BLANK })
   const [applied, setApplied] = useState(draft)
@@ -369,18 +424,21 @@ function SurveyReport({ questions, filters }) {
     department: USE_TOP,
   })
   const [categoryApplied, setCategoryApplied] = useState(categoryDraft)
-  const [years, setYears] = useState(() => filters.years.slice(0, 2))
+  const [years, setYears] = useState(() => versionYears.slice(0, 2))
+  const scopeChoice = choices.find((item) => item.value === scope)
+  const questionnaire = scopeVersion(scope) === 'v2' ? '2026 questionnaire' : 'Legacy questionnaire'
   const [yearsApplied, setYearsApplied] = useState(years)
 
   // Legacy: the demographic lists narrow to the answers of the chosen question.
-  const options = useResource(draft.question ? `hr-survey-qf:${draft.question}` : null, (signal) =>
-    surveyService.questionFilters(draft.question, { signal }),
+  const options = useResource(
+    draft.question ? `hr-survey-qf:${scope}:${draft.question}` : null,
+    (signal) => surveyService.questionFilters(draft.question, scope, { signal }),
   )
   const optionsReady = options.status === 'ready'
   const lists = options.status === 'ready' ? options.data : filters
   const distribution = useResource(
-    applied.question ? `hr-survey-dist:${JSON.stringify(applied)}` : null,
-    (signal) => surveyService.distribution(applied.question, applied, { signal }),
+    applied.question ? `hr-survey-dist:${scope}:${JSON.stringify(applied)}` : null,
+    (signal) => surveyService.distribution(applied.question, applied, scope, { signal }),
   )
   const categoryFilter = {
     ...applied,
@@ -389,19 +447,21 @@ function SurveyReport({ questions, filters }) {
   }
   const category = useResource(
     categoryApplied.category
-      ? `hr-survey-cat:${categoryApplied.category}:${JSON.stringify(categoryFilter)}`
+      ? `hr-survey-cat:${scope}:${categoryApplied.category}:${JSON.stringify(categoryFilter)}`
       : null,
-    (signal) => surveyService.categoryScore(categoryApplied.category, categoryFilter, { signal }),
+    (signal) =>
+      surveyService.categoryScore(categoryApplied.category, categoryFilter, scope, { signal }),
   )
-  // Overall engagement: every section, weighted; follows the applied demographics.
+  // Overall score: every section of the questionnaire; follows the applied demographics.
   const overallFilter = {
     age: applied.age,
     jobLevel: applied.jobLevel,
     department: applied.department,
     experience: applied.experience,
   }
-  const overall = useResource(`hr-survey-overall:${JSON.stringify(overallFilter)}`, (signal) =>
-    surveyService.overall(overallFilter, { signal }),
+  const overall = useResource(
+    `hr-survey-overall:${scope}:${JSON.stringify(overallFilter)}`,
+    (signal) => surveyService.overall(overallFilter, scope, { signal }),
   )
   const yearwise = useResource(
     applied.question && yearsApplied.length
@@ -452,6 +512,18 @@ function SurveyReport({ questions, filters }) {
       >
         <div className="zrv-hr-sv-filters__grid">
           <Pick
+            id="sv-year"
+            label="Survey year"
+            value={scope}
+            onChange={(event) => onScope(event.target.value)}
+          >
+            {choices.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </Pick>
+          <Pick
             id="sv-question"
             label="Question"
             value={draft.question}
@@ -495,6 +567,12 @@ function SurveyReport({ questions, filters }) {
             Apply
           </button>
         </div>
+        <p className="zrv-hr-sv-sub zrv-hr-sv-scope">
+          <span>
+            <OrvexaIcon name="clipboard-list" size={14} /> {questionnaire} · {questions.length}{' '}
+            statements · {scopeChoice?.label ?? scope}
+          </span>
+        </p>
         {(draftQuestion?.ar || dirty || options.status === 'loading') && (
           <p className="zrv-hr-sv-sub">
             {draftQuestion?.ar && (
@@ -513,7 +591,11 @@ function SurveyReport({ questions, filters }) {
         )}
       </form>
 
-      <OverallEngagement resource={overall} activeFilters={activeFilters} />
+      <OverallEngagement
+        resource={overall}
+        activeFilters={activeFilters}
+        scopeLabel={scopeChoice?.label ?? scope}
+      />
 
       <section
         className="zrv-ir-overview"
@@ -701,7 +783,7 @@ function SurveyReport({ questions, filters }) {
         <header className="zrv-ir-card__head zrv-hr-sv-years__head">
           <h2 id="sv-years-title">
             <OrvexaIcon name="calendar" size={16} />
-            By survey year
+            By survey year · {questionnaire}
           </h2>
           <form
             className="zrv-hr-sv-years__f"
@@ -711,7 +793,7 @@ function SurveyReport({ questions, filters }) {
             }}
           >
             <div className="zrv-hr-esf-chips" role="group" aria-label="Survey years">
-              {filters.years.map((year) => (
+              {versionYears.map((year) => (
                 <label
                   key={year}
                   className={`zrv-hr-esf-chip zrv-hr-is-ok${years.includes(year) ? ' zrv-hr-is-on' : ''}`}

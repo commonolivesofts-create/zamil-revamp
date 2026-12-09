@@ -92,5 +92,8 @@ export function createRequisitionController({ requisitionService }) {
     async filterOptions(req, res) {
       sendSuccess(res, await requisitionService.filterOptions(req.auth));
     },
+    async duplicates(req, res) {
+      sendSuccess(res, await requisitionService.duplicates(req.auth, req.query));
+    },
   };
 }

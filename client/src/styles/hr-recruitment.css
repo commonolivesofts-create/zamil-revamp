@@ -2941,6 +2941,58 @@
   border-color: var(--danger);
 }
 
+.zrv-hr-offer-comp-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+  margin: 16px 0 22px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--zrv-hr-soft);
+}
+.zrv-hr-offer-comp-summary__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+.zrv-hr-offer-comp-summary__item > svg {
+  color: var(--zrv-hr-accent-text);
+}
+.zrv-hr-offer-comp-summary__item h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.zrv-hr-offer-comp-summary__item p {
+  margin: 4px 0 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.zrv-hr-offer-comp-summary__item small {
+  display: block;
+  margin-top: 4px;
+}
+.zrv-hr-offer-comp-summary__item progress {
+  display: block;
+  width: min(100%, 12rem);
+  height: 6px;
+  margin-top: 8px;
+  accent-color: var(--zrv-hr-accent-text);
+}
+.zrv-hr-offer-comp-summary__warning:not(:empty) {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.zrv-hr-offer-comp-summary__warning,
+.zrv-hr-offer-comp-summary__item[data-warning='true'] > svg {
+  color: var(--amber-text);
+}
+
 .zrv-hr-offer-acceptance {
   margin-top: 20px;
   padding: 18px;

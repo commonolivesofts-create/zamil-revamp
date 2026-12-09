@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   POOLS,
   withConnection as defaultWithConnection,
@@ -15,6 +15,7 @@ import {
   toLegacyDate,
 } from '../../../../shared/utils/date.js';
 import * as defaultRepository from './employmentOffer.repository.js';
+import * as defaultVersionsRepository from './employmentOfferVersions.repository.js';
 import { BU_VALUES } from './employmentOffer.validation.js';
 import { recordRecruitmentChange } from '../../shared/recruitmentAudit.js';
 
@@ -22,7 +23,7 @@ import { recordRecruitmentChange } from '../../shared/recruitmentAudit.js';
  * Employment Offer Form rules (README_employment_offer_form.md). `authorize` has already
  * checked the actor's HR.EMPLOYMENT_OFFERS permission; these rules apply on top:
  *   - A validated save writes Complete. The HR-only acceptance action changes it to Accepted and
- *     records the actual acceptance date on the linked requisition in the same transaction.
+ *     records the offer's actual acceptance date and updates the linked requisition when full.
  *   - Legacy insert defaults: empty applicant stores '-', empty reqNo stores 0; the line's
  *     PROBATIONARY_PERIOD(_AR) defaults are applied by the SQL's NVL when absent (§1.2, §3.3).
  *   - Basic salary accepts a comma string ("8,500") and is stored as a number (§1.2, §9).
@@ -61,14 +62,35 @@ function parseAcceptedDate(value) {
   return isValidIsoDate(candidate) ? candidate : null;
 }
 
+function approvedHeadcount(requisition) {
+  const headcount = Number(requisition.HEADCOUNT);
+  return Number.isSafeInteger(headcount) && headcount > 0 ? headcount : 1;
+}
+
 export function createEmploymentOfferService({
   repository = defaultRepository,
+  versionsRepository = defaultVersionsRepository,
   auditService,
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   countsCache,
 }) {
   const read = (work) => withConnection(POOLS.LOW, work);
+
+  async function versionSource(connection, actor, headerId, { forUpdate = false } = {}) {
+    const isHr = await repository.isHrUser(connection, actor.userId);
+    if (forUpdate && !isHr) {
+      throw new AppError(403, 'HR_ONLY', 'Only HR users may mark offers as sent');
+    }
+    const header = await repository.findHeader(connection, headerId, { forUpdate });
+    if (
+      !header ||
+      (!isHr && header.createdBy !== actor.employeeNumber && header.createdBy !== actor.userId)
+    ) {
+      throw notFound();
+    }
+    return { header, isHr };
+  }
 
   /** Header binds shared by insert (§3.3) and update (§5.1); audit ids are added by callers. */
   function headerBinds(body) {
@@ -181,17 +203,120 @@ export function createEmploymentOfferService({
           hasReqNo && (canRecordAcceptance || header.status === 'Accepted')
             ? await repository.findRequisitionsForAcceptance(c, header.reqNo)
             : [];
+        const requisition = linked.length === 1 ? linked[0] : null;
+        const canConsiderAcceptance =
+          canRecordAcceptance &&
+          header.status !== 'Accepted' &&
+          requisition?.APPROVAL_STATUS === 'Approved' &&
+          requisition.RECRUITMENT_STATUS === 'Open';
+        const headcount = requisition ? approvedHeadcount(requisition) : 1;
+        const acceptedCount = canConsiderAcceptance
+          ? await repository.countAcceptedOffers(c, header.reqNo)
+          : 0;
         return {
           ...header,
           line,
           canRecordAcceptance:
-            canRecordAcceptance &&
-            header.status !== 'Accepted' &&
-            linked.length === 1 &&
-            linked[0].APPROVAL_STATUS === 'Approved' &&
-            linked[0].RECRUITMENT_STATUS === 'Open',
-          acceptedDate: parseAcceptedDate(linked[0]?.ACCEPTED_DATE),
+            canConsiderAcceptance &&
+            acceptedCount < headcount &&
+            !(headcount === 1 && parseAcceptedDate(requisition?.ACCEPTED_DATE)),
+          acceptedDate:
+            header.status === 'Accepted'
+              ? parseAcceptedDate(header.acceptedDate ?? requisition?.ACCEPTED_DATE)
+              : null,
         };
+      });
+    },
+
+    async send(actor, headerId, { acceptByDate }) {
+      return withTransaction(POOLS.LOW, async (c) => {
+        const { header } = await versionSource(c, actor, headerId, { forUpdate: true });
+        if (header.status !== 'Complete') {
+          throw new AppError(
+            409,
+            'OFFER_NOT_SENDABLE',
+            'Save this offer before marking it as sent',
+          );
+        }
+        if (acceptByDate < header.offerDate) {
+          throw new AppError(
+            400,
+            'INVALID_ACCEPT_BY_DATE',
+            'Accept-by date must be on or after the offer date',
+          );
+        }
+        const line = await repository.findLine(c, headerId, { requireSingle: true });
+        if (!line) {
+          throw new AppError(
+            409,
+            'OFFER_LINE_REQUIRED',
+            'Save the offer with one benefits line before marking it as sent',
+          );
+        }
+        const {
+          offerDate,
+          employeeName,
+          employeeNameAr,
+          position,
+          division,
+          applicant,
+          to,
+          toArabic,
+          intNo,
+          reqNo,
+        } = header;
+        const snapshot = {
+          headerId,
+          offerDate,
+          employeeName,
+          employeeNameAr,
+          position,
+          division,
+          applicant,
+          to,
+          toArabic,
+          intNo,
+          reqNo,
+          status: header.status,
+          line,
+        };
+        const sourceHash = createHash('sha256').update(JSON.stringify(snapshot)).digest();
+        const previous = await versionsRepository.latestVersion(c, headerId);
+        if (previous?.sourceHash.equals(sourceHash) && previous.acceptByDate === acceptByDate) {
+          return { offerNumber: previous.offerNumber, versionNo: previous.versionNo };
+        }
+        const offerNumber =
+          previous?.offerNumber ?? `OFF-${header.offerDate.slice(2, 4)}-${headerId}`;
+        const versionNo = (previous?.versionNo ?? 0) + 1;
+        await versionsRepository.addVersion(c, {
+          headerId,
+          offerNumber,
+          versionNo,
+          acceptByDate,
+          snapshot,
+          sourceHash,
+          actorId: actor.employeeNumber ?? actor.userId,
+        });
+        return { offerNumber, versionNo };
+      });
+    },
+
+    async versions(actor, headerId) {
+      return read(async (c) => {
+        const { header, isHr } = await versionSource(c, actor, headerId);
+        return {
+          canMarkSent: isHr && header.status === 'Complete',
+          items: await versionsRepository.listVersions(c, headerId),
+        };
+      });
+    },
+
+    async version(actor, headerId, versionNo) {
+      return read(async (c) => {
+        await versionSource(c, actor, headerId);
+        const version = await versionsRepository.findVersion(c, headerId, versionNo);
+        if (!version) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Sent offer version not found');
+        return version;
       });
     },
 
@@ -221,7 +346,9 @@ export function createEmploymentOfferService({
           );
         }
         const requisition = linked[0];
-        const currentAcceptedDate = parseAcceptedDate(requisition.ACCEPTED_DATE);
+        const currentAcceptedDate = parseAcceptedDate(
+          offer.acceptedDate ?? requisition.ACCEPTED_DATE,
+        );
         const result = { headerId, requisitionId: requisition.REQUISITION_ID, acceptedDate };
         if (offer.status === 'Accepted' && currentAcceptedDate === acceptedDate) return result;
         if (requisition.APPROVAL_STATUS !== 'Approved') {
@@ -231,15 +358,11 @@ export function createEmploymentOfferService({
             'Offer acceptance requires an approved requisition',
           );
         }
-        if (
-          offer.status === 'Accepted' ||
-          currentAcceptedDate ||
-          requisition.RECRUITMENT_STATUS === 'Accepted'
-        ) {
+        if (offer.status === 'Accepted' || requisition.RECRUITMENT_STATUS === 'Accepted') {
           throw new AppError(
             409,
             'ALREADY_ACCEPTED',
-            'An offer acceptance has already been recorded for this requisition',
+            'This offer or requisition is already marked as accepted',
           );
         }
         if (requisition.RECRUITMENT_STATUS !== 'Open') {
@@ -249,15 +372,29 @@ export function createEmploymentOfferService({
             'Reopen this requisition before recording offer acceptance',
           );
         }
+        // Read the count after acquiring the requisition lock. All acceptances for
+        // this requisition serialize here, even if they lock different offer rows.
+        const headcount = approvedHeadcount(requisition);
+        const acceptedCount = await repository.countAcceptedOffers(c, offer.reqNo);
+        if (acceptedCount >= headcount || (headcount === 1 && currentAcceptedDate)) {
+          throw new AppError(
+            409,
+            'HEADCOUNT_FILLED',
+            'All approved positions already have an accepted offer',
+          );
+        }
+        const requisitionStatus = acceptedCount + 1 === headcount ? 'Accepted' : 'Open';
         await repository.recordAcceptance(c, {
           ...result,
+          requisitionNo: offer.reqNo,
+          requisitionStatus,
           updatedBy: actor.employeeNumber ?? actor.userId,
         });
         await recordRecruitmentChange(auditService, c, {
           actor,
           requisitionId: requisition.REQUISITION_ID,
           oldValue: requisition.RECRUITMENT_STATUS,
-          newValue: 'Accepted',
+          newValue: requisitionStatus,
           reason: reason || null,
           source: 'OFFER_ACCEPTANCE',
           offerId: headerId,
@@ -303,6 +440,26 @@ export function createEmploymentOfferService({
         return { headerId, deleted: true };
       });
     },
+
+    compensationSummary: (actor, requisitionNo) =>
+      read(async (c) => {
+        const approved = (await repository.isHrUser(c, actor.userId))
+          ? await repository.findApprovedCompensation(c, requisitionNo)
+          : null;
+        if (!approved) return { salaryBand: null, headcountAcceptance: null };
+        const { SALARY_MIN: min, SALARY_MAX: max } = approved.requisition;
+        const salaryBand =
+          Number.isFinite(min) && Number.isFinite(max) && min >= 0 && max >= min
+            ? { min, max }
+            : null;
+        const headcountAcceptance = approved.hasHeadcount
+          ? {
+              accepted: await repository.countAcceptedOffers(c, requisitionNo),
+              approved: approvedHeadcount(approved.requisition),
+            }
+          : null;
+        return { salaryBand, headcountAcceptance };
+      }),
 
     candidates: ({ excludeOffered } = {}) =>
       read((c) => repository.listCandidates(c, { excludeOffered: excludeOffered === true })),

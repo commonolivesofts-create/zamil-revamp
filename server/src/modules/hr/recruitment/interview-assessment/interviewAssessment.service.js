@@ -9,7 +9,7 @@ import { cachedCounts } from '../../../../shared/cache/cachedCounts.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { toLegacyDate } from '../../../../shared/utils/date.js';
 import * as defaultRepository from './interviewAssessment.repository.js';
-import { PAYROLL_UNITS } from './interviewAssessment.validation.js';
+import { CANDIDATE_SOURCES, PAYROLL_UNITS } from './interviewAssessment.validation.js';
 
 /*
  * Interview Assessment Form rules (README_interview_assessment_form.md). `authorize` has already
@@ -109,6 +109,7 @@ export function createInterviewAssessmentService({
 
     const common = {
       candidateName: body.candidateName,
+      candidateSource: body.candidateSource || null,
       positionName: body.positionName,
       nationality: text(body.nationality),
       maritalStatus: text(body.materialStatus),
@@ -422,6 +423,7 @@ export function createInterviewAssessmentService({
     },
 
     payrollUnits: () => PAYROLL_UNITS.map((unit) => ({ ...unit })),
+    candidateSources: () => CANDIDATE_SOURCES.map((source) => ({ ...source })),
     nationalities: () => read((c) => repository.listNationalities(c)),
     requisitions: () => read((c) => repository.listApprovedRequisitions(c)),
     employees: () => read((c) => repository.listEmployeeNames(c)),

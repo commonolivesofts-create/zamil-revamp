@@ -327,7 +327,7 @@ describe('authentication recovery', () => {
     });
 
     it('redirects ordinary accounts to the test mailbox and never privileged ones', async () => {
-      const override = 'shaikh.azim@olivesofts.com';
+      const override = 'test-recipient@example.com';
       f = await setup({ delivery: createRecordingDelivery({ testRecipientOverride: override }) });
       await requestReset('sara.k');
       assert.deepEqual(f.delivery.messages[0].recipient, {

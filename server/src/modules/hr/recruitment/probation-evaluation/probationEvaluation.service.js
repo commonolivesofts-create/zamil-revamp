@@ -10,6 +10,10 @@ import { AppError } from '../../../../shared/errors/AppError.js';
 import { parsePermission } from '../../../access-control/authorization.service.js';
 import * as defaultRepository from './probationEvaluation.repository.js';
 import {
+  isProbationApprovalParticipant,
+  PROBATION_FORM_CODE,
+} from './probationEvaluation.workflow.js';
+import {
   evaluationResult,
   fromStoredDate,
   isEditable,
@@ -42,6 +46,12 @@ const invalid = (details) =>
   new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', details);
 const notInHierarchy = () =>
   new AppError(403, 'FORBIDDEN', 'The employee is not in your reporting hierarchy.');
+const notLive = () =>
+  new AppError(
+    409,
+    'APPROVAL_NOT_LIVE',
+    'Approvals for probation evaluations are not switched on yet. Ask the workflow administrator to go live.',
+  );
 
 export { searchPattern };
 
@@ -56,6 +66,7 @@ export function createProbationEvaluationService({
   repository = defaultRepository,
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
+  workflowRuntime = null,
   // `authorizationService.holds`; denies by default so a missing wiring never widens access.
   holds = async () => false,
   countsCache,
@@ -63,11 +74,15 @@ export function createProbationEvaluationService({
   const read = (work) => withConnection(POOLS.LOW, work);
 
   /**
-   * Record-level access by ID: the creator, an HR user (XXZP_HR lookup, as for list scoping), or
-   * a user in the evaluated employee's department who holds HR.PROBATION_EVALUATIONS:VIEW.
-   * Returns the record's facts; unknown IDs are 404 and other records 403.
+   * Record-level access by ID: the creator, HR, same-department VIEW, and (for GET only) a V2
+   * approval participant. Returns the record's facts; unknown IDs are 404 and other records 403.
    */
-  async function authorizeRecord(connection, actor, headerId) {
+  async function authorizeRecord(
+    connection,
+    actor,
+    headerId,
+    { approvalParticipant = false } = {},
+  ) {
     const facts = await repository.findAccessFacts(connection, headerId);
     if (!facts) throw notFound();
     if (
@@ -83,6 +98,15 @@ export function createProbationEvaluationService({
         subjectEmployeeNumber: facts.employeeNumber,
       })) &&
       (await holds(actor.userId, VIEW))
+    ) {
+      return facts;
+    }
+    if (
+      approvalParticipant &&
+      (await isProbationApprovalParticipant(workflowRuntime, connection, {
+        userId: actor.userId,
+        headerId,
+      }))
     ) {
       return facts;
     }
@@ -122,7 +146,58 @@ export function createProbationEvaluationService({
       totalRating,
       evaluationResult: evaluationResult(totalRating),
       lines,
+      approval: await approvalState(connection, headerId),
     };
+  }
+
+  const approvalCycle = (cycle) => {
+    const stageNoById = new Map(
+      (cycle.stages ?? []).map((stage) => [stage.stageId, stage.stageNo]),
+    );
+    return {
+      cycleNo: cycle.cycleNo,
+      eventCode: cycle.eventCode,
+      status: cycle.status,
+      currentStageNo:
+        cycle.currentStageNo === null || cycle.currentStageNo === undefined
+          ? null
+          : Number(cycle.currentStageNo),
+      submittedAt: cycle.submittedAt ?? null,
+      submittedByName: cycle.submittedByName ?? null,
+      completedAt: cycle.completedAt ?? null,
+      stages: (cycle.stages ?? []).map((stage) => ({
+        stageNo: stage.stageNo,
+        levelName: stage.levelName,
+        status: stage.status,
+        completedAt: stage.completedAt ?? null,
+      })),
+      tasks: (cycle.tasks ?? []).map((task) => ({
+        stageNo: stageNoById.get(task.stageId) ?? null,
+        holderName: task.holderName ?? null,
+        originalName: task.originalName ?? null,
+        status: task.status,
+        outcome: task.outcome ?? null,
+        dueAt: task.dueAt ?? null,
+        completedAt: task.completedAt ?? null,
+      })),
+      actions: (cycle.actions ?? []).map((action) => ({
+        actionCode: action.actionCode,
+        actorName: action.actorName ?? null,
+        toName: action.toName ?? null,
+        comment: action.comment ?? null,
+        actedAt: action.actedAt ?? null,
+      })),
+    };
+  };
+
+  async function approvalState(connection, headerId) {
+    if (!workflowRuntime) return { live: false, cycles: [] };
+    const live = await workflowRuntime.isLive(connection, PROBATION_FORM_CODE);
+    const cycles = await workflowRuntime.timeline(connection, {
+      formCode: PROBATION_FORM_CODE,
+      recordKey: { HEADER_ID: String(headerId) },
+    });
+    return { live, cycles: cycles.map(approvalCycle) };
   }
 
   return {
@@ -239,9 +314,88 @@ export function createProbationEvaluationService({
 
     get(actor, headerId) {
       return read(async (connection) => {
-        await authorizeRecord(connection, actor, headerId);
+        await authorizeRecord(connection, actor, headerId, { approvalParticipant: true });
         return loadDetail(connection, headerId);
       });
+    },
+
+    async submit(actor, headerId) {
+      if (!workflowRuntime) throw notLive();
+      const result = await withTransaction(POOLS.LOW, async (connection) => {
+        const facts = await authorizeRecord(connection, actor, headerId);
+        const own = [actor.employeeNumber, actor.userId]
+          .filter((value) => value !== null && value !== undefined)
+          .some((value) => String(value) === String(facts.createdBy));
+        const isHr = await repository.isHrUser(connection, actor.employeeNumber);
+        if (!own && !isHr) {
+          throw new AppError(
+            403,
+            'NOT_REQUESTER',
+            'Only the preparer or HR can submit this probation evaluation.',
+          );
+        }
+        const requestStatus = String(facts.requestStatus ?? '').toUpperCase();
+        if (!['DRAFT', 'REJECTED'].includes(requestStatus)) {
+          throw new AppError(
+            409,
+            'CANNOT_SUBMIT_STATUS',
+            requestStatus === 'APPROVED'
+              ? 'This probation evaluation is already approved.'
+              : 'This probation evaluation is already in approval.',
+          );
+        }
+
+        const header = await repository.findHeader(connection, headerId);
+        if (!header) throw notFound();
+        const lines = await repository.listLines(connection, headerId);
+        const problems = submitProblems({
+          comment: header.comment,
+          comments: header.comments,
+          lines,
+        });
+        if (problems.length) throw invalid(problems);
+
+        if (!(await workflowRuntime.isLive(connection, PROBATION_FORM_CODE))) throw notLive();
+        const cycles = await workflowRuntime.timeline(connection, {
+          formCode: PROBATION_FORM_CODE,
+          recordKey: { HEADER_ID: String(headerId) },
+        });
+        const lastCycle = cycles.at(-1);
+        if (lastCycle && ['IN_PROCESS', 'APPROVED'].includes(lastCycle.status)) {
+          throw new AppError(
+            409,
+            'CANNOT_SUBMIT_STATUS',
+            'This probation evaluation already has an active or completed approval cycle.',
+          );
+        }
+        if (
+          (requestStatus === 'REJECTED' && lastCycle && lastCycle.status !== 'REJECTED') ||
+          (requestStatus === 'DRAFT' && lastCycle?.status === 'REJECTED')
+        ) {
+          throw new AppError(
+            409,
+            'APPROVAL_STATUS_MISMATCH',
+            'The probation evaluation status does not match its latest approval cycle.',
+          );
+        }
+        const eventCode = lastCycle?.status === 'REJECTED' ? 'RESUBMIT' : 'SUBMIT';
+        const submitted = await workflowRuntime.submit(connection, {
+          formCode: PROBATION_FORM_CODE,
+          eventCode,
+          recordKey: { HEADER_ID: String(headerId) },
+          actorUserId: actor.userId,
+        });
+        return { ...submitted, eventCode };
+      });
+      await workflowRuntime.sendQueued(result);
+      return {
+        headerId: String(headerId),
+        requestStatus: 'INPROCESS',
+        eventCode: result.eventCode,
+        cycleNo: result.cycleNo ?? null,
+        resumed: Boolean(result.resumed),
+        alreadySubmitted: Boolean(result.alreadySubmitted),
+      };
     },
 
     /**

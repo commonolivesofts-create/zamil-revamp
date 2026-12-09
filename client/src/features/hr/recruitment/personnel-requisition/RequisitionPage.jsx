@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
 import { useNavigate } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
@@ -38,14 +38,18 @@ import {
 import {
   blankRequisition,
   EDUCATION_FIELDS,
+  EMPLOYMENT_TYPES,
   EXPERIENCE_BANDS,
   isRequisitionLocked,
   leadTime,
+  REQUISITION_TYPES,
   requisitionFormFromRecord,
   requisitionFieldIssues,
   requisitionPayload,
   requisitionProgress,
   REQUISITION_VALIDATION_FIELDS,
+  SAUDIZATION_OPTIONS,
+  WORK_LOCATIONS,
 } from './requisitionModel.js'
 import { ApprovalProgress } from './ApprovalProgress.jsx'
 
@@ -139,8 +143,39 @@ function RequisitionEditor({
     if (lookupGlobalError) reloadLookups()
     if (budgetGlobalError) budget.reload()
   }
-  const progress = requisitionProgress(form)
+  const grandfather = Boolean(
+    record &&
+    !record.requisitionType &&
+    record.headcount == null &&
+    !record.employmentType &&
+    !record.workLocation &&
+    !record.saudizationRequired,
+  )
+  const progress = requisitionProgress(form, 4, { grandfather })
   const fieldIssues = requisitionFieldIssues(form)
+  const [duplicateQuery, setDuplicateQuery] = useState(null)
+  useEffect(() => {
+    const jobName = form.jobTitle.trim()
+    const timer = setTimeout(() => {
+      setDuplicateQuery(
+        jobName && form.departmentName.trim() && form.workLocation
+          ? {
+              jobName,
+              deptName: form.departmentName.trim(),
+              workLocation: form.workLocation,
+              excludeId: record?.requisitionId,
+            }
+          : null,
+      )
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [form.jobTitle, form.departmentName, form.workLocation, record?.requisitionId])
+  const duplicates = useResource(
+    duplicateQuery
+      ? `hr-requisition-duplicates:${duplicateQuery.jobName}:${duplicateQuery.deptName}:${duplicateQuery.workLocation}:${duplicateQuery.excludeId ?? 'new'}`
+      : null,
+    (signal) => service.checkDuplicates(duplicateQuery, { signal }),
+  )
   const firstProblemStep = Math.min(
     ...[
       ...progress.missing.map((check) => check.step),
@@ -194,7 +229,7 @@ function RequisitionEditor({
     ) : null
   const bands = EXPERIENCE_BANDS
   const statusLabel = T.status[record?.status ?? 'NEW']
-  const isDraft = !record || record.status === 'Draft'
+  const isDraft = Boolean(record && record.status === 'Draft')
   const saveLabel = isDraft ? T.primary : 'Save Changes'
   const packageValue =
     form.totalPackage !== '' ? form.totalPackage : (budget.data?.totalPackage ?? '')
@@ -209,6 +244,7 @@ function RequisitionEditor({
       departmentName: job.departmentName,
       sectionId: job.sectionId,
       sectionName: job.sectionName,
+      jobGrade: job.jobGrade || '',
     })
   }
   const updateDepartment = (option) => {
@@ -277,10 +313,10 @@ function RequisitionEditor({
   // Saves unsaved answers first, then hands the requisition to its approval workflow.
   const canSubmit = Boolean(
     record &&
-      canSave &&
-      !editor.dirty &&
-      !editor.pending &&
-      ['Draft', 'Rejected'].includes(record.status),
+    canSave &&
+    !editor.dirty &&
+    !editor.pending &&
+    ['Draft', 'Rejected'].includes(record.status),
   )
   const resubmit = record?.status === 'Rejected'
   const askSubmit = () => {
@@ -370,6 +406,7 @@ function RequisitionEditor({
       icon: 'printer',
       label: COMMON_TEXT.print,
       onClick: () => window.print(),
+      visible: isDraft && !saving && !editor.pending,
     },
     {
       icon: 'chart-column',
@@ -396,7 +433,7 @@ function RequisitionEditor({
       label: COMMON_TEXT.home,
       onClick: () => navigate('/dashboard'),
     },
-  ]
+  ].filter((tool) => tool.visible === undefined || tool.visible)
   const ticketStatus = record?.ticketStatus || T.ticket.open
   const selectedEducation = EDUCATION_FIELDS.filter(([key]) => form[key] === 'yes').map(
     ([, label]) => label,
@@ -440,6 +477,11 @@ function RequisitionEditor({
         reviewField(T.labels.jobTitle, form.jobTitle, 'jobTitle'),
         reviewField(T.labels.department, department, 'departmentId'),
         reviewField(T.labels.neededDate, enDate(form.neededDate), 'neededDate'),
+        reviewField(T.labels.requisitionType, form.requisitionType, 'requisitionType'),
+        reviewField(T.labels.headcount, form.headcount, 'headcount'),
+        reviewField(T.labels.employmentType, form.employmentType, 'employmentType'),
+        reviewField(T.labels.jobGrade, form.jobGrade),
+        reviewField(T.labels.workLocation, form.workLocation, 'workLocation'),
         ...(record
           ? [
               reviewField(
@@ -494,6 +536,18 @@ function RequisitionEditor({
           'budgetedSalary',
         ),
         reviewField(T.labels.basicSalary, packageValue),
+        reviewField(T.labels.salaryMin, form.salaryMin),
+        reviewField(T.labels.salaryMax, form.salaryMax),
+        reviewField(T.labels.saudizationRequired, form.saudizationRequired, 'saudizationRequired'),
+        ...(form.saudizationRequired === 'No'
+          ? [
+              reviewField(
+                T.labels.saudizationJustification,
+                form.saudizationJustification,
+                'saudizationJustification',
+              ),
+            ]
+          : []),
         reviewField(T.labels.remark, form.remark),
       ],
     },
@@ -660,6 +714,20 @@ function RequisitionEditor({
         {step === 0 && (
           <>
             <StepHead {...T.heads[0]} />
+            {duplicates.data?.length > 0 && (
+              <div className="zrv-hr-draft-note" role="status" aria-live="polite">
+                <strong>{T.hints.duplicate(duplicates.data.length)}</strong>
+                <ul>
+                  {duplicates.data.map((item) => (
+                    <li key={item.requisitionId}>
+                      {item.requisitionNumber || item.requisitionId} · {item.jobName} ·{' '}
+                      {item.workLocation || COMMON_TEXT.dash}
+                    </li>
+                  ))}
+                </ul>
+                <span>{T.hints.duplicateWarning}</span>
+              </div>
+            )}
             <div className="zrv-hr-grid zrv-hr-is-4">
               <HrField id="rq-requester" label={T.labels.requester}>
                 <input
@@ -679,106 +747,109 @@ function RequisitionEditor({
                   aria-readonly="true"
                 />
               </HrField>
-              <div className="zrv-hr-grid zrv-hr-requisition-org-row">
-                <HrField
+            </div>
+            <div className="zrv-hr-grid zrv-hr-requisition-org-row zrv-hr-mt">
+              <HrField
+                id="rq-dept"
+                label={T.labels.department}
+                required
+                error={errors.departmentId}
+              >
+                <SearchableLookup
                   id="rq-dept"
-                  label={T.labels.department}
+                  value={form.departmentId}
+                  customValue={form.departmentName}
+                  options={lookups.departments.map((item) => ({
+                    code: item.id,
+                    id: item.id,
+                    name: item.name,
+                  }))}
+                  loading={jobsLoading}
+                  onChange={updateDepartment}
+                  placeholder={T.placeholders.department}
                   required
                   error={errors.departmentId}
-                >
-                  <SearchableLookup
-                    id="rq-dept"
-                    value={form.departmentId}
-                    customValue={form.departmentName}
-                    options={lookups.departments.map((item) => ({
-                      code: item.id,
-                      id: item.id,
-                      name: item.name,
-                    }))}
-                    loading={jobsLoading}
-                    onChange={updateDepartment}
-                    placeholder={T.placeholders.department}
-                    required
-                    error={errors.departmentId}
-                  />
-                </HrField>
-                <HrField id="rq-section" label="Section" required error={errors.sectionId}>
-                  <SearchableLookup
-                    id="rq-section"
-                    key={`rq-section-${form.departmentId}`}
-                    value={form.sectionId}
-                    customValue={form.sectionName}
-                    disabled={!form.departmentId}
-                    loading={sectionsResource.status === 'loading'}
-                    options={(sectionsResource.data ?? []).map((item) => ({
-                      code: item.id,
-                      id: item.id,
-                      name: item.name,
-                    }))}
-                    onChange={updateSection}
-                    placeholder={
-                      form.departmentId ? 'Search or select a section' : 'Select a department first'
-                    }
-                    error={errors.sectionId}
-                    required
-                    noResults={
-                      sectionsResource.status === 'error'
-                        ? 'Sections could not be loaded'
-                        : 'No sections mapped to this department'
-                    }
-                  />
-                </HrField>
-                <HrField id="rq-title" label={T.labels.jobTitle} required error={errors.jobTitle}>
-                  <SearchableLookup
-                    id="rq-title"
-                    key={`rq-title-${form.departmentId}-${form.sectionId}`}
-                    value={
-                      form.jobId && form.departmentId && form.sectionId
-                        ? JSON.stringify([form.jobId, form.departmentId, form.sectionId])
-                        : ''
-                    }
-                    customValue={form.jobTitle}
-                    options={(form.departmentId && form.sectionId && !searchAllJobs
-                      ? (scopedJobsResource.data ?? [])
-                      : jobs
-                    ).map((item) => ({
-                      code: JSON.stringify([item.id, item.departmentId, item.sectionId]),
-                      id: item.id,
-                      jobId: item.id,
-                      departmentId: item.departmentId,
-                      departmentName: item.departmentName,
-                      sectionId: item.sectionId,
-                      sectionName: item.sectionName,
-                      name: item.name,
-                      description: [item.departmentName, item.sectionName]
-                        .filter(Boolean)
-                        .join(' | '),
-                    }))}
-                    onChange={(option) => {
-                      updateJobTitle(option.name, option)
-                      setSearchAllJobs(false)
-                    }}
-                    onInputChange={(query) => setSearchAllJobs(Boolean(query.trim()))}
-                    maxLength={150}
-                    error={errors.jobTitle}
-                    required
-                    searchPending={
-                      form.departmentId && form.sectionId && !searchAllJobs
-                        ? scopedJobsResource.status === 'loading'
-                        : jobsLoading
-                    }
-                    noResults={
-                      scopedJobsResource.status === 'error' &&
-                      form.departmentId &&
-                      form.sectionId &&
-                      !searchAllJobs
-                        ? 'Job titles could not be loaded'
-                        : 'No mapped job titles found'
-                    }
-                    placeholder={T.placeholders.jobTitle}
-                  />
-                </HrField>
-              </div>
+                />
+              </HrField>
+              <HrField id="rq-section" label="Section" required error={errors.sectionId}>
+                <SearchableLookup
+                  id="rq-section"
+                  key={`rq-section-${form.departmentId}`}
+                  value={form.sectionId}
+                  customValue={form.sectionName}
+                  disabled={!form.departmentId}
+                  loading={sectionsResource.status === 'loading'}
+                  options={(sectionsResource.data ?? []).map((item) => ({
+                    code: item.id,
+                    id: item.id,
+                    name: item.name,
+                  }))}
+                  onChange={updateSection}
+                  placeholder={
+                    form.departmentId ? 'Search or select a section' : 'Select a department first'
+                  }
+                  error={errors.sectionId}
+                  required
+                  noResults={
+                    sectionsResource.status === 'error'
+                      ? 'Sections could not be loaded'
+                      : 'No sections mapped to this department'
+                  }
+                />
+              </HrField>
+              <HrField id="rq-title" label={T.labels.jobTitle} required error={errors.jobTitle}>
+                <SearchableLookup
+                  id="rq-title"
+                  key={`rq-title-${form.departmentId}-${form.sectionId}`}
+                  value={
+                    form.jobId && form.departmentId && form.sectionId
+                      ? JSON.stringify([form.jobId, form.departmentId, form.sectionId])
+                      : ''
+                  }
+                  customValue={form.jobTitle}
+                  options={(form.departmentId && form.sectionId && !searchAllJobs
+                    ? (scopedJobsResource.data ?? [])
+                    : jobs
+                  ).map((item) => ({
+                    code: JSON.stringify([item.id, item.departmentId, item.sectionId]),
+                    id: item.id,
+                    jobId: item.id,
+                    departmentId: item.departmentId,
+                    departmentName: item.departmentName,
+                    sectionId: item.sectionId,
+                    sectionName: item.sectionName,
+                    jobGrade: item.jobGrade,
+                    name: item.name,
+                    description: [item.departmentName, item.sectionName]
+                      .filter(Boolean)
+                      .join(' | '),
+                  }))}
+                  onChange={(option) => {
+                    updateJobTitle(option.name, option)
+                    setSearchAllJobs(false)
+                  }}
+                  onInputChange={(query) => setSearchAllJobs(Boolean(query.trim()))}
+                  maxLength={150}
+                  error={errors.jobTitle}
+                  required
+                  searchPending={
+                    form.departmentId && form.sectionId && !searchAllJobs
+                      ? scopedJobsResource.status === 'loading'
+                      : jobsLoading
+                  }
+                  noResults={
+                    scopedJobsResource.status === 'error' &&
+                    form.departmentId &&
+                    form.sectionId &&
+                    !searchAllJobs
+                      ? 'Job titles could not be loaded'
+                      : 'No mapped job titles found'
+                  }
+                  placeholder={T.placeholders.jobTitle}
+                />
+              </HrField>
+            </div>
+            <div className="zrv-hr-grid zrv-hr-mt">
               <HrField
                 id="rq-need"
                 label={T.labels.neededDate}
@@ -797,6 +868,97 @@ function RequisitionEditor({
                   onChange={set('neededDate')}
                   aria-required="true"
                 />
+              </HrField>
+              <HrField
+                id="rq-type"
+                label={T.labels.requisitionType}
+                required={!grandfather}
+                error={errors.requisitionType}
+              >
+                <select
+                  {...fieldProps('rq-type', { error: errors.requisitionType })}
+                  className="ux-input zrv-hr-input"
+                  value={form.requisitionType}
+                  onChange={set('requisitionType')}
+                  required={!grandfather}
+                >
+                  <option value="">—</option>
+                  {REQUISITION_TYPES.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+              </HrField>
+              <HrField
+                id="rq-headcount"
+                label={T.labels.headcount}
+                required={!grandfather}
+                error={errors.headcount}
+              >
+                <input
+                  {...fieldProps('rq-headcount', { error: errors.headcount })}
+                  type="number"
+                  min="1"
+                  max="99"
+                  step="1"
+                  className="ux-input zrv-hr-input"
+                  value={form.headcount}
+                  onChange={set('headcount')}
+                  required={!grandfather}
+                />
+              </HrField>
+              <HrField
+                id="rq-employment-type"
+                label={T.labels.employmentType}
+                required={!grandfather}
+                error={errors.employmentType}
+              >
+                <select
+                  {...fieldProps('rq-employment-type', { error: errors.employmentType })}
+                  className="ux-input zrv-hr-input"
+                  value={form.employmentType}
+                  onChange={set('employmentType')}
+                  required={!grandfather}
+                >
+                  <option value="">—</option>
+                  {EMPLOYMENT_TYPES.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+              </HrField>
+              <HrField id="rq-grade" label={T.labels.jobGrade} error={errors.jobGrade}>
+                <input
+                  {...fieldProps('rq-grade', { error: errors.jobGrade })}
+                  className="ux-input zrv-hr-input"
+                  value={form.jobGrade}
+                  maxLength={50}
+                  onChange={set('jobGrade')}
+                  placeholder={T.placeholders.jobGrade}
+                />
+              </HrField>
+              <HrField
+                id="rq-location"
+                label={T.labels.workLocation}
+                required={!grandfather}
+                error={errors.workLocation}
+              >
+                <select
+                  {...fieldProps('rq-location', { error: errors.workLocation })}
+                  className="ux-input zrv-hr-input"
+                  value={form.workLocation}
+                  onChange={set('workLocation')}
+                  required={!grandfather}
+                >
+                  <option value="">—</option>
+                  {WORK_LOCATIONS.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
               </HrField>
               <HrField id="rq-remark" label={T.labels.remark} error={errors.remark} wide>
                 <textarea
@@ -951,6 +1113,80 @@ function RequisitionEditor({
                 </div>
               </HrField>
             </div>
+            <div className="zrv-hr-sep" />
+            <div className="zrv-hr-grid">
+              <HrField id="rq-salary-min" label={T.labels.salaryMin} error={errors.salaryMin}>
+                <input
+                  {...fieldProps('rq-salary-min', { error: errors.salaryMin })}
+                  type="text"
+                  inputMode="decimal"
+                  className="ux-input zrv-hr-input"
+                  value={form.salaryMin}
+                  onChange={set('salaryMin')}
+                  placeholder={T.placeholders.salaryMin}
+                />
+              </HrField>
+              <HrField id="rq-salary-max" label={T.labels.salaryMax} error={errors.salaryMax}>
+                <input
+                  {...fieldProps('rq-salary-max', { error: errors.salaryMax })}
+                  type="text"
+                  inputMode="decimal"
+                  className="ux-input zrv-hr-input"
+                  value={form.salaryMax}
+                  onChange={set('salaryMax')}
+                  placeholder={T.placeholders.salaryMax}
+                />
+              </HrField>
+            </div>
+            <div className="zrv-hr-sep" />
+            <HrField
+              id="rq-saudization"
+              label={T.labels.saudizationRequired}
+              required={!grandfather}
+              error={errors.saudizationRequired}
+            >
+              <select
+                {...fieldProps('rq-saudization', { error: errors.saudizationRequired })}
+                className="ux-input zrv-hr-input"
+                value={form.saudizationRequired}
+                onChange={(event) =>
+                  editor.patch({
+                    saudizationRequired: event.target.value,
+                    ...(event.target.value === 'No' ? {} : { saudizationJustification: '' }),
+                  })
+                }
+                required={!grandfather}
+              >
+                <option value="">—</option>
+                {SAUDIZATION_OPTIONS.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </HrField>
+            {form.saudizationRequired === 'No' && (
+              <div className="zrv-hr-reveal zrv-hr-mt">
+                <HrField
+                  id="rq-saudization-justification"
+                  label={T.labels.saudizationJustification}
+                  required
+                  error={errors.saudizationJustification}
+                >
+                  <textarea
+                    {...fieldProps('rq-saudization-justification', {
+                      error: errors.saudizationJustification,
+                    })}
+                    className="ux-textarea zrv-hr-input"
+                    value={form.saudizationJustification}
+                    maxLength={1000}
+                    onChange={set('saudizationJustification')}
+                    placeholder={T.placeholders.saudizationJustification}
+                    aria-required="true"
+                  />
+                </HrField>
+              </div>
+            )}
           </>
         )}
 
@@ -1078,3 +1314,6 @@ function RequisitionEditor({
     </>
   )
 }
+
+// Professional print layout for Requisition form.
+// Generates a clean business document rather than the interactive form UI.

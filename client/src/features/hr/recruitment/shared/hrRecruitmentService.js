@@ -17,6 +17,7 @@ import {
 } from './hrRecruitmentContract.js'
 import { COMP_KEYS, SPEC_KEYS } from '../interview-assessment/interviewModel.js'
 import { BENEFIT_KEYS } from '../employment-offer/offerModel.js'
+import { INTERVIEW_TEXT } from './hrRecruitmentText.js'
 
 export const HR_BASE = '/hr/recruitment'
 export const HR_REPORTS_BASE = '/hr/reports'
@@ -48,6 +49,11 @@ const DIVISION_OPTIONS = Object.freeze(
 const INTERVIEW_TYPE_OPTIONS = Object.freeze(
   ['Personal', 'Online'].map((name) => Object.freeze({ code: name, name })),
 )
+const CANDIDATE_SOURCE_OPTIONS = Object.freeze(
+  Object.entries(INTERVIEW_TEXT.candidateSources).map(([code, name]) =>
+    Object.freeze({ code, name }),
+  ),
+)
 const MARITAL_OPTIONS = Object.freeze(
   ['Single', 'Married'].map((name) => Object.freeze({ code: name, name })),
 )
@@ -58,6 +64,7 @@ const EDUCATION_OPTIONS = Object.freeze(
   Object.entries(SECONDARY_EDUCATION).map(([code, name]) => Object.freeze({ code, name })),
 )
 const uploadedFiles = new WeakSet()
+const NULLABLE_REQUISITION_NUMBERS = new Set(['headcount', 'salaryMin', 'salaryMax'])
 
 function legacyDate(value) {
   if (value == null || value === '') return ''
@@ -126,6 +133,16 @@ function requisitionRecord(data) {
     skills: text(data.skills),
     otherRequirements: text(data.other),
     totalPackage: data.totalPackage ?? null,
+    hiringCaseId: text(data.hiringCaseId),
+    requisitionType: text(data.requisitionType),
+    headcount: data.headcount == null ? null : Number(data.headcount),
+    employmentType: text(data.employmentType),
+    jobGrade: text(data.jobGrade),
+    workLocation: text(data.workLocation),
+    salaryMin: data.salaryMin == null ? null : Number(data.salaryMin),
+    salaryMax: data.salaryMax == null ? null : Number(data.salaryMax),
+    saudizationRequired: text(data.saudizationRequired),
+    saudizationJustification: text(data.saudizationJustification),
     ticketStatus: text(data.ticketStatus),
     acceptedDate: legacyDate(data.acceptedDate),
     closedDate: legacyDate(data.closedDate),
@@ -168,6 +185,15 @@ function requisitionBody(body, requestDate) {
     remark: body.remark || '',
     totalPackage:
       body.totalPackage === '' || body.totalPackage == null ? null : Number(body.totalPackage),
+    requisitionType: body.requisitionType || '',
+    headcount: body.headcount == null || body.headcount === '' ? null : Number(body.headcount),
+    employmentType: body.employmentType || '',
+    jobGrade: body.jobGrade || '',
+    workLocation: body.workLocation || '',
+    salaryMin: body.salaryMin === '' || body.salaryMin == null ? null : Number(body.salaryMin),
+    salaryMax: body.salaryMax === '' || body.salaryMax == null ? null : Number(body.salaryMax),
+    saudizationRequired: body.saudizationRequired || '',
+    saudizationJustification: body.saudizationJustification || '',
   }
   return result
 }
@@ -254,6 +280,7 @@ function interviewRecord(data) {
     interviewTime: cleanBackendText(data.interviewTime),
     interviewTypeCode: lookupValue(data.interviewType, INTERVIEW_TYPE_OPTIONS),
     candidateName: cleanBackendText(data.candidateName),
+    candidateSource: lookupValue(data.candidateSource, CANDIDATE_SOURCE_OPTIONS),
     candidateAge: numericOrBlank(data.age),
     nationality: cleanBackendText(data.nationality),
     maritalStatusCode: lookupValue(data.materialStatus, MARITAL_OPTIONS),
@@ -320,6 +347,7 @@ function backendInterviewPayload(body) {
   }
   const result = {
     candidateName: String(body.candidateName ?? '').trim(),
+    candidateSource: String(body.candidateSource ?? ''),
     requisitionNo: String(body.requisitionNumber ?? '').trim(),
     positionName: String(body.positionTitle ?? '').trim(),
     attribute3: payroll,
@@ -398,6 +426,7 @@ function interviewListItem(data) {
     assessmentNumber: cleanBackendText(data.intNo) || null,
     status: interviewStatus(data.headerStatus),
     candidateName: cleanBackendText(data.candidateName),
+    candidateSource: lookupValue(data.candidateSource, CANDIDATE_SOURCE_OPTIONS),
     positionTitle: cleanBackendText(data.positionName) || null,
     outcome: interviewOutcome(data.evaluationStatus),
     requisitionNo: cleanBackendText(data.requisitionNo) || null,
@@ -451,7 +480,7 @@ function offerRecord(data) {
   const updatedAt = data.updatedAt ?? data.createdAt
   return readOffer({
     offerId: String(data.headerId),
-    offerNumber: null,
+    offerNumber: data.offerNumber ?? null,
     status: backendOfferStatus(data.status),
     canRecordAcceptance: data.canRecordAcceptance === true,
     acceptedDate: data.acceptedDate ?? null,
@@ -588,6 +617,7 @@ function createBackendRequisitionService({ client }) {
             .map((item) => ({
               id: String(item.jobId ?? ''),
               name: String(item.name ?? ''),
+              jobGrade: String(item.jobGrade ?? ''),
               departmentId: String(item.departmentId ?? ''),
               departmentName: String(item.departmentName ?? ''),
               sectionId: String(item.sectionId ?? ''),
@@ -628,10 +658,31 @@ function createBackendRequisitionService({ client }) {
       return data.map((item) => ({
         id: String(item.jobId),
         name: String(item.name),
+        jobGrade: String(item.jobGrade ?? ''),
         departmentId: String(item.departmentId ?? ''),
         departmentName: String(item.departmentName ?? ''),
         sectionId: String(item.sectionId ?? ''),
         sectionName: String(item.sectionName ?? ''),
+      }))
+    },
+    async checkDuplicates({ jobName, deptName, workLocation, excludeId }, { signal } = {}) {
+      const result = await client.get(`${REQUISITIONS_BASE}/lookups/duplicate-check`, {
+        params: { jobName, deptName, workLocation, excludeId },
+        signal,
+      })
+      if (!Array.isArray(result.data)) {
+        throw new ApiError('The server returned an unexpected duplicate check response.', {
+          code: 'INVALID_RESPONSE',
+        })
+      }
+      return result.data.map((item) => ({
+        requisitionId: String(item.requisitionId),
+        requisitionNumber: String(item.requisitionNumber ?? ''),
+        jobName: String(item.jobName ?? ''),
+        deptName: String(item.deptName ?? ''),
+        workLocation: String(item.workLocation ?? ''),
+        requestDate: String(item.requestDate ?? ''),
+        requisitionStatus: String(item.requisitionStatus ?? ''),
       }))
     },
     getById,
@@ -770,6 +821,10 @@ function createBackendRequisitionService({ client }) {
         ? (() => {
             const form = new FormData()
             for (const [key, value] of Object.entries(payload)) {
+              if (value == null && NULLABLE_REQUISITION_NUMBERS.has(key)) {
+                form.append(key, '')
+                continue
+              }
               if (value !== null && value !== undefined) form.append(key, String(value))
             }
             for (const item of files) form.append('files', item.file, item.fileName)
@@ -808,6 +863,7 @@ function createBackendRequisitionService({ client }) {
               requestDate: legacyDate(item.requestDate),
               neededDate: legacyDate(item.dateNeeded),
               reason: String(item.reasonOfReq ?? ''),
+              workLocation: String(item.workLocation ?? ''),
               ticketStatus: String(item.ticketStatus ?? ''),
               updatedAt: item.lastUpdateDate ?? (legacyDate(item.creationDate) || null),
             }),
@@ -856,12 +912,13 @@ export function createInterviewService({ client }) {
     interviewRecord((await client.get(`${INTERVIEWS_BASE}/${segment(id)}`, { signal })).data)
   return Object.freeze({
     async getLookups({ signal } = {}) {
-      const keys = ['nationalities', 'requisitions', 'employees', 'payrollUnits']
+      const keys = ['nationalities', 'requisitions', 'employees', 'payrollUnits', 'candidateSources']
       const results = await Promise.allSettled([
         client.get(`${INTERVIEWS_BASE}/lookups/nationalities`, { signal }),
         client.get(`${INTERVIEWS_BASE}/lookups/requisitions`, { signal }),
         client.get(`${INTERVIEWS_BASE}/lookups/employees`, { signal }),
         client.get(`${INTERVIEWS_BASE}/lookups/payroll-units`, { signal }),
+        client.get(`${INTERVIEWS_BASE}/lookups/candidate-sources`, { signal }),
       ])
       if (signal?.aborted)
         throw (
@@ -884,6 +941,16 @@ export function createInterviewService({ client }) {
       return Object.freeze({
         payrollBusinessUnits: Object.freeze(
           (Array.isArray(data[3]) ? data[3] : [])
+            .map((item) =>
+              Object.freeze({
+                code: String(item?.code ?? ''),
+                name: String(item?.name ?? '') || String(item?.code ?? ''),
+              }),
+            )
+            .filter((item) => item.code),
+        ),
+        candidateSources: Object.freeze(
+          (Array.isArray(data[4]) ? data[4] : [])
             .map((item) =>
               Object.freeze({
                 code: String(item?.code ?? ''),
@@ -981,12 +1048,17 @@ export function createOfferService({ client }) {
       const allowanceEntries = Object.entries(OFFER_ALLOWANCE_TYPES)
       const keys = [
         'candidates',
+        'duplicateCheck',
         'titles',
         'businessUnits',
         ...allowanceEntries.map(([key]) => `allowance:${key}`),
       ]
       const requests = [
         client.get(`${OFFERS_BASE}/lookups/candidates`, { signal }),
+        client.get(`${OFFERS_BASE}/lookups/candidates`, {
+          params: { excludeOffered: true },
+          signal,
+        }),
         client.get(`${OFFERS_BASE}/lookups/titles`, { signal }),
         client.get(`${OFFERS_BASE}/lookups/business-units`, { signal }),
         ...allowanceEntries.map(([, type]) =>
@@ -1006,14 +1078,14 @@ export function createOfferService({ client }) {
         result.status === 'fulfilled' ? result.value?.data : null,
       )
       const valid = data.map((value, index) =>
-        index === 2 ? Array.isArray(value?.businessUnits) : Array.isArray(value),
+        index === 3 ? Array.isArray(value?.businessUnits) : Array.isArray(value),
       )
       const lookupErrors = Object.freeze(
         keys.filter((_, index) => results[index].status === 'rejected' || !valid[index]),
       )
       const allowances = Object.fromEntries(
         allowanceEntries.map(([key], index) => {
-          const value = data[index + 3]
+          const value = data[index + 4]
           return [
             key,
             Object.freeze(
@@ -1029,22 +1101,37 @@ export function createOfferService({ client }) {
           ]
         }),
       )
-      return Object.freeze({
-        candidates: Object.freeze(
-          (Array.isArray(data[0]) ? data[0] : [])
-            .map((item) =>
-              Object.freeze({
-                headerId: String(item?.headerId ?? ''),
-                intNo: String(item?.intNo ?? ''),
-                candidateName: offerText(item?.candidateName),
-                positionName: offerText(item?.positionName),
-                requisitionNo: item?.requisitionNo == null ? '' : String(item.requisitionNo),
-              }),
+      const candidates = Object.freeze(
+        (Array.isArray(data[0]) ? data[0] : [])
+          .map((item) =>
+            Object.freeze({
+              headerId: String(item?.headerId ?? ''),
+              intNo: String(item?.intNo ?? ''),
+              candidateName: offerText(item?.candidateName),
+              positionName: offerText(item?.positionName),
+              requisitionNo: item?.requisitionNo == null ? '' : String(item.requisitionNo),
+            }),
+          )
+          .filter((item) => item.intNo && item.candidateName),
+      )
+      const eligibleInterviewNos = new Set(
+        (Array.isArray(data[1]) ? data[1] : [])
+          .map((item) => String(item?.intNo ?? '').trim().toLowerCase())
+          .filter(Boolean),
+      )
+      const existingOfferInterviewNos = Object.freeze(
+        valid[1]
+          ? [...new Set(candidates.map((item) => item.intNo.trim().toLowerCase()))].filter(
+              (intNo) => intNo && !eligibleInterviewNos.has(intNo),
             )
-            .filter((item) => item.intNo && item.candidateName),
-        ),
+          : [],
+      )
+      return Object.freeze({
+        candidates,
+        existingOfferInterviewNos,
+        duplicateCheckAvailable: valid[1],
         titles: Object.freeze(
-          (Array.isArray(data[1]) ? data[1] : [])
+          (Array.isArray(data[2]) ? data[2] : [])
             .map((item) =>
               Object.freeze({
                 meaning: offerText(item?.meaning),
@@ -1054,7 +1141,7 @@ export function createOfferService({ client }) {
             .filter((item) => item.meaning),
         ),
         businessUnits: Object.freeze(
-          Array.isArray(data[2]?.businessUnits) ? data[2].businessUnits.map(String) : [],
+          Array.isArray(data[3]?.businessUnits) ? data[3].businessUnits.map(String) : [],
         ),
         allowances: Object.freeze(allowances),
         lookupErrors,
@@ -1145,6 +1232,24 @@ export function createOfferService({ client }) {
       await client.post(`${OFFERS_BASE}/${segment(id)}/accept`, { acceptedDate, reason })
       return getById(id)
     },
+    async listSentVersions(id, { signal } = {}) {
+      return (await client.get(`${OFFERS_BASE}/${segment(id)}/versions`, { signal })).data
+    },
+    async getCompensationSummary(reqNo, { signal } = {}) {
+      const result = await client.get(`${OFFERS_BASE}/lookups/salary-band`, {
+        params: { reqNo },
+        signal,
+        retryRead: false,
+      })
+      return result.data
+    },
+    async markSent(id, acceptByDate) {
+      return (await client.post(`${OFFERS_BASE}/${segment(id)}/send`, { acceptByDate })).data
+    },
+    async getSentVersion(id, versionNo) {
+      const { data } = await client.get(`${OFFERS_BASE}/${segment(id)}/versions/${segment(versionNo)}`)
+      return offerRecord({ ...data.snapshot, offerNumber: data.offerNumber })
+    },
   })
 }
 
@@ -1160,6 +1265,12 @@ export function createOrientationService({ client }) {
       !['Y', 'N'].includes(data.flag)
     ) {
       throw new ApiError('The server returned an unexpected orientation training.', {
+        code: 'INVALID_RESPONSE',
+      })
+    }
+    const approval = data.approval ?? { live: false, cycles: [] }
+    if (typeof approval.live !== 'boolean' || !Array.isArray(approval.cycles)) {
+      throw new ApiError('The server returned unexpected orientation approval details.', {
         code: 'INVALID_RESPONSE',
       })
     }
@@ -1201,6 +1312,37 @@ export function createOrientationService({ client }) {
           }),
         ),
       ),
+      approval: Object.freeze({
+        live: approval.live,
+        cycles: Object.freeze(
+          approval.cycles.map((cycle) => {
+            if (
+              !cycle ||
+              !Number.isInteger(Number(cycle.cycleNo)) ||
+              typeof cycle.status !== 'string' ||
+              !Array.isArray(cycle.stages) ||
+              !Array.isArray(cycle.tasks) ||
+              !Array.isArray(cycle.actions)
+            ) {
+              throw new ApiError('The server returned unexpected orientation approval history.', {
+                code: 'INVALID_RESPONSE',
+              })
+            }
+            return Object.freeze({
+              cycleNo: Number(cycle.cycleNo),
+              eventCode: String(cycle.eventCode ?? 'SUBMIT'),
+              status: cycle.status,
+              currentStageNo: cycle.currentStageNo ?? null,
+              submittedAt: cycle.submittedAt ?? null,
+              submittedByName: cycle.submittedByName ?? null,
+              completedAt: cycle.completedAt ?? null,
+              stages: Object.freeze(cycle.stages.map((stage) => Object.freeze({ ...stage }))),
+              tasks: Object.freeze(cycle.tasks.map((task) => Object.freeze({ ...task }))),
+              actions: Object.freeze(cycle.actions.map((action) => Object.freeze({ ...action }))),
+            })
+          }),
+        ),
+      }),
       updatedAt: data.createdAt ?? null,
     })
   }
@@ -1388,6 +1530,17 @@ export function createOrientationService({ client }) {
         params: variant(flag),
       })
     },
+    async submitForApproval(id, { flag } = {}) {
+      const result = await client.post(
+        `${ORIENTATION_BASE}/${segment(id)}/submit`,
+        {},
+        { params: variant(flag), timeout: 60_000 },
+      )
+      return {
+        record: await getById(id, { flag }),
+        eventCode: result.data?.eventCode ?? 'SUBMIT',
+      }
+    },
   })
 }
 
@@ -1531,6 +1684,12 @@ export function createProbationService({ client }) {
       throw new ApiError('The server returned an unexpected probation evaluation.', {
         code: 'INVALID_RESPONSE',
       })
+    const approval = data.approval ?? { live: false, cycles: [] }
+    if (typeof approval.live !== 'boolean' || !Array.isArray(approval.cycles)) {
+      throw new ApiError('The server returned unexpected probation approval details.', {
+        code: 'INVALID_RESPONSE',
+      })
+    }
     return Object.freeze({
       evaluationId: String(data.headerId),
       evaluationNumber: String(data.headerId),
@@ -1566,6 +1725,37 @@ export function createProbationService({ client }) {
           }),
         ),
       ),
+      approval: Object.freeze({
+        live: approval.live,
+        cycles: Object.freeze(
+          approval.cycles.map((cycle) => {
+            if (
+              !cycle ||
+              !Number.isInteger(Number(cycle.cycleNo)) ||
+              typeof cycle.status !== 'string' ||
+              !Array.isArray(cycle.stages) ||
+              !Array.isArray(cycle.tasks) ||
+              !Array.isArray(cycle.actions)
+            ) {
+              throw new ApiError('The server returned unexpected probation approval history.', {
+                code: 'INVALID_RESPONSE',
+              })
+            }
+            return Object.freeze({
+              cycleNo: Number(cycle.cycleNo),
+              eventCode: String(cycle.eventCode ?? 'SUBMIT'),
+              status: cycle.status,
+              currentStageNo: cycle.currentStageNo ?? null,
+              submittedAt: cycle.submittedAt ?? null,
+              submittedByName: cycle.submittedByName ?? null,
+              completedAt: cycle.completedAt ?? null,
+              stages: Object.freeze(cycle.stages.map((stage) => Object.freeze({ ...stage }))),
+              tasks: Object.freeze(cycle.tasks.map((task) => Object.freeze({ ...task }))),
+              actions: Object.freeze(cycle.actions.map((action) => Object.freeze({ ...action }))),
+            })
+          }),
+        ),
+      }),
     })
   }
   const listItem = (data) =>
@@ -1740,6 +1930,17 @@ export function createProbationService({ client }) {
     },
     async remove(id) {
       await client.delete(`${PROBATION_BASE}/${segment(id)}`)
+    },
+    async submitForApproval(id) {
+      const result = await client.post(
+        `${PROBATION_BASE}/${segment(id)}/submit`,
+        {},
+        { timeout: 60_000 },
+      )
+      return {
+        record: await getById(id),
+        eventCode: result.data?.eventCode ?? 'SUBMIT',
+      }
     },
   })
 }

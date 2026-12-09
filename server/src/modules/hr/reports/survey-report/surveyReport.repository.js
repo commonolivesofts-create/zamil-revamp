@@ -1,21 +1,25 @@
 import oracledb from 'oracledb';
 
-import { CURRENT_CODES } from './surveyReport.questions.js';
+// Report reads cover one questionnaire: its lines carry that questionnaire's
+// category codes (legacy 10-80, 2026 questionnaire 110-170). The codes come
+// from the catalogue (surveyReport.questions.js), never from a request, and
+// are checked to be integers before they are inlined rather than bound.
+function codeList(codes) {
+  if (!Array.isArray(codes) || !codes.length || !codes.every(Number.isInteger)) {
+    throw new TypeError('Survey category codes must be a non-empty list of integers');
+  }
 
-// Reads cover the current questionnaire only: its lines carry the category
-// codes 110-170 (legacy responses use 10-80 and stay unreported). The codes are
-// numeric constants from the catalogue, never request input, so they are
-// inlined rather than bound.
-const CODES = CURRENT_CODES.map((code) => Number(code)).join(', ');
+  return codes.join(', ');
+}
 
-const CURRENT_LINE = (alias) => `${alias}.ATTRIBUTE1 IN (${CODES})`;
+const LINE_IN = (alias, codes) => `${alias}.ATTRIBUTE1 IN (${codeList(codes)})`;
 
-const CURRENT_HEADER = (alias) => `
+const HEADER_HAS = (alias, codes) => `
   EXISTS (
     SELECT 1
     FROM XXZP_SURVEY_LINES CL
     WHERE CL.HEADER_ID = ${alias}.HEADER_ID
-      AND ${CURRENT_LINE('CL')}
+      AND ${LINE_IN('CL', codes)}
   )
 `;
 
@@ -142,7 +146,6 @@ export async function header(connection, headerId) {
         YEAR_OF_SURVEY AS YEAR
       FROM XXZP_SURVEY_HEADER H
       WHERE HEADER_ID = :headerId
-        AND ${CURRENT_HEADER('H')}
     `,
     { headerId },
   );
@@ -163,7 +166,6 @@ export async function lines(connection, headerId) {
         ATTRIBUTE1 AS CATEGORY_CODE
       FROM XXZP_SURVEY_LINES L
       WHERE HEADER_ID = :headerId
-        AND ${CURRENT_LINE('L')}
       ORDER BY LINE_ID
     `,
     { headerId },
@@ -269,7 +271,7 @@ export async function list(connection, filters) {
   }
 
   const predicate = `
-    WHERE ${CURRENT_HEADER('H')}
+    WHERE 1 = 1
     ${where.sql}
     ${extra}
   `;
@@ -304,7 +306,6 @@ export async function list(connection, filters) {
           SELECT COUNT(*)
           FROM XXZP_SURVEY_LINES L
           WHERE L.HEADER_ID = H.HEADER_ID
-            AND ${CURRENT_LINE('L')}
         ) AS LINE_COUNT
       FROM XXZP_SURVEY_HEADER H
       ${predicate}
@@ -325,14 +326,17 @@ export async function list(connection, filters) {
   };
 }
 
-export async function filterLovs(connection, slot = null) {
+// Demographic and year lists. `codes` limits them to one questionnaire's
+// responses (omitted: every response); `slot` (with `codes`) further to the
+// answers of one statement.
+export async function filterLovs(connection, { slot = null, codes } = {}) {
   const join =
     slot !== null
       ? `
         JOIN XXZP_SURVEY_LINES L
           ON L.HEADER_ID = H.HEADER_ID
          AND L.LINE_ID = :slot
-         AND ${CURRENT_LINE('L')}
+         AND ${LINE_IN('L', codes)}
          AND TRIM(L.ANSWER) IN (
            'Agree',
            'Strongly Agree',
@@ -362,7 +366,7 @@ export async function filterLovs(connection, slot = null) {
           H.YEAR_OF_SURVEY AS YEAR
         FROM XXZP_SURVEY_HEADER H
         ${join}
-        ${slot === null ? `WHERE ${CURRENT_HEADER('H')}` : ''}
+        ${slot === null && codes ? `WHERE ${HEADER_HAS('H', codes)}` : ''}
       )
       SELECT DISTINCT 'ages' AS LIST, AGE AS VALUE FROM D WHERE AGE IS NOT NULL
       UNION ALL
@@ -409,7 +413,7 @@ const ANSWER_BUCKET_SQL = `
   END
 `;
 
-export async function counts(connection, { slots, filters = {}, group = 'none', years }) {
+export async function counts(connection, { slots, codes, filters = {}, group = 'none', years }) {
   const where = buildWhere(filters);
   const binds = { ...where.binds };
 
@@ -468,7 +472,7 @@ export async function counts(connection, { slots, filters = {}, group = 'none', 
         JOIN XXZP_SURVEY_LINES L
           ON L.HEADER_ID = H.HEADER_ID
         WHERE L.LINE_ID IN (${placeholders})
-          AND ${CURRENT_LINE('L')}
+          AND ${LINE_IN('L', codes)}
         ${where.sql}
         ${extra}
       )

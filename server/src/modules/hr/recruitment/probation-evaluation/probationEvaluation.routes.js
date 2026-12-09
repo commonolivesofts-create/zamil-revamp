@@ -57,6 +57,11 @@ export function createProbationEvaluationRouter({
   );
   router.post('/', ...write('CREATE', { body: createBodySchema }), controller.create);
   router.get('/:headerId', ...read({ params: headerIdParams }), controller.get);
+  router.post(
+    '/:headerId/submit',
+    ...write('UPDATE', { params: headerIdParams, body: emptyBodySchema }),
+    controller.submit,
+  );
   router.put(
     '/:headerId',
     ...write('UPDATE', { params: headerIdParams, body: updateBodySchema }),

@@ -236,6 +236,27 @@ export async function updateHeader(connection, table, header) {
   return result.rowsAffected === 1;
 }
 
+export async function setWorkflowStatus(connection, table, headerId, status) {
+  const result = await connection.execute(
+    `UPDATE ${table.header} SET STATUS = :status WHERE HEADER_ID = :headerId`,
+    { status, headerId },
+  );
+  return result.rowsAffected === 1;
+}
+
+export async function findEmployeeNumberForUser(connection, userId) {
+  const [row] = await rows(
+    connection,
+    `SELECT MAX(EMPLOYEE_NUMBER) AS EMPLOYEE_NUMBER
+       FROM XX_ZRV_USERS
+      WHERE USER_ID = :userId
+      HAVING COUNT(DISTINCT EMPLOYEE_NUMBER) = 1`,
+    { userId },
+    { EMPLOYEE_NUMBER: ID },
+  );
+  return row?.EMPLOYEE_NUMBER ?? null;
+}
+
 export async function deleteLines(connection, table, headerId) {
   await connection.execute(`DELETE FROM ${table.line} WHERE HEADER_ID = :headerId`, { headerId });
 }
