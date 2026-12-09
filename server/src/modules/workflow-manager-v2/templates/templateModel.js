@@ -15,8 +15,36 @@
  * body is rendered into a fixed, safe layout. Links never grant authority (sign-in required).
  */
 import { escapeHtml } from '../../../shared/utils/html.js';
+import {
+  DEFAULT_LOGO_URL,
+  designTokens,
+  dsActions,
+  dsAlert,
+  dsAttachment,
+  dsBadge,
+  dsBlock,
+  dsButton,
+  dsColumns,
+  dsDataTable,
+  dsDivider,
+  dsGap,
+  dsGroup,
+  dsKpi,
+  dsKv,
+  dsList,
+  dsMuted,
+  dsProgress,
+  dsTable,
+  dsTd,
+  dsText,
+  dsTimeline,
+  dsTitle,
+  dsTr,
+  wrapDesignSystemEmail,
+} from './emailDesignSystem.js';
 
 export { escapeHtml };
+export { DESIGN_THEMES, DEFAULT_LOGO_URL } from './emailDesignSystem.js';
 
 export const TEMPLATE_EVENTS = Object.freeze([
   'SUBMITTED',
@@ -88,9 +116,84 @@ export const PLACEHOLDERS = Object.freeze({
   'link.form': { label: 'Link to the form (sign-in required)', events: ALL },
   lines: { label: 'Detail lines (tables)', events: ALL },
   history: { label: 'Approval history (table)', events: ALL },
+  // Design System components (v0.2.0): Buttons & Actions, Messages & Alerts, Summary Cards, Workflow & Status
+  'btn.primary': { label: 'Button: Primary action', events: ALL },
+  'btn.secondary': { label: 'Button: Secondary details', events: ALL },
+  'btn.outline': { label: 'Button: Outlined link', events: ALL },
+  'btn.approve': { label: 'Button: Approve (green)', events: TASK_EVENTS },
+  'btn.reject': { label: 'Button: Reject (red)', events: TASK_EVENTS },
+  'btn.actions': { label: 'Buttons: Approve / Reject pair', events: TASK_EVENTS },
+  'btn.multi': { label: 'Buttons: View request / Open form', events: ALL },
+  'btn.full': { label: 'Button: Full-width action', events: ALL },
+  'msg.info': { label: 'Message: Information notice', events: ALL },
+  'msg.success': { label: 'Message: Completed / Approved alert', events: ALL },
+  'msg.warning': { label: 'Message: Attention / Pending alert', events: ALL },
+  'msg.error': { label: 'Message: Error / Rejection alert', events: ALL },
+  'msg.reminder': {
+    label: 'Message: Pending deadline reminder',
+    events: ['TASK_ASSIGNED', 'REMINDER', 'ESCALATED'],
+  },
+  'msg.escalation': { label: 'Message: SLA escalation notice', events: ['ESCALATED', 'REMINDER'] },
+  'card.request': { label: 'Card: Request summary table', events: ALL },
+  'card.requester': { label: 'Card: Requester information', events: ALL },
+  'card.stage': { label: 'Card: Current approval stage', events: TASK_EVENTS },
+  'card.remarks': { label: 'Card: Comments / remarks', events: ALL },
+  'card.highlight': { label: 'Card: Highlighted brand box', events: ALL },
+  'card.quote': { label: 'Card: Quoted instruction / comment', events: ALL },
+  'wf.timeline': { label: 'Workflow: Approval timeline', events: ALL },
+  'wf.progress': { label: 'Workflow: Progress bar', events: ALL },
+  'wf.kpi': { label: 'Workflow: Reference highlight KPI', events: ALL },
+  'status.badge': { label: 'Badge: Current status pill', events: ALL },
+  'status.success': { label: 'Badge: Approved / Completed (Green)', events: ALL },
+  'status.warning': { label: 'Badge: Pending Review (Amber)', events: ALL },
+  'status.error': { label: 'Badge: Rejected / Overdue (Red)', events: ALL },
+  'status.info': { label: 'Badge: In Review / Info (Blue)', events: ALL },
+  'status.progress': { label: 'Badge: In Progress (Indigo)', events: ALL },
+  'status.neutral': { label: 'Badge: Draft / Closed (Grey)', events: ALL },
+  'tx.heading': { label: 'Typography: Section heading', events: ALL },
+  'tx.subtitle': { label: 'Typography: Context subtitle', events: ALL },
+  'tx.greeting': { label: 'Typography: Personalized greeting', events: ALL },
+  'tx.highlight': { label: 'Typography: Highlighted callout box', events: ALL },
+  'tx.muted': { label: 'Typography: Muted disclaimer note', events: ALL },
+  'tx.ordered': { label: 'Typography: Numbered action checklist', events: ALL },
+  'tx.list': { label: 'Typography: Summary bullet list', events: ALL },
+  'doc.card': { label: 'Document: Attachment card with download', events: ALL },
+  'doc.list': { label: 'Document: Package & attachment list', events: ALL },
+  'doc.reference': { label: 'Document: Number & reference summary', events: ALL },
+  'doc.revision': { label: 'Document: Revision & update alert', events: ALL },
+  'doc.meta': { label: 'Document: File metadata table', events: ALL },
+  'doc.link': { label: 'Document: Quick download button', events: ALL },
+  'sec.otp': { label: 'Security: One-time verification code box', events: ALL },
+  'sec.verify': { label: 'Security: Identity verification action', events: ALL },
+  'sec.reset': { label: 'Security: Credential reset notice', events: ALL },
+  'sec.expiry': { label: 'Security: Link / code expiry warning', events: ALL },
+  'sec.login': { label: 'Security: Portal sign-in activity summary', events: ALL },
+  'sec.alert': { label: 'Security: Unrecognized activity warning', events: ALL },
+  'sec.activate': { label: 'Security: Account activation prompt', events: ALL },
+  'sec.access': { label: 'Security: Workflow access grant summary', events: ALL },
+  'kpi.card': { label: 'KPI: SLA completion metric card', events: ALL },
+  'kpi.group': { label: 'KPI: 3-column Completed / Pending / Overdue', events: ALL },
+  'kpi.percent': { label: 'KPI: Completion rate card', events: ALL },
+  'kpi.target': { label: 'KPI: Actual vs. Target comparison cards', events: ALL },
+  'kpi.variance': { label: 'KPI: SLA variance metric card', events: ALL },
+  'kpi.progress': { label: 'KPI: SLA progress bar card', events: ALL },
+  'kpi.summary': { label: 'KPI: Executive reporting summary', events: ALL },
+  'kpi.comparison': { label: 'KPI: Current vs. Target table', events: ALL },
+  'kpi.breakdown': { label: 'KPI: Status distribution breakdown table', events: ALL },
+  'kpi.bars': { label: 'KPI: Horizontal percentage bar chart', events: ALL },
+  'ui.divider': { label: 'Layout: Section divider line', events: ALL },
+  'ui.signature': { label: 'Footer: Corporate closing signature', events: ALL },
+  'table.1': { label: 'Table: Custom table 1', events: ALL },
+  'table.2': { label: 'Table: Custom table 2', events: ALL },
+  'table.3': { label: 'Table: Custom table 3', events: ALL },
+  'table.4': { label: 'Table: Custom table 4', events: ALL },
+  'table.5': { label: 'Table: Custom table 5', events: ALL },
 });
 
-const TOKEN = /\{\{\s*([a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)?)\s*\}\}/g;
+const isComponentToken = (name) =>
+  /^(?:btn|msg|card|wf|status|ui|table|tx|doc|sec|kpi)\./.test(name);
+
+const TOKEN = /\{\{\s*([a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)?)\s*\}\}/g;
 const STRAY_BRACES = /\{\{|\}\}/;
 
 /** Placeholders used in a text (names, in order of first use). */
@@ -101,11 +204,27 @@ export function placeholdersOf(text) {
   return names;
 }
 
-export const fieldPlaceholders = (config) =>
-  [config.subject.en, config.subject.ar, config.body.en, config.body.ar]
-    .flatMap(placeholdersOf)
-    .filter((name) => name.startsWith('field.'))
-    .map((name) => name.slice('field.'.length));
+const tableTextsOf = (tables = []) =>
+  (tables ?? []).flatMap((table) => [
+    table?.label,
+    ...(table?.columns ?? []),
+    ...(table?.rows ?? []).flat(),
+  ]);
+
+export const fieldPlaceholders = (config) => [
+  ...new Set(
+    [
+      config.subject.en,
+      config.subject.ar,
+      config.body.en,
+      config.body.ar,
+      ...tableTextsOf(config.tables),
+    ]
+      .flatMap(placeholdersOf)
+      .filter((name) => name.startsWith('field.'))
+      .map((name) => name.slice('field.'.length)),
+  ),
+];
 
 const finding = (severity, path, code, message) => ({ severity, path, code, message });
 
@@ -121,6 +240,12 @@ export function validateTemplate(config, eventCode, fields = null) {
     ['subject.ar', config.subject.ar],
     ['body.en', config.body.en],
     ['body.ar', config.body.ar],
+    ...(config.tables ?? []).flatMap((table, ti) => [
+      ...(table.columns ?? []).map((col, ci) => [`tables[${ti}].columns[${ci}]`, col]),
+      ...(table.rows ?? []).flatMap((row, ri) =>
+        (row ?? []).map((cell, ci) => [`tables[${ti}].rows[${ri}][${ci}]`, cell]),
+      ),
+    ]),
   ];
   for (const [path, value] of texts) {
     if (!value) continue;
@@ -165,13 +290,35 @@ export function validateTemplate(config, eventCode, fields = null) {
           ),
         );
       }
-      if ((name === 'lines' || name === 'history') && path.startsWith('subject')) {
+      if (
+        (name === 'lines' || name === 'history' || isComponentToken(name)) &&
+        path.startsWith('subject')
+      ) {
         findings.push(
           finding(
             'ERROR',
             path,
-            name === 'lines' ? 'LINES_IN_SUBJECT' : 'HISTORY_IN_SUBJECT',
+            name === 'lines'
+              ? 'LINES_IN_SUBJECT'
+              : name === 'history'
+                ? 'HISTORY_IN_SUBJECT'
+                : 'COMPONENT_IN_SUBJECT',
             `{{${name}}} can only be used in the body.`,
+          ),
+        );
+      }
+      if (
+        path.startsWith('tables') &&
+        (name === 'lines' ||
+          name === 'history' ||
+          (isComponentToken(name) && !name.startsWith('status.')))
+      ) {
+        findings.push(
+          finding(
+            'ERROR',
+            path,
+            'COMPONENT_IN_TABLE',
+            `{{${name}}} cannot be nested inside a custom table cell.`,
           ),
         );
       }
@@ -242,56 +389,126 @@ export function validateTemplate(config, eventCode, fields = null) {
 }
 
 // --- rendering ------------------------------------------------------------------------------------
-// One shared, self-contained shell for every workflow email. Only constant brand markup goes here;
-// template content is rendered separately and is always escaped before it is placed inside.
-// White + light green Zamil palette; dark green is used sparingly for the logotype and tables.
-const BRAND = Object.freeze({
-  green: '#0b4a36',
-  light: '#63ad7b',
-  pale: '#e9f5ee',
-  bg: '#f4f7f5',
-  ink: '#18231d',
-  muted: '#5c6b63',
-  line: '#e3ece7',
+// One shared, reusable corporate master email shell powered by Zamil Digitalization Email Design System.
+// Table-based, inline CSS only, MSO-aware, responsive, and every dynamic value HTML-escaped.
+export const WORKFLOW_EMAIL_META = Object.freeze({
+  TASK_ASSIGNED: {
+    title: 'Approval Request',
+    subtitle: 'Your review and decision are required to advance this workflow request.',
+    tone: 'warning',
+    ctaLabel: 'View request',
+    actionRequired: true,
+  },
+  APPROVED: {
+    title: 'Request Approved',
+    subtitle: 'All required workflow approvals have been completed.',
+    tone: 'success',
+    ctaLabel: 'View details',
+    actionRequired: false,
+  },
+  REJECTED: {
+    title: 'Request Rejected',
+    subtitle: 'This request was declined during the approval review.',
+    tone: 'error',
+    ctaLabel: 'View details',
+    actionRequired: false,
+  },
+  REMINDER: {
+    title: 'Pending Approval Reminder',
+    subtitle: 'A workflow approval task assigned to you is awaiting action.',
+    tone: 'warning',
+    ctaLabel: 'View request',
+    actionRequired: true,
+  },
+  AUTO_APPROVED: {
+    title: 'Auto-Approval Notification',
+    subtitle: 'This workflow step was automatically approved according to policy rules.',
+    tone: 'info',
+    ctaLabel: 'View details',
+    actionRequired: false,
+  },
+  SUBMITTED: {
+    title: 'Request Submitted Confirmation',
+    subtitle: 'Your request has been logged and routed to the approval workflow.',
+    tone: 'info',
+    ctaLabel: 'View details',
+    actionRequired: false,
+  },
+  TRANSFERRED: {
+    title: 'Workflow Forwarded to Next Approver',
+    subtitle: 'Responsibility for this approval task has been reassigned for review.',
+    tone: 'warning',
+    ctaLabel: 'View request',
+    actionRequired: true,
+  },
+  ESCALATED: {
+    title: 'Approval Escalation Alert',
+    subtitle: 'This request exceeded the response SLA and was escalated for immediate attention.',
+    tone: 'warning',
+    ctaLabel: 'View request',
+    actionRequired: true,
+  },
+  RETURNED: {
+    title: 'Request Returned for Correction',
+    subtitle: 'Please update the requested information and resubmit when ready.',
+    tone: 'warning',
+    ctaLabel: 'View request',
+    actionRequired: true,
+  },
+  CANCELLED: {
+    title: 'Request Cancelled',
+    subtitle: 'This workflow request has been cancelled and closed.',
+    tone: 'error',
+    ctaLabel: 'View details',
+    actionRequired: false,
+  },
+  FYI: {
+    title: 'Workflow Notification',
+    subtitle: 'You have been copied on this workflow update for visibility.',
+    tone: 'info',
+    ctaLabel: 'View details',
+    actionRequired: false,
+  },
+  RFI_REQUESTED: {
+    title: 'Information Request',
+    subtitle: 'An approver requested additional clarification before completing review.',
+    tone: 'warning',
+    ctaLabel: 'View request',
+    actionRequired: true,
+  },
+  RFI_ANSWERED: {
+    title: 'Information Response Provided',
+    subtitle: 'Requested clarification has been submitted to continue the approval review.',
+    tone: 'info',
+    ctaLabel: 'View request',
+    actionRequired: true,
+  },
 });
-const wrapEmailHtml = (content) =>
-  '<div style="background:' +
-  BRAND.bg +
-  ';padding:24px 12px;font-family:Segoe UI,Arial,sans-serif">' +
-  '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid ' +
-  BRAND.line +
-  ';border-radius:12px">' +
-  '<tr><td style="padding:18px 20px;background:#ffffff;border-bottom:3px solid ' +
-  BRAND.light +
-  '">' +
-  '<table role="presentation" cellpadding="0" cellspacing="0"><tr>' +
-  '<td style="width:36px;height:36px;background:' +
-  BRAND.pale +
-  ';border:1px solid ' +
-  BRAND.light +
-  ';border-radius:10px;color:' +
-  BRAND.green +
-  ';font-size:14px;font-weight:800;text-align:center;vertical-align:middle">ZP</td>' +
-  '<td style="padding-left:10px;color:' +
-  BRAND.green +
-  ';font-size:15px;font-weight:700;vertical-align:middle">Zamil Plastics' +
-  '<span style="font-weight:400;color:' +
-  BRAND.muted +
-  '"> · Zamil Digitalization</span></td>' +
-  '</tr></table></td></tr>' +
-  '<tr><td style="padding:20px;color:' +
-  BRAND.ink +
-  ';font-size:14px;line-height:1.5">' +
-  content +
-  '</td></tr>' +
-  '<tr><td style="padding:12px 20px;background:' +
-  BRAND.bg +
-  ';border-top:1px solid ' +
-  BRAND.line +
-  ';color:' +
-  BRAND.muted +
-  ';font-size:12px">This message was sent by the Zamil Digitalization workflow. Links require sign-in.</td></tr>' +
-  '</table></div>';
+
+const statusToneFor = (eventCode, statusText = '') => {
+  if (eventCode && WORKFLOW_EMAIL_META[eventCode]) return WORKFLOW_EMAIL_META[eventCode].tone;
+  const s = String(statusText ?? '').toLowerCase();
+  if (s.includes('auto')) return 'info';
+  if (s.includes('approve')) return 'success';
+  if (s.includes('reject') || s.includes('cancel') || s.includes('fail')) return 'error';
+  if (
+    s.includes('pending') ||
+    s.includes('approval') ||
+    s.includes('review') ||
+    s.includes('return')
+  ) {
+    return 'warning';
+  }
+  return 'info';
+};
+
+const resolveLogoUrl = (context = {}, design = {}) => {
+  if (design.logoUrl && /^https:\/\//i.test(design.logoUrl)) return design.logoUrl;
+  if (context.logoUrl && /^(https?:\/\/|\/)/i.test(context.logoUrl)) return context.logoUrl;
+  const base = context.linkBase ? String(context.linkBase).replace(/\/+$/, '') : '';
+  if (base && !/\.invalid(?:$|\/)/i.test(base)) return `${base}/zamil-logo.png`;
+  return DEFAULT_LOGO_URL;
+};
 
 const plainValue = (value) =>
   value === null || value === undefined || value === '' ? '' : String(value);
@@ -302,51 +519,688 @@ const plainValue = (value) =>
  *               links: { task, form }, lines: [{ label, columns: [label], rows: [[value]] }] }
  * Returns { subject, text, html }. Every value is escaped; unknown or empty values render empty.
  */
-export function renderTemplate(config, context, { test = false } = {}) {
+export function renderTemplate(config, context, { test = false, eventCode = null } = {}) {
+  const effectiveEvent = eventCode || context.eventCode || null;
+  const design = config.design ?? {};
+  const c = designTokens(design.theme, design.mode);
+
   const valueOf = (name) => {
     if (name.startsWith('field.')) return plainValue(context.fields?.[name.slice('field.'.length)]);
     if (name === 'link.task') return plainValue(context.links?.task);
     if (name === 'link.form') return plainValue(context.links?.form);
     return plainValue(context.values?.[name]);
   };
+
   const subjectOf = (text) =>
     (text ?? '')
-      .replace(TOKEN, (_, name) => (name === 'lines' || name === 'history' ? '' : valueOf(name)))
+      .replace(TOKEN, (_, name) =>
+        name === 'lines' || name === 'history' || isComponentToken(name) ? '' : valueOf(name),
+      )
       .replace(/\s+/g, ' ')
       .trim();
-  // Authored tables (config.tables) and the request's mapped detail lines share one renderer.
+
+  const meta = (effectiveEvent && WORKFLOW_EMAIL_META[effectiveEvent]) || {
+    title: valueOf('form.name') || 'Workflow Notification',
+    subtitle: 'Automated notification from Zamil Digitalization Workflow Manager.',
+    tone: statusToneFor(effectiveEvent, valueOf('request.status')),
+    ctaLabel: 'View details',
+    actionRequired: false,
+  };
+  const badgeTone = statusToneFor(effectiveEvent, valueOf('request.status'));
+  const statusText = valueOf('request.status') || 'Notification';
+  const taskUrl = valueOf('link.task') || valueOf('link.form') || '#';
+  const formUrl = valueOf('link.form') || valueOf('link.task') || '#';
+  const requesterName = valueOf('requester.name');
+  const requesterNo = valueOf('requester.number');
+  const requesterDisplay =
+    requesterName && requesterNo ? `${requesterName} (${requesterNo})` : requesterName;
+  const remarksValue =
+    valueOf('action.comment') ||
+    valueOf('request.remarks') ||
+    valueOf('rfi.question') ||
+    valueOf('rfi.answer');
+  const titleValue =
+    valueOf('request.title') || valueOf('field.jobTitle') || valueOf('field.title');
+  const buValue =
+    valueOf('request.businessUnit') || valueOf('field.division') || valueOf('field.businessUnit');
+
+  const statusIndicatorSpec = (name) => {
+    switch (name) {
+      case 'status.success':
+        return { tone: 'success', label: 'Approved' };
+      case 'status.warning':
+        return { tone: 'warning', label: 'Pending Review' };
+      case 'status.error':
+        return { tone: 'error', label: 'Rejected' };
+      case 'status.info':
+        return { tone: 'info', label: 'In Review' };
+      case 'status.progress':
+        return { tone: 'progress', label: 'In Progress' };
+      case 'status.neutral':
+        return { tone: 'neutral', label: 'Draft / Closed' };
+      case 'status.badge':
+      default:
+        return { tone: badgeTone, label: statusText };
+    }
+  };
+
+  // Authored tables (config.tables) and mapped detail lines resolve cell placeholders dynamically.
+  const resolveCellText = (raw) =>
+    plainValue(raw).replace(TOKEN, (_, name) => {
+      if (name.startsWith('status.')) return statusIndicatorSpec(name).label;
+      if (name === 'lines' || name === 'history' || isComponentToken(name)) return '';
+      return valueOf(name);
+    });
+  const resolveCellHtml = (raw) => {
+    const s = plainValue(raw);
+    let out = '';
+    let last = 0;
+    for (const match of s.matchAll(TOKEN)) {
+      out += escapeHtml(s.slice(last, match.index));
+      const name = match[1];
+      if (name.startsWith('status.')) {
+        const spec = statusIndicatorSpec(name);
+        out += dsBadge(c, spec.tone, spec.label);
+      } else if (name === 'lines' || name === 'history' || isComponentToken(name)) {
+        out += '';
+      } else {
+        out += escapeHtml(valueOf(name));
+      }
+      last = match.index + match[0].length;
+    }
+    out += escapeHtml(s.slice(last));
+    return out;
+  };
   const allTables = () => [...(config.tables ?? []), ...(context.lines ?? [])];
   const tablesText = (tables) =>
     tables
       .map(
         (table) =>
-          `${table.label}\n${[table.columns, ...table.rows].map((row) => row.map(plainValue).join(' | ')).join('\n')}`,
+          `${resolveCellText(table.label)}\n${[table.columns, ...table.rows].map((row) => row.map(resolveCellText).join(' | ')).join('\n')}`,
       )
       .join('\n\n');
   const tableHtml = (table) =>
-    `<table style="border-collapse:collapse;width:100%;margin:10px 0 14px;font-size:12.5px;border:1px solid #d0d5dd"><caption style="text-align:start;font-weight:700;color:#0b4a36;padding:4px 0">${escapeHtml(table.label)}</caption>` +
-    `<thead><tr>${table.columns.map((c) => `<th style="background:#0b4a36;color:#ffffff;border:1px solid #0b4a36;padding:6px 8px;text-align:start">${escapeHtml(c)}</th>`).join('')}</tr></thead>` +
-    `<tbody>${table.rows.map((row, index) => `<tr style="background:${index % 2 ? '#f4f7f5' : '#ffffff'}">${row.map((v) => `<td style="border:1px solid #e3ece7;padding:6px 8px">${escapeHtml(plainValue(v))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    dsDataTable(
+      c,
+      (table.columns ?? []).map(resolveCellText),
+      (table.rows ?? []).map((row) => row.map((v) => resolveCellHtml(v))),
+      {
+        label: resolveCellText(table.label),
+        stripe: table.style?.stripe !== false,
+        bordered: table.style?.bordered === true,
+        compact: table.style?.compact === true,
+      },
+    );
+  const numberedTableText = (index) => {
+    const t = config.tables?.[index];
+    return t ? tablesText([t]) : '';
+  };
+  const numberedTableHtml = (index) => {
+    const t = config.tables?.[index];
+    return t ? tableHtml(t) : '';
+  };
   const linesText = () => tablesText(allTables());
   const linesHtml = () => allTables().map(tableHtml).join('');
   const historyText = () => tablesText(context.history ?? []);
   const historyHtml = () => (context.history ?? []).map(tableHtml).join('');
+
   const linkHtml = (name) => {
     const url = valueOf(name);
     if (!/^https?:\/\//i.test(url)) return escapeHtml(url);
     const label = name === 'link.task' ? 'Open the task' : 'Open the form';
-    return `<a href="${escapeHtml(url)}">${label}</a>`;
+    return dsButton(c, label, url, name === 'link.task' ? 'primary' : 'secondary');
   };
+
+  const summaryRows = [
+    ['Request number', escapeHtml(valueOf('request.reference'))],
+    ['Request type', escapeHtml(valueOf('form.name'))],
+    ['Request title', escapeHtml(titleValue)],
+    ['Business unit', escapeHtml(buValue)],
+    ['Requested by', escapeHtml(requesterDisplay)],
+    ['Submitted on', escapeHtml(valueOf('request.submittedAt'))],
+    ['Approval level', escapeHtml(valueOf('level.name'))],
+    ['Status', dsBadge(c, badgeTone, statusText)],
+    ['Remarks', escapeHtml(remarksValue)],
+  ].filter(([, val]) => Boolean(val));
+
+  const componentHtml = (name) => {
+    const ref = valueOf('request.reference') || 'REQ';
+    const formName = valueOf('form.name') || 'Workflow Request';
+    const comment = remarksValue || `${formName} (${ref})`;
+    switch (name) {
+      case 'btn.primary':
+        return dsButton(c, meta.ctaLabel, taskUrl, 'primary');
+      case 'btn.secondary':
+        return dsButton(c, 'View details', formUrl, 'secondary');
+      case 'btn.outline':
+        return dsButton(c, 'Open form', formUrl, 'outline');
+      case 'btn.approve':
+        return dsButton(c, 'Approve', taskUrl, 'success');
+      case 'btn.reject':
+        return dsButton(c, 'Reject', taskUrl, 'error');
+      case 'btn.actions':
+        return dsActions(c, [
+          ['Approve', taskUrl, 'success'],
+          ['Reject', taskUrl, 'error'],
+        ]);
+      case 'btn.multi':
+        return dsActions(c, [
+          ['View request', taskUrl, 'primary'],
+          ['Open form', formUrl, 'secondary'],
+        ]);
+      case 'btn.full':
+        return dsButton(c, meta.ctaLabel, taskUrl, 'primary', true);
+      case 'msg.info':
+        return dsAlert(
+          c,
+          'info',
+          'Information',
+          `${formName} (${ref}) has an update available in Workflow Manager.`,
+        );
+      case 'msg.success':
+        return dsAlert(
+          c,
+          'success',
+          'Completed',
+          `${formName} (${ref}) was approved${valueOf('action.actor') ? ` by ${valueOf('action.actor')}` : ''}.`,
+        );
+      case 'msg.warning':
+        return dsAlert(
+          c,
+          'warning',
+          'Attention required',
+          `${formName} (${ref}) is pending action at ${valueOf('level.name') || 'the current approval stage'}.`,
+        );
+      case 'msg.error':
+        return dsAlert(c, 'error', 'Action / Rejection Notice', comment);
+      case 'msg.reminder':
+        return dsAlert(
+          c,
+          'warning',
+          `Reminder${valueOf('task.dueAt') ? ` · Due ${valueOf('task.dueAt')}` : ''}`,
+          `${formName} (${ref}) is awaiting your decision.`,
+        );
+      case 'msg.escalation':
+        return dsAlert(
+          c,
+          'warning',
+          'Escalation',
+          `${formName} (${ref}) exceeded the approval deadline and has been escalated.`,
+        );
+      case 'card.request':
+        return summaryRows.length ? dsGroup(c, 'Request summary', dsKv(c, summaryRows)) : '';
+      case 'card.requester':
+        return dsGroup(
+          c,
+          'Requester information',
+          dsKv(
+            c,
+            [
+              ['Requested by', escapeHtml(requesterName)],
+              ['Employee number', escapeHtml(requesterNo)],
+              ['Department / BU', escapeHtml(buValue)],
+            ].filter(([, v]) => Boolean(v)),
+          ),
+        );
+      case 'card.stage':
+        return dsBlock(
+          c,
+          dsMuted(c, 'Current stage') +
+            dsGap(4) +
+            dsTitle(c, escapeHtml(valueOf('level.name') || 'Current approval')) +
+            dsGap(8) +
+            dsBadge(c, badgeTone, statusText),
+        );
+      case 'card.remarks':
+        return dsGroup(c, 'Remarks', dsBlock(c, dsText(c, escapeHtml(comment))));
+      case 'card.highlight':
+        return dsBlock(
+          c,
+          dsTitle(c, escapeHtml(`${formName} · ${ref}`)) +
+            dsGap(6) +
+            dsText(c, escapeHtml(meta.subtitle)),
+          `border-left:4px solid ${c.primary};background-color:${c.brandLight};`,
+        );
+      case 'card.quote':
+        return dsTable(
+          dsTr(
+            dsTd(
+              dsText(c, escapeHtml(comment), `color:${c.secondaryText};`),
+              `border-left:3px solid ${c.strong};padding:10px 16px;background-color:${c.surface2};`,
+            ),
+          ),
+        );
+      case 'wf.timeline': {
+        const hist = context.history?.[0]?.rows ?? [];
+        const steps = hist.length
+          ? hist.map((row) => [
+              plainValue(row[2] || 'Step'),
+              `${plainValue(row[1])}${row[0] ? ` · ${plainValue(row[0])}` : ''}`,
+              statusToneFor(null, row[2]),
+            ])
+          : [
+              ['Submitted', requesterDisplay || 'Requester', 'success'],
+              [
+                valueOf('level.name') || 'Approval',
+                valueOf('task.assignee') || 'Approver',
+                badgeTone,
+              ],
+            ];
+        return dsTimeline(c, steps);
+      }
+      case 'wf.progress':
+        return dsGroup(
+          c,
+          'Workflow progress',
+          dsProgress(
+            c,
+            valueOf('level.name') || formName,
+            badgeTone === 'success' ? 100 : badgeTone === 'info' ? 25 : 50,
+            badgeTone === 'success' ? 'success' : 'progress',
+          ),
+        );
+      case 'wf.kpi':
+        return dsColumns(c, [
+          dsKpi(c, 'Reference', ref),
+          dsKpi(c, 'Stage', valueOf('level.name') || 'Workflow', statusText, badgeTone),
+        ]);
+      case 'status.badge':
+      case 'status.success':
+      case 'status.warning':
+      case 'status.error':
+      case 'status.info':
+      case 'status.progress':
+      case 'status.neutral': {
+        const spec = statusIndicatorSpec(name);
+        return dsBadge(c, spec.tone, spec.label);
+      }
+      case 'tx.heading':
+        return dsTitle(c, escapeHtml(titleValue || formName || 'Workflow Notification'));
+      case 'tx.subtitle':
+        return dsMuted(
+          c,
+          escapeHtml(meta.subtitle || 'Automated workflow notification from Zamil Digitalization.'),
+        );
+      case 'tx.greeting':
+        return dsText(
+          c,
+          `Dear <strong>${escapeHtml(requesterName || valueOf('level.assignees') || 'Team Member')}</strong>,`,
+        );
+      case 'tx.highlight':
+        return dsBlock(
+          c,
+          dsText(
+            c,
+            escapeHtml(
+              remarksValue || 'Please review the workflow details and take any required action.',
+            ),
+            'margin:0;',
+          ),
+          `border-left:4px solid ${c.primary};background-color:${c.brandLight};`,
+        );
+      case 'tx.muted':
+        return dsMuted(
+          c,
+          'This notification was generated automatically by Zamil Digitalization. Please do not reply directly.',
+        );
+      case 'tx.ordered':
+        return dsBlock(
+          c,
+          dsList(
+            c,
+            [
+              `Review request ${ref} (${formName})`,
+              `Verify details submitted by ${requesterDisplay || 'the requester'}`,
+              `Complete ${valueOf('level.name') || 'approval action'} before ${valueOf('task.dueAt') || 'the scheduled due date'}`,
+            ],
+            true,
+          ),
+        );
+      case 'tx.list':
+        return dsBlock(
+          c,
+          dsList(
+            c,
+            [
+              `Request: ${ref} — ${titleValue || formName}`,
+              `Department: ${buValue || valueOf('requester.department') || 'Corporate Operations'}`,
+              `Status: ${statusText}`,
+            ],
+            false,
+          ),
+        );
+      case 'doc.card': {
+        const docName =
+          valueOf('field.fileName') ||
+          valueOf('field.documentName') ||
+          `${formName || 'Workflow'}-${ref}.pdf`;
+        const docNumber = valueOf('field.documentNumber') || `DOC-${ref}`;
+        const docRevision = valueOf('field.revision') || 'Rev 02';
+        const docSize = valueOf('field.fileSize') || '1.4 MB';
+        const docUrl = valueOf('field.documentUrl') || formUrl || '#';
+        return dsAttachment(c, {
+          name: docName,
+          meta: `${docNumber} • ${docRevision} • ${docSize}`,
+          url: docUrl,
+          actionLabel: 'Open document',
+        });
+      }
+      case 'doc.list': {
+        const docName =
+          valueOf('field.fileName') ||
+          valueOf('field.documentName') ||
+          `${formName || 'Workflow'}-${ref}.pdf`;
+        const docSize = valueOf('field.fileSize') || '1.4 MB';
+        return dsBlock(
+          c,
+          dsList(
+            c,
+            [
+              `${docName} (${docSize}) — Primary request package`,
+              `Supporting-${ref}.xlsx (420 KB) — Line-item schedule`,
+            ],
+            false,
+          ),
+        );
+      }
+      case 'doc.reference':
+        return dsKv(c, [
+          ['Document Number', escapeHtml(valueOf('field.documentNumber') || `DOC-${ref}`)],
+          ['Reference', escapeHtml(ref)],
+          ['Workflow Form', escapeHtml(formName)],
+        ]);
+      case 'doc.revision':
+        return dsAlert(
+          c,
+          'info',
+          `Document ${valueOf('field.documentNumber') || `DOC-${ref}`} • ${valueOf('field.revision') || 'Rev 02'}`,
+          `Updated on ${valueOf('request.submittedAt') || valueOf('task.assignedAt') || 'Recently'} by ${requesterName || 'Document Control'}.`,
+        );
+      case 'doc.meta':
+        return dsKv(c, [
+          [
+            'File Name',
+            escapeHtml(
+              valueOf('field.fileName') ||
+                valueOf('field.documentName') ||
+                `${formName || 'Workflow'}-${ref}.pdf`,
+            ),
+          ],
+          ['Version', escapeHtml(valueOf('field.revision') || 'Rev 02')],
+          ['File Size', escapeHtml(valueOf('field.fileSize') || '1.4 MB')],
+          ['Owner', escapeHtml(requesterName || 'Workflow Owner')],
+        ]);
+      case 'doc.link':
+        return dsButton(
+          c,
+          'Download Document',
+          valueOf('field.documentUrl') || formUrl || '#',
+          'secondary',
+        );
+      case 'sec.otp': {
+        const otpCode = valueOf('field.otpCode') || valueOf('field.verificationCode') || '482916';
+        const expiryText = valueOf('field.expiryMinutes') || valueOf('task.dueAt') || '15 minutes';
+        return dsBlock(
+          c,
+          `<div style="text-align:center;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:${c.muted};">One-Time Verification Code</div>
+            <div style="margin:10px 0 8px 0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:28px;font-weight:700;letter-spacing:6px;color:${c.heading};">${escapeHtml(otpCode)}</div>
+            <div style="font-size:12px;color:${c.muted};">Valid for ${escapeHtml(expiryText)}. Never share this code with anyone.</div>
+          </div>`,
+          `background-color:${c.surface};border-left:4px solid ${c.primary};`,
+        );
+      }
+      case 'sec.verify':
+        return (
+          dsAlert(
+            c,
+            'info',
+            'Email & Identity Verification Required',
+            'Confirm your corporate account to proceed with protected workflow actions.',
+          ) +
+          dsGap(12) +
+          dsButton(c, 'Verify Account', taskUrl, 'primary')
+        );
+      case 'sec.reset':
+        return (
+          dsAlert(
+            c,
+            'warning',
+            'Password & Credential Reset',
+            `A credential reset was requested for ${requesterName || valueOf('level.assignees') || 'your account'}. Expires in ${valueOf('field.expiryMinutes') || '15 minutes'}.`,
+          ) +
+          dsGap(12) +
+          dsButton(c, 'Reset Credentials', taskUrl, 'primary')
+        );
+      case 'sec.expiry':
+        return dsAlert(
+          c,
+          'warning',
+          'Time-Sensitive Authorization Notice',
+          `For your security, this verification link or token expires in ${valueOf('field.expiryMinutes') || valueOf('task.dueAt') || '15 minutes'}.`,
+        );
+      case 'sec.login':
+        return dsKv(c, [
+          ['Account', escapeHtml(requesterName || valueOf('level.assignees') || 'Corporate User')],
+          ['Activity', 'Workflow Portal Sign-In'],
+          [
+            'Device / Location',
+            escapeHtml(valueOf('field.deviceInfo') || 'Corporate Browser • Riyadh, SA'),
+          ],
+          [
+            'Timestamp',
+            escapeHtml(valueOf('task.assignedAt') || valueOf('request.submittedAt') || 'Just now'),
+          ],
+        ]);
+      case 'sec.alert':
+        return dsAlert(
+          c,
+          'error',
+          'Security Alert — Unrecognized Activity',
+          `If you did not initiate this request on ${valueOf('field.deviceInfo') || 'this device'}, contact Zamil IT Security immediately.`,
+        );
+      case 'sec.activate':
+        return (
+          dsAlert(
+            c,
+            'success',
+            'Activate Your Workflow Access',
+            'Complete activation to begin reviewing and approving requests in Workflow Manager.',
+          ) +
+          dsGap(12) +
+          dsButton(c, 'Activate Account', taskUrl, 'primary')
+        );
+      case 'sec.access':
+        return dsKv(c, [
+          ['Access Grant', escapeHtml(valueOf('level.name') || 'Workflow Reviewer')],
+          ['Scope', escapeHtml(buValue || 'Zamil Digitalization')],
+          ['Granted By', escapeHtml(valueOf('action.actorName') || 'System Administrator')],
+        ]);
+      case 'kpi.card': {
+        const targetVal = valueOf('field.targetValue') || '95%';
+        const actualVal =
+          valueOf('field.actualValue') ||
+          valueOf('field.completionRate') ||
+          (badgeTone === 'success' ? '100%' : '82%');
+        return dsKpi(
+          c,
+          'SLA Completion Rate',
+          actualVal,
+          `Target ${targetVal}`,
+          badgeTone === 'error' ? 'error' : 'success',
+        );
+      }
+      case 'kpi.group': {
+        const completedCount = valueOf('field.completedCount') || '48';
+        const pendingCount = valueOf('field.pendingCount') || '12';
+        const overdueCount = valueOf('field.overdueCount') || '3';
+        return dsColumns(c, [
+          dsKpi(c, 'Completed', completedCount, 'On time', 'success'),
+          dsKpi(c, 'Pending', pendingCount, 'In queue', 'warning'),
+          dsKpi(c, 'Overdue', overdueCount, 'Attention', 'error'),
+        ]);
+      }
+      case 'kpi.percent': {
+        const ratePercent =
+          valueOf('field.completionRate') || (badgeTone === 'success' ? '100%' : '82%');
+        const targetVal = valueOf('field.targetValue') || '95%';
+        const rateNum = Number(String(ratePercent).replace(/[^0-9.]/g, '')) || 82;
+        return dsKpi(
+          c,
+          'Completion Rate',
+          ratePercent,
+          `SLA benchmark ${targetVal}`,
+          rateNum >= 80 ? 'success' : 'warning',
+        );
+      }
+      case 'kpi.target': {
+        const targetVal = valueOf('field.targetValue') || '95%';
+        const actualVal =
+          valueOf('field.actualValue') ||
+          valueOf('field.completionRate') ||
+          (badgeTone === 'success' ? '100%' : '82%');
+        return dsColumns(c, [
+          dsKpi(c, 'Actual Performance', actualVal, statusText, 'info'),
+          dsKpi(c, 'Target Threshold', targetVal, 'Policy SLA', 'neutral'),
+        ]);
+      }
+      case 'kpi.variance': {
+        const targetVal = valueOf('field.targetValue') || '95%';
+        const varianceVal = valueOf('field.varianceValue') || '+4.2%';
+        return dsKpi(
+          c,
+          'SLA Variance',
+          varianceVal,
+          `vs ${targetVal} target`,
+          String(varianceVal).startsWith('-') ? 'error' : 'success',
+        );
+      }
+      case 'kpi.progress': {
+        const ratePercent =
+          valueOf('field.completionRate') || (badgeTone === 'success' ? '100%' : '82%');
+        const rateNum = Number(String(ratePercent).replace(/[^0-9.]/g, '')) || 82;
+        return dsBlock(
+          c,
+          dsProgress(
+            c,
+            `Workflow SLA Progress (${rateNum}%)`,
+            rateNum,
+            rateNum >= 80 ? 'success' : 'progress',
+          ),
+        );
+      }
+      case 'kpi.summary': {
+        const completedCount = valueOf('field.completedCount') || '48';
+        const pendingCount = valueOf('field.pendingCount') || '12';
+        const overdueCount = valueOf('field.overdueCount') || '3';
+        return dsBlock(
+          c,
+          dsTitle(c, 'Executive KPI Summary', 15) +
+            dsGap(6) +
+            dsText(
+              c,
+              `<strong>${escapeHtml(completedCount)}</strong> requests completed, <strong>${escapeHtml(pendingCount)}</strong> pending review, and <strong>${escapeHtml(overdueCount)}</strong> overdue across ${escapeHtml(buValue || 'all business units')}.`,
+              'margin:0;',
+            ),
+        );
+      }
+      case 'kpi.comparison': {
+        const targetVal = valueOf('field.targetValue') || '95%';
+        const actualVal = valueOf('field.actualValue') || valueOf('field.completionRate') || '82%';
+        const pendingCount = valueOf('field.pendingCount') || '12';
+        const overdueCount = valueOf('field.overdueCount') || '3';
+        return dsDataTable(
+          c,
+          ['Metric', 'Current', 'Target', 'Status'],
+          [
+            [
+              'On-Time Approval',
+              escapeHtml(actualVal),
+              escapeHtml(targetVal),
+              dsBadge(c, 'success', 'On Track'),
+            ],
+            [
+              'Pending Queue',
+              escapeHtml(pendingCount),
+              '&lt; 15',
+              dsBadge(c, 'warning', 'Monitor'),
+            ],
+            [
+              'Overdue Escalations',
+              escapeHtml(overdueCount),
+              '0',
+              dsBadge(c, 'error', 'Action Needed'),
+            ],
+          ],
+          { stripe: true },
+        );
+      }
+      case 'kpi.breakdown': {
+        const completedCount = valueOf('field.completedCount') || '48';
+        const pendingCount = valueOf('field.pendingCount') || '12';
+        const overdueCount = valueOf('field.overdueCount') || '3';
+        return dsDataTable(
+          c,
+          ['Category', 'Count', 'Share'],
+          [
+            ['Approved / Completed', escapeHtml(completedCount), '76%'],
+            ['Pending Review', escapeHtml(pendingCount), '19%'],
+            ['Overdue / Returned', escapeHtml(overdueCount), '5%'],
+          ],
+          { stripe: true },
+        );
+      }
+      case 'kpi.bars':
+        return dsBlock(
+          c,
+          dsTitle(c, 'Workflow Distribution (%)', 14) +
+            dsGap(10) +
+            dsProgress(c, 'Approved / Completed — 76%', 76, 'success') +
+            dsGap(10) +
+            dsProgress(c, 'Pending Review — 19%', 19, 'warning') +
+            dsGap(10) +
+            dsProgress(c, 'Overdue / Returned — 5%', 5, 'error'),
+        );
+      case 'ui.divider':
+        return dsDivider(c);
+      case 'ui.signature':
+        return (
+          dsText(c, 'Regards,') +
+          dsGap(6) +
+          dsText(c, escapeHtml(requesterName || 'Workflow Manager'), 'font-weight:700;') +
+          dsMuted(c, escapeHtml(buValue || 'Zamil Digitalization'))
+        );
+      default:
+        return '';
+    }
+  };
+
   const bodyText = (text) =>
     (text ?? '').replace(TOKEN, (_, name) => {
       if (name === 'lines') return linesText();
       if (name === 'history') return historyText();
+      if (name.startsWith('table.')) return numberedTableText(Number(name.slice(6)) - 1);
+      if (isComponentToken(name)) return `[${name}]`;
       return valueOf(name);
     });
+
   const bodyHtml = (text) =>
     (text ?? '')
       .split(/\n\s*\n/)
       .map((paragraph) => {
+        const trimmed = paragraph.trim();
+        const solo = trimmed.match(/^\{\{\s*([a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)?)\s*\}\}$/);
+        if (solo && (isComponentToken(solo[1]) || solo[1] === 'lines' || solo[1] === 'history')) {
+          const rendered =
+            solo[1] === 'lines'
+              ? linesHtml()
+              : solo[1] === 'history'
+                ? historyHtml()
+                : solo[1].startsWith('table.')
+                  ? numberedTableHtml(Number(solo[1].slice(6)) - 1)
+                  : componentHtml(solo[1]);
+          return `<div style="margin:0 0 14px;">${rendered}</div>`;
+        }
         let html = '';
         let last = 0;
         for (const match of paragraph.matchAll(TOKEN)) {
@@ -357,13 +1211,17 @@ export function renderTemplate(config, context, { test = false } = {}) {
               ? linesHtml()
               : name === 'history'
                 ? historyHtml()
-                : name.startsWith('link.')
-                  ? linkHtml(name)
-                  : escapeHtml(valueOf(name));
+                : name.startsWith('table.')
+                  ? numberedTableHtml(Number(name.slice(6)) - 1)
+                  : isComponentToken(name)
+                    ? componentHtml(name)
+                    : name.startsWith('link.')
+                      ? linkHtml(name)
+                      : escapeHtml(valueOf(name));
           last = match.index + match[0].length;
         }
         html += escapeHtml(paragraph.slice(last)).replace(/\n/g, '<br>');
-        return `<p style="margin:0 0 12px">${html}</p>`;
+        return dsText(c, html, 'margin:0 0 12px;');
       })
       .join('');
 
@@ -377,19 +1235,64 @@ export function renderTemplate(config, context, { test = false } = {}) {
   ];
   const text =
     sections.map((s) => bodyText(s.body)).join('\n\n— — —\n\n') +
-    '\n\nThis message was sent by the Zamil Digitalization workflow. Links require sign-in.';
+    '\n\nThis is an automated email from Workflow Manager. Links require sign-in.';
+
+  const hasCard = sections.some((s) => /\{\{\s*card\.request\s*\}\}/.test(s.body ?? ''));
+  const hasCta = sections.some((s) =>
+    /\{\{\s*(?:link\.(?:task|form)|btn\.[a-zA-Z0-9]+)\s*\}\}/.test(s.body ?? ''),
+  );
+
+  const heroBand =
+    dsTitle(c, escapeHtml(meta.title), 22) +
+    dsGap(4) +
+    dsText(
+      c,
+      escapeHtml(meta.subtitle),
+      `color:${c.secondaryText};font-size:15px;line-height:22px;`,
+    ) +
+    dsGap(10) +
+    dsBadge(c, badgeTone, statusText) +
+    dsGap(14) +
+    dsDivider(c) +
+    dsGap(14);
+
+  const autoSummary =
+    !hasCard && summaryRows.length
+      ? dsGap(8) + dsGroup(c, 'Request summary', dsKv(c, summaryRows))
+      : '';
+
+  const autoAction =
+    !hasCta && /^https?:\/\//i.test(taskUrl)
+      ? dsGap(14) +
+        dsGroup(
+          c,
+          meta.actionRequired ? 'Required action' : 'Request details',
+          dsButton(c, meta.ctaLabel, taskUrl, meta.actionRequired ? 'primary' : 'secondary'),
+        )
+      : '';
+
   const content =
     (test
-      ? '<p style="padding:8px 12px;background:#e9f5ee;border-left:3px solid #63ad7b;border-radius:6px;color:#0b4a36">Test message — not a real request.</p>'
+      ? dsAlert(c, 'info', 'Test preview', 'Test message — not a real request.') + dsGap(14)
       : '') +
+    heroBand +
     sections
       .map(
         (s) =>
-          `<div dir="${s.dir}" lang="${s.lang}" style="margin-bottom:16px">${bodyHtml(s.body)}</div>`,
+          `<div dir="${s.dir}" lang="${s.lang}" style="margin-bottom:14px;">${bodyHtml(s.body)}</div>`,
       )
-      .join('<hr style="border:0;border-top:1px solid #eaecf0">');
-  // The same branded shell is used by previews, test sends and delivered requests.
-  const html = wrapEmailHtml(content);
+      .join(dsDivider(c) + dsGap(12)) +
+    autoSummary +
+    autoAction;
+
+  const html = wrapDesignSystemEmail(content, design, {
+    preheader:
+      design.preheader ||
+      `${meta.title}: ${valueOf('form.name')} ${valueOf('request.reference')}`.trim(),
+    logoUrl: resolveLogoUrl(context, design),
+    blockImages: Boolean(context.blockImages),
+  });
+
   return { subject, text, html };
 }
 
@@ -401,23 +1304,39 @@ export function sampleContext({
   linkBase = null,
   lines,
   history,
+  eventCode = null,
 } = {}) {
   const base = linkBase ? linkBase.replace(/\/+$/, '') : 'https://app.example.invalid';
+  const defaultStatus =
+    eventCode === 'APPROVED'
+      ? 'Approved'
+      : eventCode === 'REJECTED'
+        ? 'Rejected'
+        : eventCode === 'AUTO_APPROVED'
+          ? 'Auto Approved'
+          : eventCode === 'SUBMITTED'
+            ? 'Submitted'
+            : 'Pending approval';
   return {
+    eventCode,
+    linkBase: base,
     values: {
       'form.name': formName,
       'form.code': formCode,
       'request.reference': 'REQ-000123',
-      'request.status': 'In approval',
-      'request.submittedAt': '2026-11-25 09:30',
+      'request.status': defaultStatus,
+      'request.submittedAt': '03 Dec 2026, 09:15 AST',
+      'request.title': fields?.jobTitle || 'Senior Production Engineer',
+      'request.businessUnit': fields?.division || 'IPP BU',
+      'request.remarks': 'Budget confirmed under Q4 operations allocation.',
       'requester.name': 'Sample Requester',
-      'requester.number': '0000',
-      'level.name': 'Direct supervisor',
-      'task.assignee': 'Sample Approver',
-      'task.dueAt': '2026-11-27 09:30',
-      'action.name': 'Approved',
-      'action.actor': 'Sample Approver',
-      'action.comment': 'Sample comment for this action.',
+      'requester.number': 'EMP-1042',
+      'level.name': 'Department approval',
+      'task.assignee': 'Khalid Ali',
+      'task.dueAt': '05 Dec 2026',
+      'action.name': eventCode === 'REJECTED' ? 'Rejected' : 'Approved',
+      'action.actor': 'Khalid Ali',
+      'action.comment': 'Verified against approved department budget.',
       'rfi.question': 'Please confirm the budget line.',
       'rfi.answer': 'Budget line 4410 confirmed.',
     },
