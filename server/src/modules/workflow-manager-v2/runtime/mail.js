@@ -182,10 +182,20 @@ export function createMailer({
    * @returns {Promise<string[]>} the queued outbox ids
    */
   async function enqueue(c, { instance, event, key, people = {}, values = {} }) {
+    const overrideSet = new Set(instance.snapshot?.emailOverrides ?? []);
+    const globalTpl =
+      !overrideSet.has(event) && templates.findGlobalByEvent
+        ? await templates.findGlobalByEvent(c, event)
+        : null;
     const pin = instance.snapshot?.emails?.[event];
-    if (!pin?.templateVersionId) return [];
-    const version = await templates.findVersion(c, pin.templateVersionId);
-    if (!version) return [];
+    let version = globalTpl;
+    let templateVersionId = globalTpl?.templateVersionId ?? null;
+    if (!version) {
+      if (!pin?.templateVersionId) return [];
+      version = await templates.findVersion(c, pin.templateVersionId);
+      if (!version) return [];
+      templateVersionId = pin.templateVersionId;
+    }
     // History is a best-effort enrichment: a missing log must never block the email.
     let history = [];
     try {
@@ -236,7 +246,7 @@ export function createMailer({
           await repository.insertOutbox(c, {
             instanceId: instance.instanceId,
             eventCode: event,
-            templateVersionId: pin.templateVersionId,
+            templateVersionId,
             dedupeKey: `${key}:${address}`,
             to: [address],
             subject: message.subject,

@@ -49,6 +49,7 @@ export default function Wf2TemplatePage() {
   const [flash, setFlash] = useState(null)
   const [editorStatus, setEditorStatus] = useState(null)
   const [confirmPublish, setConfirmPublish] = useState(false)
+  const [confirmGlobalApply, setConfirmGlobalApply] = useState(false)
   const [confirmDeleteTemplate, setConfirmDeleteTemplate] = useState(false)
   const navigate = useNavigate()
   // Opened from a form's set-up (?forForm=): show its trail and return to its emails afterwards.
@@ -155,6 +156,20 @@ export default function Wf2TemplatePage() {
                     <OrvexaIcon name="trash-2" className="size-4" /> Delete template
                   </button>
                 )}
+                {t.isActive && t.publishedVersionNo && can(WF2.TEMPLATES_UPDATE) && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={action.pending}
+                    title="Set this published template as the Global Email for all forms right away."
+                    onClick={() => {
+                      action.reset()
+                      setConfirmGlobalApply(true)
+                    }}
+                  >
+                    <OrvexaIcon name="globe" className="size-4" /> Set Global for All Forms
+                  </button>
+                )}
                 {publishAction && (
                   <button
                     type="button"
@@ -216,6 +231,26 @@ export default function Wf2TemplatePage() {
                 pending={action.pending}
                 onClose={() => setConfirmPublish(false)}
                 onConfirm={publish}
+              />
+            )}
+            {confirmGlobalApply && (
+              <ConfirmDialog
+                title="Set as Global Email for All Forms?"
+                description={`Applies "${t.templateName}" as the global ${TEMPLATE_EVENT_LABELS[t.eventCode]} email across every active and draft workflow right away.`}
+                confirmLabel="Apply globally"
+                pending={action.pending}
+                onClose={() => setConfirmGlobalApply(false)}
+                onConfirm={async () => {
+                  const outcome = await action.run(
+                    () => wf2Service.applyGlobalTemplate(t.templateId, { resetOverrides: true }),
+                    {
+                      success: (res) =>
+                        `Applied "${t.templateName}" globally across ${res.updatedWorkflows} workflow(s).`,
+                    },
+                  )
+                  setConfirmGlobalApply(false)
+                  if (outcome.status === 'success') template.reload()
+                }}
               />
             )}
             {confirmDeleteTemplate && (

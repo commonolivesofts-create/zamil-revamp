@@ -546,6 +546,47 @@ export function readTemplateVersionDetail(value) {
   })
 }
 
+export function readGlobalTemplatesSummary(value) {
+  check(isObject(value))
+  return Object.freeze({
+    totalWorkflows: count(value.totalWorkflows),
+    customizedWorkflows: count(value.customizedWorkflows),
+    events: list(value.events, (entry) => {
+      check(isObject(entry))
+      const g = entry.globalTemplate
+      return Object.freeze({
+        eventCode: oneOf(TEMPLATE_EVENTS)(entry.eventCode),
+        appliedWorkflows: count(entry.appliedWorkflows),
+        customOverrides: count(entry.customOverrides),
+        totalWorkflows: count(entry.totalWorkflows),
+        globalTemplate: g
+          ? Object.freeze({
+              templateId: id(g.templateId),
+              templateCode: string(g.templateCode),
+              templateName: string(g.templateName),
+              versionNo: count(g.versionNo),
+              isActive: bool(g.isActive),
+            })
+          : null,
+      })
+    }),
+  })
+}
+
+export function readGlobalApplyResult(value) {
+  check(isObject(value))
+  return Object.freeze({
+    appliedEvents: optionalCount(value.appliedEvents),
+    createdTemplates: optionalCount(value.createdTemplates),
+    updatedTemplates: optionalCount(value.updatedTemplates),
+    updatedVersions: count(value.updatedVersions),
+    updatedWorkflows: count(value.updatedWorkflows),
+    templateId: optionalId(value.templateId),
+    eventCode: optionalOneOf(TEMPLATE_EVENTS)(value.eventCode),
+    templateCode: text(value.templateCode),
+  })
+}
+
 export function readTemplateVocabulary(value) {
   check(isObject(value))
   return Object.freeze({

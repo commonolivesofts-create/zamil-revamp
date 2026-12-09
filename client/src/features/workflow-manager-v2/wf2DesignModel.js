@@ -8,33 +8,49 @@ export const DESIGN_STEPS = Object.freeze([
     key: 'forms',
     label: 'Form',
     hint: 'Which form uses this workflow.',
-    guide: ['Check the form is listed. It was added for you if you came from the data mapping.', 'Only values used by this workflow need to be linked. Add more form values here when you need them for rules or approvers.'],
+    guide: [
+      'Check the form is listed. It was added for you if you came from the data mapping.',
+      'Only values used by this workflow need to be linked. Add more form values here when you need them for rules or approvers.',
+    ],
   },
   {
     key: 'levels',
     label: 'Approval',
     hint: 'Each path: when it applies, who approves, and in what order.',
-    guide: ['Pick a path, then set its condition (or leave it as the default).', 'Add approval levels in order — the first level acts first.', 'Drag a path or a level to change the order.'],
+    guide: [
+      'Pick a path, then set its condition (or leave it as the default).',
+      'Add approval levels in order — the first level acts first.',
+      'Drag a path or a level to change the order.',
+    ],
   },
   {
     key: 'actions',
     label: 'Rules',
     optional: true,
     hint: 'What approvers can do, and how long they have.',
-    guide: ['The defaults are fine for most forms.', 'Set a due time if approvals must not wait too long.'],
+    guide: [
+      'The defaults are fine for most forms.',
+      'Set a due time if approvals must not wait too long.',
+    ],
   },
   {
     key: 'emails',
     label: 'Emails',
     optional: true,
     hint: 'Which email people get, and when.',
-    guide: ['Templates made for this form are picked for you.', 'Change a moment only if you want a different email, or none.'],
+    guide: [
+      'Templates made for this form are picked for you.',
+      'Change a moment only if you want a different email, or none.',
+    ],
   },
   {
     key: 'review',
     label: 'Test and publish',
     hint: 'Try it on a real request, then publish.',
-    guide: ['Pick a sample request and check who would approve it.', 'Save, then select Publish. No approval is needed.'],
+    guide: [
+      'Pick a sample request and check who would approve it.',
+      'Save, then select Publish. No approval is needed.',
+    ],
   },
 ])
 
@@ -121,20 +137,49 @@ export const OPERATOR_SYMBOLS = Object.freeze({
 
 export const OPERATORS_BY_TYPE = Object.freeze({
   STRING: ['EQUALS', 'NOT_EQUALS', 'IN', 'NOT_IN', 'CONTAINS', 'IS_EMPTY', 'IS_NOT_EMPTY'],
-  NUMBER: ['EQUALS', 'NOT_EQUALS', 'IN', 'NOT_IN', 'GREATER_THAN', 'GREATER_OR_EQUAL', 'LESS_THAN', 'LESS_OR_EQUAL', 'IS_EMPTY', 'IS_NOT_EMPTY'],
-  DATE: ['EQUALS', 'NOT_EQUALS', 'GREATER_THAN', 'GREATER_OR_EQUAL', 'LESS_THAN', 'LESS_OR_EQUAL', 'IS_EMPTY', 'IS_NOT_EMPTY'],
+  NUMBER: [
+    'EQUALS',
+    'NOT_EQUALS',
+    'IN',
+    'NOT_IN',
+    'GREATER_THAN',
+    'GREATER_OR_EQUAL',
+    'LESS_THAN',
+    'LESS_OR_EQUAL',
+    'IS_EMPTY',
+    'IS_NOT_EMPTY',
+  ],
+  DATE: [
+    'EQUALS',
+    'NOT_EQUALS',
+    'GREATER_THAN',
+    'GREATER_OR_EQUAL',
+    'LESS_THAN',
+    'LESS_OR_EQUAL',
+    'IS_EMPTY',
+    'IS_NOT_EMPTY',
+  ],
 })
 export const MULTI_VALUE = Object.freeze(['IN', 'NOT_IN'])
 export const NO_VALUE = Object.freeze(['IS_EMPTY', 'IS_NOT_EMPTY'])
 
-const ORDINAL = ['', 'Direct supervisor', "Supervisor's supervisor", 'Third-line supervisor', 'Fourth-line supervisor', 'Fifth-line supervisor']
+const ORDINAL = [
+  '',
+  'Direct supervisor',
+  "Supervisor's supervisor",
+  'Third-line supervisor',
+  'Fourth-line supervisor',
+  'Fifth-line supervisor',
+]
 
 /** "Direct supervisor of Requester", "Finance Manager (role)", ... */
 export function describeApprover(rule, fields = [], roles = []) {
   const label = (key) => fields.find((f) => f.key === key)?.label ?? key
   switch (rule.type) {
     case 'EMPLOYEE':
-      return rule.displayName ? `${rule.displayName} (${rule.employeeNumber})` : `Employee ${rule.employeeNumber}`
+      return rule.displayName
+        ? `${rule.displayName} (${rule.employeeNumber})`
+        : `Employee ${rule.employeeNumber}`
     case 'ROLE':
       return `${roles.find((r) => r.roleCode === rule.roleCode)?.roleName ?? rule.roleCode} (role)`
     case 'REQUESTER':
@@ -158,7 +203,8 @@ export function describeCondition(group, fields = []) {
     if (rule.rules) return `(${describeCondition(rule, fields)})`
     const op = OPERATOR_LABELS[rule.operator] ?? rule.operator
     if (NO_VALUE.includes(rule.operator)) return `${label(rule.field)} ${op}`
-    if (MULTI_VALUE.includes(rule.operator)) return `${label(rule.field)} ${op} ${(rule.values ?? []).join(', ')}`
+    if (MULTI_VALUE.includes(rule.operator))
+      return `${label(rule.field)} ${op} ${(rule.values ?? []).join(', ')}`
     return `${label(rule.field)} ${op} ${rule.value ?? ''}`.trim()
   }
   return group.rules.map(part).join(group.op === 'OR' ? ' or ' : ' and ')
@@ -166,7 +212,10 @@ export function describeCondition(group, fields = []) {
 
 export function newLevel(levels, name = 'New level') {
   return {
-    id: localName(name, levels.map((l) => l.id)),
+    id: localName(
+      name,
+      levels.map((l) => l.id),
+    ),
     name,
     mode: 'ANY',
     quorum: null,
@@ -183,7 +232,10 @@ export function newLevel(levels, name = 'New level') {
 export function newRoute(config, name = 'New path') {
   const firstField = config.fields[0]
   return {
-    id: localName(name, config.routes.map((r) => r.id)),
+    id: localName(
+      name,
+      config.routes.map((r) => r.id),
+    ),
     name,
     condition: firstField
       ? { op: 'AND', rules: [{ field: firstField.key, operator: 'EQUALS', value: '' }] }
@@ -203,7 +255,16 @@ export function move(list, index, direction) {
 
 /** Moves one route or approval level to the position where it was dropped. */
 export function reorder(list, from, to) {
-  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= list.length || to >= list.length || from === to) return list
+  if (
+    !Number.isInteger(from) ||
+    !Number.isInteger(to) ||
+    from < 0 ||
+    to < 0 ||
+    from >= list.length ||
+    to >= list.length ||
+    from === to
+  )
+    return list
   const next = [...list]
   next.splice(to, 0, next.splice(from, 1)[0])
   return next
@@ -216,7 +277,10 @@ export function fieldUsage(config, key) {
   return {
     conditions: config.routes.filter((r) => r.condition && usesField(r.condition, key)).length,
     approvers: config.routes.reduce(
-      (n, r) => n + r.levels.filter((l) => usesField({ a: l.approvers, f: l.fyi, e: l.sla.escalateTo }, key)).length,
+      (n, r) =>
+        n +
+        r.levels.filter((l) => usesField({ a: l.approvers, f: l.fyi, e: l.sla.escalateTo }, key))
+          .length,
       0,
     ),
   }
@@ -249,7 +313,14 @@ export function linkForm(design, form, formFields) {
   // so every submission of the form finds this workflow.
   const events = form.triggerEvents?.length ? form.triggerEvents : ['SUBMIT']
   const fieldMap = suggestFieldMap(design.config.fields, formFields)
-  const added = events.map((eventCode) => ({ formId: form.formId, formName: form.formName, formCode: form.formCode, eventCode, scopeKey: '*', fieldMap: { ...fieldMap } }))
+  const added = events.map((eventCode) => ({
+    formId: form.formId,
+    formName: form.formName,
+    formCode: form.formCode,
+    eventCode,
+    scopeKey: '*',
+    fieldMap: { ...fieldMap },
+  }))
   return { ...design, bindings: [...design.bindings, ...added] }
 }
 
@@ -266,7 +337,10 @@ export function bindingGroups(bindings) {
 
 /** Applies `changes` (field map, organizations) to every binding of one form, so they stay alike. */
 export function updateFormBindings(design, formId, changes) {
-  return { ...design, bindings: design.bindings.map((b) => (b.formId === formId ? { ...b, ...changes } : b)) }
+  return {
+    ...design,
+    bindings: design.bindings.map((b) => (b.formId === formId ? { ...b, ...changes } : b)),
+  }
 }
 
 /**
@@ -279,7 +353,10 @@ export function setFormEvents(design, formId, events) {
   const pattern = mine[0]
   const kept = design.bindings.filter((b) => b.formId !== formId)
   const at = design.bindings.findIndex((b) => b.formId === formId)
-  const rebuilt = events.map((eventCode) => mine.find((b) => b.eventCode === eventCode) ?? { ...pattern, mappingId: null, eventCode })
+  const rebuilt = events.map(
+    (eventCode) =>
+      mine.find((b) => b.eventCode === eventCode) ?? { ...pattern, mappingId: null, eventCode },
+  )
   const before = kept.filter((b) => design.bindings.indexOf(b) < at)
   const after = kept.filter((b) => design.bindings.indexOf(b) > at)
   return { ...design, bindings: [...before, ...rebuilt, ...after] }
@@ -289,19 +366,42 @@ export function setFormEvents(design, formId, events) {
 export function addFormValue(design, bindingIndex, formField) {
   const { config, bindings } = design
   const formId = bindings[bindingIndex]?.formId
-  if (!formId || bindings.some((b) => b.formId !== formId) || !['STRING', 'NUMBER', 'DATE'].includes(formField.type)) return design
+  if (
+    !formId ||
+    bindings.some((b) => b.formId !== formId) ||
+    !['STRING', 'NUMBER', 'DATE'].includes(formField.type)
+  )
+    return design
   if (Object.values(bindings[bindingIndex].fieldMap).includes(formField.key)) return design
-  const key = localName(formField.label || formField.key, config.fields.map((field) => field.key))
-  const role = formField.role && !config.fields.some((field) => field.role === formField.role) ? formField.role : null
+  const key = localName(
+    formField.label || formField.key,
+    config.fields.map((field) => field.key),
+  )
+  const role =
+    formField.role && !config.fields.some((field) => field.role === formField.role)
+      ? formField.role
+      : null
   return {
     ...design,
-    config: { ...config, fields: [...config.fields, { key, label: formField.label || formField.key, type: formField.type, role }] },
+    config: {
+      ...config,
+      fields: [
+        ...config.fields,
+        { key, label: formField.label || formField.key, type: formField.type, role },
+      ],
+    },
     bindings: bindings.map((b) => ({ ...b, fieldMap: { ...b.fieldMap, [key]: formField.key } })),
   }
 }
 
 /** The main moments a form usually sends an email for; the others are optional extras. */
-export const MAIN_EMAIL_EVENTS = Object.freeze(['SUBMITTED', 'TASK_ASSIGNED', 'APPROVED', 'REJECTED', 'RETURNED'])
+export const MAIN_EMAIL_EVENTS = Object.freeze([
+  'SUBMITTED',
+  'TASK_ASSIGNED',
+  'APPROVED',
+  'REJECTED',
+  'RETURNED',
+])
 
 /**
  * Picks an email template for every moment that has none yet: the active template of that moment,
@@ -309,10 +409,19 @@ export const MAIN_EMAIL_EVENTS = Object.freeze(['SUBMITTED', 'TASK_ASSIGNED', 'A
  */
 export function autoEmails(config, templates) {
   const emails = { ...(config.emails ?? {}) }
-  for (const t of [...templates].filter((x) => x.isActive).sort((x, y) => Number(Boolean(y.publishedVersionNo)) - Number(Boolean(x.publishedVersionNo)))) {
+  const ordered = [...templates]
+    .filter((x) => x.isActive)
+    .sort((x, y) => {
+      const pubDiff = Number(Boolean(y.publishedVersionNo)) - Number(Boolean(x.publishedVersionNo))
+      if (pubDiff) return pubDiff
+      return (
+        Number(y.templateCode.startsWith('GLOBAL_')) - Number(x.templateCode.startsWith('GLOBAL_'))
+      )
+    })
+  for (const t of ordered) {
     if (!emails[t.eventCode]) emails[t.eventCode] = t.templateCode
   }
-  return { ...config, emails }
+  return { ...config, emails, emailOverrides: config.emailOverrides ?? [] }
 }
 
 /** Which designer step a server finding path belongs to. */

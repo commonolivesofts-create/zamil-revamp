@@ -8,7 +8,9 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import { createSmtpDelivery } from '../src/modules/notifications/smtpDelivery.js';
 import {
+  TEMPLATE_EVENTS,
   fieldPlaceholders,
+  globalTemplateConfigFor,
   placeholdersOf,
   renderTemplate,
   sampleContext,
@@ -345,6 +347,21 @@ describe('V2 template rules and rendering', () => {
     assert.ok(html.includes('Approved / Completed — 76%'), 'percentage bars rendered');
     assert.ok(html.includes('Completed'), 'kpi.group rendered');
     assert.ok(html.includes('One-Time Verification Code'), 'sec.otp title rendered');
+  });
+
+  it('produces valid unified Zamil Design System configs across all 12 workflow events', () => {
+    for (const eventCode of TEMPLATE_EVENTS) {
+      const cfg = globalTemplateConfigFor(eventCode, { isGlobal: true });
+      assert.equal(cfg.isGlobal, true);
+      assert.equal(cfg.design.theme, 'zamil-corporate');
+      assert.deepEqual(
+        validateTemplate(cfg, eventCode),
+        [],
+        `global config valid for ${eventCode}`,
+      );
+      const { html } = renderTemplate(cfg, sampleContext({ eventCode }), { eventCode });
+      assert.ok(html.includes('Zamil'), `renders corporate header for ${eventCode}`);
+    }
   });
 });
 
@@ -805,6 +822,92 @@ describe('V2 template API (M4b)', () => {
       '{{field.division}} is not a field of this workflow',
     );
     assert.ok(errors.includes('TEMPLATE_NOT_PUBLISHED'), 'MISSING still unknown');
+  });
+
+  it('applies unified global email standard across all workflows and supports per-form override reset', async () => {
+    const wf1 = ok(
+      await f.send('post', '/workflows', { workflowCode: 'WF_G1', workflowName: 'WF Global 1' }),
+      201,
+    );
+    const wf2 = ok(
+      await f.send('post', '/workflows', { workflowCode: 'WF_G2', workflowName: 'WF Global 2' }),
+      201,
+    );
+    const v2path = `/workflows/${wf2.workflowId}/versions/${wf2.versions[0].workflowVersionId}`;
+    const v2cur = ok(await f.get(v2path));
+    const customTpl = ok(
+      await f.send('post', '/templates', {
+        templateCode: 'CUSTOM_ASSIGN',
+        templateName: 'Custom Task Assigned',
+        eventCode: 'TASK_ASSIGNED',
+      }),
+      201,
+    );
+    const cvid = customTpl.versions[0].templateVersionId;
+    ok(await f.send('post', `${vpath(customTpl.templateId, cvid)}/publish-now`, { rowVersion: 1 }));
+    ok(
+      await f.send('put', v2path, {
+        designMode: v2cur.designMode,
+        config: {
+          ...v2cur.config,
+          emails: { TASK_ASSIGNED: 'CUSTOM_ASSIGN' },
+          emailOverrides: ['TASK_ASSIGNED'],
+        },
+        bindings: [],
+        rowVersion: v2cur.rowVersion,
+      }),
+    );
+
+    // Apply Global Standard while preserving explicit per-form override first.
+    const preserve = ok(
+      await f.send('post', '/templates/global-standard', {
+        resetOverrides: false,
+        overwriteCustom: false,
+      }),
+    );
+    assert.equal(preserve.appliedEvents, TEMPLATE_EVENTS.length);
+    assert.equal(preserve.createdTemplates, TEMPLATE_EVENTS.length);
+    assert.equal(preserve.updatedWorkflows, 2);
+
+    const v1After = ok(
+      await f.get(`/workflows/${wf1.workflowId}/versions/${wf1.versions[0].workflowVersionId}`),
+    );
+    assert.equal(v1After.config.emails.TASK_ASSIGNED, 'GLOBAL_TASK_ASSIGNED');
+    assert.equal(v1After.config.emails.APPROVED, 'GLOBAL_APPROVED');
+
+    const v2Preserved = ok(await f.get(v2path));
+    assert.equal(
+      v2Preserved.config.emails.TASK_ASSIGNED,
+      'CUSTOM_ASSIGN',
+      'explicit per-form override kept when resetOverrides=false',
+    );
+    assert.equal(
+      v2Preserved.config.emails.APPROVED,
+      'GLOBAL_APPROVED',
+      'non-overridden events still receive Global format',
+    );
+
+    // Switching custom template globally with resetOverrides=true updates every workflow right away.
+    const pushed = ok(
+      await f.send('post', `/templates/${customTpl.templateId}/apply-global`, {
+        resetOverrides: true,
+      }),
+    );
+    assert.equal(pushed.templateCode, 'CUSTOM_ASSIGN');
+    assert.equal(pushed.updatedWorkflows, 2);
+
+    const v1Synced = ok(
+      await f.get(`/workflows/${wf1.workflowId}/versions/${wf1.versions[0].workflowVersionId}`),
+    );
+    const v2Synced = ok(await f.get(v2path));
+    assert.equal(v1Synced.config.emails.TASK_ASSIGNED, 'CUSTOM_ASSIGN');
+    assert.equal(v2Synced.config.emails.TASK_ASSIGNED, 'CUSTOM_ASSIGN');
+    assert.deepEqual(v2Synced.config.emailOverrides, []);
+
+    const summary = ok(await f.get('/templates/global'));
+    const assignedSummary = summary.events.find((e) => e.eventCode === 'TASK_ASSIGNED');
+    assert.equal(assignedSummary.globalTemplate.templateCode, 'CUSTOM_ASSIGN');
+    assert.equal(assignedSummary.customOverrides, 0);
   });
 });
 

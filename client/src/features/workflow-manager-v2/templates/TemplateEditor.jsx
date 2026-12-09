@@ -12,6 +12,7 @@ import {
   DESIGN_THEMES,
   allUnknownPlaceholders,
   buildComponentGroups,
+  buildGlobalFormatConfig,
   buildPlaceholderGroups,
   renderLocalEmailPreview,
   replacePlaceholderToken,
@@ -1113,6 +1114,24 @@ export default function TemplateEditor({
               </label>
             </div>
 
+            <label className="zrv-wf2-check zrv-wf2-tplglobalcheck">
+              <input
+                type="checkbox"
+                checked={config.isGlobal === true}
+                disabled={readOnly}
+                onChange={(event) =>
+                  onChange({
+                    ...config,
+                    isGlobal: event.target.checked,
+                  })
+                }
+              />
+              <span>
+                Global Email Standard — apply automatically across all forms for{' '}
+                <b>{eventCode || 'this event'}</b>
+              </span>
+            </label>
+
             <label className="zrv-wf2-tplfield">
               <span className="zrv-wf2-tplfield__head">
                 <span>Email Subject {language === 'en' && <em className="zrv-wf2-req">*</em>}</span>
@@ -1196,6 +1215,18 @@ export default function TemplateEditor({
                     <OrvexaIcon name="layout-grid" className="size-4" />
                     Components
                     <span className="zrv-wf2-tplbtn__badge">{quickComponentList.length}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary zrv-wf2-tplbtn"
+                    title="Populate unified Zamil Corporate Design System layout for this event"
+                    onClick={() => {
+                      onChange(buildGlobalFormatConfig(eventCode, config))
+                      flashDrop()
+                    }}
+                  >
+                    <OrvexaIcon name="sparkles" className="size-4" />
+                    Use Global Format
                   </button>
                   <div className="zrv-wf2-tplinsertbox">
                     <SearchSelect

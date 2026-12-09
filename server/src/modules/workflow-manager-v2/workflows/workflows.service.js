@@ -22,7 +22,7 @@ import { createPublication } from '../publication/publication.service.js';
 import * as defaultDirectory from './directory.repository.js';
 import * as defaultDictionary from '../mapping/dictionary.repository.js';
 import * as defaultTemplates from '../templates/templates.repository.js';
-import { fieldPlaceholders, renderTemplate } from '../templates/templateModel.js';
+import { TEMPLATE_EVENTS, fieldPlaceholders, renderTemplate } from '../templates/templateModel.js';
 import * as defaultDelegations from '../delegations/delegations.repository.js';
 import {
   contextRecipients,
@@ -326,6 +326,18 @@ export function createWorkflowsService({
 
     // Email templates: published, active, for the event, and only this workflow's fields.
     const emails = config.emails ?? {};
+    const overrideSet = new Set(config.emailOverrides ?? []);
+    const globalByEvent = templates.findGlobalPublishedByEvents
+      ? await templates.findGlobalPublishedByEvents(c)
+      : new Map();
+    const effectiveEmails = {};
+    for (const event of TEMPLATE_EVENTS) {
+      if (!overrideSet.has(event) && globalByEvent.has(event)) {
+        effectiveEmails[event] = globalByEvent.get(event).templateCode;
+      } else if (emails[event]) {
+        effectiveEmails[event] = emails[event];
+      }
+    }
     const boundFormIds = [...new Set(bindings.map((binding) => binding.formId))];
     const mappedFieldKeysFor = (formId) => {
       const mapping = mappingsByForm.get(formId)?.config;
@@ -338,7 +350,7 @@ export function createWorkflowsService({
       );
     };
     const availableMappedFields = boundFormIds.map(mappedFieldKeysFor);
-    for (const [event, templateCode] of Object.entries(emails)) {
+    for (const [event, templateCode] of Object.entries(effectiveEmails)) {
       const path = `emails.${event}`;
       const published = await templates.findPublishedByCode(c, templateCode);
       if (!published) {
@@ -388,7 +400,7 @@ export function createWorkflowsService({
         }
       }
     }
-    const silent = ['TASK_ASSIGNED', 'RFI_REQUESTED'].filter((event) => !emails[event]);
+    const silent = ['TASK_ASSIGNED', 'RFI_REQUESTED'].filter((event) => !effectiveEmails[event]);
     if (silent.length) {
       findings.push(
         finding(
@@ -911,11 +923,24 @@ export function createWorkflowsService({
           linkBase,
           at,
         });
-        const emails = [];
-        for (const [event, templateCode] of Object.entries(config.emails ?? {})) {
-          const template = await templates.findPublishedByCode(c, templateCode);
+        const overrideSet = new Set(config.emailOverrides ?? []);
+        const globalByEvent = templates.findGlobalPublishedByEvents
+          ? await templates.findGlobalPublishedByEvents(c)
+          : new Map();
+        const simEmails = [];
+        const eventCodes = [
+          ...new Set([
+            ...Object.keys(config.emails ?? {}),
+            ...[...globalByEvent.keys()].filter((ev) => !overrideSet.has(ev)),
+          ]),
+        ];
+        for (const event of eventCodes) {
+          const globalTpl = !overrideSet.has(event) ? globalByEvent.get(event) : null;
+          const templateCode = globalTpl?.templateCode ?? config.emails?.[event];
+          if (!templateCode) continue;
+          const template = globalTpl ?? (await templates.findPublishedByCode(c, templateCode));
           if (!template || !template.isActive) {
-            emails.push({
+            simEmails.push({
               event,
               templateCode,
               problem: template
@@ -942,7 +967,7 @@ export function createWorkflowsService({
                 : []),
             ];
           }
-          emails.push({
+          simEmails.push({
             event,
             templateCode,
             versionNo: template.versionNo,
@@ -950,7 +975,7 @@ export function createWorkflowsService({
             ...renderTemplate(template.config, context, { eventCode: event }),
           });
         }
-        return { ...result, at: at.toISOString(), levels, emails };
+        return { ...result, at: at.toISOString(), levels, emails: simEmails };
       });
     },
 
