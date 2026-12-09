@@ -298,6 +298,95 @@
   min-height: 34px;
   padding-inline: 10px;
 }
+
+/* New-hire journey: Offer accepted -> Orientation -> Probation, at the bottom of the drawer. */
+.zrv-nhj {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-solid);
+}
+.zrv-nhj__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.zrv-nhj__steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-nhj__step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+}
+.zrv-nhj__step--done {
+  border-top-color: var(--mint);
+}
+.zrv-nhj__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.zrv-nhj__meta {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.zrv-nhj .zrv-ir-btn {
+  min-height: 32px;
+  padding-inline: 10px;
+  font-size: 12px;
+}
+.zrv-nhj__primary {
+  border-color: var(--zrv-hr-accent);
+  color: var(--zrv-hr-accent-text);
+}
+.zrv-nhj__alert {
+  padding: 10px 12px;
+  border: 1px solid var(--amber);
+  border-radius: 10px;
+  color: var(--amber-text);
+  font-size: 12px;
+}
+.zrv-nhj__choices p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.zrv-nhj__choices ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-nhj__choices .zrv-ir-btn {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+@media (max-width: 640px) {
+  .zrv-nhj__steps {
+    grid-template-columns: 1fr;
+  }
+  .zrv-nhj .zrv-ir-btn {
+    min-height: 44px;
+  }
+}
 .zrv-ir-offer-preview__bar .zrv-hr-rp-drawer__x {
   position: static;
   top: auto;

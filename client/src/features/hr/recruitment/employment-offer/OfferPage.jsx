@@ -639,6 +639,7 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
       title: 'Additional details',
       rows: [
         reviewField(T.labels.applicant, form.applicant, false, allErrors.applicant),
+        reviewField('Candidate e-mail', form.candidateEmail, false, allErrors.candidateEmail),
         reviewField(T.labels.comments, form.comments, false, allErrors.comments),
         reviewField('Actual acceptance date', enDate(record?.acceptedDate)),
       ],
@@ -936,6 +937,22 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
                   value={form.applicant}
                   onChange={set('applicant')}
                   maxLength={200}
+                />
+              </HrField>
+              <HrField
+                id="of-email"
+                label="Candidate e-mail"
+                error={errors.candidateEmail}
+                hint="The offer letter is e-mailed here when it is marked as sent."
+              >
+                <input
+                  {...fieldProps('of-email', { error: errors.candidateEmail })}
+                  type="email"
+                  autoComplete="off"
+                  className="ux-input zrv-hr-input"
+                  value={form.candidateEmail}
+                  onChange={set('candidateEmail')}
+                  maxLength={240}
                 />
               </HrField>
               <HrField id="of-com" label={T.labels.comments} error={errors.comments} wide>

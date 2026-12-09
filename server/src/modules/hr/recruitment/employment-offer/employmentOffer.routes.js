@@ -88,6 +88,11 @@ export function createEmploymentOfferRouter({
   );
   router.post('/', ...write('CREATE', { body: writeBodySchema }), controller.create);
   router.get('/:headerId', ...read('VIEW', { params: headerIdParams }), controller.get);
+  router.get(
+    '/:headerId/onboarding',
+    ...read('VIEW', { params: headerIdParams }),
+    controller.onboarding,
+  );
   router.post(
     '/:headerId/send',
     ...write('UPDATE', { params: headerIdParams, body: sendOfferBodySchema }),

@@ -47,6 +47,7 @@ export const OFFER_VALIDATION_FIELDS = Object.freeze(
       ['reqNo', 'reqNo'],
     ].map(([api, key]) => [api, { key, step: 0, label: key }]),
     ['applicant', { key: 'applicant', step: 0, label: 'Applicant / signatory' }],
+    ['candidateEmail', { key: 'candidateEmail', step: 0, label: 'Candidate e-mail' }],
     ['line.comment', { key: 'comments', step: 0, label: 'Comments' }],
     ['basic', { key: 'basic', step: 1, label: 'Basic salary', fields: ['benefits.basic.en'] }],
     ...[
@@ -176,6 +177,7 @@ export function blankOffer(today) {
     intNo: '',
     reqNo: '',
     applicant: '',
+    candidateEmail: '',
     benefits,
     comments: '',
   }
@@ -231,6 +233,7 @@ export function offerFormFromRecord(record) {
     intNo: record.intNo,
     reqNo: record.reqNo,
     applicant: record.applicant,
+    candidateEmail: record.candidateEmail ?? '',
     benefits: Object.fromEntries(
       BENEFIT_KEYS.map((key) => {
         const row = record.benefits[key]
@@ -253,6 +256,9 @@ export function offerPayload(form) {
     intNo: normalizeShortText(form.intNo),
     reqNo: normalizeShortText(form.reqNo),
     applicant: normalizeShortText(form.applicant),
+    candidateEmail: String(form.candidateEmail ?? '')
+      .trim()
+      .toLowerCase(),
     benefits: Object.fromEntries(
       BENEFIT_KEYS.map((key) => {
         const row = form.benefits[key]
@@ -295,6 +301,9 @@ export function validateOffer(form) {
   check('candidateNameAr', form.candidateNameAr, 1000, 'Arabic candidate name')
   check('position', form.position, 1000, 'Position')
   check('applicant', form.applicant, 500, 'Applicant')
+  const email = String(form.candidateEmail ?? '').trim()
+  if (email && (email.length > 240 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))
+    errors.candidateEmail = 'Enter a valid e-mail address, for example name@example.com.'
   check('comments', form.comments, 500, 'Comments', { multiline: true })
   for (const [key, type] of BENEFITS) {
     if (type !== 'date' && key !== 'basic')

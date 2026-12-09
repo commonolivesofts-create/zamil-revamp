@@ -8,13 +8,18 @@ import { searchPattern } from '../../../../database/queryHelpers.js';
 import { cachedCounts } from '../../../../shared/cache/cachedCounts.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { parsePermission } from '../../../access-control/authorization.service.js';
+import { riyadhTodayIso } from '../../../../shared/utils/date.js';
+import { logger as defaultLogger } from '../../../../shared/logger/index.js';
 import * as defaultRepository from './orientationTraining.repository.js';
 import {
+  ACTIVITY_EVENTS,
   isOrientationApprovalParticipant,
+  notifyOrientationUser,
   ORIENTATION_FORM_CODE,
 } from './orientationTraining.workflow.js';
 import { SKILLS_BY_TYPE } from './orientationTraining.validation.js';
 import {
+  activitiesWithoutHead,
   employeeType,
   isEditable,
   legacyTime,
@@ -55,6 +60,9 @@ export function createOrientationTrainingService({
   // `authorizationService.holds`; denies by default so a missing wiring never widens access.
   holds = async () => false,
   countsCache,
+  logger = defaultLogger,
+  // WF2 notification store (tests); defaults to the runtime repository.
+  notificationStore,
 }) {
   const read = (work) => withConnection(POOLS.LOW, work);
 
@@ -200,6 +208,7 @@ export function createOrientationTrainingService({
       headerId,
       department: item.department,
       departmentHead: blankToNull(item.departmentHead),
+      headEmpNo: blankToNull(item.departmentHeadEmpNo),
       orientationPeriod: orientationPeriod(timeFrom, timeTo),
       timeFrom,
       timeTo,
@@ -209,6 +218,66 @@ export function createOrientationTrainingService({
       toDate,
       orientationDays: days === null ? null : String(days),
     };
+  }
+
+  /**
+   * A schedule may be started from an employment offer (HR only) when the offer is Complete or
+   * Accepted and no other open schedule exists for it. The offer row is locked meanwhile.
+   */
+  async function assertOfferCanStartOrientation(connection, actor, table, offerId) {
+    if (!(await repository.isHrUser(connection, actor.userId))) throw forbidden();
+    if (table !== repository.TABLES.N) {
+      throw new AppError(
+        422,
+        'OFFER_LINK_UNSUPPORTED',
+        'Only Production schedules can be linked to an employment offer.',
+      );
+    }
+    const status = await repository.findOfferStatus(connection, offerId);
+    if (!status) throw notFound('Employment offer');
+    if (!['Complete', 'Accepted'].includes(status)) {
+      throw new AppError(
+        422,
+        'OFFER_NOT_READY',
+        'Orientation can be scheduled only from a complete or accepted employment offer.',
+      );
+    }
+    const existing = await repository.findOrientationForOffer(connection, offerId);
+    if (existing) {
+      throw new AppError(
+        409,
+        'ORIENTATION_EXISTS',
+        'An orientation training already exists for this employment offer.',
+        { headerId: existing },
+      );
+    }
+  }
+
+  /** Tells the schedule's creator (HR) on its workflow request that every activity has an outcome. */
+  // The recipient is the approved request's requester (an app USER_ID). CREATED_BY is not used:
+  // it holds an employee number or a user ID depending on the creator, so it cannot be mapped
+  // reliably. Never undoes the outcome: any failure here is logged and the outcome still saves.
+  async function notifyActivitiesDone(connection, headerId) {
+    if (!workflowRuntime) return;
+    try {
+      const cycles = await workflowRuntime.timeline(connection, {
+        formCode: ORIENTATION_FORM_CODE,
+        recordKey: { HEADER_ID: String(headerId) },
+      });
+      const cycle = cycles.at(-1);
+      await notifyOrientationUser(
+        connection,
+        { logger, ...(notificationStore ? { notificationStore } : {}) },
+        {
+          recipientUserId: cycle?.requesterUserId,
+          instanceId: cycle?.instanceId,
+          eventCode: ACTIVITY_EVENTS.DONE,
+          dedupeKey: `orient:${headerId}:done`,
+        },
+      );
+    } catch (error) {
+      logger.error({ err: error, headerId }, 'Orientation "activities finished" notice not sent');
+    }
   }
 
   async function replaceLines(connection, table, headerId, actorId, lines) {
@@ -225,6 +294,8 @@ export function createOrientationTrainingService({
         const flag = await repository.resolveFlag(connection, body.empNo);
         if (!flag) throw notFound('Current employee assignment');
         const table = repository.TABLES[flag];
+        const offerId = blankToNull(body.offerId);
+        if (offerId) await assertOfferCanStartOrientation(connection, actor, table, offerId);
         const uuid = randomUUID();
         // Scheduled By: the signed-in user's name (legacy returnRec; "IT" when none is found).
         const actorName =
@@ -247,6 +318,7 @@ export function createOrientationTrainingService({
           employee.division,
         );
         await repository.registerFlag(connection, headerId, table.tableName);
+        if (offerId) await repository.setOfferLink(connection, headerId, offerId);
         for (const item of body.lines) {
           await repository.insertLine(
             connection,
@@ -295,7 +367,20 @@ export function createOrientationTrainingService({
 
     async list(
       actor,
-      { flag, page, pageSize, search, status, empNo, empType, dateFrom, dateTo, sortBy, sortDir },
+      {
+        flag,
+        page,
+        pageSize,
+        search,
+        status,
+        empNo,
+        empType,
+        dateFrom,
+        dateTo,
+        activity,
+        sortBy,
+        sortDir,
+      },
     ) {
       const table = repository.TABLES[flag];
       const filters = {
@@ -305,6 +390,7 @@ export function createOrientationTrainingService({
         empType,
         dateFrom,
         dateTo,
+        activity,
       };
       // Legacy newhiretrain_list: HR sees every request of the variant, others their own.
       return read(async (connection) => {
@@ -327,6 +413,68 @@ export function createOrientationTrainingService({
         const lines = await repository.listLines(connection, table, headerId);
         const approval = await approvalState(connection, table, headerId);
         return { ...header, flag: table === repository.TABLES.Y ? 'Y' : 'N', lines, approval };
+      });
+    },
+
+    /** The signed-in department head's activities on approved schedules (PENDING or DONE). */
+    async myActivities(actor, { state = 'PENDING' } = {}) {
+      if (!actor.employeeNumber) return [];
+      return read((connection) =>
+        repository.listHeadActivities(connection, { headEmpNo: actor.employeeNumber, state }),
+      );
+    },
+
+    /**
+     * A department head (or HR) records Completed / Not completed on one activity of an approved
+     * schedule, from its first day on. The outcome can be corrected until every activity has one;
+     * the last outcome tells the schedule's creator that the orientation is finished.
+     */
+    async recordActivityOutcome(actor, headerId, lineId, { outcome, remarks }) {
+      return withTransaction(POOLS.LOW, async (connection) => {
+        // Serialise outcomes per schedule: with the header row locked, the head recording the
+        // last outcome always sees every other outcome committed (pending === 0 → notify once).
+        if (!(await repository.lockScheduleHeader(connection, headerId))) {
+          throw notFound('Orientation activity');
+        }
+        const activity = await repository.findActivity(connection, headerId, lineId);
+        if (!activity) throw notFound('Orientation activity');
+        const isHead =
+          actor.employeeNumber &&
+          String(activity.departmentHeadEmpNo) === String(actor.employeeNumber);
+        if (!isHead && !(await repository.isHrUser(connection, actor.userId))) throw forbidden();
+        if (statusLabel(activity.headerStatus) !== 'Approved' || !activity.activityStatus) {
+          throw new AppError(
+            409,
+            'ACTIVITY_NOT_OPEN',
+            'Activities can be signed off only after the orientation schedule is approved.',
+          );
+        }
+        if (activity.fromDate && activity.fromDate > riyadhTodayIso()) {
+          throw new AppError(
+            409,
+            'ACTIVITY_NOT_STARTED',
+            `This activity starts on ${activity.fromDate}; record its outcome from that day.`,
+          );
+        }
+        const before = await repository.activityProgress(connection, headerId);
+        if (before.pending === 0) {
+          throw new AppError(
+            409,
+            'ACTIVITIES_CLOSED',
+            'Every activity of this orientation already has an outcome.',
+          );
+        }
+        await repository.setActivityOutcome(connection, {
+          headerId,
+          lineId,
+          outcome,
+          remarks: blankToNull(remarks),
+          // Always the app USER_ID, so the column holds one kind of identifier.
+          actedBy: actor.userId,
+        });
+        const progress = await repository.activityProgress(connection, headerId);
+        if (progress.pending === 0) await notifyActivitiesDone(connection, headerId);
+        return { headerId, lineId, outcome, progress };
       });
     },
 
@@ -360,6 +508,17 @@ export function createOrientationTrainingService({
             status === 'Approved'
               ? 'This orientation training is already approved.'
               : 'This orientation training is already in approval.',
+          );
+        }
+        const missingHeads = activitiesWithoutHead(
+          await repository.listLines(connection, table, headerId),
+        );
+        if (missingHeads.length) {
+          throw new AppError(
+            422,
+            'DEPARTMENT_HEAD_REQUIRED',
+            `Choose a department head from the list for every activity before submitting: ${missingHeads.join(', ')}.`,
+            { activities: missingHeads },
           );
         }
         if (!(await workflowRuntime.isLive(connection, ORIENTATION_FORM_CODE))) throw notLive();

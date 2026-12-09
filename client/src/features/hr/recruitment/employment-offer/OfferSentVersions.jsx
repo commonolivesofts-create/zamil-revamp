@@ -12,6 +12,7 @@ export function OfferSentVersions({ record, canUpdate, dirty, pending, printOffe
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const { offerId, offerDate, status } = record
+  const candidateEmail = record.candidateEmail || ''
 
   useEffect(() => {
     const controller = new AbortController()
@@ -36,7 +37,11 @@ export function OfferSentVersions({ record, canUpdate, dirty, pending, printOffe
     setNotice('')
     try {
       const version = await service.markSent(offerId, acceptByDate)
-      setNotice(`${version.offerNumber}, version ${version.versionNo}, recorded as sent.`)
+      setNotice(
+        version.alreadySent
+          ? `${version.offerNumber}, version ${version.versionNo}, was already sent with these terms; no new e-mail was sent.`
+          : `${version.offerNumber}, version ${version.versionNo}, was e-mailed to ${version.emailedTo || candidateEmail} and recorded as sent.`,
+      )
       setHistory(await service.listSentVersions(offerId))
     } catch (failure) {
       setError(failure?.message || 'Could not mark this offer as sent. Try again.')
@@ -85,7 +90,11 @@ export function OfferSentVersions({ record, canUpdate, dirty, pending, printOffe
       )}
       {canSend && (
         <>
-          <p>Record this after sending the saved offer outside the app.</p>
+          <p>
+            {candidateEmail
+              ? `Marking the offer as sent e-mails the saved offer letter to ${candidateEmail}.`
+              : 'Add the candidate’s e-mail address to the offer and save it before marking it as sent.'}
+          </p>
           <div className="zrv-hr-offer-acceptance__controls">
             <HrField id="of-accept-by-date" label="Accept by" required>
               <input
@@ -105,9 +114,13 @@ export function OfferSentVersions({ record, canUpdate, dirty, pending, printOffe
               type="button"
               className="btn-primary zrv-hr-btn"
               onClick={markSent}
-              disabled={busy || pending || dirty}
+              disabled={busy || pending || dirty || !candidateEmail}
             >
-              {versions.length ? 'Mark revision as sent' : 'Mark as sent'}
+              {busy
+                ? 'Sending…'
+                : versions.length
+                  ? 'E-mail revision and mark as sent'
+                  : 'E-mail offer and mark as sent'}
             </button>
           </div>
           {dirty && <small>Save your changes before marking the offer as sent.</small>}

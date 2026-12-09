@@ -494,6 +494,7 @@ function offerRecord(data) {
     intNo: offerText(data.intNo),
     reqNo,
     applicant: offerText(data.applicant),
+    candidateEmail: offerText(data.candidateEmail),
     benefits,
     comments: offerText(line.comment),
     currency: 'SAR',
@@ -562,6 +563,7 @@ function backendOfferPayload(body) {
     to: String(body.salutation ?? '').trim(),
     toArabic: String(body.salutationAr ?? '').trim(),
     applicant: String(body.applicant ?? '').trim(),
+    candidateEmail: String(body.candidateEmail ?? '').trim(),
     intNo: String(body.intNo ?? '').trim(),
     line,
   }
@@ -1250,6 +1252,23 @@ export function createOfferService({ client }) {
       const { data } = await client.get(`${OFFERS_BASE}/${segment(id)}/versions/${segment(versionNo)}`)
       return offerRecord({ ...data.snapshot, offerNumber: data.offerNumber })
     },
+    // New-hire journey (HR only): eligibility, the matching EBS employees and the linked
+    // orientation / probation. `reason` is NOT_AN_EMPLOYEE when EBS has not created the hire yet.
+    async getOnboarding(id, { signal } = {}) {
+      const { data } = await client.get(`${OFFERS_BASE}/${segment(id)}/onboarding`, {
+        signal,
+        retryRead: false,
+      })
+      return {
+        offerId: data?.offerId ?? id,
+        candidateName: data?.candidateName ?? '',
+        eligible: Boolean(data?.eligible),
+        reason: data?.reason ?? null,
+        employeeMatches: Array.isArray(data?.employeeMatches) ? data.employeeMatches : [],
+        orientation: data?.orientation ?? null,
+        probation: data?.probation ?? null,
+      }
+    },
   })
 }
 
@@ -1295,6 +1314,7 @@ export function createOrientationService({ client }) {
       }),
       fromDate: dateOnly(data.fromOrient),
       toDate: dateOnly(data.toOrient),
+      offerId: textValue(data.offerId),
       scheduledByName: textValue(data.orientationBy),
       lines: Object.freeze(
         data.lines.map((line) =>
@@ -1309,6 +1329,10 @@ export function createOrientationService({ client }) {
             timeTo: textValue(line.timeTo),
             orientationPeriod: textValue(line.orientationPeriod),
             remarks: textValue(line.remarks),
+            departmentHeadEmpNo: textValue(line.departmentHeadEmpNo),
+            activityStatus: textValue(line.activityStatus),
+            activityRemarks: textValue(line.activityRemarks),
+            actedAt: textValue(line.actedAt),
           }),
         ),
       ),
@@ -1368,6 +1392,16 @@ export function createOrientationService({ client }) {
       workflowEnd: dateOnly(data.workflowEnd),
       lastAction: textValue(data.lastAction),
       updatedAt: data.createdAt ?? null,
+      // Department-head sign-off counts; null until the schedule is approved.
+      activityProgress: data.activityProgress
+        ? Object.freeze({
+            total: Number(data.activityProgress.total) || 0,
+            completed: Number(data.activityProgress.completed) || 0,
+            notCompleted: Number(data.activityProgress.notCompleted) || 0,
+            pending: Number(data.activityProgress.pending) || 0,
+            overdue: Number(data.activityProgress.overdue) || 0,
+          })
+        : null,
     })
   const readEmployee = (item) =>
     Object.freeze({
@@ -1476,8 +1510,10 @@ export function createOrientationService({ client }) {
         throw new ApiError('Choose a valid orientation table.', {
           code: 'INVALID_PARAMS',
         })
+      // The activity filter applies to Production (N) only; the server refuses it on Shared.
+      const sent = flag === 'N' ? filters : { ...filters, activity: undefined }
       const result = await client.get(ORIENTATION_BASE, {
-        params: { ...listParams(filters), flag, page, pageSize: limit },
+        params: { ...listParams(sent), flag, page, pageSize: limit },
         signal,
       })
       if (!Array.isArray(result.data) || !result.pagination)
@@ -1497,10 +1533,13 @@ export function createOrientationService({ client }) {
       const payload = {
         empNo: body.employee.employeeNumber,
         fromOrient: body.fromOrient,
+        // Only a new schedule started from an accepted employment offer carries the link.
+        ...(!id && body.offerId ? { offerId: String(body.offerId) } : {}),
         lines: body.lines.map((line) => ({
           ...(line.lineId ? { lineId: line.lineId } : {}),
           department: line.department,
           departmentHead: line.departmentHead || '',
+          departmentHeadEmpNo: line.departmentHeadEmpNo || '',
           fromDate: line.fromDate || '',
           toDate: line.toDate || '',
           timeFrom: line.timeFrom || '',
@@ -1540,6 +1579,21 @@ export function createOrientationService({ client }) {
         record: await getById(id, { flag }),
         eventCode: result.data?.eventCode ?? 'SUBMIT',
       }
+    },
+    // Department-head sign-off: the signed-in head's activities on approved schedules.
+    async myActivities(state = 'PENDING', { signal } = {}) {
+      const result = await client.get(`${ORIENTATION_BASE}/activities/mine`, {
+        params: { state },
+        signal,
+      })
+      return Array.isArray(result.data) ? result.data : []
+    },
+    async recordActivityOutcome(headerId, lineId, { outcome, remarks = '' }) {
+      const result = await client.put(
+        `${ORIENTATION_BASE}/${segment(headerId)}/lines/${segment(lineId)}/outcome`,
+        { outcome, remarks },
+      )
+      return result.data
     },
   })
 }
@@ -1839,6 +1893,25 @@ export function createProbationService({ client }) {
         grade: '',
         departmentName: String(data?.dept?.name ?? ''),
       })
+    },
+    // New-hire journey: probation end (joining date + offer's period) and orientation outcomes
+    // of one employee of the hierarchy.
+    async newHireContext(empNo, { signal } = {}) {
+      const { data } = await client.get(`${PROBATION_BASE}/lookups/new-hire`, {
+        params: { empNo },
+        signal,
+        retryRead: false,
+      })
+      return data ?? null
+    },
+    // New hires of the hierarchy whose probation ends within `withinDays` and who have no
+    // evaluation yet, overdue first.
+    async dueEvaluations(withinDays = 30, { signal } = {}) {
+      const { data } = await client.get(`${PROBATION_BASE}/lookups/due`, {
+        params: { withinDays },
+        signal,
+      })
+      return Array.isArray(data) ? data : []
     },
     // The signed-in user's reporting hierarchy (legacy rule), filtered on the server by name or
     // employee number; a blank search lists the first matches. Details load on selection.

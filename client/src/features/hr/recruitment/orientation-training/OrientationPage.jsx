@@ -99,6 +99,14 @@ const flagFrom = (search) => {
   const flag = new URLSearchParams(search).get('flag')
   return ORIENTATION_FLAGS.includes(flag) ? flag : undefined
 }
+// A new schedule started from an accepted employment offer: ?offerId=&empNo= (offer drawer).
+const DIGITS = /^\d{1,15}$/
+const offerStartFrom = (search) => {
+  const params = new URLSearchParams(search)
+  const offerId = params.get('offerId') ?? ''
+  const empNo = params.get('empNo') ?? ''
+  return DIGITS.test(offerId) && DIGITS.test(empNo) ? { offerId, empNo } : null
+}
 
 export default function OrientationPage() {
   const { search } = useLocation()
@@ -120,13 +128,17 @@ export default function OrientationPage() {
 
 function OrientationEditor({ lookups, record: savedRecord }) {
   const navigate = useNavigate()
+  const { search } = useLocation()
   const { user } = useAuth()
   const permissions = usePermissions()
+  const [offerStart] = useState(() => (savedRecord ? null : offerStartFrom(search)))
   const editor = useRecruitmentForm({
     basePath: BASE,
     idKey: 'scheduleId',
     record: savedRecord,
-    initialForm: savedRecord ? orientationFormFromRecord(savedRecord) : blankOrientation(),
+    initialForm: savedRecord
+      ? orientationFormFromRecord(savedRecord)
+      : blankOrientation(offerStart?.offerId ?? ''),
     validationFields: ({ lines }) => orientationValidationFields(lines),
   })
   const { form, record, step, setStep, patch } = editor
@@ -221,15 +233,26 @@ function OrientationEditor({ lookups, record: savedRecord }) {
     try {
       const setup = await service.employeeSetup(picked.employeeNumber)
       if (requestId !== setupRequest.current) return
-      patch((current) => ({
-        employee: setup.employee,
-        flag: setup.flag,
-        lines: setup.departments.map((department) => ({
-          ...emptyLine(department),
-          fromDate: current.fromOrient,
-          toDate: current.fromOrient,
-        })),
-      }))
+      patch((current) => {
+        // From an offer: start on the EBS joining date, or today when that has passed.
+        const joining = setup.employee?.startDate
+        const fromOrient =
+          current.offerId && !current.fromOrient
+            ? isIsoDate(joining) && joining >= businessToday()
+              ? joining
+              : businessToday()
+            : current.fromOrient
+        return {
+          employee: setup.employee,
+          flag: setup.flag,
+          fromOrient,
+          lines: setup.departments.map((department) => ({
+            ...emptyLine(department),
+            fromDate: fromOrient,
+            toDate: fromOrient,
+          })),
+        }
+      })
     } catch (error) {
       if (requestId !== setupRequest.current) return
       setSetupError(error?.message || T.errors.setup)
@@ -238,6 +261,14 @@ function OrientationEditor({ lookups, record: savedRecord }) {
       if (requestId === setupRequest.current) setSetupLoading(false)
     }
   }
+  // Prefill once from the offer drawer: the employee the offer was matched to in EBS.
+  const offerPrefilled = useRef(false)
+  useEffect(() => {
+    if (!offerStart || offerPrefilled.current) return
+    offerPrefilled.current = true
+    void pickEmployee({ employeeNumber: offerStart.empNo })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offerStart])
   // Leaving with unsaved answers asks first (New form and Report); the report
   // opens on this schedule's table (Shared or Plant).
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
@@ -253,7 +284,7 @@ function OrientationEditor({ lookups, record: savedRecord }) {
         async ({ saved }) => {
           const result = await service.save(
             editor.recordId,
-            { employee, fromOrient: form.fromOrient, lines },
+            { employee, fromOrient: form.fromOrient, lines, offerId: form.offerId },
             { flag: record?.flag },
           )
           saved(result)
@@ -286,7 +317,7 @@ function OrientationEditor({ lookups, record: savedRecord }) {
           if (!current || editor.dirty) {
             current = await service.save(
               editor.recordId,
-              { employee, fromOrient: form.fromOrient, lines },
+              { employee, fromOrient: form.fromOrient, lines, offerId: form.offerId },
               { flag: record?.flag },
             )
             saved(current)
@@ -483,6 +514,12 @@ function OrientationEditor({ lookups, record: savedRecord }) {
         {step === 0 && (
           <>
             <StepHead {...T.heads[0]} />
+            {form.offerId && (
+              <p className="zrv-hr-note" role="note">
+                Started from employment offer #{form.offerId}. Review the prefilled details and
+                complete the schedule.
+              </p>
+            )}
             <EmployeeLookup
               id="ori-name"
               label={T.labels.name}
@@ -662,9 +699,14 @@ function OrientationEditor({ lookups, record: savedRecord }) {
                                 error={errors[orientationLineKey(index, 'departmentHead')]}
                                 placeholder={T.placeholders.head}
                                 onChange={(option) =>
-                                  updateLine(index, { departmentHead: option.code })
+                                  updateLine(index, {
+                                    departmentHead: option.code,
+                                    departmentHeadEmpNo: option.description || '',
+                                  })
                                 }
-                                onClear={() => updateLine(index, { departmentHead: '' })}
+                                onClear={() =>
+                                  updateLine(index, { departmentHead: '', departmentHeadEmpNo: '' })
+                                }
                               />
                             </HrField>
                           </div>

@@ -45,6 +45,7 @@ import {
   OfferReportPage,
   OrientationPage,
   OrientationReportPage,
+  OrientationActivitiesPage,
   ProbationPage,
   ProbationReportPage,
   EmployeeReportPage,
@@ -307,6 +308,11 @@ export const router = createBrowserRouter([
                     path: 'hr/recruitment/orientation/report',
                     handle: { routeId: 'hr-orientation-report' },
                     element: <OrientationReportPage />,
+                  },
+                  {
+                    path: 'hr/recruitment/orientation/activities',
+                    handle: { routeId: 'hr-orientation-activities' },
+                    element: <OrientationActivitiesPage />,
                   },
                   {
                     path: 'hr/recruitment/orientation/:scheduleId',

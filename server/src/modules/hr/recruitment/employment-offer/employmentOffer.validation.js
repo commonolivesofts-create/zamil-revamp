@@ -137,6 +137,8 @@ export const writeBodySchema = Joi.object({
   to: text(50),
   toArabic: text(50),
   applicant: text(200),
+  // Where the offer letter is e-mailed when HR marks it as sent (required only to send).
+  candidateEmail: Joi.string().trim().lowercase().email({ tlds: false }).max(240).allow('', null),
   intNo: requiredText(100),
   reqNo: requisitionNoValue.optional(),
   line: lineSchema.required(),

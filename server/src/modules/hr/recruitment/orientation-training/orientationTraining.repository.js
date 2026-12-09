@@ -4,8 +4,26 @@ import { ORACLE_ID_COLUMN as ID, executeRows as rows } from '../../../../databas
 import { hasHrLookupTag } from '../../shared/hrAccess.repository.js';
 import { divisionName, fromStoredDate, statusLabel } from './orientationTraining.rules.js';
 
-const HEADER_FETCH = Object.freeze({ HEADER_ID: ID, CREATED_BY: ID, ATTRIBUTE2: ID });
-const LINE_FETCH = Object.freeze({ DEP_LINE_ID: ID, HEADER_ID: ID, CREATED_BY: ID });
+const HEADER_FETCH = Object.freeze({
+  HEADER_ID: ID,
+  CREATED_BY: ID,
+  ATTRIBUTE2: ID,
+  OFFER_HEADER_ID: ID,
+});
+const LINE_FETCH = Object.freeze({
+  DEP_LINE_ID: ID,
+  HEADER_ID: ID,
+  CREATED_BY: ID,
+  HEAD_EMP_NUMBER: ID,
+  ACTED_BY: ID,
+});
+
+/** Activity outcomes a department head records on an approved schedule's line. */
+export const ACTIVITY_STATUS = Object.freeze({
+  PENDING: 'PENDING',
+  COMPLETED: 'COMPLETED',
+  NOT_COMPLETED: 'NOT_COMPLETED',
+});
 
 export const TABLES = Object.freeze({
   Y: Object.freeze({
@@ -42,6 +60,7 @@ const mapHeader = (row) => ({
   position: row.EMP_POSITION,
   type: row.EMP_TYPE,
   reqType: row.REQ_TYPE,
+  offerId: row.OFFER_HEADER_ID ?? null,
 });
 const mapLine = (row) => ({
   lineId: row.DEP_LINE_ID,
@@ -57,7 +76,22 @@ const mapLine = (row) => ({
   fromDate: fromStoredDate(row.FROM_DATE),
   toDate: fromStoredDate(row.TO_DATE),
   orientationDays: row.ORIENTATION_DAYS,
+  departmentHeadEmpNo: row.HEAD_EMP_NUMBER ?? null,
+  activityStatus: row.ACTIVITY_STATUS ?? null,
+  activityRemarks: row.ACTIVITY_REMARKS ?? null,
+  actedBy: row.ACTED_BY ?? null,
+  actedAt: row.ACTED_AT ?? null,
 });
+
+// The new-hire journey columns exist only on the Production tables (20261210_new_hire_journey);
+// legacy Shared Services rows are read without them.
+const isProduction = (table) => table === TABLES.N;
+const headerJourneyColumns = (table) => (isProduction(table) ? ', OFFER_HEADER_ID' : '');
+const lineJourneyColumns = (table) =>
+  isProduction(table)
+    ? `, HEAD_EMP_NUMBER, ACTIVITY_STATUS, ACTIVITY_REMARKS, ACTED_BY,
+            TO_CHAR(ACTED_AT, 'YYYY-MM-DD"T"HH24:MI:SS') AS ACTED_AT`
+    : '';
 
 /**
  * The variant of a new request. Legacy nht-new.php sets the hidden flag to employee.FLAG, which the
@@ -157,15 +191,52 @@ export async function registerFlag(connection, headerId, tableName) {
 
 /** Inserts one line; DEP_LINE_ID is assigned by the line table's identity column. */
 export async function insertLine(connection, table, line) {
+  const { headEmpNo = null, ...binds } = line;
+  const production = isProduction(table);
   await connection.execute(
     `INSERT INTO ${table.line}
        (HEADER_ID, DEPARTMENT, DEPARTMENT_HEAD, ORIENTATION_PERIOD,
-        TIME_FROM, TIME_TO, REMARKS, CREATED_BY, CREATION_DATE, FROM_DATE, TO_DATE, ORIENTATION_DAYS)
+        TIME_FROM, TIME_TO, REMARKS, CREATED_BY, CREATION_DATE, FROM_DATE, TO_DATE, ORIENTATION_DAYS
+        ${production ? ', HEAD_EMP_NUMBER' : ''})
      VALUES (:headerId, :department, :departmentHead, :orientationPeriod,
              :timeFrom, :timeTo, :remarks, :createdBy, SYSDATE,
-             TO_DATE(:fromDate, 'YYYY-MM-DD'), TO_DATE(:toDate, 'YYYY-MM-DD'), :orientationDays)`,
-    line,
+             TO_DATE(:fromDate, 'YYYY-MM-DD'), TO_DATE(:toDate, 'YYYY-MM-DD'), :orientationDays
+             ${production ? ', :headEmpNo' : ''})`,
+    production ? { ...binds, headEmpNo } : binds,
   );
+}
+
+/** Links a Production schedule to the employment offer it was started from. */
+export async function setOfferLink(connection, headerId, offerId) {
+  await connection.execute(
+    `UPDATE ${TABLES.N.header} SET OFFER_HEADER_ID = :offerId WHERE HEADER_ID = :headerId`,
+    { headerId, offerId },
+  );
+}
+
+/** Status of the employment offer (null when it does not exist). */
+export async function findOfferStatus(connection, offerId) {
+  // FOR UPDATE: concurrent "create training" requests for one offer queue here, so the
+  // second sees the first's linked schedule instead of linking a duplicate.
+  const [row] = await rows(
+    connection,
+    `SELECT STATUS FROM XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T WHERE HEADER_ID = :offerId FOR UPDATE`,
+    { offerId },
+  );
+  return row ? row.STATUS : null;
+}
+
+/** An existing non-cancelled schedule started from the offer, if any. */
+export async function findOrientationForOffer(connection, offerId) {
+  const [row] = await rows(
+    connection,
+    `SELECT HEADER_ID FROM ${TABLES.N.header}
+      WHERE OFFER_HEADER_ID = :offerId AND UPPER(NVL(STATUS, 'Draft')) <> 'CANCELLED'
+      FETCH FIRST 1 ROWS ONLY`,
+    { offerId },
+    { HEADER_ID: ID },
+  );
+  return row ? row.HEADER_ID : null;
 }
 
 /** The registered variant ('SHARED' / 'PRODUCTION'), or null (legacy shared rows have none). */
@@ -197,7 +268,7 @@ export async function findHeader(connection, table, headerId) {
             TO_CHAR(STARTING_DATE, 'YYYY-MM-DD') AS STARTING_DATE,
             ORIENTATION_SCHEDULE_BY, STATUS, CREATED_BY,
             TO_CHAR(CREATION_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS CREATION_DATE,
-            ATTRIBUTE2, ATTRIBUTE4, ATTRIBUTE5, EMP_POSITION, EMP_TYPE, REQ_TYPE
+            ATTRIBUTE2, ATTRIBUTE4, ATTRIBUTE5, EMP_POSITION, EMP_TYPE, REQ_TYPE${headerJourneyColumns(table)}
        FROM ${table.header} WHERE HEADER_ID = :headerId`,
     { headerId },
     HEADER_FETCH,
@@ -212,7 +283,7 @@ export async function listLines(connection, table, headerId) {
             TIME_FROM, TIME_TO, REMARKS, CREATED_BY,
             TO_CHAR(CREATION_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS CREATION_DATE,
             TO_CHAR(FROM_DATE, 'YYYY-MM-DD') AS FROM_DATE,
-            TO_CHAR(TO_DATE, 'YYYY-MM-DD') AS TO_DATE, ORIENTATION_DAYS
+            TO_CHAR(TO_DATE, 'YYYY-MM-DD') AS TO_DATE, ORIENTATION_DAYS${lineJourneyColumns(table)}
        FROM ${table.line} WHERE HEADER_ID = :headerId ORDER BY DEP_LINE_ID ASC`,
     { headerId },
     LINE_FETCH,
@@ -242,6 +313,157 @@ export async function setWorkflowStatus(connection, table, headerId, status) {
     { status, headerId },
   );
   return result.rowsAffected === 1;
+}
+
+// --- Department-head activity sign-off (Production only; 20261210_new_hire_journey) ------------
+
+/** Opens every not-yet-started line of an approved schedule for its head's outcome. */
+export async function startActivities(connection, headerId) {
+  const result = await connection.execute(
+    `UPDATE ${TABLES.N.line} SET ACTIVITY_STATUS = 'PENDING'
+      WHERE HEADER_ID = :headerId AND ACTIVITY_STATUS IS NULL`,
+    { headerId },
+  );
+  return result.rowsAffected ?? 0;
+}
+
+/** The active app user of each department head on the schedule (heads without an account are skipped). */
+export async function findHeadUsers(connection, headerId) {
+  const result = await rows(
+    connection,
+    `SELECT L.HEAD_EMP_NUMBER, MIN(U.USER_ID) AS USER_ID
+       FROM ${TABLES.N.line} L
+       JOIN XX_ZRV_USERS U ON U.EMPLOYEE_NUMBER = L.HEAD_EMP_NUMBER AND U.ACCOUNT_STATUS = 'ACTIVE'
+      WHERE L.HEADER_ID = :headerId AND L.HEAD_EMP_NUMBER IS NOT NULL
+      GROUP BY L.HEAD_EMP_NUMBER`,
+    { headerId },
+    { HEAD_EMP_NUMBER: ID, USER_ID: ID },
+  );
+  return result.map((row) => ({ empNo: row.HEAD_EMP_NUMBER, userId: row.USER_ID }));
+}
+
+/** Locks a Production schedule header (serialises activity outcomes); false when missing. */
+export async function lockScheduleHeader(connection, headerId) {
+  const [row] = await rows(
+    connection,
+    `SELECT HEADER_ID FROM ${TABLES.N.header} WHERE HEADER_ID = :headerId FOR UPDATE`,
+    { headerId },
+    { HEADER_ID: ID },
+  );
+  return Boolean(row);
+}
+
+const ACTIVITY_COLUMNS = `L.DEP_LINE_ID, L.HEADER_ID, L.DEPARTMENT, L.DEPARTMENT_HEAD, L.HEAD_EMP_NUMBER,
+            TO_CHAR(L.FROM_DATE, 'YYYY-MM-DD') AS FROM_DATE, TO_CHAR(L.TO_DATE, 'YYYY-MM-DD') AS TO_DATE,
+            L.TIME_FROM, L.TIME_TO, L.REMARKS, L.ACTIVITY_STATUS, L.ACTIVITY_REMARKS, L.ACTED_BY,
+            TO_CHAR(L.ACTED_AT, 'YYYY-MM-DD"T"HH24:MI:SS') AS ACTED_AT,
+            H.EMPLOYEE_NUMBER, H.EMPLOYEE_NAME, H.EMP_POSITION, H.ATTRIBUTE5, H.STATUS AS HEADER_STATUS`;
+const ACTIVITY_FETCH = Object.freeze({
+  DEP_LINE_ID: ID,
+  HEADER_ID: ID,
+  HEAD_EMP_NUMBER: ID,
+  ACTED_BY: ID,
+  EMPLOYEE_NUMBER: ID,
+});
+const mapActivity = (row) => ({
+  lineId: row.DEP_LINE_ID,
+  headerId: row.HEADER_ID,
+  reference: row.ATTRIBUTE5,
+  activity: row.DEPARTMENT,
+  departmentHead: row.DEPARTMENT_HEAD,
+  departmentHeadEmpNo: row.HEAD_EMP_NUMBER,
+  fromDate: row.FROM_DATE,
+  toDate: row.TO_DATE,
+  timeFrom: row.TIME_FROM,
+  timeTo: row.TIME_TO,
+  remarks: row.REMARKS,
+  activityStatus: row.ACTIVITY_STATUS,
+  activityRemarks: row.ACTIVITY_REMARKS,
+  actedBy: row.ACTED_BY,
+  actedAt: row.ACTED_AT,
+  empNo: row.EMPLOYEE_NUMBER,
+  empname: row.EMPLOYEE_NAME,
+  position: row.EMP_POSITION,
+  headerStatus: row.HEADER_STATUS,
+});
+
+/** A head's activities on approved schedules: PENDING (still open) or DONE (outcome recorded). */
+export async function listHeadActivities(connection, { headEmpNo, state }) {
+  const statusSql =
+    state === 'DONE'
+      ? `L.ACTIVITY_STATUS IN ('COMPLETED', 'NOT_COMPLETED')`
+      : `L.ACTIVITY_STATUS = 'PENDING'`;
+  const result = await rows(
+    connection,
+    `SELECT ${ACTIVITY_COLUMNS}
+       FROM ${TABLES.N.line} L
+       JOIN ${TABLES.N.header} H ON H.HEADER_ID = L.HEADER_ID
+      WHERE L.HEAD_EMP_NUMBER = :headEmpNo AND UPPER(H.STATUS) = 'APPROVED' AND ${statusSql}
+      ORDER BY L.FROM_DATE ASC NULLS LAST, L.DEP_LINE_ID ASC
+      FETCH FIRST 200 ROWS ONLY`,
+    { headEmpNo },
+    ACTIVITY_FETCH,
+  );
+  return result.map(mapActivity);
+}
+
+/** One activity line with its schedule, locked for the outcome update. */
+export async function findActivity(connection, headerId, lineId) {
+  const [row] = await rows(
+    connection,
+    `SELECT ${ACTIVITY_COLUMNS}
+       FROM ${TABLES.N.line} L
+       JOIN ${TABLES.N.header} H ON H.HEADER_ID = L.HEADER_ID
+      WHERE L.HEADER_ID = :headerId AND L.DEP_LINE_ID = :lineId`,
+    { headerId, lineId },
+    ACTIVITY_FETCH,
+  );
+  return row ? mapActivity(row) : null;
+}
+
+export async function setActivityOutcome(
+  connection,
+  { headerId, lineId, outcome, remarks, actedBy },
+) {
+  const result = await connection.execute(
+    `UPDATE ${TABLES.N.line}
+        SET ACTIVITY_STATUS = :outcome, ACTIVITY_REMARKS = :remarks, ACTED_BY = :actedBy, ACTED_AT = SYSDATE
+      WHERE HEADER_ID = :headerId AND DEP_LINE_ID = :lineId`,
+    { headerId, lineId, outcome, remarks, actedBy },
+  );
+  return result.rowsAffected === 1;
+}
+
+/** Activity counts of a schedule: total, completed, notCompleted, pending. */
+export async function activityProgress(connection, headerId) {
+  const [row] = await rows(
+    connection,
+    `SELECT COUNT(*) AS TOTAL,
+            SUM(CASE WHEN ACTIVITY_STATUS = 'COMPLETED' THEN 1 ELSE 0 END) AS COMPLETED,
+            SUM(CASE WHEN ACTIVITY_STATUS = 'NOT_COMPLETED' THEN 1 ELSE 0 END) AS NOT_COMPLETED,
+            SUM(CASE WHEN ACTIVITY_STATUS = 'PENDING' THEN 1 ELSE 0 END) AS PENDING
+       FROM ${TABLES.N.line} WHERE HEADER_ID = :headerId`,
+    { headerId },
+  );
+  return {
+    total: Number(row?.TOTAL ?? 0),
+    completed: Number(row?.COMPLETED ?? 0),
+    notCompleted: Number(row?.NOT_COMPLETED ?? 0),
+    pending: Number(row?.PENDING ?? 0),
+  };
+}
+
+/** Latest Production schedule of an employee with its activity outcomes (probation context). */
+export async function findLatestScheduleForEmployee(connection, empNo) {
+  const [row] = await rows(
+    connection,
+    `SELECT HEADER_ID FROM ${TABLES.N.header}
+      WHERE EMPLOYEE_NUMBER = :empNo AND UPPER(NVL(STATUS, 'Draft')) <> 'CANCELLED'
+      ORDER BY HEADER_ID DESC FETCH FIRST 1 ROWS ONLY`,
+    { empNo },
+    { HEADER_ID: ID },
+  );
+  return row?.HEADER_ID ?? null;
 }
 
 export async function findEmployeeNumberForUser(connection, userId) {
@@ -318,6 +540,26 @@ const searchSql = `(UPPER(H.EMPLOYEE_NAME) LIKE :search ESCAPE '\\'
   OR UPPER(H.EMP_POSITION) LIKE :search ESCAPE '\\')`;
 
 // The list's filter predicates (and their binds), shared by the list and the counts.
+// Per-schedule activity counts for the report (Production only).
+const progressCount = (condition) =>
+  `(SELECT COUNT(*) FROM ${TABLES.N.line} AL WHERE AL.HEADER_ID = H.HEADER_ID${condition ? ` AND ${condition}` : ''})`;
+const PROGRESS_COLUMNS = `
+  ${progressCount('')} AS ACT_TOTAL,
+  ${progressCount('AL.ACTIVITY_STATUS IS NOT NULL')} AS ACT_STARTED,
+  ${progressCount("AL.ACTIVITY_STATUS = 'COMPLETED'")} AS ACT_COMPLETED,
+  ${progressCount("AL.ACTIVITY_STATUS = 'NOT_COMPLETED'")} AS ACT_NOT_COMPLETED,
+  ${progressCount("AL.ACTIVITY_STATUS = 'PENDING'")} AS ACT_PENDING,
+  ${progressCount("AL.ACTIVITY_STATUS = 'PENDING' AND AL.TO_DATE < TRUNC(SYSDATE)")} AS ACT_OVERDUE`;
+const ACTIVITY_FILTERS = Object.freeze({
+  OPEN: `EXISTS (SELECT 1 FROM ${TABLES.N.line} AL WHERE AL.HEADER_ID = H.HEADER_ID AND AL.ACTIVITY_STATUS = 'PENDING')`,
+  OVERDUE: `EXISTS (SELECT 1 FROM ${TABLES.N.line} AL WHERE AL.HEADER_ID = H.HEADER_ID
+              AND AL.ACTIVITY_STATUS = 'PENDING' AND AL.TO_DATE < TRUNC(SYSDATE))`,
+  FINISHED: `EXISTS (SELECT 1 FROM ${TABLES.N.line} AL WHERE AL.HEADER_ID = H.HEADER_ID
+               AND AL.ACTIVITY_STATUS IS NOT NULL)
+             AND NOT EXISTS (SELECT 1 FROM ${TABLES.N.line} AL WHERE AL.HEADER_ID = H.HEADER_ID
+               AND (AL.ACTIVITY_STATUS IS NULL OR AL.ACTIVITY_STATUS = 'PENDING'))`,
+});
+
 function filterConditions(filters, binds) {
   const conditions = [];
   if (filters.search) {
@@ -381,6 +623,10 @@ export async function listTrainings(
 ) {
   const binds = {};
   const conditions = ['1 = 1', ...filterConditions(filters, binds)];
+  const production = isProduction(table);
+  if (production && ACTIVITY_FILTERS[filters.activity]) {
+    conditions.push(ACTIVITY_FILTERS[filters.activity]);
+  }
   if (createdBy !== null) {
     conditions.push('(H.CREATED_BY = :createdBy OR H.CREATED_BY = :createdByEmployeeNumber)');
     binds.createdBy = createdBy;
@@ -403,7 +649,7 @@ export async function listTrainings(
             H.ORIENTATION_SCHEDULE_BY, H.ATTRIBUTE2, H.ATTRIBUTE4, H.ATTRIBUTE5,
             H.EMP_POSITION, H.EMP_TYPE, H.STATUS, H.CREATED_BY,
             TO_CHAR(H.CREATION_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS CREATION_DATE,
-            ${WORKFLOW_COLUMNS}
+            ${WORKFLOW_COLUMNS}${production ? `,${PROGRESS_COLUMNS}` : ''}
        FROM ${table.header} H ${where}
       ORDER BY ${column} ${direction}, H.HEADER_ID
       OFFSET :offset ROWS FETCH NEXT :pageSize ROWS ONLY`,
@@ -418,6 +664,17 @@ export async function listTrainings(
       workflowStart: row.WF_START ?? null,
       workflowEnd: row.WF_END ?? null,
       lastAction: row.LAST_ACTION ?? null,
+      // Null until the schedule is approved and its activities are opened for the heads.
+      activityProgress:
+        production && Number(row.ACT_STARTED) > 0
+          ? {
+              total: Number(row.ACT_TOTAL),
+              completed: Number(row.ACT_COMPLETED),
+              notCompleted: Number(row.ACT_NOT_COMPLETED),
+              pending: Number(row.ACT_PENDING),
+              overdue: Number(row.ACT_OVERDUE),
+            }
+          : null,
     })),
   };
 }

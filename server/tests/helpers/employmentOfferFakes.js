@@ -314,6 +314,23 @@ export function installEmploymentOffers(
       return store.state.offerHrUserIds.includes(userId);
     },
 
+    // New-hire journey: store.state.offerEmployees / offerOrientations / offerProbations.
+    async findEmployeeMatches(_c, { name }) {
+      const key = String(name ?? '')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .toUpperCase();
+      return store.state.offerEmployees.filter(
+        (employee) => employee.fullName.toUpperCase() === key,
+      );
+    },
+    async findLinkedOrientation(_c, offerId) {
+      return store.state.offerOrientations[offerId] ?? null;
+    },
+    async findLatestProbation(_c, empNo) {
+      return store.state.offerProbations[empNo] ?? null;
+    },
+
     async listCandidates(_c, { excludeOffered = false } = {}) {
       let list = store.state.offerCandidates;
       if (excludeOffered) {
@@ -427,5 +444,8 @@ export function installEmploymentOffers(
 
   store.employmentOfferRepository = employmentOfferRepository;
   store.seedOffer = seedOffer;
+  store.state.offerEmployees = [];
+  store.state.offerOrientations = {};
+  store.state.offerProbations = {};
   return employmentOfferRepository;
 }

@@ -90,6 +90,9 @@ export const OrientationPage = lazy(
 export const OrientationReportPage = lazy(
   () => import('@/features/hr/recruitment/orientation-training/OrientationReportPage.jsx'),
 )
+export const OrientationActivitiesPage = lazy(
+  () => import('@/features/hr/recruitment/orientation-training/OrientationActivitiesPage.jsx'),
+)
 export const ProbationPage = lazy(
   () => import('@/features/hr/recruitment/probation-evaluation/ProbationPage.jsx'),
 )

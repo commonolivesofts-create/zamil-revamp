@@ -3865,3 +3865,33 @@
     gap: 7px 8px;
   }
 }
+
+/* Probation report: new hires due for evaluation. */
+.zrv-ir-due {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-ir-due li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+}
+.zrv-ir-due a {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zrv-ir-due span {
+  flex: none;
+  color: var(--muted);
+}
+.zrv-ir-due .zrv-ir-due__late {
+  color: var(--danger);
+}

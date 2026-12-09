@@ -205,6 +205,59 @@ describe('employment offer API', () => {
     return body === undefined ? req : req.send(body);
   };
   const audits = (code) => f.store.auditEvents(code);
+
+  it('onboarding: a complete or accepted offer whose candidate EBS has created is eligible (HR only)', async () => {
+    f.store.seedOffer({ headerId: '949', status: 'Incomplete', employeeName: 'Ali  Hassan' });
+    f.store.seedOffer({ headerId: '950', status: 'Complete', employeeName: 'Ali  Hassan' });
+    f.store.seedOffer({ headerId: '951', status: 'Accepted', employeeName: 'Ali  Hassan' });
+    f.store.seedOffer({ headerId: '952', status: 'Accepted', employeeName: 'Not Yet Hired' });
+
+    const incomplete = await get('/949/onboarding');
+    assert.equal(incomplete.status, 200, JSON.stringify(incomplete.body));
+    assert.equal(incomplete.body.data.eligible, false);
+    assert.equal(incomplete.body.data.reason, 'OFFER_NOT_READY');
+
+    const completeNotHired = await get('/950/onboarding');
+    assert.equal(completeNotHired.body.data.reason, 'NOT_AN_EMPLOYEE');
+
+    const notEmployee = await get('/952/onboarding');
+    assert.equal(notEmployee.body.data.eligible, false);
+    assert.equal(notEmployee.body.data.reason, 'NOT_AN_EMPLOYEE');
+
+    f.store.state.offerEmployees = [
+      { empNo: '20450', fullName: 'ALI HASSAN', startDate: '2026-12-01' },
+    ];
+    const complete = await get('/950/onboarding');
+    assert.equal(complete.body.data.eligible, true, 'a Complete offer can start orientation');
+
+    const one = await get('/951/onboarding');
+    assert.equal(one.body.data.eligible, true);
+    assert.equal(one.body.data.reason, null);
+    assert.deepEqual(
+      one.body.data.employeeMatches.map((m) => m.empNo),
+      ['20450'],
+    );
+
+    f.store.state.offerOrientations = {
+      951: {
+        headerId: '33',
+        empNo: '20450',
+        status: 'Approved',
+        progress: { total: 4, completed: 4, notCompleted: 0 },
+      },
+    };
+    f.store.state.offerProbations = {
+      20450: { evaluationId: '8', status: 'DRAFT', totalRating: null },
+    };
+    const linked = await get('/951/onboarding');
+    assert.equal(linked.body.data.eligible, false, 'a second training is not offered');
+    assert.equal(linked.body.data.orientation.headerId, '33');
+    assert.equal(linked.body.data.probation.evaluationId, '8');
+
+    const notHr = await get('/951/onboarding', staff);
+    assert.equal(notHr.status, 403);
+  });
+
   it('records acceptance through an HR-only CSRF-protected action and locks the accepted offer', async () => {
     const link = {
       APPROVAL_STATUS: 'Approved',

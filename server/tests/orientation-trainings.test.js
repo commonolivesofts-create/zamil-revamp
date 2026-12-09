@@ -8,6 +8,7 @@ import { createAuthStore, testAuthConfig } from './helpers/authFakes.js';
 import { installRbac, signIn } from './helpers/rbacFakes.js';
 import { installOrientationTrainings } from './helpers/orientationTrainingFakes.js';
 import { riyadhTodayIso } from '../src/shared/utils/date.js';
+import { createOrientationTrainingService } from '../src/modules/hr/recruitment/orientation-training/orientationTraining.service.js';
 import {
   divisionName,
   employeeType,
@@ -581,6 +582,12 @@ describe('orientation training workflow handler', () => {
           updates.push({ table, headerId, status });
           return true;
         },
+        async startActivities() {
+          return 0;
+        },
+        async findHeadUsers() {
+          return [];
+        },
       },
     });
 
@@ -589,6 +596,107 @@ describe('orientation training workflow handler', () => {
       await handler.applyStatus({}, { recordKey: { HEADER_ID: '42' }, status: outcome });
       assert.deepEqual(updates.at(-1), { table: production, headerId: '42', status });
     }
+  });
+
+  it('opens activities and notifies each department head once on final approval only', async () => {
+    const started = [];
+    const notifications = [];
+    const handler = createOrientationTrainingWorkflowHandler({
+      repository: {
+        TABLES: { N: { tableName: 'PRODUCTION' } },
+        async setWorkflowStatus() {
+          return true;
+        },
+        async startActivities(_connection, headerId) {
+          started.push(headerId);
+          return 2;
+        },
+        async findHeadUsers() {
+          return [
+            { empNo: '1153', userId: '11' },
+            { empNo: '1770', userId: '12' },
+          ];
+        },
+      },
+      notificationStore: {
+        async insertNotification(_connection, notification) {
+          notifications.push(notification);
+          return 1;
+        },
+      },
+      clock: () => new Date('2026-12-10T08:00:00Z'),
+    });
+
+    await handler.applyStatus(
+      {},
+      { recordKey: { HEADER_ID: '42' }, status: 'IN_PROCESS', instanceId: '9' },
+    );
+    await handler.applyStatus(
+      {},
+      { recordKey: { HEADER_ID: '42' }, status: 'REJECTED', instanceId: '9' },
+    );
+    assert.deepEqual(started, []);
+    assert.equal(notifications.length, 0);
+
+    await handler.applyStatus(
+      {},
+      { recordKey: { HEADER_ID: '42' }, status: 'APPROVED', instanceId: '9' },
+    );
+    assert.deepEqual(started, ['42']);
+    assert.deepEqual(
+      notifications.map(({ recipientUserId, instanceId, eventCode, dedupeKey }) => ({
+        recipientUserId,
+        instanceId,
+        eventCode,
+        dedupeKey,
+      })),
+      [
+        {
+          recipientUserId: '11',
+          instanceId: '9',
+          eventCode: 'ACTIVITY_ASSIGNED',
+          dedupeKey: 'orient:42:assigned:1153',
+        },
+        {
+          recipientUserId: '12',
+          instanceId: '9',
+          eventCode: 'ACTIVITY_ASSIGNED',
+          dedupeKey: 'orient:42:assigned:1770',
+        },
+      ],
+    );
+  });
+
+  it('keeps the approval when a head notification cannot be stored', async () => {
+    const errors = [];
+    const handler = createOrientationTrainingWorkflowHandler({
+      repository: {
+        TABLES: { N: { tableName: 'PRODUCTION' } },
+        async setWorkflowStatus() {
+          return true;
+        },
+        async startActivities() {
+          return 1;
+        },
+        async findHeadUsers() {
+          return [{ empNo: '1153', userId: '11' }];
+        },
+      },
+      notificationStore: {
+        async insertNotification() {
+          throw Object.assign(new Error('ORA-02290: check constraint violated'), {
+            errorNum: 2290,
+          });
+        },
+      },
+      logger: { error: (...args) => errors.push(args) },
+    });
+
+    await handler.applyStatus(
+      {},
+      { recordKey: { HEADER_ID: '42' }, status: 'APPROVED', instanceId: '9' },
+    );
+    assert.equal(errors.length, 1);
   });
 
   it('requires module VIEW for V2 record links and allows an approval participant', async () => {
@@ -636,5 +744,242 @@ describe('orientation training workflow handler', () => {
       await withView.canView({}, { userId: 'APPROVER_USER', recordKey: { HEADER_ID: '42' } }),
       true,
     );
+  });
+});
+
+describe('orientation training new-hire journey', () => {
+  let f;
+  let hr;
+  let staff;
+  let nobody;
+  beforeEach(async () => {
+    f = setup({
+      workflowRuntime: (store) =>
+        workflowRuntimeStub(store, [
+          { status: 'APPROVED', instanceId: '77', requesterUserId: '1' },
+        ]),
+    });
+    hr = await signIn(f.store, f.hrUser);
+    staff = await signIn(f.store, f.staffUser);
+    nobody = await signIn(f.store, f.nobody);
+  });
+  const send = (method, path, session, body) =>
+    request(f.app)
+      [method](`${BASE}${path}`)
+      .set('Cookie', session.cookie)
+      .set('X-CSRF-Token', session.csrf)
+      .send(body);
+  const state = () => f.store.state.orientationTrainings;
+  const seedApproved = (lines) =>
+    f.store.seedOrientationTraining({
+      header: { createdBy: 'E-HR', status: 'Approved', empNo: 'E-100Y' },
+      flag: 'N',
+      lines,
+    });
+
+  it('links a new schedule to a complete or accepted offer once, HR only', async () => {
+    f.store.state.orientationOffers = { 501: 'Accepted', 502: 'Incomplete', 503: 'Complete' };
+    const created = await send('post', '', hr, { ...BODY, offerId: '501' });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    assert.equal(state().headers.N.at(-1).offerId, '501');
+
+    const duplicate = await send('post', '', hr, { ...BODY, offerId: '501' });
+    assert.equal(duplicate.status, 409);
+    assert.equal(duplicate.body.error.code, 'ORIENTATION_EXISTS');
+
+    const notReady = await send('post', '', hr, { ...BODY, offerId: '502' });
+    assert.equal(notReady.status, 422);
+    assert.equal(notReady.body.error.code, 'OFFER_NOT_READY');
+
+    const fromComplete = await send('post', '', hr, { ...BODY, offerId: '503' });
+    assert.equal(fromComplete.status, 201, JSON.stringify(fromComplete.body));
+
+    const missing = await send('post', '', hr, { ...BODY, offerId: '999' });
+    assert.equal(missing.status, 404);
+
+    const staffLink = await send('post', '', staff, { ...BODY, empNo: 'E-STAFF', offerId: '501' });
+    assert.equal(staffLink.status, 403);
+  });
+
+  it('stores the chosen head employee number and requires a head on every activity to submit', async () => {
+    const created = await send('post', '', hr, {
+      ...BODY,
+      lines: [
+        { ...BODY.lines[0], departmentHeadEmpNo: '1153' },
+        {
+          ...BODY.lines[0],
+          department: 'Training with IT Dept',
+          departmentHeadEmpNo: '',
+          fromDate: TOMORROW,
+          toDate: TOMORROW,
+        },
+      ],
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const headerId = created.body.data.headerId;
+    assert.deepEqual(
+      state()
+        .lines.N.filter((line) => line.headerId === headerId)
+        .map((line) => line.headEmpNo),
+      ['1153', null],
+    );
+
+    const submitted = await send('post', `/${headerId}/submit?flag=N`, hr, {});
+    assert.equal(submitted.status, 422, JSON.stringify(submitted.body));
+    assert.equal(submitted.body.error.code, 'DEPARTMENT_HEAD_REQUIRED');
+    assert.match(submitted.body.error.message, /Training with IT Dept/);
+  });
+
+  it('lets only the assigned head (or HR) record outcomes, from the activity date on', async () => {
+    const headerId = seedApproved([
+      { departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: YESTERDAY },
+      { departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: TOMORROW },
+      { departmentHeadEmpNo: 'E-STAFF', activityStatus: 'PENDING', fromDate: YESTERDAY },
+    ]);
+
+    const mine = await request(f.app).get(`${BASE}/activities/mine`).set('Cookie', nobody.cookie);
+    assert.equal(mine.status, 200, JSON.stringify(mine.body));
+    assert.equal(mine.body.data.length, 2);
+
+    const notMine = await send('put', `/${headerId}/lines/3/outcome`, nobody, {
+      outcome: 'COMPLETED',
+    });
+    assert.equal(notMine.status, 403);
+
+    const early = await send('put', `/${headerId}/lines/2/outcome`, nobody, {
+      outcome: 'COMPLETED',
+    });
+    assert.equal(early.status, 409);
+    assert.equal(early.body.error.code, 'ACTIVITY_NOT_STARTED');
+
+    const noReason = await send('put', `/${headerId}/lines/1/outcome`, nobody, {
+      outcome: 'NOT_COMPLETED',
+    });
+    assert.equal(noReason.status, 400);
+
+    const done = await send('put', `/${headerId}/lines/1/outcome`, nobody, {
+      outcome: 'NOT_COMPLETED',
+      remarks: 'Head was travelling',
+    });
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+    assert.deepEqual(done.body.data.progress, {
+      total: 3,
+      completed: 0,
+      notCompleted: 1,
+      pending: 2,
+    });
+
+    const byHr = await send('put', `/${headerId}/lines/3/outcome`, hr, { outcome: 'COMPLETED' });
+    assert.equal(byHr.status, 200, JSON.stringify(byHr.body));
+  });
+
+  it('refuses outcomes before approval and once every activity has one', async () => {
+    const draftId = f.store.seedOrientationTraining({
+      header: { createdBy: 'E-HR', status: 'INPROCESS' },
+      flag: 'N',
+      lines: [{ departmentHeadEmpNo: 'E-NONE', fromDate: YESTERDAY }],
+    });
+    const notOpen = await send('put', `/${draftId}/lines/1/outcome`, nobody, {
+      outcome: 'COMPLETED',
+    });
+    assert.equal(notOpen.status, 409);
+    assert.equal(notOpen.body.error.code, 'ACTIVITY_NOT_OPEN');
+
+    const headerId = seedApproved([
+      { departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: YESTERDAY },
+    ]);
+    const last = await send('put', `/${headerId}/lines/1/outcome`, nobody, {
+      outcome: 'COMPLETED',
+    });
+    assert.equal(last.status, 200, JSON.stringify(last.body));
+    assert.equal(last.body.data.progress.pending, 0);
+
+    const again = await send('put', `/${headerId}/lines/1/outcome`, nobody, {
+      outcome: 'NOT_COMPLETED',
+      remarks: 'x',
+    });
+    assert.equal(again.status, 409);
+    assert.equal(again.body.error.code, 'ACTIVITIES_CLOSED');
+  });
+
+  it('refuses the activity filter on Shared Services schedules', async () => {
+    const shared = await request(f.app)
+      .get(`${BASE}?flag=Y&activity=OVERDUE`)
+      .set('Cookie', hr.cookie);
+    assert.equal(shared.status, 400);
+    const production = await request(f.app)
+      .get(`${BASE}?flag=N&activity=OVERDUE`)
+      .set('Cookie', hr.cookie);
+    assert.equal(production.status, 200, JSON.stringify(production.body));
+  });
+});
+
+describe('orientation activity outcomes (service)', () => {
+  const build = ({ runtime, notificationStore, logger } = {}) => {
+    const store = createAuthStore();
+    installOrientationTrainings(store);
+    const service = createOrientationTrainingService({
+      repository: store.orientationTrainingRepository,
+      withConnection: (_pool, work) => work({}),
+      withTransaction: (_pool, work) => work({}),
+      workflowRuntime: runtime,
+      notificationStore,
+      logger: logger ?? { error() {} },
+    });
+    const headerId = store.seedOrientationTraining({
+      // CREATED_BY holds a user ID here; it must not be read as an employee number.
+      header: { createdBy: '1234', status: 'Approved' },
+      flag: 'N',
+      lines: [{ departmentHeadEmpNo: '500', activityStatus: 'PENDING', fromDate: YESTERDAY }],
+    });
+    return { store, service, headerId };
+  };
+  const head = { userId: '9001', employeeNumber: '500' };
+
+  it('records the acting USER_ID and tells the workflow requester when all are done', async () => {
+    const sent = [];
+    const { store, service, headerId } = build({
+      runtime: {
+        async timeline() {
+          return [{ status: 'APPROVED', instanceId: '77', requesterUserId: '42' }];
+        },
+      },
+      notificationStore: {
+        async insertNotification(_connection, notification) {
+          sent.push(notification);
+        },
+      },
+    });
+    const result = await service.recordActivityOutcome(head, headerId, '1', {
+      outcome: 'COMPLETED',
+    });
+    assert.equal(result.progress.pending, 0);
+    assert.equal(store.state.orientationTrainings.lines.N[0].actedBy, '9001');
+    assert.deepEqual(
+      sent.map(({ recipientUserId, instanceId, eventCode }) => ({
+        recipientUserId,
+        instanceId,
+        eventCode,
+      })),
+      [{ recipientUserId: '42', instanceId: '77', eventCode: 'ACTIVITIES_DONE' }],
+    );
+  });
+
+  it('still saves the last outcome when the notification cannot be built', async () => {
+    const errors = [];
+    const { store, service, headerId } = build({
+      runtime: {
+        async timeline() {
+          throw new Error('timeline unavailable');
+        },
+      },
+      logger: { error: (...args) => errors.push(args) },
+    });
+    const result = await service.recordActivityOutcome(head, headerId, '1', {
+      outcome: 'COMPLETED',
+    });
+    assert.equal(result.progress.pending, 0);
+    assert.equal(store.state.orientationTrainings.lines.N[0].activityStatus, 'COMPLETED');
+    assert.equal(errors.length, 1);
   });
 });

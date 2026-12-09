@@ -36,11 +36,11 @@ export async function insertHeader(connection, h) {
     `INSERT INTO XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
        (UUID, OFFER_DATE, EMPLOYEE_NAME, POSITION, STATUS, EMPLOYEE_NAME_AR,
         CREATED_BY, CREATION_DATE, ATTRIBUTE1, ATTRIBUTE2, ATTRIBUTE3, ATTRIBUTE4,
-        ATTRIBUTE10, ATTRIBUTE11)
+        ATTRIBUTE10, ATTRIBUTE11, CANDIDATE_EMAIL)
      VALUES
        (:uuid, TO_DATE(:offerDate, 'DD-Mon-YYYY', 'NLS_DATE_LANGUAGE=English'), :employeeName, :position, 'Complete',
         :employeeNameAr, :createdBy, SYSDATE, :division, NVL(:applicant, '-'),
-        :recipientTitle, :toArabic, :intNo, NVL(:reqNo, 0))`,
+        :recipientTitle, :toArabic, :intNo, NVL(:reqNo, 0), :candidateEmail)`,
     headerSqlBinds(h),
   );
 }
@@ -101,6 +101,7 @@ const mapHeader = (row) => ({
   toArabic: row.ATTRIBUTE4,
   intNo: row.ATTRIBUTE10,
   reqNo: row.ATTRIBUTE11,
+  candidateEmail: row.CANDIDATE_EMAIL ?? null,
   createdBy: row.CREATED_BY,
   createdAt: row.CREATION_DATE,
   updatedBy: row.LAST_UPDATED_BY,
@@ -115,6 +116,7 @@ export async function findHeader(connection, headerId, { forUpdate = false } = {
             TO_CHAR(ACCEPTED_DATE, 'YYYY-MM-DD') AS OFFER_ACCEPTED_DATE,
             EMPLOYEE_NAME, EMPLOYEE_NAME_AR, POSITION, STATUS,
             ATTRIBUTE1, ATTRIBUTE2, ATTRIBUTE3, ATTRIBUTE4, ATTRIBUTE10, ATTRIBUTE11,
+            CANDIDATE_EMAIL,
             CREATED_BY, CREATION_DATE, LAST_UPDATED_BY, LAST_UPDATE_DATE
        FROM XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
       WHERE HEADER_ID = :headerId${forUpdate ? ' FOR UPDATE' : ''}`,
@@ -285,6 +287,7 @@ export async function updateHeader(connection, h) {
             ATTRIBUTE4 = :toArabic,
             ATTRIBUTE10 = :intNo,
             ATTRIBUTE11 = :reqNo,
+            CANDIDATE_EMAIL = :candidateEmail,
             LAST_UPDATED_BY = :updatedBy,
             LAST_UPDATE_LOGIN = :updatedBy,
             LAST_UPDATE_DATE = SYSDATE
@@ -606,4 +609,98 @@ export async function hijriDate(connection, date) {
     { gregorianDate: date },
   );
   return row.HIJRI;
+}
+
+// --- New-hire journey (offer -> orientation -> probation) ------------------------------------------
+// Requires server/database-changes/20261210_new_hire_journey (OFFER_HEADER_ID, ACTIVITY_STATUS).
+
+/** Collapses whitespace and upper-cases a name, matching the SQL normalisation below. */
+export const normalizePersonName = (name) =>
+  String(name ?? '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toUpperCase();
+
+/**
+ * Current employees who look like the offer's candidate. EBS keeps no applicant link, so the
+ * match is the normalised English name plus a joining date no earlier than 30 days before the
+ * offer date. Several rows are returned as-is for HR to choose from.
+ */
+export async function findEmployeeMatches(connection, { name, offerDate }) {
+  const normalized = normalizePersonName(name);
+  if (!normalized) return [];
+  const result = await rows(
+    connection,
+    `SELECT EMPLOYEE_NUMBER, FULL_NAME, TO_CHAR(JOINING_DATE, 'YYYY-MM-DD') AS START_DATE,
+            POSITION_NAME, DIVISION
+       FROM XX_DIGI_EMP_MASTER
+      WHERE CURRENT_EMP_FLAG = 'Y'
+        AND UPPER(REGEXP_REPLACE(TRIM(FULL_NAME), '[[:space:]]+', ' ')) = :normalized
+        AND (:offerDate IS NULL OR JOINING_DATE >= TO_DATE(:offerDate, 'YYYY-MM-DD') - 30)
+      ORDER BY JOINING_DATE DESC
+      FETCH FIRST 10 ROWS ONLY`,
+    { normalized, offerDate: offerDate ?? null },
+    { EMPLOYEE_NUMBER: ID },
+  );
+  return result.map((row) => ({
+    empNo: row.EMPLOYEE_NUMBER,
+    fullName: row.FULL_NAME,
+    startDate: row.START_DATE,
+    position: row.POSITION_NAME,
+    division: row.DIVISION,
+  }));
+}
+
+/** The latest non-cancelled orientation linked to the offer, with its activity progress. */
+export async function findLinkedOrientation(connection, offerId) {
+  const [row] = await rows(
+    connection,
+    `SELECT H.HEADER_ID, H.EMPLOYEE_NUMBER, H.STATUS,
+            (SELECT COUNT(*) FROM XXZP.XXZP_NEW_HIRETRA_PROD_LINES_T L
+              WHERE L.HEADER_ID = H.HEADER_ID) AS TOTAL,
+            (SELECT COUNT(*) FROM XXZP.XXZP_NEW_HIRETRA_PROD_LINES_T L
+              WHERE L.HEADER_ID = H.HEADER_ID AND L.ACTIVITY_STATUS = 'COMPLETED') AS COMPLETED,
+            (SELECT COUNT(*) FROM XXZP.XXZP_NEW_HIRETRA_PROD_LINES_T L
+              WHERE L.HEADER_ID = H.HEADER_ID AND L.ACTIVITY_STATUS = 'NOT_COMPLETED') AS NOT_COMPLETED
+       FROM XXZP.XXZP_NEW_HIRETRAIN_PROD_HDR_T H
+      WHERE H.OFFER_HEADER_ID = :offerId
+        AND UPPER(NVL(H.STATUS, 'Draft')) <> 'CANCELLED'
+      ORDER BY H.HEADER_ID DESC
+      FETCH FIRST 1 ROWS ONLY`,
+    { offerId },
+    { HEADER_ID: ID, EMPLOYEE_NUMBER: ID },
+  );
+  if (!row) return null;
+  return {
+    headerId: row.HEADER_ID,
+    empNo: row.EMPLOYEE_NUMBER,
+    status: row.STATUS,
+    progress: {
+      total: Number(row.TOTAL),
+      completed: Number(row.COMPLETED),
+      notCompleted: Number(row.NOT_COMPLETED),
+    },
+  };
+}
+
+/** The employee's latest probation evaluation, if any. */
+export async function findLatestProbation(connection, empNo) {
+  const [row] = await rows(
+    connection,
+    `SELECT HEADER_ID, REQUEST_STATUS, TOTAL_RATING, TO_CHAR(TO_DATE, 'YYYY-MM-DD') AS TO_DATE
+       FROM XXZP.XXZP_PAF_PROBATION_HEADER
+      WHERE EMP_NUMBER = :empNo
+      ORDER BY HEADER_ID DESC
+      FETCH FIRST 1 ROWS ONLY`,
+    { empNo },
+    { HEADER_ID: ID },
+  );
+  return row
+    ? {
+        evaluationId: row.HEADER_ID,
+        status: row.REQUEST_STATUS,
+        totalRating: row.TOTAL_RATING === null ? null : Number(row.TOTAL_RATING),
+        toDate: row.TO_DATE,
+      }
+    : null;
 }

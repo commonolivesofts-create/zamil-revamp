@@ -5,6 +5,11 @@ import { createApp } from '../src/app.js';
 import { createAuthStore, testAuthConfig } from './helpers/authFakes.js';
 import { installRbac, signIn } from './helpers/rbacFakes.js';
 import { installProbationEvaluations } from './helpers/probationEvaluationFakes.js';
+import {
+  parseProbationPeriod,
+  probationDueDate,
+} from '../src/modules/hr/recruitment/probation-evaluation/probationEvaluation.rules.js';
+import { createProbationEvaluationService } from '../src/modules/hr/recruitment/probation-evaluation/probationEvaluation.service.js';
 
 const BASE = '/api/v1/hr/probation-evaluations';
 // The legacy create form: form type, employee, joining date, evaluation period, optional ratings.
@@ -433,5 +438,129 @@ describe('probation evaluation IDs come from the identity columns', () => {
       lines.map((line) => line.lineId),
       Array.from({ length: 20 }, (_, index) => String(1040 + index)),
     );
+  });
+});
+
+describe('probation evaluation new-hire journey', () => {
+  it('reads the first period of the offer text and falls back to 3 months', () => {
+    assert.deepEqual(
+      parseProbationPeriod('3 months with the possibility to be extend to 6 Months.'),
+      { months: 3 },
+    );
+    assert.deepEqual(parseProbationPeriod('90 days'), { days: 90 });
+    assert.deepEqual(parseProbationPeriod('Six months'), { months: 6 });
+    assert.deepEqual(parseProbationPeriod('2 weeks'), { days: 14 });
+    assert.deepEqual(parseProbationPeriod('Six (6) months'), { months: 6 });
+    assert.deepEqual(parseProbationPeriod('1 year'), { months: 12 });
+    assert.deepEqual(parseProbationPeriod('Two (2) years'), { months: 24 });
+    assert.equal(parseProbationPeriod('ثلاثة أشهر'), null);
+
+    assert.equal(probationDueDate('2026-09-15', '3 months'), '2026-12-15');
+    assert.equal(probationDueDate('2026-11-30', '3 months'), '2027-02-28');
+    assert.equal(probationDueDate('2026-09-15', '90 days'), '2026-12-14');
+    assert.equal(probationDueDate('2026-09-15', null), '2026-12-15');
+    assert.equal(probationDueDate(null, '3 months'), null);
+  });
+
+  it('lists hierarchy new hires due within the window, overdue first', async () => {
+    const service = createProbationEvaluationService({
+      withConnection: (_pool, work) => work({}),
+      today: () => '2026-12-10',
+      repository: {
+        async listProbationCandidates(_connection, { employeeNumber }) {
+          assert.equal(employeeNumber, '1153');
+          return [
+            {
+              employeeNumber: '1',
+              fullName: 'Due soon',
+              joiningDate: '2026-09-20',
+              probationaryPeriod: null,
+            },
+            {
+              employeeNumber: '2',
+              fullName: 'Overdue',
+              joiningDate: '2026-08-01',
+              probationaryPeriod: '3 months',
+            },
+            {
+              employeeNumber: '3',
+              fullName: 'Later',
+              joiningDate: '2026-11-01',
+              probationaryPeriod: '6 months',
+            },
+            {
+              employeeNumber: '4',
+              fullName: 'Days',
+              joiningDate: '2026-10-01',
+              probationaryPeriod: '60 days',
+            },
+          ];
+        },
+      },
+    });
+
+    const due = await service.dueEvaluations({ employeeNumber: '1153' }, { withinDays: 30 });
+    assert.deepEqual(
+      due.map(({ employeeNumber, dueDate, overdue }) => ({ employeeNumber, dueDate, overdue })),
+      [
+        { employeeNumber: '2', dueDate: '2026-11-01', overdue: true },
+        { employeeNumber: '4', dueDate: '2026-11-30', overdue: true },
+        { employeeNumber: '1', dueDate: '2026-12-20', overdue: false },
+      ],
+    );
+    assert.deepEqual(await service.dueEvaluations({ employeeNumber: null }), []);
+  });
+
+  it('prefills a new hire of the hierarchy with the probation end and orientation outcomes', async () => {
+    const service = createProbationEvaluationService({
+      withConnection: (_pool, work) => work({}),
+      repository: {
+        async findHierarchyEmployee(_connection, { subjectNumber }) {
+          return subjectNumber === '20450'
+            ? { employeeNumber: '20450', fullName: 'ALI HASSAN' }
+            : null;
+        },
+        async findProbationaryPeriod() {
+          return '3 months with the possibility to be extend to 6 Months.';
+        },
+      },
+      orientationRepository: {
+        TABLES: { N: { tableName: 'PRODUCTION' } },
+        async findEmployeeDetails() {
+          return { startDate: '2026-09-15' };
+        },
+        async findLatestScheduleForEmployee() {
+          return '33';
+        },
+        async findHeader() {
+          return { reference: 'Production/26/033', status: 'Approved' };
+        },
+        async listLines() {
+          return [
+            { department: 'Safety', departmentHead: 'A', activityStatus: 'COMPLETED' },
+            {
+              department: 'IT',
+              departmentHead: 'B',
+              activityStatus: 'NOT_COMPLETED',
+              activityRemarks: 'Away',
+            },
+          ];
+        },
+      },
+    });
+
+    const context = await service.newHireContext({ employeeNumber: '1153' }, '20450');
+    assert.equal(context.fullName, 'ALI HASSAN');
+    assert.equal(context.joiningDate, '2026-09-15');
+    assert.equal(context.dueDate, '2026-12-15');
+    assert.equal(context.orientation.reference, 'Production/26/033');
+    assert.deepEqual(
+      context.orientation.activities.map((item) => item.activityStatus),
+      ['COMPLETED', 'NOT_COMPLETED'],
+    );
+
+    await assert.rejects(() => service.newHireContext({ employeeNumber: '1153' }, '999'), {
+      statusCode: 403,
+    });
   });
 });

@@ -20,6 +20,8 @@ export function registerRecruitmentRoutes(router, deps, shared, countsCache) {
     repository: deps.employmentOfferRepository,
     withConnection: db.withConnection,
     withTransaction: db.withTransaction,
+    // The offer letter is e-mailed to the candidate when HR marks it as sent.
+    delivery: shared.delivery,
   });
   const interviewAssessmentService = createInterviewAssessmentService({
     countsCache,
@@ -40,6 +42,8 @@ export function registerRecruitmentRoutes(router, deps, shared, countsCache) {
     countsCache,
     workflowRuntime: wf2Runtime,
     repository: deps.probationEvaluationRepository,
+    // New-hire journey: the orientation outcomes shown to the probation evaluator.
+    orientationRepository: deps.orientationTrainingRepository,
     withConnection: db.withConnection,
     withTransaction: db.withTransaction,
     holds: (userId, permission) => shared.authorizationService.holds(userId, permission),

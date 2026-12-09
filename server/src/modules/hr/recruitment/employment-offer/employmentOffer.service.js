@@ -18,6 +18,8 @@ import * as defaultRepository from './employmentOffer.repository.js';
 import * as defaultVersionsRepository from './employmentOfferVersions.repository.js';
 import { BU_VALUES } from './employmentOffer.validation.js';
 import { recordRecruitmentChange } from '../../shared/recruitmentAudit.js';
+import { createUnconfiguredDelivery } from '../../../notifications/delivery.js';
+import { composeOfferEmail } from './employmentOffer.email.js';
 
 /*
  * Employment Offer Form rules (README_employment_offer_form.md). `authorize` has already
@@ -45,6 +47,8 @@ const applicant = (value) => (value === undefined || value === null || value ===
 const reqNo = (value) => (value === undefined || value === null || value === '' ? 0 : value);
 
 const notFound = () => new AppError(404, 'RESOURCE_NOT_FOUND', 'Employment offer not found');
+/** Offer statuses from which HR may start the new hire's orientation training. */
+export const ORIENTATION_OFFER_STATUSES = Object.freeze(['Complete', 'Accepted']);
 const LEGACY_DATE_PATTERN = /^(\d{1,2})-([A-Za-z]{3})-(\d{2}|\d{4})$/;
 
 function parseAcceptedDate(value) {
@@ -74,6 +78,8 @@ export function createEmploymentOfferService({
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   countsCache,
+  // Mail channel (SMTP when configured); the offer letter is e-mailed when it is marked as sent.
+  delivery = createUnconfiguredDelivery(),
 }) {
   const read = (work) => withConnection(POOLS.LOW, work);
 
@@ -103,6 +109,7 @@ export function createEmploymentOfferService({
       applicant: applicant(body.applicant),
       to: text(body.to),
       toArabic: text(body.toArabic),
+      candidateEmail: text(body.candidateEmail),
       intNo: body.intNo,
       reqNo: reqNo(body.reqNo),
     };
@@ -228,6 +235,45 @@ export function createEmploymentOfferService({
       });
     },
 
+    /**
+     * New-hire journey for one offer (HR only): whether orientation can start, the current
+     * employees that match the candidate, and the linked orientation / probation records.
+     * Only an Accepted offer is eligible; a candidate EBS has not created yet has no matches.
+     */
+    async onboarding(actor, headerId) {
+      return read(async (c) => {
+        if (!(await repository.isHrUser(c, actor.userId))) {
+          throw new AppError(403, 'HR_ONLY', 'Only HR can start a new hire’s onboarding.');
+        }
+        const header = await repository.findHeader(c, headerId);
+        if (!header) throw notFound();
+        // Orientation can start from a Complete (saved) or an Accepted offer.
+        const accepted = ORIENTATION_OFFER_STATUSES.includes(header.status);
+        const orientation = accepted ? await repository.findLinkedOrientation(c, headerId) : null;
+        const employeeMatches = accepted
+          ? await repository.findEmployeeMatches(c, {
+              name: header.employeeName,
+              offerDate: header.offerDate,
+            })
+          : [];
+        const empNo =
+          orientation?.empNo ?? (employeeMatches.length === 1 ? employeeMatches[0].empNo : null);
+        const probation = empNo ? await repository.findLatestProbation(c, empNo) : null;
+        let reason = null;
+        if (!accepted) reason = 'OFFER_NOT_READY';
+        else if (!orientation && employeeMatches.length === 0) reason = 'NOT_AN_EMPLOYEE';
+        return {
+          offerId: header.headerId,
+          candidateName: header.employeeName,
+          eligible: accepted && !orientation && employeeMatches.length > 0,
+          reason,
+          employeeMatches,
+          orientation,
+          probation,
+        };
+      });
+    },
+
     async send(actor, headerId, { acceptByDate }) {
       return withTransaction(POOLS.LOW, async (c) => {
         const { header } = await versionSource(c, actor, headerId, { forUpdate: true });
@@ -277,13 +323,35 @@ export function createEmploymentOfferService({
           toArabic,
           intNo,
           reqNo,
+          // The recipient is part of what was sent: a corrected address sends a new version.
+          candidateEmail: header.candidateEmail,
           status: header.status,
           line,
         };
+        if (!header.candidateEmail) {
+          throw new AppError(
+            422,
+            'CANDIDATE_EMAIL_REQUIRED',
+            'Add the candidate’s e-mail address to the offer before marking it as sent.',
+          );
+        }
+        if (!delivery?.configured) {
+          throw new AppError(
+            503,
+            'EMAIL_NOT_CONFIGURED',
+            'E-mail is not configured on this server, so the offer cannot be sent to the candidate.',
+          );
+        }
         const sourceHash = createHash('sha256').update(JSON.stringify(snapshot)).digest();
         const previous = await versionsRepository.latestVersion(c, headerId);
         if (previous?.sourceHash.equals(sourceHash) && previous.acceptByDate === acceptByDate) {
-          return { offerNumber: previous.offerNumber, versionNo: previous.versionNo };
+          // Nothing changed since the last send: no new version and no duplicate e-mail.
+          return {
+            offerNumber: previous.offerNumber,
+            versionNo: previous.versionNo,
+            emailedTo: null,
+            alreadySent: true,
+          };
         }
         const offerNumber =
           previous?.offerNumber ?? `OFF-${header.offerDate.slice(2, 4)}-${headerId}`;
@@ -297,7 +365,29 @@ export function createEmploymentOfferService({
           sourceHash,
           actorId: actor.employeeNumber ?? actor.userId,
         });
-        return { offerNumber, versionNo };
+        // E-mail inside the transaction: if the mail server refuses it, the version rolls back
+        // and the offer is not recorded as sent.
+        let emailedTo;
+        try {
+          emailedTo = await delivery.deliverWorkflowMessage({
+            to: header.candidateEmail,
+            ...composeOfferEmail({ header, line, offerNumber, acceptByDate }),
+          });
+        } catch (error) {
+          throw new AppError(
+            502,
+            'OFFER_EMAIL_FAILED',
+            'The offer e-mail could not be sent, so the offer was not marked as sent. Check the address and try again.',
+            undefined,
+            { cause: error },
+          );
+        }
+        return {
+          offerNumber,
+          versionNo,
+          emailedTo: emailedTo || header.candidateEmail,
+          alreadySent: false,
+        };
       });
     },
 

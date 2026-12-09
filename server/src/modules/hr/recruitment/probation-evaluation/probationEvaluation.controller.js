@@ -47,6 +47,12 @@ export function createProbationEvaluationController({ probationEvaluationService
     async requestor(req, res) {
       sendSuccess(res, await probationEvaluationService.requestor(req.auth));
     },
+    async due(req, res) {
+      sendSuccess(res, await probationEvaluationService.dueEvaluations(req.auth, req.query));
+    },
+    async newHire(req, res) {
+      sendSuccess(res, await probationEvaluationService.newHireContext(req.auth, req.query.empNo));
+    },
     async employeeDetails(req, res) {
       sendSuccess(
         res,

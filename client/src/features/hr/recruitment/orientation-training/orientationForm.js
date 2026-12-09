@@ -3,7 +3,13 @@ import { reviewField } from '../shared/recruitmentSteps.js'
 import { orientationDays, orientationPeriod } from './orientationLegacy.js'
 import { textLimitError } from '../shared/formValidation.js'
 
-export const blankOrientation = () => ({ employee: null, flag: '', fromOrient: '', lines: [] })
+export const blankOrientation = (offerId = '') => ({
+  employee: null,
+  flag: '',
+  fromOrient: '',
+  lines: [],
+  offerId,
+})
 // Copy the orientation date into new/untouched department dates, while leaving
 // dates that were deliberately changed on an individual session alone.
 export function inheritOrientationDates(lines, fromOrient, previousFromOrient = '') {
@@ -17,6 +23,7 @@ export const orientationFormFromRecord = (record) => ({
   employee: record.employee,
   flag: record.flag,
   fromOrient: record.fromDate,
+  offerId: record.offerId ?? '',
   lines: record.lines.map((line) => ({ ...line, remarks: line.remarks ?? '' })),
 })
 const labels = {

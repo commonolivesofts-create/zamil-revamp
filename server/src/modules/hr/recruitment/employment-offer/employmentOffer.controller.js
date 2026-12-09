@@ -18,6 +18,9 @@ export function createEmploymentOfferController({ employmentOfferService }) {
     async get(req, res) {
       sendSuccess(res, await employmentOfferService.get(req.params.headerId, req.auth));
     },
+    async onboarding(req, res) {
+      sendSuccess(res, await employmentOfferService.onboarding(req.auth, req.params.headerId));
+    },
     async accept(req, res) {
       sendSuccess(
         res,
