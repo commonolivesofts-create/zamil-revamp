@@ -1,4 +1,5 @@
 import { createEmploymentOfferRouter } from './employment-offer/employmentOffer.routes.js';
+import { createEmploymentOfferPublicRouter } from './employment-offer/employmentOfferPublic.routes.js';
 import { createEmploymentOfferService } from './employment-offer/employmentOffer.service.js';
 import { createInterviewAssessmentRouter } from './interview-assessment/interviewAssessment.routes.js';
 import { createInterviewAssessmentService } from './interview-assessment/interviewAssessment.service.js';
@@ -22,6 +23,7 @@ export function registerRecruitmentRoutes(router, deps, shared, countsCache) {
     withTransaction: db.withTransaction,
     // The offer letter is e-mailed to the candidate when HR marks it as sent.
     delivery: shared.delivery,
+    acceptLinkBase: shared.acceptLinkBase ?? null,
   });
   const interviewAssessmentService = createInterviewAssessmentService({
     countsCache,
@@ -85,6 +87,11 @@ export function registerRecruitmentRoutes(router, deps, shared, countsCache) {
       authenticate,
       auditService,
     }),
+  );
+  // Candidate accept link (no session; token-authorised, rate limited).
+  router.use(
+    '/public/employment-offers',
+    createEmploymentOfferPublicRouter({ employmentOfferService }),
   );
   router.use(
     '/hr/employment-offers',

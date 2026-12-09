@@ -28,7 +28,12 @@ export function createEmploymentOfferController({ employmentOfferService }) {
       );
     },
     async send(req, res) {
-      sendSuccess(res, await employmentOfferService.send(req.auth, req.params.headerId, req.body));
+      sendSuccess(
+        res,
+        await employmentOfferService.send(req.auth, req.params.headerId, req.body ?? {}, {
+          letterPdf: req.file?.buffer ?? null,
+        }),
+      );
     },
     async versions(req, res) {
       sendSuccess(res, await employmentOfferService.versions(req.auth, req.params.headerId));

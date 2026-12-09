@@ -85,7 +85,16 @@ export async function findVersion(connection, headerId, versionNo) {
 
 export async function addVersion(
   connection,
-  { headerId, offerNumber, versionNo, acceptByDate, actorId, snapshot, sourceHash },
+  {
+    headerId,
+    offerNumber,
+    versionNo,
+    acceptByDate,
+    actorId,
+    snapshot,
+    sourceHash,
+    tokenHash = null,
+  },
 ) {
   try {
     if (versionNo === 1) {
@@ -97,8 +106,8 @@ export async function addVersion(
     }
     await connection.execute(
       `INSERT INTO XXZP.XXZP_EMPLOYMENT_OFFER_VERSION_T
-         (HEADER_ID, VERSION_NO, ACCEPT_BY_DATE, SENT_BY, SNAPSHOT_JSON, SOURCE_HASH)
-       VALUES (:headerId, :versionNo, TO_DATE(:acceptByDate, 'YYYY-MM-DD'), :actorId, :snapshot, :sourceHash)`,
+         (HEADER_ID, VERSION_NO, ACCEPT_BY_DATE, SENT_BY, SNAPSHOT_JSON, SOURCE_HASH, ACCEPT_TOKEN_HASH)
+       VALUES (:headerId, :versionNo, TO_DATE(:acceptByDate, 'YYYY-MM-DD'), :actorId, :snapshot, :sourceHash, :tokenHash)`,
       {
         headerId,
         versionNo,
@@ -106,6 +115,7 @@ export async function addVersion(
         actorId,
         snapshot: { val: JSON.stringify(snapshot), type: oracledb.CLOB },
         sourceHash,
+        tokenHash,
       },
     );
   } catch (error) {
@@ -124,6 +134,41 @@ export async function latestVersion(connection, headerId) {
       { headerId },
     );
     return row ? { ...summary(row), sourceHash: row.SOURCE_HASH } : null;
+  } catch (error) {
+    if (isMissingTable(error)) throw versionsNotInstalled(error);
+    throw error;
+  }
+}
+
+/**
+ * The sent version an e-mailed accept link belongs to (looked up by the SHA-256 of the token;
+ * the token itself is never stored). `isLatest` is false once a newer version was sent.
+ */
+export async function findByTokenHash(connection, tokenHash) {
+  return readOr(null, async () => {
+    const [row] = await rows(
+      connection,
+      `SELECT v.HEADER_ID, ${metadata},
+              CASE WHEN v.VERSION_NO = (SELECT MAX(x.VERSION_NO) FROM XXZP.XXZP_EMPLOYMENT_OFFER_VERSION_T x
+                                         WHERE x.HEADER_ID = v.HEADER_ID) THEN 1 ELSE 0 END AS IS_LATEST
+         FROM ${tables}
+        WHERE v.ACCEPT_TOKEN_HASH = :tokenHash`,
+      { tokenHash },
+      { HEADER_ID: oracledb.STRING },
+    );
+    return row ? { ...summary(row), headerId: row.HEADER_ID, isLatest: row.IS_LATEST === 1 } : null;
+  });
+}
+
+/** Resend of an unchanged version: a fresh accept link replaces the earlier one. */
+export async function replaceToken(connection, { headerId, versionNo, tokenHash }) {
+  try {
+    await connection.execute(
+      `UPDATE XXZP.XXZP_EMPLOYMENT_OFFER_VERSION_T
+          SET ACCEPT_TOKEN_HASH = :tokenHash
+        WHERE HEADER_ID = :headerId AND VERSION_NO = :versionNo`,
+      { headerId, versionNo, tokenHash },
+    );
   } catch (error) {
     if (isMissingTable(error)) throw versionsNotInstalled(error);
     throw error;

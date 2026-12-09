@@ -5,7 +5,10 @@ import { OFFER_TEXT } from '../shared/hrRecruitmentText.js'
 import { arabicDigits, arDate, enDate, isIsoDate, toAmount } from '../shared/hrFormat.js'
 import { normalizeNotes, normalizeShortText, textLimitError } from '../shared/formValidation.js'
 
-export const OFFER_STATUSES = Object.freeze(['INCOMPLETE', 'COMPLETE', 'ACCEPTED'])
+// Draft (saved) -> Sent (e-mailed) -> Accepted (candidate used the e-mail link) -> Completed
+// (HR recorded the acceptance date when the candidate reported in person).
+export const OFFER_STATUSES = Object.freeze(['INCOMPLETE', 'DRAFT', 'SENT', 'ACCEPTED', 'COMPLETED'])
+export const SENDABLE_OFFER_STATUSES = Object.freeze(['DRAFT', 'SENT'])
 // Kept for the unused demo adapter; the live backend has no issue action.
 export const issuedStatus = (signatures) => (signatures?.applicant ? 'ACCEPTED' : 'ISSUED')
 // [key, value type]; money rows make up the monthly package.
@@ -48,6 +51,7 @@ export const OFFER_VALIDATION_FIELDS = Object.freeze(
     ].map(([api, key]) => [api, { key, step: 0, label: key }]),
     ['applicant', { key: 'applicant', step: 0, label: 'Applicant / signatory' }],
     ['candidateEmail', { key: 'candidateEmail', step: 0, label: 'Candidate e-mail' }],
+    ['acceptByDate', { key: 'acceptByDate', step: 0, label: 'Accept by' }],
     ['line.comment', { key: 'comments', step: 0, label: 'Comments' }],
     ['basic', { key: 'basic', step: 1, label: 'Basic salary', fields: ['benefits.basic.en'] }],
     ...[
@@ -79,7 +83,7 @@ export const OFFER_VALIDATION_FIELDS = Object.freeze(
 )
 
 export const benefitType = (key) => BENEFITS.find(([name]) => name === key)?.[1] ?? 'text'
-export const isOfferLocked = (status) => status === 'ACCEPTED'
+export const isOfferLocked = (status) => status === 'ACCEPTED' || status === 'COMPLETED'
 
 // Quick picks for a row: the fixed pairs plus the configured probation default.
 export function benefitPicks(key, { probation } = {}) {
@@ -169,6 +173,7 @@ export function blankOffer(today) {
   return {
     position: '',
     offerDate: today,
+    acceptByDate: '',
     division: '',
     salutation: '',
     salutationAr: '',
@@ -190,6 +195,8 @@ export function offerCandidateFields(candidate) {
     position: candidate.positionName,
     intNo: candidate.intNo,
     reqNo: candidate.requisitionNo,
+    // Captured on the interview assessment; HR can correct it here before sending.
+    candidateEmail: candidate.candidateEmail ?? '',
   }
 }
 
@@ -225,6 +232,7 @@ export function offerFormFromRecord(record) {
   return {
     position: record.position,
     offerDate: record.offerDate ?? '',
+    acceptByDate: record.acceptByDate ?? '',
     division: record.division,
     salutation: record.salutation,
     salutationAr: record.salutationAr,
@@ -248,6 +256,7 @@ export function offerPayload(form) {
   return {
     position: normalizeShortText(form.position),
     offerDate: form.offerDate || null,
+    acceptByDate: form.acceptByDate || null,
     division: form.division,
     salutation: normalizeShortText(form.salutation),
     salutationAr: normalizeShortText(form.salutationAr),
@@ -288,6 +297,11 @@ export function validateOffer(form) {
   if (!form.benefits.start.en) errors.start = text.start
   else if (!isIsoDate(form.benefits.start.en)) errors.start = 'Enter a valid starting date.'
   if (form.offerDate && !isIsoDate(form.offerDate)) errors.offerDate = 'Enter a valid offer date.'
+  if (form.acceptByDate) {
+    if (!isIsoDate(form.acceptByDate)) errors.acceptByDate = 'Enter a valid accept-by date.'
+    else if (form.offerDate && form.acceptByDate < form.offerDate)
+      errors.acceptByDate = 'Accept-by date must be on or after the offer date.'
+  }
   const basic = String(form.benefits.basic.en).trim()
   if (basic && !/^(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/.test(basic))
     errors.basic = 'Enter a valid basic salary of zero or more.'

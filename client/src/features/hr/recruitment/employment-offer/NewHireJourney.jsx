@@ -28,7 +28,7 @@ const orientationCreatePath = (offerId, empNo) =>
   `${ORIENTATION_PATH}?offerId=${encodeURIComponent(offerId)}&empNo=${encodeURIComponent(empNo)}`
 
 // Offers from which HR may start orientation: saved (Complete) or Accepted.
-const JOURNEY_STATUSES = Object.freeze(['COMPLETE', 'ACCEPTED'])
+const JOURNEY_STATUSES = Object.freeze(['COMPLETED'])
 
 /**
  * Bottom of the offer drawer: Offer → Orientation → Probation. HR starts the existing
@@ -39,7 +39,7 @@ export function NewHireJourney({ row, record }) {
   const permissions = usePermissions()
   const navigate = useNavigate()
   const accepted = JOURNEY_STATUSES.includes(row.status)
-  const isAccepted = row.status === 'ACCEPTED'
+  const isAccepted = row.status === 'COMPLETED'
   const [state, setState] = useState({ status: accepted ? 'loading' : 'idle' })
   const [checking, setChecking] = useState(false)
   const [alert, setAlert] = useState('')
@@ -107,7 +107,7 @@ export function NewHireJourney({ row, record }) {
       <h3 className="zrv-nhj__title">New-hire journey</h3>
       <ol className="zrv-nhj__steps">
         <li className={`zrv-nhj__step${isAccepted ? ' zrv-nhj__step--done' : ''}`}>
-          <span className="zrv-nhj__label">{isAccepted ? 'Offer accepted' : 'Offer complete'}</span>
+          <span className="zrv-nhj__label">{isAccepted ? 'Offer completed' : 'Offer'}</span>
           <span className="zrv-nhj__meta">
             {isAccepted ? record?.acceptedDate || '—' : 'Acceptance not recorded yet'}
           </span>

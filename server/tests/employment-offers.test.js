@@ -33,7 +33,7 @@ import {
 
 const BASE = '/api/v1/hr/employment-offers';
 
-it('persists Complete and maps the reserved recipient bind safely on both header writes', async () => {
+it('persists Draft and maps the reserved recipient bind safely on both header writes', async () => {
   const statements = [];
   const connection = {
     execute: async (sql, binds) => {
@@ -43,8 +43,8 @@ it('persists Complete and maps the reserved recipient bind safely on both header
   };
   await insertHeader(connection, { to: 'Mr' });
   await updateHeader(connection, { to: 'Mr' });
-  assert.match(statements[0].sql, /:position, 'Complete'/);
-  assert.match(statements[1].sql, /STATUS = 'Complete'/);
+  assert.match(statements[0].sql, /:position, 'Draft'/);
+  assert.match(statements[1].sql, /STATUS = 'Draft'/);
   for (const { sql, binds } of statements) {
     assert.match(sql, /:recipientTitle/);
     assert.equal(binds.recipientTitle, 'Mr');
@@ -206,19 +206,19 @@ describe('employment offer API', () => {
   };
   const audits = (code) => f.store.auditEvents(code);
 
-  it('onboarding: a complete or accepted offer whose candidate EBS has created is eligible (HR only)', async () => {
+  it('onboarding: only a completed offer whose candidate EBS has created is eligible (HR only)', async () => {
     f.store.seedOffer({ headerId: '949', status: 'Incomplete', employeeName: 'Ali  Hassan' });
-    f.store.seedOffer({ headerId: '950', status: 'Complete', employeeName: 'Ali  Hassan' });
-    f.store.seedOffer({ headerId: '951', status: 'Accepted', employeeName: 'Ali  Hassan' });
-    f.store.seedOffer({ headerId: '952', status: 'Accepted', employeeName: 'Not Yet Hired' });
+    f.store.seedOffer({ headerId: '950', status: 'Accepted', employeeName: 'Ali  Hassan' });
+    f.store.seedOffer({ headerId: '951', status: 'Completed', employeeName: 'Ali  Hassan' });
+    f.store.seedOffer({ headerId: '952', status: 'Completed', employeeName: 'Not Yet Hired' });
 
     const incomplete = await get('/949/onboarding');
     assert.equal(incomplete.status, 200, JSON.stringify(incomplete.body));
     assert.equal(incomplete.body.data.eligible, false);
     assert.equal(incomplete.body.data.reason, 'OFFER_NOT_READY');
 
-    const completeNotHired = await get('/950/onboarding');
-    assert.equal(completeNotHired.body.data.reason, 'NOT_AN_EMPLOYEE');
+    const candidateAccepted = await get('/950/onboarding');
+    assert.equal(candidateAccepted.body.data.reason, 'OFFER_NOT_READY');
 
     const notEmployee = await get('/952/onboarding');
     assert.equal(notEmployee.body.data.eligible, false);
@@ -227,8 +227,8 @@ describe('employment offer API', () => {
     f.store.state.offerEmployees = [
       { empNo: '20450', fullName: 'ALI HASSAN', startDate: '2026-12-01' },
     ];
-    const complete = await get('/950/onboarding');
-    assert.equal(complete.body.data.eligible, true, 'a Complete offer can start orientation');
+    const accepted = await get('/950/onboarding');
+    assert.equal(accepted.body.data.eligible, false, 'HR must record acceptance first');
 
     const one = await get('/951/onboarding');
     assert.equal(one.body.data.eligible, true);
@@ -274,12 +274,16 @@ describe('employment offer API', () => {
       link.RECRUITMENT_STATUS = requisitionStatus;
       if (requisitionStatus === 'Accepted') link.ACCEPTED_DATE = acceptedDate;
       const header = f.store.state.employmentOffers.headers.find((h) => h.headerId === headerId);
-      Object.assign(header, { status: 'Accepted', acceptedDate });
+      Object.assign(header, { status: 'Completed', acceptedDate });
     };
     const created = await send('post', '/', hr, { ...BODY, offerDate: '2020-01-01', reqNo: '20' });
     assert.equal(created.status, 201);
     const id = created.body.data.headerId;
     const dateBody = { acceptedDate: '2020-01-02' };
+    const draft = await send('post', `/${id}/accept`, hr, dateBody);
+    assert.equal(draft.status, 409);
+    assert.equal(draft.body.error.code, 'OFFER_NOT_SENT');
+    f.store.state.employmentOffers.headers.find((h) => h.headerId === id).status = 'Sent';
     assert.equal((await request(f.app).post(`${BASE}/${id}/accept`).send(dateBody)).status, 401);
     assert.equal(
       (await request(f.app).post(`${BASE}/${id}/accept`).set('Cookie', hr.cookie).send(dateBody))
@@ -299,7 +303,7 @@ describe('employment offer API', () => {
     assert.equal((await send('post', `/${id}/accept`, hr, dateBody)).status, 200);
     assert.equal(link.approval, 'Approved');
     const read = await get(`/${id}`);
-    assert.equal(read.body.data.status, 'Accepted');
+    assert.equal(read.body.data.status, 'Completed');
     assert.equal(read.body.data.acceptedDate, '2020-01-02');
     assert.equal((await send('put', `/${id}`, hr, BODY)).status, 409);
     assert.equal((await send('delete', `/${id}`, hr)).status, 409);
@@ -369,7 +373,7 @@ describe('employment offer API', () => {
 
       const repo = f.store.employmentOfferRepository;
       const stored = await repo.findHeader({}, '1');
-      assert.equal(stored.status, 'Complete'); // a validated Save completes the offer
+      assert.equal(stored.status, 'Draft'); // a validated Save keeps the offer a draft
       assert.equal(stored.offerDate, '2026-10-25'); // ISO read of the stored legacy date
       assert.equal(stored.employeeName, 'John Doe');
       assert.equal(stored.employeeNameAr, 'جون دو');
@@ -545,7 +549,7 @@ describe('employment offer API', () => {
       assert.equal(stored.division, BU2);
       assert.equal(stored.applicant, 'Jane Approver');
       assert.equal(stored.reqNo, '2048');
-      assert.equal(stored.status, 'Complete');
+      assert.equal(stored.status, 'Draft');
       assert.equal(stored.createdBy, f.hrUser.userId); // audit columns immutable
       assert.equal(stored.updatedBy, f.hrUser.employeeNumber);
       assert.ok(stored.updatedAt);
@@ -940,7 +944,7 @@ describe('employment offer API', () => {
       const created = await send('post', '/', hr, { ...BODY, reqNo: '20' });
       assert.equal(created.status, 201);
       const id = created.body.data.headerId;
-      f.store.state.employmentOffers.headers.find((h) => h.headerId === id).status = 'Accepted';
+      f.store.state.employmentOffers.headers.find((h) => h.headerId === id).status = 'Completed';
       const legacy = await get(`/${id}`);
       assert.equal(legacy.status, 200);
       assert.equal(legacy.body.data.acceptedDate, '2026-12-07');

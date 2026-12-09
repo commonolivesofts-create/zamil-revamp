@@ -280,6 +280,7 @@ function interviewRecord(data) {
     interviewTime: cleanBackendText(data.interviewTime),
     interviewTypeCode: lookupValue(data.interviewType, INTERVIEW_TYPE_OPTIONS),
     candidateName: cleanBackendText(data.candidateName),
+    candidateEmail: cleanBackendText(data.candidateEmail),
     candidateSource: lookupValue(data.candidateSource, CANDIDATE_SOURCE_OPTIONS),
     candidateAge: numericOrBlank(data.age),
     nationality: cleanBackendText(data.nationality),
@@ -347,6 +348,7 @@ function backendInterviewPayload(body) {
   }
   const result = {
     candidateName: String(body.candidateName ?? '').trim(),
+    candidateEmail: String(body.candidateEmail ?? '').trim().toLowerCase(),
     candidateSource: String(body.candidateSource ?? ''),
     requisitionNo: String(body.requisitionNumber ?? '').trim(),
     positionName: String(body.positionTitle ?? '').trim(),
@@ -451,7 +453,13 @@ const OFFER_LINE_FIELDS = Object.freeze({
   probation: ['probationaryPeriod', 'probationaryPeriodAr'],
 })
 const backendOfferStatus = (value) =>
-  ({ accepted: 'ACCEPTED', complete: 'COMPLETE', completed: 'COMPLETE' })[
+  ({
+    draft: 'DRAFT',
+    complete: 'DRAFT', // legacy: a saved offer
+    sent: 'SENT',
+    accepted: 'ACCEPTED',
+    completed: 'COMPLETED',
+  })[
     String(value).trim().toLowerCase()
   ] ?? 'INCOMPLETE'
 const offerText = (value) => (value == null || value === '-' ? '' : String(value))
@@ -484,6 +492,8 @@ function offerRecord(data) {
     status: backendOfferStatus(data.status),
     canRecordAcceptance: data.canRecordAcceptance === true,
     acceptedDate: data.acceptedDate ?? null,
+    acceptByDate: data.acceptByDate ?? null,
+    candidateAcceptedAt: data.candidateAcceptedAt ?? null,
     position: offerText(data.position),
     offerDate: data.offerDate ?? null,
     division: offerText(data.division),
@@ -556,14 +566,15 @@ function backendOfferPayload(body) {
   if (basicSalary === undefined) delete line.basicSalary
   const result = {
     offerDate: String(body.offerDate ?? '').trim(),
+    acceptByDate: body.acceptByDate || null,
     employeeName: String(body.candidateNameEn ?? '').trim(),
     employeeNameAr: String(body.candidateNameAr ?? '').trim(),
+    candidateEmail: String(body.candidateEmail ?? '').trim(),
     position: String(body.position ?? '').trim(),
     division: String(body.division ?? '').trim(),
     to: String(body.salutation ?? '').trim(),
     toArabic: String(body.salutationAr ?? '').trim(),
     applicant: String(body.applicant ?? '').trim(),
-    candidateEmail: String(body.candidateEmail ?? '').trim(),
     intNo: String(body.intNo ?? '').trim(),
     line,
   }
@@ -1112,6 +1123,7 @@ export function createOfferService({ client }) {
               candidateName: offerText(item?.candidateName),
               positionName: offerText(item?.positionName),
               requisitionNo: item?.requisitionNo == null ? '' : String(item.requisitionNo),
+              candidateEmail: offerText(item?.candidateEmail),
             }),
           )
           .filter((item) => item.intNo && item.candidateName),
@@ -1218,7 +1230,7 @@ export function createOfferService({ client }) {
           ...body,
           offerId: savedId,
           offerNumber: null,
-          status: body?.status === 'ACCEPTED' ? 'ACCEPTED' : 'COMPLETE',
+          status: body?.status === 'ACCEPTED' ? 'ACCEPTED' : 'DRAFT',
           canRecordAcceptance: false,
           acceptedDate: null,
           benefits,
@@ -1245,8 +1257,13 @@ export function createOfferService({ client }) {
       })
       return result.data
     },
-    async markSent(id, acceptByDate) {
-      return (await client.post(`${OFFERS_BASE}/${segment(id)}/send`, { acceptByDate })).data
+    // Uses the accept-by date saved on the offer unless one is given. `letterPdf` (Blob) is the
+    // printed letter attached to the candidate's e-mail.
+    async markSent(id, acceptByDate, letterPdf) {
+      const body = new FormData()
+      if (acceptByDate) body.append('acceptByDate', acceptByDate)
+      if (letterPdf) body.append('letterPdf', letterPdf, 'offer-letter.pdf')
+      return (await client.post(`${OFFERS_BASE}/${segment(id)}/send`, body)).data
     },
     async getSentVersion(id, versionNo) {
       const { data } = await client.get(`${OFFERS_BASE}/${segment(id)}/versions/${segment(versionNo)}`)

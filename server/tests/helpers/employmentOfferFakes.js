@@ -69,6 +69,8 @@ export function installEmploymentOffers(
     employeeNameAr: h.employeeNameAr,
     position: h.position,
     status: h.status,
+    acceptByDate: h.acceptByDate ?? null,
+    candidateAcceptedAt: h.candidateAcceptedAt ?? null,
     division: h.division,
     applicant: h.applicant,
     to: h.to,
@@ -113,7 +115,7 @@ export function installEmploymentOffers(
     },
     async countAcceptedOffers(_connection, requisitionNo) {
       return table().headers.filter(
-        (header) => header.reqNo === requisitionNo && header.status === 'Accepted',
+        (header) => header.reqNo === requisitionNo && header.status === 'Completed',
       ).length;
     },
     async insertHeader(_c, h) {
@@ -126,7 +128,9 @@ export function installEmploymentOffers(
         employeeName: h.employeeName,
         employeeNameAr: h.employeeNameAr ?? null,
         position: h.position,
-        status: 'Complete', // successful saves complete the offer
+        status: 'Draft', // saves keep the offer a draft until sent
+        acceptByDate: h.acceptByDate ?? null,
+        candidateAcceptedAt: null,
         division: h.division ?? null,
         applicant: h.applicant ?? '-', // NVL(:applicant, '-')
         to: h.to ?? null,
@@ -179,6 +183,24 @@ export function installEmploymentOffers(
       const h = headerOf(headerId);
       return h ? toReadHeader(h) : null;
     },
+    // The e-mail lives on the interview assessment; the fake keeps it per INT_NO.
+    async setAssessmentEmail(_c, { intNo, candidateEmail }) {
+      for (const h of table().headers ?? [])
+        if (String(h.intNo) === String(intNo)) h.candidateEmail = candidateEmail;
+    },
+    async setStatus(_c, { headerId, status }) {
+      const h = headerOf(headerId);
+      if (h) h.status = status;
+    },
+    async markCandidateAccepted(_c, { headerId }) {
+      const h = headerOf(headerId);
+      if (h?.status === 'Sent')
+        Object.assign(h, { status: 'Accepted', candidateAcceptedAt: store.now() });
+    },
+    async recordAcceptance(_c, { headerId, acceptedDate }) {
+      const h = headerOf(headerId);
+      if (h) Object.assign(h, { status: 'Completed', acceptedDate });
+    },
     async findHeaderId(_c, headerId) {
       return headerOf(headerId)?.headerId ?? null;
     },
@@ -190,7 +212,7 @@ export function installEmploymentOffers(
     async updateHeader(_c, { headerId, updatedBy, ...fields }) {
       const h = headerOf(headerId);
       if (!h) return false;
-      Object.assign(h, fields, { status: 'Complete', updatedBy, updatedAt: store.now() });
+      Object.assign(h, fields, { status: 'Draft', updatedBy, updatedAt: store.now() });
       return true;
     },
     async mergeLine(_c, { headerId, createdBy, updatedBy, ...fields }) {

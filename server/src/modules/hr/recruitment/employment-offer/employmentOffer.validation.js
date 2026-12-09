@@ -36,7 +36,8 @@ const pageSize = Joi.number().integer().min(1).max(100).default(20);
 // so the YYYY-MM-DD shape and the calendar validity are checked explicitly and the original
 // string is kept for the service's TO_DATE conversion.
 const isoDate = isoDateSchema();
-export const sendOfferBodySchema = Joi.object({ acceptByDate: isoDate.required() });
+// Optional: the accept-by date saved on the offer is used when absent.
+export const sendOfferBodySchema = Joi.object({ acceptByDate: isoDate.allow(null, '') });
 export const salaryBandQuerySchema = Joi.object({
   reqNo: Joi.string()
     .trim()
@@ -127,6 +128,8 @@ const lineSchema = Joi.object({
  */
 export const writeBodySchema = Joi.object({
   offerDate: isoDate.required(),
+  // Date the candidate must accept by (shown in the e-mail; the accept link expires after it).
+  acceptByDate: isoDate.allow(null, ''),
   employeeName: requiredText(200),
   employeeNameAr: text(200),
   position: requiredText(200),
@@ -137,7 +140,7 @@ export const writeBodySchema = Joi.object({
   to: text(50),
   toArabic: text(50),
   applicant: text(200),
-  // Where the offer letter is e-mailed when HR marks it as sent (required only to send).
+  // Stored on the linked interview assessment (INT_NO); absent leaves it unchanged.
   candidateEmail: Joi.string().trim().lowercase().email({ tlds: false }).max(240).allow('', null),
   intNo: requiredText(100),
   reqNo: requisitionNoValue.optional(),

@@ -1,15 +1,22 @@
+import { escapeHtml } from '../../../../shared/utils/html.js';
+import {
+  designTokens,
+  dsAlert,
+  dsButton,
+  dsGap,
+  dsGroup,
+  dsKv,
+  dsMuted,
+  dsText,
+  dsTitle,
+  wrapDesignSystemEmail,
+} from '../../../workflow-manager-v2/templates/emailDesignSystem.js';
+
 /*
  * The offer letter e-mailed to the candidate when HR marks an employment offer as sent. Composed
  * on the server from the saved offer (never from client HTML); every value is HTML-escaped. The
  * terms are shown in English with the Arabic wording beside them where the offer has it.
  */
-const escapeHtml = (value) =>
-  String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 
 const present = (value) => value !== undefined && value !== null && String(value).trim() !== '';
 
@@ -38,7 +45,7 @@ function termRows(header, line) {
 /**
  * @returns {{ subject: string, text: string, html: string }}
  */
-export function composeOfferEmail({ header, line, offerNumber, acceptByDate }) {
+export function composeOfferEmail({ header, line, offerNumber, acceptByDate, acceptUrl = null }) {
   const name = [header.to, header.employeeName].filter(present).join(' ');
   const rows = termRows(header, line);
   const subject = `Employment offer ${offerNumber} – ${header.position}`;
@@ -54,35 +61,75 @@ export function composeOfferEmail({ header, line, offerNumber, acceptByDate }) {
     ...(present(line?.comment) ? ['', `Notes: ${line.comment}`] : []),
     '',
     `Please confirm your acceptance by ${acceptByDate}.`,
+    ...(acceptUrl ? [`Accept the offer: ${acceptUrl}`] : []),
     `Offer reference: ${offerNumber}`,
     '',
     'Human Resources',
   ].join('\n');
 
-  const tableRows = rows
-    .map(
-      ([label, labelAr, value, valueAr]) => `
-        <tr>
-          <th style="text-align:left;padding:6px 10px;border-bottom:1px solid #e5e7eb;font-weight:600">${escapeHtml(label)}</th>
-          <td style="padding:6px 10px;border-bottom:1px solid #e5e7eb">${escapeHtml(value)}</td>
-          <td dir="rtl" lang="ar" style="padding:6px 10px;border-bottom:1px solid #e5e7eb;text-align:right">${escapeHtml(valueAr)}</td>
-          <th dir="rtl" lang="ar" style="text-align:right;padding:6px 10px;border-bottom:1px solid #e5e7eb;font-weight:600">${escapeHtml(labelAr)}</th>
-        </tr>`,
-    )
-    .join('');
+  // Same Zamil header, footer, colours and building blocks as the Workflow Manager V2 e-mails.
+  const c = designTokens();
+  const nameAr = [header.toArabic, header.employeeNameAr].filter(present).join(' ');
+  const termValue = (value, valueAr) =>
+    [
+      present(value) ? escapeHtml(value) : '',
+      present(valueAr)
+        ? `<span dir="rtl" lang="ar" style="display:block;font-weight:400;color:${c.secondaryText};">${escapeHtml(valueAr)}</span>`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('');
+  const body =
+    dsTitle(c, `Employment offer – ${escapeHtml(header.position)}`, 18) +
+    dsGap(4) +
+    dsMuted(c, `Offer reference ${escapeHtml(offerNumber)}`) +
+    dsGap(16) +
+    dsText(c, `Dear ${escapeHtml(name)},`) +
+    (nameAr
+      ? dsGap(4) +
+        dsText(c, `عزيزي/عزيزتي ${escapeHtml(nameAr)}،`, 'direction:rtl;text-align:right;')
+      : '') +
+    dsGap(10) +
+    dsText(
+      c,
+      `We are pleased to offer you the position of <strong>${escapeHtml(header.position)}</strong>. The terms of the offer are below.`,
+    ) +
+    dsGap(16) +
+    dsGroup(
+      c,
+      'Offer terms',
+      dsKv(
+        c,
+        rows.map(([label, labelAr, value, valueAr]) => [
+          `${label} / ${labelAr}`,
+          termValue(value, valueAr),
+        ]),
+      ),
+    ) +
+    (present(line?.comment)
+      ? dsGap(16) + dsGroup(c, 'Notes', dsText(c, escapeHtml(line.comment)))
+      : '') +
+    dsGap(16) +
+    dsAlert(
+      c,
+      'info',
+      'Please respond by ' + acceptByDate,
+      'Confirm your acceptance before this date. After it, the offer link expires.',
+    ) +
+    (acceptUrl ? dsGap(16) + dsButton(c, 'Accept offer', acceptUrl, 'primary') : '') +
+    dsGap(16) +
+    dsText(c, 'Human Resources');
 
-  const html = `<!doctype html>
-<html><body style="font-family:Segoe UI,Arial,sans-serif;color:#111827;line-height:1.5">
-  <p>Dear ${escapeHtml(name)},</p>
-  ${present(header.employeeNameAr) ? `<p dir="rtl" lang="ar">عزيزي/عزيزتي ${escapeHtml([header.toArabic, header.employeeNameAr].filter(present).join(' '))}،</p>` : ''}
-  <p>We are pleased to offer you the position of <strong>${escapeHtml(header.position)}</strong>. The terms of the offer are:</p>
-  <table style="border-collapse:collapse;width:100%;max-width:760px;font-size:14px">${tableRows}
-  </table>
-  ${present(line?.comment) ? `<p><strong>Notes:</strong> ${escapeHtml(line.comment)}</p>` : ''}
-  <p>Please confirm your acceptance by <strong>${escapeHtml(acceptByDate)}</strong>.</p>
-  <p style="color:#6b7280;font-size:13px">Offer reference: ${escapeHtml(offerNumber)}</p>
-  <p>Human Resources</p>
-</body></html>`;
+  const html = wrapDesignSystemEmail(
+    body,
+    {},
+    {
+      preheader: subject,
+      // The candidate's Accept link works without signing in, so the workflow "Links require
+      // sign-in" sentence is left out.
+      footerNotice: 'This is an automated email. Please do not reply directly.',
+    },
+  );
 
   return { subject, text, html };
 }

@@ -22,6 +22,7 @@ import {
   MfaReplacementPage,
   PasswordSetupPage,
   PasswordResetPage,
+  OfferAcceptPage,
   MfaRecoveryPage,
   ChangePasswordPage,
   UserAccountsPage,
@@ -147,6 +148,8 @@ export const router = createBrowserRouter([
           { path: 'password/setup', element: <PasswordSetupPage /> },
           { path: 'password/reset', element: <PasswordResetPage /> },
           { path: 'mfa/recovery', element: <MfaRecoveryPage /> },
+          // Candidate accepts an employment offer from the e-mailed link.
+          { path: 'offer/accept', element: <OfferAcceptPage /> },
         ],
       },
       {

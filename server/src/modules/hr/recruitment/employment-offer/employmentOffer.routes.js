@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import multer from 'multer';
+import { AppError } from '../../../../shared/errors/AppError.js';
 import { createRequireCsrfToken } from '../../../../middleware/csrf.js';
 import { validate } from '../../../../middleware/validate.js';
 import { createEmploymentOfferController } from './employmentOffer.controller.js';
@@ -93,11 +95,21 @@ export function createEmploymentOfferRouter({
     ...read('VIEW', { params: headerIdParams }),
     controller.onboarding,
   );
-  router.post(
-    '/:headerId/send',
-    ...write('UPDATE', { params: headerIdParams, body: sendOfferBodySchema }),
-    controller.send,
-  );
+  // The printed offer letter (PDF, built in HR's browser) arrives as multipart `letterPdf` and
+  // is attached to the candidate's e-mail. Parsed after authentication and CSRF, before validation.
+  const letterUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 5 },
+  }).single('letterPdf');
+  const letter = (req, res, next) =>
+    letterUpload(req, res, (error) =>
+      error ? next(new AppError(400, 'VALIDATION_ERROR', 'Invalid offer letter upload')) : next(),
+    );
+  const [authn, csrf, authz, check] = write('UPDATE', {
+    params: headerIdParams,
+    body: sendOfferBodySchema,
+  });
+  router.post('/:headerId/send', authn, csrf, authz, letter, check, controller.send);
   router.get(
     '/:headerId/versions',
     ...read('VIEW', { params: headerIdParams }),

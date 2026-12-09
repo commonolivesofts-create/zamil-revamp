@@ -36,11 +36,11 @@ export async function insertHeader(connection, h) {
     `INSERT INTO XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
        (UUID, OFFER_DATE, EMPLOYEE_NAME, POSITION, STATUS, EMPLOYEE_NAME_AR,
         CREATED_BY, CREATION_DATE, ATTRIBUTE1, ATTRIBUTE2, ATTRIBUTE3, ATTRIBUTE4,
-        ATTRIBUTE10, ATTRIBUTE11, CANDIDATE_EMAIL)
+        ATTRIBUTE10, ATTRIBUTE11, ACCEPT_BY_DATE)
      VALUES
-       (:uuid, TO_DATE(:offerDate, 'DD-Mon-YYYY', 'NLS_DATE_LANGUAGE=English'), :employeeName, :position, 'Complete',
+       (:uuid, TO_DATE(:offerDate, 'DD-Mon-YYYY', 'NLS_DATE_LANGUAGE=English'), :employeeName, :position, 'Draft',
         :employeeNameAr, :createdBy, SYSDATE, :division, NVL(:applicant, '-'),
-        :recipientTitle, :toArabic, :intNo, NVL(:reqNo, 0), :candidateEmail)`,
+        :recipientTitle, :toArabic, :intNo, NVL(:reqNo, 0), TO_DATE(:acceptByDate, 'YYYY-MM-DD'))`,
     headerSqlBinds(h),
   );
 }
@@ -102,6 +102,8 @@ const mapHeader = (row) => ({
   intNo: row.ATTRIBUTE10,
   reqNo: row.ATTRIBUTE11,
   candidateEmail: row.CANDIDATE_EMAIL ?? null,
+  acceptByDate: row.ACCEPT_BY_DATE ?? null,
+  candidateAcceptedAt: row.CANDIDATE_ACCEPTED_AT ?? null,
   createdBy: row.CREATED_BY,
   createdAt: row.CREATION_DATE,
   updatedBy: row.LAST_UPDATED_BY,
@@ -114,12 +116,16 @@ export async function findHeader(connection, headerId, { forUpdate = false } = {
     connection,
     `SELECT HEADER_ID, UUID, TO_CHAR(OFFER_DATE, 'YYYY-MM-DD') AS OFFER_DATE,
             TO_CHAR(ACCEPTED_DATE, 'YYYY-MM-DD') AS OFFER_ACCEPTED_DATE,
+            TO_CHAR(ACCEPT_BY_DATE, 'YYYY-MM-DD') AS ACCEPT_BY_DATE, CANDIDATE_ACCEPTED_AT,
             EMPLOYEE_NAME, EMPLOYEE_NAME_AR, POSITION, STATUS,
             ATTRIBUTE1, ATTRIBUTE2, ATTRIBUTE3, ATTRIBUTE4, ATTRIBUTE10, ATTRIBUTE11,
-            CANDIDATE_EMAIL,
+            -- The candidate e-mail is captured on the interview assessment. Alias the offer: the
+            -- assessment table has its own ATTRIBUTE10, which an unqualified name would bind to.
+            (SELECT MAX(IA.CANDIDATE_EMAIL) FROM XXZP.XXZP_INTERVW_ASSESMNT_HEADER_T IA
+              WHERE TO_CHAR(IA.INT_NO) = TO_CHAR(OH.ATTRIBUTE10)) AS CANDIDATE_EMAIL,
             CREATED_BY, CREATION_DATE, LAST_UPDATED_BY, LAST_UPDATE_DATE
-       FROM XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
-      WHERE HEADER_ID = :headerId${forUpdate ? ' FOR UPDATE' : ''}`,
+       FROM XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T OH
+      WHERE OH.HEADER_ID = :headerId${forUpdate ? ' FOR UPDATE' : ''}`,
     { headerId },
     ID_FETCH,
   );
@@ -148,7 +154,7 @@ export async function countAcceptedOffers(connection, requisitionNo) {
     connection,
     `SELECT COUNT(*) AS ACCEPTED_COUNT
        FROM XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
-      WHERE ATTRIBUTE11 = :requisitionNo AND STATUS = 'Accepted'`,
+      WHERE ATTRIBUTE11 = :requisitionNo AND STATUS = 'Completed'`,
     { requisitionNo: String(requisitionNo) },
   );
   return row.ACCEPTED_COUNT;
@@ -205,7 +211,7 @@ export async function recordAcceptance(
   }
   const offer = await connection.execute(
     `UPDATE XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
-        SET STATUS = 'Accepted', ACCEPTED_DATE = TO_DATE(:acceptedDate, 'YYYY-MM-DD'),
+        SET STATUS = 'Completed', ACCEPTED_DATE = TO_DATE(:acceptedDate, 'YYYY-MM-DD'),
             LAST_UPDATE_DATE = SYSDATE, LAST_UPDATED_BY = :updatedBy
       WHERE HEADER_ID = :headerId`,
     { headerId, acceptedDate, updatedBy },
@@ -277,7 +283,8 @@ export async function updateHeader(connection, h) {
   const result = await connection.execute(
     `UPDATE XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
         SET OFFER_DATE = TO_DATE(:offerDate, 'DD-Mon-YYYY', 'NLS_DATE_LANGUAGE=English'),
-            STATUS = 'Complete',
+            STATUS = 'Draft',
+            ACCEPT_BY_DATE = TO_DATE(:acceptByDate, 'YYYY-MM-DD'),
             EMPLOYEE_NAME = :employeeName,
             EMPLOYEE_NAME_AR = :employeeNameAr,
             POSITION = :position,
@@ -287,7 +294,6 @@ export async function updateHeader(connection, h) {
             ATTRIBUTE4 = :toArabic,
             ATTRIBUTE10 = :intNo,
             ATTRIBUTE11 = :reqNo,
-            CANDIDATE_EMAIL = :candidateEmail,
             LAST_UPDATED_BY = :updatedBy,
             LAST_UPDATE_LOGIN = :updatedBy,
             LAST_UPDATE_DATE = SYSDATE
@@ -502,7 +508,8 @@ export const isHrUser = hasHrLookupTag;
 export async function listCandidates(connection, { excludeOffered = false } = {}) {
   const result = await rows(
     connection,
-    `SELECT IAHT.HEADER_ID, IAHT.INT_NO, IAHT.CANDIDATE_NAME, IAHT.POSITION_NAME, IAHT.ATTRIBUTE4
+    `SELECT IAHT.HEADER_ID, IAHT.INT_NO, IAHT.CANDIDATE_NAME, IAHT.POSITION_NAME, IAHT.ATTRIBUTE4,
+            IAHT.CANDIDATE_EMAIL
        FROM XXZP.XXZP_INTERVW_ASSESMNT_HEADER_T IAHT,
             XXZP.XXZP_INTERVIEW_EVAL_T IVT
       WHERE IAHT.HEADER_ID = IVT.HEADER_ID
@@ -524,6 +531,7 @@ export async function listCandidates(connection, { excludeOffered = false } = {}
     candidateName: row.CANDIDATE_NAME,
     positionName: row.POSITION_NAME,
     requisitionNo: row.ATTRIBUTE4,
+    candidateEmail: row.CANDIDATE_EMAIL ?? null,
   }));
 }
 
@@ -703,4 +711,36 @@ export async function findLatestProbation(connection, empNo) {
         toDate: row.TO_DATE,
       }
     : null;
+}
+
+/** The candidate e-mail lives on the interview assessment; HR may correct it from the offer form. */
+export async function setAssessmentEmail(connection, { intNo, candidateEmail }) {
+  await connection.execute(
+    `UPDATE XXZP.XXZP_INTERVW_ASSESMNT_HEADER_T
+        SET CANDIDATE_EMAIL = :candidateEmail
+      WHERE TO_CHAR(INT_NO) = TO_CHAR(:intNo)`,
+    { intNo: String(intNo), candidateEmail },
+  );
+}
+
+/**
+ * Offer lifecycle: Draft (saved) -> Sent (e-mailed) -> Accepted (candidate used the e-mail link)
+ * -> Completed (HR recorded the acceptance date when the candidate reported in person).
+ */
+export async function setStatus(connection, { headerId, status }) {
+  await connection.execute(
+    `UPDATE XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T SET STATUS = :status WHERE HEADER_ID = :headerId`,
+    { headerId, status },
+  );
+}
+
+/** The candidate accepted through the e-mailed link; only a Sent offer moves to Accepted. */
+export async function markCandidateAccepted(connection, { headerId }) {
+  const result = await connection.execute(
+    `UPDATE XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
+        SET STATUS = 'Accepted', CANDIDATE_ACCEPTED_AT = SYSTIMESTAMP
+      WHERE HEADER_ID = :headerId AND STATUS = 'Sent'`,
+    { headerId },
+  );
+  return result.rowsAffected === 1;
 }

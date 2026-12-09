@@ -320,7 +320,9 @@ function InterviewEditor({
     const label = T.labels[key]
     const error = errors[key]
     const hint =
-      key === 'candidateAge'
+      key === 'candidateEmail'
+        ? 'The employment offer letter is e-mailed here'
+        : key === 'candidateAge'
         ? 'Whole number from 18 to 70'
         : key === 'relevantExperienceYears'
           ? 'Whole number from 0 to 50'
@@ -398,7 +400,8 @@ function InterviewEditor({
                 ? 3
                 : type === 'number'
                   ? 24
-                  : ({ requisitionNumber: 50, location: 100, major: 100 }[key] ?? 200)
+                  : ({ requisitionNumber: 50, location: 100, major: 100, candidateEmail: 240 }[key] ??
+                    200)
             }
             min={
               type === 'date'
@@ -505,6 +508,7 @@ function InterviewEditor({
       title: 'Candidate profile',
       rows: hrReview([
         'candidateName',
+        'candidateEmail',
         'candidateSource',
         'candidateAge',
         'nationality',
@@ -794,6 +798,7 @@ function InterviewEditor({
             <div className="zrv-hr-grid zrv-hr-is-4">
               {[
                 'candidateName',
+                'candidateEmail',
                 'candidateSource',
                 'candidateAge',
                 'nationality',
