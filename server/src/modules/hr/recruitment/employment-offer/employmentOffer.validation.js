@@ -25,6 +25,9 @@ export const emptyQuerySchema = emptySchema;
 export const emptyBodySchema = emptySchema;
 
 export const headerIdParams = Joi.object({ headerId: id.required() });
+export const offerVersionParams = headerIdParams.keys({
+  versionNo: Joi.number().integer().positive().max(Number.MAX_SAFE_INTEGER).required(),
+});
 
 // §7.1 query parameters (README verbatim, page/pageSize/sortBy/sortDir).
 const page = Joi.number().integer().min(1).max(100000).default(1);
@@ -33,6 +36,13 @@ const pageSize = Joi.number().integer().min(1).max(100).default(20);
 // so the YYYY-MM-DD shape and the calendar validity are checked explicitly and the original
 // string is kept for the service's TO_DATE conversion.
 const isoDate = isoDateSchema();
+export const sendOfferBodySchema = Joi.object({ acceptByDate: isoDate.required() });
+export const salaryBandQuerySchema = Joi.object({
+  reqNo: Joi.string()
+    .trim()
+    .pattern(/^(?=.*[1-9])[0-9]{1,38}$/)
+    .required(),
+});
 
 // Business-unit ids only; labels are contradictory in the legacy views (README §8.9), so the
 // API never labels them.

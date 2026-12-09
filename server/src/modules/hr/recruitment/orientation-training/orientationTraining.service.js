@@ -9,6 +9,10 @@ import { cachedCounts } from '../../../../shared/cache/cachedCounts.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { parsePermission } from '../../../access-control/authorization.service.js';
 import * as defaultRepository from './orientationTraining.repository.js';
+import {
+  isOrientationApprovalParticipant,
+  ORIENTATION_FORM_CODE,
+} from './orientationTraining.workflow.js';
 import { SKILLS_BY_TYPE } from './orientationTraining.validation.js';
 import {
   employeeType,
@@ -16,6 +20,7 @@ import {
   legacyTime,
   orientationDays,
   orientationPeriod,
+  statusLabel,
 } from './orientationTraining.rules.js';
 
 const blankToNull = (value) =>
@@ -33,6 +38,12 @@ const conflict = (action = 'deleted') =>
 const forbidden = () =>
   new AppError(403, 'FORBIDDEN', 'You do not have permission for this action.');
 const VIEW = parsePermission('HR.ORIENTATION_TRAININGS', 'VIEW');
+const notLive = () =>
+  new AppError(
+    409,
+    'APPROVAL_NOT_LIVE',
+    'Approvals for orientation training are not switched on yet. Ask the workflow administrator to go live.',
+  );
 const insertionFailed = () =>
   new AppError(500, 'ORIENTATION_TRAINING_INSERT_FAILED', 'Orientation training was not created');
 
@@ -40,6 +51,7 @@ export function createOrientationTrainingService({
   repository = defaultRepository,
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
+  workflowRuntime = null,
   // `authorizationService.holds`; denies by default so a missing wiring never widens access.
   holds = async () => false,
   countsCache,
@@ -86,7 +98,66 @@ export function createOrientationTrainingService({
     ) {
       return { table, header };
     }
+    if (
+      table === repository.TABLES.N &&
+      (await isOrientationApprovalParticipant(workflowRuntime, connection, {
+        userId: actor.userId,
+        headerId,
+      }))
+    ) {
+      return { table, header };
+    }
     throw forbidden();
+  }
+
+  function approvalCycle(cycle) {
+    const stageNoById = new Map(
+      (cycle.stages ?? []).map((stage) => [stage.stageId, stage.stageNo]),
+    );
+    return {
+      cycleNo: cycle.cycleNo,
+      eventCode: cycle.eventCode,
+      status: cycle.status,
+      currentStageNo:
+        cycle.currentStageNo === null || cycle.currentStageNo === undefined
+          ? null
+          : Number(cycle.currentStageNo),
+      submittedAt: cycle.submittedAt ?? null,
+      submittedByName: cycle.submittedByName ?? null,
+      completedAt: cycle.completedAt ?? null,
+      stages: (cycle.stages ?? []).map((stage) => ({
+        stageNo: stage.stageNo,
+        levelName: stage.levelName,
+        status: stage.status,
+        completedAt: stage.completedAt ?? null,
+      })),
+      tasks: (cycle.tasks ?? []).map((task) => ({
+        stageNo: stageNoById.get(task.stageId) ?? null,
+        holderName: task.holderName ?? null,
+        originalName: task.originalName ?? null,
+        status: task.status,
+        outcome: task.outcome ?? null,
+        dueAt: task.dueAt ?? null,
+        completedAt: task.completedAt ?? null,
+      })),
+      actions: (cycle.actions ?? []).map((action) => ({
+        actionCode: action.actionCode,
+        actorName: action.actorName ?? null,
+        toName: action.toName ?? null,
+        comment: action.comment ?? null,
+        actedAt: action.actedAt ?? null,
+      })),
+    };
+  }
+
+  async function approvalState(connection, table, headerId) {
+    if (table !== repository.TABLES.N || !workflowRuntime) return { live: false, cycles: [] };
+    const live = await workflowRuntime.isLive(connection, ORIENTATION_FORM_CODE);
+    const cycles = await workflowRuntime.timeline(connection, {
+      formCode: ORIENTATION_FORM_CODE,
+      recordKey: { HEADER_ID: String(headerId) },
+    });
+    return { live, cycles: cycles.map(approvalCycle) };
   }
 
   /**
@@ -254,8 +325,67 @@ export function createOrientationTrainingService({
       return read(async (connection) => {
         const { table, header } = await authorizeRecord(connection, actor, headerId, flag);
         const lines = await repository.listLines(connection, table, headerId);
-        return { ...header, flag: table === repository.TABLES.Y ? 'Y' : 'N', lines };
+        const approval = await approvalState(connection, table, headerId);
+        return { ...header, flag: table === repository.TABLES.Y ? 'Y' : 'N', lines, approval };
       });
+    },
+
+    async submit(actor, headerId, flag) {
+      if (!workflowRuntime) throw notLive();
+      const result = await withTransaction(POOLS.LOW, async (connection) => {
+        const { table, header } = await authorizeRecord(connection, actor, headerId, flag);
+        if (table !== repository.TABLES.N) {
+          throw new AppError(
+            409,
+            'ORIENTATION_VARIANT_NOT_SUPPORTED',
+            'Only Production orientation schedules can be submitted to Workflow Manager V2.',
+          );
+        }
+        const own = [actor.employeeNumber, actor.userId]
+          .filter((value) => value !== null && value !== undefined)
+          .some((value) => String(value) === String(header.createdBy));
+        const isHr = await repository.isHrUser(connection, actor.userId);
+        if (!own && !isHr) {
+          throw new AppError(
+            403,
+            'NOT_REQUESTER',
+            'Only the requester or HR can submit this schedule.',
+          );
+        }
+        const status = statusLabel(header.rawStatus);
+        if (!['Draft', 'Rejected'].includes(status)) {
+          throw new AppError(
+            409,
+            'CANNOT_SUBMIT_STATUS',
+            status === 'Approved'
+              ? 'This orientation training is already approved.'
+              : 'This orientation training is already in approval.',
+          );
+        }
+        if (!(await workflowRuntime.isLive(connection, ORIENTATION_FORM_CODE))) throw notLive();
+        const cycles = await workflowRuntime.timeline(connection, {
+          formCode: ORIENTATION_FORM_CODE,
+          recordKey: { HEADER_ID: String(headerId) },
+        });
+        const rejected = cycles.at(-1)?.status === 'REJECTED';
+        const eventCode = rejected ? 'RESUBMIT' : 'SUBMIT';
+        const submitted = await workflowRuntime.submit(connection, {
+          formCode: ORIENTATION_FORM_CODE,
+          eventCode,
+          recordKey: { HEADER_ID: String(headerId) },
+          actorUserId: actor.userId,
+        });
+        return { ...submitted, eventCode };
+      });
+      await workflowRuntime.sendQueued(result);
+      return {
+        headerId: String(headerId),
+        status: 'Inprocess',
+        eventCode: result.eventCode,
+        cycleNo: result.cycleNo ?? null,
+        resumed: Boolean(result.resumed),
+        alreadySubmitted: Boolean(result.alreadySubmitted),
+      };
     },
 
     async update(actor, headerId, body, flag) {

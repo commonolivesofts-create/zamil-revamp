@@ -21,12 +21,14 @@ import {
   PROBATION_PERIOD_AR,
 } from './helpers/employmentOfferFakes.js';
 import { createApp } from '../src/app.js';
+import { createEmploymentOfferService } from '../src/modules/hr/recruitment/employment-offer/employmentOffer.service.js';
 import {
   insertHeader,
   insertLine,
   mergeLine,
   updateHeader,
   hijriDate,
+  findApprovedCompensation,
 } from '../src/modules/hr/recruitment/employment-offer/employmentOffer.repository.js';
 
 const BASE = '/api/v1/hr/employment-offers';
@@ -212,11 +214,14 @@ describe('employment offer API', () => {
       approval: 'Approved',
     };
     f.store.employmentOfferRepository.findRequisitionsForAcceptance = async () => [{ ...link }];
-    f.store.employmentOfferRepository.recordAcceptance = async (_c, { headerId, acceptedDate }) => {
-      link.RECRUITMENT_STATUS = 'Accepted';
-      link.ACCEPTED_DATE = acceptedDate;
-      f.store.state.employmentOffers.headers.find((h) => h.headerId === headerId).status =
-        'Accepted';
+    f.store.employmentOfferRepository.recordAcceptance = async (
+      _c,
+      { headerId, acceptedDate, requisitionStatus },
+    ) => {
+      link.RECRUITMENT_STATUS = requisitionStatus;
+      if (requisitionStatus === 'Accepted') link.ACCEPTED_DATE = acceptedDate;
+      const header = f.store.state.employmentOffers.headers.find((h) => h.headerId === headerId);
+      Object.assign(header, { status: 'Accepted', acceptedDate });
     };
     const created = await send('post', '/', hr, { ...BODY, offerDate: '2020-01-01', reqNo: '20' });
     assert.equal(created.status, 201);
@@ -882,6 +887,7 @@ describe('employment offer API', () => {
       const created = await send('post', '/', hr, { ...BODY, reqNo: '20' });
       assert.equal(created.status, 201);
       const id = created.body.data.headerId;
+      f.store.state.employmentOffers.headers.find((h) => h.headerId === id).status = 'Accepted';
       const legacy = await get(`/${id}`);
       assert.equal(legacy.status, 200);
       assert.equal(legacy.body.data.acceptedDate, '2026-12-07');
@@ -899,6 +905,52 @@ describe('employment offer API', () => {
       assert.equal(badDate.body.data.acceptedDate, null);
     });
   });
+});
+
+it('reports salary and headcount independently according to schema availability and HR access', async () => {
+  let columns = ['SALARY_MIN'];
+  let requisition = {
+    REQUISITION_STATUS: 'Approved',
+    SALARY_MIN: 0,
+    SALARY_MAX: null,
+    HEADCOUNT: 3,
+  };
+  let requisitionReads = 0;
+  const connection = {
+    async execute(sql, binds) {
+      if (sql.includes('ALL_TAB_COLUMNS')) {
+        return { rows: columns.map((name) => ({ COLUMN_NAME: name })) };
+      }
+      requisitionReads += 1;
+      assert.deepEqual(binds, { requisitionNo: '20' });
+      return { rows: [requisition] };
+    },
+  };
+  const service = createEmploymentOfferService({
+    repository: {
+      findApprovedCompensation,
+      isHrUser: async (_connection, userId) => userId === '1',
+      countAcceptedOffers: async () => 2,
+    },
+    withConnection: async (_pool, work) => work(connection),
+  });
+  const summary = (userId = '1') => service.compensationSummary({ userId }, '20');
+  const empty = { salaryBand: null, headcountAcceptance: null };
+  assert.deepEqual(await summary(), empty);
+  assert.equal(requisitionReads, 0);
+  columns = ['SALARY_MIN', 'SALARY_MAX', 'HEADCOUNT'];
+  assert.deepEqual(await summary(), {
+    ...empty,
+    headcountAcceptance: { accepted: 2, approved: 3 },
+  });
+  requisition = { ...requisition, SALARY_MAX: 9500 };
+  assert.deepEqual(await summary(), {
+    salaryBand: { min: 0, max: 9500 },
+    headcountAcceptance: { accepted: 2, approved: 3 },
+  });
+  assert.deepEqual(await summary('2'), empty);
+  requisition = { ...requisition, REQUISITION_STATUS: 'Draft' };
+  assert.deepEqual(await summary(), empty);
 });
 
 it('uses safe Oracle bind names for offer comments and Hijri date lookup', async () => {

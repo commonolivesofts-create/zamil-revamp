@@ -9,28 +9,45 @@ function fixture({
   links = 1,
   approval = 'Approved',
   auditFail = false,
+  headcount = null,
 } = {}) {
   let state = {
-    offer: { headerId: '10', reqNo: '20', status: 'Incomplete', offerDate: '2020-01-01' },
+    offers: ['10', '11', '12', '13'].map((headerId) => ({
+      headerId,
+      reqNo: '20',
+      status: 'Incomplete',
+      offerDate: '2020-01-01',
+    })),
     requisition: {
       REQUISITION_ID: '20',
       RECRUITMENT_STATUS: status,
       ACCEPTED_DATE: null,
       approval: 'Approved',
       APPROVAL_STATUS: approval,
+      HEADCOUNT: headcount,
     },
     events: [],
   };
   const repository = {
     isHrUser: async () => isHr,
-    findHeader: async () => ({ ...state.offer }),
+    findHeader: async (_c, headerId) => ({
+      ...state.offers.find((offer) => offer.headerId === headerId),
+    }),
     findRequisitionsForAcceptance: async () =>
       Array.from({ length: links }, () => ({ ...state.requisition })),
-    recordAcceptance: async (_c, { acceptedDate }) => {
-      state.requisition.RECRUITMENT_STATUS = 'Accepted';
-      state.requisition.ACCEPTED_DATE = acceptedDate;
+    countAcceptedOffers: async () =>
+      state.offers.filter((offer) => offer.status === 'Accepted').length,
+    recordAcceptance: async (_c, { headerId, acceptedDate, requisitionStatus }) => {
+      state.requisition.RECRUITMENT_STATUS = requisitionStatus;
+      if (requisitionStatus === 'Accepted') state.requisition.ACCEPTED_DATE = acceptedDate;
       if (fail) throw new Error('offer write failed');
-      state.offer.status = 'Accepted';
+      Object.assign(
+        state.offers.find((offer) => offer.headerId === headerId),
+        {
+          status: 'Accepted',
+          acceptedDate,
+        },
+      );
     },
   };
   const service = createEmploymentOfferService({
@@ -67,7 +84,7 @@ describe('offer acceptance and requisition fulfillment', () => {
       /audit write failed/,
     );
     assert.equal(f.state().requisition.RECRUITMENT_STATUS, 'Open');
-    assert.equal(f.state().offer.status, 'Incomplete');
+    assert.equal(f.state().offers[0].status, 'Incomplete');
     assert.equal(f.state().events.length, 0);
   });
   it('records the real acceptance date atomically without changing approval or closing recruitment', async () => {
@@ -76,7 +93,7 @@ describe('offer acceptance and requisition fulfillment', () => {
     assert.equal(f.state().requisition.ACCEPTED_DATE, '2020-01-02');
     assert.equal(f.state().requisition.RECRUITMENT_STATUS, 'Accepted');
     assert.equal(f.state().requisition.approval, 'Approved');
-    assert.equal(f.state().offer.status, 'Accepted');
+    assert.equal(f.state().offers[0].status, 'Accepted');
     assert.equal(f.state().events[0].actorUserId, '1');
     assert.equal(f.state().events[0].details.oldValue, 'Open');
     assert.equal(f.state().events[0].details.newValue, 'Accepted');
@@ -84,6 +101,34 @@ describe('offer acceptance and requisition fulfillment', () => {
     await f.service.accept({ userId: '1' }, '10', { acceptedDate: '2020-01-02' });
     assert.equal(f.state().events.length, 1);
     await assert.rejects(f.service.accept({ userId: '1' }, '10', { acceptedDate: '2020-01-03' }), {
+      code: 'ALREADY_ACCEPTED',
+    });
+  });
+
+  it('keeps recruitment open until the third hire and stores every acceptance date separately', async () => {
+    const f = fixture({ headcount: 3 });
+    const actor = { userId: '1' };
+    for (const [headerId, acceptedDate] of [
+      ['10', '2020-01-02'],
+      ['11', '2020-01-03'],
+    ]) {
+      await f.service.accept(actor, headerId, { acceptedDate });
+      assert.equal(f.state().requisition.RECRUITMENT_STATUS, 'Open');
+      assert.equal(f.state().requisition.ACCEPTED_DATE, null);
+    }
+    await f.service.accept(actor, '12', { acceptedDate: '2020-01-04' });
+    assert.equal(f.state().requisition.RECRUITMENT_STATUS, 'Accepted');
+    assert.equal(f.state().requisition.ACCEPTED_DATE, '2020-01-04');
+    assert.deepEqual(
+      f
+        .state()
+        .offers.slice(0, 3)
+        .map((offer) => offer.acceptedDate),
+      ['2020-01-02', '2020-01-03', '2020-01-04'],
+    );
+    await f.service.accept(actor, '10', { acceptedDate: '2020-01-02' });
+    assert.equal(f.state().events.length, 3);
+    await assert.rejects(f.service.accept(actor, '13', { acceptedDate: '2020-01-05' }), {
       code: 'ALREADY_ACCEPTED',
     });
   });

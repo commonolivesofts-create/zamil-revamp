@@ -107,6 +107,10 @@ function ProbationEditor({ lookups, record: savedRecord }) {
   const canSave = permissions.can(`HR.PROBATION_EVALUATIONS:${saved ? 'UPDATE' : 'CREATE'}`)
   const locked = !canSave || (saved && !isEditable(record.status))
   const isDraft = record?.status === 'DRAFT'
+  const canSubmit = Boolean(
+    record && canSave && ['DRAFT', 'REJECTED'].includes(record.status) && !editor.pending,
+  )
+  const isResubmit = record?.approval?.cycles?.at(-1)?.status === 'REJECTED'
   const total = totalRating(form.lines)
   const result = formResult(form.lines)
   const rated = form.lines.filter((line) => line.rating !== '').length
@@ -213,6 +217,34 @@ function ProbationEditor({ lookups, record: savedRecord }) {
       setSaving(false)
     }
   }
+  const submitForApproval = async () => {
+    if (saving || editor.pending) return
+    if (!canSave) return editor.showProblem('You do not have permission to update this evaluation.')
+    if (!navigation.validateAll()) return
+    setSaving(true)
+    try {
+      const outcome = await editor.perform(
+        async ({ saved: confirmSaved }) => {
+          let current = record
+          if (!current || editor.dirty) {
+            current = await service.save(editor.recordId, { ...form, employee })
+            confirmSaved(current)
+          }
+          const result = await service.submitForApproval(current.evaluationId)
+          confirmSaved(result.record)
+          return result
+        },
+        {
+          success: (result) =>
+            `${result.record.evaluationNumber} was ${result.eventCode === 'RESUBMIT' ? 'resubmitted' : 'submitted'} for approval.`,
+        },
+      )
+      if (outcome.status === 'success')
+        editor.resetToSaved(outcome.value.record, probationFormFromRecord(outcome.value.record))
+    } finally {
+      setSaving(false)
+    }
+  }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
     { icon: 'printer', label: 'Print', onClick: () => window.print(), visible: isDraft },
@@ -260,6 +292,20 @@ function ProbationEditor({ lookups, record: savedRecord }) {
         }
         tools={tools}
         primary={{ label: saveLabel, icon: 'save', onClick: save }}
+        secondaryAction={
+          canSubmit
+            ? {
+                icon: 'send',
+                label: saving
+                  ? 'Submitting...'
+                  : isResubmit
+                    ? 'Resubmit for approval'
+                    : 'Submit for approval',
+                onClick: submitForApproval,
+                disabled: saving || editor.pending,
+              }
+            : null
+        }
         feedback={editor.feedback}
         feedbackMode="toast"
         onDismissFeedback={editor.dismiss}
@@ -610,6 +656,7 @@ function ProbationEditor({ lookups, record: savedRecord }) {
               reference={record?.evaluationNumber}
               approvalStatus={STATUS_TEXT[record?.status] || 'Draft'}
             />
+            <ProbationApprovalProgress approval={record?.approval} />
           </>
         )}
       </RecruitmentShell>
@@ -625,4 +672,117 @@ function ProbationEditor({ lookups, record: savedRecord }) {
       )}
     </>
   )
+}
+
+const APPROVAL_STATUS = Object.freeze({
+  IN_PROCESS: ['In approval', 'warn'],
+  RETURNED: ['Returned for correction', 'warn'],
+  APPROVED: ['Approved', 'ok'],
+  REJECTED: ['Rejected', 'bad'],
+  CANCELLED: ['Cancelled', 'bad'],
+})
+const when = (value) =>
+  value
+    ? new Date(value).toLocaleString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : ''
+
+function ProbationApprovalProgress({ approval }) {
+  if (!approval) return null
+  if (!approval.cycles.length) {
+    return (
+      <section className="zrv-hr-approval" aria-label="Approval progress">
+        <header className="zrv-hr-approval__head">
+          <OrvexaIcon name="route" className="size-4" />
+          <b>Approval</b>
+        </header>
+        <p className="zrv-hr-approval__muted">
+          {approval.live
+            ? 'Not submitted yet. Submit this evaluation when it is ready.'
+            : 'Workflow Manager V2 is not live for probation evaluations yet.'}
+        </p>
+      </section>
+    )
+  }
+
+  return approval.cycles.map((cycle) => {
+    const [label, tone] = APPROVAL_STATUS[cycle.status] ?? [cycle.status, 'warn']
+    const currentStage = cycle.stages.find((stage) => stage.stageNo === cycle.currentStageNo)
+    return (
+      <section
+        key={cycle.cycleNo}
+        className="zrv-hr-approval"
+        aria-label={`Approval cycle ${cycle.cycleNo}`}
+      >
+        <header className="zrv-hr-approval__head">
+          <OrvexaIcon name="route" className="size-4" />
+          <b>Cycle {cycle.cycleNo}</b>
+          <Pill tone={tone}>{label}</Pill>
+        </header>
+        <p className="zrv-hr-approval__summary">
+          {cycle.submittedByName ? `Submitted by ${cycle.submittedByName}. ` : ''}
+          {cycle.status === 'IN_PROCESS' && currentStage
+            ? `Waiting at ${currentStage.levelName}.`
+            : label}
+        </p>
+        {cycle.stages.length > 0 && (
+          <ol className="zrv-hr-approval__levels">
+            {cycle.stages.map((stage) => {
+              const state =
+                stage.status === 'APPROVED'
+                  ? 'done'
+                  : stage.status === 'SKIPPED'
+                    ? 'skipped'
+                    : ['REJECTED', 'CANCELLED', 'RETURNED'].includes(stage.status)
+                      ? 'stopped'
+                      : stage.stageNo === cycle.currentStageNo
+                        ? 'current'
+                        : 'waiting'
+              return (
+                <li key={stage.stageNo} data-state={state}>
+                  <OrvexaIcon
+                    name={
+                      state === 'done'
+                        ? 'circle-check'
+                        : state === 'current'
+                          ? 'loader'
+                          : state === 'stopped'
+                            ? 'circle-x'
+                            : 'circle'
+                    }
+                    className="size-4"
+                  />
+                  <span>
+                    <b>{stage.levelName}</b>
+                    <small>{stage.status}</small>
+                  </span>
+                </li>
+              )
+            })}
+          </ol>
+        )}
+        {cycle.actions.length > 0 && (
+          <details className="zrv-hr-approval__history">
+            <summary>History ({cycle.actions.length})</summary>
+            <ul>
+              {cycle.actions.map((action, index) => (
+                <li key={`${action.actedAt}-${index}`}>
+                  <b>{String(action.actionCode).toLowerCase().replaceAll('_', ' ')}</b>
+                  {action.actorName && <> · {action.actorName}</>}
+                  {action.toName && <> → {action.toName}</>}
+                  <small>{when(action.actedAt)}</small>
+                  {action.comment && <q>{action.comment}</q>}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+    )
+  })
 }

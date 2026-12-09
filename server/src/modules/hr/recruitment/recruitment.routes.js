@@ -30,6 +30,7 @@ export function registerRecruitmentRoutes(router, deps, shared, countsCache) {
   });
   const orientationTrainingService = createOrientationTrainingService({
     countsCache,
+    workflowRuntime: wf2Runtime,
     repository: deps.orientationTrainingRepository,
     withConnection: db.withConnection,
     withTransaction: db.withTransaction,
@@ -37,6 +38,7 @@ export function registerRecruitmentRoutes(router, deps, shared, countsCache) {
   });
   const probationEvaluationService = createProbationEvaluationService({
     countsCache,
+    workflowRuntime: wf2Runtime,
     repository: deps.probationEvaluationRepository,
     withConnection: db.withConnection,
     withTransaction: db.withTransaction,

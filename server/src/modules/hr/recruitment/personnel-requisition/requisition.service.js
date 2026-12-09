@@ -19,6 +19,14 @@ const dateOnly = (filters) => ({
   ...(filters.dateTo && { dateTo: filters.dateTo.slice(0, 10) }),
 });
 
+const deriveRequisitionType = (body) =>
+  body.requisitionType ||
+  (body.reasonOfReq === 'Replacement'
+    ? 'Replacement'
+    : body.reasonOfReq === 'Addition'
+      ? 'New Headcount'
+      : null);
+
 /*
  * Personal Requisition Form rules (README_personal_requisition_form.md). `authorize` has already
  * checked the actor's HR.REQUISITIONS action; these rules apply on top:
@@ -246,6 +254,26 @@ export function createRequisitionService({
       return { total, items };
     },
 
+    async duplicates(actor, query) {
+      return read(async (connection) => {
+        const isHr = await repository.isHrUser(connection, actor.userId);
+        const rows = await repository.findDuplicateRequisitions(connection, {
+          ...query,
+          limit: 5,
+          scopeUserId: isHr ? null : actor.userId,
+        });
+        return rows.map((row) => ({
+          requisitionId: row.REQUISITION_ID,
+          requisitionNumber: row.REQUISITION_NUMBER,
+          jobName: row.JOB_NAME,
+          deptName: row.DEPT_NAME,
+          workLocation: row.WORK_LOCATION,
+          requestDate: row.REQUEST_DATE,
+          requisitionStatus: row.REQUISITION_STATUS,
+        }));
+      });
+    },
+
     /**
      * The list total of each filter set for the recruitment dashboard, in the list's scope
      * (HR: every record; others: their own and their supervised employees'), one statement.
@@ -392,6 +420,15 @@ export function createRequisitionService({
           other: emptyToNull(body.other),
           remark: emptyToNull(body.remark),
           totalPackage: body.totalPackage ?? null,
+          requisitionType: deriveRequisitionType(body),
+          headcount: body.headcount ?? 1,
+          employmentType: body.employmentType || 'Full-time',
+          jobGrade: emptyToNull(body.jobGrade),
+          workLocation: emptyToNull(body.workLocation),
+          salaryMin: body.salaryMin ?? null,
+          salaryMax: body.salaryMax ?? null,
+          saudizationRequired: emptyToNull(body.saudizationRequired),
+          saudizationJustification: emptyToNull(body.saudizationJustification),
           ticketStatus: 'Open',
           createdBy: actor.employeeNumber ?? actor.userId,
         });
@@ -450,6 +487,23 @@ export function createRequisitionService({
           other: emptyToNull(body.other),
           remark: emptyToNull(body.remark),
           totalPackage: body.totalPackage ?? null,
+          ...(body.requisitionType !== undefined && {
+            requisitionType: deriveRequisitionType(body),
+          }),
+          ...(body.headcount !== undefined && { headcount: body.headcount }),
+          ...(body.employmentType !== undefined && {
+            employmentType: emptyToNull(body.employmentType),
+          }),
+          ...(body.jobGrade !== undefined && { jobGrade: emptyToNull(body.jobGrade) }),
+          ...(body.workLocation !== undefined && { workLocation: emptyToNull(body.workLocation) }),
+          ...(body.salaryMin !== undefined && { salaryMin: body.salaryMin }),
+          ...(body.salaryMax !== undefined && { salaryMax: body.salaryMax }),
+          ...(body.saudizationRequired !== undefined && {
+            saudizationRequired: emptyToNull(body.saudizationRequired),
+          }),
+          ...(body.saudizationJustification !== undefined && {
+            saudizationJustification: emptyToNull(body.saudizationJustification),
+          }),
         };
         // Absent ticketStatus (any caller) leaves ATTRIBUTE1/14/15 untouched (D6).
         const updated = await repository.updateHeader(connection, {
@@ -550,9 +604,19 @@ export function createRequisitionService({
           ? repository.listJobTitlesForOrganization(connection, departmentId, sectionId)
           : repository.listJobTitles(connection),
       );
+      let grades = [];
+      try {
+        grades = await read((connection) => repository.listJobGrades(connection));
+      } catch {
+        // Grade is optional enrichment; a missing job-master grant must not hide job titles.
+      }
+      const gradeByName = new Map(
+        grades.map((row) => [String(row.NAME).trim().toUpperCase(), String(row.JOB_GRADE).trim()]),
+      );
       return rows.map((row) => ({
         jobId: String(row.JOB_ID),
         name: row.NAME,
+        jobGrade: gradeByName.get(String(row.NAME).trim().toUpperCase()) ?? '',
         departmentId: String(row.DEPARTMENT_ID),
         departmentName: row.DEPARTMENT_NAME,
         sectionId: row.SECTION_ID,

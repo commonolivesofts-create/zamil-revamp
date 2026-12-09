@@ -22,7 +22,11 @@ import {
 import { createCharterService } from '../src/features/hr/employee-services/project-charter/charterService.js'
 import {
   ALL,
+  allYearsOf,
   createSurveyService,
+  scopeOptions,
+  scopeVersion,
+  versionOfYear,
   readChart,
   readDistribution,
 } from '../src/features/hr/employee-services/employee-survey/surveyService.js'
@@ -229,8 +233,9 @@ test('survey report: empty and failed resources have visible states and retry co
   )
   assert.match(report, /No survey questions are available\./)
   assert.match(report, /@\/styles\/hr-employee-services-forms\.css/)
-  assert.match(report, /initialResources\.find\(\(resource\) => resource\.status === 'error'\)/)
-  assert.match(report, /'report filters'/)
+  // The year's questionnaire is loaded first; a failure shows its state with a retry.
+  assert.match(report, /pending === questions \? 'survey questions' : 'report filters'/)
+  assert.match(report, /label="report filters"/)
   assert.match(report, /disabled=\{!optionsReady\}/)
   assert.match(report, /label="question filters"/)
   assert.match(report, /No responses for this selection\./)
@@ -432,5 +437,134 @@ test('survey report: overall engagement reads the weighted score and each sectio
     new URL('../src/features/hr/reports/survey-report/SurveyReportPage.jsx', import.meta.url),
     'utf8',
   )
-  assert.match(page, /<OverallEngagement resource=\{overall\}/)
+  assert.match(page, /<OverallEngagement\s+resource=\{overall\}/)
+})
+
+test('survey category report: reads each category, its departments and the overall score', async () => {
+  const row = (extra) => ({
+    stronglyAgree: 50,
+    agree: 25,
+    disagree: 25,
+    stronglyDisagree: 0,
+    stronglyAgreeCount: 2,
+    agreeCount: 1,
+    disagreeCount: 1,
+    stronglyDisagreeCount: 0,
+    totalCount: 4,
+    weightedScore: 4,
+    weightedPercent: 80,
+    ...extra,
+  })
+  const { calls, client } = recorder((method, path) => {
+    if (method === 'GET' && path === '/survey/reports/category-department')
+      return {
+        has_data: true,
+        selectedYear: '2026',
+        categories: [
+          {
+            categoryKey: 'alignment',
+            section: { en: 'Organizational Alignment', ar: 'الانسجام مع المنظمة' },
+            questionCount: 5,
+            weight: 15,
+            departments: [{ department: 'IT', ...row() }],
+            total: { department: 'All Departments / Total', ...row() },
+          },
+        ],
+        overallSummary: {
+          ...row({ weightedScore: 3.5, weightedPercent: 70 }),
+          scoring: 'section-weighted',
+        },
+      }
+    throw new Error(`unexpected ${method} ${path}`)
+  })
+  const service = createSurveyService({ client })
+  const report = await service.categoryReport('2026')
+  assert.deepEqual(calls.at(-1).params, { year: '2026' }, 'a year decides by itself')
+  await service.categoryReport(allYearsOf('v1'))
+  assert.deepEqual(calls.at(-1).params, { version: 'v1' }, '"All years" names the questionnaire')
+  assert.equal(report.selectedYear, '2026')
+  assert.equal(report.weighted, true)
+  assert.equal(report.overall.weightedPercent, 70)
+  const [category] = report.categories
+  assert.deepEqual(
+    [category.key, category.ar, category.questionCount, category.weight],
+    ['alignment', 'الانسجام مع المنظمة', 5, 15],
+  )
+  assert.deepEqual(category.total.counts, [2, 1, 1, 0])
+  assert.equal(category.departments[0].department, 'IT')
+  assert.equal(category.departments[0].score.responses, 4)
+
+  const page = await readFile(
+    new URL(
+      '../src/features/hr/reports/survey-report/SurveyCategoryReportPage.jsx',
+      import.meta.url,
+    ),
+    'utf8',
+  )
+  assert.match(page, /surveyService\.categoryReport\(scope/)
+  assert.match(page, /scopeOptions\(filters\.data\)/)
+  assert.match(page, /All departments \/ Total/)
+  const router = await readFile(new URL('../src/app/router.jsx', import.meta.url), 'utf8')
+  assert.match(
+    router,
+    /path: 'hr\/reports\/survey\/categories'[\s\S]*?<SurveyCategoryReportPage \/>/,
+  )
+})
+
+test('survey reports: a year picks its questionnaire and "All years" is offered per questionnaire', async () => {
+  assert.equal(versionOfYear('2026'), 'v2')
+  assert.equal(versionOfYear(2027), 'v2')
+  assert.equal(versionOfYear('2025'), 'v1')
+  assert.equal(scopeVersion('2024'), 'v1')
+  assert.equal(scopeVersion(allYearsOf('v2')), 'v2')
+  const filters = {
+    years: ['2026', '2025'],
+    versions: [
+      { id: 'v2', label: '2026 questionnaire' },
+      { id: 'v1', label: 'Legacy questionnaire' },
+    ],
+  }
+  assert.deepEqual(
+    scopeOptions(filters).map((item) => [item.value, item.label, item.version]),
+    [
+      ['2026', '2026', 'v2'],
+      ['2025', '2025', 'v1'],
+      ['ALL:v2', 'All years · 2026 questionnaire', 'v2'],
+      ['ALL:v1', 'All years · Legacy questionnaire', 'v1'],
+    ],
+  )
+
+  // Every report request carries the scope: a year, or the questionnaire for "All years".
+  const { calls, client } = recorder((method, path) => {
+    if (path === '/survey/reports/questions') return []
+    if (path === '/survey/reports/filters' || path === '/survey/reports/question-filters')
+      return { ages: [], jobs: [], departments: [], experiences: [], years: [2026, 2025] }
+    if (path === '/survey/reports/distribution') return { has_data: false }
+    if (path === '/survey/reports/category-score') return { has_data: false }
+    throw new Error(`unexpected ${method} ${path}`)
+  })
+  const service = createSurveyService({ client })
+  await service.questions('2025')
+  assert.deepEqual(calls.at(-1).params, { year: '2025' })
+  await service.filters(allYearsOf('v1'))
+  assert.deepEqual(calls.at(-1).params, { version: 'v1' })
+  await service.questionFilters('relation_1', '2024')
+  assert.deepEqual(calls.at(-1).body, { question_key: 'relation_1', year: '2024' })
+  await service.distribution('alignment_1', { age: ALL }, '2026')
+  assert.equal(calls.at(-1).body.year, '2026')
+  await service.categoryScore('relation', {}, allYearsOf('v1'))
+  assert.equal(calls.at(-1).body.version, 'v1')
+
+  // The graphical report: the survey year is the first filter and re-keys the report per questionnaire.
+  const page = await readFile(
+    new URL('../src/features/hr/reports/survey-report/SurveyReportPage.jsx', import.meta.url),
+    'utf8',
+  )
+  assert.match(page, /id="sv-year"/)
+  assert.match(page, /key=\{version\}/)
+  assert.match(
+    page,
+    /versionOfYear\(year\) === version/,
+    'year comparison offers one questionnaire',
+  )
 })

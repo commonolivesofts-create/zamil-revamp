@@ -128,6 +128,20 @@ export async function findAccessFacts(connection, headerId) {
     : null;
 }
 
+/** The authenticated application user mapped to one current employee number. */
+export async function findEmployeeNumberForUser(connection, userId) {
+  const [row] = await rows(
+    connection,
+    `SELECT MAX(EMPLOYEE_NUMBER) AS EMPLOYEE_NUMBER
+       FROM XX_ZRV_USERS
+      WHERE USER_ID = :userId
+      HAVING COUNT(DISTINCT EMPLOYEE_NUMBER) = 1`,
+    { userId },
+    { EMPLOYEE_NUMBER: ID },
+  );
+  return row?.EMPLOYEE_NUMBER ?? null;
+}
+
 /** Whether the actor's current department (ORGANIZATION_ID) is the evaluated employee's. */
 export async function isSameDepartment(connection, { actorEmployeeNumber, subjectEmployeeNumber }) {
   const result = await rows(
@@ -155,6 +169,17 @@ export async function updateHeader(connection, header) {
             UPDATED_BY = :updatedBy
       WHERE HEADER_ID = :headerId`,
     commentBinds(header),
+  );
+  return result.rowsAffected === 1;
+}
+
+/** V2 owns the decision; this handler keeps its outcome in the existing legacy status column. */
+export async function setWorkflowStatus(connection, headerId, requestStatus) {
+  const result = await connection.execute(
+    `UPDATE XXZP.XXZP_PAF_PROBATION_HEADER
+        SET REQUEST_STATUS = :requestStatus
+      WHERE HEADER_ID = :headerId`,
+    { requestStatus, headerId },
   );
   return result.rowsAffected === 1;
 }

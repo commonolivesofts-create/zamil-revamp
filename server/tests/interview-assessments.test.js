@@ -25,6 +25,7 @@ const BU = '300000003618177'; // payroll BU allowed in ATTRIBUTE3 (README §1.1)
 /** Full valid payload for POST/PUT (README §3.2); omitted fields exercise the '-' / 0 defaults. */
 const BODY = {
   candidateName: 'Noura Al Harbi',
+  candidateSource: 'DIRECT_APPLICATION',
   requisitionNo: 'REQ-1024',
   positionName: 'Machine Operator',
   attribute3: BU,
@@ -248,6 +249,7 @@ describe('interview assessment API', () => {
       const repo = f.store.interviewAssessmentRepository;
       const stored = await repo.findHeader({}, '636');
       assert.equal(stored.candidateName, 'Noura Al Harbi');
+      assert.equal(stored.candidateSource, 'DIRECT_APPLICATION');
       assert.equal(stored.status, 'Incomplete'); // STATUS is only ever written Incomplete
       assert.equal(stored.interviewDate, '25-Oct-2026'); // ISO -> legacy DD-Mon-YY
       assert.equal(stored.joining, '01-Nov-2026');
@@ -284,6 +286,19 @@ describe('interview assessment API', () => {
       assert.equal(res.status, 400);
       assert.equal(res.body.error.code, 'VALIDATION_ERROR');
       assert.equal(res.body.error.details[0].field, 'candidateName');
+      assert.equal(f.store.state.interviewAssessments.headers.length, 0);
+    });
+
+    it('requires a controlled candidate source for new assessments', async () => {
+      const missingSource = { ...BODY };
+      delete missingSource.candidateSource;
+      const missing = await send('post', '', hr, missingSource);
+      assert.equal(missing.status, 400);
+      assert.equal(missing.body.error.details[0].field, 'candidateSource');
+
+      const invalid = await send('post', '', hr, { ...BODY, candidateSource: 'EMAIL_GUESS' });
+      assert.equal(invalid.status, 400);
+      assert.equal(invalid.body.error.details[0].field, 'candidateSource');
       assert.equal(f.store.state.interviewAssessments.headers.length, 0);
     });
 
@@ -373,6 +388,7 @@ describe('interview assessment API', () => {
       f.store.seedAssessment({
         headerId: '900',
         candidateName: 'Faisal Ahmed',
+        candidateSource: 'EMPLOYEE_REFERRAL',
         status: 'Approved',
       });
       const res = await get('/900');
@@ -381,6 +397,7 @@ describe('interview assessment API', () => {
       const body = res.body.data;
       assert.equal(body.headerId, '900');
       assert.equal(body.candidateName, 'Faisal Ahmed');
+      assert.equal(body.candidateSource, 'EMPLOYEE_REFERRAL');
       assert.equal(body.status, 'Approved');
       assert.equal(body.intNo, '300000003618177-900');
       assert.equal(body.positionName, 'Machine Operator');
@@ -432,6 +449,7 @@ describe('interview assessment API', () => {
       const repo = f.store.interviewAssessmentRepository;
       const stored = await repo.findHeader({}, '900');
       assert.equal(stored.candidateName, 'Noura Al Harbi (Updated)');
+      assert.equal(stored.candidateSource, 'DIRECT_APPLICATION');
       assert.equal(stored.division, 'Non-Food');
       assert.equal(stored.status, 'Incomplete'); // never updated (README §6)
       assert.equal(stored.personalSpecTotal, 15); // 5 + 5 + 5
@@ -454,6 +472,24 @@ describe('interview assessment API', () => {
       assert.equal((await repo.findPersonalSpec({}, '902')).rate1, '4');
       assert.equal((await repo.findJobCompetency({}, '902')).cRating1, '2');
       assert.equal((await repo.findEvaluation({}, '902')).status, 'Passed');
+    });
+
+    it('allows legacy updates without a source and preserves existing source values', async () => {
+      const legacyPayload = { ...BODY };
+      delete legacyPayload.candidateSource;
+      f.store.seedAssessment({ headerId: '920', candidateSource: null });
+      assert.equal((await send('put', '/920', hr, legacyPayload)).status, 200);
+      assert.equal(
+        (await f.store.interviewAssessmentRepository.findHeader({}, '920')).candidateSource,
+        null,
+      );
+
+      f.store.seedAssessment({ headerId: '921', candidateSource: 'OTHER' });
+      assert.equal((await send('put', '/921', hr, legacyPayload)).status, 200);
+      assert.equal(
+        (await f.store.interviewAssessmentRepository.findHeader({}, '921')).candidateSource,
+        'OTHER',
+      );
     });
 
     it('returns 404 for an unknown header and 400 for invalid payloads', async () => {
@@ -539,6 +575,7 @@ describe('interview assessment API', () => {
         division: 'Non-Food',
         interviewType: 'Online',
         requisitionNo: 'REQ-2048',
+        candidateSource: 'EMPLOYEE_REFERRAL',
         createdBy: f.hrUser.userId,
       });
       f.store.seedAssessment({
@@ -591,6 +628,7 @@ describe('interview assessment API', () => {
       assert.equal(approved.strengths, '-');
       assert.equal(approved.weakness, '-');
       const inprocess = res.body.data.find((r) => r.headerId === '801');
+      assert.equal(inprocess.candidateSource, 'EMPLOYEE_REFERRAL');
       assert.equal(inprocess.statusLabel, 'InProcess'); // legacy display mapping (§7.3)
       assert.equal(inprocess.evaluationStatus, null);
       const rejected = res.body.data.find((r) => r.headerId === '802');
@@ -637,6 +675,7 @@ describe('interview assessment API', () => {
       assert.deepEqual(await ids('status=Inprocess'), ['801']);
       assert.deepEqual(await ids('evaluationStatus=Failed'), ['802']);
       assert.deepEqual(await ids('requisitionNo=REQ-2048'), ['801']);
+      assert.deepEqual(await ids('candidateSource=EMPLOYEE_REFERRAL'), ['801']);
       assert.deepEqual(await ids('positionName=operator'), ['800', '802']);
       assert.deepEqual(await ids('division=Food'), ['800', '802']);
       assert.deepEqual(await ids('interviewType=Online'), ['801', '803']);
@@ -677,6 +716,10 @@ describe('interview assessment API', () => {
       assert.equal((await get('?sortBy=CANDIDATE_ID')).body.error.details[0].field, 'sortBy');
       assert.equal((await get('?sortDir=upwards')).body.error.details[0].field, 'sortDir');
       assert.equal((await get('?status=Cancelled')).body.error.details[0].field, 'status');
+      assert.equal(
+        (await get('?candidateSource=UNSUPPORTED')).body.error.details[0].field,
+        'candidateSource',
+      );
       assert.equal((await get('?pageSize=101')).body.error.details[0].field, 'pageSize');
       assert.equal((await get('?page=0')).body.error.details[0].field, 'page');
     });
@@ -718,6 +761,22 @@ describe('interview assessment API', () => {
       ]);
       assert.equal(res.headers['cache-control'], 'no-store');
       assert.equal((await request(f.app).get(`${BASE}/lookups/payroll-units`)).status, 401);
+    });
+
+    it('lists the controlled candidate source choices', async () => {
+      const res = await get('/lookups/candidate-sources');
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.body.data, [
+        { code: 'DIRECT_APPLICATION', name: 'Direct application' },
+        { code: 'EMPLOYEE_REFERRAL', name: 'Employee referral' },
+        { code: 'JOB_BOARD', name: 'Job board' },
+        { code: 'RECRUITMENT_AGENCY', name: 'Recruitment agency' },
+        { code: 'WALK_IN', name: 'Walk-in' },
+        { code: 'CAMPUS_JOB_FAIR', name: 'Campus/job fair' },
+        { code: 'INTERNAL_MOBILITY', name: 'Internal mobility' },
+        { code: 'OTHER', name: 'Other' },
+      ]);
+      assertForbidden(await get('/lookups/candidate-sources', anonymous), 'NO_GRANT');
     });
 
     it('lists nationalities from XXZP_NATIONALITY', async () => {

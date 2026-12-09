@@ -19,6 +19,32 @@ export const EDUCATION_FIELDS = Object.freeze([
   ['masterDegree', "Master's degree"],
 ])
 export const EXPERIENCE_BANDS = Object.freeze(['0 - 2', '2 - 5', '5 - 10', '> 10'])
+export const REQUISITION_TYPES = Object.freeze([
+  'New Headcount',
+  'Replacement',
+  'Backfill',
+  'Temporary',
+  'Contract-to-Hire',
+])
+export const EMPLOYMENT_TYPES = Object.freeze([
+  'Full-time',
+  'Part-time',
+  'Contract',
+  'Seasonal',
+  'Trainee',
+])
+export const WORK_LOCATIONS = Object.freeze([
+  'Riyadh',
+  'Jeddah',
+  'Dammam',
+  'Jubail',
+  'Yanbu',
+  'Makkah',
+  'Madinah',
+  'Remote',
+  'Other',
+])
+export const SAUDIZATION_OPTIONS = Object.freeze(['Yes', 'No', 'Prefer Saudi'])
 // Connect server validation paths to the form control and its step.
 export const REQUISITION_VALIDATION_FIELDS = Object.freeze(
   Object.fromEntries(
@@ -43,6 +69,16 @@ export const REQUISITION_VALIDATION_FIELDS = Object.freeze(
       ['workExp', 'workExp', 2, 'Total work experience'],
       ['skills', 'skills', 2, 'Skills and knowledge'],
       ['other', 'otherRequirements', 2, 'Other requirements'],
+      ['hiringCaseId', 'hiringCaseId', 0, 'Hiring case'],
+      ['requisitionType', 'requisitionType', 0, 'Requisition type'],
+      ['headcount', 'headcount', 0, 'Positions'],
+      ['employmentType', 'employmentType', 0, 'Employment type'],
+      ['jobGrade', 'jobGrade', 0, 'Job grade'],
+      ['workLocation', 'workLocation', 0, 'Work location'],
+      ['salaryMin', 'salaryMin', 1, 'Salary band from'],
+      ['salaryMax', 'salaryMax', 1, 'Salary band to'],
+      ['saudizationRequired', 'saudizationRequired', 1, 'Saudi national required?'],
+      ['saudizationJustification', 'saudizationJustification', 1, 'Justification'],
     ].map(([apiField, key, step, label]) => [
       apiField,
       {
@@ -83,6 +119,16 @@ export function blankRequisition(today = '') {
     skills: '',
     otherRequirements: '',
     totalPackage: '',
+    hiringCaseId: '',
+    requisitionType: 'New Headcount',
+    headcount: '1',
+    employmentType: 'Full-time',
+    jobGrade: '',
+    workLocation: '',
+    salaryMin: '',
+    salaryMax: '',
+    saudizationRequired: '',
+    saudizationJustification: '',
     attachments: [],
   }
 }
@@ -120,6 +166,22 @@ export function requisitionFormFromRecord(record, today = '') {
     skills: record.skills,
     otherRequirements: record.otherRequirements,
     totalPackage: record.totalPackage == null ? '' : String(record.totalPackage),
+    hiringCaseId: record.hiringCaseId ?? '',
+    requisitionType:
+      record.requisitionType ||
+      (record.reason === 'REPLACEMENT'
+        ? 'Replacement'
+        : record.reason === 'ADDITION'
+          ? 'New Headcount'
+          : ''),
+    headcount: record.headcount == null ? '' : String(record.headcount),
+    employmentType: record.employmentType ?? '',
+    jobGrade: record.jobGrade ?? '',
+    workLocation: record.workLocation ?? '',
+    salaryMin: record.salaryMin == null ? '' : String(record.salaryMin),
+    salaryMax: record.salaryMax == null ? '' : String(record.salaryMax),
+    saudizationRequired: record.saudizationRequired ?? '',
+    saudizationJustification: record.saudizationJustification ?? '',
     attachments: record.attachments.map((file) => ({ ...file })),
   }
 }
@@ -150,6 +212,17 @@ export function requisitionPayload(form) {
     other: normalizeNotes(form.otherRequirements),
     remark: normalizeNotes(form.remark),
     totalPackage: form.totalPackage,
+    requisitionType: form.requisitionType,
+    headcount: form.headcount === '' ? null : Number(form.headcount),
+    employmentType: form.employmentType,
+    jobGrade: normalizeShortText(form.jobGrade),
+    workLocation: form.workLocation,
+    salaryMin:
+      form.salaryMin === '' ? null : Number(normalizeDigits(form.salaryMin).trim()),
+    salaryMax:
+      form.salaryMax === '' ? null : Number(normalizeDigits(form.salaryMax).trim()),
+    saudizationRequired: form.saudizationRequired,
+    saudizationJustification: normalizeNotes(form.saudizationJustification),
   }
 }
 
@@ -191,10 +264,40 @@ export function requisitionFieldIssues(form) {
   }
   check(2, 'skills', 'Skills and knowledge', form.skills, 2000)
   check(2, 'otherRequirements', 'Other requirements', form.otherRequirements, 2000, true)
+  check(0, 'jobGrade', 'Job grade', form.jobGrade, 50)
+  check(1, 'saudizationJustification', 'Justification', form.saudizationJustification, 1000, true)
+
+  const money = /^\d+(?:\.\d{1,2})?$/
+  const salaryMin = normalizeDigits(form.salaryMin).trim()
+  const salaryMax = normalizeDigits(form.salaryMax).trim()
+  for (const [key, value] of [
+    ['salaryMin', salaryMin],
+    ['salaryMax', salaryMax],
+  ]) {
+    if (value && (!money.test(value) || !Number.isFinite(Number(value)))) {
+      issues.push({ step: 1, key, message: 'Enter a nonnegative amount with up to two decimal places.' })
+    }
+  }
+  if (
+    salaryMin &&
+    salaryMax &&
+    money.test(salaryMin) &&
+    money.test(salaryMax) &&
+    Number(salaryMax) < Number(salaryMin)
+  ) {
+    issues.push({
+      step: 1,
+      key: 'salaryMax',
+      message: 'Maximum salary must be greater than or equal to minimum salary.',
+    })
+  }
+  if (form.headcount !== '' && !/^[1-9]\d?$/.test(String(form.headcount).trim())) {
+    issues.push({ step: 0, key: 'headcount', message: 'Enter 1 to 99 positions.' })
+  }
   return issues
 }
 
-export function requisitionChecks(form) {
+export function requisitionChecks(form, { grandfather = false } = {}) {
   const label = REQUISITION_TEXT.checks
   const addition = form.reason === 'ADDITION'
   const checks = [
@@ -212,6 +315,22 @@ export function requisitionChecks(form) {
       ok: Boolean(form.sectionId && form.sectionName.trim()),
     },
     { step: 0, key: 'neededDate', ok: Boolean(form.neededDate) },
+    {
+      step: 0,
+      key: 'requisitionType',
+      ok: grandfather || REQUISITION_TYPES.includes(form.requisitionType),
+    },
+    {
+      step: 0,
+      key: 'headcount',
+      ok: grandfather || /^[1-9]\d?$/.test(String(form.headcount).trim()),
+    },
+    {
+      step: 0,
+      key: 'employmentType',
+      ok: grandfather || EMPLOYMENT_TYPES.includes(form.employmentType),
+    },
+    { step: 0, key: 'workLocation', ok: grandfather || WORK_LOCATIONS.includes(form.workLocation) },
     { step: 1, key: 'reason', ok: REASONS.includes(form.reason) },
     {
       step: 1,
@@ -219,6 +338,20 @@ export function requisitionChecks(form) {
       label: label.budgeted,
       ok: form.budgeted === 'yes' || form.budgeted === 'no',
     },
+    {
+      step: 1,
+      key: 'saudizationRequired',
+      ok: grandfather || SAUDIZATION_OPTIONS.includes(form.saudizationRequired),
+    },
+    ...(form.saudizationRequired === 'No'
+      ? [
+          {
+            step: 1,
+            key: 'saudizationJustification',
+            ok: Boolean(form.saudizationJustification.trim()),
+          },
+        ]
+      : []),
     ...(form.budgeted === 'yes'
       ? [
           {
@@ -248,8 +381,8 @@ export function requisitionChecks(form) {
   return checks.map((check) => ({ ...check, label: check.label ?? label[check.key] }))
 }
 
-export function requisitionProgress(form, steps = 4) {
-  const checks = requisitionChecks(form)
+export function requisitionProgress(form, steps = 4, options = {}) {
+  const checks = requisitionChecks(form, options)
   const missing = checks.filter((check) => !check.ok)
   const doneSteps = Array.from({ length: steps }, (_, step) => {
     const own = checks.filter((check) => check.step === step)

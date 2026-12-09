@@ -161,7 +161,9 @@ function InterviewEditor({
     <Pill tone="warn">{T.link.missing}</Pill>
   )
 
-  const stepErrors = interviewStepErrors(form)
+  const candidateSourceRequired =
+    !record || Boolean(record.candidateSource || form.candidateSource)
+  const stepErrors = interviewStepErrors(form, { candidateSourceRequired })
   if (
     form.requisitionNumber.trim() &&
     !position &&
@@ -313,6 +315,7 @@ function InterviewEditor({
 
   const input = (key) => {
     const [, type, rules] = hrField(key)
+    const required = rules.required && (key !== 'candidateSource' || candidateSourceRequired)
     const id = `ia-${key}`
     const label = T.labels[key]
     const error = errors[key]
@@ -353,7 +356,7 @@ function InterviewEditor({
       )
     }
     return (
-      <HrField key={key} id={id} label={label} required={rules.required} error={error} hint={hint}>
+      <HrField key={key} id={id} label={label} required={required} error={error} hint={hint}>
         {type === 'select' || key === 'nationality' ? (
           <SearchableLookup
             id={id}
@@ -361,7 +364,7 @@ function InterviewEditor({
             customValue={form[key]}
             onChange={(option) => set(key)(option.code)}
             onInputChange={key === 'nationality' ? set(key) : undefined}
-            onClear={!rules.required ? () => set(key)('') : undefined}
+            onClear={!required ? () => set(key)('') : undefined}
             options={
               key === 'nationality'
                 ? (Array.isArray(lookups.nationalities) && lookups.nationalities.length
@@ -371,7 +374,7 @@ function InterviewEditor({
                 : lookups[rules.lookup]
             }
             placeholder={`Search ${label.toLowerCase()}`}
-            required={rules.required}
+            required={required}
             error={error}
             maxLength={key === 'nationality' ? 100 : 200}
           />
@@ -382,7 +385,7 @@ function InterviewEditor({
             type={type === 'number' ? 'text' : type}
             value={form[key]}
             onChange={set(key)}
-            aria-required={rules.required || undefined}
+            aria-required={required || undefined}
             inputMode={
               type === 'number'
                 ? ['candidateAge', 'relevantExperienceYears'].includes(key)
@@ -440,8 +443,12 @@ function InterviewEditor({
     [
       T.tabNames[0],
       T.tabHints.required(
-        HR_REQUIRED.filter((key) => String(form[key] ?? '').trim()).length,
-        HR_REQUIRED.length,
+        HR_REQUIRED.filter(
+          (key) =>
+            (key !== 'candidateSource' || candidateSourceRequired) &&
+            String(form[key] ?? '').trim(),
+        ).length,
+        HR_REQUIRED.filter((key) => key !== 'candidateSource' || candidateSourceRequired).length,
       ),
     ],
     [T.tabNames[1], T.tabHints.rated(specRated, SPEC_KEYS.length)],
@@ -460,13 +467,14 @@ function InterviewEditor({
   const hrReview = (keys) =>
     keys.map((key) => {
       const [, type, rules] = hrField(key)
+      const required = rules.required && (key !== 'candidateSource' || candidateSourceRequired)
       const value =
         type === 'select'
           ? nameOf(lookups[rules.lookup], form[key]) || form[key]
           : type === 'date'
             ? enDate(form[key])
             : form[key]
-      return reviewField(T.labels[key], value, Boolean(rules.required), allErrors[key])
+      return reviewField(T.labels[key], value, Boolean(required), allErrors[key])
     })
   const ratingReview = (group, keys) =>
     keys.flatMap((key) => [
@@ -497,6 +505,7 @@ function InterviewEditor({
       title: 'Candidate profile',
       rows: hrReview([
         'candidateName',
+        'candidateSource',
         'candidateAge',
         'nationality',
         'maritalStatusCode',
@@ -785,6 +794,7 @@ function InterviewEditor({
             <div className="zrv-hr-grid zrv-hr-is-4">
               {[
                 'candidateName',
+                'candidateSource',
                 'candidateAge',
                 'nationality',
                 'maritalStatusCode',

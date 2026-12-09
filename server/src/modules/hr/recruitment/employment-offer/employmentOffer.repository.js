@@ -1,5 +1,6 @@
 import { countSets } from '../../../../database/conditionalCounts.js';
 import { ORACLE_ID_COLUMN as ID, executeRows as rows } from '../../../../database/queryHelpers.js';
+import { AppError } from '../../../../shared/errors/AppError.js';
 import { hasHrLookupTag } from '../../shared/hrAccess.repository.js';
 
 /*
@@ -89,6 +90,7 @@ const mapHeader = (row) => ({
   headerId: row.HEADER_ID,
   uuid: row.UUID,
   offerDate: row.OFFER_DATE,
+  acceptedDate: row.OFFER_ACCEPTED_DATE,
   employeeName: row.EMPLOYEE_NAME,
   employeeNameAr: row.EMPLOYEE_NAME_AR,
   position: row.POSITION,
@@ -110,6 +112,7 @@ export async function findHeader(connection, headerId, { forUpdate = false } = {
   const [row] = await rows(
     connection,
     `SELECT HEADER_ID, UUID, TO_CHAR(OFFER_DATE, 'YYYY-MM-DD') AS OFFER_DATE,
+            TO_CHAR(ACCEPTED_DATE, 'YYYY-MM-DD') AS OFFER_ACCEPTED_DATE,
             EMPLOYEE_NAME, EMPLOYEE_NAME_AR, POSITION, STATUS,
             ATTRIBUTE1, ATTRIBUTE2, ATTRIBUTE3, ATTRIBUTE4, ATTRIBUTE10, ATTRIBUTE11,
             CREATED_BY, CREATION_DATE, LAST_UPDATED_BY, LAST_UPDATE_DATE
@@ -130,7 +133,7 @@ export async function findRequisitionsForAcceptance(
   return rows(
     connection,
     `SELECT REQUISITION_ID, REQUISITION_STATUS AS APPROVAL_STATUS, NVL(ATTRIBUTE1, 'Open') AS RECRUITMENT_STATUS,
-            ATTRIBUTE14 AS ACCEPTED_DATE
+            ATTRIBUTE14 AS ACCEPTED_DATE, HEADCOUNT
        FROM XXZPI_PER_REQUISITIONS_ALL
       WHERE REQUISITION_NUMBER = :requisitionNo${forUpdate ? ' FOR UPDATE' : ''}`,
     { requisitionNo: String(requisitionNo) },
@@ -138,24 +141,76 @@ export async function findRequisitionsForAcceptance(
   );
 }
 
+export async function countAcceptedOffers(connection, requisitionNo) {
+  const [row] = await rows(
+    connection,
+    `SELECT COUNT(*) AS ACCEPTED_COUNT
+       FROM XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
+      WHERE ATTRIBUTE11 = :requisitionNo AND STATUS = 'Accepted'`,
+    { requisitionNo: String(requisitionNo) },
+  );
+  return row.ACCEPTED_COUNT;
+}
+
+export async function findApprovedCompensation(connection, requisitionNo) {
+  // Requisition fields roll out independently of offer forms.
+  const metadata = await rows(
+    connection,
+    `SELECT COLUMN_NAME FROM ALL_TAB_COLUMNS
+      WHERE OWNER = 'XXZP' AND TABLE_NAME = 'XXZPI_PER_REQUISITIONS_ALL'
+        AND COLUMN_NAME IN ('SALARY_MIN', 'SALARY_MAX', 'HEADCOUNT') AND DATA_TYPE = 'NUMBER'`,
+  );
+  const columns = new Set(metadata.map((row) => row.COLUMN_NAME));
+  const hasBand = columns.has('SALARY_MIN') && columns.has('SALARY_MAX');
+  const hasHeadcount = columns.has('HEADCOUNT');
+  if (!hasBand && !hasHeadcount) return null;
+  const salaryFields = hasBand
+    ? 'SALARY_MIN, SALARY_MAX'
+    : 'NULL AS SALARY_MIN, NULL AS SALARY_MAX';
+  const headcountField = hasHeadcount ? 'HEADCOUNT' : 'NULL AS HEADCOUNT';
+  const [requisition, duplicate] = await rows(
+    connection,
+    `SELECT REQUISITION_STATUS, ${salaryFields}, ${headcountField}
+       FROM XXZP.XXZPI_PER_REQUISITIONS_ALL
+      WHERE REQUISITION_NUMBER = :requisitionNo
+      FETCH FIRST 2 ROWS ONLY`,
+    { requisitionNo },
+  );
+  if (!requisition || duplicate || requisition.REQUISITION_STATUS !== 'Approved') return null;
+  return { requisition, hasHeadcount };
+}
+
 export async function recordAcceptance(
   connection,
-  { headerId, requisitionId, acceptedDate, updatedBy },
+  { headerId, requisitionId, requisitionNo, acceptedDate, updatedBy, requisitionStatus },
 ) {
-  await connection.execute(
-    `UPDATE XXZPI_PER_REQUISITIONS_ALL
+  if (requisitionStatus === 'Accepted') {
+    const requisition = await connection.execute(
+      `UPDATE XXZPI_PER_REQUISITIONS_ALL
         SET ATTRIBUTE1 = 'Accepted',
             ATTRIBUTE14 = TO_CHAR(TO_DATE(:acceptedDate, 'YYYY-MM-DD'), 'DD-Mon-YY', 'NLS_DATE_LANGUAGE=English'),
             LAST_UPDATE_DATE = SYSDATE, LAST_UPDATED_BY = :updatedBy, LAST_UPDATE_LOGIN = :updatedBy
-      WHERE REQUISITION_ID = :requisitionId`,
-    { requisitionId, acceptedDate, updatedBy },
-  );
-  await connection.execute(
+      WHERE REQUISITION_ID = :requisitionId AND REQUISITION_NUMBER = :requisitionNo`,
+      { requisitionId, requisitionNo: String(requisitionNo), acceptedDate, updatedBy },
+    );
+    if (requisition.rowsAffected !== 1) {
+      throw new AppError(
+        409,
+        'REQUISITION_LINK_REQUIRED',
+        'The offer must link to one requisition',
+      );
+    }
+  }
+  const offer = await connection.execute(
     `UPDATE XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
-        SET STATUS = 'Accepted', LAST_UPDATE_DATE = SYSDATE, LAST_UPDATED_BY = :updatedBy
+        SET STATUS = 'Accepted', ACCEPTED_DATE = TO_DATE(:acceptedDate, 'YYYY-MM-DD'),
+            LAST_UPDATE_DATE = SYSDATE, LAST_UPDATED_BY = :updatedBy
       WHERE HEADER_ID = :headerId`,
-    { headerId, updatedBy },
+    { headerId, acceptedDate, updatedBy },
   );
+  if (offer.rowsAffected !== 1) {
+    throw new AppError(409, 'OFFER_LINK_AMBIGUOUS', 'The offer could not be uniquely identified');
+  }
 }
 
 /** HEADER_ID only — the existence check of README §5/§6 (404 before any write or delete). */
@@ -195,8 +250,8 @@ const mapLine = (row) => ({
 
 /** Single line row (README §4.2), or null when the header was saved without a line.
  *  Line ATTRIBUTE2 (salary-arabic duplicate) is intentionally never read. */
-export async function findLine(connection, headerId) {
-  const [row] = await rows(
+export async function findLine(connection, headerId, { requireSingle = false } = {}) {
+  const [row, duplicate] = await rows(
     connection,
     `SELECT OFFER_LINE_ID, HEADER_ID, BASIC_SALARY, BASIC_SALARY_AR,
             HOUSING_ALLOWANCE, HOUSING_ALLOWANCE_AR, TRANSPORTATION, TRANSPORTATION_AR,
@@ -210,7 +265,7 @@ export async function findLine(connection, headerId) {
     { headerId },
     ID_FETCH,
   );
-  return row ? mapLine(row) : null;
+  return row && !(requireSingle && duplicate) ? mapLine(row) : null;
 }
 
 // --- Update (README §5) --------------------------------------------------------------------------

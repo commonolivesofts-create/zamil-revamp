@@ -69,6 +69,11 @@ export function createOrientationTrainingRouter({
     ...read({ params: headerIdParams, query: recordQuerySchema }),
     controller.get,
   );
+  router.post(
+    '/:headerId/submit',
+    ...write('UPDATE', { params: headerIdParams, query: recordQuerySchema, body: emptyBodySchema }),
+    controller.submit,
+  );
   router.put(
     '/:headerId',
     ...write('UPDATE', {
