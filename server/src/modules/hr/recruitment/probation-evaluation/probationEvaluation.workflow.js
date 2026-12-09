@@ -41,9 +41,7 @@ export function createProbationEvaluationWorkflowHandler({
 
       const employeeNumber = await repository.findEmployeeNumberForUser(connection, userId);
       if (
-        [userId, employeeNumber].some(
-          (value) => value && String(value) === String(facts.createdBy),
-        )
+        [userId, employeeNumber].some((value) => value && String(value) === String(facts.createdBy))
       ) {
         return true;
       }

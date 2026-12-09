@@ -77,7 +77,12 @@ export function createProbationEvaluationService({
    * Record-level access by ID: the creator, HR, same-department VIEW, and (for GET only) a V2
    * approval participant. Returns the record's facts; unknown IDs are 404 and other records 403.
    */
-  async function authorizeRecord(connection, actor, headerId, { approvalParticipant = false } = {}) {
+  async function authorizeRecord(
+    connection,
+    actor,
+    headerId,
+    { approvalParticipant = false } = {},
+  ) {
     const facts = await repository.findAccessFacts(connection, headerId);
     if (!facts) throw notFound();
     if (
@@ -146,7 +151,9 @@ export function createProbationEvaluationService({
   }
 
   const approvalCycle = (cycle) => {
-    const stageNoById = new Map((cycle.stages ?? []).map((stage) => [stage.stageId, stage.stageNo]));
+    const stageNoById = new Map(
+      (cycle.stages ?? []).map((stage) => [stage.stageId, stage.stageNo]),
+    );
     return {
       cycleNo: cycle.cycleNo,
       eventCode: cycle.eventCode,
@@ -354,10 +361,7 @@ export function createProbationEvaluationService({
           recordKey: { HEADER_ID: String(headerId) },
         });
         const lastCycle = cycles.at(-1);
-        if (
-          lastCycle &&
-          ['IN_PROCESS', 'APPROVED'].includes(lastCycle.status)
-        ) {
+        if (lastCycle && ['IN_PROCESS', 'APPROVED'].includes(lastCycle.status)) {
           throw new AppError(
             409,
             'CANNOT_SUBMIT_STATUS',

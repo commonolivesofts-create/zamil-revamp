@@ -25744,7 +25744,23 @@ components:
       pattern: '^(alignment|leadership|teamwork|growth|resources|wellbeing|engagement|relation|info|official|career|notes|work|fairness)_[1-7]$'
     SurveyReportCategoryKey:
       type: string
-      enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement, relation, info, official, career, notes, work, fairness]
+      enum:
+        [
+          alignment,
+          leadership,
+          teamwork,
+          growth,
+          resources,
+          wellbeing,
+          engagement,
+          relation,
+          info,
+          official,
+          career,
+          notes,
+          work,
+          fairness,
+        ]
     SurveyQuestionRequest:
       type: object
       additionalProperties: false
