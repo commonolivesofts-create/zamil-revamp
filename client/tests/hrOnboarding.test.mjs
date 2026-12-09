@@ -1206,7 +1206,8 @@ test('probation page connects to backend supported fields', async () => {
   assert.match(page, /await service\.criteria\(formType\)/)
   assert.doesNotMatch(page, /Add criterion|Remove criterion/)
   assert.match(page, /\{ label: saveLabel, icon: 'save', onClick: save \}/)
-  assert.doesNotMatch(page, /service\.submit|recommendation|signature/)
+  assert.match(page, /service\.submitForApproval\(current\.evaluationId\)/)
+  assert.doesNotMatch(page, /recommendation|signature/)
   const inputs = await read(`${FEATURE}shared/components/RecruitmentInputs.jsx`)
   assert.match(
     inputs,

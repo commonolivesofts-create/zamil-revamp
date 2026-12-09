@@ -156,6 +156,9 @@ export const SurveyFormPage = lazy(
 export const SurveyReportPage = lazy(
   () => import('@/features/hr/reports/survey-report/SurveyReportPage.jsx'),
 )
+export const SurveyCategoryReportPage = lazy(
+  () => import('@/features/hr/reports/survey-report/SurveyCategoryReportPage.jsx'),
+)
 export const SurveyResponsesPage = lazy(
   () => import('@/features/hr/reports/survey-report/SurveyResponsesPage.jsx'),
 )

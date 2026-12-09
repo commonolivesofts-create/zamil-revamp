@@ -52,6 +52,16 @@ export const listQuerySchema = Joi.object({
   search: text(100),
   status: Joi.string().valid('Incomplete', 'Inprocess', 'Approved', 'Rejected'),
   evaluationStatus: Joi.string().valid('Passed', 'Hold', 'Failed'),
+  candidateSource: Joi.string().valid(
+    'DIRECT_APPLICATION',
+    'EMPLOYEE_REFERRAL',
+    'JOB_BOARD',
+    'RECRUITMENT_AGENCY',
+    'WALK_IN',
+    'CAMPUS_JOB_FAIR',
+    'INTERNAL_MOBILITY',
+    'OTHER',
+  ),
   requisitionNo: text(100),
   positionName: text(200),
   division: Joi.string().valid('Food', 'Non-Food'),
@@ -69,6 +79,7 @@ export const listQuerySchema = Joi.object({
 export const countsBody = countsBodySchema(listQuerySchema, [
   'status',
   'evaluationStatus',
+  'candidateSource',
   'requisitionNo',
   'positionName',
   'division',
@@ -99,6 +110,17 @@ export const PAYROLL_UNITS = Object.freeze([
   Object.freeze({ code: '300000003618177', name: 'IPP' }),
   Object.freeze({ code: '300000003618190', name: 'FPP' }),
 ]);
+export const CANDIDATE_SOURCES = Object.freeze([
+  Object.freeze({ code: 'DIRECT_APPLICATION', name: 'Direct application' }),
+  Object.freeze({ code: 'EMPLOYEE_REFERRAL', name: 'Employee referral' }),
+  Object.freeze({ code: 'JOB_BOARD', name: 'Job board' }),
+  Object.freeze({ code: 'RECRUITMENT_AGENCY', name: 'Recruitment agency' }),
+  Object.freeze({ code: 'WALK_IN', name: 'Walk-in' }),
+  Object.freeze({ code: 'CAMPUS_JOB_FAIR', name: 'Campus/job fair' }),
+  Object.freeze({ code: 'INTERNAL_MOBILITY', name: 'Internal mobility' }),
+  Object.freeze({ code: 'OTHER', name: 'Other' }),
+]);
+const CANDIDATE_SOURCE_CODES = CANDIDATE_SOURCES.map(({ code }) => code);
 const BU_VALUES = PAYROLL_UNITS.map((unit) => unit.code);
 
 const personalSpecSchema = Joi.object({
@@ -158,6 +180,10 @@ const evaluationSchema = Joi.object({
  */
 export const writeBodySchema = Joi.object({
   candidateName: dbText(200, { required: true }),
+  candidateSource: Joi.string()
+    .valid(...CANDIDATE_SOURCE_CODES)
+    .allow('')
+    .optional(),
   requisitionNo: dbText(50, { required: true }),
   positionName: dbText(200, { required: true }),
   attribute3: Joi.string()
@@ -196,3 +222,11 @@ export const writeBodySchema = Joi.object({
   // Required: EVAL_STATUS is a NOT NULL column and the service reads evaluation.status.
   evaluation: evaluationSchema.required(),
 });
+
+// Older records have no source and must remain editable; only new assessments require one.
+export const createBodySchema = writeBodySchema.fork(['candidateSource'], () =>
+  Joi.string()
+    .valid(...CANDIDATE_SOURCE_CODES)
+    .required(),
+);
+export const updateBodySchema = writeBodySchema;

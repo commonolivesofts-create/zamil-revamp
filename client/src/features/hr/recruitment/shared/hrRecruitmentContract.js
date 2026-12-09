@@ -323,6 +323,7 @@ export function readInterviewListItem(data) {
     outcome: oneOf(data.outcome, OUTCOMES, { nullable: true }),
     // Report columns; absent from older list sources.
     requisitionNo: nullableText(data.requisitionNo || null, 100),
+    candidateSource: data.candidateSource == null ? null : code(data.candidateSource),
     interviewDate: date(data.interviewDate || null),
     personalSpecTotal: amount(data.personalSpecTotal ?? null),
     jobCompetencyTotal: amount(data.jobCompetencyTotal ?? null),

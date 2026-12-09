@@ -37,7 +37,9 @@ import {
 
 import { OfferLetter } from './OfferLetter.jsx'
 import { OfferLivePreview } from './OfferLivePreview.jsx'
-import { printOfferLetter } from './printOfferLetter.js'
+import { printOfferLetter, usePrintOfferLetter } from './printOfferLetter.js'
+import { OfferSentVersions } from './OfferSentVersions.jsx'
+import { OfferCompensationSummary } from './OfferCompensationSummary.jsx'
 
 const BASE = '/hr/recruitment/offer'
 const service = hrRecruitmentServices.offers
@@ -109,11 +111,31 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
       : { ...blankOffer(today), ...(sourceCandidate ? offerCandidateFields(sourceCandidate) : {}) },
   })
   const { form, record, step, setStep, patch } = editor
+  const { printOffer, printRecord } = usePrintOfferLetter()
+  const [compensationLookup, setCompensationLookup] = useState(null)
+  const linkedReqNo = String(form.reqNo ?? '').trim()
+  const hasLinkedRequisition = /^(?=.*[1-9])[0-9]{1,38}$/.test(linkedReqNo)
+  const compensation = compensationLookup?.reqNo === linkedReqNo ? compensationLookup : null
+  useEffect(() => {
+    if (step !== 1 || !hasLinkedRequisition) return undefined
+    const controller = new AbortController()
+    service.getCompensationSummary(linkedReqNo, { signal: controller.signal }).then(
+      (summary) => {
+        if (!controller.signal.aborted) setCompensationLookup({ reqNo: linkedReqNo, summary })
+      },
+      () => {
+        if (!controller.signal.aborted) setCompensationLookup({ reqNo: linkedReqNo, error: true })
+      },
+    )
+    return () => controller.abort()
+  }, [hasLinkedRequisition, linkedReqNo, step])
   const [saving, setSaving] = useState(false)
   const [acceptanceError, setAcceptanceError] = useState('')
   const [acceptanceReasonError, setAcceptanceReasonError] = useState('')
   const [focusRow, setFocusRow] = useState(null)
   const [language, setLanguage] = useState('bi')
+  const printForm = printRecord ? offerFormFromRecord(printRecord) : form
+  const printLanguage = printRecord ? 'bi' : language
   const [dialog, setDialog] = useState(null)
   const [acceptanceDate, setAcceptanceDate] = useState('')
   const [acceptanceReason, setAcceptanceReason] = useState('')
@@ -346,7 +368,7 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
     setAcceptanceReasonError('')
     editor
       .perform(() => service.accept(record.offerId, acceptanceDate, acceptanceReason), {
-        success: 'Offer acceptance recorded. The linked requisition is now Offer Accepted.',
+        success: 'Offer acceptance recorded.',
       })
       .then((outcome) => {
         if (outcome.status === 'success')
@@ -453,6 +475,11 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
             ) : (
               <input
                 {...fieldProps(enId, { error })}
+                aria-describedby={
+                  [error ? `${enId}-error` : '', key === 'basic' ? 'of-salary-band-summary' : '']
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                }
                 className={`ux-input zrv-hr-input${type === 'money' ? ' has-suffix' : ''}`}
                 type={type === 'date' ? 'date' : 'text'}
                 inputMode={type === 'money' ? 'decimal' : undefined}
@@ -557,6 +584,18 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
       .join(' '),
     candidate,
   }))
+  const selectedInterviewNo = String(form.intNo ?? '').trim().toLowerCase()
+  const hasExistingOffer =
+    !savedRecord &&
+    selectedInterviewNo &&
+    lookups.existingOfferInterviewNos?.includes(selectedInterviewNo)
+  const duplicateOfferHint = savedRecord
+    ? undefined
+    : hasExistingOffer
+      ? T.duplicateOfferWarning
+      : selectedInterviewNo && lookups.duplicateCheckAvailable === false
+        ? T.duplicateOfferCheckUnavailable
+        : undefined
   const arabicReview = (label, value, error) => ({
     ...reviewField(label, value, false, error),
     lang: 'ar',
@@ -704,7 +743,7 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
               focusRow={focusRow}
               offerId={record?.offerId}
             />
-            <OfferLetter form={form} language={language} focusRow={focusRow} printSource />
+            <OfferLetter form={printForm} language={printLanguage} focusRow={focusRow} printSource />
             <section className="zrv-hr-pkg zrv-hr-card">
               <svg
                 width="104"
@@ -788,7 +827,13 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
                   maxLength={50}
                 />
               </HrField>
-              <HrField id="of-name" label={T.labels.nameEn} required error={errors.candidateNameEn}>
+              <HrField
+                id="of-name"
+                label={T.labels.nameEn}
+                required
+                error={errors.candidateNameEn}
+                hint={duplicateOfferHint}
+              >
                 <SearchableLookup
                   id="of-name"
                   value={
@@ -909,6 +954,11 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
         {step === 1 && (
           <>
             <StepHead {...T.heads[1]} />
+            <OfferCompensationSummary
+              compensation={compensation}
+              hasLinkedRequisition={hasLinkedRequisition}
+              basicSalary={!allErrors.basic ? form.benefits.basic.en : ''}
+            />
             <h3 className="zrv-hr-subh">Compensation package</h3>
             <div className="zrv-hr-benefits">{PACKAGE_KEYS.map(benefit)}</div>
             <h3 className="zrv-hr-subh zrv-hr-mt">Employment terms and benefits</h3>
@@ -926,12 +976,23 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
               approvalStatus={T.status[status] || status}
               statusLabel="Offer status"
             />
+            {record?.offerId && (
+              <OfferSentVersions
+                key={record.offerId}
+                record={record}
+                canUpdate={canSave}
+                dirty={editor.dirty}
+                pending={editor.pending}
+                printOffer={printOffer}
+              />
+            )}
             {record?.status === 'ACCEPTED' ? (
               <div className="zrv-hr-offer-acceptance" role="status">
                 <b>Offer Accepted</b>
                 <p>
-                  Accepted on {enDate(record.acceptedDate)}. The linked requisition can now be
-                  marked Filled / Closed by HR.
+                  {record.acceptedDate
+                    ? `Accepted on ${enDate(record.acceptedDate)}.`
+                    : 'Acceptance recorded.'}
                 </p>
               </div>
             ) : (
@@ -940,8 +1001,8 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
                 <div className="zrv-hr-offer-acceptance">
                   <b>Record offer acceptance</b>
                   <p>
-                    Enter the date the candidate actually accepted this offer. This updates the
-                    linked requisition's recruitment status.
+                    Enter the date the candidate accepted this offer. The requisition moves to
+                    Offer Accepted once all approved positions have an accepted offer.
                   </p>
                   <div className="zrv-hr-offer-acceptance__controls">
                     <HrField

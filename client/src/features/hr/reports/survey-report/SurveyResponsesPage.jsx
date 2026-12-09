@@ -11,7 +11,10 @@ import {
   Hint,
 } from '@/features/hr/recruitment/shared/components/InsightCards.jsx'
 import { SURVEY_PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
-import { DEMOGRAPHICS, surveyService } from '../../employee-services/employee-survey/surveyService.js'
+import {
+  DEMOGRAPHICS,
+  surveyService,
+} from '../../employee-services/employee-survey/surveyService.js'
 
 // The legacy textual report: pmform_codebase/views/survey_report.php (anonymous responses).
 const BREADCRUMB = Object.freeze(['Human resources', 'Reports'])
@@ -156,6 +159,10 @@ export default function SurveyResponsesPage() {
           <Link className="zrv-ir-btn" to={SURVEY_PATHS.report}>
             <OrvexaIcon name="chart-column" size={16} />
             Graphical report
+          </Link>
+          <Link className="zrv-ir-btn" to={SURVEY_PATHS.categories}>
+            <OrvexaIcon name="layers" size={16} />
+            Category report
           </Link>
         </>
       }

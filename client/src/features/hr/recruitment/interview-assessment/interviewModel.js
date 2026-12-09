@@ -57,6 +57,7 @@ export const HR_FIELDS = Object.freeze(
     ['expectedJoiningDate', 'date', {}],
     ['interviewTypeCode', 'select', { required: true, lookup: 'interviewTypes' }],
     ['candidateName', 'text', { required: true }],
+    ['candidateSource', 'select', { required: true, lookup: 'candidateSources' }],
     ['candidateAge', 'number', { min: 18, max: 70 }],
     ['nationality', 'text', {}],
     ['maritalStatusCode', 'select', { lookup: 'maritalStatuses' }],
@@ -83,6 +84,7 @@ export const isReasonableInterviewDate = (value) => {
 
 const INTERVIEW_API_FIELDS = {
   candidateName: 'candidateName',
+  candidateSource: 'candidateSource',
   requisitionNo: 'requisitionNumber',
   positionName: 'requisitionNumber',
   interviewDate: 'preScreeningDate',
@@ -348,10 +350,10 @@ export function performanceSuggestionFromTotals({
   return { action: 'Consider offer', reasons, specBand, compBand }
 }
 
-export function interviewDoneSteps(form) {
-  const hrDone = HR_FIELDS.filter(([, , rules]) => rules.required).every(([key]) =>
-    String(form[key] ?? '').trim(),
-  )
+export function interviewDoneSteps(form, { candidateSourceRequired = true } = {}) {
+  const hrDone = HR_FIELDS.filter(
+    ([key, , rules]) => rules.required && (key !== 'candidateSource' || candidateSourceRequired),
+  ).every(([key]) => String(form[key] ?? '').trim())
   return [
     hrDone,
     ratedCount(form.spec, SPEC_KEYS) === SPEC_KEYS.length,
@@ -378,12 +380,13 @@ export function interviewProgress(form) {
 
 // Field errors on the HR tab, missing ratings and result, and the first tab
 // with a problem (-1 when the assessment can be saved).
-export function validateInterview(form) {
+export function validateInterview(form, { candidateSourceRequired = true } = {}) {
   const text = INTERVIEW_TEXT
   const errors = {}
   for (const [key, type, rules] of HR_FIELDS) {
     const value = String(form[key] ?? '').trim()
-    if (rules.required && !value) errors[key] = text.errors.required(text.labels[key])
+    const required = rules.required && (key !== 'candidateSource' || candidateSourceRequired)
+    if (required && !value) errors[key] = text.errors.required(text.labels[key])
     else if (value && type === 'number') {
       const number = Number(value)
       const whole = ['candidateAge', 'relevantExperienceYears'].includes(key)
@@ -490,8 +493,8 @@ export function validateInterview(form) {
   return { errors, missing, firstStep, valid: firstStep === -1 }
 }
 
-export function interviewStepErrors(form) {
-  const { errors, missing } = validateInterview(form)
+export function interviewStepErrors(form, options) {
+  const { errors, missing } = validateInterview(form, options)
   const {
     payroll,
     strengths,

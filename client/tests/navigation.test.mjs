@@ -155,6 +155,7 @@ test('only pages backed by a working backend contract are implemented; no placeh
       'hr-periodwise-report',
       'hr-survey-report',
       'hr-survey-responses',
+      'hr-survey-categories',
       'hr-record-change',
       'hr-record-change-requests',
       'hr-record-change-record',

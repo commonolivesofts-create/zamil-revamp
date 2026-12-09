@@ -145,6 +145,14 @@ function OrientationEditor({ lookups, record: savedRecord }) {
   const status = orientationStatus(record?.status ?? 'Draft')
   const isDraft = Boolean(record && orientationStatus(record.status) === 'Draft')
   const canSave = permissions.can(`HR.ORIENTATION_TRAININGS:${record ? 'UPDATE' : 'CREATE'}`)
+  const canSubmit = Boolean(
+    record &&
+    record.flag === 'N' &&
+    canSave &&
+    !editor.pending &&
+    ['Draft', 'Rejected'].includes(status),
+  )
+  const isResubmit = record?.approval?.cycles?.at(-1)?.status === 'REJECTED'
   const locked = !canSave || (Boolean(record) && !isOrientationEditable(record.status))
   const today = businessToday()
   const stepErrors = orientationStepErrors(form, { setupLoading, setupError, today })
@@ -266,6 +274,41 @@ function OrientationEditor({ lookups, record: savedRecord }) {
     }
   }
 
+  const submitForApproval = async () => {
+    if (saving || editor.pending) return
+    if (!canSave) return editor.showProblem(COMMON_TEXT.readOnly)
+    if (!navigation.validateAll()) return
+    setSaving(true)
+    try {
+      const outcome = await editor.perform(
+        async ({ saved }) => {
+          let current = record
+          if (!current || editor.dirty) {
+            current = await service.save(
+              editor.recordId,
+              { employee, fromOrient: form.fromOrient, lines },
+              { flag: record?.flag },
+            )
+            saved(current)
+          }
+          const result = await service.submitForApproval(current.scheduleId, {
+            flag: current.flag,
+          })
+          saved(result.record)
+          return result
+        },
+        {
+          success: (result) =>
+            `${result.record.scheduleNumber} was ${result.eventCode === 'RESUBMIT' ? 'resubmitted' : 'submitted'} for approval.`,
+        },
+      )
+      if (outcome.status === 'success')
+        editor.resetToSaved(outcome.value.record, orientationFormFromRecord(outcome.value.record))
+    } finally {
+      setSaving(false)
+    }
+  }
+
   // The primary button saves, so the toolbar has no second Save.
   const tools = [
     {
@@ -309,6 +352,20 @@ function OrientationEditor({ lookups, record: savedRecord }) {
         flowStatus={record ? `${record.scheduleNumber} · ${T.status[status] ?? status}` : null}
         tools={tools}
         primary={{ label: saveLabel, icon: 'save', onClick: requestSave }}
+        secondaryAction={
+          canSubmit
+            ? {
+                icon: 'send',
+                label: saving
+                  ? 'Submitting...'
+                  : isResubmit
+                    ? T.submitted.resubmitAction
+                    : T.submitted.action,
+                onClick: submitForApproval,
+                disabled: saving || editor.pending || setupLoading,
+              }
+            : null
+        }
         feedback={editor.feedback}
         feedbackMode="toast"
         pendingMessage={saving || editor.pending ? 'Saving orientation training' : null}

@@ -38,6 +38,7 @@ export const SURVEY_PATHS = Object.freeze({
   form: '/hr/employee-services/survey',
   report: '/hr/reports/survey',
   responses: '/hr/reports/survey/responses',
+  categories: '/hr/reports/survey/categories',
 })
 
 // Salary Certificate (English and Arabic in one form): the form, its report and

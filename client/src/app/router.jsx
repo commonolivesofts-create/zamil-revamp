@@ -68,6 +68,7 @@ import {
   SurveyFormPage,
   SurveyReportPage,
   SurveyResponsesPage,
+  SurveyCategoryReportPage,
   SalaryCertificatePage,
   SalaryCertificateReportPage,
   BusinessVisaPage,
@@ -541,6 +542,11 @@ export const router = createBrowserRouter([
                     path: 'hr/reports/survey/responses',
                     handle: { routeId: 'hr-survey-responses' },
                     element: <SurveyResponsesPage />,
+                  },
+                  {
+                    path: 'hr/reports/survey/categories',
+                    handle: { routeId: 'hr-survey-categories' },
+                    element: <SurveyCategoryReportPage />,
                   },
                   {
                     path: 'hr/talent-management/salary-certificate',

@@ -26,6 +26,9 @@ export function createProbationEvaluationController({ probationEvaluationService
         await probationEvaluationService.update(req.auth, req.params.headerId, req.body),
       );
     },
+    async submit(req, res) {
+      sendSuccess(res, await probationEvaluationService.submit(req.auth, req.params.headerId));
+    },
     async remove(req, res) {
       sendSuccess(res, await probationEvaluationService.remove(req.auth, req.params.headerId));
     },

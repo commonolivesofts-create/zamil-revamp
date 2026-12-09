@@ -13,6 +13,9 @@ import {
   listQuerySchema,
   countsBody,
   numberToArabicQuerySchema,
+  offerVersionParams,
+  salaryBandQuerySchema,
+  sendOfferBodySchema,
   writeBodySchema,
 } from './employmentOffer.validation.js';
 
@@ -78,8 +81,28 @@ export function createEmploymentOfferRouter({
     ...read('VIEW', { query: hijriDateQuerySchema }),
     controller.hijriDate,
   );
+  router.get(
+    '/lookups/salary-band',
+    ...read('VIEW', { query: salaryBandQuerySchema }),
+    controller.compensationSummary,
+  );
   router.post('/', ...write('CREATE', { body: writeBodySchema }), controller.create);
   router.get('/:headerId', ...read('VIEW', { params: headerIdParams }), controller.get);
+  router.post(
+    '/:headerId/send',
+    ...write('UPDATE', { params: headerIdParams, body: sendOfferBodySchema }),
+    controller.send,
+  );
+  router.get(
+    '/:headerId/versions',
+    ...read('VIEW', { params: headerIdParams }),
+    controller.versions,
+  );
+  router.get(
+    '/:headerId/versions/:versionNo',
+    ...read('VIEW', { params: offerVersionParams }),
+    controller.version,
+  );
   router.post(
     '/:headerId/accept',
     ...write('UPDATE', { params: headerIdParams, body: acceptanceBodySchema }),

@@ -564,6 +564,18 @@ export default defineModule({
           hidden: true,
           enabledBy: { env: 'VITE_FEATURE_HR_SURVEY_REPORT' },
         },
+        {
+          // Legacy survey/categoryReport: score per question category and department.
+          id: 'hr-survey-categories',
+          path: '/hr/reports/survey/categories',
+          title: 'Survey category report',
+          icon: 'layers',
+          group: 'human-resources',
+          subgroup: 'hr-reports',
+          order: 84,
+          hidden: true,
+          enabledBy: { env: 'VITE_FEATURE_HR_SURVEY_REPORT' },
+        },
       ],
     },
     {

@@ -29,6 +29,23 @@ const CREATE = Object.freeze({
   label: R.newSchedule,
 })
 const date = (value) => (value ? enDate(value) : COMMON_TEXT.dash)
+const dateTime = (value) =>
+  value
+    ? new Date(value).toLocaleString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : ''
+const APPROVAL_STATUSES = Object.freeze({
+  IN_PROCESS: ['In approval', 'warn'],
+  RETURNED: ['Returned for correction', 'warn'],
+  APPROVED: ['Approved', 'ok'],
+  REJECTED: ['Rejected', 'bad'],
+  CANCELLED: ['Cancelled', 'bad'],
+})
 const statusLabel = (value) => T.status[orientationStatus(value)]
 const time = (entry) => {
   if (!entry) return COMMON_TEXT.dash
@@ -275,15 +292,54 @@ function OrientationTrainingDetails({ row }) {
             className="zrv-ir-orientation-heading zrv-ir-orientation-heading--workflow"
             tone="amber"
           />
-          {drawerFacts(
-            [
-              [R.status, statusLabel(row.status)],
-              [C.pendingAt, row.pendingAt],
-              [C.workflowStart, date(row.workflowStart)],
-              [C.workflowEnd, date(row.workflowEnd)],
-              [C.lastAction, row.lastAction],
-            ],
-            3,
+          {record.approval?.cycles?.length ? (
+            <>
+              {record.approval.cycles.map((cycle) => {
+                const [label, tone] = APPROVAL_STATUSES[cycle.status] ?? [cycle.status, 'warn']
+                const currentStage = cycle.stages.find(
+                  (stage) => stage.stageNo === cycle.currentStageNo,
+                )
+                return (
+                  <section key={cycle.cycleNo} className="zrv-hr-approval">
+                    <header className="zrv-hr-approval__head">
+                      <b>Cycle {cycle.cycleNo}</b>
+                      <Pill tone={tone}>{label}</Pill>
+                    </header>
+                    <p className="zrv-hr-approval__summary">
+                      {cycle.submittedByName ? `Submitted by ${cycle.submittedByName}. ` : ''}
+                      {currentStage ? `Waiting at ${currentStage.levelName}.` : ''}
+                    </p>
+                    {cycle.actions.length > 0 && (
+                      <details className="zrv-hr-approval__history">
+                        <summary>History ({cycle.actions.length})</summary>
+                        <ul>
+                          {cycle.actions.map((action, index) => (
+                            <li key={`${action.actedAt}-${index}`}>
+                              <b>{String(action.actionCode).toLowerCase().replaceAll('_', ' ')}</b>
+                              {action.actorName && <> · {action.actorName}</>}
+                              {action.toName && <> → {action.toName}</>}
+                              {action.actedAt && <small>{dateTime(action.actedAt)}</small>}
+                              {action.comment && <q>{action.comment}</q>}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </section>
+                )
+              })}
+            </>
+          ) : (
+            drawerFacts(
+              [
+                [R.status, statusLabel(row.status)],
+                [C.pendingAt, row.pendingAt],
+                [C.workflowStart, date(row.workflowStart)],
+                [C.workflowEnd, date(row.workflowEnd)],
+                [C.lastAction, row.lastAction],
+              ],
+              3,
+            )
           )}
         </section>
       )}

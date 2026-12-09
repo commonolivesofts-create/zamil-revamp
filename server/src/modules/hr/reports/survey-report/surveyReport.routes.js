@@ -120,10 +120,14 @@ export function createSurveyReportRouter({
   );
 
   // Question catalogue
-  router.get('/reports/questions', ...read(), controller.questions);
+  router.get(
+    '/reports/questions',
+    ...read({ query: validation.versionQuery }),
+    controller.questions,
+  );
 
   // Global report filters
-  router.get('/reports/filters', ...read(), controller.filters);
+  router.get('/reports/filters', ...read({ query: validation.versionQuery }), controller.filters);
 
   // Question-specific report filters
   router.post(

@@ -63,14 +63,12 @@ tags:
       and Passed.
   - name: Employment Offers
     description: >-
-      Employment Offer Form CRUD (README_employment_offer_form.md): insert, read,
-      update, delete and filtered listing of the two-table record (header + one
-      line), plus the approved-candidate, title, allowance, business-unit,
-      number-to-Arabic and Hijri-date lookups. Requires
-      HR.EMPLOYMENT_OFFERS:VIEW / CREATE / UPDATE / DELETE (default
-      deny without the catalogue grant). STATUS is write-once 'Incomplete' on insert
-      and only a list filter afterwards; PROBATIONARY_PERIOD(_AR) and the line
-      salary-arabic duplicate are insert-only and never updated.
+      Employment Offer API (README_employment_offer_form.md): two-table CRUD, filtered listing, and
+      candidate, title, allowance, business-unit, Arabic-number and Hijri-date lookups. Requires
+      HR.EMPLOYMENT_OFFERS:VIEW / CREATE / UPDATE / DELETE (default deny without the catalogue grant).
+      A saved offer is Complete; the HR-only acceptance action records Accepted on the offer and
+      linked requisition atomically. There is no generic approval workflow, candidate-facing link, or
+      email delivery. Probation text and the line salary-Arabic duplicate remain insert-only.
   - name: HR Requisitions
     description: >-
       Personal Requisition Form CRUD (README_personal_requisition_form.md): insert,
@@ -2905,11 +2903,12 @@ paths:
       tags: [HR Orientation Trainings]
       summary: Read an orientation training record
       description: >-
-        Resolves the table pair (see the flag parameter) and returns header with lines. Requires
-        `HR.ORIENTATION_TRAININGS:VIEW`. Record access (also for PUT, DELETE and line DELETE): the
-        creator, an HR user (XXZP_HR lookup) or a user in the trained employee's department
-        (XX_DIGI_EMP_MASTER.ORGANIZATION_ID) holding `HR.ORIENTATION_TRAININGS:VIEW`; anyone else
-        receives 403 `FORBIDDEN`.
+        Resolves the table pair (see the flag parameter) and returns the header, lines, and (for
+        Production records) Workflow Manager V2 approval history. Requires
+        `HR.ORIENTATION_TRAININGS:VIEW`. Record details are available to the creator, an HR user
+        (XXZP_HR lookup), a user in the trained employee's department, or a participant in the
+        Production record's V2 approval. Mutation routes also enforce their action permission and
+        the record's lifecycle rules.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: headerId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
@@ -2984,6 +2983,54 @@ paths:
         - { $ref: '#/components/parameters/CsrfToken' }
       responses:
         '200': { description: Record deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccessDenied' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/hr/orientation-trainings/{headerId}/submit:
+    post:
+      operationId: submitOrientationTrainingForApproval
+      tags: [HR Orientation Trainings]
+      summary: Submit an orientation training schedule for approval (Workflow Manager V2)
+      description: >-
+        Requires `HR.ORIENTATION_TRAININGS:UPDATE` and CSRF. Only the requester or HR may submit a
+        Production (`flag=N`) schedule. Draft and legacy-rejected records start a V2 cycle; a record
+        rejected by V2 is resubmitted as a new cycle, while Returned records continue their current
+        cycle. Refused until the Orientation Training form is live in Workflow Manager V2.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: headerId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+        - name: flag
+          in: query
+          schema: { type: string, enum: [N] }
+          description: V2 is mapped to the Production table only; Shared Services IDs may collide.
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200':
+          description: Submitted or resubmitted for approval.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { const: true }
+                  data:
+                    type: object
+                    required: [headerId, status, eventCode, resumed, alreadySubmitted]
+                    properties:
+                      headerId: { $ref: '#/components/schemas/Id' }
+                      status: { type: string, enum: [Inprocess] }
+                      eventCode: { type: string, enum: [SUBMIT, RESUBMIT] }
+                      cycleNo: { type: [integer, 'null'] }
+                      resumed: { type: boolean }
+                      alreadySubmitted: { type: boolean }
+        '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/AccessDenied' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -3378,16 +3425,64 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/hr/probation-evaluations/{headerId}/submit:
+    post:
+      operationId: submitProbationEvaluation
+      tags: [HR Probation Evaluations]
+      summary: Submit a probation evaluation for approval
+      description: >-
+        The preparer or HR may submit a saved DRAFT or REJECTED evaluation. The server rechecks
+        every rating and both comments, then starts or resumes Workflow Manager V2. A V2-rejected
+        cycle is resubmitted as a new cycle; a legacy REJECTED record without a V2 cycle starts a
+        first V2 cycle. Queued email is sent after the database transaction commits. Requires
+        `HR.PROBATION_EVALUATIONS:UPDATE` and the X-CSRF-Token header. Returns
+        `APPROVAL_NOT_LIVE` until the form is configured and switched on.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: headerId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200':
+          description: Submitted, resubmitted, or resumed approval.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [headerId, requestStatus, eventCode]
+                        properties:
+                          headerId: { $ref: '#/components/schemas/Id' }
+                          requestStatus: { type: string, const: INPROCESS }
+                          eventCode: { type: string, enum: [SUBMIT, RESUBMIT] }
+                          cycleNo: { type: [integer, 'null'] }
+                          resumed: { type: boolean }
+                          alreadySubmitted: { type: boolean }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccessDenied' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /api/v1/hr/probation-evaluations/{headerId}:
     get:
       operationId: getProbationEvaluation
       tags: [HR Probation Evaluations]
       summary: Read a probation evaluation
       description: >-
-        Returns the header and ordered evaluation lines. Requires `HR.PROBATION_EVALUATIONS:VIEW`.
-        Record access (also for PUT and DELETE): the creator, an HR user (XXZP_HR lookup) or a user
-        in the evaluated employee's department (XX_DIGI_EMP_MASTER.ORGANIZATION_ID) holding
-        `HR.PROBATION_EVALUATIONS:VIEW`; anyone else receives 403 `FORBIDDEN`.
+        Returns the header, ordered evaluation lines and Workflow Manager V2 approval history.
+        Requires `HR.PROBATION_EVALUATIONS:VIEW`. Record access for GET also includes requester,
+        HR, same-department users holding VIEW, and approval participants holding VIEW. PUT and
+        DELETE retain the existing creator, HR and same-department access rule.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: headerId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
@@ -3518,6 +3613,18 @@ paths:
                             type: string
                           evaluationStatus:
                             type: string
+                          candidateSource:
+                            enum:
+                              [
+                                DIRECT_APPLICATION,
+                                EMPLOYEE_REFERRAL,
+                                JOB_BOARD,
+                                RECRUITMENT_AGENCY,
+                                WALK_IN,
+                                CAMPUS_JOB_FAIR,
+                                INTERNAL_MOBILITY,
+                                OTHER,
+                              ]
                           requisitionNo:
                             type: string
                           positionName:
@@ -3584,6 +3691,21 @@ paths:
           in: query
           schema:
             enum: [Passed, Hold, Failed]
+        - name: candidateSource
+          in: query
+          description: Exact controlled source code stored in header ATTRIBUTE5.
+          schema:
+            enum:
+              [
+                DIRECT_APPLICATION,
+                EMPLOYEE_REFERRAL,
+                JOB_BOARD,
+                RECRUITMENT_AGENCY,
+                WALK_IN,
+                CAMPUS_JOB_FAIR,
+                INTERNAL_MOBILITY,
+                OTHER,
+              ]
         - name: requisitionNo
           in: query
           schema:
@@ -3661,7 +3783,8 @@ paths:
       description: >-
         Inserts the header and the three section rows (XXZP_PERSONAL_SPEC_T,
         XXZP_JOB_COMPETENCY_T, XXZP_INTERVIEW_EVAL_T) in ONE transaction. The
-        requisitionNo must be an approved requisition (XXZPI_PER_REQUISITIONS_ALL,
+        candidateSource must be a controlled lookup value and requisitionNo must be an approved
+        requisition (XXZPI_PER_REQUISITIONS_ALL,
         REQUISITION_STATUS 'Approved'); the totals rate9 / cRating7 are recomputed
         server-side from the numeric ratings; empty text stores '-', empty numbers
         store 0; business dates travel as 'YYYY-MM-DD' and are stored as 'DD-Mon-YY'.
@@ -3679,7 +3802,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InterviewAssessmentWrite'
+              $ref: '#/components/schemas/InterviewAssessmentCreate'
       responses:
         '201':
           description: Created.
@@ -3738,6 +3861,58 @@ paths:
                           properties:
                             code: { type: string, example: '300000003618177' }
                             name: { type: string, example: IPP }
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/hr/interview-assessments/lookups/candidate-sources:
+    get:
+      operationId: listInterviewAssessmentCandidateSources
+      tags: [HR Interview Assessments]
+      summary: Candidate source lookup
+      description: >-
+        Controlled values stored in interview header ATTRIBUTE5 and used by the assessment form
+        and report filter. Requires HR.INTERVIEW_ASSESSMENTS:VIEW. No query parameters are accepted.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          required: [code, name]
+                          properties:
+                            code:
+                              enum:
+                                [
+                                  DIRECT_APPLICATION,
+                                  EMPLOYEE_REFERRAL,
+                                  JOB_BOARD,
+                                  RECRUITMENT_AGENCY,
+                                  WALK_IN,
+                                  CAMPUS_JOB_FAIR,
+                                  INTERNAL_MOBILITY,
+                                  OTHER,
+                                ]
+                            name: { type: string }
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -3955,7 +4130,9 @@ paths:
         whole payload) in ONE transaction. Missing section rows are created (MERGE);
         the totals are recomputed; the mirror columns INTERVIEWED_BY / INTERVIEWEDBY2 /
         INTERVIEWEDBY3 / ATTRIBUTE3 on the header follow the payload. STATUS is never
-        changed. The same requisition, normalization and date rules as insert apply.
+        changed. The same requisition, normalization and date rules as insert apply. candidateSource
+        is optional on update so legacy assessments may remain blank; an omitted or blank value
+        preserves the stored source.
         Requires `HR.INTERVIEW_ASSESSMENTS:UPDATE` and the `X-CSRF-Token` header.
       security:
         - sessionCookie: []
@@ -4113,8 +4290,9 @@ paths:
         with filters and an allowlisted sort. Row scoping is decided server-side
         (README Â§7.4): HR users (XX_DIGI_LOOKUP_VALUES LOOKUP_TYPE 'XXZP_HR') see
         every record and may narrow by createdBy; other users only see rows they
-        created, whatever they pass in the query. STATUS is write-once 'Incomplete'
-        on insert and only a filter here. Requires `HR.EMPLOYMENT_OFFERS:VIEW`
+        created, whatever they pass in the query. A save writes STATUS 'Complete'; HR
+        acceptance changes it to 'Accepted' and updates the linked requisition
+        atomically. Requires `HR.EMPLOYMENT_OFFERS:VIEW`
         (re-evaluated in Oracle on every request).
       security:
         - sessionCookie: []
@@ -4166,8 +4344,8 @@ paths:
             type: string
             maxLength: 30
           description: >-
-            STATUS filter; the only value today is 'Incomplete' (the column is
-            write-once and never updated).
+            Filter by stored STATUS, such as Complete or Accepted. Legacy Incomplete
+            records may remain.
         - name: dateFrom
           in: query
           description: Offer-date lower bound, inclusive (calendar date).
@@ -4227,8 +4405,8 @@ paths:
         (XXZP_EMPLOYMENT_OFFER_LINES_T) in ONE transaction: a v4 UUID is generated
         in Node, the header is inserted WITHOUT primary-key columns, the
         trigger-generated HEADER_ID is read back by UUID, then the line is inserted;
-        any failure rolls the whole transaction back (README Â§3.1, Â§3.3). STATUS is
-        written 'Incomplete' only and never updated. An empty applicant stores '-',
+        any failure rolls the whole transaction back (README Â§3.1, Â§3.3). STATUS is written 'Complete' on save; HR acceptance later sets it to 'Accepted'. An empty
+        applicant stores '-',
         an empty reqNo stores 0, absent probationary-period text takes the hardcoded
         defaults from the SQL (NVL), and a comma salary ("8,500") is stripped to a
         number server-side; business dates travel as 'YYYY-MM-DD' and are stored as
@@ -4524,6 +4702,123 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/hr/employment-offers/lookups/salary-band:
+    get:
+      operationId: getEmploymentOfferSalaryBand
+      tags: [Employment Offers]
+      summary: Look up approved basic salary and headcount acceptance for a requisition
+      description: Each summary is independently null when unavailable or when the caller is outside HR.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: reqNo
+          in: query
+          required: true
+          schema: { type: string, pattern: '^(?=.*[1-9])[0-9]{1,38}$' }
+      responses:
+        '200':
+          description: The monthly basic salary range in SAR and the accepted and approved counts.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          salaryBand:
+                            type: [object, 'null']
+                            properties:
+                              min: { type: number }
+                              max: { type: number }
+                          headcountAcceptance:
+                            type: [object, 'null']
+                            properties:
+                              accepted: { type: integer, minimum: 0 }
+                              approved: { type: integer, minimum: 1 }
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+  /api/v1/hr/employment-offers/{headerId}/send:
+    post:
+      operationId: markEmploymentOfferSent
+      tags: [Employment Offers]
+      summary: Record external delivery of a saved offer
+      description: HR only. Stores an immutable bilingual version and returns its offer number and version number.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: headerId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [acceptByDate]
+              properties:
+                acceptByDate: { type: string, format: date }
+      responses:
+        '200':
+          description: Sent version recorded, or the identical latest version returned on retry.
+        '400':
+          description: Invalid date or date precedes the offer date.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          description: Offer not found.
+        '409':
+          description: Offer is not a saved draft with one benefits line.
+  /api/v1/hr/employment-offers/{headerId}/versions:
+    get:
+      operationId: listSentEmploymentOfferVersions
+      tags: [Employment Offers]
+      summary: List sent versions of an accessible offer
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: headerId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+      responses:
+        '200':
+          description: Sent versions in descending version order, plus whether HR may mark the offer sent.
+        '404':
+          description: Offer not found.
+  /api/v1/hr/employment-offers/{headerId}/versions/{versionNo}:
+    get:
+      operationId: getSentEmploymentOfferVersion
+      tags: [Employment Offers]
+      summary: Read an immutable sent offer snapshot
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: headerId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+        - name: versionNo
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Sent metadata and the bilingual offer snapshot.
+        '404':
+          description: Offer or version not found.
   /api/v1/hr/employment-offers/{headerId}/accept:
     post:
       operationId: recordEmploymentOfferAcceptance
@@ -4531,10 +4826,10 @@ paths:
       summary: Record actual offer acceptance and update linked recruitment status
       description: >-
         Requires offer UPDATE permission, CSRF and server-verified HR membership.
-        Locks the offer and linked requisition and atomically stores offer status Accepted,
-        requisition ATTRIBUTE1 Accepted (Offer Accepted) and the actual acceptance date in
-        ATTRIBUTE14. Approval status is untouched. Identical retries are idempotent;
-        a different acceptance or a non-open requisition returns 409.
+        Locks the offer and linked requisition, checks remaining approved headcount, and
+        stores the offer's actual acceptance date. The requisition remains Open until
+        the last approved position is accepted, then records Offer Accepted and the final
+        acceptance date. Approval status is untouched. Identical retries are idempotent.
       security:
         - sessionCookie: []
       parameters:
@@ -4559,7 +4854,7 @@ paths:
                 reason: { type: string, maxLength: 1000 }
       responses:
         '200':
-          description: Offer and requisition acceptance recorded atomically.
+          description: Offer acceptance recorded and requisition updated atomically if headcount is filled.
           content:
             application/json:
               schema:
@@ -4582,7 +4877,7 @@ paths:
         '404':
           description: Offer not found.
         '409':
-          description: Requisition link is missing or ambiguous, recruitment is not open, or acceptance is already recorded.
+          description: Requisition link is missing or ambiguous, recruitment is not open, or all approved positions are filled.
   /api/v1/hr/employment-offers/{headerId}:
     get:
       operationId: getEmploymentOffer
@@ -4631,9 +4926,9 @@ paths:
       description: >-
         Updates the header (README Â§5.1) and MERGEs the line (Â§5.2, creating it when
         the header was saved without one) in ONE transaction; both row counts are
-        checked and a missing header is 404. STATUS, CREATED_BY / CREATION_DATE,
-        PROBATIONARY_PERIOD(_AR) and the line salary-arabic duplicate (ATTRIBUTE2)
-        are never touched â€” they are insert-only legacy columns. Requires
+        checked and a missing header is 404. Save sets STATUS to 'Complete'; accepted
+        offers cannot be updated. CREATED_BY / CREATION_DATE, PROBATIONARY_PERIOD(_AR)
+        and the line salary-arabic duplicate (ATTRIBUTE2) are not updated. Requires
         `HR.EMPLOYMENT_OFFERS:UPDATE` (re-evaluated in Oracle on every request) and
         the `X-CSRF-Token` header.
       security:
@@ -4674,6 +4969,8 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: Accepted offers cannot be updated.
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -4684,8 +4981,7 @@ paths:
       summary: Delete an employment offer
       description: >-
         Deletes the line first (FK) and then the header in ONE transaction
-        (README Â§6 â€” the legacy module has no delete at all). No conflict guard is
-        needed while STATUS stays write-once. Requires
+        (README Â§6 â€” the legacy module has no delete at all). Accepted offers cannot be deleted; other offers follow the API delete rule. Requires
         `HR.EMPLOYMENT_OFFERS:DELETE` (re-evaluated in Oracle on every request) and
         the `X-CSRF-Token` header.
       security:
@@ -4722,6 +5018,8 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: Accepted offers cannot be deleted.
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -4852,6 +5150,18 @@ paths:
           in: query
           schema:
             enum: [Replacement, Addition]
+        - name: requisitionType
+          in: query
+          schema:
+            enum: [New Headcount, Replacement, Backfill, Temporary, Contract-to-Hire]
+        - name: workLocation
+          in: query
+          schema:
+            enum: [Riyadh, Jeddah, Dammam, Jubail, Yanbu, Makkah, Madinah, Remote, Other]
+        - name: saudizationRequired
+          in: query
+          schema:
+            enum: [Yes, No, Prefer Saudi]
         - name: dateFrom
           in: query
           description: Request-date lower bound, inclusive (calendar date).
@@ -5320,6 +5630,50 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/hr/requisitions/lookups/duplicate-check:
+    get:
+      operationId: checkDuplicateRequisitions
+      tags: [HR Requisitions]
+      summary: Find similar open requisitions
+      description: >-
+        Returns up to five similar requisitions visible to the caller. This is a soft warning
+        and never blocks saving. Requires `HR.REQUISITIONS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: jobName
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 150 }
+        - name: deptName
+          in: query
+          schema: { type: string, maxLength: 150 }
+        - name: workLocation
+          in: query
+          schema:
+            enum: [Riyadh, Jeddah, Dammam, Jubail, Yanbu, Makkah, Madinah, Remote, Other]
+        - name: excludeId
+          in: query
+          schema: { $ref: '#/components/schemas/Id' }
+      responses:
+        '200':
+          description: Similar visible open requisitions, newest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        maxItems: 5
+                        items: { $ref: '#/components/schemas/RequisitionDuplicate' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccessDenied' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /api/v1/hr/requisitions/{requisitionId}/recruitment-status:
     post:
       operationId: changeRequisitionRecruitmentStatus
@@ -8624,8 +8978,20 @@ paths:
       operationId: listEmployeeSurveyQuestions
       tags: [Employee Survey]
       summary: List Employee Survey report questions
-      description: Requires an authenticated session and the existing configured survey `VIEW` permission.
+      description: >-
+        Requires an authenticated session and the existing configured survey `VIEW` permission.
+        Lists the statements of one questionnaire: a year from 2026 on uses the 2026
+        questionnaire (v2), an earlier year the legacy one (v1); without a year, `version`
+        decides (default v2).
       security: [{ sessionCookie: [] }]
+      parameters:
+        - name: version
+          in: query
+          description: Questionnaire for "All years" (default v2). A specific year decides by itself.
+          schema: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
+        - name: year
+          in: query
+          schema: { $ref: '#/components/schemas/SurveyCategoryDepartmentYear' }
       responses:
         '200':
           description: Question keys and bilingual catalogue text.
@@ -8644,8 +9010,18 @@ paths:
       description: >-
         Requires an authenticated session and the existing configured survey `VIEW` permission.
         Returned demographic values are restricted to values accepted by the survey submission
-        validation; `years` contains years present in the stored response data.
+        validation; `years` contains every year present in the stored response data, with
+        `yearVersions` naming each year's questionnaire. The demographic lists cover the
+        questionnaire of the requested year/version only.
       security: [{ sessionCookie: [] }]
+      parameters:
+        - name: version
+          in: query
+          description: Questionnaire for "All years" (default v2). A specific year decides by itself.
+          schema: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
+        - name: year
+          in: query
+          schema: { $ref: '#/components/schemas/SurveyCategoryDepartmentYear' }
       responses:
         '200':
           description: Available global report filter values.
@@ -8761,10 +9137,15 @@ paths:
       summary: Get category and department analysis
       description: >-
         Requires an authenticated session and the existing configured survey `VIEW` permission.
-        Returns all survey categories, their department summaries, and an overall summary for
-        the selected year and demographic filters.
+        Returns the categories of one questionnaire (a year from 2026 on: the 2026
+        questionnaire, 7 weighted categories; earlier: the legacy one, 8 unweighted
+        categories), their department summaries, and an overall summary for the selected year
+        and demographic filters. For "All years", `version` picks the questionnaire.
       security: [{ sessionCookie: [] }]
       parameters:
+        - name: version
+          in: query
+          schema: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
         - name: year
           in: query
           schema: { $ref: '#/components/schemas/SurveyCategoryDepartmentYear' }
@@ -21623,6 +22004,28 @@ components:
         reqType: { type: [string, 'null'] }
         flag: { type: string, enum: [Y, N] }
         lines: { type: array, items: { $ref: '#/components/schemas/OrientationTrainingLine' } }
+        approval:
+          type: object
+          required: [live, cycles]
+          properties:
+            live: { type: boolean }
+            cycles:
+              type: array
+              items:
+                type: object
+                required: [cycleNo, eventCode, status, stages, tasks, actions]
+                properties:
+                  cycleNo: { type: integer }
+                  eventCode: { type: string, enum: [SUBMIT, RESUBMIT] }
+                  status:
+                    { type: string, enum: [IN_PROCESS, RETURNED, APPROVED, REJECTED, CANCELLED] }
+                  currentStageNo: { type: [integer, 'null'] }
+                  submittedAt: { type: [string, 'null'], format: date-time }
+                  submittedByName: { type: [string, 'null'] }
+                  completedAt: { type: [string, 'null'], format: date-time }
+                  stages: { type: array, items: { type: object, additionalProperties: true } }
+                  tasks: { type: array, items: { type: object, additionalProperties: true } }
+                  actions: { type: array, items: { type: object, additionalProperties: true } }
     OrientationTrainingCreate:
       type: object
       additionalProperties: false
@@ -21855,6 +22258,60 @@ components:
         lines:
           type: array
           items: { $ref: '#/components/schemas/ProbationEvaluationLine' }
+        approval: { $ref: '#/components/schemas/ProbationApproval' }
+    ProbationApproval:
+      type: object
+      required: [live, cycles]
+      properties:
+        live: { type: boolean }
+        cycles:
+          type: array
+          items: { $ref: '#/components/schemas/ProbationApprovalCycle' }
+    ProbationApprovalCycle:
+      type: object
+      required: [cycleNo, eventCode, status, stages, tasks, actions]
+      properties:
+        cycleNo: { type: integer }
+        eventCode: { type: string }
+        status: { type: string, enum: [IN_PROCESS, RETURNED, APPROVED, REJECTED, CANCELLED] }
+        currentStageNo: { type: [integer, 'null'] }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        submittedByName: { type: [string, 'null'] }
+        completedAt: { type: [string, 'null'], format: date-time }
+        stages:
+          type: array
+          items:
+            type: object
+            required: [stageNo, levelName, status]
+            properties:
+              stageNo: { type: integer }
+              levelName: { type: string }
+              status: { type: string }
+              completedAt: { type: [string, 'null'], format: date-time }
+        tasks:
+          type: array
+          items:
+            type: object
+            required: [status]
+            properties:
+              stageNo: { type: [integer, 'null'] }
+              holderName: { type: [string, 'null'] }
+              originalName: { type: [string, 'null'] }
+              status: { type: string }
+              outcome: { type: [string, 'null'] }
+              dueAt: { type: [string, 'null'], format: date-time }
+              completedAt: { type: [string, 'null'], format: date-time }
+        actions:
+          type: array
+          items:
+            type: object
+            required: [actionCode]
+            properties:
+              actionCode: { type: string }
+              actorName: { type: [string, 'null'] }
+              toName: { type: [string, 'null'] }
+              comment: { type: [string, 'null'] }
+              actedAt: { type: [string, 'null'], format: date-time }
     ProbationEvaluationEmployeeDetails:
       type: object
       properties:
@@ -22831,6 +23288,20 @@ components:
       description: Stored text limits use UTF-8 bytes in the Oracle columns.
       properties:
         candidateName: { type: string, maxLength: 200 }
+        candidateSource:
+          enum:
+            [
+              DIRECT_APPLICATION,
+              EMPLOYEE_REFERRAL,
+              JOB_BOARD,
+              RECRUITMENT_AGENCY,
+              WALK_IN,
+              CAMPUS_JOB_FAIR,
+              INTERNAL_MOBILITY,
+              OTHER,
+              '',
+            ]
+          description: ATTRIBUTE5 candidate source; optional on update for pre-existing rows.
         requisitionNo:
           type: string
           maxLength: 50
@@ -22879,6 +23350,14 @@ components:
         personalSpec: { $ref: '#/components/schemas/InterviewAssessmentPersonalSpec' }
         jobCompetency: { $ref: '#/components/schemas/InterviewAssessmentJobCompetency' }
         evaluation: { $ref: '#/components/schemas/InterviewAssessmentEvaluation' }
+    InterviewAssessmentCreate:
+      allOf:
+        - $ref: '#/components/schemas/InterviewAssessmentWrite'
+        - type: object
+          required: [candidateSource]
+          properties:
+            candidateSource:
+              not: { const: '' }
     InterviewAssessmentCreated:
       type: object
       required: [headerId, intNo, uuid]
@@ -22899,6 +23378,21 @@ components:
         candidateName: { type: string }
         positionName: { type: string }
         requisitionNo: { type: string }
+        candidateSource:
+          type: [string, 'null']
+          enum:
+            [
+              DIRECT_APPLICATION,
+              EMPLOYEE_REFERRAL,
+              JOB_BOARD,
+              RECRUITMENT_AGENCY,
+              WALK_IN,
+              CAMPUS_JOB_FAIR,
+              INTERNAL_MOBILITY,
+              OTHER,
+              null,
+            ]
+          description: Header ATTRIBUTE5; null on legacy rows created before source capture.
         attribute3: { type: string }
         nationality: { type: string }
         materialStatus: { type: string }
@@ -22978,6 +23472,20 @@ components:
           type: string
           description: Stored legacy 'DD-Mon-YY' form, as returned by the listing.
         requisitionNo: { type: string }
+        candidateSource:
+          type: [string, 'null']
+          enum:
+            [
+              DIRECT_APPLICATION,
+              EMPLOYEE_REFERRAL,
+              JOB_BOARD,
+              RECRUITMENT_AGENCY,
+              WALK_IN,
+              CAMPUS_JOB_FAIR,
+              INTERNAL_MOBILITY,
+              OTHER,
+              null,
+            ]
         division: { type: string }
         interviewType: { type: string }
         createdBy: { $ref: '#/components/schemas/Id' }
@@ -23237,8 +23745,10 @@ components:
         employeeNameAr: { type: [string, 'null'] }
         position: { type: string }
         status:
-          enum: [Incomplete, Accepted]
-          description: Incomplete on insert; Accepted only through the HR offer acceptance action.
+          enum: [Incomplete, Complete, Accepted]
+          description: >-
+            Legacy records may be Incomplete; the revamp saves Complete and the HR
+            acceptance action sets Accepted.
         canRecordAcceptance:
           type: boolean
           description: Server-verified HR capability for recording acceptance; offer UPDATE permission is also required.
@@ -23284,7 +23794,7 @@ components:
         requisitionNo:
           type: [string, 'number', 'null']
           description: ATTRIBUTE11; called reqNo in the write payload and detail read.
-        status: { enum: [Incomplete] }
+        status: { enum: [Incomplete, Complete, Accepted] }
         createdBy: { $ref: '#/components/schemas/Id' }
         creationDate: { type: string, format: date }
         lastUpdateDate: { type: [string, 'null'], format: date }
@@ -23352,7 +23862,8 @@ components:
         Insert payload (README Â§3.2). `replacementFor` is required when reasonOfReq
         is 'Replacement' and `reason` when it is 'Addition'. Empty text and id
         fields store NULL (the legacy literal 'null' quirk of Â§9 is deliberately not
-        reproduced). Recruitment status is server-owned and starts Open for every creator.
+        reproduced). Modern planning fields are optional for older clients. The hiring case ID
+        is generated by the server. Recruitment status is server-owned and starts Open.
       required:
         [
           requestDate,
@@ -23439,6 +23950,36 @@ components:
         totalPackage:
           type: [number, 'null']
           minimum: 0
+        requisitionType:
+          type: string
+          enum: [New Headcount, Replacement, Backfill, Temporary, Contract-to-Hire, '']
+        headcount:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 99
+        employmentType:
+          type: string
+          enum: [Full-time, Part-time, Contract, Seasonal, Trainee, '']
+        jobGrade:
+          type: [string, 'null']
+          maxLength: 50
+        workLocation:
+          type: string
+          enum: [Riyadh, Jeddah, Dammam, Jubail, Yanbu, Makkah, Madinah, Remote, Other, '']
+        salaryMin:
+          type: [number, 'null']
+          minimum: 0
+          multipleOf: 0.01
+        salaryMax:
+          type: [number, 'null']
+          minimum: 0
+          multipleOf: 0.01
+        saudizationRequired:
+          type: string
+          enum: [Yes, No, Prefer Saudi, '']
+        saudizationJustification:
+          type: [string, 'null']
+          maxLength: 1000
     RequisitionUpdate:
       type: object
       additionalProperties: false
@@ -23446,7 +23987,8 @@ components:
       description: >-
         Full-replace update payload (README Â§5.1) â€” RequisitionWrite without
         requestDate, which is frozen after insert and rejected here as an unknown
-        field. Recruitment status is read-only and rejected in form payloads.
+        field. Optional planning fields retain their stored values when omitted. Recruitment
+        status is read-only and rejected in form payloads.
       required: [jobId, jobName, deptId, deptName, sectionId, sectionName, dateNeeded, reasonOfReq]
       properties:
         jobId:
@@ -23518,6 +24060,36 @@ components:
         totalPackage:
           type: [number, 'null']
           minimum: 0
+        requisitionType:
+          type: string
+          enum: [New Headcount, Replacement, Backfill, Temporary, Contract-to-Hire, '']
+        headcount:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 99
+        employmentType:
+          type: string
+          enum: [Full-time, Part-time, Contract, Seasonal, Trainee, '']
+        jobGrade:
+          type: [string, 'null']
+          maxLength: 50
+        workLocation:
+          type: string
+          enum: [Riyadh, Jeddah, Dammam, Jubail, Yanbu, Makkah, Madinah, Remote, Other, '']
+        salaryMin:
+          type: [number, 'null']
+          minimum: 0
+          multipleOf: 0.01
+        salaryMax:
+          type: [number, 'null']
+          minimum: 0
+          multipleOf: 0.01
+        saudizationRequired:
+          type: string
+          enum: [Yes, No, Prefer Saudi, '']
+        saudizationJustification:
+          type: [string, 'null']
+          maxLength: 1000
     RequisitionCreated:
       type: object
       required: [requisitionId, requisitionNumber]
@@ -23623,6 +24195,31 @@ components:
           type: [string, 'null']
         totalPackage:
           type: [number, 'null']
+        hiringCaseId:
+          type: [string, 'null']
+          description: Server-generated stable case reference (REQ- followed by requisitionId).
+        requisitionType:
+          type: [string, 'null']
+          enum: [New Headcount, Replacement, Backfill, Temporary, Contract-to-Hire, '']
+        headcount:
+          type: [integer, 'null']
+        employmentType:
+          type: [string, 'null']
+          enum: [Full-time, Part-time, Contract, Seasonal, Trainee, '']
+        jobGrade:
+          type: [string, 'null']
+        workLocation:
+          type: [string, 'null']
+          enum: [Riyadh, Jeddah, Dammam, Jubail, Yanbu, Makkah, Madinah, Remote, Other, '']
+        salaryMin:
+          type: [number, 'null']
+        salaryMax:
+          type: [number, 'null']
+        saudizationRequired:
+          type: [string, 'null']
+          enum: [Yes, No, Prefer Saudi, '']
+        saudizationJustification:
+          type: [string, 'null']
         ticketStatus:
           type: string
           enum: [Open, Accepted, Close, 'On Hold', Cancelled]
@@ -23688,6 +24285,30 @@ components:
           enum: [Y, N]
         totalPackage:
           type: [number, 'null']
+        hiringCaseId:
+          type: [string, 'null']
+        requisitionType:
+          type: [string, 'null']
+          enum: [New Headcount, Replacement, Backfill, Temporary, Contract-to-Hire, '']
+        headcount:
+          type: [integer, 'null']
+        employmentType:
+          type: [string, 'null']
+          enum: [Full-time, Part-time, Contract, Seasonal, Trainee, '']
+        jobGrade:
+          type: [string, 'null']
+        workLocation:
+          type: [string, 'null']
+          enum: [Riyadh, Jeddah, Dammam, Jubail, Yanbu, Makkah, Madinah, Remote, Other, '']
+        salaryMin:
+          type: [number, 'null']
+        salaryMax:
+          type: [number, 'null']
+        saudizationRequired:
+          type: [string, 'null']
+          enum: [Yes, No, Prefer Saudi, '']
+        saudizationJustification:
+          type: [string, 'null']
         ticketStatus:
           type: string
           description: NVL(ATTRIBUTE1, 'Open').
@@ -23725,6 +24346,9 @@ components:
           type: string
         name:
           type: string
+        jobGrade:
+          type: string
+          description: Optional grade from the job master; blank when the lookup is unavailable.
         departmentId:
           type: string
           description: Organization ID from the current employee-master assignment.
@@ -23737,6 +24361,26 @@ components:
         sectionName:
           type: string
           description: Section label corresponding to the cost center.
+    RequisitionDuplicate:
+      type: object
+      required:
+        [requisitionId, requisitionNumber, jobName, deptName, requestDate, requisitionStatus]
+      properties:
+        requisitionId:
+          $ref: '#/components/schemas/Id'
+        requisitionNumber:
+          type: [string, 'null']
+        jobName:
+          type: string
+        deptName:
+          type: [string, 'null']
+        workLocation:
+          type: [string, 'null']
+        requestDate:
+          type: string
+          description: Legacy 'DD-Mon-YY' form.
+        requisitionStatus:
+          enum: [Draft, Inprocess, Approved]
     RequisitionDepartment:
       type: object
       required: [deptId, name]
@@ -25087,18 +25731,56 @@ components:
           additionalProperties:
             type: string
             maxLength: 500
+    SurveyQuestionnaireVersion:
+      type: string
+      enum: [v2, v1]
+      description: v2 = 2026 questionnaire (2026 on); v1 = legacy questionnaire (up to 2025).
+    SurveyReportQuestionKey:
+      type: string
+      description: >-
+        A statement of either questionnaire. It must belong to the questionnaire of the
+        requested year/version, or the request fails with
+        SURVEY_QUESTION_NOT_IN_QUESTIONNAIRE (400).
+      pattern: '^(alignment|leadership|teamwork|growth|resources|wellbeing|engagement|relation|info|official|career|notes|work|fairness)_[1-7]$'
+    SurveyReportCategoryKey:
+      type: string
+      enum:
+        [
+          alignment,
+          leadership,
+          teamwork,
+          growth,
+          resources,
+          wellbeing,
+          engagement,
+          relation,
+          info,
+          official,
+          career,
+          notes,
+          work,
+          fairness,
+        ]
     SurveyQuestionRequest:
       type: object
       additionalProperties: false
       required: [question_key]
       properties:
-        question_key: { $ref: '#/components/schemas/SurveyQuestionKey' }
+        question_key: { $ref: '#/components/schemas/SurveyReportQuestionKey' }
+        version: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
+        year:
+          anyOf:
+            - $ref: '#/components/schemas/SurveyYear'
+            - type: string
+              enum: [__ALL__, ALL]
+            - type: 'null'
     SurveyDistributionRequest:
       type: object
       additionalProperties: false
       required: [question_key]
       properties:
-        question_key: { $ref: '#/components/schemas/SurveyQuestionKey' }
+        question_key: { $ref: '#/components/schemas/SurveyReportQuestionKey' }
+        version: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
         age: { $ref: '#/components/schemas/SurveyOptionalAge' }
         job_level: { $ref: '#/components/schemas/SurveyOptionalJobLevel' }
         department: { $ref: '#/components/schemas/SurveyOptionalDepartment' }
@@ -25114,9 +25796,8 @@ components:
       additionalProperties: false
       required: [category_key]
       properties:
-        category_key:
-          type: string
-          enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
+        category_key: { $ref: '#/components/schemas/SurveyReportCategoryKey' }
+        version: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
         age: { $ref: '#/components/schemas/SurveyOptionalAge' }
         job_level: { $ref: '#/components/schemas/SurveyOptionalJobLevel' }
         department: { $ref: '#/components/schemas/SurveyOptionalDepartment' }
@@ -25132,11 +25813,14 @@ components:
       additionalProperties: false
       required: [question_key, years]
       properties:
-        question_key: { $ref: '#/components/schemas/SurveyQuestionKey' }
+        question_key: { $ref: '#/components/schemas/SurveyReportQuestionKey' }
         years:
           type: array
           minItems: 1
           uniqueItems: true
+          description: >-
+            Years of one questionnaire; mixing years before and from 2026 fails with
+            SURVEY_YEARS_MIXED_QUESTIONNAIRES (400).
           items: { $ref: '#/components/schemas/SurveyYear' }
     SurveyLocalizedText:
       type: object
@@ -25161,7 +25845,7 @@ components:
           enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
         code:
           type: integer
-          enum: [10, 20, 30, 40, 50, 60, 70, 80]
+          enum: [110, 120, 130, 140, 150, 160, 170]
         title: { $ref: '#/components/schemas/SurveySectionTitle' }
         text: { $ref: '#/components/schemas/SurveyLocalizedText' }
     SurveyMetaSection:
@@ -25173,7 +25857,7 @@ components:
           enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
         code:
           type: integer
-          enum: [10, 20, 30, 40, 50, 60, 70, 80]
+          enum: [110, 120, 130, 140, 150, 160, 170]
         title: { $ref: '#/components/schemas/SurveySectionTitle' }
     SurveyMetaData:
       type: object
@@ -25208,7 +25892,7 @@ components:
       type: object
       required: [question_key, section_en, section_ar, question_en, question_ar]
       properties:
-        question_key: { $ref: '#/components/schemas/SurveyQuestionKey' }
+        question_key: { $ref: '#/components/schemas/SurveyReportQuestionKey' }
         section_en: { type: string }
         section_ar: { type: string }
         question_en: { type: [string, 'null'] }
@@ -25247,7 +25931,7 @@ components:
       type: object
       required: [questionKey, slot, text, answer, remark]
       properties:
-        questionKey: { $ref: '#/components/schemas/SurveyQuestionKey' }
+        questionKey: { $ref: '#/components/schemas/SurveyReportQuestionKey' }
         slot: { type: integer, minimum: 1, maximum: 33 }
         text: { $ref: '#/components/schemas/SurveyLocalizedText' }
         answer:
@@ -25258,12 +25942,10 @@ components:
       type: object
       required: [key, code, title, answers]
       properties:
-        key:
-          type: string
-          enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
+        key: { $ref: '#/components/schemas/SurveyReportCategoryKey' }
         code:
           type: integer
-          enum: [10, 20, 30, 40, 50, 60, 70, 80]
+          enum: [10, 20, 30, 40, 50, 60, 70, 80, 110, 120, 130, 140, 150, 160, 170]
         title: { $ref: '#/components/schemas/SurveySectionTitle' }
         answers:
           type: array
@@ -25272,8 +25954,9 @@ components:
       allOf:
         - $ref: '#/components/schemas/SurveyHeader'
         - type: object
-          required: [sections]
+          required: [version, sections]
           properties:
+            version: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
             sections:
               type: array
               minItems: 8
@@ -25336,9 +26019,10 @@ components:
         data: { $ref: '#/components/schemas/SurveyChart' }
     SurveyDistributionData:
       type: object
-      required: [has_data, question, scoreSummary, charts]
+      required: [has_data, version, question, scoreSummary, charts]
       properties:
         has_data: { type: boolean }
+        version: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
         question:
           type: object
           required: [key, en, ar]
@@ -25354,8 +26038,8 @@ components:
               properties:
                 scoringDirection:
                   type: string
-                  enum: [standard]
-                  description: Every statement of the current questionnaire is positively worded.
+                  enum: [standard, reverse]
+                  description: Only legacy statements 19 and 20 (career_4, career_5) are reverse-scored.
         charts:
           type: object
           required: [age, job, department, experience]
@@ -25369,20 +26053,20 @@ components:
           description: Present only when no matching response data exists.
     SurveyCategoryScoreData:
       type: object
-      required: [has_data, categoryKey, section, questionCount, scoreSummary]
+      required: [has_data, version, categoryKey, section, questionCount, scoreSummary]
       properties:
         has_data: { type: boolean }
-        categoryKey:
-          type: string
-          enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
+        version: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
+        categoryKey: { $ref: '#/components/schemas/SurveyReportCategoryKey' }
         section: { $ref: '#/components/schemas/SurveySectionTitle' }
         questionCount: { type: integer, minimum: 1 }
         scoreSummary: { $ref: '#/components/schemas/SurveyScoreSummary' }
     SurveyYearwiseData:
       type: object
-      required: [has_data, question, chart]
+      required: [has_data, version, question, chart]
       properties:
         has_data: { type: boolean }
+        version: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
         question:
           type: object
           required: [key, en, ar]
@@ -25402,28 +26086,29 @@ components:
       type: object
       required: [categoryKey, section, questionCount, weight, departments, total]
       properties:
-        categoryKey:
-          type: string
-          enum: [alignment, leadership, teamwork, growth, resources, wellbeing, engagement]
+        categoryKey: { $ref: '#/components/schemas/SurveyReportCategoryKey' }
         section: { $ref: '#/components/schemas/SurveySectionTitle' }
         questionCount: { type: integer, minimum: 1 }
         weight:
-          type: integer
-          description: The section's share of the overall score, in percent (sections total 100).
+          type: [integer, 'null']
+          description: >-
+            The section's share of the overall score, in percent (2026 questionnaire; sections
+            total 100). Null for the unweighted legacy questionnaire.
         departments:
           type: array
           items: { $ref: '#/components/schemas/SurveyDepartmentSummary' }
         total: { $ref: '#/components/schemas/SurveyDepartmentSummary' }
     SurveyCategoryDepartmentData:
       type: object
-      required: [has_data, selectedYear, categories, overallSummary]
+      required: [has_data, version, selectedYear, categories, overallSummary]
       properties:
         has_data: { type: boolean }
+        version: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
         selectedYear: { type: string }
         categories:
           type: array
           minItems: 7
-          maxItems: 7
+          maxItems: 8
           items: { $ref: '#/components/schemas/SurveyCategoryDepartment' }
         overallSummary:
           allOf:
@@ -25431,16 +26116,17 @@ components:
             - type: object
               required: [categoryCount, selectedYear, scoring]
               description: >-
-                The answer counts and shares are plain totals over every answer;
-                weightedScore and weightedPercent are the section scores weighted by
-                section (Alignment 15, Leadership & Communication 25, Teamwork & Culture
-                15, Growth & Recognition 20, Resources & Empowerment 10, Wellbeing 5,
-                Overall Engagement 10). Sections without answers are left out and the
-                remaining weights rescaled.
+                The answer counts and shares are plain totals over every answer. For the
+                2026 questionnaire (scoring section-weighted) weightedScore and
+                weightedPercent are the section scores weighted by section (Alignment 15,
+                Leadership & Communication 25, Teamwork & Culture 15, Growth & Recognition
+                20, Resources & Empowerment 10, Wellbeing 5, Overall Engagement 10);
+                sections without answers are left out and the remaining weights rescaled.
+                For the legacy questionnaire (scoring plain) they are the plain average.
               properties:
-                categoryCount: { type: integer, const: 7 }
+                categoryCount: { type: integer, enum: [7, 8] }
                 selectedYear: { type: string }
-                scoring: { type: string, const: section-weighted }
+                scoring: { type: string, enum: [section-weighted, plain] }
     SurveyMetaResponse:
       type: object
       required: [success, data, meta]
@@ -25504,6 +26190,24 @@ components:
           type: object
           required: [ages, jobs, departments, experiences, years]
           properties:
+            version:
+              description: Global filters only; the questionnaire of the demographic lists.
+              $ref: '#/components/schemas/SurveyQuestionnaireVersion'
+            versions:
+              description: Global filters only; the questionnaires and their year ranges.
+              type: array
+              items:
+                type: object
+                required: [id, label, fromYear, toYear]
+                properties:
+                  id: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
+                  label: { type: string }
+                  fromYear: { type: [integer, 'null'] }
+                  toYear: { type: [integer, 'null'] }
+            yearVersions:
+              description: Global filters only; each listed year's questionnaire.
+              type: object
+              additionalProperties: { $ref: '#/components/schemas/SurveyQuestionnaireVersion' }
             ages:
               type: array
               items: { $ref: '#/components/schemas/SurveyAge' }
