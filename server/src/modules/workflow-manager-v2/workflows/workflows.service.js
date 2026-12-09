@@ -947,7 +947,7 @@ export function createWorkflowsService({
             templateCode,
             versionNo: template.versionNo,
             recipients,
-            ...renderTemplate(template.config, context),
+            ...renderTemplate(template.config, context, { eventCode: event }),
           });
         }
         return { ...result, at: at.toISOString(), levels, emails };
