@@ -596,6 +596,7 @@
 }
 
 .zrv-wf2-notification-copy {
+  display: block;
   min-width: 0;
   flex: 1;
 }
@@ -761,6 +762,7 @@
 }
 
 .zrv-wf2-notification-reference {
+  display: block;
   overflow: hidden;
   margin: 6px 0 0;
   color: var(--muted);

@@ -87,8 +87,8 @@ function NotificationRows({
                   <span className="zrv-wf2-notification-icon">
                     <OrvexaIcon name={event.icon} className="size-[18px]" />
                   </span>
-                  <div className="zrv-wf2-notification-copy">
-                    <div className="zrv-wf2-notification-title-row">
+                  <span className="zrv-wf2-notification-copy">
+                    <span className="zrv-wf2-notification-title-row">
                       {compact ? (
                         <span className="zrv-wf2-notification-title">{event.title}</span>
                       ) : onOpen ? (
@@ -117,15 +117,15 @@ function NotificationRows({
                       {!compact && !notification.readAt && (
                         <span className="zrv-wf2-notification-unread" aria-label="Unread" />
                       )}
-                    </div>
-                    <p className="zrv-wf2-notification-description">
+                    </span>
+                    <span className="zrv-wf2-notification-description">
                       {event.description(notification)}
-                    </p>
+                    </span>
                     {compact ? (
-                      <div className="zrv-wf2-notification-compact-meta">
-                        <p className="zrv-wf2-notification-reference" title={summary}>
+                      <span className="zrv-wf2-notification-compact-meta">
+                        <span className="zrv-wf2-notification-reference" title={summary}>
                           {summary}
-                        </p>
+                        </span>
                         <time
                           title={formatInstant(notification.createdAt)}
                           dateTime={notification.createdAt ?? undefined}
@@ -133,12 +133,12 @@ function NotificationRows({
                           {relativeTime(notification.createdAt)}
                           {notification.cycleNo > 1 ? ` · Cycle ${notification.cycleNo}` : ''}
                         </time>
-                      </div>
+                      </span>
                     ) : (
                       <>
-                        <p className="zrv-wf2-notification-reference" title={summary}>
+                        <span className="zrv-wf2-notification-reference" title={summary}>
                           {summary}
-                        </p>
+                        </span>
                         <div className="zrv-wf2-notification-meta">
                           <time
                             title={formatInstant(notification.createdAt)}
@@ -166,7 +166,7 @@ function NotificationRows({
                         </div>
                       </>
                     )}
-                  </div>
+                  </span>
                 </>
               )
               return (
@@ -175,21 +175,14 @@ function NotificationRows({
                   className={`zrv-wf2-notification-item${notification.readAt ? '' : ' is-unread'}${priority ? ' is-priority' : ''}${compact ? ' is-compact' : ''}`}
                 >
                   {compact && onOpen ? (
-                    <div
+                    <button
+                      type="button"
                       className="zrv-wf2-notification-open"
-                      role="button"
-                      tabIndex={0}
                       aria-label={notificationDetailsLabel(notification)}
                       onClick={() => onOpen(notification)}
-                      onKeyDown={(keyboardEvent) => {
-                        if (keyboardEvent.key === 'Enter' || keyboardEvent.key === ' ') {
-                          keyboardEvent.preventDefault()
-                          onOpen(notification)
-                        }
-                      }}
                     >
                       {rowContent}
-                    </div>
+                    </button>
                   ) : (
                     rowContent
                   )}
