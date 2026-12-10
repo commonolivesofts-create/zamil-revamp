@@ -52,6 +52,7 @@ export const STATUS_BY_OUTCOME = Object.freeze({
   REJECTED: 'Rejected',
   RETURNED: 'Draft',
   CANCELLED: 'Draft',
+  WITHDRAWN: 'Draft',
 });
 
 export async function isOrientationApprovalParticipant(runtime, connection, { userId, headerId }) {

@@ -1236,7 +1236,8 @@ describe('requisition approval through Workflow Manager V2', () => {
     }
     assert.deepEqual(
       writes.map((w) => w.status),
-      ['Inprocess', 'Approved', 'Rejected', 'Draft', 'Draft'],
+      // RETURNED, CANCELLED and WITHDRAWN (requester pulled it back) all go back to Draft.
+      ['Inprocess', 'Approved', 'Rejected', 'Draft', 'Draft', 'Draft'],
     );
     const key = (id) => ({ REQUISITION_ID: id });
     await assert.rejects(handler.applyStatus(null, { recordKey: key('7'), status: 'ON_HOLD' }));

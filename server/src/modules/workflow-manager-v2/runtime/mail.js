@@ -23,6 +23,8 @@ const STATUS_TEXT = {
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
   CANCELLED: 'Cancelled',
+  WITHDRAWN: 'Withdrawn by requester',
+  SUPERSEDED: 'Resubmitted as a new round',
 };
 
 /** Template context with the request's real values (templateModel.renderTemplate). */

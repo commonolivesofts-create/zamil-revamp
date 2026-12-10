@@ -224,6 +224,12 @@ export function createApprovalsService({
         (instance.requesterUserId === actor.userId ||
           instance.submittedBy === actor.userId ||
           admin),
+      // What that does for this viewer: the requester / submitter withdraws their own request
+      // (WITHDRAWN); an administrator cancels someone else's (CANCELLED). See cancelRequest().
+      cancelAs:
+        instance.requesterUserId === actor.userId || instance.submittedBy === actor.userId
+          ? 'WITHDRAW'
+          : 'CANCEL',
     };
   }
 
@@ -795,9 +801,11 @@ export function createApprovalsService({
   }
 
   /**
-   * Cancel a running request (E6): the requester or submitter, or an administrator, with a
-   * reason. Open tasks close, waiting levels and any open question end, the form is set to
-   * CANCELLED by its handler (nothing is saved if the form cannot), and people are told.
+   * Withdraw or cancel a running request (E6), with a reason. The requester or submitter
+   * WITHDRAWS their own request; an administrator CANCELS someone else's. Either way open tasks
+   * close, waiting levels and any open question end, the form goes back through its handler's
+   * CANCELLED outcome (back to Draft; nothing is saved if the form cannot), and people are told.
+   * The record can then be edited and submitted again as a new round from level 1.
    */
   async function cancelRequest(actor, instanceId, { comment, rowVersion }) {
     const stamp = clock().toISOString();
@@ -823,7 +831,16 @@ export function createApprovalsService({
           throw conflict('REQUEST_CLOSED', 'This request is no longer running.');
         }
         if (instance.rowVersion !== rowVersion) throw stale('request');
-        if (!comment?.trim()) throw conflict('COMMENT_REQUIRED', 'Give the reason for cancelling.');
+        // The form's handler receives the same status: WITHDRAWN always makes the record editable
+        // again (Draft), CANCELLED applies the form's own cancelled value.
+        const outcome = own
+          ? { status: 'WITHDRAWN', action: 'REQUEST_WITHDRAWN', label: 'Withdrawn' }
+          : { status: 'CANCELLED', action: 'REQUEST_CANCELLED', label: 'Cancelled' };
+        if (!comment?.trim())
+          throw conflict(
+            'COMMENT_REQUIRED',
+            own ? 'Give the reason for withdrawing.' : 'Give the reason for cancelling.',
+          );
         const tasks = await repository.listTasks(c, instanceId);
         const holders = tasks
           .filter((t) => t.status === 'OPEN')
@@ -839,22 +856,22 @@ export function createApprovalsService({
         await repository.cancelPendingStages(c, instanceId, stamp);
         await repository.cancelOpenRfis(c, instanceId);
         await repository.updateRequest(c, instanceId, {
-          status: 'CANCELLED',
+          status: outcome.status,
           currentStageNo: instance.currentStageNo,
           completedAt: stamp,
         });
         const history = (entry) => repository.insertAction(c, { instanceId, at: stamp, ...entry });
         await history({
-          actionCode: 'REQUEST_CANCELLED',
+          actionCode: outcome.action,
           actorUserId: actor.userId,
           comment: comment.trim(),
           detail: asAdmin && !own ? { byAdministrator: true } : null,
         });
-        await applyStatus(c, instance, 'CANCELLED', actor.userId);
+        await applyStatus(c, instance, outcome.status, actor.userId);
         await history({
           actionCode: 'STATUS_APPLIED',
           actorUserId: actor.userId,
-          detail: { status: 'CANCELLED' },
+          detail: { status: outcome.status },
         });
         queued.push(
           ...(await mailer.enqueue(c, {
@@ -870,10 +887,10 @@ export function createApprovalsService({
                 .map((t) => ({ userId: t.completedBy ?? t.holderUserId })),
             },
             values: {
-              actionName: 'Cancelled',
+              actionName: outcome.label,
               actorName: await nameOf(c, actor.userId),
               comment: comment.trim(),
-              status: 'CANCELLED',
+              status: outcome.status,
             },
           })),
         );
@@ -886,8 +903,8 @@ export function createApprovalsService({
     );
     await mailer.send(queued);
     logger.info(
-      { event: 'WF2_CANCELLED', instanceId, actorUserId: actor.userId },
-      'Workflow V2 request cancelled',
+      { event: 'WF2_CANCELLED_OR_WITHDRAWN', instanceId, actorUserId: actor.userId },
+      'Workflow V2 request withdrawn or cancelled',
     );
     return read((c) => detail(c, actor, instanceId));
   }

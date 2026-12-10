@@ -18,6 +18,8 @@ const STATUS = {
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
   CANCELLED: 'Cancelled',
+  WITHDRAWN: 'Withdrawn by requester',
+  SUPERSEDED: 'Resubmitted as a new round',
 };
 
 /** One CSV cell: quoted, quotes doubled, formula-looking text prefixed with an apostrophe. */

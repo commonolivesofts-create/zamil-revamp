@@ -66,6 +66,7 @@ export function createProbationEvaluationWorkflowHandler({
         REJECTED: 'REJECTED',
         RETURNED: 'DRAFT',
         CANCELLED: 'DRAFT',
+        WITHDRAWN: 'DRAFT',
       }[status];
       if (!stored) throw new Error(`Probation Evaluation does not support the status ${status}.`);
       const updated = await repository.setWorkflowStatus(connection, headerIdOf(recordKey), stored);

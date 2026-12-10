@@ -15855,6 +15855,8 @@ paths:
               - APPROVED
               - REJECTED
               - CANCELLED
+              - WITHDRAWN
+              - SUPERSEDED
         - name: formId
           in: query
           schema:
@@ -15991,6 +15993,8 @@ paths:
               - APPROVED
               - REJECTED
               - CANCELLED
+              - WITHDRAWN
+              - SUPERSEDED
         - name: formId
           in: query
           schema:
@@ -19974,6 +19978,8 @@ components:
             - APPROVED
             - REJECTED
             - CANCELLED
+            - WITHDRAWN
+            - SUPERSEDED
         reference:
           type:
             - string
@@ -20110,7 +20116,17 @@ components:
           description: The signed-in administrator may reassign any open task of this request.
         canCancel:
           type: boolean
-          description: The signed-in user may cancel this request.
+          description: >-
+            The signed-in user may stop this request (POST /requests/{instanceId}/cancel).
+        cancelAs:
+          type: string
+          enum:
+            - WITHDRAW
+            - CANCEL
+          description: >-
+            What stopping it does for this user: the requester or submitter withdraws their own
+            request (status WITHDRAWN); an administrator cancels someone else's (CANCELLED). In
+            both cases the form returns to Draft and can be submitted again as a new round.
         rowVersion:
           type: integer
         rfis:

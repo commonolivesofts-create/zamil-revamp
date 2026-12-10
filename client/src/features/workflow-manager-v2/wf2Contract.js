@@ -821,12 +821,16 @@ export function readRuntimeException(value) {
 }
 
 // --- approvals portal (E2) ------------------------------------------------------------------------
+// WITHDRAWN: the requester pulled it back; SUPERSEDED: returned, corrected and resubmitted as a
+// new round from level 1. Both are closed rounds.
 export const REQUEST_STATUSES = Object.freeze([
   'IN_PROCESS',
   'RETURNED',
   'APPROVED',
   'REJECTED',
   'CANCELLED',
+  'WITHDRAWN',
+  'SUPERSEDED',
 ])
 export const WORKLIST_TABS = Object.freeze([
   'APPROVALS',
@@ -1002,6 +1006,8 @@ export function readRequest(value) {
     }),
     canReassignAny: value.canReassignAny === true,
     canCancel: value.canCancel === true,
+    // Stopping it is a withdrawal for the requester, a cancellation for an administrator.
+    cancelAs: value.cancelAs === 'CANCEL' ? 'CANCEL' : 'WITHDRAW',
     rowVersion: optionalCount(value.rowVersion),
     requesterUserId: optionalId(value.requesterUserId),
     unreadFyiIds: list(value.unreadFyiIds ?? [], id),

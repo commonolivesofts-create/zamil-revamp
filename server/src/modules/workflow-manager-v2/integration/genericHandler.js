@@ -23,7 +23,9 @@ import { canonicalKey } from '../runtime/submissionModel.js';
  *                holders, original approvers, substitutes, FYI and information recipients).
  *
  * Outcomes the form has no own value for: Returned and Cancelled fall back to the Draft value
- * (the requester corrects the record and submits again), as the legacy forms do.
+ * (the requester corrects the record and submits again), as the legacy forms do. Withdrawn
+ * (the requester pulled the request back) always makes the record editable again: its own value
+ * if the mapping has one, else Draft, else the Returned value — never a Cancelled value.
  */
 export const STATUS_FALLBACK = Object.freeze({ RETURNED: 'DRAFT', CANCELLED: 'DRAFT' });
 export const WRITTEN_OUTCOMES = Object.freeze([
@@ -37,6 +39,7 @@ export const WRITTEN_OUTCOMES = Object.freeze([
 /** The stored value for a workflow outcome under the mapping's status rule, or null. */
 export function storedStatusFor(status, outcome) {
   const values = status?.values ?? {};
+  if (outcome === 'WITHDRAWN') return values.WITHDRAWN || values.DRAFT || values.RETURNED || null;
   return values[outcome] || (STATUS_FALLBACK[outcome] && values[STATUS_FALLBACK[outcome]]) || null;
 }
 
