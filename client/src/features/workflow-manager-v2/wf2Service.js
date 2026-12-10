@@ -443,13 +443,23 @@ export function createWf2Service({ client }) {
         params: { rowVersion: rowVersionOf(rowVersion) },
       })
     },
-    async previewDraftTemplate(config, fields = {}, history = [], eventCode = null) {
-      const { data } = await client.post(`${BASE}/templates/preview-draft`, {
-        config,
-        fields,
-        history,
-        ...(eventCode ? { eventCode } : {}),
-      })
+    async previewDraftTemplate(
+      config,
+      fields = {},
+      history = [],
+      eventCode = null,
+      { signal } = {},
+    ) {
+      const { data } = await client.post(
+        `${BASE}/templates/preview-draft`,
+        {
+          config,
+          fields,
+          history,
+          ...(eventCode ? { eventCode } : {}),
+        },
+        { signal },
+      )
       return readRenderedEmail(data)
     },
     async previewTemplate(templateId, versionId, fields = {}) {

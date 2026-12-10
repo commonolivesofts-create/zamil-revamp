@@ -42,23 +42,31 @@ function EmployeePicker({ onPick, disabled }) {
       if (event.key === 'Escape') close()
     }
     // Scrolling inside the panel must not close it; follow the trigger on page scroll instead.
-    const reposition = (event) => {
-      if (event?.target && panel.current?.contains(event.target)) return
+    // Measured at most once per frame (scroll fires far more often), from passive listeners.
+    let frame = 0
+    const measure = () => {
+      frame = 0
       if (!trigger.current) return
       const next = trigger.current.getBoundingClientRect()
       setRect((current) =>
         current && Math.abs(current.top - next.top) < 1 && Math.abs(current.left - next.left) < 1 ? current : next,
       )
     }
+    const reposition = (event) => {
+      if (event?.target && panel.current?.contains(event.target)) return
+      if (!frame) frame = requestAnimationFrame(measure)
+    }
+    const listen = { capture: true, passive: true }
     document.addEventListener('pointerdown', dismiss)
     window.addEventListener('keydown', onKey)
-    window.addEventListener('scroll', reposition, true)
-    window.addEventListener('resize', reposition)
+    window.addEventListener('scroll', reposition, listen)
+    window.addEventListener('resize', reposition, { passive: true })
     return () => {
+      cancelAnimationFrame(frame)
       document.removeEventListener('pointerdown', dismiss)
       window.removeEventListener('keydown', onKey)
-      window.removeEventListener('scroll', reposition, true)
-      window.removeEventListener('resize', reposition)
+      window.removeEventListener('scroll', reposition, listen)
+      window.removeEventListener('resize', reposition, { passive: true })
     }
   }, [open])
 
@@ -68,10 +76,12 @@ function EmployeePicker({ onPick, disabled }) {
     const term = text.trim()
     if (term.length < 2) return undefined
     let live = true
+    // A newer query cancels the request of the one it replaces.
+    const controller = new AbortController()
     const timer = window.setTimeout(async () => {
       setState({ status: 'loading', items: [], error: null })
       try {
-        const items = await wf2Service.searchEmployees(term)
+        const items = await wf2Service.searchEmployees(term, { signal: controller.signal })
         if (live) setState({ status: 'ready', items, error: null })
       } catch {
         if (live) setState({ status: 'error', items: [], error: null })
@@ -80,6 +90,7 @@ function EmployeePicker({ onPick, disabled }) {
     return () => {
       live = false
       window.clearTimeout(timer)
+      controller.abort()
     }
   }, [open, text])
 

@@ -1,5 +1,6 @@
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { wf2Service } from '../wf2Service.js'
+import { loadMappingDetail, loadPublishedMappingVersion } from '../wf2PublishedMapping.js'
 
 /**
  * Loads everything "Who would approve?" needs for every bound form — published mapping, its key
@@ -14,15 +15,14 @@ export default function useWhoProbe(bindings = [], enabled = true) {
   return useResource(key, async (signal) => {
     const entries = await Promise.all(
       forms.map(async (binding) => {
-        const mappings = await wf2Service.listMappings(binding.formId, { signal })
-        const published = mappings.find((m) => m.lifecycleState === 'PUBLISHED')
+        const published = await loadPublishedMappingVersion(binding.formId)
         if (!published)
           return [
             binding.formId,
             { formId: binding.formId, mapping: null, detail: null, samples: [] },
           ]
         const [detail, samples] = await Promise.all([
-          wf2Service.getMapping(binding.formId, published.mappingId, { signal }),
+          loadMappingDetail(binding.formId, published.mappingId),
           wf2Service.sampleKeys(binding.formId, published.mappingId, { signal }),
         ])
         return [binding.formId, { formId: binding.formId, mapping: published, detail, samples }]

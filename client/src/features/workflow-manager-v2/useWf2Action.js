@@ -5,6 +5,7 @@ import { inferSuccessTitle, normalizeSuccessFeedback } from '@/components/feedba
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 import { createSubmissionGuard } from '../security-administration/adminRequests.js'
 import { describeWf2Failure, fieldErrorsFrom } from './wf2Model.js'
+import { wf2ReadCache } from './wf2ReadCache.js'
 
 // One state-changing Workflow Manager V2 request at a time (a double click is ignored, never
 // sent twice). Outcomes: success, failed (refused — nothing changed), unknown (no reliable
@@ -43,6 +44,8 @@ export default function useWf2Action() {
       const outcome = await guard.run(operation)
       setPending(false)
       if (outcome.status === 'success') {
+        // Anything read before this change may be out of date now.
+        wf2ReadCache.clear()
         const next = normalizeSuccessFeedback(success, outcome.value, successTitle)
         if (next) {
           toast.success(next.message, {
