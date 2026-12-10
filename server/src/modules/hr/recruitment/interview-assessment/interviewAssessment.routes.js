@@ -8,7 +8,8 @@ import {
   headerIdParams,
   listQuerySchema,
   countsBody,
-  writeBodySchema,
+  createBodySchema,
+  updateBodySchema,
 } from './interviewAssessment.validation.js';
 
 // Key mirrors the owner-registered Oracle catalogue: module INTERVIEW_ASSESSMENTS, resource
@@ -51,14 +52,15 @@ export function createInterviewAssessmentRouter({
   // Read-only: the list totals of many filter sets (dashboard). POST for the body, so CSRF too.
   router.post('/counts', ...write('VIEW', { body: countsBody }), controller.counts);
   router.get('/lookups/payroll-units', ...read('VIEW'), controller.payrollUnits);
+  router.get('/lookups/candidate-sources', ...read('VIEW'), controller.candidateSources);
   router.get('/lookups/nationalities', ...read('VIEW'), controller.nationalities);
   router.get('/lookups/requisitions', ...read('VIEW'), controller.requisitions);
   router.get('/lookups/employees', ...read('VIEW'), controller.employees);
-  router.post('/', ...write('CREATE', { body: writeBodySchema }), controller.create);
+  router.post('/', ...write('CREATE', { body: createBodySchema }), controller.create);
   router.get('/:headerId', ...read('VIEW', { params: headerIdParams }), controller.get);
   router.put(
     '/:headerId',
-    ...write('UPDATE', { params: headerIdParams, body: writeBodySchema }),
+    ...write('UPDATE', { params: headerIdParams, body: updateBodySchema }),
     controller.update,
   );
   // Workflow Manager V2: submit (or resubmit after rejection) for approval.

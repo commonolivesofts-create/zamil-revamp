@@ -57,6 +57,8 @@ export const HR_FIELDS = Object.freeze(
     ['expectedJoiningDate', 'date', {}],
     ['interviewTypeCode', 'select', { required: true, lookup: 'interviewTypes' }],
     ['candidateName', 'text', { required: true }],
+    ['candidateEmail', 'email', {}],
+    ['candidateSource', 'select', { required: true, lookup: 'candidateSources' }],
     ['candidateAge', 'number', { min: 18, max: 70 }],
     ['nationality', 'text', {}],
     ['maritalStatusCode', 'select', { lookup: 'maritalStatuses' }],
@@ -83,6 +85,8 @@ export const isReasonableInterviewDate = (value) => {
 
 const INTERVIEW_API_FIELDS = {
   candidateName: 'candidateName',
+  candidateEmail: 'candidateEmail',
+  candidateSource: 'candidateSource',
   requisitionNo: 'requisitionNumber',
   positionName: 'requisitionNumber',
   interviewDate: 'preScreeningDate',
@@ -348,10 +352,10 @@ export function performanceSuggestionFromTotals({
   return { action: 'Consider offer', reasons, specBand, compBand }
 }
 
-export function interviewDoneSteps(form) {
-  const hrDone = HR_FIELDS.filter(([, , rules]) => rules.required).every(([key]) =>
-    String(form[key] ?? '').trim(),
-  )
+export function interviewDoneSteps(form, { candidateSourceRequired = true } = {}) {
+  const hrDone = HR_FIELDS.filter(
+    ([key, , rules]) => rules.required && (key !== 'candidateSource' || candidateSourceRequired),
+  ).every(([key]) => String(form[key] ?? '').trim())
   return [
     hrDone,
     ratedCount(form.spec, SPEC_KEYS) === SPEC_KEYS.length,
@@ -378,12 +382,13 @@ export function interviewProgress(form) {
 
 // Field errors on the HR tab, missing ratings and result, and the first tab
 // with a problem (-1 when the assessment can be saved).
-export function validateInterview(form) {
+export function validateInterview(form, { candidateSourceRequired = true } = {}) {
   const text = INTERVIEW_TEXT
   const errors = {}
   for (const [key, type, rules] of HR_FIELDS) {
     const value = String(form[key] ?? '').trim()
-    if (rules.required && !value) errors[key] = text.errors.required(text.labels[key])
+    const required = rules.required && (key !== 'candidateSource' || candidateSourceRequired)
+    if (required && !value) errors[key] = text.errors.required(text.labels[key])
     else if (value && type === 'number') {
       const number = Number(value)
       const whole = ['candidateAge', 'relevantExperienceYears'].includes(key)
@@ -436,6 +441,7 @@ export function validateInterview(form) {
   for (const [key, limit] of Object.entries({
     requisitionNumber: 50,
     candidateName: 200,
+    candidateEmail: 240,
     nationality: 100,
     location: 100,
     major: 100,
@@ -444,6 +450,10 @@ export function validateInterview(form) {
   })) {
     check(key, form[key], limit, text.labels[key])
   }
+  // The employment offer letter is later e-mailed to this address.
+  const email = String(form.candidateEmail ?? '').trim()
+  if (email && !errors.candidateEmail && !/^[^s@]+@[^s@]+.[^s@]+$/.test(email))
+    errors.candidateEmail = 'Enter a valid e-mail address, for example name@example.com.'
   for (const [group, keys] of [
     ['spec', SPEC_KEYS],
     ['comp', COMP_KEYS],
@@ -490,8 +500,8 @@ export function validateInterview(form) {
   return { errors, missing, firstStep, valid: firstStep === -1 }
 }
 
-export function interviewStepErrors(form) {
-  const { errors, missing } = validateInterview(form)
+export function interviewStepErrors(form, options) {
+  const { errors, missing } = validateInterview(form, options)
   const {
     payroll,
     strengths,

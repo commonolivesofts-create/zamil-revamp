@@ -118,6 +118,7 @@ function TransferEditor({ lookups, record, user }) {
   const locked = isTransferLocked(saved?.status) || !canWrite
   const moves = transferMoves(employee, form.to)
   const status = saved?.status ?? 'DRAFT'
+  const isDraft = Boolean(saved && saved.status === 'DRAFT')
   const today = businessToday()
   const days = form.effectiveDate ? daysBetween(today, form.effectiveDate) : null
   const requester = saved?.requestedBy ?? {
@@ -317,7 +318,7 @@ function TransferEditor({ lookups, record, user }) {
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
 
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print() },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft && !editor.pending },
     { icon: 'chart-column', label: T.tools.report, onClick: () => leave(ES_PATHS.transferReport) },
     { icon: 'file-plus', label: T.tools.newTransfer, onClick: () => leave(BASE) },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },

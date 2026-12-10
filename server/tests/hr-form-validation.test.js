@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { validate } from '../src/middleware/validate.js';
 import { dbText } from '../src/shared/validation/formText.validation.js';
+import { riyadhTodayIso } from '../src/shared/utils/date.js';
 import { createBodySchema as requisition } from '../src/modules/hr/recruitment/personnel-requisition/requisition.validation.js';
 import { writeBodySchema as interview } from '../src/modules/hr/recruitment/interview-assessment/interviewAssessment.validation.js';
 import { writeBodySchema as offer } from '../src/modules/hr/recruitment/employment-offer/employmentOffer.validation.js';
@@ -26,9 +27,10 @@ test('all five write schemas reject values wider than their stored Oracle column
   for (const [schema, value, message] of cases) {
     assert.match(schema.validate(value).error.message, new RegExp(message));
   }
+  const today = riyadhTodayIso();
   const orientationError = orientation.validate({
     empNo: 'E100',
-    fromOrient: '2026-11-06',
+    fromOrient: today,
     lines: [{ department: 'HR', remarks: 'ع'.repeat(501) }],
   }).error;
   assert.match(orientationError.message, /1000-byte/);
@@ -38,15 +40,16 @@ test('all five write schemas reject values wider than their stored Oracle column
 });
 
 test('orientation API reports the later row for overlapping times, including seconds', () => {
+  const today = riyadhTodayIso();
   const first = {
     department: 'HR',
-    fromDate: '2026-11-06',
-    toDate: '2026-11-06',
+    fromDate: today,
+    toDate: today,
     timeFrom: '12:00:30',
     timeTo: '13:00:00',
   };
   const second = { ...first, department: 'Safety', timeFrom: '12:59:59', timeTo: '14:00:00' };
-  const req = { body: { empNo: 'E100', fromOrient: '2026-11-06', lines: [first, second] } };
+  const req = { body: { empNo: 'E100', fromOrient: today, lines: [first, second] } };
   let failure;
   validate({ body: orientation })(req, {}, (error) => {
     failure = error;

@@ -36,6 +36,17 @@ export function statusLabel(value) {
  */
 export const isEditable = (value) => ['Draft', 'Rejected'].includes(statusLabel(value));
 
+/**
+ * Activities whose department head was not chosen from the managers list (no employee number).
+ * Every activity needs one before submit: that head signs it off once the schedule is approved.
+ * Drafts may leave it blank.
+ */
+export const activitiesWithoutHead = (lines = []) =>
+  lines.filter((line) => !line.departmentHeadEmpNo).map((line) => line.department);
+
+/** Outcomes a department head can record on an activity of an approved schedule. */
+export const ACTIVITY_OUTCOMES = Object.freeze(['COMPLETED', 'NOT_COMPLETED']);
+
 /** Orientation Days: legacy Math.ceil((to - from) / 1 day), so the same day is 0. */
 export function orientationDays(fromDate, toDate) {
   if (!fromDate || !toDate) return null;
@@ -69,9 +80,8 @@ export const fromStoredDate = (value) =>
 const NOT_SUBMITTABLE = Object.freeze(['APPROVED', 'ACCEPTED', 'INPROCESS']);
 
 /**
- * Problems that block submitting a saved orientation to the workflow (legacy submitWorkflow). Not
- * wired to a route: the shared workflow is not built yet. Legacy checks the status only; the saved
- * record already has its employee and From date (required on save).
+ * Legacy pre-submit checks for a saved orientation. The V2 submit service additionally checks the
+ * live workflow cycle so it can distinguish a rejection resubmission from a returned cycle.
  */
 export function submitProblems(header) {
   if (!header?.headerId) {

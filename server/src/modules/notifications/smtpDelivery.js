@@ -240,7 +240,7 @@ export function createSmtpDelivery({
      * the message goes ONLY to the override mailbox (marked [TEST]) and only on the verified TEST
      * database. Resolves with the address that accepted it; rejects with DeliveryUnavailable.
      */
-    async deliverWorkflowMessage({ to, subject, text, html }) {
+    async deliverWorkflowMessage({ to, subject, text, html, attachments }) {
       await assertTestDatabase();
       const address = (workflowOverride || String(to ?? '')).trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+$/.test(address))
@@ -253,6 +253,8 @@ export function createSmtpDelivery({
           subject: `${workflowOverride && !subject.startsWith('[TEST]') ? '[TEST] ' : ''}${subject}`,
           text,
           html,
+          // Optional [{ filename, content: Buffer, contentType }] (e.g. the offer letter PDF).
+          ...(attachments?.length ? { attachments } : {}),
         });
       } catch (error) {
         logger.error(

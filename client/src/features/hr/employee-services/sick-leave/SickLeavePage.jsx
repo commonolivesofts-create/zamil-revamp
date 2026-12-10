@@ -24,7 +24,7 @@ import { RecruitmentShell } from '@/features/hr/recruitment/shared/components/Re
 import { EMPLOYEE_SERVICES_BREADCRUMB, ES_COMMON_TEXT as C } from '../shared/hrEmployeeServicesText.js'
 import { FORM_PATHS } from '../shared/employeeServicesPaths.js'
 import { isEditable } from '../shared/formRecords.js'
-import { NO_IDENTIFY } from '../shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY} from '../shared/useEmployeeServicesUser.js'
 import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
 import { SICK_LEAVE_TYPE } from './sickLeaveContract.js'
@@ -318,8 +318,10 @@ function SickLeaveEditor({ initial, halfDaysSupported }) {
   }
 
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
+  const isDraft = Boolean(record && record.status === 'DRAFT')
+
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print() },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft && !editor.pending },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(FORM_PATHS.sickLeaveReport) },
     {
       icon: 'file-plus',
@@ -327,7 +329,8 @@ function SickLeaveEditor({ initial, halfDaysSupported }) {
       onClick: () => leave(FORM_PATHS.sickLeave),
     },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },
-  ]
+  ].filter((tool) => tool.visible === undefined || tool.visible)
+
   const fromHint = record ? undefined : `Up to ${BACK_DAYS} days back`
   const commentsHint = `${form.comments.length} / ${COMMENTS_MAX}`
   const doneSteps = [

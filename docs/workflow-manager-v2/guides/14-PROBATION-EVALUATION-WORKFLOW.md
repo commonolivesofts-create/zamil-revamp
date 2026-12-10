@@ -1,6 +1,6 @@
 # Guide 14 — Build the Probation Evaluation workflow in V2
 
-This guide follows the same five-step setup as [Interview Assessment](12-INTERVIEW-ASSESSMENT-WORKFLOW.md), using the legacy Probation (`EPRBF`) flow as evidence. It configures one two-level sequential approval. It does not claim the revamp form is integrated: the current Probation Evaluation module has no V2 approval handler or submit hook, so Go live remains a form-team task.
+This guide follows the same five-step setup as [Interview Assessment](12-INTERVIEW-ASSESSMENT-WORKFLOW.md), using the legacy Probation (`EPRBF`) flow as evidence. It configures one two-level sequential approval. The revamp module now has a V2 status handler and submit/resubmit hook, but Go Live remains blocked until catalog, mapping, workflow, approver, criteria, and legacy single-engine checks are verified.
 
 ## 1. The setup flow
 
@@ -26,7 +26,7 @@ Source: `C:\xampp\htdocs\zpil_codebase\pmform_codebase` and this repository's `d
 | Other actions | Legacy exposes Forward, Reassign and Request Information. An open RFI blocks approval decisions. Delegation can replace a recipient. | `ProbationFlow.php::workflow`; shared `Zmailer` |
 | Evaluation result | Email body derives `Accepted` when `TOTAL_RATING > 70`, otherwise `Rejected`. This is separate from approver decisions. | `ProbationFlow.php::submit` and `::workflow` |
 
-V2 should use its authenticated task actions, delegation and RFI rules, and close completed tasks correctly. Do not reproduce the legacy public action-link pattern, mail-before-commit coupling, hard-coded IT fallback, or score-derived email result as a workflow decision. The V2 form handler is not registered today; the setup below is configuration work and does not make the form live.
+V2 should use its authenticated task actions, delegation and RFI rules, and close completed tasks correctly. Do not reproduce the legacy public action-link pattern, mail-before-commit coupling, hard-coded IT fallback, or score-derived email result as a workflow decision. The module registers its handler under the suggested code; the actual catalog entry remains unverified. Configuration does not make the form live.
 
 ## 3. Step 1 — Register the form
 
@@ -39,7 +39,7 @@ Open **Workflow Manager V2 → Forms → Register form**. If it is already regis
 | Module | Human Resources |
 | Business owner | HR |
 | Form page | `/hr/recruitment/probation-evaluation/:evaluationId` |
-| Event | Submit; add Resubmit only if the form team wires it |
+| Event | Submit and Resubmit; the module supports both (verify the catalog event codes) |
 
 Done when the form appears in Forms and its setup trail can open Data mapping.
 
@@ -267,16 +267,31 @@ Select the published `PE_SUBMITTED`, `PE_TASK_ASSIGNED`, `PE_REJECTED`, and `PE_
 4. Confirm that score bands do not affect route or final approval status.
 5. Publish the workflow version. Publishing alone does not start live approvals.
 
-## 7. Step 5 — Go live (blocked pending form integration)
+## 7. Step 5 — Go live (blocked pending operational verification)
 
-The current Probation Evaluation module has no V2 `formHandlerRegistry` registration or `workflowRuntime.submit` call. A developer must implement the handler and submit integration described in [Guide 8](08-FORM-INTEGRATION.md), preserving the module's record-access and department rules. Only then can an administrator:
+The revamp module now registers a module-specific `formHandlerRegistry` handler and calls
+`workflowRuntime.submit` through `POST /api/v1/hr/probation-evaluations/{headerId}/submit`.
+The code uses the suggested `PROBATION_EVALUATION` identifier because the TEST catalog was
+unreachable during implementation; reuse the catalog's permanent code and adjust the integration
+if it differs. Do not create a duplicate form entry.
 
-1. Confirm the form is active and its mapping and workflow are published.
-2. Confirm legacy Probation approval is bypassed for this form/event when V2 is live; one form/event must have one active engine.
-3. Select **Go live** and confirm.
-4. Submit a test evaluation and verify the request, status, first task, terminal outcome, history, and email outbox.
+Before an administrator selects **Go live**:
 
-Until that code change is deployed, do not claim the workflow is live or expect the current form's Submit button to start V2.
+1. Verify the permanent form code, active form entry, published mapping, and published workflow.
+2. Verify the mapping targets `XXZP_PAF_PROBATION_HEADER.HEADER_ID` and the existing
+   `REQUEST_STATUS` values; Returned and Cancelled return the record to `DRAFT`.
+3. Verify the preparer/requester join and the two-level route, including the configured sequence-2
+   approver. Do not use the evaluated employee's manager or a hard-coded fallback.
+4. Have HR confirm the current criteria fallback for all five evaluation types; the older TEST
+   comparison reports only Department Managers had a stored criteria set.
+5. Confirm legacy Probation approval is bypassed for this form/event when V2 is live; one
+   form/event must have one active engine.
+6. Restore TEST access, submit a controlled evaluation, and verify requester, status, first task,
+   terminal outcome, history, and queued email.
+7. Only after those checks and owner approval, select **Go live** and verify the active state.
+
+The module code does not activate V2 or write to Oracle by itself. Until these operational gates
+are cleared, do not claim the workflow is live or expect a submission to start V2.
 
 ## 8. Legacy-to-V2 mapping
 
@@ -295,5 +310,5 @@ Until that code change is deployed, do not claim the workflow is live or expect 
 - Guessing the sequence-2 lookup recipient or using name-only matching.
 - Using `Accepted/Rejected` at 70 points as an approval decision.
 - Reusing the Orientation, Interview, or Requisition workflow; their chains differ.
-- Turning on Go live before the module's status handler and submit integration exist.
+- Turning on Go live before the catalog, mapping, approver, criteria, and legacy single-engine checks pass.
 - Running legacy Probation and V2 for the same Submit event.

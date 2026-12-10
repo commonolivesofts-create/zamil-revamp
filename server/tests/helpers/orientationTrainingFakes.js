@@ -97,7 +97,13 @@ export function installOrientationTrainings(
     },
     async listLines(_connection, table, headerId) {
       const variant = table.tableName === 'SHARED' ? 'Y' : 'N';
-      return copy(state().lines[variant].filter((line) => line.headerId === headerId));
+      // The real repository reads HEAD_EMP_NUMBER back as departmentHeadEmpNo.
+      return copy(state().lines[variant].filter((line) => line.headerId === headerId)).map(
+        ({ headEmpNo, ...line }) => ({
+          ...line,
+          departmentHeadEmpNo: line.departmentHeadEmpNo ?? headEmpNo ?? null,
+        }),
+      );
     },
     async isSameDepartment(_connection, { actorEmployeeNumber, subjectEmployeeNumber }) {
       const departments = store.state.orientationDepartments;
@@ -187,9 +193,83 @@ export function installOrientationTrainings(
       return employeeNumber === null ? all : all.filter((item) => item.empNo === employeeNumber);
     },
     async listManagers() {
-      return [{ empNo: 'M-100', fullName: 'Manager Example' }];
+      return [{ empNo: '1153', fullName: 'Manager Example' }];
+    },
+
+    // --- New-hire journey -----------------------------------------------------------------
+    async findOfferStatus(_connection, offerId) {
+      return store.state.orientationOffers[offerId] ?? null;
+    },
+    async findOrientationForOffer(_connection, offerId) {
+      return (
+        state().headers.N.find(
+          (header) => header.offerId === offerId && header.status !== 'Cancelled',
+        )?.headerId ?? null
+      );
+    },
+    async setOfferLink(_connection, headerId, offerId) {
+      headerFor('N', headerId).offerId = offerId;
+    },
+    async startActivities(_connection, headerId) {
+      let count = 0;
+      for (const line of state().lines.N) {
+        if (line.headerId === headerId && !line.activityStatus) {
+          line.activityStatus = 'PENDING';
+          count += 1;
+        }
+      }
+      return count;
+    },
+    async findHeadUsers() {
+      return [];
+    },
+    async lockScheduleHeader(_connection, headerId) {
+      return Boolean(headerFor('N', headerId));
+    },
+    async listHeadActivities(_connection, { headEmpNo, state: wanted }) {
+      return state()
+        .lines.N.filter((line) => String(line.departmentHeadEmpNo) === String(headEmpNo))
+        .filter((line) => statusLabel(headerFor('N', line.headerId)?.status) === 'Approved')
+        .filter((line) =>
+          wanted === 'DONE'
+            ? ['COMPLETED', 'NOT_COMPLETED'].includes(line.activityStatus)
+            : line.activityStatus === 'PENDING',
+        )
+        .map((line) => ({ ...copy(line), activity: line.department }));
+    },
+    async findActivity(_connection, headerId, lineId) {
+      const line = state().lines.N.find(
+        (item) => item.headerId === headerId && item.lineId === lineId,
+      );
+      if (!line) return null;
+      return { ...copy(line), headerStatus: headerFor('N', headerId)?.status };
+    },
+    async setActivityOutcome(_connection, { headerId, lineId, outcome, remarks, actedBy }) {
+      const line = state().lines.N.find(
+        (item) => item.headerId === headerId && item.lineId === lineId,
+      );
+      Object.assign(line, { activityStatus: outcome, activityRemarks: remarks, actedBy });
+      return true;
+    },
+    async activityProgress(_connection, headerId) {
+      const lines = state().lines.N.filter((line) => line.headerId === headerId);
+      const count = (status) => lines.filter((line) => line.activityStatus === status).length;
+      return {
+        total: lines.length,
+        completed: count('COMPLETED'),
+        notCompleted: count('NOT_COMPLETED'),
+        pending: count('PENDING'),
+      };
+    },
+    async findLatestScheduleForEmployee(_connection, empNo) {
+      return (
+        state()
+          .headers.N.filter((header) => header.empNo === empNo)
+          .at(-1)?.headerId ?? null
+      );
     },
   };
+  store.state.orientationOffers = {};
 
   store.orientationTrainingRepository = repository;
   store.seedOrientationTraining = ({ header = {}, lines = [], flag = 'Y' } = {}) => {

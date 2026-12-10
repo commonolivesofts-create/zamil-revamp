@@ -26,17 +26,25 @@ const STATUS_TEXT = {
 };
 
 /** Template context with the request's real values (templateModel.renderTemplate). */
-export function runtimeContext(instance, values, linkBase, history = []) {
+export function runtimeContext(instance, values, linkBase, history = [], eventCode = null) {
   const base = linkBase ? linkBase.replace(/\/+$/, '') : '';
   const snapshot = instance.snapshot ?? {};
   const formLink = recordLink(instance.detailRoute, instance.recordKey);
+  const fieldValues = snapshot.values ?? {};
   return {
+    eventCode,
+    linkBase: base,
     values: {
       'form.name': instance.formName ?? '',
       'form.code': instance.formCode ?? '',
       'request.reference': instance.reference ?? '',
       'request.status': STATUS_TEXT[values.status ?? instance.status] ?? '',
       'request.submittedAt': fmt(instance.submittedAt),
+      'request.title':
+        values.title ?? fieldValues.jobTitle ?? fieldValues.title ?? fieldValues.requestTitle ?? '',
+      'request.businessUnit':
+        values.businessUnit ?? fieldValues.division ?? fieldValues.businessUnit ?? '',
+      'request.remarks': values.remarks ?? fieldValues.remarks ?? '',
       'requester.name': snapshot.requester?.fullName ?? instance.requesterName ?? '',
       'requester.number': snapshot.requester?.employeeNumber ?? instance.requesterNumber ?? '',
       'level.name': values.levelName ?? '',
@@ -48,7 +56,7 @@ export function runtimeContext(instance, values, linkBase, history = []) {
       'rfi.question': values.question ?? '',
       'rfi.answer': values.answer ?? '',
     },
-    fields: snapshot.values ?? {},
+    fields: fieldValues,
     links: {
       task: base ? `${base}/workflow-manager-v2/requests/${instance.instanceId}` : '',
       form: base && formLink ? `${base}${formLink}` : '',
@@ -202,7 +210,8 @@ export function createMailer({
     }
     const message = renderTemplate(
       version.config,
-      runtimeContext(instance, values, linkBase, history),
+      runtimeContext(instance, values, linkBase, history, event),
+      { eventCode: event },
     );
     const recipients = [];
     for (const list of ['to', 'cc', 'bcc']) {

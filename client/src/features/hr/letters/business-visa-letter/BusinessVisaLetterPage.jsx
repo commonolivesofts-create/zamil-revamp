@@ -114,6 +114,8 @@ function LetterEditor({ lookups, initial }) {
   const [language, setLanguage] = useState('en')
   const employeeRequest = useRef(0)
   const locked = !permissions.can(`${RESOURCE}:${record ? 'UPDATE' : 'CREATE'}`)
+  const formStatus = record?.status ?? 'DRAFT'
+  const isDraft = formStatus === 'DRAFT'
 
   const clear = (...keys) =>
     setErrors((current) =>
@@ -211,11 +213,11 @@ function LetterEditor({ lookups, initial }) {
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print() },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(PATHS.report) },
     { icon: 'file-plus', label: 'New letter', onClick: () => leave(PATHS.form) },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },
-  ]
+  ].filter((tool) => tool.visible === undefined || tool.visible)
 
   const has = (key) => Boolean(String(form[key] ?? '').trim())
   const letterDone = ['ref_no', 'letter_date', 'division_id'].filter(has).length

@@ -14,7 +14,13 @@ export function registerHrRoutes(router, appConfig, deps, shared) {
       maxEntries: appConfig.dashboard?.countsCacheMaxEntries ?? 1,
     });
 
-  registerRecruitmentRoutes(router, deps, shared, countsCache);
+  // The offer e-mail carries an accept link on the frontend (same base as password links).
+  registerRecruitmentRoutes(
+    router,
+    deps,
+    { ...shared, acceptLinkBase: appConfig.links?.baseUrl ?? null },
+    countsCache,
+  );
   registerHrReportRoutes(router, deps, shared);
   registerEmployeeServicesRoutes(router, appConfig, deps, shared);
   registerTalentManagementRoutes(router, deps, shared, countsCache);

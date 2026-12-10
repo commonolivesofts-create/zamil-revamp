@@ -20,6 +20,7 @@ import {
 import { dueSignal } from '../shared/insightFormat.js'
 import { CreateInterviewAssessment } from './CreateInterviewAssessment.jsx'
 import { RequisitionDetails } from './RequisitionDetails.jsx'
+import { WORK_LOCATIONS } from './requisitionModel.js'
 
 const BASE = '/hr/recruitment/requisition'
 const R = T.report
@@ -52,6 +53,7 @@ const INITIAL = Object.freeze({
   search: '',
   reasonOfReq: '',
   ticketStatus: '',
+  workLocation: '',
   dateFrom: '',
   dateTo: '',
 })
@@ -68,6 +70,12 @@ const FIELDS = [
     label: R.filters.ticketStatus,
     type: 'select',
     options: TICKETS.map((value) => ({ value, label: R.ticketStatus[value] })),
+  },
+  {
+    key: 'workLocation',
+    label: R.filters.workLocation,
+    type: 'select',
+    options: WORK_LOCATIONS.map((value) => ({ value, label: value })),
   },
   { key: 'dateFrom', label: R.filters.from, type: 'date' },
   { key: 'dateTo', label: R.filters.to, type: 'date' },
@@ -116,6 +124,11 @@ const COLUMNS = [
     sort: 'dateNeeded',
     text: (row) => date(row.neededDate),
     render: (row) => <Needed row={row} />,
+  },
+  {
+    key: 'workLocation',
+    label: R.columns.workLocation,
+    render: (row) => row.workLocation || COMMON_TEXT.dash,
   },
   {
     key: 'ticket',

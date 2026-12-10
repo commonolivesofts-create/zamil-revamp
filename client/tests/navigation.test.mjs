@@ -144,6 +144,7 @@ test('only pages backed by a working backend contract are implemented; no placeh
   assert.deepEqual(
     appRoutes.filter((item) => !item.implemented).map((route) => route.id),
     [
+      'hr-orientation-activities',
       'hr-recruitment-dashboard',
       'hr-orientation',
       'hr-orientation-report',
@@ -155,6 +156,7 @@ test('only pages backed by a working backend contract are implemented; no placeh
       'hr-periodwise-report',
       'hr-survey-report',
       'hr-survey-responses',
+      'hr-survey-categories',
       'hr-record-change',
       'hr-record-change-requests',
       'hr-record-change-record',

@@ -9,6 +9,7 @@ import {
   budgetQuerySchema,
   countsBody,
   createBodySchema,
+  duplicateCheckQuerySchema,
   emptyBodySchema,
   emptyQuerySchema,
   listQuerySchema,
@@ -67,6 +68,14 @@ export function createRequisitionRouter({
       }
       next(error);
     });
+  const normalizeEmptyPlanningNumbers = (req, _res, next) => {
+    if (req.is('multipart/form-data')) {
+      for (const field of ['headcount', 'salaryMin', 'salaryMax']) {
+        if (req.body?.[field] === '') req.body[field] = null;
+      }
+    }
+    next();
+  };
 
   const read = (action, schemas = {}) => [
     authenticate,
@@ -109,11 +118,17 @@ export function createRequisitionRouter({
   );
   router.get('/lookups/budget', ...read('VIEW', { query: budgetQuerySchema }), controller.budget);
   router.get('/lookups/filter-options', ...read('VIEW'), controller.filterOptions);
+  router.get(
+    '/lookups/duplicate-check',
+    ...read('VIEW', { query: duplicateCheckQuerySchema }),
+    controller.duplicates,
+  );
 
   router.post(
     '/',
     ...guard('CREATE'),
     files,
+    normalizeEmptyPlanningNumbers,
     validate({ query: emptyQuerySchema, body: createBodySchema }),
     controller.create,
   );
@@ -144,6 +159,7 @@ export function createRequisitionRouter({
     '/:requisitionId',
     ...guard('UPDATE'),
     files,
+    normalizeEmptyPlanningNumbers,
     validate({ params: requisitionIdParams, query: emptyQuerySchema, body: updateBodySchema }),
     controller.update,
   );

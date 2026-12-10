@@ -1242,3 +1242,29 @@
     transition: none;
   }
 }
+/* =====================================================
+   DASHBOARD - FULL WIDTH ROUTE LAYOUT
+   ===================================================== */
+
+body[data-app-shell='true']
+#app-main > #main-content.zrv-dashboard-full-width {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+
+#main-content.zrv-dashboard-full-width
+> .zrv-main-route-content {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+
+  padding-inline: 0;
+  margin-inline: 0;
+}

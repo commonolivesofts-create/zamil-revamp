@@ -41,6 +41,7 @@ const INITIAL = Object.freeze({
   status: '',
   search: '',
   evaluationStatus: '',
+  candidateSource: '',
   interviewType: '',
   division: '',
   dateFrom: '',
@@ -53,6 +54,12 @@ const FIELDS = [
     label: R.filters.outcome,
     type: 'select',
     options: OUTCOMES.map((value) => ({ value, label: outcomeLabel(value) })),
+  },
+  {
+    key: 'candidateSource',
+    label: R.filters.candidateSource,
+    type: 'select',
+    options: options(T.candidateSources),
   },
   { key: 'interviewType', label: R.filters.type, type: 'select', options: options(R.types) },
   { key: 'division', label: R.filters.division, type: 'select', options: options(R.divisions) },
@@ -76,6 +83,11 @@ const COLUMNS = [
     key: 'position',
     label: R.columns.position,
     render: (row) => row.positionTitle || COMMON_TEXT.dash,
+  },
+  {
+    key: 'source',
+    label: R.columns.source,
+    render: (row) => T.candidateSources[row.candidateSource] || COMMON_TEXT.dash,
   },
   {
     key: 'requisition',

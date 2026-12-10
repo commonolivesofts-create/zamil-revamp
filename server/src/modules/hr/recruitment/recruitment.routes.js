@@ -1,4 +1,5 @@
 import { createEmploymentOfferRouter } from './employment-offer/employmentOffer.routes.js';
+import { createEmploymentOfferPublicRouter } from './employment-offer/employmentOfferPublic.routes.js';
 import { createEmploymentOfferService } from './employment-offer/employmentOffer.service.js';
 import { createInterviewAssessmentRouter } from './interview-assessment/interviewAssessment.routes.js';
 import { createInterviewAssessmentService } from './interview-assessment/interviewAssessment.service.js';
@@ -20,6 +21,9 @@ export function registerRecruitmentRoutes(router, deps, shared, countsCache) {
     repository: deps.employmentOfferRepository,
     withConnection: db.withConnection,
     withTransaction: db.withTransaction,
+    // The offer letter is e-mailed to the candidate when HR marks it as sent.
+    delivery: shared.delivery,
+    acceptLinkBase: shared.acceptLinkBase ?? null,
   });
   const interviewAssessmentService = createInterviewAssessmentService({
     countsCache,
@@ -30,6 +34,7 @@ export function registerRecruitmentRoutes(router, deps, shared, countsCache) {
   });
   const orientationTrainingService = createOrientationTrainingService({
     countsCache,
+    workflowRuntime: wf2Runtime,
     repository: deps.orientationTrainingRepository,
     withConnection: db.withConnection,
     withTransaction: db.withTransaction,
@@ -37,7 +42,10 @@ export function registerRecruitmentRoutes(router, deps, shared, countsCache) {
   });
   const probationEvaluationService = createProbationEvaluationService({
     countsCache,
+    workflowRuntime: wf2Runtime,
     repository: deps.probationEvaluationRepository,
+    // New-hire journey: the orientation outcomes shown to the probation evaluator.
+    orientationRepository: deps.orientationTrainingRepository,
     withConnection: db.withConnection,
     withTransaction: db.withTransaction,
     holds: (userId, permission) => shared.authorizationService.holds(userId, permission),
@@ -79,6 +87,11 @@ export function registerRecruitmentRoutes(router, deps, shared, countsCache) {
       authenticate,
       auditService,
     }),
+  );
+  // Candidate accept link (no session; token-authorised, rate limited).
+  router.use(
+    '/public/employment-offers',
+    createEmploymentOfferPublicRouter({ employmentOfferService }),
   );
   router.use(
     '/hr/employment-offers',

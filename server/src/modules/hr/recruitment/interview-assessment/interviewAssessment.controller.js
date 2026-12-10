@@ -36,6 +36,9 @@ export function createInterviewAssessmentController({ interviewAssessmentService
     async payrollUnits(_req, res) {
       sendSuccess(res, interviewAssessmentService.payrollUnits());
     },
+    async candidateSources(_req, res) {
+      sendSuccess(res, interviewAssessmentService.candidateSources());
+    },
     async nationalities(req, res) {
       sendSuccess(res, await interviewAssessmentService.nationalities());
     },

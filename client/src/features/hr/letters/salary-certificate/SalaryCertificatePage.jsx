@@ -106,6 +106,7 @@ function CertificateEditor({ initial }) {
   const lang = LANGUAGES[form.language]
   const canWrite = allowed(form.language, record ? 'UPDATE' : 'CREATE')
   const locked = Boolean(record && record.status !== 'DRAFT') || !canWrite
+  const isDraft = !record || record.status === 'DRAFT'
   const approvers = useResource(`hr-salary-cert-approvers:${form.language}`, (signal) =>
     service.approvers(form.language, { signal }),
   )
@@ -223,11 +224,11 @@ function CertificateEditor({ initial }) {
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print() },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(PATHS.report) },
     { icon: 'file-plus', label: 'New certificate', onClick: () => leave(PATHS.form) },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },
-  ]
+  ].filter((tool) => tool.visible === undefined || tool.visible)
 
   const certificateDone = [form.certDate, form.toEmpName.trim(), form.approvalName].filter(
     Boolean,

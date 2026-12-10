@@ -374,16 +374,24 @@ export function createWf2Service({ client }) {
     },
     /** Who would approve: { formId, key } (a real record) or { values } (typed workflow values). */
     async resolveWorkflowVersion(workflowId, versionId, body) {
-      const { data } = await client.post(`${workflowVersion(workflowId, versionId)}/resolve`, body, {
-        retryRead: true,
-      })
+      const { data } = await client.post(
+        `${workflowVersion(workflowId, versionId)}/resolve`,
+        body,
+        {
+          retryRead: true,
+        },
+      )
       return readResolveResult(data)
     },
     /** Read-only simulation (M6): nothing is saved or sent. `at` is an optional ISO moment. */
     async simulateWorkflowVersion(workflowId, versionId, body) {
-      const { data } = await client.post(`${workflowVersion(workflowId, versionId)}/simulate`, body, {
-        retryRead: true,
-      })
+      const { data } = await client.post(
+        `${workflowVersion(workflowId, versionId)}/simulate`,
+        body,
+        {
+          retryRead: true,
+        },
+      )
       return readSimulationResult(data)
     },
     async workflowHistory(workflowId, versionId, { signal } = {}) {
@@ -456,11 +464,12 @@ export function createWf2Service({ client }) {
         params: { rowVersion: rowVersionOf(rowVersion) },
       })
     },
-    async previewDraftTemplate(config, fields = {}, history = []) {
+    async previewDraftTemplate(config, fields = {}, history = [], eventCode = null) {
       const { data } = await client.post(`${BASE}/templates/preview-draft`, {
         config,
         fields,
         history,
+        ...(eventCode ? { eventCode } : {}),
       })
       return readRenderedEmail(data)
     },

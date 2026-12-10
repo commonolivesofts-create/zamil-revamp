@@ -90,15 +90,30 @@ describe('V2 template rules and rendering', () => {
       subject,
       '[TEST] Personnel Requisition REQ-000123 needs your approval | طلب REQ-000123',
     );
-    assert.ok(!html.includes('<img'), 'values are escaped');
+    assert.ok(!html.includes('<img src=x'), 'field HTML is escaped');
     assert.ok(html.includes('&lt;b&gt;bold?&lt;/b&gt;'), 'configured text never becomes markup');
     assert.ok(
-      html.includes('<a href="https://app.example.com/workflow-manager-v2">Open the task</a>'),
+      html.includes('&lt;img src=x onerror=alert(1)&gt;'),
+      'field markup is escaped in body and metadata',
+    );
+    assert.ok(
+      html.includes('href="https://app.example.com/workflow-manager-v2"') &&
+        html.includes('>Open the task</a>'),
+      'task action button link rendered',
     );
     assert.ok(html.includes('dir="rtl"') && html.includes('lang="ar"'));
     assert.ok(html.includes('<table'), 'detail lines render as a table');
-    assert.ok(html.includes('Zamil Plastics') && html.includes('>ZP<'), 'shared branded header');
-    assert.ok(html.includes('background:#0b4a36'), 'consistent brand bar');
+    assert.ok(
+      html.includes('Zamil Digitalization') &&
+        html.includes('Workflow Manager v1.1.0') &&
+        html.includes('https://app.example.com/zamil-logo.png'),
+      'design system header with accessible company logo',
+    );
+    assert.ok(html.includes('background-color:#146B36'), 'Zamil Corporate primary bar');
+    assert.ok(html.includes('background-color:#F1F3F5'), 'Design System neutral outer canvas');
+    assert.ok(html.includes('Request summary'), 'standard request summary block');
+    assert.ok(html.includes('Zamil Plastic Industries Co.'), 'Design System corporate footer');
+    assert.ok(html.includes('class="zrv-mail-btn"'), 'styled action button wrapper');
     assert.ok(text.includes('Sample item | 1'));
     assert.ok(text.includes('Links require sign-in'));
   });
@@ -122,12 +137,214 @@ describe('V2 template rules and rendering', () => {
       html.includes('Approval history') && html.includes('SUBMITTED'),
       'history table rendered',
     );
-    assert.ok(html.includes('background:#0b4a36'), 'tables use the shared brand colour');
-    assert.ok(
-      !html.includes('#e2a214') && !html.includes('#fef0c7'),
-      'no yellow in the Zamil theme',
-    );
+    assert.ok(html.includes('background-color:#F1F3F5'), 'tables use Design System table header');
     assert.ok(text.includes('Costs') && text.includes('Basic salary | 5000 | Per month'));
+  });
+
+  it('renders Email Design System themes, modes, widths, and components (buttons, messages, cards, timeline)', () => {
+    const events = [
+      ['TASK_ASSIGNED', 'Approval Request', '#80510F', 'View request'],
+      ['APPROVED', 'Request Approved', '#236344', 'View details'],
+      ['REJECTED', 'Request Rejected', '#9B343B', 'View details'],
+      ['REMINDER', 'Pending Approval Reminder', '#80510F', 'View request'],
+      ['AUTO_APPROVED', 'Auto-Approval Notification', '#275A83', 'View details'],
+      ['SUBMITTED', 'Request Submitted Confirmation', '#275A83', 'View details'],
+      ['TRANSFERRED', 'Workflow Forwarded to Next Approver', '#80510F', 'View request'],
+    ];
+
+    for (const [eventCode, expectedHeading, expectedSemanticColor, expectedCta] of events) {
+      const ctx = sampleContext({ linkBase: 'https://portal.zamil.test', eventCode });
+      const { html, text } = renderTemplate(
+        {
+          subject: { en: `${expectedHeading}: {{request.reference}}`, ar: null },
+          body: {
+            en: 'Dear {{requester.name}},\n\nPlease note update for {{form.name}} ({{request.reference}}).',
+            ar: null,
+          },
+        },
+        ctx,
+        { eventCode },
+      );
+
+      assert.ok(html.includes('https://portal.zamil.test/zamil-logo.png'), `${eventCode} logo url`);
+      assert.ok(html.includes(expectedHeading), `${eventCode} header title`);
+      assert.ok(html.includes(expectedSemanticColor), `${eventCode} semantic token color`);
+      assert.ok(html.includes('Request summary'), `${eventCode} request summary card`);
+      assert.ok(html.includes('Request number'), `${eventCode} request number label`);
+      assert.ok(html.includes('Request type'), `${eventCode} request type label`);
+      assert.ok(html.includes(expectedCta), `${eventCode} CTA label`);
+      assert.ok(
+        html.includes('automated email from Workflow Manager'),
+        `${eventCode} footer notice`,
+      );
+      assert.ok(text.includes('Links require sign-in'), `${eventCode} text footer`);
+    }
+
+    const componentConfig = {
+      subject: { en: 'Action: {{form.name}} {{btn.primary}}', ar: null },
+      body: {
+        en: '{{msg.warning}}\n\n{{card.stage}}\n\n{{btn.actions}}\n\n{{wf.timeline}}\n\n{{ui.divider}}\n\n{{ui.signature}}',
+        ar: null,
+      },
+      recipients: { to: [{ type: 'CONTEXT', who: 'TASK_ASSIGNEES' }], cc: [], bcc: [] },
+      design: { theme: 'imperial-navy', mode: 'dark', width: '800' },
+    };
+    const findings = validateTemplate(componentConfig, 'TASK_ASSIGNED');
+    assert.ok(
+      findings.some((f) => f.code === 'COMPONENT_IN_SUBJECT'),
+      'rejects component tokens inside subject',
+    );
+    const rendered = renderTemplate(
+      { ...componentConfig, subject: { en: 'Action: {{form.name}}', ar: null } },
+      sampleContext({ linkBase: 'https://portal.zamil.test', eventCode: 'TASK_ASSIGNED' }),
+      { eventCode: 'TASK_ASSIGNED' },
+    );
+    assert.ok(rendered.html.includes('#A9C4E2'), 'Imperial Navy dark mode primary token applied');
+    assert.ok(rendered.html.includes('max-width:800px'), '800px email width applied');
+    assert.ok(rendered.html.includes('Attention required'), 'msg.warning alert rendered');
+    assert.ok(rendered.html.includes('Current stage'), 'card.stage rendered');
+    assert.ok(
+      rendered.html.includes('>Approve</a>') && rendered.html.includes('>Reject</a>'),
+      'btn.actions rendered both buttons',
+    );
+    assert.ok(rendered.html.includes('SUBMITTED'), 'wf.timeline rendered workflow steps');
+  });
+
+  it('validates and interpolates dynamic fields inside custom table cells and {{table.N}} tokens', () => {
+    const tableConfig = {
+      subject: { en: 'Approval: {{form.name}}', ar: null },
+      body: { en: 'Summary:\n\n{{table.1}}', ar: null },
+      recipients: { to: [{ type: 'CONTEXT', who: 'TASK_ASSIGNEES' }], cc: [], bcc: [] },
+      tables: [
+        {
+          label: 'Custom Allocation',
+          columns: ['Field', 'Value'],
+          rows: [
+            ['Requested By', '{{requester.name}}'],
+            ['Division', '{{field.division}}'],
+            ['Budget', '{{field.missingKey}}'],
+          ],
+          style: { stripe: true, bordered: true, compact: true },
+        },
+      ],
+    };
+
+    assert.deepEqual(fieldPlaceholders(tableConfig), ['division', 'missingKey']);
+    const tableFindings = validateTemplate(tableConfig, 'TASK_ASSIGNED', [{ key: 'division' }]);
+    assert.ok(
+      tableFindings.some(
+        (f) => f.path === 'tables[0].rows[2][1]' && f.code === 'FIELD_PLACEHOLDER_UNKNOWN',
+      ),
+      'reports unknown field inside custom table cell',
+    );
+
+    const validConfig = {
+      ...tableConfig,
+      tables: [
+        {
+          ...tableConfig.tables[0],
+          rows: [
+            ['Requested By', '{{requester.name}}'],
+            ['Division', '{{field.division}}'],
+            ['Status', '{{status.badge}}'],
+          ],
+        },
+      ],
+    };
+    const { html, text } = renderTemplate(
+      validConfig,
+      sampleContext({ fields: { division: 'FPP BU' }, eventCode: 'TASK_ASSIGNED' }),
+      { eventCode: 'TASK_ASSIGNED' },
+    );
+    assert.ok(html.includes('Custom Allocation'), 'custom table heading rendered');
+    assert.ok(html.includes('Sample Requester'), 'requester.name resolved inside table cell');
+    assert.ok(html.includes('FPP BU'), 'field.division resolved inside table cell');
+    assert.ok(html.includes('Pending approval'), 'status.badge rendered inside table cell');
+    assert.ok(text.includes('Division | FPP BU'), 'plain text table resolved cell placeholder');
+  });
+
+  it('validates and renders typography, status indicators, document, security, and KPI components', () => {
+    const config = {
+      subject: { en: 'Security & KPI digest for {{request.reference}}', ar: null },
+      body: {
+        en: [
+          '{{tx.heading}}',
+          '{{tx.greeting}}',
+          '{{tx.ordered}}',
+          '{{tx.list}}',
+          '{{status.success}}',
+          '{{status.warning}}',
+          '{{status.error}}',
+          '{{status.info}}',
+          '{{status.progress}}',
+          '{{status.neutral}}',
+          '{{doc.card}}',
+          '{{doc.revision}}',
+          '{{sec.otp}}',
+          '{{sec.alert}}',
+          '{{kpi.group}}',
+          '{{kpi.comparison}}',
+          '{{kpi.breakdown}}',
+          '{{kpi.bars}}',
+          '{{table.1}}',
+        ].join('\n\n'),
+        ar: null,
+      },
+      recipients: { to: [{ type: 'CONTEXT', who: 'REQUESTER' }], cc: [], bcc: [] },
+      tables: [
+        {
+          label: 'Matrix',
+          columns: ['Status', 'Stage'],
+          rows: [
+            ['{{status.success}}', 'Finance'],
+            ['{{status.error}}', 'Compliance'],
+          ],
+        },
+      ],
+    };
+    assert.deepEqual(validateTemplate(config, 'SUBMITTED'), []);
+
+    const subjectBlock = {
+      ...config,
+      subject: { en: '{{kpi.bars}}', ar: null },
+      body: { en: 'Body', ar: null },
+    };
+    assert.ok(
+      validateTemplate(subjectBlock, 'SUBMITTED').some((f) => f.code === 'COMPONENT_IN_SUBJECT'),
+    );
+
+    const nestedDoc = {
+      ...config,
+      body: { en: '{{table.1}}', ar: null },
+      tables: [{ label: 'Bad', columns: ['Col'], rows: [['{{sec.otp}}']] }],
+    };
+    assert.ok(
+      validateTemplate(nestedDoc, 'SUBMITTED').some((f) => f.code === 'COMPONENT_IN_TABLE'),
+    );
+
+    const { html } = renderTemplate(
+      config,
+      sampleContext({
+        fields: {
+          fileName: '<script>xss</script>Policy.pdf',
+          otpCode: '918273',
+          completedCount: '64',
+          pendingCount: '11',
+          overdueCount: '2',
+        },
+        eventCode: 'SUBMITTED',
+      }),
+      { eventCode: 'SUBMITTED' },
+    );
+    assert.ok(!html.includes('<script>xss</script>'), 'dynamic document field is escaped');
+    assert.ok(html.includes('&lt;script&gt;xss&lt;/script&gt;Policy.pdf'));
+    assert.ok(html.includes('918273'), 'OTP rendered');
+    assert.ok(html.includes('Approved'), 'semantic success badge rendered');
+    assert.ok(html.includes('Rejected'), 'semantic error badge rendered');
+    assert.ok(html.includes('Workflow Distribution (%)'), 'kpi.bars rendered');
+    assert.ok(html.includes('Approved / Completed — 76%'), 'percentage bars rendered');
+    assert.ok(html.includes('Completed'), 'kpi.group rendered');
+    assert.ok(html.includes('One-Time Verification Code'), 'sec.otp title rendered');
   });
 });
 
@@ -221,6 +438,85 @@ describe('V2 template API (M4b)', () => {
     assert.equal(version.versionNo, 2);
   });
 
+  it('persists Email Design System settings and components through save, draft preview, publish, and delivery', async () => {
+    const vocab = ok(await f.get('/lookups/template-vocabulary'));
+    for (const token of [
+      'btn.primary',
+      'btn.actions',
+      'msg.warning',
+      'card.request',
+      'wf.timeline',
+    ]) {
+      assert.ok(
+        vocab.placeholders.some((p) => p.name === token),
+        `${token} exposed in production vocabulary`,
+      );
+    }
+
+    const template = ok(
+      await f.send('post', '/templates', {
+        templateCode: 'DESIGN_SYSTEM_PROD',
+        templateName: 'Design System Template',
+        eventCode: 'TASK_ASSIGNED',
+      }),
+      201,
+    );
+    const v = template.versions[0];
+    const prodConfig = {
+      subject: { en: 'Review {{form.name}} {{request.reference}}', ar: null },
+      body: {
+        en: 'Dear approver,\n\n{{msg.warning}}\n\n{{card.request}}\n\n{{btn.actions}}\n\n{{wf.timeline}}\n\n{{ui.divider}}\n\n{{ui.signature}}',
+        ar: null,
+      },
+      recipients: { to: [{ type: 'CONTEXT', who: 'TASK_ASSIGNEES' }], cc: [], bcc: [] },
+      tables: [],
+      design: { theme: 'imperial-navy', mode: 'dark', width: '800' },
+    };
+
+    let detail = ok(
+      await f.send('put', vpath(template.templateId, v.templateVersionId), {
+        config: prodConfig,
+        rowVersion: v.rowVersion,
+      }),
+    );
+    assert.deepEqual(detail.config.design, prodConfig.design);
+    assert.deepEqual(codes(detail.findings, 'ERROR'), []);
+
+    const draftPreview = ok(
+      await f.send('post', '/templates/preview-draft', {
+        config: prodConfig,
+        fields: {},
+        eventCode: 'TASK_ASSIGNED',
+      }),
+    );
+    assert.ok(draftPreview.html.includes('#A9C4E2'));
+    assert.ok(draftPreview.html.includes('max-width:800px'));
+
+    detail = ok(
+      await f.send('post', `${vpath(template.templateId, v.templateVersionId)}/publish-now`, {
+        rowVersion: detail.rowVersion,
+      }),
+    );
+    assert.equal(detail.lifecycleState, 'PUBLISHED');
+
+    const testResult = ok(
+      await f.send('post', `${vpath(template.templateId, v.templateVersionId)}/test-send`, {
+        fields: {},
+      }),
+    );
+    assert.equal(testResult.sent, true);
+    assert.equal(sent.length, 1);
+    assert.ok(sent[0].html.includes('#A9C4E2'), 'delivered SMTP HTML keeps dark theme palette');
+    assert.ok(sent[0].html.includes('max-width:800px'), 'delivered SMTP HTML keeps 800px width');
+    assert.ok(sent[0].html.includes('Attention required'), 'delivered HTML renders msg.warning');
+    assert.ok(sent[0].html.includes('Request summary'), 'delivered HTML renders card.request');
+    assert.ok(
+      sent[0].html.includes('>Approve</a>') && sent[0].html.includes('>Reject</a>'),
+      'delivered HTML renders btn.actions',
+    );
+    assert.ok(!/\{\{(?:btn|msg|card|wf|ui)\./.test(sent[0].html), 'no unrendered component tokens');
+  });
+
   it('publishes a template directly, without a review', async () => {
     const template = ok(
       await f.send('post', '/templates', {
@@ -239,6 +535,25 @@ describe('V2 template API (M4b)', () => {
     assert.equal(published.lifecycleState, 'PUBLISHED');
     const list = ok(await f.get('/templates?eventCode=APPROVED'));
     assert.equal(list[0].publishedVersionNo, 1);
+
+    const draftPreview = ok(
+      await f.send(
+        'post',
+        '/templates/preview-draft',
+        {
+          config: {
+            subject: { en: '', ar: '' },
+            body: { en: '', ar: '' },
+            recipients: { to: [], cc: [], bcc: [] },
+            tables: [],
+          },
+          fields: { division: '', emp_name: 'Ava' },
+          history: [],
+        },
+        'reader',
+      ),
+    );
+    assert.ok(draftPreview.html.includes('Zamil Plastics'));
   });
 
   it('sends a test only to the signed-in user and only with TEMPLATES:RUN', async () => {

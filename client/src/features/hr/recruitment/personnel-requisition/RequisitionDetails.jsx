@@ -15,7 +15,7 @@ const LOADING_SECTIONS = Object.freeze([
     icon: 'clipboard-list',
     description: 'Complete saved record and request details',
     columns: 3,
-    rows: 3,
+    rows: 5,
   },
   {
     title: 'Position & requirements',
@@ -23,7 +23,7 @@ const LOADING_SECTIONS = Object.freeze([
     tone: 'mint',
     description: 'Role, package and candidate requirements',
     columns: 2,
-    rows: 4,
+    rows: 5,
   },
   {
     title: 'Recruitment progress',
@@ -83,6 +83,12 @@ export function RequisitionDetails({ row, onChanged }) {
                   [R.detail.reason, reason],
                   ['Budgeted', yesNo(detail.budgeted)],
                   ['Budgeted salary', detail.budgetedSalary],
+                  ['Requisition type', text(detail.requisitionType)],
+                  ['Positions', detail.headcount == null ? COMMON_TEXT.dash : String(detail.headcount)],
+                  ['Employment type', text(detail.employmentType)],
+                  ['Job grade', text(detail.jobGrade)],
+                  ['Work location', text(detail.workLocation)],
+                  ['Hiring case', text(detail.hiringCaseId)],
                 ]}
               />
               {detail.remark && (
@@ -124,11 +130,18 @@ export function RequisitionDetails({ row, onChanged }) {
                   ],
                   ['Skills', text(detail.skills)],
                   ['Other requirements', text(detail.otherRequirements)],
+                  [
+                    'Salary band (SAR)',
+                    detail.salaryMin == null && detail.salaryMax == null
+                      ? COMMON_TEXT.dash
+                      : `${detail.salaryMin ?? COMMON_TEXT.dash} – ${detail.salaryMax ?? COMMON_TEXT.dash}`,
+                  ],
+                  ['Saudi national required', text(detail.saudizationRequired)],
                 ]}
               />
             </DetailSection>
 
-            {(detail.replacementFor || detail.additionReason) && (
+            {(detail.replacementFor || detail.additionReason || detail.saudizationJustification) && (
               <DetailSection
                 label="Request justification"
                 icon="info"
@@ -141,6 +154,9 @@ export function RequisitionDetails({ row, onChanged }) {
                     ...(detail.replacementFor ? [['Replacement for', detail.replacementFor]] : []),
                     ...(detail.additionReason
                       ? [['Reason for addition', detail.additionReason]]
+                      : []),
+                    ...(detail.saudizationJustification
+                      ? [['Saudization justification', detail.saudizationJustification]]
                       : []),
                   ]}
                 />

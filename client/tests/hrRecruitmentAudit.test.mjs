@@ -45,8 +45,10 @@ const services = (client) => createHrRecruitmentServices({ client })
 test('offer detail and report preserve saved completion and actual acceptance as separate statuses', async () => {
   for (const [stored, expected] of [
     ['Incomplete', 'INCOMPLETE'],
-    ['Complete', 'COMPLETE'],
-    ['Completed', 'COMPLETE'],
+    ['Complete', 'DRAFT'], // legacy saved offer
+    ['Draft', 'DRAFT'],
+    ['Sent', 'SENT'],
+    ['Completed', 'COMPLETED'],
     ['Accepted', 'ACCEPTED'],
   ]) {
     const data = {
@@ -521,6 +523,9 @@ test('interview lookups load nationalities, requisitions, interviewers and named
         { code: '300000003618190', name: 'FPP' },
       ],
     },
+    'GET /hr/interview-assessments/lookups/candidate-sources': {
+      data: [{ code: 'DIRECT_APPLICATION', name: 'Direct application' }],
+    },
   })
   const signal = new AbortController().signal
   const lookups = await services(client).interviews.getLookups({ signal })
@@ -531,6 +536,9 @@ test('interview lookups load nationalities, requisitions, interviewers and named
   assert.deepEqual(lookups.nationalities, ['Testland'])
   assert.equal(lookups.requisitions[0].requisitionNumber, 'PR-100')
   assert.deepEqual(lookups.employees, ['Sample Interviewer A'])
+  assert.deepEqual(lookups.candidateSources, [
+    { code: 'DIRECT_APPLICATION', name: 'Direct application' },
+  ])
   assert.deepEqual(lookups.lookupErrors, [])
   assert.ok(client.calls.every((call) => call.options.signal === signal))
 })
@@ -547,6 +555,7 @@ test('interview lookups report each failed lookup and still return the others', 
     'GET /hr/interview-assessments/lookups/payroll-units': {
       data: [{ code: '300000003618177', name: 'IPP' }],
     },
+    'GET /hr/interview-assessments/lookups/candidate-sources': { data: [] },
   })
   const lookups = await services(client).interviews.getLookups()
   assert.deepEqual([...lookups.lookupErrors], ['nationalities', 'employees'])

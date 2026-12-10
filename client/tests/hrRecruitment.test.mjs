@@ -92,11 +92,15 @@ test('requisition steps unlock in order, including conditional budget requiremen
     sectionId: '41',
     sectionName: 'Quality Section',
   })
+  // Work location is part of the expanded position-planning step.
+  assert.equal(requisitionProgress(form).unlockedStep, 0)
+  form.workLocation = 'Jeddah'
   assert.equal(requisitionProgress(form).unlockedStep, 1)
   Object.assign(form, {
     reason: 'ADDITION',
     additionReason: 'New production line',
     budgeted: 'yes',
+    saudizationRequired: 'Yes',
   })
   assert.equal(requisitionProgress(form).unlockedStep, 1)
   form.budgetedSalary = '5000'
@@ -166,6 +170,15 @@ test('requisition starts blank with today as needed date and maps answers to bac
     masterDegree: 'no',
     gccExp: '2 - 5',
     workExp: '5 - 10',
+    requisitionType: 'Replacement',
+    headcount: '3',
+    employmentType: 'Contract',
+    jobGrade: 'G-4',
+    workLocation: 'Jeddah',
+    salaryMin: '5000',
+    salaryMax: '7500',
+    saudizationRequired: 'No',
+    saudizationJustification: 'No qualified local candidates',
     ticketStatusChanged: false,
   })
   assert.deepEqual(payload, {
@@ -192,6 +205,15 @@ test('requisition starts blank with today as needed date and maps answers to bac
     other: '',
     remark: '',
     totalPackage: '',
+    requisitionType: 'Replacement',
+    headcount: 3,
+    employmentType: 'Contract',
+    jobGrade: 'G-4',
+    workLocation: 'Jeddah',
+    salaryMin: 5000,
+    salaryMax: 7500,
+    saudizationRequired: 'No',
+    saudizationJustification: 'No qualified local candidates',
   })
 })
 
@@ -233,6 +255,7 @@ test('interview payload keeps API field names, scores and required assessment an
     divisionCode: 'Food',
     interviewTypeCode: 'Personal',
     candidateName: 'Candidate',
+    candidateSource: 'DIRECT_APPLICATION',
     payroll: '300000003618177',
     spec: rated(SPEC_KEYS),
     comp: rated(COMP_KEYS),
@@ -241,6 +264,7 @@ test('interview payload keeps API field names, scores and required assessment an
   assert.equal(validateInterview(form).valid, true)
   const payload = interviewPayload(form)
   assert.equal(payload.requisitionNumber, 'PR-100')
+  assert.equal(payload.candidateSource, 'DIRECT_APPLICATION')
   assert.equal(payload.preScreeningDate, TODAY)
   assert.equal(payload.personalSpecification.conf.rating, 4)
   assert.equal(payload.competency.jrk.rating, 4)
@@ -369,6 +393,7 @@ test('all recruitment services use the supplied API client and validate path IDs
             {
               jobId: '1',
               name: 'Inspector',
+              jobGrade: 'G-4',
               departmentId: '2',
               departmentName: 'Quality',
               sectionId: '3',
@@ -391,6 +416,7 @@ test('all recruitment services use the supplied API client and validate path IDs
     {
       id: '1',
       name: 'Inspector',
+      jobGrade: 'G-4',
       departmentId: '2',
       departmentName: 'Quality',
       sectionId: '3',
@@ -404,6 +430,7 @@ test('all recruitment services use the supplied API client and validate path IDs
     {
       id: '1',
       name: 'Inspector',
+      jobGrade: 'G-4',
       departmentId: '2',
       departmentName: 'Quality',
       sectionId: '3',

@@ -126,6 +126,8 @@ function RewardEditor({ requestor, initial }) {
       : null
 
   const status = record?.status ?? null
+  const formStatus = status
+  const isDraft = formStatus === 'DRAFT'
   const canWrite = permissions.can(
     record ? 'HR.EMPLOYEE_OF_THE_MONTH:UPDATE' : 'HR.EMPLOYEE_OF_THE_MONTH:CREATE',
   )
@@ -199,7 +201,7 @@ function RewardEditor({ requestor, initial }) {
 
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print() },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft },
     {
       icon: 'chart-column',
       label: 'View report',
@@ -211,7 +213,7 @@ function RewardEditor({ requestor, initial }) {
       onClick: () => leave(FORM_PATHS.reward),
     },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },
-  ]
+  ].filter((tool) => tool.visible === undefined || tool.visible)
   const doneSteps = [
     Boolean(form.department && employee && form.activityDate && !duplicate),
     Boolean(criteriaList.length && lines.every((line) => line.rating && line.remark.trim())),
