@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import '@/styles/security-roles.css'
 
@@ -146,6 +146,14 @@ export default function RolesPage() {
     selected && showGrants ? `role-grants:${selected.roleId}` : null,
     (signal) => securityAdminService.listRolePermissions(selected.roleId, { signal }),
   )
+
+  // Grouped once per loaded grant list, not on every keystroke; the filter below follows the
+  // search through useDeferredValue so typing stays responsive on large roles.
+  const groupedGrants = useMemo(
+    () => (Array.isArray(grants.data) ? groupPermissions(grants.data) : null),
+    [grants.data],
+  )
+  const deferredPermissionSearch = useDeferredValue(permissionSearch)
 
   const manageGrants = canAccessRoute(findAppRoute('/security/role-permissions'), access)
 
@@ -434,9 +442,9 @@ export default function RolesPage() {
                       isEmpty={(data) => !data.some((grant) => grant.isActive)}
                     >
                       {(data) => {
-                        const term = permissionSearch.trim().toLowerCase()
+                        const term = deferredPermissionSearch.trim().toLowerCase()
 
-                        const groups = groupPermissions(data)
+                        const groups = (groupedGrants ?? groupPermissions(data))
                           .map((module) => ({
                             ...module,
                             rows: module.rows.filter(

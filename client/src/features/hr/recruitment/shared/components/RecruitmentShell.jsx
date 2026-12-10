@@ -499,25 +499,47 @@ export function RouteCard({ title, note, steps }) {
   )
 }
 
+// The media queries the tilt checks on every pointer move, created once (their `matches` stays
+// current as the device or the user's motion preference changes).
+const lazyMedia = (query) => {
+  let list = null
+  return () => (list ??= window.matchMedia(query))
+}
+const tiltMedia = {
+  hover: lazyMedia('(hover:hover)'),
+  reducedMotion: lazyMedia('(prefers-reduced-motion: reduce)'),
+}
+
 // Dark preview card that tilts towards the pointer (not with reduced motion).
 export function Tilt({ className = '', children, ...rest }) {
   const ref = useRef(null)
+  // Pointer moves arrive faster than frames; the latest position is applied once per animation
+  // frame (one layout read and four style writes per frame instead of per event).
+  const pointer = useRef(null)
+  const frame = useRef(0)
+  useEffect(() => () => window.cancelAnimationFrame(frame.current), [])
   const onMove = (event) => {
-    if (
-      !window.matchMedia('(hover:hover)').matches ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
-      return
-    const node = ref.current
-    const box = node.getBoundingClientRect()
-    const x = (event.clientX - box.left) / box.width
-    const y = (event.clientY - box.top) / box.height
-    node.style.setProperty('--ry', `${((x - 0.5) * 12).toFixed(2)}deg`)
-    node.style.setProperty('--rx', `${((0.5 - y) * 10).toFixed(2)}deg`)
-    node.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`)
-    node.style.setProperty('--my', `${(y * 100).toFixed(1)}%`)
+    if (!tiltMedia.hover().matches || tiltMedia.reducedMotion().matches) return
+    pointer.current = { x: event.clientX, y: event.clientY }
+    if (frame.current) return
+    frame.current = window.requestAnimationFrame(() => {
+      frame.current = 0
+      const node = ref.current
+      const position = pointer.current
+      if (!node || !position) return
+      const box = node.getBoundingClientRect()
+      const x = (position.x - box.left) / box.width
+      const y = (position.y - box.top) / box.height
+      node.style.setProperty('--ry', `${((x - 0.5) * 12).toFixed(2)}deg`)
+      node.style.setProperty('--rx', `${((0.5 - y) * 10).toFixed(2)}deg`)
+      node.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`)
+      node.style.setProperty('--my', `${(y * 100).toFixed(1)}%`)
+    })
   }
   const onLeave = () => {
+    window.cancelAnimationFrame(frame.current)
+    frame.current = 0
+    pointer.current = null
     ref.current?.style.setProperty('--rx', '0deg')
     ref.current?.style.setProperty('--ry', '0deg')
   }

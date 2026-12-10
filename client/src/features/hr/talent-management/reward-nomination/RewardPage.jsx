@@ -43,12 +43,13 @@ import { rewardDemo, rewardService } from './rewardService.js'
 
 const TITLE = 'Employee Reward Nomination'
 const STEPS = ['Nominee', 'Ratings', 'Recommend']
+const MONTH_NAME_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
 const monthName = (iso) =>
-  monthOf(iso)
-    ? new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-        new Date(`${iso}T00:00:00Z`),
-      )
-    : ''
+  monthOf(iso) ? MONTH_NAME_FORMAT.format(new Date(`${iso}T00:00:00Z`)) : ''
 
 export default function RewardPage() {
   return (

@@ -157,7 +157,8 @@ export default function AdminLayout() {
   // -------------------------------------------------------
   // Existing unavailable-action notification
   // -------------------------------------------------------
-  const unavailable = (label) => {
+  // Stable (refs and state setters only), so the memoized Header does not re-render for it.
+  const unavailable = useCallback((label) => {
     if (noticeTimer.current) {
       window.clearTimeout(noticeTimer.current)
     }
@@ -167,7 +168,25 @@ export default function AdminLayout() {
     noticeTimer.current = window.setTimeout(() => setNotice(null), 4000)
 
     setMobileOpen(false)
-  }
+  }, [])
+
+  // Stable shell callbacks for the memoized Sidebar and Header: opening the command palette,
+  // the customizer or a notice no longer re-renders the whole navigation and top bar.
+  const closeMobile = useCallback(() => setMobileOpen(false), [])
+  const openMobile = useCallback(() => setMobileOpen(true), [])
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false)
+
+    document.getElementById('layout-settings-trigger')?.focus()
+  }, [])
+  const openSettings = useCallback(() => {
+    setSettingsOpen(true)
+    setCommandOpen(false)
+  }, [])
+  const openCommand = useCallback(() => {
+    setCommandOpen(true)
+    setSettingsOpen(false)
+  }, [])
 
   // -------------------------------------------------------
   // Existing application shell lifecycle
@@ -245,8 +264,16 @@ export default function AdminLayout() {
   // -------------------------------------------------------
   // Existing keyboard and responsive behavior
   // -------------------------------------------------------
+  // The global listeners read the current overlay state from a ref, so they are registered once
+  // instead of being removed and added again whenever an overlay opens or closes.
+  const overlayState = useRef({ commandOpen, settingsOpen, mobileOpen })
+  useEffect(() => {
+    overlayState.current = { commandOpen, settingsOpen, mobileOpen }
+  }, [commandOpen, settingsOpen, mobileOpen])
+
   useEffect(() => {
     function onKeyDown(event) {
+      const { commandOpen, settingsOpen, mobileOpen } = overlayState.current
       const key = event.key.toLowerCase()
 
       // Ctrl/Cmd + K opens the authorized command palette.
@@ -314,7 +341,7 @@ export default function AdminLayout() {
 
       window.removeEventListener('resize', onResize)
     }
-  }, [commandOpen, settingsOpen, mobileOpen])
+  }, [])
 
   // -------------------------------------------------------
   // Application layout
@@ -331,7 +358,7 @@ export default function AdminLayout() {
         </a>
 
         {/* Existing Sidebar */}
-        <Sidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
+        <Sidebar mobileOpen={mobileOpen} onMobileClose={closeMobile} />
 
         {/* Existing main application area */}
         <div
@@ -339,7 +366,7 @@ export default function AdminLayout() {
           className="min-h-screen transition-[padding] duration-300 lg:pl-72"
         >
           <Header
-            onMobileOpen={() => setMobileOpen(true)}
+            onMobileOpen={openMobile}
             mobileOpen={mobileOpen}
             sidebarMode={preferences.sidebarMode}
             setSidebarMode={preferences.setSidebarMode}
@@ -349,19 +376,9 @@ export default function AdminLayout() {
             setNotificationAlertsEnabled={preferences.setNotificationAlertsEnabled}
             layoutSettingsOpen={settingsOpen}
             settingsOpen={settingsOpen}
-            onCloseSettings={() => {
-              setSettingsOpen(false)
-
-              document.getElementById('layout-settings-trigger')?.focus()
-            }}
-            onOpenSettings={() => {
-              setSettingsOpen(true)
-              setCommandOpen(false)
-            }}
-            onOpenCommand={() => {
-              setCommandOpen(true)
-              setSettingsOpen(false)
-            }}
+            onCloseSettings={closeSettings}
+            onOpenSettings={openSettings}
+            onOpenCommand={openCommand}
             onUnavailable={unavailable}
           />
 

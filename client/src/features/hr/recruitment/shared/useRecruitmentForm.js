@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import {
   normalizeSuccessFeedback,
@@ -60,7 +60,10 @@ export function useRecruitmentForm({
   const [serverErrors, setServerErrors] = useState({})
   const fieldErrors = activeRecruitmentErrors(serverErrors, form)
 
-  const dirty = JSON.stringify(form) !== baseline
+  // Serialised only when the answers change, not on every render (step, notices, dialogs); the
+  // appraisal form carries signature images, so this string can be tens of KB.
+  const serializedForm = useMemo(() => JSON.stringify(form), [form])
+  const dirty = serializedForm !== baseline
   const set = (key) => (eventOrValue) => {
     const value = eventOrValue?.target ? eventOrValue.target.value : eventOrValue
     setForm((current) => ({ ...current, [key]: value }))

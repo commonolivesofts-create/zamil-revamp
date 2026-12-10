@@ -728,13 +728,15 @@ export function SearchableLookup({
   const selected = options.find((option) => option.code === value)
   const busy = loading || searchPending
   const statusText = loading ? loadingLabel : searchPending ? 'Searching options…' : ''
+  // The query is normalised once, not once per option.
+  const needle = query.trim().toLocaleLowerCase()
   const matches = busy
     ? []
     : searching
       ? options.filter((option) =>
           `${option.name} ${option.description ?? ''} ${option.searchText ?? ''}`
             .toLocaleLowerCase()
-            .includes(query.trim().toLocaleLowerCase()),
+            .includes(needle),
         )
       : options
   const maxVisibleMatches = 80

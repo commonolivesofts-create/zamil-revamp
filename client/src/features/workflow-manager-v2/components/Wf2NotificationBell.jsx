@@ -971,20 +971,32 @@ export function Wf2NotificationView({
     }
 
     positionPanel()
-    window.addEventListener('resize', positionPanel)
-    window.addEventListener('scroll', positionPanel, true)
-    window.visualViewport?.addEventListener('resize', positionPanel)
-    window.visualViewport?.addEventListener('scroll', positionPanel)
+    // Scroll and resize fire many times per frame and every call forces a layout read; measure
+    // at most once per animation frame, with passive listeners so scrolling is never blocked.
+    let frame = 0
+    const schedule = () => {
+      if (frame) return
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        positionPanel()
+      })
+    }
+    const scrollOptions = { capture: true, passive: true }
+    window.addEventListener('resize', schedule, { passive: true })
+    window.addEventListener('scroll', schedule, scrollOptions)
+    window.visualViewport?.addEventListener('resize', schedule, { passive: true })
+    window.visualViewport?.addEventListener('scroll', schedule, { passive: true })
     const observer =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(positionPanel)
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule)
     if (triggerRef.current) observer?.observe(triggerRef.current)
     if (panelRef.current) observer?.observe(panelRef.current)
 
     return () => {
-      window.removeEventListener('resize', positionPanel)
-      window.removeEventListener('scroll', positionPanel, true)
-      window.visualViewport?.removeEventListener('resize', positionPanel)
-      window.visualViewport?.removeEventListener('scroll', positionPanel)
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('resize', schedule, { passive: true })
+      window.removeEventListener('scroll', schedule, scrollOptions)
+      window.visualViewport?.removeEventListener('resize', schedule, { passive: true })
+      window.visualViewport?.removeEventListener('scroll', schedule, { passive: true })
       observer?.disconnect()
     }
   }, [open, pageMode, notifications.status, notifications.data, readStatus])

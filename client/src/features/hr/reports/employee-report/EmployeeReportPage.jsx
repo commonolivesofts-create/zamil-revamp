@@ -38,7 +38,9 @@ const TOP = 5
 const realOptions = (list) => list.filter((item) => item.value !== 'ALL')
 const date = (value) => (value ? enDate(value) : COMMON_TEXT.dash)
 const yesNo = (value) => (value ? F.yes : F.no)
-const rate = (value) => new Intl.NumberFormat('en', { maximumFractionDigits: 2 }).format(value)
+// Created once: rate() runs for every row.
+const RATE_FORMAT = new Intl.NumberFormat('en', { maximumFractionDigits: 2 })
+const rate = (value) => RATE_FORMAT.format(value)
 const statusPill = (row) =>
   row.status ? (
     <Pill tone={row.status === 'Active' ? 'ok' : 'warn'}>{row.status}</Pill>
