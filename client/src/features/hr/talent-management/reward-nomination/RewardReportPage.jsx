@@ -10,7 +10,7 @@ import {
   Hint,
   Twin,
 } from '@/features/hr/recruitment/shared/components/InsightCards.jsx'
-import { ES_COMMON_TEXT as C } from '../../employee-services/shared/hrEmployeeServicesText.js'
+import { ES_COMMON_TEXT as C } from '../../employee-services/shared/esCommonText.js'
 import { FORM_PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
 import { RECORD_STATUSES, STATUS_TEXT, STATUS_TONE } from '../../employee-services/shared/formRecords.js'
 import { DEPARTMENT_TEXT } from './rewardModel.js'

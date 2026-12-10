@@ -4,15 +4,18 @@ import { isIsoDate } from '../../recruitment/shared/hrFormat.js'
 // The date in Arabic on the Umm al-Qura (Hijri) calendar, e.g. for the form
 // header; '' for an invalid date. Calendar dates are taken as UTC so the
 // browser's time zone never moves them.
+// Created on first use and reused: forms format this date on every render.
+let hijriFormat = null
 export function hijriDate(iso) {
   if (!isIsoDate(iso)) return ''
-  return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', {
+  hijriFormat ??= new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', {
     weekday: 'long',
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',
     timeZone: 'UTC',
-  }).format(new Date(`${iso}T00:00:00Z`))
+  })
+  return hijriFormat.format(new Date(`${iso}T00:00:00Z`))
 }
 
 // Rows of a list view: status tab, then a case-insensitive search over

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import usePermissions from '@/features/access/usePermissions.js'
 import { describeFailure } from '../adminFeedback.js'
 import {
@@ -35,13 +35,33 @@ export default function RoleGrantDialog({
   const state = grantDialogState({ catalog, grants })
   const usable = state.kind === 'ready'
   const data = usable ? state.data : null
-  // Only IDs that are still selectable against the current data are counted and submitted.
-  const chosen = usable ? validSelection(selected, data) : []
-  const labels = new Map(
-    usable
-      ? grantOptions(data.catalog, data.grants).map((item) => [item.permissionId, item.key])
-      : [],
+  // The catalogue is flattened once per loaded data, not several times per keystroke: the labels,
+  // the selectable IDs and the filtered list below all reuse it.
+  const catalogData = catalog.data
+  const grantData = grants.data
+  const allOptions = useMemo(
+    () => (usable ? grantOptions(catalogData, grantData ?? []) : []),
+    [usable, catalogData, grantData],
   )
+  const selectable = useMemo(
+    () =>
+      new Set(
+        allOptions.filter((item) => item.grantState !== 'granted').map((item) => item.permissionId),
+      ),
+    [allOptions],
+  )
+  const labels = useMemo(
+    () => new Map(allOptions.map((item) => [item.permissionId, item.key])),
+    [allOptions],
+  )
+  // Typing stays responsive while the (possibly long) filtered list catches up.
+  const deferredSearch = useDeferredValue(search)
+  const visibleOptions = useMemo(
+    () => (usable ? grantOptions(catalogData, grantData ?? [], deferredSearch) : []),
+    [usable, catalogData, grantData, deferredSearch],
+  )
+  // Only IDs that are still selectable against the current data are counted and submitted.
+  const chosen = usable ? validSelection(selected, data, selectable) : []
   const labelOf = (id) => labels.get(id) ?? `permission ${id}`
 
   const submit = async () => {
@@ -100,13 +120,15 @@ export default function RoleGrantDialog({
               ) : (
                 usable && (
                   <PermissionMultiPicker
-                    options={grantOptions(data.catalog, data.grants, search)}
+                    options={visibleOptions}
                     selected={chosen}
                     selectedLabels={chosen.map(labelOf)}
                     search={search}
                     onSearch={setSearch}
                     onToggle={(id) =>
-                      setSelected((current) => toggleGrant(validSelection(current, data), id, data))
+                      setSelected((current) =>
+                        toggleGrant(validSelection(current, data, selectable), id, data),
+                      )
                     }
                     disabled={action.pending}
                   />

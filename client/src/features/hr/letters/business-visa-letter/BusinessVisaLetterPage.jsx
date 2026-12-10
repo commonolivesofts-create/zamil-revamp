@@ -13,7 +13,7 @@ import {
 } from '@/features/hr/recruitment/shared/components/RecruitmentInputs.jsx'
 import { EmployeePicker } from '@/features/hr/recruitment/shared/components/EmployeePicker.jsx'
 import { RecruitmentShell } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
-import { ES_COMMON_TEXT as C } from '../../employee-services/shared/hrEmployeeServicesText.js'
+import { ES_COMMON_TEXT as C } from '../../employee-services/shared/esCommonText.js'
 import {
   BUSINESS_VISA_LETTER_PATHS as PATHS,
   LETTERS_BREADCRUMB,
@@ -21,7 +21,7 @@ import {
 import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
 import { warmEmployeeList } from '../../employee-services/shared/employeeList.js'
-import { NO_IDENTIFY } from '../../employee-services/shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../../employee-services/shared/noIdentify.js'
 import '@/styles/hr-business-visa-letter.css'
 import {
   RESOURCE,

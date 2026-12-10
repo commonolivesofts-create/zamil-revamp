@@ -4,7 +4,7 @@
 // offer, and the interviewer notes. Nothing here combines the two score groups
 // or orders the candidates — a comparison shows recorded evidence, and the
 // decision stays with HR.
-import { INTERVIEW_TEXT } from '../shared/hrRecruitmentText.js'
+import { INTERVIEW_TEXT } from '../shared/text/interviewText.js'
 import { enDate, formatAmount } from '../shared/hrFormat.js'
 import {
   BANDS,

@@ -1,5 +1,5 @@
 import { ConfirmDialog } from '@/features/security-administration/components/AdminUi.jsx'
-import { COMMON_TEXT } from '../hrRecruitmentText.js'
+import { COMMON_TEXT } from '../text/commonText.js'
 
 // Confirmation before leaving a form (a new blank form, its report, Home)
 // clears unsaved answers.

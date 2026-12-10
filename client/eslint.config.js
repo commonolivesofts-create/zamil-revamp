@@ -7,7 +7,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 export default defineConfig([
   // Vendor scripts are copied unchanged from the purchased Orvexa template.
   // They are not React application source and must not be linted as ESM.
-  globalIgnores(['dist', 'public/orvexa/assets/vendor/**']),
+  globalIgnores(['dist', 'scripts/vendor/**']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [

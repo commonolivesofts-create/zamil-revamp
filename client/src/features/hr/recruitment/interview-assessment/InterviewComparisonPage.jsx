@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { getApiUnavailableError, subscribeApiRetry } from '@/services/api/apiEvents.js'
-import { INTERVIEW_TEXT } from '../shared/hrRecruitmentText.js'
+import { INTERVIEW_TEXT } from '../shared/text/interviewText.js'
 import { businessToday, initials } from '../shared/hrFormat.js'
 import { CreateEmploymentOffer } from './CreateEmploymentOffer.jsx'
 import {

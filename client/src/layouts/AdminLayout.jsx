@@ -1,5 +1,6 @@
 import {
   Suspense,
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -12,8 +13,12 @@ import { Link, Outlet, useLocation } from 'react-router'
 
 import Sidebar from '@/components/layout/Sidebar.jsx'
 import Header from '@/components/layout/Header.jsx'
-import LayoutCustomizer from '@/components/layout/LayoutCustomizer.jsx'
-import CommandPalette from '@/components/layout/CommandPalette.jsx'
+// The command palette (Ctrl+K) and the layout customizer are not needed for the first paint:
+// their chunks load once the browser is idle, or at once when the user opens one first.
+const loadCommandPalette = () => import('@/components/layout/CommandPalette.jsx')
+const loadLayoutCustomizer = () => import('@/components/layout/LayoutCustomizer.jsx')
+const CommandPalette = lazy(loadCommandPalette)
+const LayoutCustomizer = lazy(loadLayoutCustomizer)
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 
 import useOrvexaLayout from '@/hooks/useOrvexaLayout.js'
@@ -30,8 +35,35 @@ import {
 } from '@/services/api/apiEvents.js'
 
 import { NavigationRevealProvider } from '@/components/navigation/NavigationRevealContext.jsx'
+import { findAppRoute } from '@/config/appNavigation.js'
 
 import '@/styles/workspace.css'
+
+// Pages that keep their filters, sort, paging or view in the URL and read them on every
+// render. A search-only change (setSearchParams) must not remount them: the remount re-ran
+// every request on the page and dropped typed text, focus and scroll. Every other route
+// still remounts on each navigation (location.key), e.g. HR forms that read ?id= once.
+const SEARCH_STATE_ROUTES = new Set([
+  'dashboard',
+  'user-accounts',
+  'user-roles',
+  'permission-overrides',
+  'hr-recruitment-dashboard',
+  'hr-talent-dashboard',
+  'hr-orientation-report',
+  'workflow-forms',
+  'workflow-data-sources',
+  'workflow-source-versions',
+  'wf2-forms',
+  'wf2-workflows',
+  'wf2-templates',
+  'wf2-my-delegations',
+  'wf2-delegations',
+  'wf2-problems',
+  'wf2-emails',
+  'wf2-monitor',
+  'wf2-worklist',
+])
 
 export default function AdminLayout() {
   const location = useLocation()
@@ -61,6 +93,10 @@ export default function AdminLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
+  // Mounted (closed) from the first idle moment on, so the customizer's open transition runs
+  // the first time too; opening either one earlier mounts it at once.
+  const [shellExtrasIdle, setShellExtrasIdle] = useState(false)
+  const shellExtrasReady = shellExtrasIdle || settingsOpen || commandOpen
   const [notice, setNotice] = useState(null)
   const [contentReloadKey, setContentReloadKey] = useState(0)
   const [retryingContent, setRetryingContent] = useState(false)
@@ -121,7 +157,8 @@ export default function AdminLayout() {
   // -------------------------------------------------------
   // Existing unavailable-action notification
   // -------------------------------------------------------
-  const unavailable = (label) => {
+  // Stable (refs and state setters only), so the memoized Header does not re-render for it.
+  const unavailable = useCallback((label) => {
     if (noticeTimer.current) {
       window.clearTimeout(noticeTimer.current)
     }
@@ -131,7 +168,25 @@ export default function AdminLayout() {
     noticeTimer.current = window.setTimeout(() => setNotice(null), 4000)
 
     setMobileOpen(false)
-  }
+  }, [])
+
+  // Stable shell callbacks for the memoized Sidebar and Header: opening the command palette,
+  // the customizer or a notice no longer re-renders the whole navigation and top bar.
+  const closeMobile = useCallback(() => setMobileOpen(false), [])
+  const openMobile = useCallback(() => setMobileOpen(true), [])
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false)
+
+    document.getElementById('layout-settings-trigger')?.focus()
+  }, [])
+  const openSettings = useCallback(() => {
+    setSettingsOpen(true)
+    setCommandOpen(false)
+  }, [])
+  const openCommand = useCallback(() => {
+    setCommandOpen(true)
+    setSettingsOpen(false)
+  }, [])
 
   // -------------------------------------------------------
   // Existing application shell lifecycle
@@ -181,6 +236,20 @@ export default function AdminLayout() {
   // Existing body scroll locking
   // -------------------------------------------------------
   useEffect(() => {
+    const ready = () => {
+      void loadCommandPalette()
+      void loadLayoutCustomizer()
+      setShellExtrasIdle(true)
+    }
+    if (typeof window.requestIdleCallback === 'function') {
+      const handle = window.requestIdleCallback(ready, { timeout: 3000 })
+      return () => window.cancelIdleCallback(handle)
+    }
+    const timer = window.setTimeout(ready, 1500)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
     document.documentElement.classList.toggle('mobile-sidebar-open', mobileOpen)
 
     document.body.classList.toggle('overflow-hidden', mobileOpen || settingsOpen || commandOpen)
@@ -195,8 +264,16 @@ export default function AdminLayout() {
   // -------------------------------------------------------
   // Existing keyboard and responsive behavior
   // -------------------------------------------------------
+  // The global listeners read the current overlay state from a ref, so they are registered once
+  // instead of being removed and added again whenever an overlay opens or closes.
+  const overlayState = useRef({ commandOpen, settingsOpen, mobileOpen })
+  useEffect(() => {
+    overlayState.current = { commandOpen, settingsOpen, mobileOpen }
+  }, [commandOpen, settingsOpen, mobileOpen])
+
   useEffect(() => {
     function onKeyDown(event) {
+      const { commandOpen, settingsOpen, mobileOpen } = overlayState.current
       const key = event.key.toLowerCase()
 
       // Ctrl/Cmd + K opens the authorized command palette.
@@ -264,7 +341,7 @@ export default function AdminLayout() {
 
       window.removeEventListener('resize', onResize)
     }
-  }, [commandOpen, settingsOpen, mobileOpen])
+  }, [])
 
   // -------------------------------------------------------
   // Application layout
@@ -281,7 +358,7 @@ export default function AdminLayout() {
         </a>
 
         {/* Existing Sidebar */}
-        <Sidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
+        <Sidebar mobileOpen={mobileOpen} onMobileClose={closeMobile} />
 
         {/* Existing main application area */}
         <div
@@ -289,7 +366,7 @@ export default function AdminLayout() {
           className="min-h-screen transition-[padding] duration-300 lg:pl-72"
         >
           <Header
-            onMobileOpen={() => setMobileOpen(true)}
+            onMobileOpen={openMobile}
             mobileOpen={mobileOpen}
             sidebarMode={preferences.sidebarMode}
             setSidebarMode={preferences.setSidebarMode}
@@ -299,19 +376,9 @@ export default function AdminLayout() {
             setNotificationAlertsEnabled={preferences.setNotificationAlertsEnabled}
             layoutSettingsOpen={settingsOpen}
             settingsOpen={settingsOpen}
-            onCloseSettings={() => {
-              setSettingsOpen(false)
-
-              document.getElementById('layout-settings-trigger')?.focus()
-            }}
-            onOpenSettings={() => {
-              setSettingsOpen(true)
-              setCommandOpen(false)
-            }}
-            onOpenCommand={() => {
-              setCommandOpen(true)
-              setSettingsOpen(false)
-            }}
+            onCloseSettings={closeSettings}
+            onOpenSettings={openSettings}
+            onOpenCommand={openCommand}
             onUnavailable={unavailable}
           />
 
@@ -376,7 +443,11 @@ export default function AdminLayout() {
               >
                 <div className="zrv-main-route-content">
                   <Suspense
-                    key={`${location.pathname}:${location.key}`}
+                    key={
+                      SEARCH_STATE_ROUTES.has(findAppRoute(location.pathname)?.id)
+                        ? location.pathname
+                        : `${location.pathname}:${location.key}`
+                    }
                     fallback={<RouteLoading />}
                   >
                     <Outlet />
@@ -394,35 +465,41 @@ export default function AdminLayout() {
 
         {/* Existing command palette */}
         {commandOpen && (
-          <CommandPalette
-            open
-            onClose={() => {
-              setCommandOpen(false)
+          <Suspense fallback={null}>
+            <CommandPalette
+              open
+              onClose={() => {
+                setCommandOpen(false)
 
-              document.getElementById('command-trigger')?.focus()
-            }}
-          />
+                document.getElementById('command-trigger')?.focus()
+              }}
+            />
+          </Suspense>
         )}
 
         {/* Existing layout customizer */}
-        <LayoutCustomizer
-          open={settingsOpen}
-          onClose={() => {
-            setSettingsOpen(false)
+        {shellExtrasReady && (
+          <Suspense fallback={null}>
+            <LayoutCustomizer
+              open={settingsOpen}
+              onClose={() => {
+                setSettingsOpen(false)
 
-            document.getElementById('layout-settings-trigger')?.focus()
-          }}
-          sidebarMode={preferences.sidebarMode}
-          setSidebarMode={preferences.setSidebarMode}
-          sidebarTone={preferences.sidebarTone}
-          setSidebarTone={preferences.setSidebarTone}
-          accentTheme={preferences.accentTheme}
-          setAccentTheme={preferences.setAccentTheme}
-          density={preferences.density}
-          setDensity={preferences.setDensity}
-          motion={preferences.motion}
-          setMotion={preferences.setMotion}
-        />
+                document.getElementById('layout-settings-trigger')?.focus()
+              }}
+              sidebarMode={preferences.sidebarMode}
+              setSidebarMode={preferences.setSidebarMode}
+              sidebarTone={preferences.sidebarTone}
+              setSidebarTone={preferences.setSidebarTone}
+              accentTheme={preferences.accentTheme}
+              setAccentTheme={preferences.setAccentTheme}
+              density={preferences.density}
+              setDensity={preferences.setDensity}
+              motion={preferences.motion}
+              setMotion={preferences.setMotion}
+            />
+          </Suspense>
+        )}
 
         {/* Existing notification area */}
         <div

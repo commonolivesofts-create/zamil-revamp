@@ -16363,6 +16363,74 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/global:
+    get:
+      operationId: wf2GetGlobalTemplates
+      tags:
+        - Workflow Manager V2
+      summary: Global email templates summary
+      description: Active global template assignments across all 12 workflow events and coverage across active workflows. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW`.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Global template coverage summary
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/global-standard:
+    post:
+      operationId: wf2ApplyGlobalStandard
+      tags:
+        - Workflow Manager V2
+      summary: Apply unified global email format to all forms
+      description: Ensures standardized Zamil Corporate Design System global templates exist for all workflow events and pushes them to all active and draft workflows right away. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.TEMPLATES:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                resetOverrides:
+                  type: boolean
+                overwriteCustom:
+                  type: boolean
+      responses:
+        '200':
+          description: Global email standard applied
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/templates/preview-draft:
     post:
       operationId: wf2PreviewTemplateDraft
@@ -16424,6 +16492,50 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}/apply-global:
+    post:
+      operationId: wf2ApplyGlobalTemplate
+      tags:
+        - Workflow Manager V2
+      summary: Set one published template as global for all forms
+      description: Marks the active published template as global for its workflow event and updates all non-retired workflows right away. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.TEMPLATES:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                resetOverrides:
+                  type: boolean
+      responses:
+        '200':
+          description: Template applied globally
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/templates/{templateId}:

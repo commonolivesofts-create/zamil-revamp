@@ -30,7 +30,8 @@ import {
 } from '../../employee-services/shared/hrEmployeeServicesText.js'
 import { hrEmployeeServices } from '../../employee-services/shared/hrEmployeeServicesService.js'
 import { ES_PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
-import { NO_IDENTIFY, useEmployeeServicesUser } from '../../employee-services/shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../../employee-services/shared/noIdentify.js'
+import { useEmployeeServicesUser } from '../../employee-services/shared/useEmployeeServicesUser.js'
 import { lockedStepsOf, problemsInStep } from '../../employee-services/shared/stepGating.js'
 import '@/styles/hr-employee-services.css'
 import {

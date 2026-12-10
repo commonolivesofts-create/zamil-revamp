@@ -293,4 +293,23 @@ describe('V2 runtime problem recovery (E5)', () => {
     const resolved = ok(await f.get('/exceptions?status=RESOLVED', 'recovery'));
     assert.equal(resolved[0].resolutionNote, 'Default route added');
   });
+
+  it('delivers standardized Global emails on existing live forms immediately after apply-global', async () => {
+    const { f, ok, submit, delivery } = await setupLiveForm({ levels: twoLevels, emails: {} });
+    const res = ok(
+      await f.send('post', '/templates/global-standard', {
+        resetOverrides: true,
+        overwriteCustom: true,
+      }),
+    );
+    assert.equal(res.appliedEvents, 12);
+    const out = await submit(5);
+    await delivery;
+    assert.ok(out.queuedEmails.length >= 1, 'global emails queued on live workflow');
+    const subjects = f.wf2.state().outbox.map((row) => row.subject);
+    assert.ok(
+      subjects.some((s) => s.includes('Approval Required: Personnel Requisition (5)')),
+      `expected global TASK_ASSIGNED subject, got ${JSON.stringify(subjects)}`,
+    );
+  });
 });

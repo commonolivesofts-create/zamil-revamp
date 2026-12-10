@@ -20,10 +20,10 @@ import {
   StepHead,
   Tilt,
 } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
-import { ES_COMMON_TEXT as C } from '../../employee-services/shared/hrEmployeeServicesText.js'
+import { ES_COMMON_TEXT as C } from '../../employee-services/shared/esCommonText.js'
 import { FORM_PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
 import { STATUS_TEXT, isEditable } from '../../employee-services/shared/formRecords.js'
-import { NO_IDENTIFY } from '../../employee-services/shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../../employee-services/shared/noIdentify.js'
 import { RatingChips } from '../../employee-services/shared/FormParts.jsx'
 import { errorsInStep, lockedStepsOf } from '../../employee-services/shared/stepGating.js'
 import '@/styles/hr-employee-services.css'
@@ -43,12 +43,13 @@ import { rewardDemo, rewardService } from './rewardService.js'
 
 const TITLE = 'Employee Reward Nomination'
 const STEPS = ['Nominee', 'Ratings', 'Recommend']
+const MONTH_NAME_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
 const monthName = (iso) =>
-  monthOf(iso)
-    ? new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-        new Date(`${iso}T00:00:00Z`),
-      )
-    : ''
+  monthOf(iso) ? MONTH_NAME_FORMAT.format(new Date(`${iso}T00:00:00Z`)) : ''
 
 export default function RewardPage() {
   return (

@@ -207,6 +207,7 @@ export function snapshotOf({
   levels,
   requester,
   emails,
+  emailOverrides = [],
   versions,
   lines = [],
 }) {
@@ -230,6 +231,7 @@ export function snapshotOf({
       fyi: l.fyi.map(person),
     })),
     emails,
+    emailOverrides,
     versions,
     lines,
   };

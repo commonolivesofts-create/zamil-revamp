@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
 import { Feedback, Field } from '@/features/security-administration/components/AdminUi.jsx'
@@ -24,7 +24,11 @@ export default function FormEditor({
 }) {
   const [draft, setDraft] = useState(initial)
   const [errors, setErrors] = useState({})
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial)
+  // Compared only when the draft or the record changes, not on every render.
+  const dirty = useMemo(
+    () => draft !== initial && JSON.stringify(draft) !== JSON.stringify(initial),
+    [draft, initial],
+  )
   const shown = { ...errors, ...action.fieldErrors }
   const disabled = readOnly || action.pending
   const set = (name) => (event) =>

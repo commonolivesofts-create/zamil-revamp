@@ -1,4 +1,12 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
@@ -7,11 +15,13 @@ import FindingsPanel from '../components/FindingsPanel.jsx'
 import SearchSelect from '../components/SearchSelect.jsx'
 import { WF2, describeWf2Failure } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
+import { loadPublishedMapping } from '../wf2PublishedMapping.js'
 import { Wf2Feedback } from '../components/Wf2Ui.jsx'
 import {
   DESIGN_THEMES,
   allUnknownPlaceholders,
   buildComponentGroups,
+  buildGlobalFormatConfig,
   buildPlaceholderGroups,
   renderLocalEmailPreview,
   replacePlaceholderToken,
@@ -401,12 +411,8 @@ export default function TemplateEditor({
   )
   const mapping = useResource(
     selectedFormId ? `wf2-tpl-mapping:${selectedFormId}` : null,
-    async (signal) => {
-      const versions = await wf2Service.listMappings(selectedFormId, { signal })
-      const published = versions.find((version) => version.lifecycleState === 'PUBLISHED')
-      if (!published) return null
-      return wf2Service.getMapping(selectedFormId, published.mappingId, { signal })
-    },
+    // Shared with the page, which starts it as soon as the form is known.
+    async () => (await loadPublishedMapping(selectedFormId))?.detail ?? null,
   )
 
   const [language, setLanguage] = useState('en')
@@ -433,6 +439,7 @@ export default function TemplateEditor({
   const [sendState, setSendState] = useState(null)
 
   const liveSeq = useRef(0)
+  const liveRequest = useRef(null)
   const frameRef = useRef(null)
   const subjectRef = useRef(null)
   const bodyRef = useRef(null)
@@ -730,40 +737,72 @@ export default function TemplateEditor({
     ],
     [mergedSamples],
   )
+  // The previews follow the design a moment behind typing, so keystrokes stay responsive.
+  const previewConfig = useDeferredValue(config)
+  // The client-side render (about 750 lines of HTML building) is shown only with images blocked
+  // or until the server preview has answered, so it is not built on every keystroke otherwise.
+  const localPreviewNeeded = blockImages || !live.email
   const localPreviewEmail = useMemo(
     () =>
-      renderLocalEmailPreview(config, mergedSamples, fieldSamples(), previewHistory, {
-        eventCode,
-        blockImages,
-      }),
-    [config, mergedSamples, fieldSamples, previewHistory, eventCode, blockImages],
+      localPreviewNeeded
+        ? renderLocalEmailPreview(previewConfig, mergedSamples, fieldSamples(), previewHistory, {
+            eventCode,
+            blockImages,
+          })
+        : null,
+    [
+      localPreviewNeeded,
+      previewConfig,
+      mergedSamples,
+      fieldSamples,
+      previewHistory,
+      eventCode,
+      blockImages,
+    ],
   )
   const displayedEmail = blockImages ? localPreviewEmail : (live.email ?? localPreviewEmail)
 
   const fetchPreview = useCallback(
     async (sequence) => {
+      // A newer preview replaces the one still on its way.
+      liveRequest.current?.abort()
+      const controller = new AbortController()
+      liveRequest.current = controller
       try {
         const email = await wf2Service.previewDraftTemplate(
-          config,
+          previewConfig,
           fieldSamples(),
           previewHistory,
           eventCode,
+          { signal: controller.signal },
         )
-        if (sequence === liveSeq.current) setLive({ pending: false, email, error: null })
+        if (sequence !== liveSeq.current) return
+        // An unchanged result keeps the same object, so the preview frame is not reloaded.
+        setLive((current) =>
+          current.email &&
+          !current.pending &&
+          !current.error &&
+          current.email.html === email.html &&
+          current.email.subject === email.subject
+            ? current
+            : { pending: false, email, error: null },
+        )
       } catch (error) {
+        if (controller.signal.aborted) return
         if (sequence === liveSeq.current) {
           setLive({ pending: false, email: null, error: describeWf2Failure(error) })
         }
       }
     },
-    [config, fieldSamples, previewHistory, eventCode],
+    [previewConfig, fieldSamples, previewHistory, eventCode],
   )
 
   useEffect(() => {
     const sequence = ++liveSeq.current
-    const timer = window.setTimeout(() => fetchPreview(sequence), 250)
+    const timer = window.setTimeout(() => fetchPreview(sequence), 500)
     return () => window.clearTimeout(timer)
   }, [fetchPreview])
+  useEffect(() => () => liveRequest.current?.abort(), [])
 
   const triggerPreviewNow = () => {
     const sequence = ++liveSeq.current
@@ -1113,6 +1152,24 @@ export default function TemplateEditor({
               </label>
             </div>
 
+            <label className="zrv-wf2-check zrv-wf2-tplglobalcheck">
+              <input
+                type="checkbox"
+                checked={config.isGlobal === true}
+                disabled={readOnly}
+                onChange={(event) =>
+                  onChange({
+                    ...config,
+                    isGlobal: event.target.checked,
+                  })
+                }
+              />
+              <span>
+                Global Email Standard — apply automatically across all forms for{' '}
+                <b>{eventCode || 'this event'}</b>
+              </span>
+            </label>
+
             <label className="zrv-wf2-tplfield">
               <span className="zrv-wf2-tplfield__head">
                 <span>Email Subject {language === 'en' && <em className="zrv-wf2-req">*</em>}</span>
@@ -1196,6 +1253,18 @@ export default function TemplateEditor({
                     <OrvexaIcon name="layout-grid" className="size-4" />
                     Components
                     <span className="zrv-wf2-tplbtn__badge">{quickComponentList.length}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary zrv-wf2-tplbtn"
+                    title="Populate unified Zamil Corporate Design System layout for this event"
+                    onClick={() => {
+                      onChange(buildGlobalFormatConfig(eventCode, config))
+                      flashDrop()
+                    }}
+                  >
+                    <OrvexaIcon name="sparkles" className="size-4" />
+                    Use Global Format
                   </button>
                   <div className="zrv-wf2-tplinsertbox">
                     <SearchSelect

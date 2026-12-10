@@ -13,6 +13,7 @@ import { formHandlerRegistry, resolveHandler } from '../integration/formHandlers
 import { createGenericHandlers } from '../integration/genericHandler.js';
 import { createResolverEngine } from '../resolvers/resolverEngine.js';
 import * as defaultTemplates from '../templates/templates.repository.js';
+import { TEMPLATE_EVENTS } from '../templates/templateModel.js';
 import { isUniqueViolation } from '../wf2.errors.js';
 import * as defaultWorkflows from '../workflows/workflows.repository.js';
 import { selectRoute } from '../workflows/workflowModel.js';
@@ -267,14 +268,29 @@ export function createSubmissionService({
       ? ((await resolver.resolvePeople(c, [{ type: 'REQUESTER' }], ctx)).people[0] ?? null)
       : null;
 
-    // Template versions are pinned now: a later publication never changes this request's mails.
+    // Template versions are resolved cleanly: unless overridden per form, active Global templates
+    // take precedence so all forms send the exact same standardized email format right away.
     const emails = {};
-    const chosen = Object.entries(config.emails ?? {});
-    const pinned = await templates.findPublishedVersionsByCodes(
-      c,
-      chosen.map(([, templateCode]) => templateCode),
-    );
-    for (const [event, templateCode] of chosen) {
+    const emailOverrides = Array.isArray(config.emailOverrides) ? config.emailOverrides : [];
+    const overrideSet = new Set(emailOverrides);
+    const globalByEvent = templates.findGlobalPublishedByEvents
+      ? await templates.findGlobalPublishedByEvents(c)
+      : new Map();
+    const chosenCodes = [];
+    const eventSources = {};
+    for (const event of TEMPLATE_EVENTS) {
+      if (!overrideSet.has(event) && globalByEvent.has(event)) {
+        const g = globalByEvent.get(event);
+        emails[event] = g.isActive
+          ? { templateCode: g.templateCode, templateVersionId: g.templateVersionId }
+          : null;
+      } else if (config.emails?.[event]) {
+        eventSources[event] = config.emails[event];
+        chosenCodes.push(config.emails[event]);
+      }
+    }
+    const pinned = await templates.findPublishedVersionsByCodes(c, chosenCodes);
+    for (const [event, templateCode] of Object.entries(eventSources)) {
       const template = pinned.get(templateCode);
       emails[event] = template?.isActive
         ? { templateCode, templateVersionId: template.templateVersionId }
@@ -316,6 +332,7 @@ export function createSubmissionService({
           levels,
           requester,
           emails,
+          emailOverrides,
           lines: linesTables(mapping.config, assembled.lines),
           versions: {
             workflowId: binding.workflowId,

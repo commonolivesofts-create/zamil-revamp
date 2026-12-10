@@ -21,7 +21,9 @@ import * as defaultDirectory from '../workflows/directory.repository.js';
 import * as defaultWorkflows from '../workflows/workflows.repository.js';
 import * as defaultRepository from './templates.repository.js';
 import {
+  TEMPLATE_EVENTS,
   fieldPlaceholders,
+  globalTemplateConfigFor,
   renderTemplate,
   sampleContext,
   validateTemplate,
@@ -38,91 +40,23 @@ import {
  *     to the signed-in user's own address — or, on TEST, to the approved test mailbox — and is
  *     marked [TEST]. It never e-mails other people.
  */
-const STARTER_CONTENT = Object.freeze({
-  SUBMITTED: {
-    subject: 'Request Submitted: {{form.name}} ({{request.reference}})',
-    body: 'Dear {{requester.name}},\n\nYour {{form.name}} request ({{request.reference}}) has been submitted successfully and routed for approval.\n\n{{link.form}}\n\nApproval history\n{{history}}',
-  },
-  TASK_ASSIGNED: {
-    subject: 'Approval Required: {{form.name}} ({{request.reference}})',
-    body: 'Dear {{task.assignee}},\n\n{{form.name}} {{request.reference}} submitted by {{requester.name}} is awaiting your review at {{level.name}}.\n\n{{link.task}}\n\nApproval history\n{{history}}',
-  },
-  REMINDER: {
-    subject: 'Reminder — Approval Pending: {{form.name}} ({{request.reference}})',
-    body: 'Dear {{task.assignee}},\n\nThis is a reminder that {{form.name}} {{request.reference}} from {{requester.name}} is pending your action at {{level.name}} (due {{task.dueAt}}).\n\n{{link.task}}',
-  },
-  ESCALATED: {
-    subject: 'Escalation Notice: {{form.name}} ({{request.reference}})',
-    body: 'Dear colleague,\n\n{{form.name}} {{request.reference}} from {{requester.name}} has been escalated at {{level.name}} for immediate review.\n\n{{link.task}}',
-  },
-  TRANSFERRED: {
-    subject: 'Workflow Forwarded: {{form.name}} ({{request.reference}})',
-    body: 'Dear {{task.assignee}},\n\n{{form.name}} {{request.reference}} has been forwarded to you by {{action.actor}} at {{level.name}}.\n\nRemarks: {{action.comment}}\n\n{{link.task}}',
-  },
-  APPROVED: {
-    subject: 'Request Approved: {{form.name}} ({{request.reference}})',
-    body: 'Dear {{requester.name}},\n\nYour {{form.name}} request ({{request.reference}}) has been approved by {{action.actor}}.\n\nRemarks: {{action.comment}}\n\n{{link.form}}\n\nApproval history\n{{history}}',
-  },
-  REJECTED: {
-    subject: 'Request Rejected: {{form.name}} ({{request.reference}})',
-    body: 'Dear {{requester.name}},\n\nYour {{form.name}} request ({{request.reference}}) was declined by {{action.actor}}.\n\nReason: {{action.comment}}\n\n{{link.form}}\n\nApproval history\n{{history}}',
-  },
-  RETURNED: {
-    subject: 'Returned for Correction: {{form.name}} ({{request.reference}})',
-    body: 'Dear {{requester.name}},\n\nYour {{form.name}} request ({{request.reference}}) was returned for correction by {{action.actor}}.\n\nFeedback: {{action.comment}}\n\n{{link.form}}',
-  },
-  CANCELLED: {
-    subject: 'Request Cancelled: {{form.name}} ({{request.reference}})',
-    body: 'Dear {{requester.name}},\n\nYour {{form.name}} request ({{request.reference}}) has been cancelled.\n\n{{link.form}}',
-  },
-  FYI: {
-    subject: 'For Your Information: {{form.name}} ({{request.reference}})',
-    body: 'Dear colleague,\n\nYou are copied for awareness on {{form.name}} {{request.reference}} at {{level.name}}.\n\n{{link.task}}',
-  },
-  RFI_REQUESTED: {
-    subject: 'Information Requested: {{form.name}} ({{request.reference}})',
-    body: 'Dear colleague,\n\nAdditional information is requested regarding {{form.name}} {{request.reference}}.\n\nQuestion: {{rfi.question}}\n\n{{link.task}}',
-  },
-  RFI_ANSWERED: {
-    subject: 'Information Provided: {{form.name}} ({{request.reference}})',
-    body: 'Dear colleague,\n\nRequested information was provided for {{form.name}} {{request.reference}}.\n\nResponse: {{rfi.answer}}\n\n{{link.task}}',
-  },
-});
-
-const STARTER = Object.freeze({
-  subject: { en: '{{form.name}} {{request.reference}}', ar: null },
-  body: {
-    en: 'Dear colleague,\n\n{{form.name}} {{request.reference}} from {{requester.name}} needs your attention.\n\n{{link.task}}\n\nApproval history\n\n{{history}}',
-    ar: null,
-  },
-  recipients: { to: [{ type: 'CONTEXT', who: 'TASK_ASSIGNEES' }], cc: [], bcc: [] },
-});
-
-const STARTER_RECIPIENT = Object.freeze({
-  SUBMITTED: 'REQUESTER',
-  RESUBMITTED: 'REQUESTER',
-  RESUBMITTED_AFTER_CORRECTION: 'REQUESTER',
-  TASK_ASSIGNED: 'TASK_ASSIGNEES',
-  REMINDER: 'TASK_ASSIGNEES',
-  ESCALATED: 'ESCALATION_TARGET',
-  TRANSFERRED: 'TASK_ASSIGNEES',
-  FYI: 'FYI_RECIPIENTS',
-  RFI_REQUESTED: 'RFI_RECIPIENT',
-  RFI_ANSWERED: 'RFI_REQUESTER',
-  APPROVED: 'REQUESTER',
-  REJECTED: 'REQUESTER',
-  RETURNED: 'REQUESTER',
-  CANCELLED: 'REQUESTER',
+const EVENT_LABELS = Object.freeze({
+  SUBMITTED: 'Request submitted',
+  TASK_ASSIGNED: 'Task assigned',
+  REMINDER: 'Reminder',
+  ESCALATED: 'Escalation',
+  TRANSFERRED: 'Forwarded / reassigned',
+  FYI: 'FYI notification',
+  RFI_REQUESTED: 'Information requested',
+  RFI_ANSWERED: 'Information provided',
+  APPROVED: 'Request approved',
+  REJECTED: 'Request rejected',
+  RETURNED: 'Returned for correction',
+  CANCELLED: 'Request cancelled',
 });
 
 function starterFor(eventCode) {
-  const who = STARTER_RECIPIENT[eventCode] ?? 'REQUESTER';
-  const copy = STARTER_CONTENT[eventCode];
-  return {
-    subject: { en: copy?.subject ?? STARTER.subject.en, ar: null },
-    body: { en: copy?.body ?? STARTER.body.en, ar: null },
-    recipients: { ...STARTER.recipients, to: [{ type: 'CONTEXT', who }] },
-  };
+  return globalTemplateConfigFor(eventCode, { isGlobal: false });
 }
 
 export function createTemplatesService({
@@ -441,9 +375,311 @@ export function createTemplatesService({
           comment,
           hooks: { beforeSubmit: check, beforePublish: check },
         });
+        if (
+          (action === 'PUBLISH' || action === 'PUBLISH_DIRECT') &&
+          version.config?.isGlobal === true &&
+          template.isActive
+        ) {
+          await workflows.applyGlobalEmails(c, {
+            eventTemplates: { [template.eventCode]: template.templateCode },
+            resetOverrides: false,
+            actorUserId: actor.userId,
+          });
+        }
       });
       audit(`WF2_TEMPLATE_${action}`, { templateId, versionId, actorUserId: actor.userId });
       return read((c) => detail(c, templateId, versionId, formId));
+    },
+
+    /** Summarizes active global email templates and coverage across all active workflows. */
+    async getGlobalSummary() {
+      return read(async (c) => {
+        const globalMap = await repository.findGlobalPublishedByEvents(c);
+        const workflowEmails = workflows.listActiveWorkflowEmails
+          ? await workflows.listActiveWorkflowEmails(c)
+          : [];
+        const totalWorkflows = workflowEmails.length;
+        const customizedWorkflows = workflowEmails.filter(
+          (w) => w.emailOverrides.length > 0,
+        ).length;
+        const events = TEMPLATE_EVENTS.map((eventCode) => {
+          const tpl = globalMap.get(eventCode) ?? null;
+          let appliedWorkflows = 0;
+          let customOverrides = 0;
+          for (const wf of workflowEmails) {
+            if (wf.emailOverrides.includes(eventCode)) {
+              customOverrides += 1;
+            } else if (tpl && wf.emails?.[eventCode] === tpl.templateCode) {
+              appliedWorkflows += 1;
+            }
+          }
+          return {
+            eventCode,
+            globalTemplate: tpl
+              ? {
+                  templateId: tpl.templateId,
+                  templateCode: tpl.templateCode,
+                  templateName: tpl.templateName,
+                  versionNo: tpl.versionNo,
+                  isActive: tpl.isActive,
+                }
+              : null,
+            appliedWorkflows,
+            customOverrides,
+            totalWorkflows,
+          };
+        });
+        return { events, totalWorkflows, customizedWorkflows };
+      });
+    },
+
+    /**
+     * Marks an active published template as the Global Standard for its event and pushes it across
+     * all active and draft workflows right away.
+     */
+    async applyGlobalTemplate(actor, templateId, { resetOverrides = true } = {}) {
+      const outcome = await write(async (c) => {
+        const template = await requireTemplate(c, templateId, { forUpdate: true });
+        if (!template.isActive) {
+          throw conflict('TEMPLATE_INACTIVE', 'Activate the template before applying it globally.');
+        }
+        const versions = await repository.listVersions(c, templateId);
+        const open = versions.find((v) => OPEN_STATES.includes(v.lifecycleState));
+        if (open) {
+          throw conflict(
+            'OPEN_VERSION_EXISTS',
+            `Publish or remove version ${open.versionNo} (${open.lifecycleState.toLowerCase()}) before setting this template globally.`,
+          );
+        }
+        const publishedMeta = versions.find((v) => v.lifecycleState === 'PUBLISHED');
+        if (!publishedMeta) {
+          throw conflict(
+            'TEMPLATE_NOT_PUBLISHED',
+            'Publish this template before setting it as the Global Email for all forms.',
+          );
+        }
+        const published = await repository.findVersion(c, publishedMeta.templateVersionId);
+        if (published.config?.isGlobal !== true) {
+          const nextConfig = { ...published.config, isGlobal: true };
+          const check = () => analyze(c, template, nextConfig, null);
+          const nextVersionId = await repository.insertVersion(c, {
+            templateId,
+            config: nextConfig,
+            sha256: sha256(nextConfig),
+            actorUserId: actor.userId,
+          });
+          await publication.transition(c, {
+            type: 'TEMPLATE',
+            versionId: nextVersionId,
+            action: 'PUBLISH_DIRECT',
+            actor,
+            rowVersion: 1,
+            comment: 'Marked as global template for all forms',
+            hooks: { beforeSubmit: check, beforePublish: check },
+          });
+        }
+        // Unmark any previous global template for this event (if it has no open draft).
+        const allPublished = await repository.findPublishedTemplates(c);
+        for (const other of allPublished) {
+          if (
+            other.eventCode === template.eventCode &&
+            other.templateId !== templateId &&
+            other.config?.isGlobal === true
+          ) {
+            const siblings = await repository.listVersions(c, other.templateId);
+            if (!siblings.some((v) => OPEN_STATES.includes(v.lifecycleState))) {
+              const unmarked = { ...other.config, isGlobal: false };
+              const vid = await repository.insertVersion(c, {
+                templateId: other.templateId,
+                config: unmarked,
+                sha256: sha256(unmarked),
+                actorUserId: actor.userId,
+              });
+              await publication.transition(c, {
+                type: 'TEMPLATE',
+                versionId: vid,
+                action: 'PUBLISH_DIRECT',
+                actor,
+                rowVersion: 1,
+                comment: `Replaced as global by ${template.templateCode}`,
+                hooks: {
+                  beforeSubmit: () => analyze(c, other, unmarked, null),
+                  beforePublish: () => analyze(c, other, unmarked, null),
+                },
+              });
+            }
+          }
+        }
+        const applied = await workflows.applyGlobalEmails(c, {
+          eventTemplates: { [template.eventCode]: template.templateCode },
+          resetOverrides,
+          actorUserId: actor.userId,
+        });
+        return {
+          templateId,
+          eventCode: template.eventCode,
+          templateCode: template.templateCode,
+          ...applied,
+        };
+      });
+      audit('WF2_TEMPLATE_APPLIED_GLOBAL', {
+        templateId,
+        actorUserId: actor.userId,
+        updatedWorkflows: outcome.updatedWorkflows,
+      });
+      return outcome;
+    },
+
+    /**
+     * One-click Zamil Enterprise standardization: creates or updates standardized corporate
+     * Design System templates for all 12 workflow events, publishes them as Global, and applies
+     * them to every active and draft workflow across all forms right away.
+     */
+    async applyGlobalStandard(actor, { resetOverrides = true, overwriteCustom = false } = {}) {
+      const outcome = await write(async (c) => {
+        const currentGlobals = await repository.findGlobalPublishedByEvents(c);
+        const eventTemplates = {};
+        let createdTemplates = 0;
+        let updatedTemplates = 0;
+
+        for (const eventCode of TEMPLATE_EVENTS) {
+          const existingGlobal = currentGlobals.get(eventCode);
+          if (existingGlobal && !overwriteCustom) {
+            eventTemplates[eventCode] = existingGlobal.templateCode;
+            continue;
+          }
+          const code = `GLOBAL_${eventCode}`;
+          let tpl = await repository.findTemplateByCode(c, code);
+          if (!tpl) {
+            const tplId = await repository.insertTemplate(c, {
+              templateCode: code,
+              templateName: `${EVENT_LABELS[eventCode] ?? eventCode} (Global)`,
+              eventCode,
+              description: 'Standard Zamil Corporate global email format shared by all forms.',
+              actorUserId: actor.userId,
+            });
+            tpl = await requireTemplate(c, tplId);
+            const config = globalTemplateConfigFor(eventCode, { isGlobal: true });
+            const vid = await repository.insertVersion(c, {
+              templateId: tpl.templateId,
+              config,
+              sha256: sha256(config),
+              actorUserId: actor.userId,
+            });
+            await publication.transition(c, {
+              type: 'TEMPLATE',
+              versionId: vid,
+              action: 'PUBLISH_DIRECT',
+              actor,
+              rowVersion: 1,
+              comment: 'Global Zamil Corporate format initialized',
+              hooks: {
+                beforeSubmit: () => analyze(c, tpl, config, null),
+                beforePublish: () => analyze(c, tpl, config, null),
+              },
+            });
+            createdTemplates += 1;
+            eventTemplates[eventCode] = code;
+            continue;
+          }
+
+          if (!tpl.isActive) {
+            await repository.setTemplateActive(c, tpl.templateId, {
+              isActive: true,
+              rowVersion: tpl.rowVersion,
+              actorUserId: actor.userId,
+            });
+          }
+          const versions = await repository.listVersions(c, tpl.templateId);
+          const open = versions.find((v) => OPEN_STATES.includes(v.lifecycleState));
+          const published = versions.find((v) => v.lifecycleState === 'PUBLISHED');
+          const nextConfig = globalTemplateConfigFor(eventCode, { isGlobal: true });
+
+          if (open && open.lifecycleState === 'DRAFT') {
+            if (overwriteCustom || !published) {
+              await repository.updateVersion(c, open.templateVersionId, {
+                config: nextConfig,
+                sha256: sha256(nextConfig),
+                rowVersion: open.rowVersion,
+                actorUserId: actor.userId,
+              });
+            }
+            const loaded = await repository.findVersion(c, open.templateVersionId);
+            const finalConfig = { ...loaded.config, isGlobal: true };
+            if (loaded.config?.isGlobal !== true) {
+              await repository.updateVersion(c, open.templateVersionId, {
+                config: finalConfig,
+                sha256: sha256(finalConfig),
+                rowVersion: loaded.rowVersion,
+                actorUserId: actor.userId,
+              });
+            }
+            const latestRow = await repository.findVersion(c, open.templateVersionId);
+            await publication.transition(c, {
+              type: 'TEMPLATE',
+              versionId: open.templateVersionId,
+              action: 'PUBLISH_DIRECT',
+              actor,
+              rowVersion: latestRow.rowVersion,
+              comment: 'Global Zamil Corporate format published',
+              hooks: {
+                beforeSubmit: () => analyze(c, tpl, latestRow.config, null),
+                beforePublish: () => analyze(c, tpl, latestRow.config, null),
+              },
+            });
+            updatedTemplates += 1;
+          } else if (published) {
+            const loaded = await repository.findVersion(c, published.templateVersionId);
+            if (overwriteCustom || loaded.config?.isGlobal !== true) {
+              const configToPublish = overwriteCustom
+                ? globalTemplateConfigFor(eventCode, {
+                    isGlobal: true,
+                    recipients: loaded.config?.recipients,
+                  })
+                : { ...loaded.config, isGlobal: true };
+              const vid = await repository.insertVersion(c, {
+                templateId: tpl.templateId,
+                config: configToPublish,
+                sha256: sha256(configToPublish),
+                actorUserId: actor.userId,
+              });
+              await publication.transition(c, {
+                type: 'TEMPLATE',
+                versionId: vid,
+                action: 'PUBLISH_DIRECT',
+                actor,
+                rowVersion: 1,
+                comment: 'Global Zamil Corporate format published',
+                hooks: {
+                  beforeSubmit: () => analyze(c, tpl, configToPublish, null),
+                  beforePublish: () => analyze(c, tpl, configToPublish, null),
+                },
+              });
+              updatedTemplates += 1;
+            }
+          }
+          eventTemplates[eventCode] = code;
+        }
+
+        const applied = await workflows.applyGlobalEmails(c, {
+          eventTemplates,
+          resetOverrides,
+          actorUserId: actor.userId,
+        });
+        return {
+          appliedEvents: Object.keys(eventTemplates).length,
+          createdTemplates,
+          updatedTemplates,
+          ...applied,
+          eventTemplates,
+        };
+      });
+      audit('WF2_GLOBAL_STANDARD_APPLIED', {
+        actorUserId: actor.userId,
+        createdTemplates: outcome.createdTemplates,
+        updatedWorkflows: outcome.updatedWorkflows,
+      });
+      return outcome;
     },
 
     async history(templateId, versionId) {

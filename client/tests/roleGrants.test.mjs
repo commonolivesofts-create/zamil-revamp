@@ -19,6 +19,7 @@ import {
   grantPermissionsSequentially,
   summarizeGrantResults,
   toggleGrant,
+  selectableIds,
   validSelection,
 } from '../src/features/security-administration/roleGrants.js'
 import { CATALOG_ROW_LIMIT } from '../src/features/security-administration/catalogActions.js'
@@ -142,6 +143,10 @@ test('active grants cannot be selected, revoked ones can be reactivated, nothing
     }),
     ['111'],
   )
+  // A precomputed selectable set (the dialog flattens the catalogue once) gives the same result.
+  const refreshed = { catalog, grants: [...grants, { permissionId: '112', isActive: true }] }
+  assert.deepEqual(validSelection(['111', '112'], refreshed, selectableIds(refreshed)), ['111'])
+  assert.deepEqual(validSelection([], data), [])
 })
 
 test('possibly truncated catalogue or grant lists refuse granting', () => {
@@ -503,7 +508,10 @@ test('the page binds dialogs to their role, refuses unavailable or inactive role
     /Loading the role's current grants/,
     'no indefinite custom loading message',
   )
-  assert.match(dialog, /const chosen = usable \? validSelection\(selected, data\) : \[\]/)
+  assert.match(
+    dialog,
+    /const chosen = usable \? validSelection\(selected, data(?:, selectable)?\) : \[\]/,
+  )
   assert.match(dialog, /busy=\{action\.pending\}/, 'cannot be closed while requests are pending')
   assert.match(dialog, /confirmDisabled=\{!usable \|\| !chosen\.length\}/)
   assert.match(

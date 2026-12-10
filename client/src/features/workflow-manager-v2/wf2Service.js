@@ -4,7 +4,6 @@
 // Relative imports keep this module loadable by the Node-native tests.
 import { ApiError, apiClient } from '../../services/api/apiClient.js'
 import {
-  ID_PATTERN,
   check,
   count,
   id,
@@ -19,8 +18,6 @@ import {
   readOutboxItem,
   readSlaRun,
   readRequest,
-  readNotification,
-  readNotificationRead,
   readWorklistItem,
   readRuntimeException,
   readDelegationOptions,
@@ -49,10 +46,16 @@ import {
   readTemplateDetail,
   readTemplateVersionDetail,
   readTemplateVocabulary,
+  readGlobalApplyResult,
+  readGlobalTemplatesSummary,
   readWorkflow,
   readWorkflowDetail,
   readWorkflowVersionDetail,
 } from './wf2Contract.js'
+import { query, segment } from './wf2Request.js'
+import { createWf2NotificationsApi } from './wf2NotificationsApi.js'
+
+export { query, segment }
 
 export const BASE = '/workflow-v2'
 
@@ -67,21 +70,6 @@ export const PUBLICATION_PATHS = Object.freeze([
   'publish-now',
 ])
 
-// Path identifiers are Oracle NUMBER(19,0) values kept as decimal strings.
-export function segment(value, label = 'record') {
-  // IDs are decimal strings on the wire. Some callers hold a numeric ID (URL parsing,
-  // optimistic responses), so normalise it here instead of failing the whole action.
-  if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return String(value)
-  const text = typeof value === 'string' ? value.trim() : ''
-  if (!ID_PATTERN.test(text)) {
-    throw new ApiError('The selected record is invalid.', {
-      code: 'INVALID_ID',
-      details: [{ detail: `Invalid ${label}: ${String(value)}` }],
-    })
-  }
-  return text
-}
-
 const ORACLE_NAME = /^[A-Z][A-Z0-9_$#]{0,127}$/
 // A workflow step (decision, transfer, question, cancellation) writes the whole next level in one
 // transaction; it is given longer than an ordinary call, so a slow database link is not reported
@@ -93,15 +81,6 @@ function oracleName(value) {
     throw new ApiError('The selected source is invalid.', { code: 'INVALID_ID' })
   }
   return value
-}
-
-// Only defined values are sent; empty strings mean "no filter".
-export function query(values) {
-  return Object.fromEntries(
-    Object.entries(values).filter(
-      ([, value]) => value !== undefined && value !== null && value !== '',
-    ),
-  )
 }
 
 export function rowVersionOf(rowVersion) {
@@ -464,13 +443,23 @@ export function createWf2Service({ client }) {
         params: { rowVersion: rowVersionOf(rowVersion) },
       })
     },
-    async previewDraftTemplate(config, fields = {}, history = [], eventCode = null) {
-      const { data } = await client.post(`${BASE}/templates/preview-draft`, {
-        config,
-        fields,
-        history,
-        ...(eventCode ? { eventCode } : {}),
-      })
+    async previewDraftTemplate(
+      config,
+      fields = {},
+      history = [],
+      eventCode = null,
+      { signal } = {},
+    ) {
+      const { data } = await client.post(
+        `${BASE}/templates/preview-draft`,
+        {
+          config,
+          fields,
+          history,
+          ...(eventCode ? { eventCode } : {}),
+        },
+        { signal },
+      )
       return readRenderedEmail(data)
     },
     async previewTemplate(templateId, versionId, fields = {}) {
@@ -508,6 +497,23 @@ export function createWf2Service({ client }) {
       )
       return readTemplateVersionDetail(data)
     },
+    async getGlobalTemplates({ signal } = {}) {
+      const { data } = await client.get(`${BASE}/templates/global`, { signal })
+      return readGlobalTemplatesSummary(data)
+    },
+    async applyGlobalTemplate(templateId, { resetOverrides = true } = {}) {
+      const { data } = await client.post(`${template(templateId)}/apply-global`, {
+        resetOverrides: resetOverrides === true,
+      })
+      return readGlobalApplyResult(data)
+    },
+    async applyGlobalStandard({ resetOverrides = true, overwriteCustom = false } = {}) {
+      const { data } = await client.post(`${BASE}/templates/global-standard`, {
+        resetOverrides: resetOverrides === true,
+        overwriteCustom: overwriteCustom === true,
+      })
+      return readGlobalApplyResult(data)
+    },
     async workflowAction(workflowId, versionId, action, { rowVersion, comment = null }) {
       if (!PUBLICATION_PATHS.includes(action)) {
         throw new ApiError('The selected action is invalid.', { code: 'INVALID_REQUEST' })
@@ -527,30 +533,7 @@ export function createWf2Service({ client }) {
       })
       return readPage(result, readWorklistItem)
     },
-    async listNotifications({ page, pageSize, readStatus, category } = {}, { signal } = {}) {
-      const result = await client.get(`${BASE}/notifications`, {
-        params: query({ page, pageSize, readStatus, category }),
-        signal,
-      })
-      return readPage(result, readNotification)
-    },
-    async unreadNotificationCount({ signal } = {}) {
-      const { data } = await client.get(`${BASE}/notifications/unread-count`, { signal })
-      check(isObject(data))
-      return count(data.unreadCount)
-    },
-    async markNotificationRead(notificationId) {
-      const { data } = await client.post(
-        `${BASE}/notifications/${segment(notificationId, 'notification')}/read`,
-        {},
-      )
-      return readNotificationRead(data)
-    },
-    async markAllNotificationsRead() {
-      const { data } = await client.post(`${BASE}/notifications/read-all`, {})
-      check(isObject(data))
-      return count(data.updatedCount)
-    },
+    ...createWf2NotificationsApi({ client }),
     async getRequest(instanceId, { signal } = {}) {
       const { data } = await client.get(`${BASE}/requests/${segment(instanceId)}`, { signal })
       return readRequest(data)

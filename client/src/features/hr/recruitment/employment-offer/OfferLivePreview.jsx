@@ -1,10 +1,12 @@
-import { COMMON_TEXT, OFFER_TEXT as T } from '../shared/hrRecruitmentText.js'
+import { memo } from 'react'
+import { COMMON_TEXT } from '../shared/text/commonText.js'
+import { OFFER_TEXT as T } from '../shared/text/offerText.js'
 import { arDate, enDate } from '../shared/hrFormat.js'
 import { BENEFIT_KEYS, englishDisplay } from './offerModel.js'
 
 // Live offer preview layout carried over from feat/personnel-requisition-enhancement.
 // The print-ready letter remains a separate component.
-export function OfferLivePreview({ form, language = 'bi', focusRow, offerId }) {
+function OfferLivePreview({ form, language = 'bi', focusRow, offerId }) {
   const currency = 'SAR'
   const placeholder = (value, fallback) =>
     value ? value : <span className="zrv-hr-paper__ph">{fallback}</span>
@@ -138,3 +140,8 @@ export function OfferLivePreview({ form, language = 'bi', focusRow, offerId }) {
     </article>
   )
 }
+
+// Memoized: the offer page re-renders for steps, dialogs and feedback that do not change the
+// letter; it is redrawn only when its answers, language or highlighted row change.
+const MemoOfferLivePreview = memo(OfferLivePreview)
+export { MemoOfferLivePreview as OfferLivePreview }

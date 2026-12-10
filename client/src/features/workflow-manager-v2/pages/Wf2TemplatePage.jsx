@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import useAuth from '@/features/auth/useAuth.js'
@@ -20,6 +20,7 @@ import { TEMPLATE_EVENT_LABELS } from '../wf2DesignModel.js'
 import { publicationActions } from '../wf2MappingModel.js'
 import { PATHS, WF2 } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
+import { loadPublishedMapping } from '../wf2PublishedMapping.js'
 import '@/styles/workflow-manager-v2.css'
 
 const OPEN = ['DRAFT', 'REVIEW', 'APPROVED']
@@ -43,16 +44,33 @@ export default function Wf2TemplatePage() {
   const template = useResource(`wf2-template:${templateId}`, (signal) =>
     wf2Service.getTemplate(templateId, { signal }),
   )
+  // The editor's lookups do not depend on the template, so they load alongside it and are kept
+  // when the editor is replaced after a save.
+  const vocabulary = useResource('wf2-template-vocabulary', (signal) =>
+    wf2Service.templateVocabulary({ signal }),
+  )
+  const resolvers = useResource('wf2-resolvers', (signal) => wf2Service.resolvers({ signal }))
+  const roles = useResource('wf2-roles', (signal) => wf2Service.listRoles({ signal }))
+  const lookupResources = { vocabulary, resolvers, roles }
+  // A saved draft comes back with its new row version and checks; it seeds the reloaded version.
+  const savedVersion = useRef(null)
   const action = useWf2Action()
   const [toggle, setToggle] = useState(false)
   // Kept here so it survives the editor's reload after a save.
   const [flash, setFlash] = useState(null)
   const [editorStatus, setEditorStatus] = useState(null)
   const [confirmPublish, setConfirmPublish] = useState(false)
+  const [confirmGlobalApply, setConfirmGlobalApply] = useState(false)
   const [confirmDeleteTemplate, setConfirmDeleteTemplate] = useState(false)
   const navigate = useNavigate()
   // Opened from a form's set-up (?forForm=): show its trail and return to its emails afterwards.
   const setup = useFormSetup(params.get('forForm'))
+  // The editor's placeholder palette needs this form's published mapping (two requests in a
+  // row); start them now instead of after the template, version and vocabulary have loaded.
+  const prefetchFormId = params.get('forForm')
+  useEffect(() => {
+    if (prefetchFormId && can(WF2.FORMS_VIEW)) loadPublishedMapping(prefetchFormId).catch(() => {})
+  }, [prefetchFormId, can])
 
   return (
     <ResourceState
@@ -155,6 +173,20 @@ export default function Wf2TemplatePage() {
                     <OrvexaIcon name="trash-2" className="size-4" /> Delete template
                   </button>
                 )}
+                {t.isActive && t.publishedVersionNo && can(WF2.TEMPLATES_UPDATE) && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={action.pending}
+                    title="Set this published template as the Global Email for all forms right away."
+                    onClick={() => {
+                      action.reset()
+                      setConfirmGlobalApply(true)
+                    }}
+                  >
+                    <OrvexaIcon name="globe" className="size-4" /> Set Global for All Forms
+                  </button>
+                )}
                 {publishAction && (
                   <button
                     type="button"
@@ -186,9 +218,11 @@ export default function Wf2TemplatePage() {
             )}
             {selected && (
               <VersionEditor
-                key={`${selected.templateVersionId}:${selected.rowVersion}`}
+                key={selected.templateVersionId}
                 template={t}
                 meta={selected}
+                lookupResources={lookupResources}
+                savedVersion={savedVersion}
                 hasOpenVersion={t.versions.some((v) => OPEN.includes(v.lifecycleState))}
                 carry={{ flash, setFlash }}
                 formId={forForm}
@@ -197,7 +231,10 @@ export default function Wf2TemplatePage() {
                   setFlash(null)
                   select(id)
                 }}
-                onChanged={(id) => {
+                onChanged={(id, saved) => {
+                  savedVersion.current = saved
+                    ? { key: `${id}:${saved.rowVersion}`, detail: saved }
+                    : null
                   template.reload()
                   select(id)
                 }}
@@ -216,6 +253,26 @@ export default function Wf2TemplatePage() {
                 pending={action.pending}
                 onClose={() => setConfirmPublish(false)}
                 onConfirm={publish}
+              />
+            )}
+            {confirmGlobalApply && (
+              <ConfirmDialog
+                title="Set as Global Email for All Forms?"
+                description={`Applies "${t.templateName}" as the global ${TEMPLATE_EVENT_LABELS[t.eventCode]} email across every active and draft workflow right away.`}
+                confirmLabel="Apply globally"
+                pending={action.pending}
+                onClose={() => setConfirmGlobalApply(false)}
+                onConfirm={async () => {
+                  const outcome = await action.run(
+                    () => wf2Service.applyGlobalTemplate(t.templateId, { resetOverrides: true }),
+                    {
+                      success: (res) =>
+                        `Applied "${t.templateName}" globally across ${res.updatedWorkflows} workflow(s).`,
+                    },
+                  )
+                  setConfirmGlobalApply(false)
+                  if (outcome.status === 'success') template.reload()
+                }}
               />
             )}
             {confirmDeleteTemplate && (
@@ -273,6 +330,8 @@ export default function Wf2TemplatePage() {
 function VersionEditor({
   template,
   meta,
+  lookupResources,
+  savedVersion,
   hasOpenVersion,
   carry,
   formId,
@@ -280,14 +339,17 @@ function VersionEditor({
   onSelectVersion,
   onChanged,
 }) {
-  const version = useResource(`wf2-tplv:${meta.templateVersionId}:${meta.rowVersion}`, (signal) =>
-    wf2Service.getTemplateVersion(template.templateId, meta.templateVersionId, { formId, signal }),
-  )
-  const vocabulary = useResource('wf2-template-vocabulary', (signal) =>
-    wf2Service.templateVocabulary({ signal }),
-  )
-  const resolvers = useResource('wf2-resolvers', (signal) => wf2Service.resolvers({ signal }))
-  const roles = useResource('wf2-roles', (signal) => wf2Service.listRoles({ signal }))
+  const versionKey = `${meta.templateVersionId}:${meta.rowVersion}`
+  const version = useResource(`wf2-tplv:${versionKey}`, async (signal) => {
+    // The draft just saved is exactly this row version: use the server's answer to the save.
+    const saved = savedVersion.current
+    if (saved?.key === versionKey) return saved.detail
+    return wf2Service.getTemplateVersion(template.templateId, meta.templateVersionId, {
+      formId,
+      signal,
+    })
+  })
+  const { vocabulary, resolvers, roles } = lookupResources
   return (
     <ResourceState
       resource={version}
@@ -344,7 +406,12 @@ function Editor({
   const [config, setConfig] = useState(detail.config)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const editable = detail.lifecycleState === 'DRAFT' && can(WF2.TEMPLATES_UPDATE)
-  const dirty = JSON.stringify(config) !== JSON.stringify(detail.config)
+  // Compared only when the content changes; the unchanged content is the loaded object itself.
+  const savedJson = useMemo(() => JSON.stringify(detail.config), [detail.config])
+  const dirty = useMemo(
+    () => config !== detail.config && JSON.stringify(config) !== savedJson,
+    [config, detail.config, savedJson],
+  )
   const ids = { templateId: template.templateId, versionId: detail.templateVersionId }
   // The header needs the loaded version, its row version and its unsaved/error state.
   useEffect(() => {
@@ -357,9 +424,9 @@ function Editor({
   }, [onEditorStatus, detail.templateVersionId, detail.rowVersion, detail.findings, dirty])
   useEffect(() => () => onEditorStatus(null), [onEditorStatus])
   // After a change the page reloads and this editor is replaced; the message is carried over.
-  const changed = (id, message) => {
+  const changed = (id, message, saved = null) => {
     carry.setFlash(message ? { kind: 'success', message, details: [] } : null)
-    onChanged(id)
+    onChanged(id, saved)
   }
   const reload = () => changed(ids.versionId, null)
   const save = async () => {
@@ -372,7 +439,8 @@ function Editor({
         formId,
       ),
     )
-    if (outcome.status === 'success') changed(ids.versionId, 'Draft saved and checked.')
+    if (outcome.status === 'success')
+      changed(ids.versionId, 'Draft saved and checked.', outcome.value)
   }
 
   return (

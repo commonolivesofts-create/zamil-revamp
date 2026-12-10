@@ -5,7 +5,8 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
 import { recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
-import { COMMON_TEXT, ORIENTATION_TEXT as T } from '../shared/hrRecruitmentText.js'
+import { COMMON_TEXT } from '../shared/text/commonText.js'
+import { ORIENTATION_TEXT as T } from '../shared/text/orientationText.js'
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { businessToday, enDate, initials, isIsoDate } from '../shared/hrFormat.js'
 import { useRecruitmentForm } from '../shared/useRecruitmentForm.js'
@@ -44,25 +45,19 @@ import {
 
 const BASE = '/hr/recruitment/orientation'
 const service = hrRecruitmentServices.orientations
+// Formatters are created once; the schedule formats a date per row on every render.
+const SHORT_DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+})
+const WEEKDAY_FORMAT = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' })
+const MONTH_FORMAT = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' })
 const shortDate = (iso) =>
-  isIsoDate(iso)
-    ? new Intl.DateTimeFormat('en-GB', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        timeZone: 'UTC',
-      }).format(new Date(`${iso}T00:00:00Z`))
-    : ''
-const weekday = (iso) =>
-  new Intl.DateTimeFormat('en-GB', {
-    weekday: 'short',
-    timeZone: 'UTC',
-  }).format(new Date(`${iso}T00:00:00Z`))
-const month = (iso) =>
-  new Intl.DateTimeFormat('en-GB', {
-    month: 'short',
-    timeZone: 'UTC',
-  }).format(new Date(`${iso}T00:00:00Z`))
+  isIsoDate(iso) ? SHORT_DATE_FORMAT.format(new Date(`${iso}T00:00:00Z`)) : ''
+const weekday = (iso) => WEEKDAY_FORMAT.format(new Date(`${iso}T00:00:00Z`))
+const month = (iso) => MONTH_FORMAT.format(new Date(`${iso}T00:00:00Z`))
 const shortTime = (value) => (/^\d{2}:\d{2}/.test(value ?? '') ? value.slice(0, 5) : '')
 const timeRange = (line) => {
   const from = shortTime(line.timeFrom)

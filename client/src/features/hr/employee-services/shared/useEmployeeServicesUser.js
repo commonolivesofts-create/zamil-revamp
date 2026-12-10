@@ -10,4 +10,4 @@ export function useEmployeeServicesUser() {
   useEffect(() => identifyEmployeeServicesUser(user), [user])
   return user
 }
-export const NO_IDENTIFY = () => {}
+export { NO_IDENTIFY } from './noIdentify.js'

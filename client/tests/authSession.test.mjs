@@ -86,15 +86,18 @@ test.afterEach(() => {
   for (const auth of sessions.splice(0)) auth.stop()
 })
 
-test('reload restores the session through /auth/me then /auth/csrf', async () => {
+test('reload restores the session through /auth/me and /auth/csrf in parallel', async () => {
   const ctx = setup()
   assert.equal(ctx.auth.getSnapshot().status, 'loading')
   ctx.auth.start()
-  assert.equal(ctx.fake.calls.length, 1, 'CSRF is requested only after the session is confirmed')
+  assert.deepEqual(
+    ctx.fake.calls.map((c) => c.name),
+    ['getCurrentUser', 'getCsrfToken'],
+    'both independent reads start at once to save a round trip',
+  )
   ctx.fake.last('getCurrentUser').resolve(readCurrentUser(currentUser()))
   await tick()
-  assert.equal(ctx.fake.calls[1].name, 'getCsrfToken')
-  assert.equal(ctx.auth.getSnapshot().status, 'loading')
+  assert.equal(ctx.auth.getSnapshot().status, 'loading', 'waits for the CSRF token')
   ctx.fake.last('getCsrfToken').resolve(RESTORED_TOKEN)
   await tick()
   const state = ctx.auth.getSnapshot()
@@ -140,16 +143,16 @@ test('Strict Mode cleanup aborts the first restore and ignores its late response
   const ctx = setup()
   const stop = ctx.auth.start()
   const first = ctx.fake.last('getCurrentUser')
+  const firstCsrf = ctx.fake.last('getCsrfToken')
   stop()
   assert.equal(first.args[0].signal.aborted, true)
+  assert.equal(firstCsrf.args[0].signal.aborted, true)
   ctx.auth.start()
   first.resolve(readCurrentUser(currentUser()))
+  firstCsrf.resolve(RESTORED_TOKEN)
   await tick()
-  assert.equal(
-    ctx.fake.calls.filter((c) => c.name === 'getCsrfToken').length,
-    0,
-    'stale restore must not continue',
-  )
+  assert.equal(ctx.auth.getSnapshot().status, 'loading', 'stale restore must not continue')
+  assert.equal(ctx.csrfStore.getSessionToken(), null, 'stale CSRF token is not stored')
   ctx.fake.last('getCurrentUser').reject(unauthenticated())
   await tick()
   assert.equal(ctx.auth.getSnapshot().status, 'guest')

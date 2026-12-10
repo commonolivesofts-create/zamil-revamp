@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { navigationSections } from '@/config/appNavigation.js'
 import { BOOK_PAGES } from '@/features/dashboard/dashboardExperience.js'
@@ -288,7 +288,10 @@ function LeafContents({
 
 // Five-page dashboard folio.
 // Existing page-turn behavior is preserved.
-export default function FolioBook({ onNavigate, hrPages = [], onOpenPage }) {
+// A stable default, so the memos below keep their identity when no pages are passed.
+const EMPTY_PAGES = Object.freeze([])
+
+function FolioBook({ onNavigate, hrPages = EMPTY_PAGES, onOpenPage }) {
   const [activeIndex, setActiveIndex] = useState(0)
 
   const [flip, setFlip] = useState(null)
@@ -739,3 +742,6 @@ export default function FolioBook({ onNavigate, hrPages = [], onOpenPage }) {
     </aside>
   )
 }
+
+// Memoized: the home view passes a memoized page list and stable callbacks.
+export default memo(FolioBook)
