@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
 import { useNavigate } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
@@ -82,6 +82,19 @@ export default function RequisitionPage() {
 
 const nameOf = (options, id) => options.find((option) => option.id === id)?.name ?? ''
 
+const jobTitleOption = (item) => ({
+  code: JSON.stringify([item.id, item.departmentId, item.sectionId]),
+  id: item.id,
+  jobId: item.id,
+  departmentId: item.departmentId,
+  departmentName: item.departmentName,
+  sectionId: item.sectionId,
+  sectionName: item.sectionName,
+  jobGrade: item.jobGrade,
+  name: item.name,
+  description: [item.departmentName, item.sectionName].filter(Boolean).join(' | '),
+})
+
 function RequisitionEditor({
   lookups,
   lookupStatus,
@@ -122,6 +135,15 @@ function RequisitionEditor({
       ? `hr-requisition-jobs:${form.departmentId}:${form.sectionId}`
       : null,
     (signal) => service.getJobs(form.departmentId, form.sectionId, { signal }),
+  )
+  // The job-title choices (the EBS list can be long) are built once per list, not on every
+  // keystroke in the form.
+  const scopedJobs =
+    form.departmentId && form.sectionId && !searchAllJobs ? scopedJobsResource.data : null
+  const useScopedJobs = Boolean(form.departmentId && form.sectionId && !searchAllJobs)
+  const jobTitleOptions = useMemo(
+    () => (useScopedJobs ? (scopedJobs ?? []) : jobs).map(jobTitleOption),
+    [useScopedJobs, scopedJobs, jobs],
   )
   const locked = isRequisitionLocked(record?.status) && !lookups.capabilities?.canManageTicket
   const canSave = record
@@ -808,23 +830,7 @@ function RequisitionEditor({
                       : ''
                   }
                   customValue={form.jobTitle}
-                  options={(form.departmentId && form.sectionId && !searchAllJobs
-                    ? (scopedJobsResource.data ?? [])
-                    : jobs
-                  ).map((item) => ({
-                    code: JSON.stringify([item.id, item.departmentId, item.sectionId]),
-                    id: item.id,
-                    jobId: item.id,
-                    departmentId: item.departmentId,
-                    departmentName: item.departmentName,
-                    sectionId: item.sectionId,
-                    sectionName: item.sectionName,
-                    jobGrade: item.jobGrade,
-                    name: item.name,
-                    description: [item.departmentName, item.sectionName]
-                      .filter(Boolean)
-                      .join(' | '),
-                  }))}
+                  options={jobTitleOptions}
                   onChange={(option) => {
                     updateJobTitle(option.name, option)
                     setSearchAllJobs(false)

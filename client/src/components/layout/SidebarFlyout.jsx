@@ -92,20 +92,34 @@ export function SidebarFlyout({
       const maxViewportTop = Math.max(12, window.innerHeight - height - 12)
       const viewTop = Math.min(Math.max(box.top - 10, 12), maxViewportTop)
 
-      setTop(viewTop - hostTop)
+      const next = viewTop - hostTop
+      setTop((current) => (current === next ? current : next))
     }
 
     place()
 
-    window.addEventListener('resize', place)
-    window.addEventListener('scroll', place, true)
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
+    // Scroll and resize fire many times per frame; measure at most once per animation frame,
+    // with passive listeners so scrolling is never blocked.
+    let frame = 0
+    const schedule = () => {
+      if (frame) return
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        place()
+      })
+    }
+    const listenerOptions = { capture: true, passive: true }
+
+    window.addEventListener('resize', schedule, { passive: true })
+    window.addEventListener('scroll', schedule, listenerOptions)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule)
     observer?.observe(anchor)
     if (ref.current) observer?.observe(ref.current)
 
     return () => {
-      window.removeEventListener('resize', place)
-      window.removeEventListener('scroll', place, true)
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('resize', schedule, { passive: true })
+      window.removeEventListener('scroll', schedule, listenerOptions)
       observer?.disconnect()
     }
   }, [anchor, mobile, items.length])

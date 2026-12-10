@@ -45,25 +45,19 @@ import {
 
 const BASE = '/hr/recruitment/orientation'
 const service = hrRecruitmentServices.orientations
+// Formatters are created once; the schedule formats a date per row on every render.
+const SHORT_DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+})
+const WEEKDAY_FORMAT = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' })
+const MONTH_FORMAT = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' })
 const shortDate = (iso) =>
-  isIsoDate(iso)
-    ? new Intl.DateTimeFormat('en-GB', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        timeZone: 'UTC',
-      }).format(new Date(`${iso}T00:00:00Z`))
-    : ''
-const weekday = (iso) =>
-  new Intl.DateTimeFormat('en-GB', {
-    weekday: 'short',
-    timeZone: 'UTC',
-  }).format(new Date(`${iso}T00:00:00Z`))
-const month = (iso) =>
-  new Intl.DateTimeFormat('en-GB', {
-    month: 'short',
-    timeZone: 'UTC',
-  }).format(new Date(`${iso}T00:00:00Z`))
+  isIsoDate(iso) ? SHORT_DATE_FORMAT.format(new Date(`${iso}T00:00:00Z`)) : ''
+const weekday = (iso) => WEEKDAY_FORMAT.format(new Date(`${iso}T00:00:00Z`))
+const month = (iso) => MONTH_FORMAT.format(new Date(`${iso}T00:00:00Z`))
 const shortTime = (value) => (/^\d{2}:\d{2}/.test(value ?? '') ? value.slice(0, 5) : '')
 const timeRange = (line) => {
   const from = shortTime(line.timeFrom)

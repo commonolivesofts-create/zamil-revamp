@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import ExternalNavigationLink from '@/components/navigation/ExternalNavigationLink.jsx'
@@ -10,7 +10,7 @@ import usePermissions from '@/features/access/usePermissions.js'
 import {
   displayName as profileName,
   resolveProfile,
-} from '@/features/dashboard/dashboardExperience.js'
+} from '@/features/dashboard/profileModel.js'
 import Wf2NotificationBell from '@/features/workflow-manager-v2/components/Wf2NotificationBell.jsx'
 import './TopbarControls.css'
 
@@ -52,7 +52,7 @@ function Dropdown({
   )
 }
 
-export default function Header({
+function Header({
   mobileOpen,
   onMobileOpen,
   sidebarMode,
@@ -72,14 +72,16 @@ export default function Header({
   const { user, status, signOut } = useAuth()
   const location = useLocation()
   const access = usePermissions()
-  const profile = resolveProfile(user, status)
+  const profile = useMemo(() => resolveProfile(user, status), [user, status])
   const displayName = profileName(profile)
   const displayEmail = profile.email || (status === 'preview' ? 'Design preview' : '')
   const accountRole =
     [profile.jobTitle, profile.department].filter(Boolean).join(' · ') || 'Signed-in employee'
   const employeeNumber = profile.employeeNumber || null
-  const accountLinks =
-    authorizedNavigation(access).find((section) => section.id === 'account')?.items || []
+  const accountLinks = useMemo(
+    () => authorizedNavigation(access).find((section) => section.id === 'account')?.items || [],
+    [access],
+  )
   const [signOutPending, setSignOutPending] = useState(false)
   const routeKey = `${location.pathname}${location.search}`
   const [menuState, setMenuState] = useState(() => ({ menu: null, routeKey }))
@@ -329,3 +331,7 @@ export default function Header({
     </header>
   )
 }
+
+// Memoized: AdminLayout passes stable callbacks, so opening the palette or a notice does not
+// re-render the top bar.
+export default memo(Header)

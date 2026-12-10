@@ -4,7 +4,7 @@ import {
   initialsOf,
   profileAvatarUrl,
   profileImageEndpoint,
-} from '@/features/dashboard/dashboardExperience.js'
+} from '@/features/dashboard/profileModel.js'
 
 // The avatar is decorative: the person's name is always rendered next to it.
 // A working image is used when the session provides one; otherwise the themed

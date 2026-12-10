@@ -4,6 +4,40 @@
 const BUSINESS_TIME_ZONE = 'Asia/Riyadh'
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
+// Intl formatters are costly to construct and these run per table cell and per render, so each
+// is created once, on first use, and reused.
+const cachedFormat = (create) => {
+  let format = null
+  return () => (format ??= create())
+}
+const businessDateFormat = cachedFormat(
+  () =>
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: BUSINESS_TIME_ZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }),
+)
+const businessTimeFormat = cachedFormat(
+  () =>
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: BUSINESS_TIME_ZONE,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }),
+)
+const enDateFormat = cachedFormat(
+  () =>
+    new Intl.DateTimeFormat('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }),
+)
+
 export const isIsoDate = (value) => {
   if (typeof value !== 'string' || !ISO_DATE.test(value)) return false
   const timestamp = Date.parse(`${value}T00:00:00Z`)
@@ -12,12 +46,7 @@ export const isIsoDate = (value) => {
 
 // Today's calendar date in KSA business time.
 export function businessToday(now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: BUSINESS_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now)
+  const parts = businessDateFormat().formatToParts(now)
   const date = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
   return `${date.year}-${date.month}-${date.day}`
 }
@@ -25,12 +54,7 @@ export function businessToday(now = new Date()) {
 // The current clock time in KSA business time, as HH:mm. Assessments record
 // this automatically; users never type it.
 export function businessNowTime(now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: BUSINESS_TIME_ZONE,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(now)
+  const parts = businessTimeFormat().formatToParts(now)
   const time = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
   return `${time.hour}:${time.minute}`
 }
@@ -39,12 +63,7 @@ const utc = (iso) => new Date(`${iso}T00:00:00Z`)
 
 export function enDate(iso) {
   if (!isIsoDate(iso)) return ''
-  return new Intl.DateTimeFormat('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(utc(iso))
+  return enDateFormat().format(utc(iso))
 }
 
 const ARABIC_DIGITS = Object.freeze(['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'])
