@@ -522,7 +522,8 @@ test('end to end: login challenge, verify with the challenge token, then session
   assert.equal(await auth.signIn({ username: 'zaid', password: 'secret' }), 'mfa_required')
   assert.equal(await auth.verifyMfa('098765'), 'authenticated')
   await auth.startMfaReplacement()
-  const [, login, verify, replace] = calls
+  // Restoration sends /auth/me and /auth/csrf together before the login.
+  const [, , login, verify, replace] = calls
   assert.equal(login.init.headers.has('X-CSRF-Token'), false)
   assert.equal(verify.init.headers.get('X-CSRF-Token'), CHALLENGE_TOKEN)
   assert.equal(replace.init.headers.get('X-CSRF-Token'), SESSION_TOKEN)

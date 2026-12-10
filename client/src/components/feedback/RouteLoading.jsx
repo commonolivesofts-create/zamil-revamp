@@ -1,4 +1,5 @@
 
+import { lazy, Suspense } from 'react'
 import { useLocation } from 'react-router'
 
 import { findAppRoute } from '@/config/appNavigation.js'
@@ -7,9 +8,26 @@ import ContentSkeleton from './ContentSkeleton.jsx'
 
 import DashboardSkeleton from '@/features/dashboard/components/DashboardSkeleton.jsx'
 
-import RecruitmentDashboardSkeleton from '@/features/hr/recruitment/recruitment-dashboard/RecruitmentDashboardSkeleton.jsx'
+// The HR dashboard skeletons import their dashboards' stylesheets (~350 KB of
+// CSS). Loading them lazily keeps that CSS out of the entry bundle, which every
+// page (login included) downloads before first paint.
+const RecruitmentDashboardSkeleton = lazy(
+  () => import('@/features/hr/recruitment/recruitment-dashboard/RecruitmentDashboardSkeleton.jsx'),
+)
 
-import TalentDashboardSkeleton from '@/features/hr/talent-management/talent-dashboard/TalentDashboardSkeleton.jsx'
+const TalentDashboardSkeleton = lazy(
+  () => import('@/features/hr/talent-management/talent-dashboard/TalentDashboardSkeleton.jsx'),
+)
+
+// A lazy skeleton must not suspend the route's own boundary (it is that
+// boundary's fallback), so it gets its own with the generic dashboard shape.
+function LazySkeleton({ children }) {
+  return (
+    <Suspense fallback={<ContentSkeleton variant="dashboard" label="Loading page" pageChrome stats />}>
+      {children}
+    </Suspense>
+  )
+}
 
 import { skeletonVariant } from './routeSkeletons.js'
 
@@ -37,7 +55,9 @@ export default function RouteLoading() {
   if (normalizedPath === '/hr/recruitment/dashboard') {
     return (
       <div className="zrv-route-loading">
-        <RecruitmentDashboardSkeleton />
+        <LazySkeleton>
+          <RecruitmentDashboardSkeleton />
+        </LazySkeleton>
       </div>
     )
   }
@@ -48,7 +68,9 @@ export default function RouteLoading() {
   ) {
     return (
       <div className="zrv-route-loading">
-        <TalentDashboardSkeleton />
+        <LazySkeleton>
+          <TalentDashboardSkeleton />
+        </LazySkeleton>
       </div>
     )
   }

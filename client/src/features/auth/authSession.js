@@ -201,15 +201,23 @@ export function createAuthSession({
     try {
       for (let attempt = 0; ; attempt += 1) {
         try {
-          const current = await service.getCurrentUser({
+          // Both reads are independent (each authenticates the session cookie), so the CSRF
+          // read starts alongside /auth/me to save a round trip on every page load. /auth/me
+          // is still settled first, so its failure decides the outcome (a 401 becomes guest at
+          // once) exactly as when the reads ran one after the other.
+          const userRequest = service.getCurrentUser({
             signal: controller.signal,
             retryRead: false,
           })
+          const tokenRequest = service.getCsrfToken({
+            signal: controller.signal,
+            retryRead: false,
+          })
+          // Handled below when /auth/me succeeds; otherwise its outcome is irrelevant.
+          tokenRequest.catch(() => {})
+          const current = await userRequest
           if (!isCurrent()) return
-          const token = await service.getCsrfToken({
-            signal: controller.signal,
-            retryRead: false,
-          })
+          const token = await tokenRequest
           if (!isCurrent()) return
           csrfStore.setSessionToken(token)
           restoreRecoveryAttempt = 0

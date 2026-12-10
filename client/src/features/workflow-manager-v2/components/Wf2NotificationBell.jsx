@@ -5,7 +5,6 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { formatInstant, describeFailure } from '@/features/security-administration/adminFeedback.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import useAuth from '@/features/auth/useAuth.js'
-import { Wf2Page } from './Wf2Ui.jsx'
 import { PATHS } from '../wf2Model.js'
 import { positionNotificationPanel } from '../wf2NotificationLayout.js'
 import {
@@ -15,8 +14,8 @@ import {
   notificationEvent,
   notificationPath,
 } from '../wf2NotificationPresentation.js'
-import { wf2Service } from '../wf2Service.js'
-import '@/styles/report-table.css'
+// The slim notifications API, not wf2Service: this file is in the always-loaded header.
+import { wf2NotificationsApi as wf2Service } from '../wf2NotificationsApi.js'
 import './Wf2NotificationBell.css'
 
 export const WF2_NOTIFICATIONS_UPDATED_EVENT = 'wf2:notifications-updated'
@@ -730,6 +729,9 @@ export function Wf2NotificationView({
   setAlertsEnabled,
   muteUntil = null,
   setMuteUntil,
+  // Page frame for pageMode, passed in by the Notifications page so the header bell does not
+  // import Wf2Ui (and the 232 KB workflow stylesheet) into the entry bundle.
+  PageFrame,
 }) {
   const location = useLocation()
   const { status, user } = useAuth()
@@ -1099,7 +1101,7 @@ export function Wf2NotificationView({
 
   if (pageMode) {
     return (
-      <Wf2Page
+      <PageFrame
         eyebrow="Workflow Manager V2 · Notifications"
         title="Notification center"
         actions={
@@ -1268,7 +1270,7 @@ export function Wf2NotificationView({
             )}
           </div>
         </section>
-      </Wf2Page>
+      </PageFrame>
     )
   }
 
