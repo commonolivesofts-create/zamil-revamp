@@ -14,26 +14,9 @@
     />
     <!-- Saved layout preferences, applied before styles paint (external for the CSP). -->
     <script src="%BASE_URL%theme-init.js"></script>
-    <!-- The original Command Center's CSS order is preserved exactly. -->
-    <link rel="stylesheet" href="%BASE_URL%orvexa/assets/css/tailwind.css" />
-    <link rel="stylesheet" href="%BASE_URL%orvexa/assets/css/admin-runtime.css" />
-    <!-- Exact purchased auth page stylesheet, required by auth-shell and system-state. -->
-    <link rel="stylesheet" href="%BASE_URL%orvexa/assets/css/admin-ux.css" />
-    <link rel="stylesheet" href="%BASE_URL%orvexa/assets/css/control-plane.css" />
-    <link rel="stylesheet" href="%BASE_URL%orvexa/assets/css/global-quality.css" />
-    <link rel="stylesheet" href="%BASE_URL%orvexa/assets/css/topbar.css" />
-    <link rel="stylesheet" href="%BASE_URL%orvexa/assets/css/feature-layouts.css" />
-    <link rel="stylesheet" href="%BASE_URL%orvexa/assets/css/operations-studio.css" />
-    <link rel="stylesheet" href="%BASE_URL%orvexa/assets/css/shared-visuals.css" />
-    <link rel="stylesheet" href="%BASE_URL%orvexa/assets/css/command-center-visuals.css" />
-    <link rel="stylesheet" href="%BASE_URL%orvexa/assets/css/command-center-layout.css" />
-    <link rel="stylesheet" href="%BASE_URL%orvexa/assets/css/sidebar.css" />
-    <link rel="stylesheet" href="%BASE_URL%orvexa/assets/css/customizer.css" />
-    <link rel="stylesheet" href="%BASE_URL%orvexa/assets/css/app-shell.css" />
-    <!-- Additive green palette; all purchased CSS above stays unchanged. -->
-    <link rel="stylesheet" href="%BASE_URL%orvexa/assets/css/theme-green.css" />
-    <!-- Lucide UMD icon data, read declaratively by the icon component; no createIcons DOM mutation. -->
-    <script defer src="%BASE_URL%orvexa/assets/vendor/lucide.min.js"></script>
+    <!-- The licensed Command Center theme, before the app's stylesheets (its cascade order is
+         preserved in the imported file); Vite bundles it into one hashed stylesheet. -->
+    <link rel="stylesheet" href="/src/styles/command-center-theme/index.css" />
     <title>Zamil Digitalization</title>
   </head>
   <body>
