@@ -49,6 +49,8 @@ import {
   readTemplateDetail,
   readTemplateVersionDetail,
   readTemplateVocabulary,
+  readGlobalApplyResult,
+  readGlobalTemplatesSummary,
   readWorkflow,
   readWorkflowDetail,
   readWorkflowVersionDetail,
@@ -507,6 +509,23 @@ export function createWf2Service({ client }) {
         { params: query({ formId }) },
       )
       return readTemplateVersionDetail(data)
+    },
+    async getGlobalTemplates({ signal } = {}) {
+      const { data } = await client.get(`${BASE}/templates/global`, { signal })
+      return readGlobalTemplatesSummary(data)
+    },
+    async applyGlobalTemplate(templateId, { resetOverrides = true } = {}) {
+      const { data } = await client.post(`${template(templateId)}/apply-global`, {
+        resetOverrides: resetOverrides === true,
+      })
+      return readGlobalApplyResult(data)
+    },
+    async applyGlobalStandard({ resetOverrides = true, overwriteCustom = false } = {}) {
+      const { data } = await client.post(`${BASE}/templates/global-standard`, {
+        resetOverrides: resetOverrides === true,
+        overwriteCustom: overwriteCustom === true,
+      })
+      return readGlobalApplyResult(data)
     },
     async workflowAction(workflowId, versionId, action, { rowVersion, comment = null }) {
       if (!PUBLICATION_PATHS.includes(action)) {

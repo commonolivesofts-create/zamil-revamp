@@ -1399,9 +1399,10 @@ function useRouteLevels(design, onChange, routeIndex) {
   return { route, setLevels, setLevel }
 }
 
-function EmailRows({ events, config, setEmail, ctx, findings }) {
+function EmailRows({ events, config, setEmail, overrides, toggleOverride, ctx, findings }) {
   return events.map((event) => {
     const value = config.emails?.[event] ?? ''
+    const isOverride = overrides.includes(event)
     const options = ctx.templates.filter(
       (template) => template.eventCode === event || template.templateCode === value,
     )
@@ -1427,11 +1428,11 @@ function EmailRows({ events, config, setEmail, ctx, findings }) {
         <SearchSelect
           id={`wf2-email-${event}`}
           ariaLabel={`Email template for ${TEMPLATE_EVENT_LABELS[event]}`}
-          placeholder="No email"
+          placeholder="Global email (default)"
           value={value}
-          disabled={ctx.readOnly}
+          disabled={ctx.readOnly || !isOverride}
           options={[
-            { value: '', label: 'No email' },
+            { value: '', label: 'Global email (default)' },
             ...options.map((template) => ({
               value: template.templateCode,
               label: `${template.templateName}${template.publishedVersionNo ? '' : ' (not published yet)'}`,
@@ -1441,13 +1442,24 @@ function EmailRows({ events, config, setEmail, ctx, findings }) {
           onChange={(next) => setEmail(event, next)}
         />
         <span className="zrv-wf2-emailrow__state">
-          {state === 'on'
-            ? 'Sends email'
-            : state === 'draft'
-              ? 'Template not published yet'
-              : options.length
-                ? 'No email'
-                : 'No template for this yet'}
+          <label className="zrv-wf2-emailrow__override">
+            <input
+              type="checkbox"
+              checked={isOverride}
+              disabled={ctx.readOnly}
+              onChange={() => toggleOverride(event)}
+            />
+            <span>Custom override</span>
+          </label>
+          <small>
+            {isOverride
+              ? state === 'on'
+                ? 'Form-specific'
+                : state === 'draft'
+                  ? 'Draft only'
+                  : 'Suppressed for form'
+              : 'Uses Global format'}
+          </small>
         </span>
       </li>
     )
@@ -1823,6 +1835,7 @@ export function ActionsStep({ design, onChange, ctx }) {
 export function EmailsStep({ design, onChange, ctx }) {
   const { config } = design
   const chosen = TEMPLATE_EVENTS.filter((event) => config.emails?.[event]).length
+  const overrides = Array.isArray(config.emailOverrides) ? config.emailOverrides : []
   const all = useAllIssues()
   const mainEvents = TEMPLATE_EVENTS.filter((event) => MAIN_EMAIL_EVENTS.includes(event))
   const otherEvents = TEMPLATE_EVENTS.filter((event) => !MAIN_EMAIL_EVENTS.includes(event))
@@ -1834,36 +1847,55 @@ export function EmailsStep({ design, onChange, ctx }) {
     else delete emails[event]
     onChange({ ...design, config: { ...config, emails } })
   }
+  const toggleOverride = (event) => {
+    const nextOverrides = overrides.includes(event)
+      ? overrides.filter((item) => item !== event)
+      : [...overrides, event]
+    onChange({ ...design, config: { ...config, emailOverrides: nextOverrides } })
+  }
   return (
     <div className="zrv-wf2-step">
-      <Callout icon="mail">
+      <Callout icon="globe">
         <p>
-          Pick the email people get at each moment. <b>No email</b> is fine — people still see their
-          tasks in
-          <b> My approvals</b>. Approvers on leave are covered by their own delegations: their
-          emails go to the substitute.
+          All forms use the <b>Global Zamil Corporate Email</b> format automatically. Keep{' '}
+          <b>Custom override</b> unchecked so this workflow stays identical to all other forms, or
+          enable it on an event only if this form needs a different email.
         </p>
       </Callout>
       <div className="zrv-wf2-emailbar">
         <span>
-          <b>{chosen}</b> of {TEMPLATE_EVENTS.length} moments send an email
+          <b>{chosen}</b> of {TEMPLATE_EVENTS.length} moments configured · <b>{overrides.length}</b>{' '}
+          custom override{overrides.length === 1 ? '' : 's'}
         </span>
-        <Link
-          className="zrv-admin-link"
-          to={
-            ctx.connectedFormId
-              ? `${PATHS.templates}?forForm=${encodeURIComponent(ctx.connectedFormId)}`
-              : PATHS.templates
-          }
-        >
-          <OrvexaIcon name="plus" className="size-4" /> Create or edit email templates
-        </Link>
+        <div className="zrv-wf2-emailbar__actions">
+          {!ctx.readOnly && overrides.length > 0 && (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => onChange({ ...design, config: { ...config, emailOverrides: [] } })}
+            >
+              Reset all to Global
+            </button>
+          )}
+          <Link
+            className="zrv-admin-link"
+            to={
+              ctx.connectedFormId
+                ? `${PATHS.templates}?forForm=${encodeURIComponent(ctx.connectedFormId)}`
+                : PATHS.templates
+            }
+          >
+            <OrvexaIcon name="globe" className="size-4" /> Manage Global Email Templates
+          </Link>
+        </div>
       </div>
       <ul className="zrv-wf2-emails">
         <EmailRows
           events={mainEvents}
           config={config}
           setEmail={setEmail}
+          overrides={overrides}
+          toggleOverride={toggleOverride}
           ctx={ctx}
           findings={all}
         />
@@ -1880,6 +1912,8 @@ export function EmailsStep({ design, onChange, ctx }) {
               events={otherEvents}
               config={config}
               setEmail={setEmail}
+              overrides={overrides}
+              toggleOverride={toggleOverride}
               ctx={ctx}
               findings={all}
             />
