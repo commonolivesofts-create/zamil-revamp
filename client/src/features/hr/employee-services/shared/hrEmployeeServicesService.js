@@ -3,6 +3,7 @@
 // the in-memory demo adapter selected by VITE_HR_EMPLOYEE_SERVICES_DEMO.
 import { ApiError, apiClient, isOutcomeUnknown } from '../../../../services/api/apiClient.js'
 import { postCounts } from '../../../../services/api/listCounts.js'
+import { readAllPages } from '../../../../services/api/readAllPages.js'
 import { createEmployeeServicesDemoClient } from './demo/employeeServicesDemoClient.js'
 import { hrEmployeeServicesConfig } from './hrEmployeeServicesConfig.js'
 import {
@@ -327,14 +328,24 @@ function createTransferRequestService({ client }) {
     )
     return employeeFromApi(data, data.empName || employee)
   }
-  const ensureLookups = async (signal) => {
-    if (lookups) return lookups
+  // Overlapping callers (opening a saved transfer asks from both the loader's lookups and the
+  // record) share one set of lookup requests. It is not tied to one caller's signal, so one
+  // page leaving cannot abort it for another; a failure is asked again next time.
+  let lookupsRequest = null
+  const ensureLookups = () => {
+    if (lookups) return Promise.resolve(lookups)
+    lookupsRequest ??= loadLookups().finally(() => {
+      lookupsRequest = null
+    })
+    return lookupsRequest
+  }
+  const loadLookups = async () => {
     const [jobs, departments, directors, bloodTypes, requestors] = await Promise.all([
-      client.get(`${TRANSFER_REQUESTS_BASE}/lookups/jobs`, { signal }),
-      client.get(`${TRANSFER_REQUESTS_BASE}/lookups/departments`, { signal }),
-      client.get(`${TRANSFER_REQUESTS_BASE}/lookups/directors`, { signal }),
-      client.get(`${TRANSFER_REQUESTS_BASE}/lookups/blood-types`, { signal }),
-      client.get(`${TRANSFER_REQUESTS_BASE}/lookups/requestor`, { signal }),
+      client.get(`${TRANSFER_REQUESTS_BASE}/lookups/jobs`),
+      client.get(`${TRANSFER_REQUESTS_BASE}/lookups/departments`),
+      client.get(`${TRANSFER_REQUESTS_BASE}/lookups/directors`),
+      client.get(`${TRANSFER_REQUESTS_BASE}/lookups/blood-types`),
+      client.get(`${TRANSFER_REQUESTS_BASE}/lookups/requestor`),
     ])
     const departmentOptions = (departments.data ?? []).map((item) => {
       const name = String(item.name ?? '')
@@ -553,31 +564,35 @@ function createTransferRequestService({ client }) {
       await ensureLookups(signal)
       return apiEmployee(employee, { signal })
     },
+    // The report rows need none of the form lookups, so it does not wait for them.
     async list({ signal } = {}) {
-      await ensureLookups(signal)
-      const rows = []
-      let page = 1
-      let total = Infinity
-      while (rows.length < total) {
-        const { data } = await client.get(TRANSFER_REQUESTS_BASE, {
-          params: { page, pageSize: 100, sort: 'headerId', order: 'desc' },
-          signal,
-        })
-        if (
-          !data ||
-          !Array.isArray(data.rows) ||
-          !Number.isInteger(data.meta?.total) ||
-          !Number.isInteger(data.meta?.pageSize)
-        ) {
-          throw new ApiError('The server returned an unexpected transfer report.', {
-            code: 'INVALID_RESPONSE',
+      let total = 0
+      const rows = await readAllPages(
+        async (page) => {
+          const { data } = await client.get(TRANSFER_REQUESTS_BASE, {
+            params: { page, pageSize: 100, sort: 'headerId', order: 'desc' },
+            signal,
           })
-        }
-        rows.push(...data.rows)
-        total = data.meta.total
-        if (!data.rows.length) break
-        page += 1
-      }
+          if (
+            !data ||
+            !Array.isArray(data.rows) ||
+            !Number.isInteger(data.meta?.total) ||
+            !Number.isInteger(data.meta?.pageSize)
+          ) {
+            throw new ApiError('The server returned an unexpected transfer report.', {
+              code: 'INVALID_RESPONSE',
+            })
+          }
+          if (page === 1) total = data.meta.total
+          return data
+        },
+        {
+          pageCountOf: (data) =>
+            data.meta.pageSize > 0 ? Math.ceil(data.meta.total / data.meta.pageSize) : null,
+          hasMoreAfter: () => false,
+          itemsOf: (data) => data.rows,
+        },
+      )
       const items = rows.map((item) => ({
         transferId: String(item.headerId),
         transferNumber: String(item.headerId),
@@ -672,13 +687,25 @@ function createPersonalStatusRecordService({ client }) {
     views: body.views ?? '',
   })
   const record = (response) => personalStatusRecord(response)
+  // The positions and the whole employee master list are loaded once and reused by every later
+  // open of the form (as the other forms' employee lists are). The shared request is not tied to
+  // one page's signal; a failed load is forgotten so the next open retries.
+  let lookupRequest = null
+  const loadLookupRows = () => {
+    lookupRequest ??= Promise.all([
+      client.get(`${PERSONNEL_RECORD_CHANGES_BASE}/lookups/positions`),
+      client.get(`${PERSONNEL_RECORD_CHANGES_BASE}/lookups/employees`),
+    ]).catch((error) => {
+      lookupRequest = null
+      throw error
+    })
+    return lookupRequest
+  }
   return Object.freeze({
-    async getLookups({ signal } = {}) {
-      const [positionResult, employeeResult] = await Promise.all([
-        client.get(`${PERSONNEL_RECORD_CHANGES_BASE}/lookups/positions`, { signal }),
-        client.get(`${PERSONNEL_RECORD_CHANGES_BASE}/lookups/employees`, { signal }),
-      ])
+    async getLookups() {
+      const [positionResult, employeeResult] = await loadLookupRows()
       if (!Array.isArray(positionResult.data) || !Array.isArray(employeeResult.data)) {
+        lookupRequest = null
         throw new ApiError('The server returned unexpected personal status form options.', {
           code: 'INVALID_RESPONSE',
         })
@@ -782,10 +809,19 @@ function createPersonalStatusRecordService({ client }) {
         }
         return data
       }
-      const first = await fetchPage(1)
+      let first = null
+      const rows = await readAllPages(
+        async (page) => {
+          const data = await fetchPage(page)
+          if (page === 1) first = data
+          return data
+        },
+        {
+          pageCountOf: (data) => Math.ceil(data.meta.total / data.meta.pageSize),
+          itemsOf: (data) => data.rows,
+        },
+      )
       const pageCount = Math.ceil(first.meta.total / first.meta.pageSize)
-      const rows = [...first.rows]
-      for (let page = 2; page <= pageCount; page += 1) rows.push(...(await fetchPage(page)).rows)
       return Object.freeze({
         items: Object.freeze(rows.map(personalStatusListItem)),
         pagination: Object.freeze({

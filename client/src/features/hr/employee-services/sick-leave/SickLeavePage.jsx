@@ -70,14 +70,17 @@ export default function SickLeavePage() {
       loadLookups={async (signal) => {
         if (sickLeaveDemo) return { halfDays: true }
         // Employee choices are required to use the form, so don't render the
-        // editor until this request has succeeded.
+        // editor until this request has succeeded. The two reads are independent,
+        // so they run together.
+        const capabilities = sickLeaveService.capabilities({ signal }).then(
+          (value) => ({ value }),
+          (error) => ({ error }),
+        )
         await sickLeaveService.preloadEmployees({ signal })
-        try {
-          return await sickLeaveService.capabilities({ signal })
-        } catch (error) {
-          if (signal?.aborted || isGlobalDataLoadFailure(error)) throw error
-          return { halfDays: false }
-        }
+        const { value, error } = await capabilities
+        if (!error) return value
+        if (signal?.aborted || isGlobalDataLoadFailure(error)) throw error
+        return { halfDays: false }
       }}
     >
       {({ record, editorKey, lookups }) => (

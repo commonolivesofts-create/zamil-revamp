@@ -283,6 +283,7 @@ export default function InterviewReportPage() {
         denseTable
         {...bulk}
         list={service.list}
+        counts={service.counts}
         create={{ permission: ACTIONS.INTERVIEW_CREATE, path: BASE, label: R.newAssessment }}
         openLabel={R.detail.open}
         empty={R.empty}

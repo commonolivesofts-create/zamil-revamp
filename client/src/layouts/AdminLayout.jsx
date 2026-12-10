@@ -30,8 +30,35 @@ import {
 } from '@/services/api/apiEvents.js'
 
 import { NavigationRevealProvider } from '@/components/navigation/NavigationRevealContext.jsx'
+import { findAppRoute } from '@/config/appNavigation.js'
 
 import '@/styles/workspace.css'
+
+// Pages that keep their filters, sort, paging or view in the URL and read them on every
+// render. A search-only change (setSearchParams) must not remount them: the remount re-ran
+// every request on the page and dropped typed text, focus and scroll. Every other route
+// still remounts on each navigation (location.key), e.g. HR forms that read ?id= once.
+const SEARCH_STATE_ROUTES = new Set([
+  'dashboard',
+  'user-accounts',
+  'user-roles',
+  'permission-overrides',
+  'hr-recruitment-dashboard',
+  'hr-talent-dashboard',
+  'hr-orientation-report',
+  'workflow-forms',
+  'workflow-data-sources',
+  'workflow-source-versions',
+  'wf2-forms',
+  'wf2-workflows',
+  'wf2-templates',
+  'wf2-my-delegations',
+  'wf2-delegations',
+  'wf2-problems',
+  'wf2-emails',
+  'wf2-monitor',
+  'wf2-worklist',
+])
 
 export default function AdminLayout() {
   const location = useLocation()
@@ -376,7 +403,11 @@ export default function AdminLayout() {
               >
                 <div className="zrv-main-route-content">
                   <Suspense
-                    key={`${location.pathname}:${location.key}`}
+                    key={
+                      SEARCH_STATE_ROUTES.has(findAppRoute(location.pathname)?.id)
+                        ? location.pathname
+                        : `${location.pathname}:${location.key}`
+                    }
                     fallback={<RouteLoading />}
                   >
                     <Outlet />

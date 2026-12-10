@@ -206,6 +206,7 @@ export default function OfferReportPage() {
         printLabel="Print report"
         {...bulk}
         list={service.list}
+        counts={service.counts}
         create={{ permission: ACTIONS.OFFER_CREATE, path: BASE, label: R.newOffer }}
         openLabel={R.detail.open}
         empty={R.empty}

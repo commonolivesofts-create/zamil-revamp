@@ -426,6 +426,7 @@ export default function OrientationReportPage() {
         resourceKey="hr-orientation-report"
         {...bulk}
         list={service.list}
+        counts={service.counts}
         create={CREATE}
         openLabel={R.detail.open}
         empty={R.empty}

@@ -2,6 +2,7 @@ import { isValidElement } from 'react'
 import { INSIGHT_TEXT as T } from './hrRecruitmentText.js'
 import { toCsv, withBom } from '../../reports/employee-report/periodwiseModel.js'
 import { businessToday } from './hrFormat.js'
+import { readAllPages } from '../../../../services/api/readAllPages.js'
 
 // Shared CSV and PDF export of the HR report tables.
 //   columns: [{ label, value(row) → text }] for every export.
@@ -9,15 +10,13 @@ import { businessToday } from './hrFormat.js'
 const EXPORT_PAGE_SIZE = 100
 const EXPORT_MAX_PAGES = 200
 
-// Every row of a list query, read page by page at the server's largest page size.
+// Every row of a list query at the server's largest page size (pages after the first are read
+// a few at a time).
 export async function loadAllRows(list, query) {
-  const rows = []
-  for (let page = 1; page <= EXPORT_MAX_PAGES; page += 1) {
-    const result = await list({ ...query, page, limit: EXPORT_PAGE_SIZE })
-    rows.push(...result.items)
-    if (!result.pagination.hasNextPage) return rows
-  }
-  throw new Error(T.exportTooLarge)
+  return readAllPages((page) => list({ ...query, page, limit: EXPORT_PAGE_SIZE }), {
+    maxPages: EXPORT_MAX_PAGES,
+    tooLarge: () => new Error(T.exportTooLarge),
+  })
 }
 
 // The visible text of a rendered cell (strings, numbers and element children; icons add nothing).

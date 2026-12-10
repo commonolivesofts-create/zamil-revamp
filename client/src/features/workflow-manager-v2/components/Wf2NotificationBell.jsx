@@ -20,6 +20,12 @@ import './Wf2NotificationBell.css'
 
 export const WF2_NOTIFICATIONS_UPDATED_EVENT = 'wf2:notifications-updated'
 
+// Notifications are polled only while the tab is visible: background tabs (often several per
+// user) used to poll every 30 s for nobody. A tab that comes back after missing a poll
+// refreshes once at once instead.
+const POLL_INTERVAL_MS = 30000
+const tabHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
+
 const CATEGORY_OPTIONS = [
   ['ALL', 'All categories'],
   ['APPROVALS', 'Approvals'],
@@ -815,28 +821,52 @@ export function Wf2NotificationView({
   useEffect(() => {
     if (!authenticated || pageMode || unread.status !== 'ready' || unread.refreshing)
       return undefined
-    const timer = window.setInterval(reloadUnread, 30000)
+    const timer = window.setInterval(() => {
+      if (!tabHidden()) reloadUnread()
+    }, POLL_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [authenticated, pageMode, unread.status, unread.refreshing, reloadUnread])
 
   useEffect(() => {
     if ((!open && !pageMode) || notifications.status !== 'ready' || notifications.refreshing)
       return undefined
-    const timer = window.setInterval(reloadNotifications, 30000)
+    const timer = window.setInterval(() => {
+      if (!tabHidden()) reloadNotifications()
+    }, POLL_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [open, pageMode, notifications.status, notifications.refreshing, reloadNotifications])
 
   useEffect(() => {
     if (!authenticated || !pageMode) return undefined
     const timer = window.setInterval(() => {
+      if (tabHidden()) return
       if (unread.status !== 'loading' && !unread.refreshing) reloadUnread()
       if (summary.status !== 'loading' && !summary.refreshing) reloadSummary()
-    }, 30000)
+    }, POLL_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [
     authenticated, pageMode, unread.status, unread.refreshing,
     summary.status, summary.refreshing, reloadUnread, reloadSummary,
   ])
+
+  useEffect(() => {
+    if (!authenticated) return undefined
+    let hiddenAt = tabHidden() ? Date.now() : null
+    const onVisibilityChange = () => {
+      if (tabHidden()) {
+        hiddenAt = Date.now()
+        return
+      }
+      const missedPoll = hiddenAt !== null && Date.now() - hiddenAt >= POLL_INTERVAL_MS
+      hiddenAt = null
+      if (!missedPoll) return
+      reloadUnread()
+      if (pageMode || open) reloadNotifications()
+      if (pageMode) reloadSummary()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange)
+  }, [authenticated, pageMode, open, reloadUnread, reloadNotifications, reloadSummary])
 
   useEffect(() => {
     if (!authenticated) return undefined

@@ -53,6 +53,13 @@ export default function Wf2WorkflowsPage() {
   const search = (params.get('search') ?? '').slice(0, 100)
   const [text, setText] = useState(search)
   const [searchError, setSearchError] = useState(null)
+  const [syncedSearch, setSyncedSearch] = useState(search)
+  // Browser back/forward changes the URL without remounting this page; follow it.
+  if (syncedSearch !== search) {
+    setSyncedSearch(search)
+    setText(search)
+    setSearchError(null)
+  }
   const query = { page, pageSize: PAGE_SIZE, search }
   const workflows = useResource(`wf2-workflows:${JSON.stringify(query)}`, (signal) =>
     wf2Service.listWorkflows(query, { signal }),

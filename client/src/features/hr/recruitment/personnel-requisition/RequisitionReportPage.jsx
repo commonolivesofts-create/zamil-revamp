@@ -293,6 +293,7 @@ export default function RequisitionReportPage() {
         resourceKey="hr-requisition-report"
         {...bulk}
         list={service.list}
+        counts={service.counts}
         create={{ permission: ACTIONS.REQUISITION_CREATE, path: BASE, label: R.newRequisition }}
         openLabel={R.detail.open}
         empty={R.empty}

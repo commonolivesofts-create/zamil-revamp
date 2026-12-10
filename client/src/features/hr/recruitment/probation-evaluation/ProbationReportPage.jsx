@@ -274,6 +274,7 @@ export default function ProbationReportPage() {
         resourceKey="hr-probation-report"
         {...bulk}
         list={service.list}
+        counts={service.counts}
         create={CREATE}
         openLabel="Open evaluation"
         empty="No evaluations match these filters."
