@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
-import { COMMON_TEXT, INSIGHT_TEXT } from '../shared/hrRecruitmentText.js'
+import { COMMON_TEXT } from '../shared/text/commonText.js'
+import { INSIGHT_TEXT } from '../shared/text/insightText.js'
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { HR_RECRUITMENT_ACTIONS as ACTIONS } from '../shared/hrRecruitmentActions.js'
 import { enDate } from '../shared/hrFormat.js'

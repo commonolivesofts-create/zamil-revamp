@@ -1,4 +1,5 @@
-import { COMMON_TEXT, OFFER_TEXT as T } from '../shared/hrRecruitmentText.js'
+import { COMMON_TEXT } from '../shared/text/commonText.js'
+import { OFFER_TEXT as T } from '../shared/text/offerText.js'
 import { isIsoDate, toAmount } from '../shared/hrFormat.js'
 import { BENEFIT_KEYS } from './offerModel.js'
 import '@/styles/hr-offer-letter.css'

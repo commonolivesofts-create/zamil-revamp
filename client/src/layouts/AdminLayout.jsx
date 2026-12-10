@@ -1,5 +1,6 @@
 import {
   Suspense,
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -12,8 +13,12 @@ import { Link, Outlet, useLocation } from 'react-router'
 
 import Sidebar from '@/components/layout/Sidebar.jsx'
 import Header from '@/components/layout/Header.jsx'
-import LayoutCustomizer from '@/components/layout/LayoutCustomizer.jsx'
-import CommandPalette from '@/components/layout/CommandPalette.jsx'
+// The command palette (Ctrl+K) and the layout customizer are not needed for the first paint:
+// their chunks load once the browser is idle, or at once when the user opens one first.
+const loadCommandPalette = () => import('@/components/layout/CommandPalette.jsx')
+const loadLayoutCustomizer = () => import('@/components/layout/LayoutCustomizer.jsx')
+const CommandPalette = lazy(loadCommandPalette)
+const LayoutCustomizer = lazy(loadLayoutCustomizer)
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 
 import useOrvexaLayout from '@/hooks/useOrvexaLayout.js'
@@ -88,6 +93,10 @@ export default function AdminLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
+  // Mounted (closed) from the first idle moment on, so the customizer's open transition runs
+  // the first time too; opening either one earlier mounts it at once.
+  const [shellExtrasIdle, setShellExtrasIdle] = useState(false)
+  const shellExtrasReady = shellExtrasIdle || settingsOpen || commandOpen
   const [notice, setNotice] = useState(null)
   const [contentReloadKey, setContentReloadKey] = useState(0)
   const [retryingContent, setRetryingContent] = useState(false)
@@ -207,6 +216,20 @@ export default function AdminLayout() {
   // -------------------------------------------------------
   // Existing body scroll locking
   // -------------------------------------------------------
+  useEffect(() => {
+    const ready = () => {
+      void loadCommandPalette()
+      void loadLayoutCustomizer()
+      setShellExtrasIdle(true)
+    }
+    if (typeof window.requestIdleCallback === 'function') {
+      const handle = window.requestIdleCallback(ready, { timeout: 3000 })
+      return () => window.cancelIdleCallback(handle)
+    }
+    const timer = window.setTimeout(ready, 1500)
+    return () => window.clearTimeout(timer)
+  }, [])
+
   useEffect(() => {
     document.documentElement.classList.toggle('mobile-sidebar-open', mobileOpen)
 
@@ -425,35 +448,41 @@ export default function AdminLayout() {
 
         {/* Existing command palette */}
         {commandOpen && (
-          <CommandPalette
-            open
-            onClose={() => {
-              setCommandOpen(false)
+          <Suspense fallback={null}>
+            <CommandPalette
+              open
+              onClose={() => {
+                setCommandOpen(false)
 
-              document.getElementById('command-trigger')?.focus()
-            }}
-          />
+                document.getElementById('command-trigger')?.focus()
+              }}
+            />
+          </Suspense>
         )}
 
         {/* Existing layout customizer */}
-        <LayoutCustomizer
-          open={settingsOpen}
-          onClose={() => {
-            setSettingsOpen(false)
+        {shellExtrasReady && (
+          <Suspense fallback={null}>
+            <LayoutCustomizer
+              open={settingsOpen}
+              onClose={() => {
+                setSettingsOpen(false)
 
-            document.getElementById('layout-settings-trigger')?.focus()
-          }}
-          sidebarMode={preferences.sidebarMode}
-          setSidebarMode={preferences.setSidebarMode}
-          sidebarTone={preferences.sidebarTone}
-          setSidebarTone={preferences.setSidebarTone}
-          accentTheme={preferences.accentTheme}
-          setAccentTheme={preferences.setAccentTheme}
-          density={preferences.density}
-          setDensity={preferences.setDensity}
-          motion={preferences.motion}
-          setMotion={preferences.setMotion}
-        />
+                document.getElementById('layout-settings-trigger')?.focus()
+              }}
+              sidebarMode={preferences.sidebarMode}
+              setSidebarMode={preferences.setSidebarMode}
+              sidebarTone={preferences.sidebarTone}
+              setSidebarTone={preferences.setSidebarTone}
+              accentTheme={preferences.accentTheme}
+              setAccentTheme={preferences.setAccentTheme}
+              density={preferences.density}
+              setDensity={preferences.setDensity}
+              motion={preferences.motion}
+              setMotion={preferences.setMotion}
+            />
+          </Suspense>
+        )}
 
         {/* Existing notification area */}
         <div

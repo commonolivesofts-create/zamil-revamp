@@ -15,7 +15,6 @@ import { securityAdminService } from '../securityAdminService.js'
 import { useResource } from '../useAdminData.js'
 import '@/styles/report-table.css'
 
-import { downloadCsv, loadAllRows } from '@/features/hr/recruitment/shared/reportExport.js'
 
 import { Badge, Field, Pagination, Panel, ResourceState } from './AdminUi.jsx'
 import { loadAccountTotals } from '../accountTotals.js'
@@ -408,6 +407,11 @@ export default function UserDirectory({
     setExportError('')
 
     try {
+      // Loaded on Export only: the module brings the HR report text and CSV helpers, which the
+      // account pages otherwise never need.
+      const { downloadCsv, loadAllRows } = await import(
+        '@/features/hr/recruitment/shared/reportExport.js'
+      )
       const rows = await loadAllRows((params) => securityAdminService.listUsers(params), query)
 
       if (kind === 'csv') {

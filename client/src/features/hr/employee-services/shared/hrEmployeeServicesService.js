@@ -4,7 +4,7 @@
 import { ApiError, apiClient, isOutcomeUnknown } from '../../../../services/api/apiClient.js'
 import { postCounts } from '../../../../services/api/listCounts.js'
 import { readAllPages } from '../../../../services/api/readAllPages.js'
-import { createEmployeeServicesDemoClient } from './demo/employeeServicesDemoClient.js'
+import { createLazyClient } from '../../../../services/api/lazyClient.js'
 import { hrEmployeeServicesConfig } from './hrEmployeeServicesConfig.js'
 import {
   ID_PATTERN,
@@ -1368,6 +1368,14 @@ export function createEmployeeServices({
         }),
   })
 }
+
+// Demo adapter: loaded only when demo mode is on (a separate chunk), see lazyClient.js.
+const createEmployeeServicesDemoClient = () =>
+  createLazyClient(() =>
+    import('./demo/employeeServicesDemoClient.js').then((mod) =>
+      mod.createEmployeeServicesDemoClient(),
+    ),
+  )
 
 // The one switch between demo data and the real API.
 export function selectEmployeeServicesClient({

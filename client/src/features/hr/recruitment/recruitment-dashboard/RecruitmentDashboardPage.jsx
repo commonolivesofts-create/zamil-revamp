@@ -4,13 +4,11 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
 import { canAccessRoute, findAppRoute } from '@/config/appNavigation.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import {
-  COMMON_TEXT,
-  DASHBOARD_TEXT as T,
-  INSIGHT_TEXT,
-  INTERVIEW_TEXT,
-  REQUISITION_TEXT,
-} from '../shared/hrRecruitmentText.js'
+import { COMMON_TEXT } from '../shared/text/commonText.js'
+import { DASHBOARD_TEXT as T } from '../shared/text/dashboardText.js'
+import { INSIGHT_TEXT } from '../shared/text/insightText.js'
+import { INTERVIEW_TEXT } from '../shared/text/interviewText.js'
+import { REQUISITION_TEXT } from '../shared/text/requisitionText.js'
 import { hrRecruitmentServices as services } from '../shared/hrRecruitmentService.js'
 import { HR_RECRUITMENT_ACTIONS as ACTIONS } from '../shared/hrRecruitmentActions.js'
 import { businessToday } from '../shared/hrFormat.js'

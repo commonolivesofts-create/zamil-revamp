@@ -9,7 +9,7 @@
 // reload. Delete this folder when the real API exists (see the README).
 import { ApiError } from '../../../../../services/api/apiClient.js'
 import { businessToday } from '../hrFormat.js'
-import { INTERVIEW_TEXT } from '../hrRecruitmentText.js'
+import { INTERVIEW_TEXT } from '../text/interviewText.js'
 import { COMP_KEYS, HR_FIELDS, SPEC_KEYS } from '../../interview-assessment/interviewModel.js'
 import { BENEFIT_KEYS, issuedStatus } from '../../employment-offer/offerModel.js'
 import { scheduleIssues, scheduleToDate } from '../../orientation-training/orientationModel.js'

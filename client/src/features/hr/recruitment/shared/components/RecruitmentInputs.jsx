@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { Field } from '@/features/security-administration/components/AdminUi.jsx'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
-import { COMMON_TEXT, REQUISITION_TEXT } from '../hrRecruitmentText.js'
+import { COMMON_TEXT } from '../text/commonText.js'
+import { REQUISITION_TEXT } from '../text/requisitionText.js'
 import { fieldValueError, normalizeDigits, utf8Bytes } from '../formValidation.js'
 
 function findControl(children) {

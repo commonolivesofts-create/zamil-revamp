@@ -1,7 +1,7 @@
 // Employment Offer (form 1062): the nine bilingual benefit rows, Arabic
 // auto-fill from English, the monthly package and the request body. Pure
 // functions, testable in Node. The backend assigns the offer number and status.
-import { OFFER_TEXT } from '../shared/hrRecruitmentText.js'
+import { OFFER_TEXT } from '../shared/text/offerText.js'
 import { arabicDigits, arDate, enDate, isIsoDate, toAmount } from '../shared/hrFormat.js'
 import { normalizeNotes, normalizeShortText, textLimitError } from '../shared/formValidation.js'
 

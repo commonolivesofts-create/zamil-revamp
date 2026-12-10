@@ -1,6 +1,7 @@
 import { ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { COMMON_TEXT, REPORT_TEXT as T } from '../../recruitment/shared/hrRecruitmentText.js'
+import { COMMON_TEXT } from '../../recruitment/shared/text/commonText.js'
+import { REPORT_TEXT as T } from '../../recruitment/shared/text/reportText.js'
 import { hrRecruitmentServices } from '../../recruitment/shared/hrRecruitmentService.js'
 import { businessToday, enDate } from '../../recruitment/shared/hrFormat.js'
 import { addDays } from '../../recruitment/shared/insightDates.js'

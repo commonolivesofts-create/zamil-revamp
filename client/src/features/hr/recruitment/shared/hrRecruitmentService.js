@@ -4,7 +4,7 @@
 import { ApiError, apiClient } from '../../../../services/api/apiClient.js'
 import { createListReadLimit } from '../../../../services/api/listReadLimit.js'
 import { hrRecruitmentConfig } from './hrRecruitmentConfig.js'
-import { createDemoClient } from './demo/demoClient.js'
+import { createLazyClient } from '../../../../services/api/lazyClient.js'
 import { postCounts } from '../../../../services/api/listCounts.js'
 import { readAllPages } from '../../../../services/api/readAllPages.js'
 import {
@@ -18,7 +18,7 @@ import {
 } from './hrRecruitmentContract.js'
 import { COMP_KEYS, SPEC_KEYS } from '../interview-assessment/interviewModel.js'
 import { BENEFIT_KEYS } from '../employment-offer/offerModel.js'
-import { INTERVIEW_TEXT } from './hrRecruitmentText.js'
+import { INTERVIEW_TEXT } from './text/interviewText.js'
 
 export const HR_BASE = '/hr/recruitment'
 export const HR_REPORTS_BASE = '/hr/reports'
@@ -2104,6 +2104,10 @@ export function createReportService({ client }) {
 }
 
 // The one switch between demo data and the real API.
+// Demo adapter: loaded only when demo mode is on (a separate chunk), see lazyClient.js.
+const createDemoClient = () =>
+  createLazyClient(() => import('./demo/demoClient.js').then((mod) => mod.createDemoClient()))
+
 export function selectClient({ demo, api = apiClient, createDemo = createDemoClient } = {}) {
   return demo ? createDemo() : api
 }

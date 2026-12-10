@@ -35,7 +35,8 @@ import { ES_PATHS } from '../shared/employeeServicesPaths.js'
 import { hijriDate } from '../shared/esFormat.js'
 import { Counter } from '../shared/EmployeeServicesParts.jsx'
 import { INCOMPLETE_STEP, lockedStepsOf, problemsInStep } from '../shared/stepGating.js'
-import { NO_IDENTIFY, useEmployeeServicesUser } from '../shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../shared/noIdentify.js'
+import { useEmployeeServicesUser } from '../shared/useEmployeeServicesUser.js'
 import {
   AMOUNT_MAX_LENGTH,
   FREE_TEXT_KEYS,

@@ -20,10 +20,10 @@ import {
   StepHead,
   Tilt,
 } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
-import { ES_COMMON_TEXT as C } from '../../employee-services/shared/hrEmployeeServicesText.js'
+import { ES_COMMON_TEXT as C } from '../../employee-services/shared/esCommonText.js'
 import { FORM_PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
 import { STATUS_TEXT, isEditable } from '../../employee-services/shared/formRecords.js'
-import { NO_IDENTIFY } from '../../employee-services/shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../../employee-services/shared/noIdentify.js'
 import { RatingChips } from '../../employee-services/shared/FormParts.jsx'
 import { errorsInStep, lockedStepsOf } from '../../employee-services/shared/stepGating.js'
 import '@/styles/hr-employee-services.css'
