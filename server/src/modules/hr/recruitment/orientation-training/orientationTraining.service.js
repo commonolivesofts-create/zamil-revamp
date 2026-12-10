@@ -493,7 +493,7 @@ export function createOrientationTrainingService({
           throw new AppError(
             409,
             'ACTIVITIES_CLOSED',
-            'Every activity of this orientation already has an outcome.',
+            'Every scheduled activity of this orientation already has an outcome.',
           );
         }
         await repository.setActivityOutcome(connection, {
@@ -544,12 +544,13 @@ export function createOrientationTrainingService({
         }
         const missingHeads = activitiesWithoutHead(
           await repository.listLines(connection, table, headerId),
+          header.fromOrient,
         );
         if (missingHeads.length) {
           throw new AppError(
             422,
             'DEPARTMENT_HEAD_REQUIRED',
-            `Choose a department head from the list for every activity before submitting: ${missingHeads.join(', ')}.`,
+            `Choose a department head from the list for every scheduled activity before submitting: ${missingHeads.join(', ')}.`,
             { activities: missingHeads },
           );
         }

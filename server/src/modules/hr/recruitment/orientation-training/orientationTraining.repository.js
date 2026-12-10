@@ -317,11 +317,11 @@ export async function setWorkflowStatus(connection, table, headerId, status) {
 
 // --- Department-head activity sign-off (Production only; 20261210_new_hire_journey) ------------
 
-/** Opens every not-yet-started line of an approved schedule for its head's outcome. */
+/** Opens each assigned, not-yet-started activity for its head's outcome. */
 export async function startActivities(connection, headerId) {
   const result = await connection.execute(
     `UPDATE ${TABLES.N.line} SET ACTIVITY_STATUS = 'PENDING'
-      WHERE HEADER_ID = :headerId AND ACTIVITY_STATUS IS NULL`,
+      WHERE HEADER_ID = :headerId AND HEAD_EMP_NUMBER IS NOT NULL AND ACTIVITY_STATUS IS NULL`,
     { headerId },
   );
   return result.rowsAffected ?? 0;
@@ -434,7 +434,7 @@ export async function setActivityOutcome(
   return result.rowsAffected === 1;
 }
 
-/** Activity counts of a schedule: total, completed, notCompleted, pending. */
+/** Activity counts of a schedule's assigned activities: total, completed, notCompleted, pending. */
 export async function activityProgress(connection, headerId) {
   const [row] = await rows(
     connection,
@@ -442,7 +442,7 @@ export async function activityProgress(connection, headerId) {
             SUM(CASE WHEN ACTIVITY_STATUS = 'COMPLETED' THEN 1 ELSE 0 END) AS COMPLETED,
             SUM(CASE WHEN ACTIVITY_STATUS = 'NOT_COMPLETED' THEN 1 ELSE 0 END) AS NOT_COMPLETED,
             SUM(CASE WHEN ACTIVITY_STATUS = 'PENDING' THEN 1 ELSE 0 END) AS PENDING
-       FROM ${TABLES.N.line} WHERE HEADER_ID = :headerId`,
+       FROM ${TABLES.N.line} WHERE HEADER_ID = :headerId AND HEAD_EMP_NUMBER IS NOT NULL`,
     { headerId },
   );
   return {
@@ -542,7 +542,8 @@ const searchSql = `(UPPER(H.EMPLOYEE_NAME) LIKE :search ESCAPE '\\'
 // The list's filter predicates (and their binds), shared by the list and the counts.
 // Per-schedule activity counts for the report (Production only).
 const progressCount = (condition) =>
-  `(SELECT COUNT(*) FROM ${TABLES.N.line} AL WHERE AL.HEADER_ID = H.HEADER_ID${condition ? ` AND ${condition}` : ''})`;
+  `(SELECT COUNT(*) FROM ${TABLES.N.line} AL WHERE AL.HEADER_ID = H.HEADER_ID
+    AND AL.HEAD_EMP_NUMBER IS NOT NULL${condition ? ` AND ${condition}` : ''})`;
 const PROGRESS_COLUMNS = `
   ${progressCount('')} AS ACT_TOTAL,
   ${progressCount('AL.ACTIVITY_STATUS IS NOT NULL')} AS ACT_STARTED,
@@ -551,13 +552,16 @@ const PROGRESS_COLUMNS = `
   ${progressCount("AL.ACTIVITY_STATUS = 'PENDING'")} AS ACT_PENDING,
   ${progressCount("AL.ACTIVITY_STATUS = 'PENDING' AND AL.TO_DATE < TRUNC(SYSDATE)")} AS ACT_OVERDUE`;
 const ACTIVITY_FILTERS = Object.freeze({
-  OPEN: `EXISTS (SELECT 1 FROM ${TABLES.N.line} AL WHERE AL.HEADER_ID = H.HEADER_ID AND AL.ACTIVITY_STATUS = 'PENDING')`,
+  OPEN: `EXISTS (SELECT 1 FROM ${TABLES.N.line} AL WHERE AL.HEADER_ID = H.HEADER_ID
+               AND AL.HEAD_EMP_NUMBER IS NOT NULL AND AL.ACTIVITY_STATUS = 'PENDING')`,
   OVERDUE: `EXISTS (SELECT 1 FROM ${TABLES.N.line} AL WHERE AL.HEADER_ID = H.HEADER_ID
-              AND AL.ACTIVITY_STATUS = 'PENDING' AND AL.TO_DATE < TRUNC(SYSDATE))`,
+               AND AL.HEAD_EMP_NUMBER IS NOT NULL AND AL.ACTIVITY_STATUS = 'PENDING'
+               AND AL.TO_DATE < TRUNC(SYSDATE))`,
   FINISHED: `EXISTS (SELECT 1 FROM ${TABLES.N.line} AL WHERE AL.HEADER_ID = H.HEADER_ID
-               AND AL.ACTIVITY_STATUS IS NOT NULL)
+                AND AL.HEAD_EMP_NUMBER IS NOT NULL AND AL.ACTIVITY_STATUS IS NOT NULL)
              AND NOT EXISTS (SELECT 1 FROM ${TABLES.N.line} AL WHERE AL.HEADER_ID = H.HEADER_ID
-               AND (AL.ACTIVITY_STATUS IS NULL OR AL.ACTIVITY_STATUS = 'PENDING'))`,
+                AND AL.HEAD_EMP_NUMBER IS NOT NULL
+                AND (AL.ACTIVITY_STATUS IS NULL OR AL.ACTIVITY_STATUS = 'PENDING'))`,
 });
 
 function filterConditions(filters, binds) {
