@@ -7,7 +7,7 @@ import { createSurveyReportService } from './survey-report/surveyReport.service.
 
 /** Compose HR report features under their existing API paths. */
 export function registerHrReportRoutes(router, deps, shared) {
-  const { db, authenticate, authorize, auditService } = shared;
+  const { db, authenticate, authorize, auditService, surveySubmitRateLimit } = shared;
   const periodwiseEmployeeService = createPeriodwiseEmployeeService({
     repository: deps.periodwiseEmployeeRepository,
     withConnection: db.withConnection,
@@ -47,6 +47,7 @@ export function registerHrReportRoutes(router, deps, shared) {
       authorize,
       auditService,
       surveyResourceKey: deps.surveyResourceKey ?? 'HR.SURVEY_REPORTS',
+      submitRateLimit: deps.surveySubmitRateLimit ?? surveySubmitRateLimit,
     }),
   );
 }

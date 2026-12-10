@@ -247,9 +247,12 @@ FROM XX_DIGI_LOOKUP_VALUES
 WHERE LOOKUP_TYPE = 'XXZP_HR' AND TAG = :userId;
 ```
 - Not found → `404`.
-- **Non-HR user** and status ∈ {`Inprocess`, `Approved`} → **`409`** with message
-  `"Request is InProcess/Approved — cannot update data"` (legacy blocks the save; HR users may
-  always save). This reads the status but does **not** perform any workflow transition.
+- **Any user, HR included,** and status ∈ {`Inprocess`, `Approved`} → **`409`** with message
+  `"Request is InProcess/Approved — cannot update data"`. The legacy app let HR users always
+  save; the revamp does not (owner decision, Dec 2026): an in-process request is changed by
+  returning it for revision or withdrawing it through the workflow, and an approved one is
+  cancelled and recreated. The status is re-checked under a row lock and in the `UPDATE`
+  itself. This reads the status but does **not** perform any workflow transition.
 
 ### 5.1 SQL — header update (one transaction with any attachment inserts)
 
@@ -591,7 +594,7 @@ columns populated exactly as today.
 4. ✅ ID generation exactly as legacy: `NVL(MAX(REQUISITION_ID + 20), 100000)` (§3.1);
    `REQUISITION_NUMBER = REQUISITION_ID`; attachment ids `MAX(HEADER_ID)+1`.
 5. ✅ `REQUISITION_STATUS` written **only** as `'Draft'` on insert; never transitioned by this
-   API (§11); update gated for non-HR when `Inprocess`/`Approved` (§5.0).
+   API (§11); update gated for every user when `Inprocess`/`Approved` (§5.0).
 6. ✅ Listing: server-side filters (§7.1), pagination, `total`, allowlisted sort, HR +
    supervisor-scope enforcement from `req.auth` (§7.4) — no workflow columns.
 7. ✅ Validation per §9 → `400 VALIDATION_ERROR` with `details[{field,message}]`.
@@ -660,7 +663,7 @@ EXPLICIT EXCLUSIONS (README §11 is authoritative)
   touch XX_REQ_WF_REC, do NOT implement submit/approve/reject (Requisition::submitWorkflow,
   controllers/REQ_Flow.php, Zmailer), no SMTP, no RFI/forward/delegation. The API writes
   REQUISITION_STATUS only as 'Draft' on insert and NEVER transitions it. Status values
-  Inprocess/Approved/Rejected are only read (list filter + non-HR update gate).
+  Inprocess/Approved/Rejected are only read (list filter + update gate for every user).
 - Do NOT add the workflow-derived listing columns (PENDING_AT, START_DATE, END_DATE,
   DAYS_OPEN, LAST_ACTION, TOTAL_ACTIONS).
 - No frontend work, no DDL/sequences or schema changes (needs my explicit approval), no new

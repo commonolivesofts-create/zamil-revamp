@@ -145,7 +145,9 @@ function RequisitionEditor({
     () => (useScopedJobs ? (scopedJobs ?? []) : jobs).map(jobTitleOption),
     [useScopedJobs, scopedJobs, jobs],
   )
-  const locked = isRequisitionLocked(record?.status) && !lookups.capabilities?.canManageTicket
+  // In-process and approved requisitions are read-only for everyone, HR included (the server
+  // refuses the save); HR recruitment actions on approved ones are separate from this form.
+  const locked = isRequisitionLocked(record?.status)
   const canSave = record
     ? permissions.can(ACTIONS.REQUISITION_UPDATE)
     : permissions.can(ACTIONS.REQUISITION_CREATE)

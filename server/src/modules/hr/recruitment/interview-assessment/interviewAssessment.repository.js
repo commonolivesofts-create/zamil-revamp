@@ -173,15 +173,20 @@ export async function findHeader(connection, headerId) {
   return row ? mapHeader(row) : null;
 }
 
-/** HEADER_ID + STATUS only — the existence check and delete guard of README §5/§6. */
-export async function findHeaderStatus(connection, headerId) {
+/**
+ * HEADER_ID, STATUS and CREATED_BY — the existence check, the §7.4 record scope and the status
+ * guards of README §5/§6. `forUpdate` locks the header row for the rest of the write transaction,
+ * so the status checked is the status written against (no concurrent submit/update in between).
+ */
+export async function findHeaderStatus(connection, headerId, { forUpdate = false } = {}) {
   const [row] = await rows(
     connection,
-    `SELECT HEADER_ID, STATUS FROM XXZP.XXZP_INTERVW_ASSESMNT_HEADER_T WHERE HEADER_ID = :headerId`,
+    `SELECT HEADER_ID, STATUS, CREATED_BY FROM XXZP.XXZP_INTERVW_ASSESMNT_HEADER_T
+      WHERE HEADER_ID = :headerId${forUpdate ? ' FOR UPDATE' : ''}`,
     { headerId },
-    { HEADER_ID: ID },
+    ID_FETCH,
   );
-  return row ? { headerId: row.HEADER_ID, status: row.STATUS } : null;
+  return row ? { headerId: row.HEADER_ID, status: row.STATUS, createdBy: row.CREATED_BY } : null;
 }
 
 const mapPersonalSpec = (row) => ({
@@ -462,7 +467,8 @@ export async function updateHeaderSection(connection, h) {
             LAST_UPDATED_BY = :updatedBy,
             LAST_UPDATE_LOGIN = :updatedBy,
             LAST_UPDATE_DATE = SYSDATE
-      WHERE HEADER_ID = :headerId`,
+      WHERE HEADER_ID = :headerId
+        AND (STATUS IS NULL OR STATUS NOT IN ('Inprocess', 'Approved'))`,
     h,
   );
   return result.rowsAffected === 1;
@@ -601,7 +607,8 @@ export async function deleteAssessment(connection, headerId) {
     headerId,
   });
   const result = await connection.execute(
-    `DELETE FROM XXZP.XXZP_INTERVW_ASSESMNT_HEADER_T WHERE HEADER_ID = :headerId`,
+    `DELETE FROM XXZP.XXZP_INTERVW_ASSESMNT_HEADER_T
+      WHERE HEADER_ID = :headerId AND (STATUS IS NULL OR STATUS <> 'Inprocess')`,
     { headerId },
   );
   return result.rowsAffected;

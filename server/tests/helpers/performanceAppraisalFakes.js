@@ -89,6 +89,12 @@ export function installPerformanceAppraisals(store) {
     async findStatus(_c, id) {
       return header(id)?.status ?? null;
     },
+    async findAccessFacts(_c, id) {
+      const h = header(id);
+      return h
+        ? { status: h.status, createdBy: h.createdBy, employeeNumber: h.employee.number }
+        : null;
+    },
     async hasDuplicate(_c, number, year) {
       return state().headers.some(
         (h) =>

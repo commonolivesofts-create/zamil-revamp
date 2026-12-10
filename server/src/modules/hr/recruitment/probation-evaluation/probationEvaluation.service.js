@@ -103,13 +103,16 @@ export function createProbationEvaluationService({
    * Record-level access by ID: the creator, HR, same-department VIEW, and (for GET only) a V2
    * approval participant. Returns the record's facts; unknown IDs are 404 and other records 403.
    */
+  // `viewHeld` (whether the actor holds the module VIEW permission) is resolved before the caller
+  // opens its connection: `holds` takes a pool connection of its own, and asking for it while
+  // holding one (and row locks) can exhaust the pool under load.
   async function authorizeRecord(
     connection,
     actor,
     headerId,
-    { approvalParticipant = false } = {},
+    { approvalParticipant = false, forUpdate = false, viewHeld } = {},
   ) {
-    const facts = await repository.findAccessFacts(connection, headerId);
+    const facts = await repository.findAccessFacts(connection, headerId, { forUpdate });
     if (!facts) throw notFound();
     if (
       String(facts.createdBy) === String(actor.userId) ||
@@ -123,7 +126,7 @@ export function createProbationEvaluationService({
         actorEmployeeNumber: actor.employeeNumber,
         subjectEmployeeNumber: facts.employeeNumber,
       })) &&
-      (await holds(actor.userId, VIEW))
+      viewHeld
     ) {
       return facts;
     }
@@ -338,17 +341,22 @@ export function createProbationEvaluationService({
       };
     },
 
-    get(actor, headerId) {
+    async get(actor, headerId) {
+      const viewHeld = await holds(actor.userId, VIEW);
       return read(async (connection) => {
-        await authorizeRecord(connection, actor, headerId, { approvalParticipant: true });
+        await authorizeRecord(connection, actor, headerId, { approvalParticipant: true, viewHeld });
         return loadDetail(connection, headerId);
       });
     },
 
     async submit(actor, headerId) {
       if (!workflowRuntime) throw notLive();
+      const viewHeld = await holds(actor.userId, VIEW);
       const result = await withTransaction(POOLS.LOW, async (connection) => {
-        const facts = await authorizeRecord(connection, actor, headerId);
+        const facts = await authorizeRecord(connection, actor, headerId, {
+          forUpdate: true,
+          viewHeld,
+        });
         const own = [actor.employeeNumber, actor.userId]
           .filter((value) => value !== null && value !== undefined)
           .some((value) => String(value) === String(facts.createdBy));
@@ -430,8 +438,13 @@ export function createProbationEvaluationService({
      * Inprocess and Approved evaluations are read only.
      */
     async update(actor, headerId, body) {
+      const viewHeld = await holds(actor.userId, VIEW);
       return withTransaction(POOLS.LOW, async (connection) => {
-        const facts = await authorizeRecord(connection, actor, headerId);
+        // Locked: a submit or decision committed meanwhile is seen before anything is written.
+        const facts = await authorizeRecord(connection, actor, headerId, {
+          forUpdate: true,
+          viewHeld,
+        });
         if (!isEditable(facts.requestStatus)) throw notEditable();
         const stored = await repository.listLines(connection, headerId);
         const ratings = new Map(body.lines.map((line) => [String(line.lineId), line.rating]));
@@ -465,8 +478,12 @@ export function createProbationEvaluationService({
     },
 
     async remove(actor, headerId) {
+      const viewHeld = await holds(actor.userId, VIEW);
       return withTransaction(POOLS.LOW, async (connection) => {
-        const facts = await authorizeRecord(connection, actor, headerId);
+        const facts = await authorizeRecord(connection, actor, headerId, {
+          forUpdate: true,
+          viewHeld,
+        });
         if (facts.requestStatus !== 'DRAFT') throw notDraft('deleted');
         const deleted = await repository.deleteEvaluation(connection, headerId);
         if (!deleted) throw notFound();

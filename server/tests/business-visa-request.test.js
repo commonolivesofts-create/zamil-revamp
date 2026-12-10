@@ -114,7 +114,11 @@ describe('Business visa request repository SQL', () => {
     await repo.requester(c, '100');
     assertExactBinds(c.statements);
     const reqNo = c.statements.find(({ sql }) => sql.includes('SET REQ_NO'));
-    assert.match(reqNo.sql, /:division \|\| ' - ' \|\| LPAD\(:id, 4, '0'\)/);
+    // Padded to at least 4 digits, never truncated: LPAD(:id, 4) would cut ids >= 10000.
+    assert.match(
+      reqNo.sql,
+      /:division \|\| ' - ' \|\| LPAD\(:id, GREATEST\(4, LENGTH\(:id\)\), '0'\)/,
+    );
     assert.match(
       c.statements.find(({ sql }) => sql.includes('INSERT INTO XXZP.XX_BUS_VISA_HEADER')).sql,
       /'DRAFT'/,
@@ -193,7 +197,9 @@ describe('Business visa request service', () => {
       await assert.rejects(() => service.update(actor, '7', BODY), { statusCode: 409 });
       await assert.rejects(() => service.addDocument('7', file, ''), { statusCode: 409 });
       await assert.rejects(() => service.removeDocument('7', '4'), { statusCode: 409 });
+      await assert.rejects(() => service.remove('7'), { statusCode: 409 });
       assert.deepEqual(storage.saved, []);
+      assert.deepEqual(storage.removed, []);
     }
     const { service, calls } = fakes({ status: 'REJECTED' });
     assert.deepEqual(await service.update(actor, '7', BODY), { id: '7' });
@@ -271,6 +277,40 @@ describe('Business visa request service', () => {
       ],
     );
     assert.deepEqual(storage.removed, ['4']);
+  });
+
+  it('removes stored files only after the delete commits, and keeps them when it fails', async () => {
+    const { repository, storage } = fakes();
+    const events = [];
+    const committing = (fail) => async (_pool, work) => {
+      const result = await work({});
+      if (fail) throw new Error('commit failed');
+      events.push('commit');
+      return result;
+    };
+    const tracked = { ...storage, remove: async (f) => events.push(`remove ${f.attachmentId}`) };
+    const withDocuments = (withTransaction) =>
+      createBusinessVisaRequestService({
+        repository: {
+          ...repository,
+          documents: async () => [{ LINE_ID: 4, DOC_FILE_NAME: 'p.pdf' }],
+        },
+        storage: tracked,
+        withConnection: (_pool, work) => work({}),
+        withTransaction,
+      });
+
+    await withDocuments(committing(false)).remove('7');
+    await withDocuments(committing(false)).removeDocument('7', '4');
+    assert.deepEqual(events, ['commit', 'remove 4', 'commit', 'remove 4']);
+
+    events.length = 0;
+    await assert.rejects(() => withDocuments(committing(true)).remove('7'), /commit failed/);
+    await assert.rejects(
+      () => withDocuments(committing(true)).removeDocument('7', '4'),
+      /commit failed/,
+    );
+    assert.deepEqual(events, [], 'no file is removed when the rows come back');
   });
 
   it('answers 404 when deleting a request that does not exist', async () => {

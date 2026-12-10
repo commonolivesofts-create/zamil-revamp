@@ -86,6 +86,19 @@ export function createBusinessVisaRequestService({
     return row;
   }
 
+  // Best effort once the rows are gone: a leftover file is only logged.
+  async function removeStoredFile(target) {
+    if (!storage) return;
+    try {
+      await storage.remove(target);
+    } catch (removeError) {
+      logger.warn(
+        { err: removeError, attachmentId: target.attachmentId },
+        'Failed to remove business visa document file after record deletion',
+      );
+    }
+  }
+
   async function assertDepartment(connection, dept) {
     if (!dept) return;
 
@@ -154,38 +167,26 @@ export function createBusinessVisaRequestService({
       });
     },
 
+    // Only an editable (Draft/Rejected) request can be deleted, under the same row lock as edits.
+    // Stored files are removed only after the delete has committed: removing them inside the
+    // transaction lost them for good whenever the commit then failed and the rows came back.
     async remove(id) {
-      return write(async (connection) => {
-        const row = await repository.header(connection, id, { lock: true });
-
-        if (!row) throw missing();
-
-        const documents = await repository.documents(connection, id);
+      const documents = await write(async (connection) => {
+        await editableHeader(connection, id);
+        const rows = await repository.documents(connection, id);
         await repository.deleteDocuments(connection, id);
         await repository.deleteHeader(connection, id);
-
-        // Best-effort removal of the stored files after the rows are gone.
-        if (storage) {
-          await Promise.all(
-            documents.map(async (document) => {
-              const target = {
-                attachmentId: String(document.LINE_ID),
-                fileName: document.DOC_FILE_NAME ?? '',
-              };
-              try {
-                await storage.remove(target);
-              } catch (removeError) {
-                logger.warn(
-                  { err: removeError, attachmentId: target.attachmentId },
-                  'Failed to remove business visa document file after record deletion',
-                );
-              }
-            }),
-          );
-        }
-
-        return { id: String(id) };
+        return rows;
       });
+      await Promise.all(
+        documents.map((document) =>
+          removeStoredFile({
+            attachmentId: String(document.LINE_ID),
+            fileName: document.DOC_FILE_NAME ?? '',
+          }),
+        ),
+      );
+      return { id: String(id) };
     },
 
     // One document per call (legacy title + attach rows); unnamed ones get "Document - n".
@@ -226,18 +227,20 @@ export function createBusinessVisaRequestService({
     },
 
     async removeDocument(id, lineId) {
-      return write(async (connection) => {
+      const row = await write(async (connection) => {
         await editableHeader(connection, id);
-        const row = await repository.document(connection, id, lineId);
-        if (!row || !(await repository.deleteDocument(connection, id, lineId))) {
+        const document = await repository.document(connection, id, lineId);
+        if (!document || !(await repository.deleteDocument(connection, id, lineId))) {
           throw new AppError(404, 'NOT_FOUND', 'Document not found');
         }
-        await storage.remove({
-          attachmentId: String(row.LINE_ID),
-          fileName: row.DOC_FILE_NAME ?? '',
-        });
-        return { lineId: String(lineId) };
+        return document;
       });
+      // After commit, for the same reason as remove().
+      await removeStoredFile({
+        attachmentId: String(row.LINE_ID),
+        fileName: row.DOC_FILE_NAME ?? '',
+      });
+      return { lineId: String(lineId) };
     },
   };
 }

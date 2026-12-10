@@ -221,7 +221,7 @@ export async function setRequestNo(c, id, prefix) {
   await c.execute(
     `UPDATE ${header}
      SET REQUEST_NO =
-       :prefix || '-' || LPAD(:id, 4, '0')
+       :prefix || '-' || LPAD(:id, GREATEST(4, LENGTH(:id)), '0')
      WHERE HEADER_ID = :id`,
     { prefix, id },
     { autoCommit: false },

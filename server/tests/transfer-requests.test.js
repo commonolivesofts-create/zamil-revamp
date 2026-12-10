@@ -253,6 +253,28 @@ describe('transfer request API', () => {
     assert.equal(f.store.state.transferRequests[0].tJobTitle, 'Senior Operator');
   });
 
+  it('reads, updates and deletes by id only within the list scope (others get 404)', async () => {
+    const hrRecord = await send('post', '', hr, BODY);
+    const hrId = hrRecord.body.data.headerId;
+    for (const response of [
+      await get(`/${hrId}`, staff),
+      await send('put', `/${hrId}`, staff, BODY),
+      await send('delete', `/${hrId}`, staff),
+    ]) {
+      assert.equal(response.status, 404, JSON.stringify(response.body));
+      assert.equal(response.body.error.code, 'RESOURCE_NOT_FOUND');
+    }
+    assert.equal(f.store.state.transferRequests.length, 1);
+
+    // A non-HR creator keeps full access to their own request; HR keeps access to every request.
+    const own = await send('post', '', staff, BODY);
+    const ownId = own.body.data.headerId;
+    assert.equal((await get(`/${ownId}`, staff)).status, 200);
+    assert.equal((await send('put', `/${ownId}`, staff, BODY)).status, 200);
+    assert.equal((await get(`/${ownId}`, hr)).status, 200);
+    assert.equal((await send('delete', `/${ownId}`, staff)).status, 200);
+  });
+
   it('returns 404 and blocks updates/deletes for Inprocess and Approved; allows Draft/Rejected delete', async () => {
     assert.equal((await get('/999')).status, 404);
     assert.equal((await send('put', '/999', hr, BODY)).status, 404);

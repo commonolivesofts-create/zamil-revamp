@@ -136,8 +136,10 @@ export function installProbationEvaluations(
         .sort((a, b) => Number(a.lineId) - Number(b.lineId))
         .map((line) => ({ ...line }));
     },
-    async findAccessFacts(_connection, headerId) {
+    async findAccessFacts(_connection, headerId, { forUpdate = false } = {}) {
       const header = headerOf(headerId);
+      // A test may change the row here to simulate another request committing in between.
+      if (header && forUpdate) store.beforeHeaderLock?.(header);
       return header
         ? {
             createdBy: header.createdBy,
@@ -156,6 +158,9 @@ export function installProbationEvaluations(
     async updateHeader(_connection, input) {
       const header = headerOf(input.headerId);
       if (!header) return false;
+      // Mirrors the status predicate of the UPDATE.
+      if (!['DRAFT', 'REJECTED'].includes(String(header.requestStatus ?? '').toUpperCase()))
+        return false;
       // Mirrors UPDATED_AT = SYSDATE.
       Object.assign(header, { ...input, updatedAt: 'SYSDATE' });
       if (store.failures.probationUpdateAfterHeader) throw new Error('injected update failure');
@@ -172,7 +177,9 @@ export function installProbationEvaluations(
       table().lines = table().lines.filter((line) => line.headerId !== headerId);
       if (store.failures.probationDeleteAfterLines) throw new Error('injected delete failure');
       const before = table().headers.length;
-      table().headers = table().headers.filter((header) => header.headerId !== headerId);
+      table().headers = table().headers.filter(
+        (header) => !(header.headerId === headerId && header.requestStatus === 'DRAFT'),
+      );
       return before - table().headers.length;
     },
     async isHrUser(_connection, employeeNumber) {

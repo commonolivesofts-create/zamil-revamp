@@ -156,7 +156,7 @@ export async function insertHeader(connection, body, { uuid, requestedBy, create
   );
   const id = result.outBinds.newId[0];
   await connection.execute(
-    `UPDATE ${HEADER} SET REQ_NO = :division || ' - ' || LPAD(:id, 4, '0') WHERE HEADER_ID = :id`,
+    `UPDATE ${HEADER} SET REQ_NO = :division || ' - ' || LPAD(:id, GREATEST(4, LENGTH(:id)), '0') WHERE HEADER_ID = :id`,
     { division: body.division, id },
   );
   return String(id);

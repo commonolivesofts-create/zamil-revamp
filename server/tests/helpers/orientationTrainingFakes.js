@@ -85,9 +85,11 @@ export function installOrientationTrainings(
     async findTableName(_connection, headerId) {
       return flagFor(headerId)?.tableName ?? null;
     },
-    async findHeader(_connection, table, headerId) {
+    async findHeader(_connection, table, headerId, { forUpdate = false } = {}) {
       const variant = table.tableName === 'SHARED' ? 'Y' : 'N';
       const header = headerFor(variant, headerId);
+      // A test may change the row here to simulate another request committing in between.
+      if (header && forUpdate) store.beforeHeaderLock?.(header);
       return header
         ? { ...copy(header), rawStatus: header.status, status: statusLabel(header.status) }
         : null;
@@ -116,6 +118,8 @@ export function installOrientationTrainings(
       const variant = table.tableName === 'SHARED' ? 'Y' : 'N';
       const header = headerFor(variant, input.headerId);
       if (!header) return false;
+      // Mirrors the status predicate of the UPDATE.
+      if (['Inprocess', 'Approved'].includes(statusLabel(header.status))) return false;
       Object.assign(header, input, { status: 'Draft' });
       if (store.failures.orientation.updateHeader) throw new Error('injected update failure');
       return true;
@@ -132,7 +136,7 @@ export function installOrientationTrainings(
       const variant = table.tableName === 'SHARED' ? 'Y' : 'N';
       const previous = state().headers[variant].length;
       state().headers[variant] = state().headers[variant].filter(
-        (item) => item.headerId !== headerId,
+        (item) => !(item.headerId === headerId && statusLabel(item.status) === 'Draft'),
       );
       if (store.failures.orientation.deleteHeader)
         throw new Error('injected header delete failure');

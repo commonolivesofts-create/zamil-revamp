@@ -273,7 +273,7 @@ export async function create(c, x, userId, uuid) {
      SET ID_NO =
        'ID' ||
        TO_CHAR(SYSDATE,'YYYYMMDD') ||
-       LPAD(:id,4,'0')
+       LPAD(:id, GREATEST(4, LENGTH(:id)), '0')
      WHERE HEADER_ID = :id`,
     { id },
   );

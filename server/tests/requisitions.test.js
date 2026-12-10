@@ -774,8 +774,34 @@ describe('requisition API', () => {
       assert.equal(gated.body.error.code, 'CANNOT_UPDATE_STATUS');
       assert.equal(gated.body.error.message, 'Request is InProcess/Approved — cannot update data');
 
-      // HR users may always save (§5.0).
-      assert.equal((await send('put', `/${approved}`, hr, PUT_BODY)).status, 200);
+      // HR is gated too: an Approved or Inprocess request is changed through the workflow, never
+      // edited in place (§5.0).
+      for (const status of ['Approved', 'Inprocess']) {
+        const locked = f.seedRequisition({
+          createdBy: f.managerUser.userId,
+          requisitionStatus: status,
+        });
+        const hrSave = await send('put', `/${locked}`, hr, PUT_BODY);
+        assert.equal(hrSave.status, 409, status);
+        assert.equal(hrSave.body.error.code, 'CANNOT_UPDATE_STATUS');
+      }
+    });
+
+    it('refuses a requester save when a submit commits between the check and the update', async () => {
+      const id = f.seedRequisition({ createdBy: f.managerUser.userId });
+      const before = (await get(`/${id}`, hr)).body.data;
+      f.store.beforeHeaderLock = (h) => {
+        h.requisitionStatus = 'Inprocess';
+      };
+      try {
+        const res = await send('put', `/${id}`, manager, PUT_BODY);
+        assert.equal(res.status, 409);
+        assert.equal(res.body.error.code, 'CANNOT_UPDATE_STATUS');
+        const after = (await get(`/${id}`, hr)).body.data;
+        assert.equal(after.jobName, before.jobName, 'the submitted data is not overwritten');
+      } finally {
+        delete f.store.beforeHeaderLock;
+      }
     });
 
     it('returns 404 for unknown or out-of-scope requisitions', async () => {
@@ -826,6 +852,21 @@ describe('requisition API', () => {
       assert.equal((await get(`/${id}`, hr)).status, 404);
       assert.equal(f.store.state.requisitionForm.attachments.length, 0);
       assert.equal(f.store.requisitionStorage.inventory.length, 0);
+    });
+
+    it('refuses a delete when a submit commits between the check and the delete', async () => {
+      const id = f.seedRequisition({ createdBy: f.managerUser.userId });
+      f.store.beforeHeaderLock = (h) => {
+        h.requisitionStatus = 'Inprocess';
+      };
+      try {
+        const res = await send('delete', `/${id}`, manager);
+        assert.equal(res.status, 409);
+        assert.equal(res.body.error.code, 'CANNOT_DELETE_STATUS');
+        assert.equal((await get(`/${id}`, hr)).status, 200, 'the submitted request survives');
+      } finally {
+        delete f.store.beforeHeaderLock;
+      }
     });
 
     it('refuses non-Draft requisitions with 409 even for HR', async () => {
@@ -1016,6 +1057,18 @@ describe('requisition API', () => {
       assert.deepEqual(budget.body.data, { fullName: 'Sam Staff', totalPackage: 8000 });
       assert.equal((await get('/lookups/budget?fullName=Nobody%20Here')).status, 404);
       assert.equal((await get('/lookups/budget')).status, 400);
+    });
+
+    it('gives a non-HR requestor only the salaries of their own replacement candidates', async () => {
+      // The manager supervises Sam Staff, so the replacement lookup may show Sam's salary.
+      const own = await get('/lookups/budget?fullName=Sam%20Staff', manager);
+      assert.equal(own.status, 200);
+      assert.equal(own.body.data.totalPackage, 8000);
+      // Anyone else's salary answers exactly like an unknown name (no disclosure).
+      const other = await get('/lookups/budget?fullName=Sam%20Staff', staff);
+      const unknown = await get('/lookups/budget?fullName=Nobody%20Here', staff);
+      assert.equal(other.status, 404);
+      assert.deepEqual(other.body.error, unknown.body.error);
     });
 
     it('scopes filter options for non-HR callers', async () => {

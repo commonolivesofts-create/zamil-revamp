@@ -278,6 +278,10 @@ const envSchema = Joi.object({
   // Optional HR visibility override for Sick Leave; when unset, non-HR callers see only their own requests.
   SICK_LEAVE_HR_RESOURCE_KEY: Joi.string().trim().allow('').optional(),
   SICK_LEAVE_HR_ACTION: Joi.string().trim().min(1).default('VIEW'),
+  // Anonymous survey submissions per client IP and window (behind a gateway, set
+  // TRUST_PROXY_HOPS so the client IP is used, not the gateway's).
+  SURVEY_SUBMIT_RATE_LIMIT_MAX: Joi.number().integer().min(1).default(120),
+  SURVEY_SUBMIT_RATE_LIMIT_WINDOW_S: Joi.number().integer().min(1).default(900),
 })
   .custom((value, helpers) => {
     // The local-development exception is loopback-only. The explicit Test profile may disable
@@ -408,6 +412,12 @@ export function loadConfig(env) {
     sickLeave: Object.freeze({
       hrResourceKey: value.SICK_LEAVE_HR_RESOURCE_KEY || null,
       hrAction: value.SICK_LEAVE_HR_ACTION,
+    }),
+    survey: Object.freeze({
+      submitRateLimit: Object.freeze({
+        max: value.SURVEY_SUBMIT_RATE_LIMIT_MAX,
+        windowMs: value.SURVEY_SUBMIT_RATE_LIMIT_WINDOW_S * 1000,
+      }),
     }),
     auth: Object.freeze({
       cookie: Object.freeze({

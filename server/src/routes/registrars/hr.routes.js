@@ -21,7 +21,10 @@ export function registerHrRoutes(router, appConfig, deps, shared) {
     { ...shared, acceptLinkBase: appConfig.links?.baseUrl ?? null },
     countsCache,
   );
-  registerHrReportRoutes(router, deps, shared);
+  registerHrReportRoutes(router, deps, {
+    ...shared,
+    surveySubmitRateLimit: appConfig.survey?.submitRateLimit,
+  });
   registerEmployeeServicesRoutes(router, appConfig, deps, shared);
   registerTalentManagementRoutes(router, deps, shared, countsCache);
   registerHrLetterRoutes(router, deps, shared);

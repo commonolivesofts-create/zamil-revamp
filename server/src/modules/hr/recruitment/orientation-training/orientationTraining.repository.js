@@ -259,7 +259,8 @@ export async function headerExists(connection, table, headerId) {
   return Boolean(row);
 }
 
-export async function findHeader(connection, table, headerId) {
+/** `forUpdate` locks the header so a write sees the status a concurrent submit committed. */
+export async function findHeader(connection, table, headerId, { forUpdate = false } = {}) {
   const [row] = await rows(
     connection,
     `SELECT HEADER_ID, UUID, EMPLOYEE_NUMBER, DIVISION, EMPLOYEE_NAME,
@@ -269,7 +270,7 @@ export async function findHeader(connection, table, headerId) {
             ORIENTATION_SCHEDULE_BY, STATUS, CREATED_BY,
             TO_CHAR(CREATION_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS CREATION_DATE,
             ATTRIBUTE2, ATTRIBUTE4, ATTRIBUTE5, EMP_POSITION, EMP_TYPE, REQ_TYPE${headerJourneyColumns(table)}
-       FROM ${table.header} WHERE HEADER_ID = :headerId`,
+       FROM ${table.header} WHERE HEADER_ID = :headerId${forUpdate ? ' FOR UPDATE' : ''}`,
     { headerId },
     HEADER_FETCH,
   );
@@ -291,6 +292,7 @@ export async function listLines(connection, table, headerId) {
   return result.map(mapLine);
 }
 
+/** Saves an editable (Draft/Rejected) request only: the status is part of the statement. */
 export async function updateHeader(connection, table, header) {
   const result = await connection.execute(
     `UPDATE ${table.header}
@@ -301,7 +303,8 @@ export async function updateHeader(connection, table, header) {
             ORIENTATION_SCHEDULE_BY = :orientationBy, STATUS = 'Draft', ATTRIBUTE2 = :personId,
             ATTRIBUTE4 = :division, EMP_POSITION = :position, EMP_TYPE = :empType,
             LAST_UPDATED_BY = :updatedBy, LAST_UPDATE_LOGIN = :updatedBy, LAST_UPDATE_DATE = SYSDATE
-      WHERE HEADER_ID = :headerId`,
+      WHERE HEADER_ID = :headerId
+        AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) NOT IN ('INPROCESS', 'APPROVED'))`,
     header,
   );
   return result.rowsAffected === 1;
@@ -490,9 +493,12 @@ export async function deleteFlag(connection, headerId) {
   );
 }
 
+/** Deletes a Draft request only (statusLabel: anything not Inprocess/Approved/Rejected). */
 export async function deleteHeader(connection, table, headerId) {
   const result = await connection.execute(
-    `DELETE FROM ${table.header} WHERE HEADER_ID = :headerId`,
+    `DELETE FROM ${table.header}
+      WHERE HEADER_ID = :headerId
+        AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) NOT IN ('INPROCESS', 'APPROVED', 'REJECTED'))`,
     { headerId },
   );
   return result.rowsAffected === 1;

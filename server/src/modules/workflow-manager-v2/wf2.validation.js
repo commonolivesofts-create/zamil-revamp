@@ -8,7 +8,11 @@ import Joi from 'joi';
 export const id = Joi.string().pattern(/^[1-9][0-9]{0,18}$/);
 export const NO_CONTROL_CHARACTERS = /^[^\p{Cc}]+$/u;
 // Multi-line text (comments, descriptions): control characters other than tab / line breaks.
-export const NO_CONTROL_EXCEPT_LINES = /^[^\p{Cc}]*(?:[\t\r\n]+[^\p{Cc}]*)*$/u;
+// Each character is either a non-control character or a tab/line break; the two classes are
+// disjoint, so matching is linear. The former `[^Cc]*(?:[\t\r\n]+[^Cc]*)*` backtracked
+// exponentially on a run of line breaks followed by a control character, freezing the event
+// loop for minutes on a single 4000-character comment.
+export const NO_CONTROL_EXCEPT_LINES = /^(?:[^\p{Cc}]|[\t\r\n])*$/u;
 
 export const requiredText = (max) =>
   Joi.string().trim().min(1).max(max).pattern(NO_CONTROL_CHARACTERS).required();

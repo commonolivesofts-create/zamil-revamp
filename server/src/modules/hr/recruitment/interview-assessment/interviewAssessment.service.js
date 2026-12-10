@@ -51,6 +51,9 @@ const notLive = () =>
   );
 
 const notFound = () => new AppError(404, 'RESOURCE_NOT_FOUND', 'Interview assessment not found');
+// An assessment in approval or approved is fixed: the approvers decided on (and the Employment
+// Offer form consumes) exactly these answers.
+const LOCKED_FOR_UPDATE = Object.freeze(['Inprocess', 'Approved']);
 
 export function createInterviewAssessmentService({
   repository = defaultRepository,
@@ -209,14 +212,46 @@ export function createInterviewAssessmentService({
     };
   }
 
-  async function toDetail(headerId) {
-    const header = await read((c) => repository.findHeader(c, headerId));
-    if (!header) throw notFound();
-    const [personalSpec, jobCompetency, evaluation] = await read(async (c) => [
-      await repository.findPersonalSpec(c, headerId),
-      await repository.findJobCompetency(c, headerId),
-      await repository.findEvaluation(c, headerId),
-    ]);
+  /**
+   * §7.4 record scope, the same as the listing: HR users reach every assessment, everyone else
+   * only the ones they created (CREATED_BY is the employee number, or the user id on legacy rows).
+   * Runs on the caller's connection, so a write transaction never waits for a second connection.
+   */
+  async function inScope(connection, actor, header) {
+    const createdBy = String(header.createdBy ?? '');
+    if (
+      createdBy &&
+      [actor.employeeNumber, actor.userId].some((id) => String(id ?? '') === createdBy)
+    )
+      return true;
+    return repository.isHrUser(connection, actor.userId);
+  }
+
+  /**
+   * The header row locked for this transaction and in the actor's scope. An assessment outside
+   * the scope answers exactly like a missing one (404), so ids cannot be probed.
+   */
+  async function lockInScope(connection, actor, headerId) {
+    const existing = await repository.findHeaderStatus(connection, headerId, { forUpdate: true });
+    if (!existing || !(await inScope(connection, actor, existing))) throw notFound();
+    return existing;
+  }
+
+  async function toDetail(actor, headerId) {
+    const loaded = await read(async (c) => {
+      const scope = await repository.findHeaderStatus(c, headerId);
+      if (!scope || !(await inScope(c, actor, scope))) return null;
+      const header = await repository.findHeader(c, headerId);
+      if (!header) return null;
+      return {
+        header,
+        personalSpec: await repository.findPersonalSpec(c, headerId),
+        jobCompetency: await repository.findJobCompetency(c, headerId),
+        evaluation: await repository.findEvaluation(c, headerId),
+      };
+    });
+    if (!loaded) throw notFound();
+    const { header, personalSpec, jobCompetency, evaluation } = loaded;
     // Totals/results live on the header but belong to the payload sections (README §3.2, §4).
     const {
       personalSpecTotal,
@@ -305,13 +340,19 @@ export function createInterviewAssessmentService({
       };
     },
 
-    get: (headerId) => toDetail(headerId),
+    get: (actor, headerId) => toDetail(actor, headerId),
 
     async update(actor, headerId, body) {
       await assertApprovedRequisition(body.requisitionNo);
       return withTransaction(POOLS.LOW, async (c) => {
-        const existing = await repository.findHeaderStatus(c, headerId);
-        if (!existing) throw notFound();
+        const existing = await lockInScope(c, actor, headerId);
+        if (LOCKED_FOR_UPDATE.includes(existing.status)) {
+          throw new AppError(
+            409,
+            'CANNOT_UPDATE_STATUS',
+            'Interview assessment is InProcess/Approved — cannot update data',
+          );
+        }
         const sections = prepareSections(body, actor.employeeNumber ?? actor.userId);
         const changed = await repository.updateHeaderSection(c, {
           ...sections.headerSection,
@@ -363,8 +404,15 @@ export function createInterviewAssessmentService({
 
     async remove(actor, headerId) {
       return withTransaction(POOLS.LOW, async (c) => {
-        const existing = await repository.findHeaderStatus(c, headerId);
-        if (!existing) throw notFound();
+        const existing = await lockInScope(c, actor, headerId);
+        // Deleting an assessment in approval would orphan its running approval.
+        if (existing.status === 'Inprocess') {
+          throw new AppError(
+            409,
+            'CANNOT_DELETE_STATUS',
+            'An interview assessment in approval cannot be deleted',
+          );
+        }
         // Downstream guard (README §6): the Employment Offer form consumes Approved+Passed rows.
         if (existing.status === 'Approved') {
           const evaluationStatus = await repository.findEvaluationStatus(c, headerId);
@@ -390,8 +438,7 @@ export function createInterviewAssessmentService({
     async submit(actor, headerId) {
       if (!workflowRuntime) throw notLive();
       const result = await withTransaction(POOLS.LOW, async (c) => {
-        const existing = await repository.findHeaderStatus(c, headerId);
-        if (!existing) throw notFound();
+        const existing = await lockInScope(c, actor, headerId);
         const status = existing.status ?? 'Incomplete';
         if (!SUBMITTABLE.includes(status)) {
           throw new AppError(

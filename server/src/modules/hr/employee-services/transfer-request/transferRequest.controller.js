@@ -6,7 +6,7 @@ export function createTransferRequestController({ transferRequestService }) {
       sendSuccess(res, await transferRequestService.list(req.auth, req.query));
     },
     async get(req, res) {
-      sendSuccess(res, await transferRequestService.get(req.params.headerId));
+      sendSuccess(res, await transferRequestService.get(req.auth, req.params.headerId));
     },
     async create(req, res) {
       sendSuccess(res, await transferRequestService.create(req.auth, req.body), 201);

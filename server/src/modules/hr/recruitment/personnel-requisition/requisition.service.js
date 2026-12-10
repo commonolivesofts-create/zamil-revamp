@@ -32,8 +32,9 @@ const deriveRequisitionType = (body) =>
  * checked the actor's HR.REQUISITIONS action; these rules apply on top:
  *   - REQUISITION_STATUS is 'Draft' on insert. Submit for approval hands the request to
  *     Workflow Manager V2, whose handler (requisition.workflow.js) moves it to Inprocess,
- *     Approved, Rejected, or back to Draft when returned; Inprocess/Approved gate non-HR
- *     updates with 409 (§5.0).
+ *     Approved, Rejected, or back to Draft when returned; Inprocess/Approved requests cannot
+ *     be edited by anyone, HR included (409, §5.0): a change goes through the workflow
+ *     (return for revision / withdraw) so approvers never sign off content edited under them.
  *   - Recruitment status (ATTRIBUTE1) is Open on insert and read-only in form updates.
  *     Dedicated HR actions require Approved status and audit atomically with the change.
  *     First offer acceptance and its actual date are owned by the offer module.
@@ -122,6 +123,24 @@ export function createRequisitionService({
     });
     if (!loaded) throw notFound();
     return loaded;
+  };
+
+  // §5.0 gate: nobody (HR included) saves an Inprocess/Approved request. The legacy app let HR
+  // edit under an open approval; changes now go back through the workflow instead.
+  const assertUpdatable = (header) => {
+    if (header.requisitionStatus === 'Inprocess' || header.requisitionStatus === 'Approved') {
+      throw new AppError(
+        409,
+        'CANNOT_UPDATE_STATUS',
+        'Request is InProcess/Approved — cannot update data',
+      );
+    }
+  };
+  // §6 guard 1: only Draft requests may be deleted (approved ones feed the interview form).
+  const assertDeletable = (header) => {
+    if (header.requisitionStatus !== 'Draft') {
+      throw new AppError(409, 'CANNOT_DELETE_STATUS', 'Only Draft requisitions can be deleted');
+    }
   };
 
   /** Inserts one attachment row per file and writes the bytes; compensates on failure. */
@@ -448,22 +467,17 @@ export function createRequisitionService({
     },
 
     async update(actor, requisitionId, body, files) {
-      const { header, isHr } = await loadForActor(actor, requisitionId);
-      // §5.0 legacy gate: non-HR users may not save an Inprocess/Approved request.
-      if (
-        !isHr &&
-        (header.requisitionStatus === 'Inprocess' || header.requisitionStatus === 'Approved')
-      ) {
-        throw new AppError(
-          409,
-          'CANNOT_UPDATE_STATUS',
-          'Request is InProcess/Approved — cannot update data',
-        );
-      }
+      const { header } = await loadForActor(actor, requisitionId);
+      assertUpdatable(header);
       rejectFormStatus(body);
       const uploaded = normalizeFiles(files);
 
       await withTransaction(POOLS.LOW, async (connection) => {
+        // Re-read under a row lock: a submit committed since the check above must not be
+        // overwritten (the status is checked again here and in the UPDATE itself).
+        const locked = await repository.findHeader(connection, requisitionId, { forUpdate: true });
+        if (!locked) throw notFound();
+        assertUpdatable(locked);
         await validateOrganization(connection, body);
         const values = {
           jobId: emptyToNull(body.jobId),
@@ -511,6 +525,7 @@ export function createRequisitionService({
           values,
           ticket: null,
           updatedBy: actor.employeeNumber ?? actor.userId,
+          formEdit: true,
         });
         if (!updated) throw notFound();
         await appendAttachments(connection, requisitionId, uploaded);
@@ -521,15 +536,13 @@ export function createRequisitionService({
 
     async remove(actor, requisitionId) {
       const { header } = await loadForActor(actor, requisitionId);
-      // §6 guard 1: only Draft requests may be deleted (approved ones feed the interview form).
-      if (header.requisitionStatus !== 'Draft') {
-        throw new AppError(409, 'CANNOT_DELETE_STATUS', 'Only Draft requisitions can be deleted');
-      }
-      const attachments = await read((connection) =>
-        repository.listAttachments(connection, requisitionId),
-      );
+      assertDeletable(header);
 
-      await withTransaction(POOLS.LOW, async (connection) => {
+      const attachments = await withTransaction(POOLS.LOW, async (connection) => {
+        // Re-read under a row lock so a submit committed since the check above is seen.
+        const locked = await repository.findHeader(connection, requisitionId, { forUpdate: true });
+        if (!locked) throw notFound();
+        assertDeletable(locked);
         // A returned request is Draft again but its approval cycle is still open.
         if (await runningCycle(connection, requisitionId)) {
           throw new AppError(
@@ -541,7 +554,7 @@ export function createRequisitionService({
         // §6 guard 2: refuse when an interview assessment references this requisition.
         const references = await repository.countInterviewReferences(
           connection,
-          header.requisitionNumber,
+          locked.requisitionNumber,
         );
         if (references > 0) {
           throw new AppError(
@@ -550,9 +563,11 @@ export function createRequisitionService({
             'This requisition is referenced by an interview assessment and cannot be deleted',
           );
         }
+        const files = await repository.listAttachments(connection, requisitionId);
         await repository.deleteAttachmentsByHeader(connection, requisitionId);
         const removed = await repository.deleteHeader(connection, requisitionId);
         if (!removed) throw notFound();
+        return files;
       });
 
       await Promise.allSettled(attachments.map((file) => storage.remove(file)));
@@ -663,8 +678,17 @@ export function createRequisitionService({
       );
     },
 
-    async budget(fullName) {
-      const totalPackage = await read((connection) => repository.findBudget(connection, fullName));
+    // A salary is personal data: HR may look up anyone; a requestor only their own replacement
+    // candidates (direct reports). Anyone else gets the same answer as an unknown name.
+    async budget(actor, fullName) {
+      const totalPackage = await read(async (connection) => {
+        if (await repository.isHrUser(connection, actor.userId))
+          return repository.findBudget(connection, fullName);
+        if (!actor.employeeNumber) return null;
+        return repository.findBudget(connection, fullName, {
+          supervisorEmployeeNumber: String(actor.employeeNumber),
+        });
+      });
       if (totalPackage === null) throw new AppError(404, 'NOT_FOUND', 'Employee not found');
       return { fullName, totalPackage };
     },

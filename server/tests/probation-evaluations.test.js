@@ -404,6 +404,24 @@ describe('probation evaluation record access, status guard and audit', () => {
     });
   }
 
+  it('re-reads the status under a lock: a submit committed in between makes the edit a 409', async () => {
+    const id = f.store.seedProbationEvaluation({}, [{}]);
+    f.store.beforeHeaderLock = (row) => {
+      row.requestStatus = 'INPROCESS';
+    };
+    try {
+      const response = await call('put', `/${id}`, hr, update);
+      assert.equal(response.status, 409, JSON.stringify(response.body));
+      assert.equal(response.body.error.code, 'PROBATION_EVALUATION_NOT_DRAFT');
+      assert.equal(header().comment, '-');
+      const removal = await call('delete', `/${id}`, hr);
+      assert.equal(removal.status, 409, JSON.stringify(removal.body));
+      assert.ok(header(), 'the submitted evaluation is not deleted');
+    } finally {
+      delete f.store.beforeHeaderLock;
+    }
+  });
+
   it('lets the preparer correct a REJECTED evaluation without changing its status', async () => {
     const id = f.store.seedProbationEvaluation({ requestStatus: 'REJECTED' }, [{}]);
     const response = await call('put', `/${id}`, hr, update);

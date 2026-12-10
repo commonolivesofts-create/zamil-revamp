@@ -47,6 +47,8 @@ function setup() {
   const hr = addUser('HR-1', 'Hana Example');
   const appraised = addUser('9001', 'Jordan Example');
   const noGrant = addUser('NONE', 'No Grant');
+  // Holds the same permissions but is neither HR, the creator nor the appraised employee.
+  const other = addUser('7777', 'Other Example');
   const module = rbac.addModule('HR');
   const resource = rbac.addResource(module, 'PERFORMANCE_APPRAISALS');
   const permissions = Object.fromEntries(
@@ -59,6 +61,7 @@ function setup() {
   for (const permission of Object.values(permissions)) rbac.grant(role, permission);
   rbac.assign(hr, role);
   rbac.assign(appraised, role);
+  rbac.assign(other, role);
   const performanceAppraisalRepository = installPerformanceAppraisals(store);
   store.state.performanceAppraisals.hrUsers.push(hr.userId);
   const app = createApp(testAuthConfig(), {
@@ -73,7 +76,7 @@ function setup() {
       performanceAppraisalRepository,
     },
   });
-  return { store, rbac, permissions, hr, appraised, noGrant, app };
+  return { store, rbac, permissions, hr, appraised, noGrant, other, app };
 }
 const createAll = async (f, session) =>
   request(f.app)
@@ -204,8 +207,19 @@ describe('performance appraisal API', () => {
       ).status,
       409,
     );
+    // An approved appraisal is as read-only as one in approval.
+    f.store.state.performanceAppraisals.headers[0].status = 'Approved';
+    const approved = await request(f.app)
+      .put(`${BASE}/1`)
+      .set('Cookie', hr.cookie)
+      .set('X-CSRF-Token', hr.csrf)
+      .send(update);
+    assert.equal(approved.status, 409);
+    assert.equal(approved.body.error.code, 'APPRAISAL_APPROVED');
+    // A rejected appraisal is editable again. (A refused request rolls the fake store back to a
+    // copy, so the record is read again.)
     const record = f.store.state.performanceAppraisals.headers[0];
-    record.status = 'Approved';
+    record.status = 'Rejected';
     const before = {
       ...record.employee,
       period: record.period,
@@ -265,6 +279,66 @@ describe('performance appraisal API', () => {
     assert.equal((await del()).status, 404);
   });
 
+  it('reads, updates and deletes by id only within the list scope (others get 404)', async () => {
+    await createAll(f, hr);
+    const other = await signIn(f.store, f.other);
+    const as = (session) => ({
+      get: () => request(f.app).get(`${BASE}/1`).set('Cookie', session.cookie),
+      put: () =>
+        request(f.app)
+          .put(`${BASE}/1`)
+          .set('Cookie', session.cookie)
+          .set('X-CSRF-Token', session.csrf)
+          .send(body()),
+      del: () =>
+        request(f.app)
+          .delete(`${BASE}/1`)
+          .set('Cookie', session.cookie)
+          .set('X-CSRF-Token', session.csrf),
+    });
+    for (const call of ['get', 'put', 'del']) {
+      const response = await as(other)[call]();
+      assert.equal(response.status, 404, `${call}: ${JSON.stringify(response.body)}`);
+      assert.equal(response.body.error.code, 'RESOURCE_NOT_FOUND');
+    }
+    // The appraised employee may read their appraisal (to add remarks) but not change it.
+    assert.equal((await as(employee).get()).status, 200);
+    assert.equal((await as(employee).put()).status, 404);
+    assert.equal((await as(employee).del()).status, 404);
+    assert.equal(f.store.state.performanceAppraisals.headers.length, 1);
+
+    // A non-HR creator keeps full access to their own appraisal (another year: one per year).
+    const created = await request(f.app)
+      .post(BASE)
+      .set('Cookie', other.cookie)
+      .set('X-CSRF-Token', other.csrf)
+      .send({ ...body(), year: new Date().getFullYear() - 1 });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const own = created.body.data.headerId;
+    const mine = await request(f.app).get(`${BASE}/${own}`).set('Cookie', other.cookie);
+    assert.equal(mine.status, 200);
+    // HR keeps access to every appraisal.
+    assert.equal((await as(hr).get()).status, 200);
+  });
+
+  it('refuses to delete an appraisal in approval or approved', async () => {
+    await createAll(f, hr);
+    for (const [status, code] of [
+      ['Inprocess', 'APPRAISAL_INPROCESS'],
+      ['Approved', 'APPRAISAL_APPROVED'],
+    ]) {
+      // Read again each time: a refused request rolls the fake store back to a copy.
+      f.store.state.performanceAppraisals.headers[0].status = status;
+      const response = await request(f.app)
+        .delete(`${BASE}/1`)
+        .set('Cookie', hr.cookie)
+        .set('X-CSRF-Token', hr.csrf);
+      assert.equal(response.status, 409);
+      assert.equal(response.body.error.code, code);
+    }
+    assert.equal(f.store.state.performanceAppraisals.headers.length, 1);
+  });
+
   it('T-09/T-10 lists by year, filters, pagination, and scopes non-HR records', async () => {
     await createAll(f, hr);
     const all = await request(f.app)
@@ -315,7 +389,6 @@ describe('performance appraisal API', () => {
     assert.equal(f.store.state.performanceAppraisals.headers.length, 0);
     f.store.state.performanceAppraisals.failAt = null;
     await createAll(f, hr);
-    f.store.state.performanceAppraisals.headers[0].status = 'Approved';
     f.store.state.performanceAppraisals.failAt = 'updateHeader';
     const failedUpdate = await request(f.app)
       .put(`${BASE}/1`)

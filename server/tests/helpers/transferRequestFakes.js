@@ -103,7 +103,7 @@ export function installTransferRequests(store, { hrUserIds = [] } = {}) {
     },
     async findStatusForUpdate(_c, id) {
       const r = state().find((x) => x.headerId === id);
-      return r ? { status: r.status, requestedBy: r.requestedBy } : null;
+      return r ? { status: r.status, requestedBy: r.requestedBy, createdBy: r.createdBy } : null;
     },
     async updateRequest(_c, input) {
       const r = state().find((x) => x.headerId === input.headerId);

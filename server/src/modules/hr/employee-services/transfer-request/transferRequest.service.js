@@ -24,6 +24,16 @@ export function createTransferRequestService({
   withTransaction = defaultWithTransaction,
 } = {}) {
   const read = (work) => withConnection(POOLS.LOW, work);
+  const same = (a, b) => a !== undefined && a !== null && String(a) === String(b);
+  // Record scope by ID, the same as the list's: HR sees every request, others the ones they
+  // created. Anything else is reported as not found, like an unknown ID. HR is resolved on the
+  // caller's connection, so no second pool connection is taken.
+  async function assertInScope(connection, actor, createdBy) {
+    if (same(createdBy, actor.userId) || same(createdBy, actor.employeeNumber)) return;
+    if (await repository.isHrUser(connection, actor.userId)) return;
+    throw notFound();
+  }
+  const locked = (status) => ['INPROCESS', 'APPROVED'].includes(String(status ?? '').toUpperCase());
 
   async function prepare(actor, body, connection, existing = null) {
     if (!PLANTS.includes(body.plant)) throw fail('PLANT_INVALID', 'plant', 'plant is invalid');
@@ -197,28 +207,32 @@ export function createTransferRequestService({
         rows: result.rows,
       };
     },
-    async get(headerId) {
-      const record = await read((c) => repository.findRequest(c, headerId));
-      if (!record) throw notFound();
-      return record;
+    async get(actor, headerId) {
+      return read(async (c) => {
+        const record = await repository.findRequest(c, headerId);
+        if (!record) throw notFound();
+        await assertInScope(c, actor, record.createdBy);
+        return record;
+      });
     },
     async update(actor, headerId, body) {
       return withTransaction(POOLS.LOW, async (c) => {
         const existing = await repository.findStatusForUpdate(c, headerId);
         if (!existing) throw notFound();
-        if (['Inprocess', 'Approved'].includes(existing.status))
-          throw conflict('Cannot update request while it is In Process');
+        await assertInScope(c, actor, existing.createdBy);
+        if (locked(existing.status)) throw conflict('Cannot update request while it is In Process');
         const binds = await prepare(actor, body, c, existing);
         const updated = await repository.updateRequest(c, { ...binds, headerId });
         if (!updated) throw notFound();
         return { headerId: String(headerId) };
       });
     },
-    async remove(_actor, headerId) {
+    async remove(actor, headerId) {
       return withTransaction(POOLS.LOW, async (c) => {
         const existing = await repository.findStatusForUpdate(c, headerId);
         if (!existing) throw notFound();
-        if (['Inprocess', 'Approved'].includes(existing.status))
+        await assertInScope(c, actor, existing.createdBy);
+        if (locked(existing.status))
           throw conflict('Cannot delete a request that is not Draft or Rejected');
         if (!(await repository.deleteRequest(c, headerId))) throw notFound();
         return { headerId: String(headerId) };
