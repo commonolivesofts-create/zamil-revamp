@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { Field } from '@/features/security-administration/components/AdminUi.jsx'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
-import { COMMON_TEXT, REQUISITION_TEXT } from '../hrRecruitmentText.js'
+import { COMMON_TEXT } from '../text/commonText.js'
+import { REQUISITION_TEXT } from '../text/requisitionText.js'
 import { fieldValueError, normalizeDigits, utf8Bytes } from '../formValidation.js'
 
 function findControl(children) {
@@ -727,13 +728,15 @@ export function SearchableLookup({
   const selected = options.find((option) => option.code === value)
   const busy = loading || searchPending
   const statusText = loading ? loadingLabel : searchPending ? 'Searching options…' : ''
+  // The query is normalised once, not once per option.
+  const needle = query.trim().toLocaleLowerCase()
   const matches = busy
     ? []
     : searching
       ? options.filter((option) =>
           `${option.name} ${option.description ?? ''} ${option.searchText ?? ''}`
             .toLocaleLowerCase()
-            .includes(query.trim().toLocaleLowerCase()),
+            .includes(needle),
         )
       : options
   const maxVisibleMatches = 80

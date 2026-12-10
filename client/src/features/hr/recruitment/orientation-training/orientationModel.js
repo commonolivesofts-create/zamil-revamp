@@ -2,7 +2,7 @@
 // clash and weekend checks, the "Plan it for me" draft and the request body.
 // Pure functions on YYYY-MM-DD dates (computed in UTC, so the browser time
 // zone never shifts a day). The backend assigns the Ref # and Scheduled by.
-import { ORIENTATION_TEXT } from '../shared/hrRecruitmentText.js'
+import { ORIENTATION_TEXT } from '../shared/text/orientationText.js'
 import { isIsoDate } from '../shared/hrFormat.js'
 
 export const ORIENTATION_STATUSES = Object.freeze(['SCHEDULED'])

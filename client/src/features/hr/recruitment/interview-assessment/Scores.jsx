@@ -1,4 +1,4 @@
-import { INTERVIEW_TEXT as T } from '../shared/hrRecruitmentText.js'
+import { INTERVIEW_TEXT as T } from '../shared/text/interviewText.js'
 import { bandOf } from './interviewModel.js'
 
 // One row per criterion: a 1–5 or N/A radio group (arrow keys move between ratings)

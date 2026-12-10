@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import usePermissions from '@/features/access/usePermissions.js'
 import { recordFeedback } from '@/components/feedback/actionFeedback.js'
@@ -35,7 +35,8 @@ import { ES_PATHS } from '../shared/employeeServicesPaths.js'
 import { hijriDate } from '../shared/esFormat.js'
 import { Counter } from '../shared/EmployeeServicesParts.jsx'
 import { INCOMPLETE_STEP, lockedStepsOf, problemsInStep } from '../shared/stepGating.js'
-import { NO_IDENTIFY, useEmployeeServicesUser } from '../shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../shared/noIdentify.js'
+import { useEmployeeServicesUser } from '../shared/useEmployeeServicesUser.js'
 import {
   AMOUNT_MAX_LENGTH,
   FREE_TEXT_KEYS,
@@ -132,6 +133,35 @@ function messageOf({ field, code }) {
   return T.errors[field][code]
 }
 
+const normalizeOrg = (value) =>
+  String(value ?? '')
+    .toLocaleLowerCase()
+    .replace(/\b(department|section)\b/g, '')
+    .replace(/[^a-z0-9]/g, '')
+
+// The positions offered for the employee: those mapped to the employee's department and section
+// (when the lookups carry that mapping), unique by code, plus the current position if missing.
+function recordChangePositionOptions(
+  positions,
+  { departmentName, sectionName, positionCode, positionName },
+) {
+  const hasPositionMappings = positions.some((item) => item.departmentName && item.sectionName)
+  let mappedPositions = positions
+  if (hasPositionMappings) {
+    const department = normalizeOrg(departmentName)
+    const section = normalizeOrg(sectionName)
+    mappedPositions = positions.filter(
+      (item) =>
+        normalizeOrg(item.departmentName) === department &&
+        normalizeOrg(item.sectionName) === section,
+    )
+  }
+  const positionOptions = [...new Map(mappedPositions.map((item) => [item.code, item])).values()]
+  if (positionCode && positionName && !positionOptions.some((item) => item.code === positionCode))
+    positionOptions.push({ code: positionCode, name: positionName })
+  return positionOptions
+}
+
 function RecordChangeEditor({ lookups, record }) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -171,29 +201,29 @@ function RecordChangeEditor({ lookups, record }) {
     ? { ...employee.current, familyStatusCode: form.currentFamilyStatus ?? '' }
     : null
   const revised = form.revised
-  const normalizeOrg = (value) =>
-    String(value ?? '')
-      .toLocaleLowerCase()
-      .replace(/\b(department|section)\b/g, '')
-      .replace(/[^a-z0-9]/g, '')
-  const hasPositionMappings = lookups.positions.some(
-    (item) => item.departmentName && item.sectionName,
+  // The position list depends only on the lookups, the employee's organisation and the current
+  // position, so it is not rebuilt (four regex normalisations per position) on every keystroke.
+  const employeeDepartment = employee?.departmentName
+  const employeeSection = employee?.sectionName
+  // `current` is employee.current plus the family status, so its position is the snapshot's.
+  const currentPositionCode = employee?.current?.positionCode
+  const currentPositionName = employee?.current?.positionName
+  const positionOptions = useMemo(
+    () =>
+      recordChangePositionOptions(lookups.positions, {
+        departmentName: employeeDepartment,
+        sectionName: employeeSection,
+        positionCode: currentPositionCode,
+        positionName: currentPositionName,
+      }),
+    [
+      lookups.positions,
+      employeeDepartment,
+      employeeSection,
+      currentPositionCode,
+      currentPositionName,
+    ],
   )
-  const mappedPositions = hasPositionMappings
-    ? lookups.positions.filter(
-        (item) =>
-          normalizeOrg(item.departmentName) === normalizeOrg(employee?.departmentName) &&
-          normalizeOrg(item.sectionName) === normalizeOrg(employee?.sectionName),
-      )
-    : lookups.positions
-  const positionOptions = [...new Map(mappedPositions.map((item) => [item.code, item])).values()]
-  const currentPosition = { code: current?.positionCode, name: current?.positionName }
-  if (
-    currentPosition.code &&
-    currentPosition.name &&
-    !positionOptions.some((item) => item.code === currentPosition.code)
-  )
-    positionOptions.push(currentPosition)
   const options = { ...lookups, positions: positionOptions }
   const locked = isRecordChangeLocked(saved?.status) || !canSave
   const formStatus = saved?.status ?? 'NEW'

@@ -4,12 +4,12 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { AdminPage } from '../components/AdminUi.jsx'
 import UserDirectory from '../components/UserDirectory.jsx'
 
-import { securityAdminService } from '../securityAdminService.js'
 import { useResource } from '../useAdminData.js'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
 
 import '@/styles/security-user-roles.css'
+import { loadAllAccountTotals } from '../accountTotals.js'
 
 // ======================================================
 // USER ROLES — SUMMARY CARD CONFIGURATION
@@ -67,47 +67,8 @@ function readTotal(result) {
 // Fetch only one record per API request.
 // Total counts come from pagination metadata.
 
-async function loadRoleStatistics(signal) {
-  const base = {
-    page: 1,
-    limit: 1,
-  }
-
-  const [total, active, enrolled, locked] = await Promise.all([
-    securityAdminService.listUsers(base, { signal }),
-
-    securityAdminService.listUsers(
-      {
-        ...base,
-        status: 'ACTIVE',
-      },
-      { signal },
-    ),
-
-    securityAdminService.listUsers(
-      {
-        ...base,
-        mfaEnrolled: 'true',
-      },
-      { signal },
-    ),
-
-    securityAdminService.listUsers(
-      {
-        ...base,
-        locked: 'true',
-      },
-      { signal },
-    ),
-  ])
-
-  return {
-    total: readTotal(total),
-    active: readTotal(active),
-    enrolled: readTotal(enrolled),
-    locked: readTotal(locked),
-  }
-}
+// Shared with the Users and Permission overrides pages (accountTotals.js).
+const loadRoleStatistics = () => loadAllAccountTotals(readTotal)
 
 // ======================================================
 // CALCULATE PERCENTAGES

@@ -222,7 +222,7 @@ test('loading and error states never list protected pages; a failed refresh deni
 
 test('the sidebar and the route guard use the same shared decision', async () => {
   const sidebar = await read('../src/components/layout/Sidebar.jsx')
-  assert.match(sidebar, /const sections = authorizedNavigation\(access\)/)
+  assert.match(sidebar, /const sections = (?:useMemo\(\(\) => )?authorizedNavigation\(access\)/)
   const guards = await read('../src/routes/RouteGuards.jsx')
   assert.match(guards, /switch \(routeAccess\(route, access\)\)/)
 })

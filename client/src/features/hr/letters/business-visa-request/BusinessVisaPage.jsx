@@ -13,13 +13,13 @@ import {
   SearchableLookup,
 } from '@/features/hr/recruitment/shared/components/RecruitmentInputs.jsx'
 import { RecruitmentShell } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
-import { ES_COMMON_TEXT as C } from '../../employee-services/shared/hrEmployeeServicesText.js'
+import { ES_COMMON_TEXT as C } from '../../employee-services/shared/esCommonText.js'
 import { BUSINESS_VISA_PATHS as PATHS, LETTERS_BREADCRUMB } from '../../employee-services/shared/employeeServicesPaths.js'
 import { isEditable } from '../../employee-services/shared/formRecords.js'
 import { REQUEST_STATUS_TEXT as STATUS_TEXT } from './businessVisaStatus.js'
 import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
-import { NO_IDENTIFY } from '../../employee-services/shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../../employee-services/shared/noIdentify.js'
 import '@/styles/hr-business-visa.css'
 import { NATIONALITIES } from './nationalities.js'
 import {

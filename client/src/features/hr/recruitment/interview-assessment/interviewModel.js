@@ -2,7 +2,7 @@
 // validation across the four tabs and the request body. Pure functions,
 // testable in Node. The backend validates again and assigns the assessment
 // number, status and admin manager.
-import { INTERVIEW_TEXT } from '../shared/hrRecruitmentText.js'
+import { INTERVIEW_TEXT } from '../shared/text/interviewText.js'
 import { businessNowTime, isIsoDate } from '../shared/hrFormat.js'
 import { normalizeNotes, normalizeShortText, textLimitError } from '../shared/formValidation.js'
 

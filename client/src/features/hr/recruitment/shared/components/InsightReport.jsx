@@ -10,9 +10,11 @@ import {
 import { cellText, downloadCsv, loadAllRows, printPdf } from '../reportExport.js'
 import { ReportPager } from './ReportPager.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { COMMON_TEXT, INSIGHT_TEXT as T } from '../hrRecruitmentText.js'
+import { COMMON_TEXT } from '../text/commonText.js'
+import { INSIGHT_TEXT as T } from '../text/insightText.js'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
+import { MAX_COUNT_QUERIES } from '@/services/api/listCounts.js'
 import { businessToday } from '../hrFormat.js'
 import { Card } from './InsightCards.jsx'
 import { clampRange } from '../insightDates.js'
@@ -92,24 +94,60 @@ function createRequestGate(maxConcurrent) {
     })
 }
 
-function counter(list, signal, requestGate) {
+// A rejected counts batch is retried as single-row list counts when the backend refuses it
+// (4xx: a filter the counts endpoint does not take, or a backend without the endpoint).
+// Sign-in, permission and server failures surface as they are.
+const shouldCountOneByOne = (error) =>
+  error?.status >= 400 && error.status < 500 && error.status !== 401 && error.status !== 403
+
+// count(query) → the list total for that filter set. Equal sets share one request. With a
+// `counts(queries, { signal })` batch endpoint (POST <module>/counts), every set asked before
+// the next timer tick (the loaders of one render) goes in one request of up to
+// MAX_COUNT_QUERIES; without one, each set is a single-row list request.
+function counter(list, counts, signal, requestGate) {
   const memo = new Map()
+  const listCount = (query) =>
+    requestGate(
+      () =>
+        list({ ...query, page: 1, limit: 1 }, { signal }).then(
+          (result) => result.pagination.total,
+        ),
+      signal,
+    )
+  let pending = null
+  const flush = () => {
+    const queue = pending
+    pending = null
+    for (let start = 0; start < queue.length; start += MAX_COUNT_QUERIES) {
+      const batch = queue.slice(start, start + MAX_COUNT_QUERIES)
+      requestGate(() => counts(batch.map((entry) => entry.query), { signal }), signal).then(
+        (values) => batch.forEach((entry, index) => entry.resolve(values[index])),
+        (error) =>
+          batch.forEach((entry) =>
+            !signal?.aborted && shouldCountOneByOne(error)
+              ? listCount(entry.query).then(entry.resolve, entry.reject)
+              : entry.reject(error),
+          ),
+      )
+    }
+  }
+  const batched = (query) =>
+    new Promise((resolve, reject) => {
+      if (!pending) {
+        pending = []
+        setTimeout(flush, 0)
+      }
+      pending.push({ query, resolve, reject })
+    })
   const count = (query) => {
     const clean = Object.entries(query)
       .filter(([, value]) => value !== '' && value !== null && value !== undefined)
       .sort(([a], [b]) => a.localeCompare(b))
     const key = JSON.stringify(clean)
-    if (!memo.has(key))
-      memo.set(
-        key,
-        requestGate(
-          () =>
-            list({ ...Object.fromEntries(clean), page: 1, limit: 1 }, { signal }).then(
-              (result) => result.pagination.total,
-            ),
-          signal,
-        ),
-      )
+    if (!memo.has(key)) {
+      const filters = Object.fromEntries(clean)
+      memo.set(key, counts ? batched(filters) : listCount(filters))
+    }
     return memo.get(key)
   }
   const countIn = (query, range) => {
@@ -147,6 +185,8 @@ export function InsightReport({
   heading,
   resourceKey,
   list,
+  // Optional batch counter (the module service's `counts`); see counter().
+  counts,
   create,
   openLabel,
   empty,
@@ -247,7 +287,7 @@ export function InsightReport({
       ? null
       : `${resourceKey}:overview:${reloadToken}:${JSON.stringify(query)}:${today}`,
     (signal) => {
-      const { count, countIn } = counter(list, signal, countRequestGate.current)
+      const { count, countIn } = counter(list, counts, signal, countRequestGate.current)
       return Promise.all(
         cards.map((card) =>
           card.load({
@@ -266,7 +306,7 @@ export function InsightReport({
       ? `${resourceKey}:breakdown:${reloadToken}:${JSON.stringify(query)}`
       : null,
     async (signal) => {
-      const { count } = counter(list, signal, countRequestGate.current)
+      const { count } = counter(list, counts, signal, countRequestGate.current)
       return Promise.all(
         groups.map((group) =>
           Promise.all(

@@ -4,7 +4,7 @@
 import { apiClient } from '../../../../services/api/apiClient.js'
 import { postCounts } from '../../../../services/api/listCounts.js'
 import { employeeServicesFormsConfig } from '../../employee-services/shared/employeeServicesFormsConfig.js'
-import { createRewardDemoClient } from '../../employee-services/shared/demo/rewardDemoClient.js'
+import { createLazyClient } from '../../../../services/api/lazyClient.js'
 import { createEmployeeList, employeePage } from '../../employee-services/shared/employeeList.js'
 import { invalidResponse, params, segment } from '../../employee-services/shared/formRecords.js'
 import {
@@ -135,5 +135,12 @@ export function createRewardService({ client }) {
 
 export const rewardDemo = employeeServicesFormsConfig.demo.reward
 export const rewardService = createRewardService({
-  client: rewardDemo ? createRewardDemoClient() : apiClient,
+  // Demo adapter: loaded only when demo mode is on (a separate chunk), see lazyClient.js.
+  client: rewardDemo
+    ? createLazyClient(() =>
+        import('../../employee-services/shared/demo/rewardDemoClient.js').then((mod) =>
+          mod.createRewardDemoClient(),
+        ),
+      )
+    : apiClient,
 })

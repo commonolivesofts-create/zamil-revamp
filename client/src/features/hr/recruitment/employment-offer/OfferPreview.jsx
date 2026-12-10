@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { OFFER_TEXT as T } from '../shared/hrRecruitmentText.js'
+import { OFFER_TEXT as T } from '../shared/text/offerText.js'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { OfferLetter } from './OfferLetter.jsx'

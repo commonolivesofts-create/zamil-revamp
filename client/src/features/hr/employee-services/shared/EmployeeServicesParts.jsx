@@ -1,4 +1,4 @@
-import { ES_COMMON_TEXT } from './hrEmployeeServicesText.js'
+import { ES_COMMON_TEXT } from './esCommonText.js'
 import '@/styles/hr-employee-services.css'
 
 // Approval route as signature boxes: who, in which role, and the state the

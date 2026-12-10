@@ -5,7 +5,6 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { formatInstant, describeFailure } from '@/features/security-administration/adminFeedback.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import useAuth from '@/features/auth/useAuth.js'
-import { Wf2Page } from './Wf2Ui.jsx'
 import { PATHS } from '../wf2Model.js'
 import { positionNotificationPanel } from '../wf2NotificationLayout.js'
 import {
@@ -15,11 +14,17 @@ import {
   notificationEvent,
   notificationPath,
 } from '../wf2NotificationPresentation.js'
-import { wf2Service } from '../wf2Service.js'
-import '@/styles/report-table.css'
+// The slim notifications API, not wf2Service: this file is in the always-loaded header.
+import { wf2NotificationsApi as wf2Service } from '../wf2NotificationsApi.js'
 import './Wf2NotificationBell.css'
 
 export const WF2_NOTIFICATIONS_UPDATED_EVENT = 'wf2:notifications-updated'
+
+// Notifications are polled only while the tab is visible: background tabs (often several per
+// user) used to poll every 30 s for nobody. A tab that comes back after missing a poll
+// refreshes once at once instead.
+const POLL_INTERVAL_MS = 30000
+const tabHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
 
 const CATEGORY_OPTIONS = [
   ['ALL', 'All categories'],
@@ -730,6 +735,9 @@ export function Wf2NotificationView({
   setAlertsEnabled,
   muteUntil = null,
   setMuteUntil,
+  // Page frame for pageMode, passed in by the Notifications page so the header bell does not
+  // import Wf2Ui (and the 232 KB workflow stylesheet) into the entry bundle.
+  PageFrame,
 }) {
   const location = useLocation()
   const { status, user } = useAuth()
@@ -813,28 +821,52 @@ export function Wf2NotificationView({
   useEffect(() => {
     if (!authenticated || pageMode || unread.status !== 'ready' || unread.refreshing)
       return undefined
-    const timer = window.setInterval(reloadUnread, 30000)
+    const timer = window.setInterval(() => {
+      if (!tabHidden()) reloadUnread()
+    }, POLL_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [authenticated, pageMode, unread.status, unread.refreshing, reloadUnread])
 
   useEffect(() => {
     if ((!open && !pageMode) || notifications.status !== 'ready' || notifications.refreshing)
       return undefined
-    const timer = window.setInterval(reloadNotifications, 30000)
+    const timer = window.setInterval(() => {
+      if (!tabHidden()) reloadNotifications()
+    }, POLL_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [open, pageMode, notifications.status, notifications.refreshing, reloadNotifications])
 
   useEffect(() => {
     if (!authenticated || !pageMode) return undefined
     const timer = window.setInterval(() => {
+      if (tabHidden()) return
       if (unread.status !== 'loading' && !unread.refreshing) reloadUnread()
       if (summary.status !== 'loading' && !summary.refreshing) reloadSummary()
-    }, 30000)
+    }, POLL_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [
     authenticated, pageMode, unread.status, unread.refreshing,
     summary.status, summary.refreshing, reloadUnread, reloadSummary,
   ])
+
+  useEffect(() => {
+    if (!authenticated) return undefined
+    let hiddenAt = tabHidden() ? Date.now() : null
+    const onVisibilityChange = () => {
+      if (tabHidden()) {
+        hiddenAt = Date.now()
+        return
+      }
+      const missedPoll = hiddenAt !== null && Date.now() - hiddenAt >= POLL_INTERVAL_MS
+      hiddenAt = null
+      if (!missedPoll) return
+      reloadUnread()
+      if (pageMode || open) reloadNotifications()
+      if (pageMode) reloadSummary()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange)
+  }, [authenticated, pageMode, open, reloadUnread, reloadNotifications, reloadSummary])
 
   useEffect(() => {
     if (!authenticated) return undefined
@@ -939,20 +971,32 @@ export function Wf2NotificationView({
     }
 
     positionPanel()
-    window.addEventListener('resize', positionPanel)
-    window.addEventListener('scroll', positionPanel, true)
-    window.visualViewport?.addEventListener('resize', positionPanel)
-    window.visualViewport?.addEventListener('scroll', positionPanel)
+    // Scroll and resize fire many times per frame and every call forces a layout read; measure
+    // at most once per animation frame, with passive listeners so scrolling is never blocked.
+    let frame = 0
+    const schedule = () => {
+      if (frame) return
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        positionPanel()
+      })
+    }
+    const scrollOptions = { capture: true, passive: true }
+    window.addEventListener('resize', schedule, { passive: true })
+    window.addEventListener('scroll', schedule, scrollOptions)
+    window.visualViewport?.addEventListener('resize', schedule, { passive: true })
+    window.visualViewport?.addEventListener('scroll', schedule, { passive: true })
     const observer =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(positionPanel)
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule)
     if (triggerRef.current) observer?.observe(triggerRef.current)
     if (panelRef.current) observer?.observe(panelRef.current)
 
     return () => {
-      window.removeEventListener('resize', positionPanel)
-      window.removeEventListener('scroll', positionPanel, true)
-      window.visualViewport?.removeEventListener('resize', positionPanel)
-      window.visualViewport?.removeEventListener('scroll', positionPanel)
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('resize', schedule, { passive: true })
+      window.removeEventListener('scroll', schedule, scrollOptions)
+      window.visualViewport?.removeEventListener('resize', schedule, { passive: true })
+      window.visualViewport?.removeEventListener('scroll', schedule, { passive: true })
       observer?.disconnect()
     }
   }, [open, pageMode, notifications.status, notifications.data, readStatus])
@@ -1099,7 +1143,7 @@ export function Wf2NotificationView({
 
   if (pageMode) {
     return (
-      <Wf2Page
+      <PageFrame
         eyebrow="Workflow Manager V2 · Notifications"
         title="Notification center"
         actions={
@@ -1268,7 +1312,7 @@ export function Wf2NotificationView({
             )}
           </div>
         </section>
-      </Wf2Page>
+      </PageFrame>
     )
   }
 

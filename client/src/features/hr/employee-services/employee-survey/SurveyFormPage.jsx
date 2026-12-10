@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
@@ -116,7 +116,24 @@ function SurveyForm({ meta }) {
   const t = TEXT[language]
   const dir = language === 'ar' ? 'rtl' : 'ltr'
 
-  const questions = meta.sections.flatMap((section) => section.questions)
+  const questions = useMemo(
+    () => meta.sections.flatMap((section) => section.questions),
+    [meta.sections],
+  )
+  // Question number by key: a Map lookup per statement instead of indexOf over every question.
+  const questionNumber = useMemo(
+    () => new Map(questions.map((question, index) => [question.key, index + 1])),
+    [questions],
+  )
+  // Stable answer/remark setters, so a keystroke in one remark re-renders only that statement.
+  const answerQuestion = useCallback(
+    (key, answer) => setAnswers((current) => ({ ...current, [key]: answer })),
+    [],
+  )
+  const remarkQuestion = useCallback(
+    (key, value) => setRemarks((current) => ({ ...current, [key]: value })),
+    [],
+  )
   const pageCount = meta.sections.length + 1
   // Page 0 is About you; page n is section n - 1.
   const missingOf = (index) =>
@@ -337,19 +354,15 @@ function SurveyForm({ meta }) {
             {section.questions.map((question) => (
               <Statement
                 key={question.key}
-                number={questions.indexOf(question) + 1}
+                number={questionNumber.get(question.key)}
                 text={question[language] || question.en}
                 questionKey={question.key}
                 value={answers[question.key]}
                 remark={remarks[question.key] ?? ''}
                 bad={showErrors && !answers[question.key]}
                 t={t}
-                onAnswer={(answer) =>
-                  setAnswers((current) => ({ ...current, [question.key]: answer }))
-                }
-                onRemark={(value) =>
-                  setRemarks((current) => ({ ...current, [question.key]: value }))
-                }
+                onAnswer={answerQuestion}
+                onRemark={remarkQuestion}
               />
             ))}
           </ol>
@@ -480,7 +493,18 @@ function About({ t, values, showErrors, onChange }) {
   )
 }
 
-function Statement({ number, text, questionKey, value, remark, bad, t, onAnswer, onRemark }) {
+// Memoized with stable onAnswer(key, answer) / onRemark(key, value) callbacks.
+const Statement = memo(function Statement({
+  number,
+  text,
+  questionKey,
+  value,
+  remark,
+  bad,
+  t,
+  onAnswer,
+  onRemark,
+}) {
   const [remarkOpen, setRemarkOpen] = useState(Boolean(remark))
   const textId = `svy-q-${questionKey}`
   return (
@@ -508,7 +532,7 @@ function Statement({ number, text, questionKey, value, remark, bad, t, onAnswer,
               name={`svy-${questionKey}`}
               value={answer}
               checked={value === answer}
-              onChange={() => onAnswer(answer)}
+              onChange={() => onAnswer(questionKey, answer)}
             />
             <span>{t.answers[at]}</span>
           </label>
@@ -523,7 +547,7 @@ function Statement({ number, text, questionKey, value, remark, bad, t, onAnswer,
             placeholder={t.remark}
             maxLength={REMARK_MAX}
             value={remark}
-            onChange={(event) => onRemark(event.target.value)}
+            onChange={(event) => onRemark(questionKey, event.target.value)}
           />
         ) : (
           <button
@@ -539,4 +563,4 @@ function Statement({ number, text, questionKey, value, remark, bad, t, onAnswer,
       </div>
     </li>
   )
-}
+})

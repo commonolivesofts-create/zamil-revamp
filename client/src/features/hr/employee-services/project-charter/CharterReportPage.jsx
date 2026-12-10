@@ -9,7 +9,7 @@ import {
   Foot,
   Hero,
 } from '@/features/hr/recruitment/shared/components/InsightCards.jsx'
-import { EMPLOYEE_SERVICES_BREADCRUMB } from '../shared/hrEmployeeServicesText.js'
+import { EMPLOYEE_SERVICES_BREADCRUMB } from '../shared/esCommonText.js'
 import { CHARTER_PATHS } from '../shared/employeeServicesPaths.js'
 import { charterService } from './charterService.js'
 

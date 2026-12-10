@@ -1,6 +1,7 @@
 import { ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { COMMON_TEXT, REQUISITION_TEXT as T } from '../shared/hrRecruitmentText.js'
+import { COMMON_TEXT } from '../shared/text/commonText.js'
+import { REQUISITION_TEXT as T } from '../shared/text/requisitionText.js'
 import { enDate } from '../shared/hrFormat.js'
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { DetailFacts, DetailSection, DetailSkeleton } from '../shared/components/ReportDrawer.jsx'

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
@@ -30,7 +30,7 @@ import {
   typesCompatible,
 } from '../wf2DesignModel.js'
 import { PATHS } from '../wf2Model.js'
-import { wf2Service } from '../wf2Service.js'
+import { loadFormFields } from '../wf2PublishedMapping.js'
 import ApproverEditor from './ApproverEditor.jsx'
 import ConditionBuilder from './ConditionBuilder.jsx'
 import { IssueList } from './Issues.jsx'
@@ -131,8 +131,9 @@ function BindingCard({ group, design, onChange, ctx }) {
   const index = group.indices[0]
   const binding = design.bindings[index]
   const [selectedValue, setSelectedValue] = useState('')
-  const fields = useResource(`wf2-form-fields:${binding.formId}`, (signal) =>
-    wf2Service.formFields(binding.formId, { signal }),
+  // Shared with "Add form" and kept for a minute, so switching tabs does not ask again.
+  const fields = useResource(`wf2-form-fields:${binding.formId}`, () =>
+    loadFormFields(binding.formId),
   )
   const formFields = fields.data?.fields ?? []
   const { config, bindings } = design
@@ -344,7 +345,10 @@ function BindingCard({ group, design, onChange, ctx }) {
 
 export function FormsStep({ design, onChange, ctx }) {
   const { config, bindings } = design
-  const available = ctx.forms.filter((f) => !bindings.some((b) => b.formId === f.formId))
+  const available = useMemo(() => {
+    const bound = new Set(bindings.map((b) => b.formId))
+    return ctx.forms.filter((f) => !bound.has(f.formId))
+  }, [ctx.forms, bindings])
   // Arriving from the data-mapping → emails → workflow flow preselects that form.
   const [formId, setFormId] = useState(() =>
     ctx.connectedFormId && available.some((f) => f.formId === ctx.connectedFormId)
@@ -364,23 +368,25 @@ export function FormsStep({ design, onChange, ctx }) {
   const all = useAllIssues()
   const formIssues = all.filter((f) => f.path === 'bindings')
   const fieldIssues = issuesAt(all, 'fields')
-  const recent = recentFormIds()
-  const suggestions = [...available]
-    .filter((form) => form.publishedMappingNo !== null)
-    .sort((a, b) => {
-      const rank = (form) => {
-        const index = recent.indexOf(form.formId)
-        return index < 0 ? recent.length + 1 : index
-      }
-      return rank(a) - rank(b) || String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? ''))
-    })
-    .slice(0, 3)
+  // Browser storage is read once per visit to this step, not on every keystroke; a form added
+  // here leaves the suggestions anyway, so they need no re-read.
+  const [recentRank] = useState(() => new Map(recentFormIds().map((id, index) => [id, index])))
+  const suggestions = useMemo(() => {
+    const rank = (form) => recentRank.get(form.formId) ?? recentRank.size + 1
+    return available
+      .filter((form) => form.publishedMappingNo !== null)
+      .sort(
+        (a, b) =>
+          rank(a) - rank(b) || String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')),
+      )
+      .slice(0, 3)
+  }, [available, recentRank])
   const addForm = async (form) => {
     if (!form || ctx.readOnly || adding) return
     setAdding(form.formId)
     setFormError('')
     try {
-      const fields = await wf2Service.formFields(form.formId)
+      const fields = await loadFormFields(form.formId)
       if (fields.mappingVersionNo === null) {
         setFormError('Publish this form’s data mapping before adding it.')
         return

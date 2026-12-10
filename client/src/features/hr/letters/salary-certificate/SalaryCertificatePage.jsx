@@ -17,11 +17,11 @@ import { RecruitmentShell } from '@/features/hr/recruitment/shared/components/Re
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
 import { recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
-import { ES_COMMON_TEXT as C } from '../../employee-services/shared/hrEmployeeServicesText.js'
+import { ES_COMMON_TEXT as C } from '../../employee-services/shared/esCommonText.js'
 import { LETTERS_BREADCRUMB, SALARY_CERTIFICATE_PATHS as PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
 import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
-import { NO_IDENTIFY } from '../../employee-services/shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../../employee-services/shared/noIdentify.js'
 import '@/styles/hr-salary-certificate.css'
 import {
   LANGUAGES,

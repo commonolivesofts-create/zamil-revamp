@@ -1,4 +1,4 @@
-import { INSIGHT_TEXT as T } from './hrRecruitmentText.js'
+import { INSIGHT_TEXT as T } from './text/insightText.js'
 import { daysBetween } from './hrFormat.js'
 
 // Whole percent of `part` in `whole` (0 without a whole).
