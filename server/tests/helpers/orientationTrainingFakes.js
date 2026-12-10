@@ -193,7 +193,7 @@ export function installOrientationTrainings(
       return employeeNumber === null ? all : all.filter((item) => item.empNo === employeeNumber);
     },
     async listManagers() {
-      return [{ empNo: 'M-100', fullName: 'Manager Example' }];
+      return [{ empNo: '1153', fullName: 'Manager Example' }];
     },
 
     // --- New-hire journey -----------------------------------------------------------------

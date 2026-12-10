@@ -744,3 +744,13 @@ export async function markCandidateAccepted(connection, { headerId }) {
   );
   return result.rowsAffected === 1;
 }
+
+/** Send with an explicit accept-by date: the offer keeps the date the e-mail and link use. */
+export async function setAcceptByDate(connection, { headerId, acceptByDate }) {
+  await connection.execute(
+    `UPDATE XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
+        SET ACCEPT_BY_DATE = TO_DATE(:acceptByDate, 'YYYY-MM-DD')
+      WHERE HEADER_ID = :headerId`,
+    { headerId, acceptByDate },
+  );
+}

@@ -20,6 +20,7 @@ import { BU_VALUES } from './employmentOffer.validation.js';
 import { recordRecruitmentChange } from '../../shared/recruitmentAudit.js';
 import { createUnconfiguredDelivery } from '../../../notifications/delivery.js';
 import { composeOfferEmail } from './employmentOffer.email.js';
+import { logger as defaultLogger } from '../../../../shared/logger/index.js';
 
 /*
  * Employment Offer Form rules (README_employment_offer_form.md). `authorize` has already
@@ -61,6 +62,29 @@ const ACCEPTANCE_DATE_STATUSES = Object.freeze(['Sent', 'Accepted']);
 const withoutHeaderId = (view) =>
   Object.fromEntries(Object.entries(view).filter(([key]) => key !== 'headerId'));
 const hashToken = (token) => createHash('sha256').update(token).digest();
+
+/** What a sent version records; its hash tells whether the saved terms changed since sending. */
+function offerSnapshot(headerId, header, line) {
+  const { offerDate, employeeName, employeeNameAr, position, division, applicant, to, toArabic } =
+    header;
+  return {
+    headerId,
+    offerDate,
+    employeeName,
+    employeeNameAr,
+    position,
+    division,
+    applicant,
+    to,
+    toArabic,
+    intNo: header.intNo,
+    reqNo: header.reqNo,
+    // The recipient is part of what was sent: a corrected address sends a new version.
+    candidateEmail: header.candidateEmail,
+    line,
+  };
+}
+const snapshotHash = (snapshot) => createHash('sha256').update(JSON.stringify(snapshot)).digest();
 const LEGACY_DATE_PATTERN = /^(\d{1,2})-([A-Za-z]{3})-(\d{2}|\d{4})$/;
 
 function parseAcceptedDate(value) {
@@ -94,6 +118,7 @@ export function createEmploymentOfferService({
   delivery = createUnconfiguredDelivery(),
   // Frontend base URL for the candidate's accept link (config links.baseUrl); null omits the link.
   acceptLinkBase = null,
+  logger = defaultLogger,
 }) {
   const read = (work) => withConnection(POOLS.LOW, work);
 
@@ -163,6 +188,18 @@ export function createEmploymentOfferService({
       probationaryPeriodAr: text(line.probationaryPeriodAr),
       comment: text(line.comment),
     };
+  }
+
+  async function keepSentIfUnchanged(c, headerId) {
+    // One connection: run the reads one after another.
+    const header = await repository.findHeader(c, headerId);
+    const line = await repository.findLine(c, headerId, { requireSingle: true });
+    const previous = await versionsRepository.latestVersion(c, headerId);
+    if (!header || !line || !previous) return;
+    const same =
+      previous.sourceHash.equals(snapshotHash(offerSnapshot(headerId, header, line))) &&
+      previous.acceptByDate === header.acceptByDate;
+    if (same) await repository.setStatus(c, { headerId, status: 'Sent' });
   }
 
   // The e-mail is captured on the interview assessment; an edit on the offer form writes it back.
@@ -292,7 +329,8 @@ export function createEmploymentOfferService({
     /**
      * New-hire journey for one offer (HR only): whether orientation can start, the current
      * employees that match the candidate, and the linked orientation / probation records.
-     * Only an Accepted offer is eligible; a candidate EBS has not created yet has no matches.
+     * Only a Completed offer (HR recorded the in-person acceptance date) is eligible; a candidate
+     * EBS has not created yet has no matches.
      */
     async onboarding(actor, headerId) {
       return read(async (c) => {
@@ -301,7 +339,7 @@ export function createEmploymentOfferService({
         }
         const header = await repository.findHeader(c, headerId);
         if (!header) throw notFound();
-        // Orientation can start from a Complete (saved) or an Accepted offer.
+        // Orientation can start only from a Completed offer (Draft -> Sent -> Accepted -> Completed).
         const accepted = ORIENTATION_OFFER_STATUSES.includes(header.status);
         const orientation = accepted ? await repository.findLinkedOrientation(c, headerId) : null;
         const employeeMatches = accepted
@@ -329,22 +367,25 @@ export function createEmploymentOfferService({
     },
 
     async send(actor, headerId, body = {}, { letterPdf = null } = {}) {
-      return withTransaction(POOLS.LOW, async (c) => {
+      // 1. Record the send (version or fresh token, Sent status) and COMMIT, so the e-mailed link
+      //    always points at a committed token and the offer row is not locked during SMTP.
+      const prepared = await withTransaction(POOLS.LOW, async (c) => {
         const { header } = await versionSource(c, actor, headerId, { forUpdate: true });
-        // The accept-by date is entered on the offer form; an explicit one overrides it.
+        if (!SENDABLE_OFFER_STATUSES.includes(header.status)) {
+          throw new AppError(
+            409,
+            'OFFER_NOT_SENDABLE',
+            'Save this offer before marking it as sent',
+          );
+        }
+        // The accept-by date is entered on the offer form; an explicit one replaces it there too,
+        // so the form, the e-mail and the link expiry always show the same date.
         const acceptByDate = body.acceptByDate || header.acceptByDate;
         if (!acceptByDate) {
           throw new AppError(
             422,
             'ACCEPT_BY_DATE_REQUIRED',
             'Enter the accept-by date on the offer and save it before sending.',
-          );
-        }
-        if (!SENDABLE_OFFER_STATUSES.includes(header.status)) {
-          throw new AppError(
-            409,
-            'OFFER_NOT_SENDABLE',
-            'Save this offer before marking it as sent',
           );
         }
         if (acceptByDate < header.offerDate) {
@@ -362,34 +403,6 @@ export function createEmploymentOfferService({
             'Save the offer with one benefits line before marking it as sent',
           );
         }
-        const {
-          offerDate,
-          employeeName,
-          employeeNameAr,
-          position,
-          division,
-          applicant,
-          to,
-          toArabic,
-          intNo,
-          reqNo,
-        } = header;
-        const snapshot = {
-          headerId,
-          offerDate,
-          employeeName,
-          employeeNameAr,
-          position,
-          division,
-          applicant,
-          to,
-          toArabic,
-          intNo,
-          reqNo,
-          // The recipient is part of what was sent: a corrected address sends a new version.
-          candidateEmail: header.candidateEmail,
-          line,
-        };
         if (!header.candidateEmail) {
           throw new AppError(
             422,
@@ -404,15 +417,9 @@ export function createEmploymentOfferService({
             'E-mail is not configured on this server, so the offer cannot be sent to the candidate.',
           );
         }
-        // The printed letter is attached to every new send; check it really is a PDF.
+        // The printed letter is attached to every send; check it really is a PDF.
         const isPdf =
           Buffer.isBuffer(letterPdf) && letterPdf.subarray(0, 5).toString('latin1') === '%PDF-';
-        const sourceHash = createHash('sha256').update(JSON.stringify(snapshot)).digest();
-        const previous = await versionsRepository.latestVersion(c, headerId);
-        // Resend of unchanged terms: e-mail the same version again (no new version), with a fresh
-        // accept link that replaces the earlier one.
-        const unchanged =
-          previous?.sourceHash.equals(sourceHash) && previous.acceptByDate === acceptByDate;
         if (!isPdf) {
           throw new AppError(
             422,
@@ -420,6 +427,19 @@ export function createEmploymentOfferService({
             'The offer letter PDF could not be attached. Reload the offer and try again.',
           );
         }
+        if (acceptByDate !== header.acceptByDate) {
+          await repository.setAcceptByDate(c, { headerId, acceptByDate });
+        }
+        const snapshot = offerSnapshot(headerId, header, line);
+        const sourceHash = snapshotHash(snapshot);
+        const previous = await versionsRepository.latestVersion(c, headerId);
+        // Kept before the token is replaced, so a failed e-mail can restore the earlier link.
+        const previousTokenHash = previous?.tokenHash ?? null;
+        // Resend of unchanged terms: e-mail the same version again (no new version), with a fresh
+        // accept link that replaces the earlier one.
+        const unchanged = Boolean(
+          previous?.sourceHash.equals(sourceHash) && previous.acceptByDate === acceptByDate,
+        );
         const offerNumber =
           previous?.offerNumber ?? `OFF-${header.offerDate.slice(2, 4)}-${headerId}`;
         const versionNo = unchanged ? previous.versionNo : (previous?.versionNo ?? 0) + 1;
@@ -447,39 +467,66 @@ export function createEmploymentOfferService({
           });
         }
         await repository.setStatus(c, { headerId, status: 'Sent' });
-        // E-mail inside the transaction: if the mail server refuses it, the version rolls back
-        // and the offer is not recorded as sent.
-        let emailedTo;
-        try {
-          const delivered = await delivery.deliverWorkflowMessage({
-            to: header.candidateEmail,
-            ...composeOfferEmail({ header, line, offerNumber, acceptByDate, acceptUrl }),
-            attachments: [
-              {
-                filename: `${offerNumber}.pdf`,
-                content: letterPdf,
-                contentType: 'application/pdf',
-              },
-            ],
-          });
-          emailedTo = delivered?.address ?? null;
-        } catch (error) {
-          throw new AppError(
-            502,
-            'OFFER_EMAIL_FAILED',
-            'The offer e-mail could not be sent, so the offer was not marked as sent. Check the address and try again.',
-            undefined,
-            { cause: error },
-          );
-        }
         return {
+          header,
+          line,
+          acceptByDate,
           offerNumber,
           versionNo,
-          emailedTo: emailedTo || header.candidateEmail,
-          resent: Boolean(unchanged),
-          alreadySent: false,
+          unchanged,
+          acceptUrl,
+          previousStatus: header.status,
+          previousTokenHash: unchanged ? previousTokenHash : null,
         };
       });
+
+      // 2. E-mail after the commit. If the mail server refuses it, undo step 1 in a new
+      //    transaction: the offer is then not recorded as sent and the earlier link works again.
+      const { header, line, acceptByDate, offerNumber, versionNo, unchanged, acceptUrl } = prepared;
+      let delivered;
+      try {
+        delivered = await delivery.deliverWorkflowMessage({
+          to: header.candidateEmail,
+          ...composeOfferEmail({ header, line, offerNumber, acceptByDate, acceptUrl }),
+          attachments: [
+            { filename: `${offerNumber}.pdf`, content: letterPdf, contentType: 'application/pdf' },
+          ],
+        });
+      } catch (error) {
+        try {
+          await withTransaction(POOLS.LOW, async (c) => {
+            if (unchanged) {
+              await versionsRepository.replaceToken(c, {
+                headerId,
+                versionNo,
+                tokenHash: prepared.previousTokenHash,
+              });
+            } else {
+              await versionsRepository.deleteVersion(c, { headerId, versionNo });
+            }
+            await repository.setStatus(c, { headerId, status: prepared.previousStatus });
+          });
+        } catch (undoError) {
+          logger.error(
+            { err: undoError, headerId, versionNo },
+            'Offer e-mail failed and the send could not be undone',
+          );
+        }
+        throw new AppError(
+          502,
+          'OFFER_EMAIL_FAILED',
+          'The offer e-mail could not be sent, so the offer was not marked as sent. Check the address and try again.',
+          undefined,
+          { cause: error },
+        );
+      }
+      return {
+        offerNumber,
+        versionNo,
+        emailedTo: delivered?.address || header.candidateEmail,
+        resent: unchanged,
+        alreadySent: false,
+      };
     },
 
     async versions(actor, headerId) {
@@ -614,6 +661,9 @@ export function createEmploymentOfferService({
           createdBy: actor.employeeNumber ?? actor.userId,
           updatedBy: actor.employeeNumber ?? actor.userId,
         });
+        // A save always writes Draft. A Sent offer whose terms still match what was e-mailed stays
+        // Sent, so the candidate's link keeps working; changed terms need a resend.
+        if (existing.status === 'Sent') await keepSentIfUnchanged(c, headerId);
         return { headerId };
       });
     },

@@ -27,6 +27,14 @@ function setup({ header: headerOverrides = {}, delivery, acceptLinkBase } = {}) 
       isHrUser: async (_connection, userId) => userId === '1',
       findHeader: async () => ({ ...header }),
       findLine: async () => state.line,
+      setAcceptByDate: async (_connection, { acceptByDate }) => {
+        header.acceptByDate = acceptByDate;
+      },
+      updateHeader: async () => {
+        header.status = 'Draft'; // a save always writes Draft
+        return true;
+      },
+      mergeLine: async () => {},
       setStatus: async (_connection, { status }) => {
         header.status = status;
       },
@@ -38,6 +46,9 @@ function setup({ header: headerOverrides = {}, delivery, acceptLinkBase } = {}) 
     versionsRepository: {
       latestVersion: async () => versions.at(-1),
       addVersion: async (_connection, version) => versions.push(version),
+      deleteVersion: async (_connection, { versionNo }) => {
+        versions.splice(versionNo - 1, 1);
+      },
       replaceToken: async (_connection, { versionNo, tokenHash }) => {
         versions[versionNo - 1].tokenHash = tokenHash;
       },
@@ -247,4 +258,63 @@ test('each new send attaches the printed offer letter PDF; a non-PDF upload is r
   // The offer e-mail drops the workflow "Links require sign-in" footer sentence.
   assert.doesNotMatch(mails[0].html, /Links require sign-in/);
   assert.match(mails[0].html, /Zamil Plastic Industries Co\./);
+});
+
+test('a refused resend leaves the offer Sent and the earlier accept link working', async () => {
+  let refuse = false;
+  const sent = [];
+  const { service, versions, header } = setup({
+    delivery: {
+      configured: true,
+      async deliverWorkflowMessage(message) {
+        if (refuse) throw new Error('DELIVERY_FAILED');
+        sent.push(message);
+        return { address: message.to };
+      },
+    },
+  });
+  await service.send(hr, '10', body, letter);
+  const firstToken = versions[0].tokenHash;
+  refuse = true;
+  await assert.rejects(service.send(hr, '10', body, letter), { code: 'OFFER_EMAIL_FAILED' });
+  assert.equal(header.status, 'Sent');
+  assert.equal(versions.length, 1);
+  assert.ok(versions[0].tokenHash.equals(firstToken), 'the earlier link is restored');
+});
+
+test('a refused first send restores the offer status', async () => {
+  const { service, versions, header } = setup({
+    header: { status: 'Draft' },
+    delivery: {
+      configured: true,
+      async deliverWorkflowMessage() {
+        throw new Error('DELIVERY_FAILED');
+      },
+    },
+  });
+  await assert.rejects(service.send(hr, '10', body, letter), { code: 'OFFER_EMAIL_FAILED' });
+  assert.equal(header.status, 'Draft');
+  assert.equal(versions.length, 0);
+});
+
+test('an explicit accept-by date is saved on the offer too', async () => {
+  const { service, header, versions } = setup({ header: { acceptByDate: '2026-12-20' } });
+  await service.send(hr, '10', { acceptByDate: '2026-12-31' }, letter);
+  assert.equal(header.acceptByDate, '2026-12-31');
+  // A later resend from the form uses the same date, so it re-e-mails the same version.
+  const resend = await service.send(hr, '10', {}, letter);
+  assert.equal(resend.resent, true);
+  assert.equal(versions.length, 1);
+});
+
+test('saving a Sent offer without changing its terms keeps it Sent (the link stays valid)', async () => {
+  const { service, header, state } = setup({ header: { acceptByDate: '2026-12-31' } });
+  await service.send(hr, '10', {}, letter);
+  assert.equal(header.status, 'Sent');
+  const save = { line: {} };
+  await service.update(hr, '10', save);
+  assert.equal(header.status, 'Sent', 'unchanged terms stay Sent');
+  state.line = { ...state.line, basicSalary: 9999 };
+  await service.update(hr, '10', save);
+  assert.equal(header.status, 'Draft', 'changed terms need a resend');
 });

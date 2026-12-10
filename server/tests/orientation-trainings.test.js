@@ -367,7 +367,7 @@ describe('orientation training API', () => {
   it('lookups: flag, managers, employee details and the training rows of the employee type', async () => {
     assert.equal((await get('/lookups/flag?empNo=E-100Y')).body.data.flag, 'N');
     assert.equal((await get('/lookups/flag?empNo=MISSING')).status, 404);
-    assert.equal((await get('/lookups/managers')).body.data[0].empNo, 'M-100');
+    assert.equal((await get('/lookups/managers')).body.data[0].empNo, '1153');
     assert.equal((await get('/lookups/employee-details?empNo=E-100Y')).status, 200);
     assert.equal((await get('/lookups/employee-details?empNo=MISSING')).status, 404);
     assert.equal((await get('/lookups/skills?empType=Employee')).body.data.skills.length, 5);
@@ -777,8 +777,10 @@ describe('orientation training new-hire journey', () => {
       lines,
     });
 
-  it('links a new schedule to a complete or accepted offer once, HR only', async () => {
-    f.store.state.orientationOffers = { 501: 'Accepted', 502: 'Incomplete', 503: 'Complete' };
+  it('links a new schedule to a completed offer once, HR only', async () => {
+    // Only Completed (HR recorded the acceptance date); a candidate-link Accepted or a legacy
+    // Complete offer is not ready yet.
+    f.store.state.orientationOffers = { 501: 'Completed', 502: 'Accepted', 503: 'Complete' };
     const created = await send('post', '', hr, { ...BODY, offerId: '501' });
     assert.equal(created.status, 201, JSON.stringify(created.body));
     assert.equal(state().headers.N.at(-1).offerId, '501');
@@ -792,13 +794,25 @@ describe('orientation training new-hire journey', () => {
     assert.equal(notReady.body.error.code, 'OFFER_NOT_READY');
 
     const fromComplete = await send('post', '', hr, { ...BODY, offerId: '503' });
-    assert.equal(fromComplete.status, 201, JSON.stringify(fromComplete.body));
+    assert.equal(fromComplete.status, 422);
+    assert.equal(fromComplete.body.error.code, 'OFFER_NOT_READY');
 
     const missing = await send('post', '', hr, { ...BODY, offerId: '999' });
     assert.equal(missing.status, 404);
 
     const staffLink = await send('post', '', staff, { ...BODY, empNo: 'E-STAFF', offerId: '501' });
     assert.equal(staffLink.status, 403);
+  });
+
+  it('refuses a head employee number that is not a listed manager or not the named head', async () => {
+    for (const line of [
+      { ...BODY.lines[0], departmentHeadEmpNo: '9999' },
+      { ...BODY.lines[0], departmentHead: 'Someone Else', departmentHeadEmpNo: '1153' },
+    ]) {
+      const response = await send('post', '', hr, { ...BODY, lines: [line] });
+      assert.equal(response.status, 422, JSON.stringify(response.body));
+      assert.equal(response.body.error.code, 'INVALID_DEPARTMENT_HEAD');
+    }
   });
 
   it('stores the chosen head employee number and requires a head on every activity to submit', async () => {

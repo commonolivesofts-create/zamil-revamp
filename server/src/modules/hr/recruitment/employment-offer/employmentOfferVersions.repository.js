@@ -129,11 +129,13 @@ export async function latestVersion(connection, headerId) {
   try {
     const [row] = await rows(
       connection,
-      `SELECT ${metadata}, v.SOURCE_HASH FROM ${tables}
+      `SELECT ${metadata}, v.SOURCE_HASH, v.ACCEPT_TOKEN_HASH FROM ${tables}
         WHERE t.HEADER_ID = :headerId ORDER BY v.VERSION_NO DESC FETCH FIRST 1 ROW ONLY`,
       { headerId },
     );
-    return row ? { ...summary(row), sourceHash: row.SOURCE_HASH } : null;
+    return row
+      ? { ...summary(row), sourceHash: row.SOURCE_HASH, tokenHash: row.ACCEPT_TOKEN_HASH ?? null }
+      : null;
   } catch (error) {
     if (isMissingTable(error)) throw versionsNotInstalled(error);
     throw error;
@@ -169,6 +171,28 @@ export async function replaceToken(connection, { headerId, versionNo, tokenHash 
         WHERE HEADER_ID = :headerId AND VERSION_NO = :versionNo`,
       { headerId, versionNo, tokenHash },
     );
+  } catch (error) {
+    if (isMissingTable(error)) throw versionsNotInstalled(error);
+    throw error;
+  }
+}
+
+/** Undo of a send whose e-mail failed after commit: removes that version (and the tracking row
+ *  when it was the first one, so the offer number is assigned again on the next send). */
+export async function deleteVersion(connection, { headerId, versionNo }) {
+  try {
+    await connection.execute(
+      `DELETE FROM XXZP.XXZP_EMPLOYMENT_OFFER_VERSION_T WHERE HEADER_ID = :headerId AND VERSION_NO = :versionNo`,
+      { headerId, versionNo },
+    );
+    if (versionNo === 1) {
+      await connection.execute(
+        `DELETE FROM XXZP.XXZP_EMPLOYMENT_OFFER_TRACKING_T
+          WHERE HEADER_ID = :headerId
+            AND NOT EXISTS (SELECT 1 FROM XXZP.XXZP_EMPLOYMENT_OFFER_VERSION_T v WHERE v.HEADER_ID = :headerId)`,
+        { headerId },
+      );
+    }
   } catch (error) {
     if (isMissingTable(error)) throw versionsNotInstalled(error);
     throw error;

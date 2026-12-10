@@ -56,7 +56,8 @@ export const listQuerySchema = Joi.object({
   intNo: text(100),
   requisitionNo: text(100),
   division: Joi.string().valid(...BU_VALUES),
-  // Saves write Complete; the dedicated HR acceptance action records Accepted.
+  // Lifecycle: saves write Draft, sending writes Sent, the candidate's e-mail link writes Accepted,
+  // and HR's acceptance-date action writes Completed (legacy rows may still read Complete).
   status: text(30),
   dateFrom: isoDate,
   dateTo: isoDate,

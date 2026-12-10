@@ -18,6 +18,7 @@ import {
   ORIENTATION_FORM_CODE,
 } from './orientationTraining.workflow.js';
 import { SKILLS_BY_TYPE } from './orientationTraining.validation.js';
+import { ORIENTATION_OFFER_STATUSES } from '../employment-offer/employmentOffer.service.js';
 import {
   activitiesWithoutHead,
   employeeType,
@@ -221,8 +222,9 @@ export function createOrientationTrainingService({
   }
 
   /**
-   * A schedule may be started from an employment offer (HR only) when the offer is Complete or
-   * Accepted and no other open schedule exists for it. The offer row is locked meanwhile.
+   * A schedule may be started from an employment offer (HR only) when the offer is Completed (HR
+   * recorded the in-person acceptance date) and no other open schedule exists for it. The offer
+   * row is locked meanwhile. Same rule as the offer's onboarding check.
    */
   async function assertOfferCanStartOrientation(connection, actor, table, offerId) {
     if (!(await repository.isHrUser(connection, actor.userId))) throw forbidden();
@@ -235,11 +237,11 @@ export function createOrientationTrainingService({
     }
     const status = await repository.findOfferStatus(connection, offerId);
     if (!status) throw notFound('Employment offer');
-    if (!['Complete', 'Accepted'].includes(status)) {
+    if (!ORIENTATION_OFFER_STATUSES.includes(status)) {
       throw new AppError(
         422,
         'OFFER_NOT_READY',
-        'Orientation can be scheduled only from a complete or accepted employment offer.',
+        'Orientation can be scheduled only from a completed employment offer (acceptance date recorded).',
       );
     }
     const existing = await repository.findOrientationForOffer(connection, offerId);
@@ -280,7 +282,36 @@ export function createOrientationTrainingService({
     }
   }
 
+  /**
+   * The head employee number decides who signs off an activity, so it must be one of the managers
+   * the head picker offers and belong to the head name saved on the same line.
+   */
+  async function assertDepartmentHeads(connection, lines) {
+    const picked = lines.filter((item) => blankToNull(item.departmentHeadEmpNo));
+    if (picked.length === 0) return;
+    const managers = new Map(
+      (await repository.listManagers(connection)).map((m) => [String(m.empNo), m.fullName]),
+    );
+    const normalize = (value) =>
+      String(value ?? '')
+        .trim()
+        .replace(/s+/g, ' ')
+        .toUpperCase();
+    for (const item of picked) {
+      const name = managers.get(String(item.departmentHeadEmpNo).trim());
+      if (name === undefined || normalize(name) !== normalize(item.departmentHead)) {
+        throw new AppError(
+          422,
+          'INVALID_DEPARTMENT_HEAD',
+          'Choose the department head from the list for every activity.',
+          { department: item.department },
+        );
+      }
+    }
+  }
+
   async function replaceLines(connection, table, headerId, actorId, lines) {
+    await assertDepartmentHeads(connection, lines);
     await repository.deleteLines(connection, table, headerId);
     for (const item of lines) {
       await repository.insertLine(connection, table, lineBinds(headerId, actorId, item));
@@ -296,6 +327,7 @@ export function createOrientationTrainingService({
         const table = repository.TABLES[flag];
         const offerId = blankToNull(body.offerId);
         if (offerId) await assertOfferCanStartOrientation(connection, actor, table, offerId);
+        await assertDepartmentHeads(connection, body.lines);
         const uuid = randomUUID();
         // Scheduled By: the signed-in user's name (legacy returnRec; "IT" when none is found).
         const actorName =
