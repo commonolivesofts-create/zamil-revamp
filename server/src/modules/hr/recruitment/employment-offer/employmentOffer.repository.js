@@ -1,5 +1,6 @@
 import { countSets } from '../../../../database/conditionalCounts.js';
 import { ORACLE_ID_COLUMN as ID, executeRows as rows } from '../../../../database/queryHelpers.js';
+import { AppError } from '../../../../shared/errors/AppError.js';
 import { hasHrLookupTag } from '../../shared/hrAccess.repository.js';
 
 /*
@@ -35,11 +36,11 @@ export async function insertHeader(connection, h) {
     `INSERT INTO XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
        (UUID, OFFER_DATE, EMPLOYEE_NAME, POSITION, STATUS, EMPLOYEE_NAME_AR,
         CREATED_BY, CREATION_DATE, ATTRIBUTE1, ATTRIBUTE2, ATTRIBUTE3, ATTRIBUTE4,
-        ATTRIBUTE10, ATTRIBUTE11)
+        ATTRIBUTE10, ATTRIBUTE11, ACCEPT_BY_DATE)
      VALUES
-       (:uuid, TO_DATE(:offerDate, 'DD-Mon-YYYY'), :employeeName, :position, 'Complete',
+       (:uuid, TO_DATE(:offerDate, 'DD-Mon-YYYY', 'NLS_DATE_LANGUAGE=English'), :employeeName, :position, 'Draft',
         :employeeNameAr, :createdBy, SYSDATE, :division, NVL(:applicant, '-'),
-        :recipientTitle, :toArabic, :intNo, NVL(:reqNo, 0))`,
+        :recipientTitle, :toArabic, :intNo, NVL(:reqNo, 0), TO_DATE(:acceptByDate, 'YYYY-MM-DD'))`,
     headerSqlBinds(h),
   );
 }
@@ -75,7 +76,7 @@ export async function insertLine(connection, l) {
         :annualVacation, :annualVacationAr,
         :ticket, :ticketAr, :medical, :medicalAr,
         :contractPeriod, :contractPeriodAr,
-        TO_DATE(:approxStartingDate, 'DD-Mon-YYYY'), :approxStartingDateAr,
+        TO_DATE(:approxStartingDate, 'DD-Mon-YYYY', 'NLS_DATE_LANGUAGE=English'), :approxStartingDateAr,
         NVL(:probationaryPeriod, '3 months with the possibility to be extend to 6 Months.'),
         NVL(:probationaryPeriodAr, 'ثلاثة أشهر مع قابلية تمديدها إلى ستة أشهر.'),
         :createdBy, SYSDATE, :offerComment, :basicSalaryAr)`,
@@ -89,6 +90,7 @@ const mapHeader = (row) => ({
   headerId: row.HEADER_ID,
   uuid: row.UUID,
   offerDate: row.OFFER_DATE,
+  acceptedDate: row.OFFER_ACCEPTED_DATE,
   employeeName: row.EMPLOYEE_NAME,
   employeeNameAr: row.EMPLOYEE_NAME_AR,
   position: row.POSITION,
@@ -99,6 +101,9 @@ const mapHeader = (row) => ({
   toArabic: row.ATTRIBUTE4,
   intNo: row.ATTRIBUTE10,
   reqNo: row.ATTRIBUTE11,
+  candidateEmail: row.CANDIDATE_EMAIL ?? null,
+  acceptByDate: row.ACCEPT_BY_DATE ?? null,
+  candidateAcceptedAt: row.CANDIDATE_ACCEPTED_AT ?? null,
   createdBy: row.CREATED_BY,
   createdAt: row.CREATION_DATE,
   updatedBy: row.LAST_UPDATED_BY,
@@ -110,11 +115,17 @@ export async function findHeader(connection, headerId, { forUpdate = false } = {
   const [row] = await rows(
     connection,
     `SELECT HEADER_ID, UUID, TO_CHAR(OFFER_DATE, 'YYYY-MM-DD') AS OFFER_DATE,
+            TO_CHAR(ACCEPTED_DATE, 'YYYY-MM-DD') AS OFFER_ACCEPTED_DATE,
+            TO_CHAR(ACCEPT_BY_DATE, 'YYYY-MM-DD') AS ACCEPT_BY_DATE, CANDIDATE_ACCEPTED_AT,
             EMPLOYEE_NAME, EMPLOYEE_NAME_AR, POSITION, STATUS,
             ATTRIBUTE1, ATTRIBUTE2, ATTRIBUTE3, ATTRIBUTE4, ATTRIBUTE10, ATTRIBUTE11,
+            -- The candidate e-mail is captured on the interview assessment. Alias the offer: the
+            -- assessment table has its own ATTRIBUTE10, which an unqualified name would bind to.
+            (SELECT MAX(IA.CANDIDATE_EMAIL) FROM XXZP.XXZP_INTERVW_ASSESMNT_HEADER_T IA
+              WHERE TO_CHAR(IA.INT_NO) = TO_CHAR(OH.ATTRIBUTE10)) AS CANDIDATE_EMAIL,
             CREATED_BY, CREATION_DATE, LAST_UPDATED_BY, LAST_UPDATE_DATE
-       FROM XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
-      WHERE HEADER_ID = :headerId${forUpdate ? ' FOR UPDATE' : ''}`,
+       FROM XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T OH
+      WHERE OH.HEADER_ID = :headerId${forUpdate ? ' FOR UPDATE' : ''}`,
     { headerId },
     ID_FETCH,
   );
@@ -130,7 +141,7 @@ export async function findRequisitionsForAcceptance(
   return rows(
     connection,
     `SELECT REQUISITION_ID, REQUISITION_STATUS AS APPROVAL_STATUS, NVL(ATTRIBUTE1, 'Open') AS RECRUITMENT_STATUS,
-            TO_CHAR(TO_DATE(ATTRIBUTE14, 'DD-Mon-RR', 'NLS_DATE_LANGUAGE=English'), 'YYYY-MM-DD') AS ACCEPTED_DATE
+            ATTRIBUTE14 AS ACCEPTED_DATE, HEADCOUNT
        FROM XXZPI_PER_REQUISITIONS_ALL
       WHERE REQUISITION_NUMBER = :requisitionNo${forUpdate ? ' FOR UPDATE' : ''}`,
     { requisitionNo: String(requisitionNo) },
@@ -138,24 +149,76 @@ export async function findRequisitionsForAcceptance(
   );
 }
 
+export async function countAcceptedOffers(connection, requisitionNo) {
+  const [row] = await rows(
+    connection,
+    `SELECT COUNT(*) AS ACCEPTED_COUNT
+       FROM XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
+      WHERE ATTRIBUTE11 = :requisitionNo AND STATUS = 'Completed'`,
+    { requisitionNo: String(requisitionNo) },
+  );
+  return row.ACCEPTED_COUNT;
+}
+
+export async function findApprovedCompensation(connection, requisitionNo) {
+  // Requisition fields roll out independently of offer forms.
+  const metadata = await rows(
+    connection,
+    `SELECT COLUMN_NAME FROM ALL_TAB_COLUMNS
+      WHERE OWNER = 'XXZP' AND TABLE_NAME = 'XXZPI_PER_REQUISITIONS_ALL'
+        AND COLUMN_NAME IN ('SALARY_MIN', 'SALARY_MAX', 'HEADCOUNT') AND DATA_TYPE = 'NUMBER'`,
+  );
+  const columns = new Set(metadata.map((row) => row.COLUMN_NAME));
+  const hasBand = columns.has('SALARY_MIN') && columns.has('SALARY_MAX');
+  const hasHeadcount = columns.has('HEADCOUNT');
+  if (!hasBand && !hasHeadcount) return null;
+  const salaryFields = hasBand
+    ? 'SALARY_MIN, SALARY_MAX'
+    : 'NULL AS SALARY_MIN, NULL AS SALARY_MAX';
+  const headcountField = hasHeadcount ? 'HEADCOUNT' : 'NULL AS HEADCOUNT';
+  const [requisition, duplicate] = await rows(
+    connection,
+    `SELECT REQUISITION_STATUS, ${salaryFields}, ${headcountField}
+       FROM XXZP.XXZPI_PER_REQUISITIONS_ALL
+      WHERE REQUISITION_NUMBER = :requisitionNo
+      FETCH FIRST 2 ROWS ONLY`,
+    { requisitionNo },
+  );
+  if (!requisition || duplicate || requisition.REQUISITION_STATUS !== 'Approved') return null;
+  return { requisition, hasHeadcount };
+}
+
 export async function recordAcceptance(
   connection,
-  { headerId, requisitionId, acceptedDate, updatedBy },
+  { headerId, requisitionId, requisitionNo, acceptedDate, updatedBy, requisitionStatus },
 ) {
-  await connection.execute(
-    `UPDATE XXZPI_PER_REQUISITIONS_ALL
+  if (requisitionStatus === 'Accepted') {
+    const requisition = await connection.execute(
+      `UPDATE XXZPI_PER_REQUISITIONS_ALL
         SET ATTRIBUTE1 = 'Accepted',
             ATTRIBUTE14 = TO_CHAR(TO_DATE(:acceptedDate, 'YYYY-MM-DD'), 'DD-Mon-YY', 'NLS_DATE_LANGUAGE=English'),
             LAST_UPDATE_DATE = SYSDATE, LAST_UPDATED_BY = :updatedBy, LAST_UPDATE_LOGIN = :updatedBy
-      WHERE REQUISITION_ID = :requisitionId`,
-    { requisitionId, acceptedDate, updatedBy },
-  );
-  await connection.execute(
+      WHERE REQUISITION_ID = :requisitionId AND REQUISITION_NUMBER = :requisitionNo`,
+      { requisitionId, requisitionNo: String(requisitionNo), acceptedDate, updatedBy },
+    );
+    if (requisition.rowsAffected !== 1) {
+      throw new AppError(
+        409,
+        'REQUISITION_LINK_REQUIRED',
+        'The offer must link to one requisition',
+      );
+    }
+  }
+  const offer = await connection.execute(
     `UPDATE XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
-        SET STATUS = 'Accepted', LAST_UPDATE_DATE = SYSDATE, LAST_UPDATED_BY = :updatedBy
+        SET STATUS = 'Completed', ACCEPTED_DATE = TO_DATE(:acceptedDate, 'YYYY-MM-DD'),
+            LAST_UPDATE_DATE = SYSDATE, LAST_UPDATED_BY = :updatedBy
       WHERE HEADER_ID = :headerId`,
-    { headerId, updatedBy },
+    { headerId, acceptedDate, updatedBy },
   );
+  if (offer.rowsAffected !== 1) {
+    throw new AppError(409, 'OFFER_LINK_AMBIGUOUS', 'The offer could not be uniquely identified');
+  }
 }
 
 /** HEADER_ID only — the existence check of README §5/§6 (404 before any write or delete). */
@@ -195,8 +258,8 @@ const mapLine = (row) => ({
 
 /** Single line row (README §4.2), or null when the header was saved without a line.
  *  Line ATTRIBUTE2 (salary-arabic duplicate) is intentionally never read. */
-export async function findLine(connection, headerId) {
-  const [row] = await rows(
+export async function findLine(connection, headerId, { requireSingle = false } = {}) {
+  const [row, duplicate] = await rows(
     connection,
     `SELECT OFFER_LINE_ID, HEADER_ID, BASIC_SALARY, BASIC_SALARY_AR,
             HOUSING_ALLOWANCE, HOUSING_ALLOWANCE_AR, TRANSPORTATION, TRANSPORTATION_AR,
@@ -210,7 +273,7 @@ export async function findLine(connection, headerId) {
     { headerId },
     ID_FETCH,
   );
-  return row ? mapLine(row) : null;
+  return row && !(requireSingle && duplicate) ? mapLine(row) : null;
 }
 
 // --- Update (README §5) --------------------------------------------------------------------------
@@ -219,8 +282,9 @@ export async function findLine(connection, headerId) {
 export async function updateHeader(connection, h) {
   const result = await connection.execute(
     `UPDATE XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
-        SET OFFER_DATE = TO_DATE(:offerDate, 'DD-Mon-YYYY'),
-            STATUS = 'Complete',
+        SET OFFER_DATE = TO_DATE(:offerDate, 'DD-Mon-YYYY', 'NLS_DATE_LANGUAGE=English'),
+            STATUS = 'Draft',
+            ACCEPT_BY_DATE = TO_DATE(:acceptByDate, 'YYYY-MM-DD'),
             EMPLOYEE_NAME = :employeeName,
             EMPLOYEE_NAME_AR = :employeeNameAr,
             POSITION = :position,
@@ -264,7 +328,7 @@ export async function mergeLine(connection, l) {
         MEDICAL_AR = :medicalAr,
         CONTRACT_PERIOD = :contractPeriod,
         CONTRACT_PERIOD_AR = :contractPeriodAr,
-        APPROXIMATE_STARTING_DATE = TO_DATE(:approxStartingDate, 'DD-Mon-YYYY'),
+        APPROXIMATE_STARTING_DATE = TO_DATE(:approxStartingDate, 'DD-Mon-YYYY', 'NLS_DATE_LANGUAGE=English'),
         APPROXIMATE_STARTING_DATE_AR = :approxStartingDateAr,
         ATTRIBUTE1 = :offerComment,
         LAST_UPDATED_BY = :updatedBy,
@@ -287,7 +351,7 @@ export async function mergeLine(connection, l) {
          :annualVacation, :annualVacationAr,
          :ticket, :ticketAr, :medical, :medicalAr,
          :contractPeriod, :contractPeriodAr,
-         TO_DATE(:approxStartingDate, 'DD-Mon-YYYY'), :approxStartingDateAr,
+         TO_DATE(:approxStartingDate, 'DD-Mon-YYYY', 'NLS_DATE_LANGUAGE=English'), :approxStartingDateAr,
          NVL(:probationaryPeriod, '3 months with the possibility to be extend to 6 Months.'),
          NVL(:probationaryPeriodAr, 'ثلاثة أشهر مع قابلية تمديدها إلى ستة أشهر.'),
          :createdBy, SYSDATE, :offerComment, :basicSalaryAr)`,
@@ -444,7 +508,8 @@ export const isHrUser = hasHrLookupTag;
 export async function listCandidates(connection, { excludeOffered = false } = {}) {
   const result = await rows(
     connection,
-    `SELECT IAHT.HEADER_ID, IAHT.INT_NO, IAHT.CANDIDATE_NAME, IAHT.POSITION_NAME, IAHT.ATTRIBUTE4
+    `SELECT IAHT.HEADER_ID, IAHT.INT_NO, IAHT.CANDIDATE_NAME, IAHT.POSITION_NAME, IAHT.ATTRIBUTE4,
+            IAHT.CANDIDATE_EMAIL
        FROM XXZP.XXZP_INTERVW_ASSESMNT_HEADER_T IAHT,
             XXZP.XXZP_INTERVIEW_EVAL_T IVT
       WHERE IAHT.HEADER_ID = IVT.HEADER_ID
@@ -466,6 +531,7 @@ export async function listCandidates(connection, { excludeOffered = false } = {}
     candidateName: row.CANDIDATE_NAME,
     positionName: row.POSITION_NAME,
     requisitionNo: row.ATTRIBUTE4,
+    candidateEmail: row.CANDIDATE_EMAIL ?? null,
   }));
 }
 
@@ -551,4 +617,140 @@ export async function hijriDate(connection, date) {
     { gregorianDate: date },
   );
   return row.HIJRI;
+}
+
+// --- New-hire journey (offer -> orientation -> probation) ------------------------------------------
+// Requires server/database-changes/20261210_new_hire_journey (OFFER_HEADER_ID, ACTIVITY_STATUS).
+
+/** Collapses whitespace and upper-cases a name, matching the SQL normalisation below. */
+export const normalizePersonName = (name) =>
+  String(name ?? '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toUpperCase();
+
+/**
+ * Current employees who look like the offer's candidate. EBS keeps no applicant link, so the
+ * match is the normalised English name plus a joining date no earlier than 30 days before the
+ * offer date. Several rows are returned as-is for HR to choose from.
+ */
+export async function findEmployeeMatches(connection, { name, offerDate }) {
+  const normalized = normalizePersonName(name);
+  if (!normalized) return [];
+  const result = await rows(
+    connection,
+    `SELECT EMPLOYEE_NUMBER, FULL_NAME, TO_CHAR(JOINING_DATE, 'YYYY-MM-DD') AS START_DATE,
+            POSITION_NAME, DIVISION
+       FROM XX_DIGI_EMP_MASTER
+      WHERE CURRENT_EMP_FLAG = 'Y'
+        AND UPPER(REGEXP_REPLACE(TRIM(FULL_NAME), '[[:space:]]+', ' ')) = :normalized
+        AND (:offerDate IS NULL OR JOINING_DATE >= TO_DATE(:offerDate, 'YYYY-MM-DD') - 30)
+      ORDER BY JOINING_DATE DESC
+      FETCH FIRST 10 ROWS ONLY`,
+    { normalized, offerDate: offerDate ?? null },
+    { EMPLOYEE_NUMBER: ID },
+  );
+  return result.map((row) => ({
+    empNo: row.EMPLOYEE_NUMBER,
+    fullName: row.FULL_NAME,
+    startDate: row.START_DATE,
+    position: row.POSITION_NAME,
+    division: row.DIVISION,
+  }));
+}
+
+/** The latest non-cancelled orientation linked to the offer, with its activity progress. */
+export async function findLinkedOrientation(connection, offerId) {
+  const [row] = await rows(
+    connection,
+    `SELECT H.HEADER_ID, H.EMPLOYEE_NUMBER, H.STATUS,
+            (SELECT COUNT(*) FROM XXZP.XXZP_NEW_HIRETRA_PROD_LINES_T L
+              WHERE L.HEADER_ID = H.HEADER_ID) AS TOTAL,
+            (SELECT COUNT(*) FROM XXZP.XXZP_NEW_HIRETRA_PROD_LINES_T L
+              WHERE L.HEADER_ID = H.HEADER_ID AND L.ACTIVITY_STATUS = 'COMPLETED') AS COMPLETED,
+            (SELECT COUNT(*) FROM XXZP.XXZP_NEW_HIRETRA_PROD_LINES_T L
+              WHERE L.HEADER_ID = H.HEADER_ID AND L.ACTIVITY_STATUS = 'NOT_COMPLETED') AS NOT_COMPLETED
+       FROM XXZP.XXZP_NEW_HIRETRAIN_PROD_HDR_T H
+      WHERE H.OFFER_HEADER_ID = :offerId
+        AND UPPER(NVL(H.STATUS, 'Draft')) <> 'CANCELLED'
+      ORDER BY H.HEADER_ID DESC
+      FETCH FIRST 1 ROWS ONLY`,
+    { offerId },
+    { HEADER_ID: ID, EMPLOYEE_NUMBER: ID },
+  );
+  if (!row) return null;
+  return {
+    headerId: row.HEADER_ID,
+    empNo: row.EMPLOYEE_NUMBER,
+    status: row.STATUS,
+    progress: {
+      total: Number(row.TOTAL),
+      completed: Number(row.COMPLETED),
+      notCompleted: Number(row.NOT_COMPLETED),
+    },
+  };
+}
+
+/** The employee's latest probation evaluation, if any. */
+export async function findLatestProbation(connection, empNo) {
+  const [row] = await rows(
+    connection,
+    `SELECT HEADER_ID, REQUEST_STATUS, TOTAL_RATING, TO_CHAR(TO_DATE, 'YYYY-MM-DD') AS TO_DATE
+       FROM XXZP.XXZP_PAF_PROBATION_HEADER
+      WHERE EMP_NUMBER = :empNo
+      ORDER BY HEADER_ID DESC
+      FETCH FIRST 1 ROWS ONLY`,
+    { empNo },
+    { HEADER_ID: ID },
+  );
+  return row
+    ? {
+        evaluationId: row.HEADER_ID,
+        status: row.REQUEST_STATUS,
+        totalRating: row.TOTAL_RATING === null ? null : Number(row.TOTAL_RATING),
+        toDate: row.TO_DATE,
+      }
+    : null;
+}
+
+/** The candidate e-mail lives on the interview assessment; HR may correct it from the offer form. */
+export async function setAssessmentEmail(connection, { intNo, candidateEmail }) {
+  await connection.execute(
+    `UPDATE XXZP.XXZP_INTERVW_ASSESMNT_HEADER_T
+        SET CANDIDATE_EMAIL = :candidateEmail
+      WHERE TO_CHAR(INT_NO) = TO_CHAR(:intNo)`,
+    { intNo: String(intNo), candidateEmail },
+  );
+}
+
+/**
+ * Offer lifecycle: Draft (saved) -> Sent (e-mailed) -> Accepted (candidate used the e-mail link)
+ * -> Completed (HR recorded the acceptance date when the candidate reported in person).
+ */
+export async function setStatus(connection, { headerId, status }) {
+  await connection.execute(
+    `UPDATE XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T SET STATUS = :status WHERE HEADER_ID = :headerId`,
+    { headerId, status },
+  );
+}
+
+/** The candidate accepted through the e-mailed link; only a Sent offer moves to Accepted. */
+export async function markCandidateAccepted(connection, { headerId }) {
+  const result = await connection.execute(
+    `UPDATE XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
+        SET STATUS = 'Accepted', CANDIDATE_ACCEPTED_AT = SYSTIMESTAMP
+      WHERE HEADER_ID = :headerId AND STATUS = 'Sent'`,
+    { headerId },
+  );
+  return result.rowsAffected === 1;
+}
+
+/** Send with an explicit accept-by date: the offer keeps the date the e-mail and link use. */
+export async function setAcceptByDate(connection, { headerId, acceptByDate }) {
+  await connection.execute(
+    `UPDATE XXZP.XXZP_EMPLOYMENT_OFFER_HEADER_T
+        SET ACCEPT_BY_DATE = TO_DATE(:acceptByDate, 'YYYY-MM-DD')
+      WHERE HEADER_ID = :headerId`,
+    { headerId, acceptByDate },
+  );
 }

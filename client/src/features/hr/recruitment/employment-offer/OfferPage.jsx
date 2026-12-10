@@ -27,6 +27,7 @@ import {
   completeOfferTranslations,
   englishDisplay,
   isOfferLocked,
+  SENDABLE_OFFER_STATUSES,
   monthlyPackage,
   offerCandidateFields,
   offerFormFromRecord,
@@ -37,7 +38,10 @@ import {
 
 import { OfferLetter } from './OfferLetter.jsx'
 import { OfferLivePreview } from './OfferLivePreview.jsx'
-import { printOfferLetter } from './printOfferLetter.js'
+import { printOfferLetter, usePrintOfferLetter } from './printOfferLetter.js'
+import { OfferSentVersions } from './OfferSentVersions.jsx'
+import { buildOfferLetterPdf } from './offerLetterPdf.js'
+import { OfferCompensationSummary } from './OfferCompensationSummary.jsx'
 
 const BASE = '/hr/recruitment/offer'
 const service = hrRecruitmentServices.offers
@@ -109,14 +113,36 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
       : { ...blankOffer(today), ...(sourceCandidate ? offerCandidateFields(sourceCandidate) : {}) },
   })
   const { form, record, step, setStep, patch } = editor
+  const { printOffer, printRecord } = usePrintOfferLetter()
+  const [compensationLookup, setCompensationLookup] = useState(null)
+  const linkedReqNo = String(form.reqNo ?? '').trim()
+  const hasLinkedRequisition = /^(?=.*[1-9])[0-9]{1,38}$/.test(linkedReqNo)
+  const compensation = compensationLookup?.reqNo === linkedReqNo ? compensationLookup : null
+  useEffect(() => {
+    if (step !== 1 || !hasLinkedRequisition) return undefined
+    const controller = new AbortController()
+    service.getCompensationSummary(linkedReqNo, { signal: controller.signal }).then(
+      (summary) => {
+        if (!controller.signal.aborted) setCompensationLookup({ reqNo: linkedReqNo, summary })
+      },
+      () => {
+        if (!controller.signal.aborted) setCompensationLookup({ reqNo: linkedReqNo, error: true })
+      },
+    )
+    return () => controller.abort()
+  }, [hasLinkedRequisition, linkedReqNo, step])
   const [saving, setSaving] = useState(false)
   const [acceptanceError, setAcceptanceError] = useState('')
   const [acceptanceReasonError, setAcceptanceReasonError] = useState('')
   const [focusRow, setFocusRow] = useState(null)
   const [language, setLanguage] = useState('bi')
+  const printForm = printRecord ? offerFormFromRecord(printRecord) : form
+  const printLanguage = printRecord ? 'bi' : language
   const [dialog, setDialog] = useState(null)
   const [acceptanceDate, setAcceptanceDate] = useState('')
   const [acceptanceReason, setAcceptanceReason] = useState('')
+  const [sendNotice, setSendNotice] = useState('')
+  const [sending, setSending] = useState(false)
   const canSave =
     !isOfferLocked(record?.status) &&
     (record ? permissions.can(ACTIONS.OFFER_UPDATE) : permissions.can(ACTIONS.OFFER_CREATE))
@@ -125,6 +151,8 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
   )
   const locked = isOfferLocked(record?.status) || !canSave
   const status = record?.status ?? 'INCOMPLETE'
+  const formStatus = status
+  const isDraft = formStatus === 'DRAFT'
   const { parts, monthly, yearly } = monthlyPackage(form.benefits)
   const stepErrors = offerStepErrors(form)
   Object.entries(editor.fieldErrors).forEach(([key, message]) => {
@@ -146,6 +174,15 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
   // Guards the optional backend salary-words lookup; local conversion is
   // synchronous, so the Arabic field is never left waiting for the network.
   const conversionRevision = useRef(0)
+  const conversionTimer = useRef(null)
+  const conversionController = useRef(null)
+  useEffect(
+    () => () => {
+      if (conversionTimer.current) window.clearTimeout(conversionTimer.current)
+      conversionController.current?.abort()
+    },
+    [],
+  )
   const printRequested = searchParams.get('print') === '1'
   useEffect(() => {
     if (!savedRecord?.offerId || !printRequested) return undefined
@@ -204,22 +241,30 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
     const arabic = autoArabic(key, value, { currency })
     setRow(key, { ar: arabic })
     if (key !== 'basic') return
+    if (conversionTimer.current) window.clearTimeout(conversionTimer.current)
+    conversionController.current?.abort()
+    const numeric = Number(String(value).replaceAll(',', '').trim())
+    if (!Number.isFinite(numeric) || numeric < 0) return
     // Arabic words from the backend are an enhancement; a missing or slow
     // helper must not undo the conversion we just showed.
     const revision = ++conversionRevision.current
-    service
-      .numberToArabic(Number(String(value).replaceAll(',', '')))
-      .then((words) => {
-        if (!words || revision !== conversionRevision.current) return
-        patch((current) =>
-          current.benefits[key]?.linked && current.benefits[key]?.en === value
-            ? { benefits: { ...current.benefits, [key]: { ...current.benefits[key], ar: words } } }
-            : {},
-        )
-      })
-      .catch(() => {
-        // Keep the local Arabic amount if the backend helper is unavailable.
-      })
+    conversionTimer.current = window.setTimeout(() => {
+      const controller = new AbortController()
+      conversionController.current = controller
+      service
+        .numberToArabic(numeric, { signal: controller.signal })
+        .then((words) => {
+          if (!words || controller.signal.aborted || revision !== conversionRevision.current) return
+          patch((current) =>
+            current.benefits[key]?.linked && current.benefits[key]?.en === value
+              ? { benefits: { ...current.benefits, [key]: { ...current.benefits[key], ar: words } } }
+              : {},
+          )
+        })
+        .catch(() => {
+          // Keep the local Arabic amount if the backend helper is unavailable.
+        })
+    }, 150)
   }
   const allowanceType = {
     housing: 'housing',
@@ -317,6 +362,51 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
       setSaving(false)
     }
   }
+  // Draft or Sent offers: e-mail the saved letter (with the accept link) to the candidate.
+  const canSendOffer =
+    Boolean(record?.offerId) &&
+    SENDABLE_OFFER_STATUSES.includes(record.status) &&
+    permissions.can(ACTIONS.OFFER_UPDATE)
+  const sendBlocker = !canSendOffer
+    ? ''
+    : editor.dirty
+      ? 'Save your changes before sending the offer.'
+      : !record.candidateEmail
+        ? 'Add the candidate e-mail and save before sending.'
+        : !record.acceptByDate
+          ? 'Enter the accept-by date and save before sending.'
+          : ''
+  // Toolbar click: explain what is missing, otherwise ask for confirmation first.
+  const requestSend = () => {
+    if (!canSendOffer || editor.pending) return
+    setSendNotice(sendBlocker)
+    if (!sendBlocker) setDialog('send')
+  }
+  const sendOffer = () => {
+    if (!canSendOffer || sendBlocker || editor.pending) return
+    setSending(true)
+    editor
+      .perform(
+        async () => {
+          // Attach the letter exactly as the Print button renders it.
+          const letterPdf = await buildOfferLetterPdf(
+            document.querySelector('.zrv-hr--offer .zrv-offer-letter--print-source'),
+          )
+          await service.markSent(record.offerId, undefined, letterPdf)
+          return service.getById(record.offerId)
+        },
+        { success: `Offer e-mailed to ${record.candidateEmail} and marked as sent.` },
+      )
+      .then((outcome) => {
+        if (outcome.status === 'success')
+          editor.resetToSaved(outcome.value, offerFormFromRecord(outcome.value))
+      })
+      .finally(() => {
+        // Close the confirmation either way; success or the error shows as the page message.
+        setDialog(null)
+        setSending(false)
+      })
+  }
   const recordAcceptance = () => {
     if (!record?.canRecordAcceptance || editor.dirty || editor.pending) return
     if (!isIsoDate(acceptanceDate) || acceptanceDate < record.offerDate || acceptanceDate > today) {
@@ -327,7 +417,7 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
     setAcceptanceReasonError('')
     editor
       .perform(() => service.accept(record.offerId, acceptanceDate, acceptanceReason), {
-        success: 'Offer acceptance recorded. The linked requisition is now Offer Accepted.',
+        success: 'Offer acceptance recorded.',
       })
       .then((outcome) => {
         if (outcome.status === 'success')
@@ -434,6 +524,11 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
             ) : (
               <input
                 {...fieldProps(enId, { error })}
+                aria-describedby={
+                  [error ? `${enId}-error` : '', key === 'basic' ? 'of-salary-band-summary' : '']
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                }
                 className={`ux-input zrv-hr-input${type === 'money' ? ' has-suffix' : ''}`}
                 type={type === 'date' ? 'date' : 'text'}
                 inputMode={type === 'money' ? 'decimal' : undefined}
@@ -510,11 +605,12 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
       icon: 'printer',
       label: COMMON_TEXT.print,
       onClick: () => printOfferLetter(document.querySelector('.zrv-hr--offer .zrv-offer-letter')),
+      visible: isDraft,
     },
     { icon: 'chart-column', label: COMMON_TEXT.report, onClick: () => leave(`${BASE}/report`) },
     { icon: 'file-plus', label: T.report.newOffer, onClick: () => leave(BASE) },
     { icon: 'house', label: COMMON_TEXT.home, onClick: () => navigate('/dashboard') },
-  ]
+  ].filter((tool) => tool.visible === undefined || tool.visible)
   const steps = T.tabNames.map((name, index) => [
     name,
     index === 2
@@ -537,6 +633,18 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
       .join(' '),
     candidate,
   }))
+  const selectedInterviewNo = String(form.intNo ?? '').trim().toLowerCase()
+  const hasExistingOffer =
+    !savedRecord &&
+    selectedInterviewNo &&
+    lookups.existingOfferInterviewNos?.includes(selectedInterviewNo)
+  const duplicateOfferHint = savedRecord
+    ? undefined
+    : hasExistingOffer
+      ? T.duplicateOfferWarning
+      : selectedInterviewNo && lookups.duplicateCheckAvailable === false
+        ? T.duplicateOfferCheckUnavailable
+        : undefined
   const arabicReview = (label, value, error) => ({
     ...reviewField(label, value, false, error),
     lang: 'ar',
@@ -547,6 +655,7 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
       title: 'Offer and candidate details',
       rows: [
         reviewField(T.labels.date, enDate(form.offerDate), true, allErrors.offerDate),
+        reviewField('Accept by', enDate(form.acceptByDate), false, allErrors.acceptByDate),
         reviewField(T.labels.division, businessUnitName(form.division), true, allErrors.division),
         reviewField(T.labels.salutation, form.salutation, false, allErrors.salutation),
         arabicReview('Title (Arabic)', form.salutationAr, allErrors.salutationAr),
@@ -580,6 +689,7 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
       title: 'Additional details',
       rows: [
         reviewField(T.labels.applicant, form.applicant, false, allErrors.applicant),
+        reviewField('Candidate e-mail', form.candidateEmail, false, allErrors.candidateEmail),
         reviewField(T.labels.comments, form.comments, false, allErrors.comments),
         reviewField('Actual acceptance date', enDate(record?.acceptedDate)),
       ],
@@ -598,10 +708,26 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
         }
         tools={tools}
         primary={{ label: saveLabel, icon: 'save', onClick: save, disabled: !canSave }}
+        secondaryAction={
+          canSendOffer
+            ? {
+                label: record.status === 'SENT' ? 'Resend offer' : 'Send offer',
+                icon: 'send',
+                onClick: requestSend,
+                independent: true,
+              }
+            : undefined
+        }
         feedback={editor.feedback}
         feedbackMode="toast"
         pendingMessage={
-          saving ? 'Saving employment offer' : editor.pending ? 'Updating employment offer' : null
+          sending
+            ? `Sending the offer letter to ${record?.candidateEmail}`
+            : saving
+              ? 'Saving employment offer'
+              : editor.pending
+                ? 'Updating employment offer'
+                : null
         }
         onDismissFeedback={editor.dismiss}
         lookupNotice={lookupNotice}
@@ -620,12 +746,18 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
         banner={
           !locked ? (
             <>
+              {sendNotice && sendBlocker && (
+                <p className="zrv-hr-draft-note" role="alert">
+                  <OrvexaIcon name="info" size={17} />
+                  <span>{sendBlocker}</span>
+                </p>
+              )}
               <p className="zrv-hr-draft-note">
                 <OrvexaIcon name="info" size={17} />
                 <span>
                   Complete the required details and select{' '}
-                  <strong>{record ? 'Save changes' : T.primary}</strong> to mark this offer
-                  Completed.
+                  <strong>{record ? 'Save changes' : T.primary}</strong> to save this offer as a
+                  draft, then <strong>Send offer</strong> to e-mail it to the candidate.
                 </span>
               </p>
               {sourceCandidate && (
@@ -684,7 +816,7 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
               focusRow={focusRow}
               offerId={record?.offerId}
             />
-            <OfferLetter form={form} language={language} focusRow={focusRow} printSource />
+            <OfferLetter form={printForm} language={printLanguage} focusRow={focusRow} printSource />
             <section className="zrv-hr-pkg zrv-hr-card">
               <svg
                 width="104"
@@ -768,7 +900,13 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
                   maxLength={50}
                 />
               </HrField>
-              <HrField id="of-name" label={T.labels.nameEn} required error={errors.candidateNameEn}>
+              <HrField
+                id="of-name"
+                label={T.labels.nameEn}
+                required
+                error={errors.candidateNameEn}
+                hint={duplicateOfferHint}
+              >
                 <SearchableLookup
                   id="of-name"
                   value={
@@ -818,6 +956,21 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
                   value={form.offerDate}
                   onChange={set('offerDate')}
                   aria-required="true"
+                />
+              </HrField>
+              <HrField
+                id="of-accept-by"
+                label="Accept by"
+                error={errors.acceptByDate}
+                hint="The candidate must accept by this date; the e-mailed accept link expires after it."
+              >
+                <input
+                  {...fieldProps('of-accept-by', { error: errors.acceptByDate })}
+                  type="date"
+                  className="ux-input zrv-hr-input"
+                  min={form.offerDate || undefined}
+                  value={form.acceptByDate}
+                  onChange={set('acceptByDate')}
                 />
               </HrField>
               <HrField id="of-division" label={T.labels.division} required error={errors.division}>
@@ -873,6 +1026,22 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
                   maxLength={200}
                 />
               </HrField>
+              <HrField
+                id="of-email"
+                label="Candidate e-mail"
+                error={errors.candidateEmail}
+                hint="Taken from the interview assessment. The offer letter is e-mailed here; a change is saved back to the assessment."
+              >
+                <input
+                  {...fieldProps('of-email', { error: errors.candidateEmail })}
+                  type="email"
+                  autoComplete="off"
+                  className="ux-input zrv-hr-input"
+                  value={form.candidateEmail}
+                  onChange={set('candidateEmail')}
+                  maxLength={240}
+                />
+              </HrField>
               <HrField id="of-com" label={T.labels.comments} error={errors.comments} wide>
                 <textarea
                   {...fieldProps('of-com', { error: errors.comments })}
@@ -889,6 +1058,11 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
         {step === 1 && (
           <>
             <StepHead {...T.heads[1]} />
+            <OfferCompensationSummary
+              compensation={compensation}
+              hasLinkedRequisition={hasLinkedRequisition}
+              basicSalary={!allErrors.basic ? form.benefits.basic.en : ''}
+            />
             <h3 className="zrv-hr-subh">Compensation package</h3>
             <div className="zrv-hr-benefits">{PACKAGE_KEYS.map(benefit)}</div>
             <h3 className="zrv-hr-subh zrv-hr-mt">Employment terms and benefits</h3>
@@ -906,22 +1080,43 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
               approvalStatus={T.status[status] || status}
               statusLabel="Offer status"
             />
-            {record?.status === 'ACCEPTED' ? (
+            {record?.offerId && (
+              <OfferSentVersions
+                key={record.offerId}
+                record={record}
+                printOffer={printOffer}
+              />
+            )}
+            {record?.status === 'ACCEPTED' && (
               <div className="zrv-hr-offer-acceptance" role="status">
-                <b>Offer Accepted</b>
+                <b>Accepted by the candidate</b>
                 <p>
-                  Accepted on {enDate(record.acceptedDate)}. The linked requisition can now be
-                  marked Filled / Closed by HR.
+                  The candidate accepted this offer from the e-mail
+                  {record.candidateAcceptedAt
+                    ? ` on ${enDate(businessToday(new Date(record.candidateAcceptedAt)))}`
+                    : ''}
+                  . Record the acceptance date when they report in person to complete the offer.
+                </p>
+              </div>
+            )}
+            {record?.status === 'COMPLETED' ? (
+              <div className="zrv-hr-offer-acceptance" role="status">
+                <b>Offer completed</b>
+                <p>
+                  {record.acceptedDate
+                    ? `Accepted on ${enDate(record.acceptedDate)}.`
+                    : 'Acceptance recorded.'}
                 </p>
               </div>
             ) : (
               record?.canRecordAcceptance &&
               permissions.can(ACTIONS.OFFER_UPDATE) && (
                 <div className="zrv-hr-offer-acceptance">
-                  <b>Record offer acceptance</b>
+                  <b>Candidate reported in person</b>
                   <p>
-                    Enter the date the candidate actually accepted this offer. This updates the
-                    linked requisition's recruitment status.
+                    Enter the date the candidate accepted this offer in person to mark it
+                    Completed. The requisition moves to Offer Accepted once all approved
+                    positions have a completed offer.
                   </p>
                   <div className="zrv-hr-offer-acceptance__controls">
                     <HrField
@@ -980,6 +1175,19 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
         )}
       </RecruitmentShell>
 
+      {dialog === 'send' && record && (
+        <ConfirmDialog
+          title={record.status === 'SENT' ? 'Resend the offer?' : 'Send the offer to the candidate?'}
+          description={`The offer letter will be e-mailed to ${record.candidateEmail} as a PDF attachment, with an Accept offer link valid until ${enDate(record.acceptByDate)}, and the offer will be marked as Sent.${record.status === 'SENT' ? ' The link in the earlier e-mail will stop working.' : ''}`}
+          confirmLabel={sending ? 'Sending offer…' : record.status === 'SENT' ? 'Resend offer' : 'Send offer'}
+          pending={sending}
+          feedback={editor.feedback}
+          onConfirm={sendOffer}
+          onClose={() => {
+            if (!sending) setDialog(null)
+          }}
+        />
+      )}
       {dialog === 'delete' && (
         <ConfirmDialog
           title={T.deleteTitle}

@@ -33,6 +33,15 @@ export const emptyBodySchema = emptySchema;
 export const headerIdParams = Joi.object({ headerId: id.required() });
 export const employeesQuerySchema = Joi.object({ search: text(100) });
 export const employeeDetailsQuerySchema = Joi.object({ empName: requiredText(200) });
+// New-hire journey: evaluations coming due, and the prefill of one new hire.
+export const dueQuerySchema = Joi.object({
+  withinDays: Joi.number().integer().min(0).max(365).default(30),
+});
+export const newHireQuerySchema = Joi.object({
+  empNo: Joi.string()
+    .pattern(/^\d{1,15}$/)
+    .required(),
+});
 export const criteriaQuerySchema = Joi.object({
   formType: Joi.string()
     .valid(...FORM_TYPES)

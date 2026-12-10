@@ -29,6 +29,23 @@ const CREATE = Object.freeze({
   label: R.newSchedule,
 })
 const date = (value) => (value ? enDate(value) : COMMON_TEXT.dash)
+const dateTime = (value) =>
+  value
+    ? new Date(value).toLocaleString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : ''
+const APPROVAL_STATUSES = Object.freeze({
+  IN_PROCESS: ['In approval', 'warn'],
+  RETURNED: ['Returned for correction', 'warn'],
+  APPROVED: ['Approved', 'ok'],
+  REJECTED: ['Rejected', 'bad'],
+  CANCELLED: ['Cancelled', 'bad'],
+})
 const statusLabel = (value) => T.status[orientationStatus(value)]
 const time = (entry) => {
   if (!entry) return COMMON_TEXT.dash
@@ -47,7 +64,42 @@ const FIELDS = [
   { key: 'search', label: INSIGHT_TEXT.search, type: 'search', placeholder: R.search },
   { key: 'dateFrom', label: R.from, type: 'date' },
   { key: 'dateTo', label: R.to, type: 'date' },
+  // Department-head sign-off of approved Production schedules.
+  {
+    key: 'activity',
+    label: 'Activities',
+    type: 'select',
+    options: [
+      { value: 'OPEN', label: 'Open' },
+      { value: 'OVERDUE', label: 'Overdue' },
+      { value: 'FINISHED', label: 'Finished' },
+    ],
+  },
 ]
+const ACTIVITY_LABEL = Object.freeze({
+  PENDING: 'Pending',
+  COMPLETED: 'Completed',
+  NOT_COMPLETED: 'Not completed',
+})
+const ACTIVITY_TONE = Object.freeze({ PENDING: 'warn', COMPLETED: 'ok', NOT_COMPLETED: 'bad' })
+// "4/6 done", plus not-completed and overdue counts; a dash until heads can sign off.
+function activityProgress(row) {
+  const progress = row.activityProgress
+  if (!progress?.total) return COMMON_TEXT.dash
+  const done = progress.completed + progress.notCompleted
+  const tone = progress.overdue ? 'bad' : progress.pending ? 'warn' : 'ok'
+  const extra = [
+    progress.notCompleted ? `${progress.notCompleted} not completed` : '',
+    progress.overdue ? `${progress.overdue} overdue` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <Pill tone={tone}>
+      {done}/{progress.total} done{extra ? ` · ${extra}` : ''}
+    </Pill>
+  )
+}
 // The legacy report columns (nht_list.php).
 const COLUMNS = [
   { key: 'reference', label: R.reference, sort: 'HEADER_ID', render: (row) => row.scheduleNumber },
@@ -82,6 +134,7 @@ const COLUMNS = [
     label: R.status,
     render: (row) => <Pill tone={statusTone(row.status)}>{statusLabel(row.status)}</Pill>,
   },
+  { key: 'activityProgress', label: 'Activities', render: activityProgress },
 ]
 
 const step = (key, count, pick) => ({
@@ -244,6 +297,11 @@ function OrientationTrainingDetails({ row }) {
                       {date(line.fromDate)} – {date(line.toDate)}
                     </p>
                   </div>
+                  {line.activityStatus && (
+                    <Pill tone={ACTIVITY_TONE[line.activityStatus] ?? 'warn'}>
+                      {ACTIVITY_LABEL[line.activityStatus] ?? line.activityStatus}
+                    </Pill>
+                  )}
                 </header>
                 {drawerFacts(
                   [
@@ -258,6 +316,12 @@ function OrientationTrainingDetails({ row }) {
                   <div className="zrv-ir-orientation-remark">
                     <span>{T.labels.remark}</span>
                     <p>{line.remarks}</p>
+                  </div>
+                )}
+                {line.activityRemarks && (
+                  <div className="zrv-ir-orientation-remark">
+                    <span>Department head’s remarks</span>
+                    <p>{line.activityRemarks}</p>
                   </div>
                 )}
               </article>
@@ -275,15 +339,54 @@ function OrientationTrainingDetails({ row }) {
             className="zrv-ir-orientation-heading zrv-ir-orientation-heading--workflow"
             tone="amber"
           />
-          {drawerFacts(
-            [
-              [R.status, statusLabel(row.status)],
-              [C.pendingAt, row.pendingAt],
-              [C.workflowStart, date(row.workflowStart)],
-              [C.workflowEnd, date(row.workflowEnd)],
-              [C.lastAction, row.lastAction],
-            ],
-            3,
+          {record.approval?.cycles?.length ? (
+            <>
+              {record.approval.cycles.map((cycle) => {
+                const [label, tone] = APPROVAL_STATUSES[cycle.status] ?? [cycle.status, 'warn']
+                const currentStage = cycle.stages.find(
+                  (stage) => stage.stageNo === cycle.currentStageNo,
+                )
+                return (
+                  <section key={cycle.cycleNo} className="zrv-hr-approval">
+                    <header className="zrv-hr-approval__head">
+                      <b>Cycle {cycle.cycleNo}</b>
+                      <Pill tone={tone}>{label}</Pill>
+                    </header>
+                    <p className="zrv-hr-approval__summary">
+                      {cycle.submittedByName ? `Submitted by ${cycle.submittedByName}. ` : ''}
+                      {currentStage ? `Waiting at ${currentStage.levelName}.` : ''}
+                    </p>
+                    {cycle.actions.length > 0 && (
+                      <details className="zrv-hr-approval__history">
+                        <summary>History ({cycle.actions.length})</summary>
+                        <ul>
+                          {cycle.actions.map((action, index) => (
+                            <li key={`${action.actedAt}-${index}`}>
+                              <b>{String(action.actionCode).toLowerCase().replaceAll('_', ' ')}</b>
+                              {action.actorName && <> · {action.actorName}</>}
+                              {action.toName && <> → {action.toName}</>}
+                              {action.actedAt && <small>{dateTime(action.actedAt)}</small>}
+                              {action.comment && <q>{action.comment}</q>}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </section>
+                )
+              })}
+            </>
+          ) : (
+            drawerFacts(
+              [
+                [R.status, statusLabel(row.status)],
+                [C.pendingAt, row.pendingAt],
+                [C.workflowStart, date(row.workflowStart)],
+                [C.workflowEnd, date(row.workflowEnd)],
+                [C.lastAction, row.lastAction],
+              ],
+              3,
+            )
           )}
         </section>
       )}
@@ -326,9 +429,10 @@ export default function OrientationReportPage() {
         create={CREATE}
         openLabel={R.detail.open}
         empty={R.empty}
-        initial={{ flag, status: '', search: '', dateFrom: '', dateTo: '' }}
+        initial={{ flag, status: '', search: '', dateFrom: '', dateTo: '', activity: '' }}
         required={['flag']}
-        fields={FIELDS}
+        // Activity sign-off exists only on Production (Plant) schedules.
+        fields={flag === 'N' ? FIELDS : FIELDS.filter((field) => field.key !== 'activity')}
         columns={COLUMNS}
         cards={CARDS}
         groups={dateGroups}

@@ -25,6 +25,9 @@ export const emptyQuerySchema = emptySchema;
 export const emptyBodySchema = emptySchema;
 
 export const headerIdParams = Joi.object({ headerId: id.required() });
+export const offerVersionParams = headerIdParams.keys({
+  versionNo: Joi.number().integer().positive().max(Number.MAX_SAFE_INTEGER).required(),
+});
 
 // §7.1 query parameters (README verbatim, page/pageSize/sortBy/sortDir).
 const page = Joi.number().integer().min(1).max(100000).default(1);
@@ -33,6 +36,14 @@ const pageSize = Joi.number().integer().min(1).max(100).default(20);
 // so the YYYY-MM-DD shape and the calendar validity are checked explicitly and the original
 // string is kept for the service's TO_DATE conversion.
 const isoDate = isoDateSchema();
+// Optional: the accept-by date saved on the offer is used when absent.
+export const sendOfferBodySchema = Joi.object({ acceptByDate: isoDate.allow(null, '') });
+export const salaryBandQuerySchema = Joi.object({
+  reqNo: Joi.string()
+    .trim()
+    .pattern(/^(?=.*[1-9])[0-9]{1,38}$/)
+    .required(),
+});
 
 // Business-unit ids only; labels are contradictory in the legacy views (README §8.9), so the
 // API never labels them.
@@ -45,7 +56,8 @@ export const listQuerySchema = Joi.object({
   intNo: text(100),
   requisitionNo: text(100),
   division: Joi.string().valid(...BU_VALUES),
-  // Saves write Complete; the dedicated HR acceptance action records Accepted.
+  // Lifecycle: saves write Draft, sending writes Sent, the candidate's e-mail link writes Accepted,
+  // and HR's acceptance-date action writes Completed (legacy rows may still read Complete).
   status: text(30),
   dateFrom: isoDate,
   dateTo: isoDate,
@@ -117,6 +129,8 @@ const lineSchema = Joi.object({
  */
 export const writeBodySchema = Joi.object({
   offerDate: isoDate.required(),
+  // Date the candidate must accept by (shown in the e-mail; the accept link expires after it).
+  acceptByDate: isoDate.allow(null, ''),
   employeeName: requiredText(200),
   employeeNameAr: text(200),
   position: requiredText(200),
@@ -127,6 +141,8 @@ export const writeBodySchema = Joi.object({
   to: text(50),
   toArabic: text(50),
   applicant: text(200),
+  // Stored on the linked interview assessment (INT_NO); absent leaves it unchanged.
+  candidateEmail: Joi.string().trim().lowercase().email({ tlds: false }).max(240).allow('', null),
   intNo: requiredText(100),
   reqNo: requisitionNoValue.optional(),
   line: lineSchema.required(),

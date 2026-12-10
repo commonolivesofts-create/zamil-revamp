@@ -253,3 +253,19 @@ history of this file. What still applies:
 - The total and the result are computed by the server.
 - The user is found by employee number, because `XX_DIGI_EMP_MASTER.USER_ID` is the legacy EBS ID.
 - Credential redaction of the spec docs (round 2).
+
+## 10. Follow-up implementation note — 2026-12-08
+
+The comparison above records the 2026-11-03 implementation snapshot. Since then, the revamp
+Probation module has gained its own Workflow Manager V2 handler, submit/resubmit endpoint, status
+mapping to the existing `REQUEST_STATUS`, approval-cycle details, and a record-page approval
+history. This code is not evidence that V2 is configured or live. The form code suggested by
+Guide 14, published mapping, workflow, approver configuration, and legacy `EPRBF` bypass have not
+been verified; no Oracle write or Go Live occurred.
+
+The current `probationEvaluation.repository.js` uses a shared standard-PAF criteria fallback when
+it cannot find a stored complete set for the selected type. The prior TEST observation in §7
+(Department Managers only) remains historical evidence from that check; it does not validate the
+fallback's business correctness. HR must confirm the criteria for all five types before go-live.
+Read-only TEST access timed out on both LOW and HIGH on 2026-12-08, so this follow-up did not query
+the catalog or change database state.

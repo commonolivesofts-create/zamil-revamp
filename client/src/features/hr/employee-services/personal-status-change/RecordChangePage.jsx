@@ -196,6 +196,8 @@ function RecordChangeEditor({ lookups, record }) {
     positionOptions.push(currentPosition)
   const options = { ...lookups, positions: positionOptions }
   const locked = isRecordChangeLocked(saved?.status) || !canSave
+  const formStatus = saved?.status ?? 'NEW'
+  const isDraft = formStatus === 'DRAFT'
   const errors = { ...editor.fieldErrors, ...localErrors }
   const types = changeTypes(current, revised)
   const changed = changedKeys(current, revised)
@@ -332,7 +334,7 @@ function RecordChangeEditor({ lookups, record }) {
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
 
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print() },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft },
     {
       icon: 'layers',
       label: T.tools.requests,
@@ -340,7 +342,7 @@ function RecordChangeEditor({ lookups, record }) {
     },
     { icon: 'file-plus', label: T.tools.newRequest, onClick: () => leave(RECORD_CHANGE_BASE) },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },
-  ]
+  ].filter((tool) => tool.visible === undefined || tool.visible)
   const filled =
     [employee, form.effectiveDate, revised?.positionCode].filter(Boolean).length +
     (changed.length ? 1 : 0)

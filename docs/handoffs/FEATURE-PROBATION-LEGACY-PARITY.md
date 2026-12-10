@@ -8,8 +8,8 @@
 | Business purpose | Make the new form behave like the legacy `Probation` form: APIs, flows and UI |
 | Business owner | Project owner (HR forms) |
 | Developer(s) | Nauman Mirza, with Claude Code |
-| Status | Implemented; the approval workflow is not built (by instruction) |
-| Replaces CI3 feature | `controllers/Probation.php` (form code 1064); workflow `ProbationFlow.php` not replaced yet |
+| Status | Legacy parity implemented; V2 integration added 2026-12-08; V2 Go Live remains blocked pending verification |
+| Replaces CI3 feature | `controllers/Probation.php` (form code 1064); legacy `ProbationFlow.php` is not cut over |
 
 Earlier rounds (1–4) were merged as #48; this round supersedes several of their owner decisions (report §7 B10).
 
@@ -110,3 +110,19 @@ Report §7:
 | Reviewer(s) | Owner |
 | Review outcome | Pending |
 | Date | 2026-11-03 |
+
+## 15. V2 integration follow-up — 2026-12-08
+
+- Added module-owned `PROBATION_EVALUATION` Workflow Manager V2 handler, using the existing
+  `HR.PROBATION_EVALUATIONS` VIEW permission for V2 record access and the current creator, HR,
+  department, and approval-participant scope.
+- Added `POST /api/v1/hr/probation-evaluations/{headerId}/submit`, requiring UPDATE permission,
+  preparer or HR ownership, and complete saved ratings, Comments, and Suggestion. Returned cycles
+  resume through `SUBMIT`; a rejected V2 cycle uses `RESUBMIT`.
+- Existing `REQUEST_STATUS` values are retained: V2 in-process/approved/rejected map to
+  `INPROCESS`/`APPROVED`/`REJECTED`; Returned and Cancelled map to `DRAFT`.
+- Record details now include approval-cycle history for the existing page. No database schema,
+  permission, business decision, or legacy-engine change was made.
+- Oracle TEST access failed with connection timeouts; the suggested form code and live mapping were
+  not verified. HR criteria confirmation and owner approval of the single-engine `EPRBF` bypass
+  remain required before Go Live. Tests and browser verification were not run for this follow-up.

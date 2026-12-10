@@ -41,6 +41,11 @@ import {
 } from '../src/features/hr/recruitment/employment-offer/offerModel.js'
 import { arDate, arabicDigits } from '../src/features/hr/recruitment/shared/hrFormat.js'
 import {
+  createInterviewService,
+  createOfferService,
+} from '../src/features/hr/recruitment/shared/hrRecruitmentService.js'
+import { recordWorkflowApi } from '../src/features/workflow-manager-v2/recordWorkflow/recordWorkflowModel.js'
+import {
   recruitmentStepProgress,
   reviewCompletion,
   reviewField,
@@ -53,6 +58,31 @@ import {
 const TODAY = '2026-11-04'
 const progress = (form, validate, furthest = 0) => recruitmentStepProgress(validate(form), furthest)
 
+test('interview lookups provide the controlled candidate-source choices', async () => {
+  const sources = [
+    { code: 'DIRECT_APPLICATION', name: 'Direct application' },
+    { code: 'EMPLOYEE_REFERRAL', name: 'Employee referral' },
+    { code: 'JOB_BOARD', name: 'Job board' },
+    { code: 'RECRUITMENT_AGENCY', name: 'Recruitment agency' },
+    { code: 'WALK_IN', name: 'Walk-in' },
+    { code: 'CAMPUS_JOB_FAIR', name: 'Campus/job fair' },
+    { code: 'INTERNAL_MOBILITY', name: 'Internal mobility' },
+    { code: 'OTHER', name: 'Other' },
+  ]
+  const responses = {
+    '/hr/interview-assessments/lookups/nationalities': ['Saudi'],
+    '/hr/interview-assessments/lookups/requisitions': [],
+    '/hr/interview-assessments/lookups/employees': [],
+    '/hr/interview-assessments/lookups/payroll-units': [],
+    '/hr/interview-assessments/lookups/candidate-sources': sources,
+  }
+  const service = createInterviewService({
+    client: { get: async (path) => ({ data: responses[path] }) },
+  })
+  const lookups = await service.getLookups()
+  assert.deepEqual(lookups.candidateSources, sources)
+})
+
 test('interview requires candidate details, each rating group and evaluation before review', () => {
   const form = blankInterview(TODAY)
   assert.equal(form.preScreeningDate, TODAY)
@@ -60,6 +90,7 @@ test('interview requires candidate details, each rating group and evaluation bef
   Object.assign(form, {
     requisitionNumber: 'PR-100',
     candidateName: 'Candidate',
+    candidateSource: 'DIRECT_APPLICATION',
     divisionCode: 'Food',
     interviewTypeCode: 'Personal',
   })
@@ -76,6 +107,17 @@ test('interview requires candidate details, each rating group and evaluation bef
   const revisited = progress(form, interviewStepErrors, 4)
   assert.equal(revisited.unlocked, 4, 'previously unlocked steps stay reachable')
   assert.equal(revisited.firstInvalid, 0, 'saving still returns to the incomplete field')
+})
+
+test('new assessments require a candidate source while blank legacy records remain editable', () => {
+  const form = blankInterview(TODAY)
+  assert.match(interviewStepErrors(form)[0].candidateSource, /required/i)
+  assert.equal(
+    interviewStepErrors(form, { candidateSourceRequired: false })[0].candidateSource,
+    undefined,
+  )
+  form.candidateSource = 'JOB_BOARD'
+  assert.equal(interviewStepErrors(form)[0].candidateSource, undefined)
 })
 
 test('offer requires candidate details before compensation and terms, then unlocks Review; allowances stay optional', () => {
@@ -191,11 +233,13 @@ test('creating an offer requires an approved, passed assessment and carries its 
     candidateName: 'Candidate',
     positionName: 'Inspector',
     requisitionNo: 'PR-100',
+    candidateEmail: 'candidate@example.com',
   }
   assert.deepEqual(offerCandidateFields(candidate), {
     candidateNameEn: 'Candidate',
     position: 'Inspector',
     intNo: 'IA-100',
+    candidateEmail: 'candidate@example.com',
     reqNo: 'PR-100',
   })
   const secondCandidateWithSameName = { ...candidate, intNo: 'IA-101', requisitionNo: 'PR-101' }
@@ -455,4 +499,45 @@ test('Arabic dates use the Gregorian calendar with Arabic numerals', () => {
   assert.equal(arabicPeriod('6 months'), '٦ شهر')
   assert.equal(autoArabic('probation', '3 months'), '٣ أشهر')
   assert.equal(autoArabic('probation', '6 months'), '٦ أشهر')
+})
+
+test('offer optional Arabic conversion and post-save follow-up do not trigger unavailable screen', async () => {
+  const calls = []
+  const fakeClient = {
+    async get(path, options = {}) {
+      calls.push({ method: 'GET', path, options })
+      if (path.endsWith('/lookups/number-to-arabic')) {
+        throw Object.assign(new Error('DB function error'), { status: 500 })
+      }
+      if (path === '/hr/employment-offers/88') {
+        throw Object.assign(new Error('Transient read error'), { status: 500 })
+      }
+      return { data: {} }
+    },
+    async post(path, body) {
+      calls.push({ method: 'POST', path, body })
+      return { data: { headerId: '88' } }
+    },
+  }
+  const offers = createOfferService({ client: fakeClient })
+  assert.equal(await offers.numberToArabic(Number.NaN), '')
+  assert.equal(await offers.numberToArabic(-5), '')
+  assert.equal(calls.length, 0, 'invalid salary numbers do not hit the API')
+
+  await assert.rejects(offers.numberToArabic(8500))
+  assert.equal(calls[0].options.retryRead, false, 'optional Arabic lookup never triggers onUnavailable')
+
+  const form = blankOffer(TODAY)
+  form.offerDate = TODAY
+  form.division = '300000002689294'
+  form.candidateNameEn = 'Test Candidate'
+  form.position = 'Technician'
+  form.intNo = 'INT-10'
+  form.benefits.start = { en: TODAY, ar: '٢٠/١١/٢٠٢٦', linked: true }
+  const saved = await offers.save(null, form)
+  assert.equal(saved.offerId, '88')
+  assert.equal(saved.status, 'DRAFT')
+  const followUpGet = calls.find((c) => c.method === 'GET' && c.path === '/hr/employment-offers/88')
+  assert.equal(followUpGet?.options.retryRead, false)
+  assert.equal(typeof recordWorkflowApi.forPath, 'function')
 })

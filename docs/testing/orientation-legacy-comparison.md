@@ -8,6 +8,7 @@ server-computed values). Where CI3 itself is broken, the new form does what CI3 
 and the deviation is listed in §7 for your decision.
 
 **How it was checked**
+
 - Oracle TEST, read only (`SET TRANSACTION READ ONLY`, rolled back). Only metadata, counts, null
   flags and value-format classes were printed: no names, employee numbers or salaries.
 - Write statements were only **parsed** (`DBMS_SQL.PARSE`), never executed.
@@ -34,6 +35,7 @@ The form lives in the main CI3 app, not in `pmform_codebase`.
 | Spec | `README_orientation_training_form.md` (also `docs/specs/`) | Wrong on several points (§9) |
 
 **Referenced but missing from the folder:**
+
 - `assets/images/ZPI.png` (navbar and list) and `assets/images/zamillogo.jpg` (PDF banner).
 - `controllers/vendor/autoload.php` (mPDF, needed by `pdf()`).
 - The Bootstrap Icons CSS (the views use `bi bi-trash-fill` but never load it).
@@ -61,6 +63,7 @@ not reproduced here). No tracked file contains it. Rotate it.
 ## 2. Field matrix
 
 Tables, by variant:
+
 - **Shared Services** (flag Y): `XXZP_NEW_HIRETRAINING_SS_HDR_T` (headers) and
   `XXZP_NEW_HIRETRAIN_SS_LINE_T` (lines).
 - **Production** (flag N): `XXZP_NEW_HIRETRAIN_PROD_HDR_T` and `XXZP_NEW_HIRETRA_PROD_LINES_T`.
@@ -95,7 +98,6 @@ field depends on status or role, and legacy has no Arabic labels.
 | 21 | Header delete | none in legacy | draft-only delete | NEW ONLY | NEW ONLY |
 | 22 | Line delete | hidden on the current form | `DELETE /:id/lines/:lineId` (editable records) | NEW ONLY | NEW ONLY |
 | 23 | Steps, timeline, side card | — | UI aids, no data | NEW ONLY | NEW ONLY |
-
 | | MATCH | DIFFERENT | MISSING IN NEW | NEW ONLY |
 |---|---|---|---|---|
 | Before (23 rows) | 7 | 13 | 0 | 3 |
@@ -114,14 +116,13 @@ field depends on status or role, and legacy has no Arabic labels.
 | D5 | Save: only From is required (and an employee, or the SQL breaks); no row field is required | same; a row with To before From or Time To before Time From is **refused** (legacy saved "Select To Date" / "-2.-30 Hrs") | DIFFERENT | DIFFERENT (B4) |
 | D6 | Every save writes Status = Draft, whatever the status (a Rejected request is corrected and re-submitted) | Draft and Rejected are editable and saved as Draft. **Inprocess and Approved are read only** (409); legacy reset them to Draft, which breaks their workflow | DIFFERENT | DIFFERENT (B3) |
 | D7 | New requests are saved as PRODUCTION | same | DIFFERENT (create failed) | MATCH |
-| D8 | A record opens as `form/{id}/{Y\|N}` | `GET /:id?flag=Y\|N`; without a flag: registry, then the table holding the ID. Before: registry, else PRODUCTION, so **0 of 28** SS records opened; now 27/28 without a flag and 28/28 with it | DIFFERENT | MATCH |
+| D8 | A record opens as `form/{id}/{Y\ | N}` | `GET /:id?flag=Y\ | N`; without a flag: registry, then the table holding the ID. Before: registry, else PRODUCTION, so **0 of 28** SS records opened; now 27/28 without a flag and 28/28 with it | DIFFERENT | MATCH |
 | D9 | Read-only header fields are posted by the browser | computed by the server from the employee master (same values; security rule) | MATCH | MATCH |
 | D10 | Scheduled By = signed-in user (create), stored value (edit) | same | MATCH | MATCH |
-| D11 | Submit button (status ∉ INPROCESS/Approved/Accepted) → `submitWorkflow` | `submitProblems` (server) and `validateOrientationForSubmit` (client); no button (workflow not built) | MISSING | MISSING (B2) |
+| D11 | Submit button (status ∉ INPROCESS/Approved/Accepted) → `submitWorkflow` | Production records submit/resubmit through Workflow Manager V2; Shared Services remains outside this integration | MISSING | MATCHED WITH V2 |
 | D12 | Status filter / labels over mixed-case values | case-insensitive, legacy labels | DIFFERENT | MATCH |
 | D13 | PDF of the schedule (`pdf/{id}`) | print sheet in the legacy PDF layout (header block, Department / Head / Period / Time From / Time To / Remarks / Signatures, Scheduled by, HR Supervisor and Manager signatures with status). Before: printed only the open step | DIFFERENT | MATCH |
 | D14 | Add / Delete row hidden on the current form | no add-row; rows fixed by type | MATCH | MATCH |
-
 | | MATCH | DIFFERENT | MISSING | NEW ONLY |
 |---|---|---|---|---|
 | Before (14) | 4 | 9 | 1 | 0 |
@@ -136,22 +137,23 @@ field depends on status or role, and legacy has no Arabic labels.
 | Create | `Newhiretrain/form` (login only) | `HR.ORIENTATION_TRAININGS:CREATE`; HR any employee, others themselves | MATCH (+RBAC) |
 | Save | `newaddtrainee` → Draft, `REQ_TYPE='new'`, Ref #, registry row | same, in one transaction, identity IDs | MATCH |
 | Edit | any status; resets to Draft | Draft / Rejected; resets to Draft; Inprocess / Approved 409 | DIFFERENT (B3) |
-| Submit | `submitWorkflow` | not built; validate-for-submit only | MISSING (B2) |
-| Approve / reject | `NHT_Flow::workflow`, 2 steps | not built | MISSING (B2) |
+| Submit | `submitWorkflow` | `POST /:headerId/submit` through Workflow Manager V2 for Production records; Draft submit, Rejected resubmit, Returned continues its cycle | MATCHED WITH V2 |
+| Approve / reject | `NHT_Flow::workflow`, 2 steps | Workflow Manager V2 owns approval tasks, decisions, history and admin reassignment; handler updates the existing header `STATUS` | REPLACED BY V2 |
 | Final statuses | `INPROCESS`, `REJECTED` (step 1), `Rejected` (step 2), `Approved` | read as Inprocess / Rejected / Approved | MATCH |
 | List | type select Shared / Plant (none = empty); HR all, others own; columns S.No, Emp No, Ref No, Division (IPP/FPP BU), Section, Emp Name, Orient From, Orient To, Start Date, Orient By, Status, Pending At, Start Date (workflow), End Date, Last Action; DataTables 20 rows, copy / CSV / Excel / PDF / print | Report dialog with Type (Shared / Plant), same columns, server paging; row opens `…/{id}?flag=` | MATCH, except export buttons (B5) |
 | View | row click → legacy edit view | the form, in its variant | MATCH |
 | Print | mPDF file | browser print of the legacy PDF layout | MATCH (B10) |
 | Employee list | HR: every current employee; others: themselves | same | MATCH |
 | HR recognition | `XXZP_HR` TAG = session user ID (master USER_ID) | fail-closed TAG = the one master USER_ID of the application user's employee number; TEST: 3 of 5 application users are HR | MATCH |
-| Tables read | the four NHT tables, registry, `XX_DIGI_EMP_MASTER`, `XX_DIGI_LOOKUP_VALUES`, `XX_DIGI_JOB_MASTER`, `XXPHP_WORKFLOW`, routing rules | same minus routing rules (workflow); plus `XX_ZRV_USERS` | — |
-| Tables written | NHT header / lines / registry, `XXPHP_WORKFLOW` | NHT header / lines / registry only | — |
+| Tables read | the four NHT tables, registry, `XX_DIGI_EMP_MASTER`, `XX_DIGI_LOOKUP_VALUES`, `XX_DIGI_JOB_MASTER`, `XXPHP_WORKFLOW`, routing rules | NHT tables and registry; `XXPHP_WORKFLOW` remains read-only for legacy list columns; V2 reads its own request data | — |
+| Tables written | NHT header / lines / registry, `XXPHP_WORKFLOW` | NHT header / lines / registry and Workflow Manager V2 tables; no new writes to `XXPHP_WORKFLOW` | — |
 
 ---
 
 ## 5. What was changed
 
-**Server** (`server/src/modules/hr/orientation-trainings/`)
+**Server** (`server/src/modules/hr/recruitment/orientation-training/`)
+
 1. **Create works again.** The variant lookup no longer queries the missing
    `APPS.HR_ALL_ORGANIZATION_UNITS`; new requests are PRODUCTION, as in legacy.
 2. **Records open in their variant:** an optional `?flag=Y|N` on GET/PUT/DELETE/line DELETE, then
@@ -163,13 +165,14 @@ field depends on status or role, and legacy has no Arabic labels.
 5. **Status:** legacy labels in responses (`status`) plus the stored `rawStatus`; case-insensitive
    filter including Rejected; Draft and Rejected are editable and saved as Draft.
 6. **Employee scope:** HR any current employee, others themselves (list, details, create, update).
-7. **List:** `divisionName`, `pendingAt`, `workflowStart`, `workflowEnd`, `lastAction` (read-only
-   XXPHP_WORKFLOW subqueries).
+7. **List and approval history:** legacy report columns `pendingAt`, `workflowStart`, `workflowEnd`,
+   `lastAction` still read `XXPHP_WORKFLOW`; Production record details also expose V2 cycle history.
 8. **Ref #** no longer cuts IDs above 999. Legacy blank dates (1970 / 2000-01-01) read as null.
 9. **Training rows:** an unknown employee type gives the Employee rows.
 10. `orientationTraining.rules.js`: the legacy formulas and `submitProblems`. OpenAPI updated.
 
 **Client**
+
 1. **Page:**
    - To = From;
    - optional row fields, time inputs with seconds, remark max 1000;
@@ -199,6 +202,7 @@ field depends on status or role, and legacy has no Arabic labels.
 | Oracle TEST, read only | see below |
 
 **Oracle TEST checks (read only):**
+
 - 9/9 write statements parse.
 - Records open through the service: SS 27/28 without a flag and 28/28 with it; PROD 7/7.
 - List labels:
@@ -221,15 +225,15 @@ Submit button (client).
 | # | Item | Proposal |
 |---|---|---|
 | B1 | **Variant of new requests.** Legacy means to save Shared Services employees in the SS tables, but its JS bug sends every request to PRODUCTION. The marker it once read (`XX_DIGI_ORG_INFO.ATTRIBUTE1` = 'SHARED SERVICE') does not exist on TEST. New requests are PRODUCTION, as legacy actually does. | Keep, or give a source for "shared service" (e.g. a lookup of organization IDs) and the server will route by it |
-| B2 | **Workflow** (submit, 2 approval steps, e-mails, delegation, FYI to department heads) | Build on the shared workflow; §8 has the legacy behaviour; `submitProblems` / `validateOrientationForSubmit` are ready |
+| B2 | **Workflow** | Owner approved V2 integration for Production. Code submits/resubmits and applies V2 outcomes. TEST catalog entry `ORIENTATION_TRAININGS` is active and runtime-enabled; its published mapping/workflow, legacy-engine confirmation and end-to-end acceptance remain before Go live. The V2 recovery permission controls administrator reassignment. |
 | B3 | **Editing Inprocess / Approved requests.** Legacy allows it and resets them to Draft, which breaks their workflow. They are read only here. | Keep read only |
 | B4 | **Reversed rows refused.** Legacy saved "Select To Date" as days and "-2.-30 Hrs" as time. | Keep refusing |
 | B5 | **Export buttons** (copy, CSV, Excel, PDF on the legacy list) are not in the report dialog | Add CSV export to the shared report dialog (no new dependency); Excel/PDF would need one |
-| B6 | **ID overlap (G4).** SS and PROD headers number independently; the registry and XXPHP_WORKFLOW (USER_KEY) cannot tell them apart. Legacy wrote registry IDs as MAX+1, so one SS record's ID is registered as PRODUCTION. CI3 MAX+1 writers can also collide with identity values. | Always open records with `?flag=` (done); CI3 to stop MAX+1 or be retired; key the workflow by variant when it is built |
+| B6 | **ID overlap (G4).** SS and PROD headers number independently; the registry and legacy XXPHP_WORKFLOW (USER_KEY) cannot tell them apart. Legacy wrote registry IDs as MAX+1, so one SS record's ID is registered as PRODUCTION. CI3 MAX+1 writers can also collide with identity values. | V2 mapping and submit are Production-only, with a header key scoped to that source. Shared Services stays outside V2. Existing CI3 collisions remain a coexistence issue. |
 | B7 | **CREATED_BY identity (G4).** Legacy stored its session user ID, the new app stores the application user ID, so non-HR users see none of their legacy requests (TEST: 0) | As in `docs/testing/hr-identity-mapping.md` §4 |
 | B8 | **PDF.** Legacy produced a print-protected mPDF file; the new page prints the same layout through the browser (save as PDF) | Confirm |
 
-No new column, table or DDL was needed.
+No new NHT business column or table was needed for the V2 workflow integration. V2 uses its existing tables.
 
 ---
 
@@ -238,6 +242,7 @@ No new column, table or DDL was needed.
 Read from `controllers/Newhiretrain.php` `submitWorkflow` and `controllers/NHT_Flow.php` `workflow`.
 
 **Submit**
+
 - **Guard:** refused when the status is `APPROVED`, `Approved`, `Accepted`, `Inprocess` or
   `INPROCESS` ("Request is X. Cannot Re-initialize Workflow"). Draft, `REJECTED` and `Rejected` may
   be (re)submitted. No field is checked.
@@ -256,6 +261,7 @@ Read from `controllers/Newhiretrain.php` `submitWorkflow` and `controllers/NHT_F
   - header `STATUS='INPROCESS'`.
 
 **Action** (`POST NHT_Flow/workflow`, JSON `header_id, gid, nid, action 1/0, workflow_comment`)
+
 - **Guards:** the notification must be Open; an open RFI blocks the action.
 - **From user:** the `XX_NHT_WF_REC` lookup person of the current step (the forwarded user when
   forwarded).
@@ -283,6 +289,7 @@ Read from `controllers/Newhiretrain.php` `submitWorkflow` and `controllers/NHT_F
    - there is no header delete.
 
    The code and the TEST data were followed instead.
+
 3. Same department = same current `ORGANIZATION_ID` (as Probation). Record access applies on top of
    legacy, which had none on save, PDF or delete.
 4. On TEST, 38 lines carry the legacy blank date (01-Jan-70 or 2000-01-01) and read as empty; 97 lines have no From Date.

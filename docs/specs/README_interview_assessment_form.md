@@ -35,6 +35,7 @@ The form persists into **4 tables**, always keyed by the same `HEADER_ID`:
 | `CANDIDATE_NAME` | VARCHAR2(200) | `name` | required |
 | `POSITION_NAME` | VARCHAR2(200) | `designation` | = requisition `JOB_NAME` / `XX_DIGI_JOB_MASTER.NAME` |
 | `ATTRIBUTE4` | VARCHAR2(100) | `requisition_no` | **Requisition Number** (`XXZPI_PER_REQUISITIONS_ALL.REQUISITION_NUMBER`) |
+| `ATTRIBUTE5` | VARCHAR2(50) | `candidateSource` | Controlled candidate source code. TEST review found it empty across 501 rows and unused by the legacy CI3 interview model. |
 | `ATTRIBUTE3` | VARCHAR2(100) | `payroll` (select) | BU / payroll id from `APP_BU_INFO`: `300000003618177` (IPP), `300000003618190` (FPP) |
 | `NATIONALITY` | VARCHAR2(100) | `nationality` | from lookup `ES_NATIONALITY` |
 | `MARITAL_STATUS` | VARCHAR2(30) | `material_status` (sic) | `Single` / `Married` |
@@ -191,6 +192,7 @@ FROM XXZP.XXZP_INTERVW_ASSESMNT_HEADER_T;
 ```jsonc
 {
   "candidateName": "John Doe",              // CANDIDATE_NAME (required)
+  "candidateSource": "DIRECT_APPLICATION", // ATTRIBUTE5; required on create, optional on update for legacy rows
   "requisitionNo": "REQ-1024",              // ATTRIBUTE4 (required)
   "positionName": "Machine Operator",       // POSITION_NAME (required)
   "attribute3": "300000003618177",           // ATTRIBUTE3 / payroll BU (required)
@@ -264,7 +266,7 @@ INSERT INTO XXZP.XXZP_INTERVW_ASSESMNT_HEADER_T
    INTERVIEW_DATE, INTERVIEW_TIME, INTERVIEW_TYPE, SECONDARY_EDUCATION, SECONDARY_EDUCATION_CHK,
    LAST_POSITION_HELD, COMPANY_NAME, RELEVANT_YEARS_EXPERIENCE, INTERVIEWED_BY,
    PERSONAL_SPEC_TOTAL, PERSONAL_SPEC_RESULT, JOB_COMPETENCY_TOTAL, JOB_COMPETENCY_RESULT,
-   CREATED_BY, CREATION_DATE, ATTRIBUTE3, ATTRIBUTE4, STATUS,
+   CREATED_BY, CREATION_DATE, ATTRIBUTE3, ATTRIBUTE4, ATTRIBUTE5, STATUS,
    INTERVIEWEDBY2, INTERVIEWEDBY3, INT_NO, LOCATION, CURR_EMPLOYER, JOINING, MAJOR, DIVISION,
    CUR_SAL_BASIC, EXP_SAL_BASIC, CUR_SAL_TOTAL, EXP_SAL_TOTAL)
 VALUES
@@ -272,7 +274,7 @@ VALUES
    TO_DATE(:interviewDate, 'DD-Mon-YY'), :interviewTime, :interviewType, :secondaryEducation, :secondaryEducationChk,
    :lastPositionHeld, :companyName, NVL(:relevantYearsExperience, 0), :interviewedBy,
    NVL(:personalSpecTotal, 0), :personalSpecResult, NVL(:jobCompetencyTotal, 0), :jobCompetencyResult,
-   :createdBy, SYSDATE, :attribute3, :requisitionNo, :status,
+   :createdBy, SYSDATE, :attribute3, :requisitionNo, :candidateSource, :status,
    :interviewedBy2, :interviewedBy3, :intNo, :location, :currentEmployer,
    TO_DATE(:joining, 'DD-Mon-YY'), :major, :division,
    :curSalBasic, :expSalBasic, :curSalTotal, :expSalTotal);
@@ -390,6 +392,7 @@ SET CANDIDATE_NAME = :candidateName,
     COMPANY_NAME = :companyName,
     RELEVANT_YEARS_EXPERIENCE = NVL(:relevantYearsExperience, 0),
     ATTRIBUTE4 = :requisitionNo,
+    ATTRIBUTE5 = COALESCE(:candidateSource, ATTRIBUTE5),
     LOCATION = :location,
     CURR_EMPLOYER = :currentEmployer,
     JOINING = TO_DATE(:joining, 'DD-Mon-YY'),
@@ -517,6 +520,7 @@ DELETE FROM XXZP.XXZP_INTERVW_ASSESMNT_HEADER_T WHERE HEADER_ID = :id;
 | `search` | string | `CANDIDATE_NAME`, `INT_NO`, `POSITION_NAME` | case-insensitive partial match |
 | `status` | string | `INV.STATUS` | `Incomplete` \| `Inprocess` \| `Approved` \| `Rejected` |
 | `evaluationStatus` | string | `EVAL.STATUS` | `Passed` \| `Hold` \| `Failed` |
+| `candidateSource` | string | `INV.ATTRIBUTE5` | exact; see controlled values in §8.6 |
 | `requisitionNo` | string | `INV.ATTRIBUTE4` | exact |
 | `positionName` | string | `INV.POSITION_NAME` | exact or partial |
 | `division` | string | `INV.DIVISION` | `Food` \| `Non-Food` |
@@ -538,6 +542,7 @@ SELECT DISTINCT
        INV.INTERVIEW_DATE,
        INV.INT_NO,
        INV.ATTRIBUTE4                 AS REQUISITION_NO,
+       INV.ATTRIBUTE5                 AS CANDIDATE_SOURCE,
        INV.DIVISION,
        INV.INTERVIEW_TYPE,
        INV.CREATED_BY,
@@ -554,6 +559,7 @@ WHERE 1 = 1
                        OR UPPER(INV.POSITION_NAME) LIKE '%'||UPPER(:search)||'%')
   AND (:status IS NULL OR UPPER(INV.STATUS) = UPPER(:status))
   AND (:evaluationStatus IS NULL OR UPPER(EVAL.STATUS) = UPPER(:evaluationStatus))
+  AND (:candidateSource IS NULL OR UPPER(INV.ATTRIBUTE5) = UPPER(:candidateSource))
   AND (:requisitionNo IS NULL OR UPPER(INV.ATTRIBUTE4) = UPPER(:requisitionNo))
   AND (:positionName IS NULL OR UPPER(INV.POSITION_NAME) LIKE '%'||UPPER(:positionName)||'%')
   AND (:division IS NULL OR UPPER(INV.DIVISION) = UPPER(:division))
@@ -597,6 +603,7 @@ ORDER BY
         "headerId": 636,
         "intNo": "300000003618177-636",
         "candidateName": "John Doe",
+        "candidateSource": "DIRECT_APPLICATION",
         "positionName": "Machine Operator",
         "nationality": "Saudi",
         "interviewDate": "25-Oct-2026",
@@ -691,6 +698,21 @@ WHERE IAHT.HEADER_ID = IVT.HEADER_ID
 ORDER BY 5 DESC;
 ```
 
+### 8.6 Candidate sources
+
+`GET /api/v1/hr/interview-assessments/lookups/candidate-sources` returns the controlled options for the Candidate tab. The same codes are enforced on create and accepted by the report filter:
+
+| Code | Label |
+|---|---|
+| `DIRECT_APPLICATION` | Direct application |
+| `EMPLOYEE_REFERRAL` | Employee referral |
+| `JOB_BOARD` | Job board |
+| `RECRUITMENT_AGENCY` | Recruitment agency |
+| `WALK_IN` | Walk-in |
+| `CAMPUS_JOB_FAIR` | Campus/job fair |
+| `INTERNAL_MOBILITY` | Internal mobility |
+| `OTHER` | Other |
+
 ---
 
 ## 9. Validation Rules (API must enforce — legacy mostly didn't)
@@ -698,6 +720,7 @@ ORDER BY 5 DESC;
 | Field | Rule |
 |---|---|
 | `candidateName` | required, string, max 200 |
+| `candidateSource` | required from the controlled list on create; optional on update so older rows can remain blank |
 | `requisitionNo` | required, must exist in `XXZPI_PER_REQUISITIONS_ALL` with `REQUISITION_STATUS='Approved'` |
 | `positionName` | required, max 200 |
 | `attribute3` (payroll) | required, one of `APP_BU_INFO` values (`300000003618177`, `300000003618190`) |
@@ -717,7 +740,7 @@ ORDER BY 5 DESC;
 ## 10. Implementation Checklist for the Agent
 
 1. ✅ Oracle connection (`oracledb`), **bind variables everywhere**, autoCommit off for multi-statement operations.
-2. ✅ 5 core endpoints: `POST`, `GET /:id`, `PUT /:id`, `DELETE /:id`, `GET /` (list) + 3 lookup endpoints.
+2. ✅ 5 core endpoints: `POST`, `GET /:id`, `PUT /:id`, `DELETE /:id`, `GET /` (list) + 4 lookup endpoints.
 3. ✅ Insert & Update & Delete each run inside a **single transaction** covering all 4 tables; rollback on any failure.
 4. ✅ Generate `HEADER_ID` (max+1 / sequence), `UUID` (crypto.randomUUID), `INT_NO` (`${attribute3}-${padded id}`).
 5. ✅ `created_by` / `updated_by` from authenticated user (not request body).

@@ -24,16 +24,16 @@ export function createSurveyReportController({ surveyReportService: service }) {
       return sendSuccess(res, await service.remove(req.params.headerId));
     },
 
-    questions: async (_req, res) => {
-      return sendSuccess(res, await service.questions());
+    questions: async (req, res) => {
+      return sendSuccess(res, await service.questions(req.query));
     },
 
-    filters: async (_req, res) => {
-      return sendSuccess(res, await service.filters());
+    filters: async (req, res) => {
+      return sendSuccess(res, await service.filters(req.query));
     },
 
     questionFilters: async (req, res) => {
-      return sendSuccess(res, await service.questionFilters(req.body.question_key));
+      return sendSuccess(res, await service.questionFilters(req.body));
     },
 
     distribution: async (req, res) => {

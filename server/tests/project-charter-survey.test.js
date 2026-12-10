@@ -209,8 +209,9 @@ describe('Survey overall score', () => {
   });
 });
 
-describe('Survey reads cover the current questionnaire only', () => {
-  const CURRENT = 'ATTRIBUTE1 IN (110, 120, 130, 140, 150, 160, 170)';
+describe('Survey reports by questionnaire (year decides: 2026 on new, earlier legacy)', () => {
+  const V2 = 'ATTRIBUTE1 IN (110, 120, 130, 140, 150, 160, 170)';
+  const V1 = 'ATTRIBUTE1 IN (10, 20, 30, 40, 50, 60, 70, 80)';
   const capture = () => {
     const statements = [];
     return {
@@ -221,15 +222,116 @@ describe('Survey reads cover the current questionnaire only', () => {
       },
     };
   };
+  const recording = (rows = []) => {
+    const calls = [];
+    const repository = {
+      counts: async (_c, options) => {
+        calls.push(options);
+        return rows;
+      },
+      filterLovs: async (_c, options = {}) => {
+        calls.push(options);
+        return { ages: [], jobs: [], departments: [], experiences: [], years: [2026, 2025, 2024] };
+      },
+    };
+    return {
+      calls,
+      service: createSurveyReportService({ repository, withConnection: run, withTransaction: run }),
+    };
+  };
 
-  it('restricts counts, filter lists, listing and single reads to codes 110-170', async () => {
+  it('repository reads use the given questionnaire codes; listings show every response', async () => {
     const c = capture();
-    await surveyRepository.counts(c, { slots: [1] });
-    await surveyRepository.filterLovs(c);
-    await surveyRepository.filterLovs(c, 1);
-    await surveyRepository.list(c, { page: 1, pageSize: 10 });
-    await surveyRepository.header(c, 1);
-    await surveyRepository.lines(c, 1);
-    for (const sql of c.statements) assert.ok(sql.includes(CURRENT), sql.trim().slice(0, 80));
+    await surveyRepository.counts(c, { slots: [1], codes: [10, 20, 30, 40, 50, 60, 70, 80] });
+    await surveyRepository.filterLovs(c, { codes: [110, 120, 130, 140, 150, 160, 170] });
+    await surveyRepository.filterLovs(c, { slot: 1, codes: [110, 120, 130, 140, 150, 160, 170] });
+    assert.ok(c.statements[0].includes(V1));
+    assert.ok(c.statements[1].includes(V2));
+    assert.ok(c.statements[2].includes(V2));
+    const all = capture();
+    await surveyRepository.filterLovs(all);
+    await surveyRepository.list(all, { page: 1, pageSize: 10 });
+    await surveyRepository.header(all, 1);
+    await surveyRepository.lines(all, 1);
+    for (const sql of all.statements) assert.ok(!sql.includes('ATTRIBUTE1 IN'), sql.slice(0, 80));
+    await assert.rejects(
+      surveyRepository.counts(c, { slots: [1], codes: ['1) OR (1=1'] }),
+      TypeError,
+    );
+  });
+
+  it('a year picks its questionnaire; "All years" uses version (default 2026)', async () => {
+    const { calls, service } = recording();
+    assert.equal((await service.questions({ year: '2025' })).length, 29);
+    assert.equal((await service.questions({ year: 2026 })).length, 33);
+    assert.equal((await service.questions({ version: 'v1' }))[0].question_key, 'relation_1');
+    assert.equal((await service.questions({}))[0].question_key, 'alignment_1');
+    await service.distribution({ question_key: 'relation_1', year: '2024' });
+    assert.deepEqual(calls.at(-1).codes, [10, 20, 30, 40, 50, 60, 70, 80]);
+    await assert.rejects(
+      service.distribution({ question_key: 'relation_1', year: '2026' }),
+      (error) => error.code === 'SURVEY_QUESTION_NOT_IN_QUESTIONNAIRE',
+    );
+  });
+
+  it('legacy statements 19 and 20 stay reverse-scored', async () => {
+    const { service } = recording([{ LINE_ID: 19, BUCKET: 'Strongly Agree', CNT: 1 }]);
+    const result = await service.distribution({ question_key: 'career_4', version: 'v1' });
+    assert.equal(result.scoreSummary.weightedScore, 1);
+    assert.equal(result.scoreSummary.scoringDirection, 'reverse');
+    assert.equal(result.version, 'v1');
+  });
+
+  it('the legacy category report has eight unweighted categories and a plain overall', async () => {
+    const { service } = recording([
+      { G: 'IT', LINE_ID: 1, BUCKET: 'Strongly Agree', CNT: 2 },
+      { G: 'IT', LINE_ID: 6, BUCKET: 'Disagree', CNT: 1 },
+    ]);
+    const result = await service.categoryDepartment({ year: '2025' });
+    assert.equal(result.version, 'v1');
+    assert.equal(result.categories.length, 8);
+    assert.equal(result.categories[0].weight, null);
+    assert.equal(result.overallSummary.scoring, 'plain');
+    assert.equal(result.overallSummary.weightedScore, 4, '(5 + 5 + 2) / 3');
+  });
+
+  it('year comparison refuses years of different questionnaires', async () => {
+    const { service } = recording();
+    await assert.rejects(
+      service.yearwise({ question_key: 'relation_1', years: ['2025', '2026'] }),
+      (error) => error.code === 'SURVEY_YEARS_MIXED_QUESTIONNAIRES',
+    );
+    const result = await service.yearwise({ question_key: 'relation_1', years: ['2025', '2024'] });
+    assert.equal(result.version, 'v1');
+  });
+
+  it('filters list every year with its questionnaire', async () => {
+    const { service } = recording();
+    const result = await service.filters({ version: 'v1' });
+    assert.deepEqual(result.years, [2026, 2025, 2024]);
+    assert.deepEqual(result.yearVersions, { 2026: 'v2', 2025: 'v1', 2024: 'v1' });
+    assert.equal(result.version, 'v1');
+    assert.deepEqual(
+      result.versions.map((item) => [item.id, item.fromYear, item.toYear]),
+      [
+        ['v2', 2026, null],
+        ['v1', null, 2025],
+      ],
+    );
+  });
+
+  it('a stored response is read with the questionnaire of its codes', async () => {
+    const service = createSurveyReportService({
+      repository: {
+        header: async () => ({ HEADER_ID: 7, YEAR: 2024 }),
+        lines: async () => [{ LINE_ID: 1, CATEGORY_CODE: 10, ANSWER: 'Agree' }],
+      },
+      withConnection: run,
+      withTransaction: run,
+    });
+    const response = await service.get(7);
+    assert.equal(response.version, 'v1');
+    assert.equal(response.sections[0].key, 'relation');
+    assert.equal(response.sections[0].answers[0].questionKey, 'relation_1');
   });
 });

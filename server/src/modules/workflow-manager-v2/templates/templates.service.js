@@ -38,6 +38,57 @@ import {
  *     to the signed-in user's own address — or, on TEST, to the approved test mailbox — and is
  *     marked [TEST]. It never e-mails other people.
  */
+const STARTER_CONTENT = Object.freeze({
+  SUBMITTED: {
+    subject: 'Request Submitted: {{form.name}} ({{request.reference}})',
+    body: 'Dear {{requester.name}},\n\nYour {{form.name}} request ({{request.reference}}) has been submitted successfully and routed for approval.\n\n{{link.form}}\n\nApproval history\n{{history}}',
+  },
+  TASK_ASSIGNED: {
+    subject: 'Approval Required: {{form.name}} ({{request.reference}})',
+    body: 'Dear {{task.assignee}},\n\n{{form.name}} {{request.reference}} submitted by {{requester.name}} is awaiting your review at {{level.name}}.\n\n{{link.task}}\n\nApproval history\n{{history}}',
+  },
+  REMINDER: {
+    subject: 'Reminder — Approval Pending: {{form.name}} ({{request.reference}})',
+    body: 'Dear {{task.assignee}},\n\nThis is a reminder that {{form.name}} {{request.reference}} from {{requester.name}} is pending your action at {{level.name}} (due {{task.dueAt}}).\n\n{{link.task}}',
+  },
+  ESCALATED: {
+    subject: 'Escalation Notice: {{form.name}} ({{request.reference}})',
+    body: 'Dear colleague,\n\n{{form.name}} {{request.reference}} from {{requester.name}} has been escalated at {{level.name}} for immediate review.\n\n{{link.task}}',
+  },
+  TRANSFERRED: {
+    subject: 'Workflow Forwarded: {{form.name}} ({{request.reference}})',
+    body: 'Dear {{task.assignee}},\n\n{{form.name}} {{request.reference}} has been forwarded to you by {{action.actor}} at {{level.name}}.\n\nRemarks: {{action.comment}}\n\n{{link.task}}',
+  },
+  APPROVED: {
+    subject: 'Request Approved: {{form.name}} ({{request.reference}})',
+    body: 'Dear {{requester.name}},\n\nYour {{form.name}} request ({{request.reference}}) has been approved by {{action.actor}}.\n\nRemarks: {{action.comment}}\n\n{{link.form}}\n\nApproval history\n{{history}}',
+  },
+  REJECTED: {
+    subject: 'Request Rejected: {{form.name}} ({{request.reference}})',
+    body: 'Dear {{requester.name}},\n\nYour {{form.name}} request ({{request.reference}}) was declined by {{action.actor}}.\n\nReason: {{action.comment}}\n\n{{link.form}}\n\nApproval history\n{{history}}',
+  },
+  RETURNED: {
+    subject: 'Returned for Correction: {{form.name}} ({{request.reference}})',
+    body: 'Dear {{requester.name}},\n\nYour {{form.name}} request ({{request.reference}}) was returned for correction by {{action.actor}}.\n\nFeedback: {{action.comment}}\n\n{{link.form}}',
+  },
+  CANCELLED: {
+    subject: 'Request Cancelled: {{form.name}} ({{request.reference}})',
+    body: 'Dear {{requester.name}},\n\nYour {{form.name}} request ({{request.reference}}) has been cancelled.\n\n{{link.form}}',
+  },
+  FYI: {
+    subject: 'For Your Information: {{form.name}} ({{request.reference}})',
+    body: 'Dear colleague,\n\nYou are copied for awareness on {{form.name}} {{request.reference}} at {{level.name}}.\n\n{{link.task}}',
+  },
+  RFI_REQUESTED: {
+    subject: 'Information Requested: {{form.name}} ({{request.reference}})',
+    body: 'Dear colleague,\n\nAdditional information is requested regarding {{form.name}} {{request.reference}}.\n\nQuestion: {{rfi.question}}\n\n{{link.task}}',
+  },
+  RFI_ANSWERED: {
+    subject: 'Information Provided: {{form.name}} ({{request.reference}})',
+    body: 'Dear colleague,\n\nRequested information was provided for {{form.name}} {{request.reference}}.\n\nResponse: {{rfi.answer}}\n\n{{link.task}}',
+  },
+});
+
 const STARTER = Object.freeze({
   subject: { en: '{{form.name}} {{request.reference}}', ar: null },
   body: {
@@ -66,13 +117,10 @@ const STARTER_RECIPIENT = Object.freeze({
 
 function starterFor(eventCode) {
   const who = STARTER_RECIPIENT[eventCode] ?? 'REQUESTER';
-  const body =
-    eventCode === 'SUBMITTED'
-      ? 'Hello {{requester.name}},\n\n{{form.name}} {{request.reference}} was submitted.\n\n{{link.form}}\n\nApproval history\n{{history}}'
-      : STARTER.body.en;
+  const copy = STARTER_CONTENT[eventCode];
   return {
-    ...STARTER,
-    body: { ...STARTER.body, en: body },
+    subject: { en: copy?.subject ?? STARTER.subject.en, ar: null },
+    body: { en: copy?.body ?? STARTER.body.en, ar: null },
     recipients: { ...STARTER.recipients, to: [{ type: 'CONTEXT', who }] },
   };
 }
@@ -194,13 +242,14 @@ export function createTemplatesService({
     const context = sampleContext({
       fields,
       linkBase,
+      eventCode: template.eventCode,
       lines: version.config.tables?.length ? [] : undefined,
     });
-    return renderTemplate(version.config, context, { test });
+    return renderTemplate(version.config, context, { test, eventCode: template.eventCode });
   }
 
   return {
-    previewDraft({ config, fields, history }) {
+    previewDraft({ config, fields, history, eventCode = null }) {
       const historyTables = history?.length
         ? [
             {
@@ -215,10 +264,11 @@ export function createTemplatesService({
         sampleContext({
           fields,
           linkBase,
+          eventCode: eventCode || null,
           lines: config.tables?.length ? [] : undefined,
           history: historyTables,
         }),
-        { test: false },
+        { test: false, eventCode: eventCode || null },
       );
     },
     listTemplates({ page, pageSize, search, status, eventCode, sortBy, sortDir }) {

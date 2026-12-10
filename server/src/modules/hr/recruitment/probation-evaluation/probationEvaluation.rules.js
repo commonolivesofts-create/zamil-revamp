@@ -22,6 +22,64 @@ export const fromStoredDate = (value) => (!value || value === LEGACY_BLANK_DATE 
 /** Legacy saves every evaluation with the 20 criteria of its form type (prf-new.js). */
 export const CRITERIA_COUNT = 20;
 
+// --- Probation due date (new-hire journey) -------------------------------------------------------
+
+/** Months when the offer gives no readable period (the offer form's default text is 3 months). */
+export const DEFAULT_PROBATION_MONTHS = 3;
+const NUMBER_WORDS = Object.freeze({
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+});
+
+/**
+ * The first period in the offer's free-text PROBATIONARY_PERIOD, e.g. "3 months with the
+ * possibility to be extend to 6 Months." → { months: 3 }, "90 days" → { days: 90 }. The extension
+ * is not the evaluation date, so only the first period counts. Null when none is readable.
+ */
+// "<amount> [(<digits>)] <unit>": "3 months", "Six (6) months", "1 year", "90 days".
+const PERIOD_PATTERN =
+  /\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(?:\(\s*\d{1,3}\s*\)\s*)?(day|week|month|year)s?\b/i;
+
+export function parseProbationPeriod(text) {
+  const match = PERIOD_PATTERN.exec(String(text ?? ''));
+  if (!match) return null;
+  const amount = NUMBER_WORDS[match[1].toLowerCase()] ?? Number(match[1]);
+  if (!Number.isSafeInteger(amount) || amount <= 0) return null;
+  const unit = match[2].toLowerCase();
+  if (unit === 'year') return { months: amount * 12 };
+  if (unit === 'month') return { months: amount };
+  return { days: unit === 'week' ? amount * 7 : amount };
+}
+
+/** ISO 'YYYY-MM-DD' end of probation: joining date plus the offer's period (default 3 months). */
+export function probationDueDate(joiningDate, probationaryPeriod) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(joiningDate ?? ''))) return null;
+  const period = parseProbationPeriod(probationaryPeriod) ?? { months: DEFAULT_PROBATION_MONTHS };
+  const [year, month, day] = joiningDate.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (period.months) {
+    // Clamp to the month's last day (31 Jan + 1 month → 28/29 Feb).
+    const target = new Date(Date.UTC(year, month - 1 + period.months, 1));
+    const lastDay = new Date(
+      Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0),
+    ).getUTCDate();
+    target.setUTCDate(Math.min(day, lastDay));
+    return target.toISOString().slice(0, 10);
+  }
+  date.setUTCDate(date.getUTCDate() + period.days);
+  return date.toISOString().slice(0, 10);
+}
+
 /**
  * The legacy criteria were rendered by assets/prf-new.js, which is not in the legacy repository.
  * When no saved evaluation of a form type holds the full named set, fall back to the standard PAF

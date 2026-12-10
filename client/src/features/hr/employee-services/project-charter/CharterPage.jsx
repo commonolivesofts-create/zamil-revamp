@@ -105,6 +105,7 @@ function CharterEditor({ lookups, initial }) {
   const isNew = !record
   const canWrite = permissions.can(`${PERMISSION}:${isNew ? 'CREATE' : 'UPDATE'}`)
   const locked = Boolean(record && !isCharterEditable(record.status)) || !canWrite
+  const isDraft = Boolean(record && record.status === 'Pending')
   const progress = scheduleProgress(form.milestones)
 
   const clear = (...keys) =>
@@ -189,11 +190,11 @@ function CharterEditor({ lookups, initial }) {
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print() },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft && !editor.pending },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(CHARTER_PATHS.report) },
     { icon: 'file-plus', label: 'New charter', onClick: () => leave(CHARTER_PATHS.form) },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },
-  ]
+  ].filter((tool) => tool.visible === undefined || tool.visible)
 
   const doneSteps = [
     Boolean(
@@ -542,3 +543,5 @@ function CharterEditor({ lookups, initial }) {
     </>
   )
 }
+
+

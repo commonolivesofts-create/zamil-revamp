@@ -212,7 +212,7 @@ export function RecruitmentShell({
 
         <div className="zrv-hr-toolbar" role="toolbar" aria-label={COMMON_TEXT.toolbarLabel}>
           <div className="zrv-hr-tools">
-            {tools.map((tool) => (
+            {tools.filter((tool) => tool.visible === undefined || tool.visible).map((tool) => (
               <button
                 key={tool.label}
                 type="button"
@@ -241,7 +241,13 @@ export function RecruitmentShell({
               <button
                 type="button"
                 className="btn-secondary zrv-hr-btn"
-                onClick={() => act(secondaryAction.onClick)}
+                onClick={() =>
+                  // `independent` actions (e.g. Send offer) act on the saved record, so unsaved
+                  // field errors on the page must not swallow the click.
+                  secondaryAction.independent && !locked && !pending
+                    ? secondaryAction.onClick?.()
+                    : act(secondaryAction.onClick)
+                }
                 disabled={locked || pending || secondaryAction.disabled}
               >
                 <OrvexaIcon name={secondaryAction.icon || 'send'} size={16} />

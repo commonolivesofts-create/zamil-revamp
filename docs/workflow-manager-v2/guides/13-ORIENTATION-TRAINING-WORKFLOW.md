@@ -1,6 +1,6 @@
 # Guide 13 — Build the Orientation Training workflow in V2
 
-This guide follows the same five-step setup as [Interview Assessment](12-INTERVIEW-ASSESSMENT-WORKFLOW.md), using the legacy New Hire Training flow as evidence. It configures one two-level sequential approval. It does not claim the revamp form is integrated: the current Orientation Training module has no V2 approval handler or submit hook, so Go live remains a form-team task.
+This guide follows the same five-step setup as [Interview Assessment](12-INTERVIEW-ASSESSMENT-WORKFLOW.md), using the legacy New Hire Training flow as evidence. It configures one two-level sequential approval. The revamp module registers the `ORIENTATION_TRAININGS` V2 handler and provides submit/resubmit for Production records. The TEST catalog entry is active and runtime-enabled; its published mapping, published workflow, legacy-engine confirmation and end-to-end TEST acceptance remain unverified.
 
 ## 1. The setup flow
 
@@ -24,7 +24,7 @@ Source: `C:\xampp\htdocs\zpil_codebase` and this repository's `docs/testing/orie
 | Reject | Either level can reject and notify requester. Stored rejection casing varies (`REJECTED` / `Rejected`). | Same |
 | Other actions | Legacy exposes Forward, Reassign and Request Information. An open RFI blocks approval decisions. Delegation is applied to new recipients. | `controllers/NHT_Flow.php::workflow`; shared `Zmailer` |
 
-V2 should close all completed tasks correctly and use its authenticated task actions, delegation and RFI rules. Do not reproduce the legacy public action-link pattern, mail-before-commit coupling, open-final-task defect, or fallback manager without HR approval. The V2 form handler is not registered today; the setup below is configuration work and does not make the form live.
+V2 should close all completed tasks correctly and use its authenticated task actions, delegation and RFI rules. Do not reproduce the legacy public action-link pattern, mail-before-commit coupling, open-final-task defect, or fallback manager without HR approval. The form handler and submit/resubmit integration are registered in code; the setup below does not prove the mapping and workflow are published or that the form is ready for live use.
 
 ## 3. Step 1 — Register the form
 
@@ -33,11 +33,11 @@ Open **Workflow Manager V2 → Forms → Register form**. If it is already regis
 | Field | Suggested value |
 |---|---|
 | Name | Orientation Training |
-| Code | `ORIENTATION_TRAINING` (use the existing catalogued code if already registered) |
+| Code | `ORIENTATION_TRAININGS` (use the existing catalog entry; do not create a singular duplicate) |
 | Module | Human Resources |
 | Business owner | HR / Onboarding |
 | Form page | `/hr/recruitment/orientation/:scheduleId?flag=N` |
-| Event | Submit; add Resubmit only if the form team wires it |
+| Event | Submit and Resubmit (the revamp submit action wires both) |
 
 Current revamp creates records in the Production variant (`flag=N`). Legacy Shared Services records use a different table and can have colliding header IDs. This recipe covers the Production records the current form creates. Do not point one mapping at both variants unless the form team first provides a canonical, collision-safe record key and V2 source design for both.
 
@@ -96,7 +96,7 @@ Select header `STATUS`. **Stored values and labels shown in the form are differe
 | Approved | `Approved` | Approved | Final approval writes `Approved` |
 | Rejected | `Rejected` | Rejected | Level 1 writes `REJECTED`; level 2 writes `Rejected` |
 
-These stored values are supported by the current status reader: it treats `INPROCESS` case-insensitively and normalizes both rejection spellings to the displayed `Rejected` label. The canonical V2 rejection write can therefore be title-case `Rejected`; this preserves the current label while avoiding the legacy difference between levels. The current module does not yet register an `applyStatus` handler to make these writes.
+These stored values are supported by the current status reader: it treats `INPROCESS` case-insensitively and normalizes both rejection spellings to the displayed `Rejected` label. The registered V2 handler writes `INPROCESS`, `Approved`, or `Rejected`; `RETURNED` and `CANCELLED` return the header to `Draft`, matching the editable legacy lifecycle. The form calls V2 only for Production records so independently numbered Shared Services IDs cannot collide.
 
 Test a recent Production record. Confirm `HEADER_ID`, reference, employee details, creator employee, and line rows. Then **Save draft**, clear blocking items, and **Publish mapping**. Shared Services records are out of scope for this mapping until separately resolved.
 
@@ -118,11 +118,13 @@ Create, preview and publish each template as described in Guide 4. Use the **Ins
 ### Submitted — requester
 
 Subject
+
 ```
 Submitted: {{form.name}} {{request.reference}}
 ```
 
 Body
+
 ```
 Hello {{requester.name}},
 
@@ -142,11 +144,13 @@ Approval history
 ### Task assigned — current approvers
 
 Subject
+
 ```
 Action needed: {{form.name}} {{request.reference}} — {{level.name}}
 ```
 
 Body
+
 ```
 Hello {{task.assignee}},
 
@@ -170,11 +174,13 @@ Approval history
 ### Rejected — requester
 
 Subject
+
 ```
 Rejected: {{form.name}} {{request.reference}}
 ```
 
 Body
+
 ```
 Hello {{requester.name}},
 
@@ -192,11 +198,13 @@ Approval history
 ### Approved — requester
 
 Subject
+
 ```
 Approved: {{form.name}} {{request.reference}}
 ```
 
 Body
+
 ```
 Hello {{requester.name}},
 
@@ -267,16 +275,16 @@ Select the published `OT_SUBMITTED`, `OT_TASK_ASSIGNED`, `OT_REJECTED`, and `OT_
 3. Check a missing-manager case; it must stop with a problem unless HR approved a configured fallback.
 4. Publish the workflow version. Publishing alone does not start live approvals.
 
-## 7. Step 5 — Go live (blocked pending form integration)
+## 7. Step 5 — Go live (pending configuration and TEST acceptance)
 
-The current Orientation module has no V2 `formHandlerRegistry` registration or `workflowRuntime.submit` call. A developer must implement the handler and submit integration described in [Guide 8](08-FORM-INTEGRATION.md), preserving the Production variant and existing record-access rules. Only then can an administrator:
+The form integration is present. TEST currently reports the catalog entry as active and runtime-enabled, but this alone does not establish a working approval path. An administrator can switch it on only after:
 
 1. Confirm the form is active and its mapping and workflow are published.
 2. Confirm legacy NHT approval is bypassed for this form/event when V2 is live; one form/event must have one active engine.
 3. Select **Go live** and confirm.
-4. Submit a test record and verify the request, status, first task, terminal outcome, history, and email outbox.
+4. Submit a TEST record and verify the request, status, first task, terminal outcome, history, and email outbox. Confirm that a user with `WORKFLOW_MANAGER_V2.RECOVERY:MANAGE` can reassign an open task to themselves and decide it under the task's configured actions, or reassign it to another approver.
 
-Until that code change is deployed, do not claim the workflow is live or expect the current form's Submit button to start V2.
+The code integration does not prove that the form is configured or live. Do not claim the workflow is live until these checks pass.
 
 ## 8. Legacy-to-V2 mapping
 
@@ -296,5 +304,5 @@ Until that code change is deployed, do not claim the workflow is live or expect 
 - Mapping both Orientation header variants to one `HEADER_ID` key; IDs can collide.
 - Guessing the sequence-2 identity or silently using the legacy missing-manager fallback.
 - Treating training sessions or the employee's start date as approval stages.
-- Turning on Go live before the module's status handler and submit integration exist.
+- Turning on Go live before the module's status handler, submit integration and TEST acceptance are confirmed.
 - Running legacy NHT and V2 for the same Submit event.

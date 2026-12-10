@@ -23,6 +23,8 @@ test('assessment time is generated, never a form field', () => {
     false,
   )
   const blank = blankInterview('2026-11-20')
+  assert.equal(blank.candidateSource, '')
+  assert.equal(interviewPayload({ ...blank, candidateSource: 'JOB_BOARD' }).candidateSource, 'JOB_BOARD')
   assert.match(blank.interviewTime, TIME)
   // A saved value is sent as-is; a missing one is stamped on serialization.
   assert.equal(interviewPayload(blank).interviewTime, blank.interviewTime)

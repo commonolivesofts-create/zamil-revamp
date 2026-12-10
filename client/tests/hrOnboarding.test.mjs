@@ -563,9 +563,11 @@ test('orientation service uses the employee setup, skills, list and draft save e
   // Only the legacy form's answers: the server fills the employee fields, To, Scheduled By,
   // Orientation Days and Orientation Time.
   assert.deepEqual(Object.keys(posted).sort(), ['empNo', 'fromOrient', 'lines'])
+  // departmentHeadEmpNo: the head chosen from the managers list signs the activity off.
   assert.deepEqual(Object.keys(posted.lines[0]).sort(), [
     'department',
     'departmentHead',
+    'departmentHeadEmpNo',
     'fromDate',
     'remarks',
     'timeFrom',
@@ -1206,7 +1208,8 @@ test('probation page connects to backend supported fields', async () => {
   assert.match(page, /await service\.criteria\(formType\)/)
   assert.doesNotMatch(page, /Add criterion|Remove criterion/)
   assert.match(page, /\{ label: saveLabel, icon: 'save', onClick: save \}/)
-  assert.doesNotMatch(page, /service\.submit|recommendation|signature/)
+  assert.match(page, /service\.submitForApproval\(current\.evaluationId\)/)
+  assert.doesNotMatch(page, /recommendation|signature/)
   const inputs = await read(`${FEATURE}shared/components/RecruitmentInputs.jsx`)
   assert.match(
     inputs,
@@ -1706,6 +1709,8 @@ test('report page: outside the flow, server rows and summary, column chooser, si
 // each state is resolved through the same function used by the application.
 const SWITCH = 'VITE_FEATURE_HR_RECRUITMENT'
 const HR_SWITCHED_IDS = [
+  // Common (session-only) page: department heads sign off orientation activities.
+  'hr-orientation-activities',
   'hr-recruitment-dashboard',
   'hr-orientation',
   'hr-orientation-report',

@@ -18,11 +18,29 @@ export function createEmploymentOfferController({ employmentOfferService }) {
     async get(req, res) {
       sendSuccess(res, await employmentOfferService.get(req.params.headerId, req.auth));
     },
+    async onboarding(req, res) {
+      sendSuccess(res, await employmentOfferService.onboarding(req.auth, req.params.headerId));
+    },
     async accept(req, res) {
       sendSuccess(
         res,
         await employmentOfferService.accept(req.auth, req.params.headerId, req.body),
       );
+    },
+    async send(req, res) {
+      sendSuccess(
+        res,
+        await employmentOfferService.send(req.auth, req.params.headerId, req.body ?? {}, {
+          letterPdf: req.file?.buffer ?? null,
+        }),
+      );
+    },
+    async versions(req, res) {
+      sendSuccess(res, await employmentOfferService.versions(req.auth, req.params.headerId));
+    },
+    async version(req, res) {
+      const { headerId, versionNo } = req.params;
+      sendSuccess(res, await employmentOfferService.version(req.auth, headerId, versionNo));
     },
     async create(req, res) {
       sendSuccess(res, await employmentOfferService.create(req.auth, req.body), 201);
@@ -35,6 +53,9 @@ export function createEmploymentOfferController({ employmentOfferService }) {
     },
     async remove(req, res) {
       sendSuccess(res, await employmentOfferService.remove(req.auth, req.params.headerId));
+    },
+    async compensationSummary(req, res) {
+      sendSuccess(res, await employmentOfferService.compensationSummary(req.auth, req.query.reqNo));
     },
     async candidates(req, res) {
       sendSuccess(res, await employmentOfferService.candidates(req.query));

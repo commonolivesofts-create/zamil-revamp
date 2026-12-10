@@ -79,7 +79,7 @@ export function orientationSaveProblems({ employee, fromOrient, lines }) {
 }
 
 // Legacy submitWorkflow refuses these statuses ("Cannot Re-initialize Workflow"); Draft and
-// Rejected requests may be submitted (again). Not wired: the shared workflow is not built yet.
+// Rejected requests may be submitted (again). The V2 submit action also checks the live cycle.
 const NOT_SUBMITTABLE = Object.freeze(['APPROVED', 'ACCEPTED', 'INPROCESS'])
 export function validateOrientationForSubmit(record) {
   if (!record?.scheduleId) return ['notSaved']

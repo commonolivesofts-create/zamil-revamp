@@ -1,6 +1,6 @@
 import Joi from 'joi';
 
-import { SURVEY_SECTIONS } from './surveyReport.questions.js';
+import { QUESTIONNAIRES, SURVEY_SECTIONS, VERSION_IDS } from './surveyReport.questions.js';
 
 // [key, questionCount, categoryCode, titleEn, titleAr] per section, in order.
 export const SECTIONS = Object.freeze(
@@ -60,6 +60,22 @@ export const DEMOGRAPHICS = Object.freeze({
 export const ANSWERS = ['Strongly Agree', 'Agree', 'Disagree', 'Strongly Disagree'];
 
 const questionKeys = QUESTIONS.map((q) => q.key);
+
+// Report requests may name any questionnaire's statement or section; the
+// service checks it belongs to the questionnaire of the requested year/version.
+const reportQuestionKeys = [
+  ...new Set(Object.values(QUESTIONNAIRES).flatMap((item) => [...item.byKey.keys()])),
+];
+
+const reportCategoryKeys = [
+  ...new Set(
+    Object.values(QUESTIONNAIRES).flatMap((item) => item.sections.map((section) => section.key)),
+  ),
+];
+
+// v2 = 2026 questionnaire, v1 = legacy. A specific year decides by itself;
+// `version` picks the questionnaire for "All years" (default: v2).
+const version = Joi.string().valid(...VERSION_IDS);
 
 const enumField = (values) => Joi.string().valid(...values);
 
@@ -131,37 +147,54 @@ export const listing = Joi.object({
   pageSize: Joi.number().integer().min(1).max(200).default(50),
 });
 
+export const versionQuery = Joi.object({
+  version,
+
+  year: Joi.alternatives().try(year, Joi.string().valid('__ALL__', 'ALL')),
+});
+
 export const questionBody = Joi.object({
   question_key: Joi.string()
-    .valid(...questionKeys)
+    .valid(...reportQuestionKeys)
     .required(),
+
+  version,
+
+  year: dimensions.year,
 });
 
 export const distributionBody = Joi.object({
   question_key: Joi.string()
-    .valid(...questionKeys)
+    .valid(...reportQuestionKeys)
     .required(),
+
+  version,
 
   ...dimensions,
 });
 
 export const categoryBody = Joi.object({
   category_key: Joi.string()
-    .valid(...SECTIONS.map((section) => section[0]))
+    .valid(...reportCategoryKeys)
     .required(),
+
+  version,
 
   ...dimensions,
 });
 
+// Every year must belong to the same questionnaire (checked by the service).
 export const yearwiseBody = Joi.object({
   question_key: Joi.string()
-    .valid(...questionKeys)
+    .valid(...reportQuestionKeys)
     .required(),
 
   years: Joi.array().items(year).min(1).unique().required(),
 });
 
 export const categoryDepartmentQuery = Joi.object({
+  version,
+
   year: Joi.alternatives().try(year, Joi.string().valid('__ALL__')).default('__ALL__'),
 
   age: optionalAll(DEMOGRAPHICS.age),

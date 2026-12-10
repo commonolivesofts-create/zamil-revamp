@@ -467,6 +467,19 @@ const HR_RECRUITMENT_ROUTES = [
     nav: false,
   },
   {
+    id: 'hr-survey-categories',
+    path: '/hr/reports/survey/categories',
+    label: 'Survey category report',
+    icon: 'layers',
+    section: HR,
+    subgroup: 'hr-reports',
+    permission: 'HR.SURVEY_REPORTS:VIEW',
+    requiresMfa: false,
+    implemented: false,
+    enabledBy: { env: 'VITE_FEATURE_HR_SURVEY_REPORT' },
+    nav: false,
+  },
+  {
     id: 'hr-record-change',
     path: '/hr/employee-services/record-change',
     label: 'Personnel Record Change',
@@ -1093,10 +1106,21 @@ const NOTIFICATIONS_ROUTE = {
   implemented: true,
   nav: false,
 }
+// Common page (session only): department heads sign off orientation activities.
+const ORIENTATION_ACTIVITIES_ROUTE = {
+  id: 'hr-orientation-activities',
+  path: '/hr/recruitment/orientation/activities',
+  label: 'Orientation activities',
+  icon: 'clipboard-check',
+  section: 'workspace',
+  implemented: false,
+  enabledBy: HR_SWITCH,
+}
 const EXPECTED_ROUTES = [
   PRE_REGISTRY_ROUTES[0],
   NOTIFICATIONS_ROUTE,
   PRE_REGISTRY_ROUTES[1],
+  ORIENTATION_ACTIVITIES_ROUTE,
   ...HR_RECRUITMENT_ROUTES,
   TALENT_DASHBOARD_ROUTE,
   ...HR_EMPLOYEE_SERVICES_ROUTES,

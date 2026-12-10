@@ -5,8 +5,9 @@
 //
 // Each section has a category code (XXZP_SURVEY_LINES.ATTRIBUTE1) of 110-170,
 // distinct from the legacy codes 10-80, so the two questionnaires never mix:
-// the reports read only lines with these codes (see CURRENT_CODES), and legacy
-// responses stay stored but unreported (owner decision 2026-12-03). LINE_ID is
+// every report reads one questionnaire's codes (QUESTIONNAIRES below; owner
+// decision 2026-12-07: a year from 2026 shows this questionnaire, an earlier
+// year the legacy one). LINE_ID is
 // the statement number 1-33. `weight` is the section's share of the overall
 // engagement score, in percent (the document's section weighting; total 100).
 export const SURVEY_SECTIONS = Object.freeze([
@@ -179,3 +180,257 @@ export const SURVEY_SECTIONS = Object.freeze([
 // The category codes of this questionnaire. Constants, never user input: the
 // repository inlines them into its SQL.
 export const CURRENT_CODES = Object.freeze(SURVEY_SECTIONS.map((section) => section.code));
+
+// The legacy questionnaire (pmform Survey::index(), used up to 2025): 29
+// statements in eight sections, category codes 10-80, LINE_ID 1-29, text
+// verbatim from the CI3 form. Statements 19 and 20 (career_4, career_5) are
+// reverse-scored and the sections carry no weight (the overall score is the
+// plain average). Reports only; new responses always use SURVEY_SECTIONS.
+export const LEGACY_SECTIONS = Object.freeze([
+  {
+    key: 'relation',
+    code: 10,
+    weight: null,
+    title: { en: 'Relationship With Organization', ar: 'العلاقة مع المنظمة' },
+    questions: [
+      [
+        'Is there a clear understanding of the strategic objectives of the organization?',
+        'هل يوجد فهم واضح لأهداف المنظمة الاستراتيجية؟',
+      ],
+      [
+        'Is your role in achieving the companys goals clear to you?',
+        'هل ما يتطلبه منك دورك في تحقيق أهداف الشركة واضح بالنسبة لك؟',
+      ],
+      [
+        'Do you believe in the existence of an opportunity for career development and growth for the individual within the company?',
+        'هل تؤمن بوجود فرصة للتطور والنمو الوظيفي للفرد داخل الشركة؟',
+      ],
+      [
+        'Will you work for the same organization in the next two years?',
+        'هل ستعمل لنفس المنظمة في السنتين المقبلتين؟',
+      ],
+      ['Overall, are you satisfied with your job?', 'هل أنت راض عن وظيفتك في المجمل؟'],
+    ],
+  },
+  {
+    key: 'teamwork',
+    code: 20,
+    weight: null,
+    title: { en: 'Teamwork', ar: 'العمل الجماعي' },
+    questions: [
+      ['Do you enjoy being on the team?', 'هل تستمتع بكونك عضو في الفريق؟'],
+      [
+        'Does the team inspire you to do your best at work?',
+        'هل يمثل لك الفريق مصدر إلهام لتبذل ما بوسعك في العمل؟',
+      ],
+      [
+        'Does your team provide you with support at work whenever you are in need for?',
+        'هل يقدم لك فريقك الدعم في العمل كلما احتجت اليه؟',
+      ],
+    ],
+  },
+  {
+    key: 'info',
+    code: 30,
+    weight: null,
+    title: { en: 'Information', ar: 'المعلومات' },
+    questions: [
+      [
+        'Are you struggling to get information to make better business decisions?',
+        'هل تكافح للحصول على المعلومات لاتخاذ قرارات أفضل في العمل؟',
+      ],
+      [
+        'If anything unfamiliar occurs, do you know whom to go for?',
+        'إذا طرأ أي شي غير مألوف، فهل تعرف الى من تذهب لحله؟',
+      ],
+      [
+        'Does the organization inform you of all the resources and tools to do your duties well?',
+        'هل تخبرك المنظمة عن كافة الموارد والأدوات لتقوم بواجباتك بطريقة جيدة؟',
+      ],
+    ],
+  },
+  {
+    key: 'official',
+    code: 40,
+    weight: null,
+    title: { en: 'Relationship With Officials', ar: 'العلاقة مع المسؤولين' },
+    questions: [
+      [
+        'Do your managers and superiors encourage you to do your best?',
+        'هل يشجعك مديروك ورؤسائك على بذل ما بوسعك؟',
+      ],
+      [
+        'Do you feel rewarded for your dedication and commitment to work?',
+        'هل تشعر بأنك مكافأ على إخلاصك وإلتزامك تجاه العمل؟',
+      ],
+      [
+        'Do you feel your opinions are heard and valued by your boss?',
+        'هل تشعر بأن آرائك مسموعة ويقدرها رئيسك؟',
+      ],
+      [
+        'Do you feel there is a field for personal growth, such as skill-sharpening?',
+        'هل تشعر بوجود مجال للنمو الشخصي مثل صقل المهارات؟',
+      ],
+    ],
+  },
+  {
+    key: 'career',
+    code: 50,
+    weight: null,
+    title: { en: 'Passion For Career', ar: 'الشغف الوظيفي' },
+    questions: [
+      [
+        'Are you experiencing job growth such as upgrading your skills and learning other tasks away from your usual duties?',
+        'هل تشهد نمو وظيفي مثل الارتقاء بمهاراتك وتعلم المهام الأخرى بعيدا عن واجباتك المعتادة؟',
+      ],
+      [
+        'Does management involve you when making leadership decisions?',
+        'هل تقوم الإداراة بإشراكك عند إتخاذ قرارات خاصة بالقيادة؟',
+      ],
+      ['Do you think your manager values you?', 'هل تعتقد أن مديرك يقدرك؟'],
+      [
+        'Do you think you are exceeding your limits to get the job done?',
+        'هل تعتقد أنك تتجاوز حدودك لإنجاز المهمة؟',
+      ],
+      [
+        'Do you think that your job makes a positive difference in the lives of others?',
+        'هل تعتقد أن وظيفتك تصنع فارق إيجابي في حياة الآخرين؟',
+      ],
+      [
+        'Do you think you have had enough training to solve customer problems?',
+        'هل تعتقد أنك حصلت على تدريب كاف لحل مشاكل العملاء؟',
+      ],
+      [
+        'Do you think management respect your personal family time?',
+        'هل تعتقد أن الإدارة تحترم الوقت العائلي الشخصي الخاص بك؟',
+      ],
+    ],
+  },
+  {
+    key: 'notes',
+    code: 60,
+    weight: null,
+    title: { en: 'Notes', ar: 'الملاحظات' },
+    questions: [
+      [
+        'Do you receive constructive feedback from your manager?',
+        'هل تتلقى ملاحظات بنّاءة من مديرك؟',
+      ],
+      ['Does your manager praise you when you do well?', 'هل يمتدحك مديرك عندما تقوم بعمل جيد؟'],
+    ],
+  },
+  {
+    key: 'work',
+    code: 70,
+    weight: null,
+    title: { en: 'Work / Life Balance', ar: 'توازن العمل/الحياة' },
+    questions: [
+      [
+        'Do you think that the work environment helps you achieve the appropriate balance between your work life and your personal life?',
+        'هل تعتقد أن بيئة العمل تساعدك على تحقيق التوازن المناسب بين حياتك العملية وحياتك الشخصية؟',
+      ],
+      ['Is your job causing you excessive stress?', 'هل تسبب لك وظيفتك قدر مفرط من الضغوطات؟'],
+      [
+        'Do you think your manager realizes the right balance between work and personal life?',
+        'هل تعتقد أن مديرك يدرك التوازن السليم بين الحياة العملية والحياة الشخصية؟',
+      ],
+    ],
+  },
+  {
+    key: 'fairness',
+    code: 80,
+    weight: null,
+    title: { en: 'Fairness At Work', ar: 'العدل في العمل' },
+    questions: [
+      [
+        'Do you think your manager treats all team members equally?',
+        'هل تعتقد أن مديرك يعامل جميع أعضاء الفريق بصورة متساوية؟',
+      ],
+      [
+        'Do you think the organization has fair promotion policies for all employees?',
+        'هل تعتقد أن المنظمة تمتلك سياسات ترقية عادلة لكافة الموظفين؟',
+      ],
+    ],
+  },
+]);
+
+// The 2026 questionnaire replaced the legacy one from this survey year on.
+export const NEW_QUESTIONNAIRE_YEAR = 2026;
+
+// The questionnaires the reports can show. A report covers one questionnaire:
+// a year maps to its questionnaire (versionOfYear) and "All years" is asked per
+// questionnaire. Codes, slots and reverse-scored slots are constants, never
+// user input.
+function buildQuestionnaire({ id, label, fromYear, toYear, sections, reverseSlots, weighted }) {
+  let slot = 0;
+
+  const questions = sections.flatMap((section) =>
+    section.questions.map(([en, ar], index) => {
+      slot += 1;
+
+      return Object.freeze({
+        key: `${section.key}_${index + 1}`,
+        slot,
+        section: section.key,
+        code: section.code,
+        title: section.title,
+        text: Object.freeze({ en, ar }),
+      });
+    }),
+  );
+
+  return Object.freeze({
+    id,
+    label,
+    fromYear,
+    toYear,
+    weighted,
+    reverseSlots: Object.freeze([...reverseSlots]),
+    codes: Object.freeze(sections.map((section) => section.code)),
+    sections: Object.freeze(
+      sections.map((section) =>
+        Object.freeze({
+          key: section.key,
+          code: section.code,
+          weight: section.weight,
+          title: section.title,
+          questionCount: section.questions.length,
+        }),
+      ),
+    ),
+    questions: Object.freeze(questions),
+    byKey: new Map(questions.map((question) => [question.key, question])),
+    bySlot: new Map(questions.map((question) => [question.slot, question])),
+  });
+}
+
+export const QUESTIONNAIRES = Object.freeze({
+  v2: buildQuestionnaire({
+    id: 'v2',
+    label: '2026 questionnaire',
+    fromYear: NEW_QUESTIONNAIRE_YEAR,
+    toYear: null,
+    sections: SURVEY_SECTIONS,
+    reverseSlots: [],
+    weighted: true,
+  }),
+  v1: buildQuestionnaire({
+    id: 'v1',
+    label: 'Legacy questionnaire',
+    fromYear: null,
+    toYear: NEW_QUESTIONNAIRE_YEAR - 1,
+    sections: LEGACY_SECTIONS,
+    reverseSlots: [19, 20],
+    weighted: false,
+  }),
+});
+
+export const CURRENT_VERSION = 'v2';
+
+export const VERSION_IDS = Object.freeze(Object.keys(QUESTIONNAIRES));
+
+export const versionOfYear = (year) => (Number(year) >= NEW_QUESTIONNAIRE_YEAR ? 'v2' : 'v1');
+
+// The questionnaire whose category codes a stored response's lines carry.
+export const versionOfCodes = (codes) =>
+  codes.some((code) => QUESTIONNAIRES.v2.codes.includes(Number(code))) ? 'v2' : 'v1';

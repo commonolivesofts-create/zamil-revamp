@@ -43,6 +43,33 @@ const remarkText = dbText(1000, { multiline: true })
     'remark.minCharacters': '{{#label}} must contain at least 4 non-whitespace characters',
   });
 
+export const REQUISITION_TYPES = Object.freeze([
+  'New Headcount',
+  'Replacement',
+  'Backfill',
+  'Temporary',
+  'Contract-to-Hire',
+]);
+export const EMPLOYMENT_TYPES = Object.freeze([
+  'Full-time',
+  'Part-time',
+  'Contract',
+  'Seasonal',
+  'Trainee',
+]);
+export const WORK_LOCATIONS = Object.freeze([
+  'Riyadh',
+  'Jeddah',
+  'Dammam',
+  'Jubail',
+  'Yanbu',
+  'Makkah',
+  'Madinah',
+  'Remote',
+  'Other',
+]);
+export const SAUDIZATION_OPTIONS = Object.freeze(['Yes', 'No', 'Prefer Saudi']);
+
 export const emptyQuerySchema = Joi.object({});
 export const emptyBodySchema = Joi.object({});
 
@@ -89,14 +116,50 @@ const writeFields = {
   other: dbText(2000, { multiline: true }),
   remark: remarkText,
   totalPackage: Joi.number().min(0).allow(null).optional(),
+  // Modernization fields are optional at the API boundary so older clients and
+  // pre-modernization records continue to work. New-form requiredness is enforced
+  // by the UI readiness checks; when present, values are validated here.
+  requisitionType: Joi.string().valid(...REQUISITION_TYPES, ''),
+  headcount: Joi.number().integer().min(1).max(99).allow(null),
+  employmentType: Joi.string().valid(...EMPLOYMENT_TYPES, ''),
+  jobGrade: dbText(50),
+  workLocation: Joi.string().valid(...WORK_LOCATIONS, ''),
+  salaryMin: Joi.number().min(0).precision(2).allow(null),
+  salaryMax: Joi.number().min(0).precision(2).allow(null),
+  saudizationRequired: Joi.string().valid(...SAUDIZATION_OPTIONS, ''),
+  saudizationJustification: Joi.when('saudizationRequired', {
+    is: Joi.string().valid('No').required(),
+    then: dbText(1000, { required: true, multiline: true }),
+    otherwise: dbText(1000, { multiline: true }),
+  }),
+};
+
+const validateSalaryBand = (value, helpers) => {
+  if (
+    value.salaryMin !== undefined &&
+    value.salaryMin !== null &&
+    value.salaryMax !== undefined &&
+    value.salaryMax !== null &&
+    value.salaryMax < value.salaryMin
+  ) {
+    return helpers.error('salaryBand.inverted');
+  }
+  return value;
+};
+const salaryBandMessages = {
+  'salaryBand.inverted': 'Maximum salary must be greater than or equal to minimum salary.',
 };
 
 export const createBodySchema = Joi.object({
   requestDate: date.required(),
   ...writeFields,
-});
+})
+  .custom(validateSalaryBand)
+  .messages(salaryBandMessages);
 
-export const updateBodySchema = Joi.object({ ...writeFields });
+export const updateBodySchema = Joi.object({ ...writeFields })
+  .custom(validateSalaryBand)
+  .messages(salaryBandMessages);
 
 export const recruitmentActionSchema = Joi.object({
   action: Joi.string().valid('hold', 'cancel', 'reopen', 'fill').required(),
@@ -121,6 +184,9 @@ export const listQuerySchema = Joi.object({
   jobName: nameFilter,
   deptName: nameFilter,
   reasonOfReq: Joi.string().valid('Replacement', 'Addition'),
+  requisitionType: Joi.string().valid(...REQUISITION_TYPES),
+  workLocation: Joi.string().valid(...WORK_LOCATIONS),
+  saudizationRequired: Joi.string().valid(...SAUDIZATION_OPTIONS),
   dateFrom: date,
   dateTo: date,
   search: nameFilter,
@@ -140,6 +206,9 @@ export const countsBody = countsBodySchema(listQuerySchema, [
   'jobName',
   'deptName',
   'reasonOfReq',
+  'requisitionType',
+  'workLocation',
+  'saudizationRequired',
   'dateFrom',
   'dateTo',
 ]);
@@ -147,6 +216,12 @@ export const countsBody = countsBodySchema(listQuerySchema, [
 export const budgetQuerySchema = Joi.object({ fullName: requiredText(200) });
 export const replacementForQuerySchema = Joi.object({
   search: Joi.string().trim().min(1).max(100).pattern(NO_CONTROL_CHARACTERS),
+});
+export const duplicateCheckQuerySchema = Joi.object({
+  jobName: requiredText(150),
+  deptName: text(150),
+  workLocation: Joi.string().valid(...WORK_LOCATIONS),
+  excludeId: id,
 });
 export const sectionsQuerySchema = Joi.object({
   departmentId: Joi.string()

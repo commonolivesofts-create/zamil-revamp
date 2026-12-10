@@ -140,6 +140,8 @@ function VisaEditor({ lookups, initial }) {
   const [dialog, setDialog] = useState(null)
   const [language, setLanguage] = useState('en')
   const canWrite = permissions.can(`${RESOURCE}:${record ? 'UPDATE' : 'CREATE'}`)
+  const formStatus = record?.status ?? 'DRAFT'
+  const isDraft = formStatus === 'DRAFT'
   const canAttach = permissions.can(`${RESOURCE}:UPDATE`) || !record
   const locked = Boolean(record && !isEditable(record.status)) || !canWrite
   const documents = record?.documents ?? []
@@ -242,11 +244,11 @@ function VisaEditor({ lookups, initial }) {
   const leave = (path) =>
     (editor.dirty || files.length) && !locked ? setDialog({ path }) : navigate(path)
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print() },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(PATHS.report) },
     { icon: 'file-plus', label: 'New request', onClick: () => leave(PATHS.form) },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },
-  ]
+  ].filter((tool) => tool.visible === undefined || tool.visible)
 
   const has = (key) => Boolean(String(form[key] ?? '').trim())
   const hasOtherExpense = Boolean(form.travelOther || form.hotelOther)

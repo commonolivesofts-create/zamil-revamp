@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import multer from 'multer';
+import { AppError } from '../../../../shared/errors/AppError.js';
 import { createRequireCsrfToken } from '../../../../middleware/csrf.js';
 import { validate } from '../../../../middleware/validate.js';
 import { createEmploymentOfferController } from './employmentOffer.controller.js';
@@ -13,6 +15,9 @@ import {
   listQuerySchema,
   countsBody,
   numberToArabicQuerySchema,
+  offerVersionParams,
+  salaryBandQuerySchema,
+  sendOfferBodySchema,
   writeBodySchema,
 } from './employmentOffer.validation.js';
 
@@ -78,8 +83,43 @@ export function createEmploymentOfferRouter({
     ...read('VIEW', { query: hijriDateQuerySchema }),
     controller.hijriDate,
   );
+  router.get(
+    '/lookups/salary-band',
+    ...read('VIEW', { query: salaryBandQuerySchema }),
+    controller.compensationSummary,
+  );
   router.post('/', ...write('CREATE', { body: writeBodySchema }), controller.create);
   router.get('/:headerId', ...read('VIEW', { params: headerIdParams }), controller.get);
+  router.get(
+    '/:headerId/onboarding',
+    ...read('VIEW', { params: headerIdParams }),
+    controller.onboarding,
+  );
+  // The printed offer letter (PDF, built in HR's browser) arrives as multipart `letterPdf` and
+  // is attached to the candidate's e-mail. Parsed after authentication and CSRF, before validation.
+  const letterUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 5 },
+  }).single('letterPdf');
+  const letter = (req, res, next) =>
+    letterUpload(req, res, (error) =>
+      error ? next(new AppError(400, 'VALIDATION_ERROR', 'Invalid offer letter upload')) : next(),
+    );
+  const [authn, csrf, authz, check] = write('UPDATE', {
+    params: headerIdParams,
+    body: sendOfferBodySchema,
+  });
+  router.post('/:headerId/send', authn, csrf, authz, letter, check, controller.send);
+  router.get(
+    '/:headerId/versions',
+    ...read('VIEW', { params: headerIdParams }),
+    controller.versions,
+  );
+  router.get(
+    '/:headerId/versions/:versionNo',
+    ...read('VIEW', { params: offerVersionParams }),
+    controller.version,
+  );
   router.post(
     '/:headerId/accept',
     ...write('UPDATE', { params: headerIdParams, body: acceptanceBodySchema }),

@@ -88,6 +88,8 @@ function LetterEditor({ initial }) {
   const [failedEmployee, setFailedEmployee] = useState(null)
   const employeeRequest = useRef(0)
   const locked = !permissions.can(`${RESOURCE}:${record ? 'UPDATE' : 'CREATE'}`)
+  const formStatus = record?.status ?? 'DRAFT'
+  const isDraft = formStatus === 'DRAFT'
   const employee = form.employee
 
   const clear = (...keys) =>
@@ -177,11 +179,11 @@ function LetterEditor({ initial }) {
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print() },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(PATHS.report) },
     { icon: 'file-plus', label: 'New letter', onClick: () => leave(PATHS.form) },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },
-  ]
+  ].filter((tool) => tool.visible === undefined || tool.visible)
 
   const reasons = REASONS.filter((item) => form[item.key])
   const hasReason =
