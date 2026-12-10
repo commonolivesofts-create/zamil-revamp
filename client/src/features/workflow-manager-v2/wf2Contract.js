@@ -837,13 +837,15 @@ export const WORKLIST_TABS = Object.freeze([
   'HISTORY',
 ])
 export const DECISION_ACTIONS = Object.freeze(['APPROVE', 'REJECT', 'RETURN'])
-export const NOTIFICATION_EVENTS = Object.freeze([
-  'TASK_ASSIGNED',
-  'APPROVED',
-  'REJECTED',
-  'RETURNED',
-  'CANCELLED',
-])
+const NOTIFICATION_EVENT_CODE = /^[A-Z][A-Z0-9_]{0,23}$/
+
+function notificationEventCode(value) {
+  // Event codes can be extended by feature modules. Unknown well-formed codes
+  // are rendered with the generic notification presentation instead of
+  // invalidating the entire notification list.
+  check(typeof value === 'string' && NOTIFICATION_EVENT_CODE.test(value))
+  return value
+}
 
 export function readWorklistItem(value) {
   check(isObject(value))
@@ -891,7 +893,7 @@ export function readNotification(value) {
     instanceId: id(value.instanceId),
     stageId: optionalId(value.stageId),
     taskId: optionalId(value.taskId),
-    eventCode: oneOf(NOTIFICATION_EVENTS)(value.eventCode),
+    eventCode: notificationEventCode(value.eventCode),
     createdAt: instant(value.createdAt),
     readAt: instant(value.readAt),
     formName: string(value.formName),

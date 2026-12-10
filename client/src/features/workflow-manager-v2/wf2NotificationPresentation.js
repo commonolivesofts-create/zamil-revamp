@@ -65,6 +65,16 @@ export function notificationEvent(eventCode) {
   )
 }
 
+export function notificationSummary(notification = {}) {
+  return [notification.formName, notification.reference].filter(Boolean).join(' · ') || 'Workflow request'
+}
+
+export function notificationDetailsLabel(notification = {}) {
+  const event = notificationEvent(notification.eventCode)
+  const status = notification.readAt ? 'Read' : 'Unread'
+  return `${event.title}: ${notificationSummary(notification)}. ${status}. View details.`
+}
+
 export function isPriorityNotification(notification) {
   return notification?.eventCode === 'TASK_ASSIGNED'
 }

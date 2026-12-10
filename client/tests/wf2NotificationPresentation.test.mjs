@@ -5,6 +5,8 @@ import {
   countPriorityUnread,
   groupNotificationsByDay,
   isPriorityNotification,
+  notificationDetailsLabel,
+  notificationSummary,
 } from '../src/features/workflow-manager-v2/wf2NotificationPresentation.js'
 
 const now = new Date('2026-12-01T12:00:00.000Z')
@@ -43,5 +45,25 @@ test('groups activity into Today, Yesterday, and Earlier', () => {
   assert.deepEqual(
     groupNotificationsByDay(items, now).map(([label]) => label),
     ['Today', 'Yesterday', 'Earlier'],
+  )
+})
+
+test('notification detail labels identify the request and read state', () => {
+  const first = {
+    eventCode: 'TASK_ASSIGNED',
+    formName: 'Recruitment request',
+    reference: 'REQ-42',
+    readAt: null,
+  }
+  const second = { ...first, reference: 'REQ-43', readAt: '2026-12-01T10:00:00.000Z' }
+
+  assert.equal(notificationSummary(first), 'Recruitment request · REQ-42')
+  assert.equal(
+    notificationDetailsLabel(first),
+    'Approval needed: Recruitment request · REQ-42. Unread. View details.',
+  )
+  assert.equal(
+    notificationDetailsLabel(second),
+    'Approval needed: Recruitment request · REQ-43. Read. View details.',
   )
 })
