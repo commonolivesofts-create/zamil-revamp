@@ -20134,12 +20134,13 @@ components:
             - 'null'
           pattern: ^[1-9][0-9]{0,18}$
         eventCode:
-          enum:
-            - TASK_ASSIGNED
-            - APPROVED
-            - REJECTED
-            - RETURNED
-            - CANCELLED
+          type: string
+          maxLength: 24
+          pattern: '^[A-Z][A-Z0-9_]{0,23}$'
+          description: >-
+            Stable notification event code. Known values include TASK_ASSIGNED, APPROVED, REJECTED,
+            RETURNED, CANCELLED, ACTIVITY_ASSIGNED and ACTIVITIES_DONE. Consumers should display
+            unrecognized well-formed codes as generic workflow updates.
         createdAt:
           type: string
           format: date-time
