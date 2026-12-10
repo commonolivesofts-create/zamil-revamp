@@ -45,8 +45,10 @@ const services = (client) => createHrRecruitmentServices({ client })
 test('offer detail and report preserve saved completion and actual acceptance as separate statuses', async () => {
   for (const [stored, expected] of [
     ['Incomplete', 'INCOMPLETE'],
-    ['Complete', 'COMPLETE'],
-    ['Completed', 'COMPLETE'],
+    ['Complete', 'DRAFT'], // legacy saved offer
+    ['Draft', 'DRAFT'],
+    ['Sent', 'SENT'],
+    ['Completed', 'COMPLETED'],
     ['Accepted', 'ACCEPTED'],
   ]) {
     const data = {

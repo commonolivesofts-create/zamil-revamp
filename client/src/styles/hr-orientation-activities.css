@@ -1,0 +1,120 @@
+/* Orientation activities: a department head's sign-off list. */
+.zrv-oa-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-solid);
+}
+.zrv-oa-tab {
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.zrv-oa-tab[aria-selected='true'] {
+  background: var(--surface-2, var(--surface));
+  color: var(--text);
+  font-weight: 600;
+}
+.zrv-oa-state {
+  margin: 12px 0;
+  color: var(--muted);
+}
+.zrv-oa-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-oa-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-solid);
+}
+.zrv-oa-card__main,
+.zrv-oa-card__act {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.zrv-oa-card__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+.zrv-oa-card__who {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text);
+}
+.zrv-oa-card__meta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.zrv-oa-card__label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.zrv-oa-card textarea {
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+.zrv-oa-card__error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--danger);
+}
+.zrv-oa-card__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.zrv-oa-badge {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.zrv-oa-badge--completed {
+  border-color: var(--mint);
+}
+.zrv-oa-badge--not_completed {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+@media (max-width: 760px) {
+  .zrv-oa-card {
+    grid-template-columns: 1fr;
+  }
+  .zrv-oa-card__buttons button {
+    flex: 1 1 140px;
+    min-height: 44px;
+  }
+}

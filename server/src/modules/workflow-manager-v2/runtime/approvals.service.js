@@ -250,6 +250,8 @@ export function createApprovalsService({
         status,
         actorUserId,
         cycleNo: instance.cycleNo,
+        // Lets a form attach its own follow-up notifications to this request.
+        instanceId: instance.instanceId,
       });
     } catch (error) {
       logger.error(

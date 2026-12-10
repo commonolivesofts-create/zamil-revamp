@@ -7,8 +7,10 @@ import {
   criteriaQuerySchema,
   emptyBodySchema,
   emptyQuerySchema,
+  dueQuerySchema,
   employeeDetailsQuerySchema,
   employeesQuerySchema,
+  newHireQuerySchema,
   headerIdParams,
   listQuerySchema,
   countsBody,
@@ -49,6 +51,8 @@ export function createProbationEvaluationRouter({
   router.get('/lookups/form-types', ...read(), controller.formTypes);
   router.get('/lookups/criteria', ...read({ query: criteriaQuerySchema }), controller.criteria);
   router.get('/lookups/employees', ...read({ query: employeesQuerySchema }), controller.employees);
+  router.get('/lookups/due', ...read({ query: dueQuerySchema }), controller.due);
+  router.get('/lookups/new-hire', ...read({ query: newHireQuerySchema }), controller.newHire);
   router.get('/lookups/requestor', ...read(), controller.requestor);
   router.get(
     '/lookups/employee-details',

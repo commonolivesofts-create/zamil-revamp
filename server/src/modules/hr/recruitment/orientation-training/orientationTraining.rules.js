@@ -36,6 +36,17 @@ export function statusLabel(value) {
  */
 export const isEditable = (value) => ['Draft', 'Rejected'].includes(statusLabel(value));
 
+/**
+ * Activities whose department head was not chosen from the managers list (no employee number).
+ * Every activity needs one before submit: that head signs it off once the schedule is approved.
+ * Drafts may leave it blank.
+ */
+export const activitiesWithoutHead = (lines = []) =>
+  lines.filter((line) => !line.departmentHeadEmpNo).map((line) => line.department);
+
+/** Outcomes a department head can record on an activity of an approved schedule. */
+export const ACTIVITY_OUTCOMES = Object.freeze(['COMPLETED', 'NOT_COMPLETED']);
+
 /** Orientation Days: legacy Math.ceil((to - from) / 1 day), so the same day is 0. */
 export function orientationDays(fromDate, toDate) {
   if (!fromDate || !toDate) return null;

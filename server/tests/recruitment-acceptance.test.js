@@ -10,12 +10,13 @@ function fixture({
   approval = 'Approved',
   auditFail = false,
   headcount = null,
+  offerStatus = 'Sent',
 } = {}) {
   let state = {
     offers: ['10', '11', '12', '13'].map((headerId) => ({
       headerId,
       reqNo: '20',
-      status: 'Incomplete',
+      status: offerStatus,
       offerDate: '2020-01-01',
     })),
     requisition: {
@@ -36,7 +37,7 @@ function fixture({
     findRequisitionsForAcceptance: async () =>
       Array.from({ length: links }, () => ({ ...state.requisition })),
     countAcceptedOffers: async () =>
-      state.offers.filter((offer) => offer.status === 'Accepted').length,
+      state.offers.filter((offer) => offer.status === 'Completed').length,
     recordAcceptance: async (_c, { headerId, acceptedDate, requisitionStatus }) => {
       state.requisition.RECRUITMENT_STATUS = requisitionStatus;
       if (requisitionStatus === 'Accepted') state.requisition.ACCEPTED_DATE = acceptedDate;
@@ -44,7 +45,7 @@ function fixture({
       Object.assign(
         state.offers.find((offer) => offer.headerId === headerId),
         {
-          status: 'Accepted',
+          status: 'Completed',
           acceptedDate,
         },
       );
@@ -84,7 +85,7 @@ describe('offer acceptance and requisition fulfillment', () => {
       /audit write failed/,
     );
     assert.equal(f.state().requisition.RECRUITMENT_STATUS, 'Open');
-    assert.equal(f.state().offers[0].status, 'Incomplete');
+    assert.equal(f.state().offers[0].status, 'Sent');
     assert.equal(f.state().events.length, 0);
   });
   it('records the real acceptance date atomically without changing approval or closing recruitment', async () => {
@@ -93,7 +94,7 @@ describe('offer acceptance and requisition fulfillment', () => {
     assert.equal(f.state().requisition.ACCEPTED_DATE, '2020-01-02');
     assert.equal(f.state().requisition.RECRUITMENT_STATUS, 'Accepted');
     assert.equal(f.state().requisition.approval, 'Approved');
-    assert.equal(f.state().offers[0].status, 'Accepted');
+    assert.equal(f.state().offers[0].status, 'Completed');
     assert.equal(f.state().events[0].actorUserId, '1');
     assert.equal(f.state().events[0].details.oldValue, 'Open');
     assert.equal(f.state().events[0].details.newValue, 'Accepted');
@@ -165,6 +166,21 @@ describe('offer acceptance and requisition fulfillment', () => {
         code: 'INVALID_ACCEPTANCE_DATE',
       });
     }
+  });
+
+  it('refuses to record acceptance for an offer that was never sent', async () => {
+    const f = fixture({ offerStatus: 'Draft' });
+    await assert.rejects(f.service.accept({ userId: '1' }, '10', { acceptedDate: '2020-01-02' }), {
+      code: 'OFFER_NOT_SENT',
+      statusCode: 409,
+    });
+    assert.equal(f.state().offers[0].status, 'Draft');
+  });
+
+  it('records acceptance for a candidate-accepted offer as Completed', async () => {
+    const f = fixture({ offerStatus: 'Accepted' });
+    await f.service.accept({ userId: '1' }, '10', { acceptedDate: '2020-01-02' });
+    assert.equal(f.state().offers[0].status, 'Completed');
   });
 
   it('rolls back the requisition update if the offer write fails', async () => {

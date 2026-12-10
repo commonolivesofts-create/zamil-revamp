@@ -29,7 +29,7 @@ export async function insertHeader(connection, h) {
         PERSONAL_SPEC_TOTAL, PERSONAL_SPEC_RESULT, JOB_COMPETENCY_TOTAL, JOB_COMPETENCY_RESULT,
         CREATED_BY, CREATION_DATE, ATTRIBUTE3, ATTRIBUTE4, ATTRIBUTE5, STATUS,
         INTERVIEWEDBY2, INTERVIEWEDBY3, LOCATION, CURR_EMPLOYER, JOINING, MAJOR, DIVISION,
-        CUR_SAL_BASIC, EXP_SAL_BASIC, CUR_SAL_TOTAL, EXP_SAL_TOTAL)
+        CUR_SAL_BASIC, EXP_SAL_BASIC, CUR_SAL_TOTAL, EXP_SAL_TOTAL, CANDIDATE_EMAIL)
      VALUES
        (:uuid, :candidateName, :positionName, :nationality, :maritalStatus, NVL(:age, 0),
         TO_DATE(:interviewDate, 'DD-Mon-YY'), :interviewTime, :interviewType, :secondaryEducation, :secondaryEducationChk,
@@ -38,7 +38,7 @@ export async function insertHeader(connection, h) {
         :createdBy, SYSDATE, :attribute3, :requisitionNo, :candidateSource, :status,
         :interviewedBy2, :interviewedBy3, :location, :currentEmployer,
         TO_DATE(:joining, 'DD-Mon-YY'), :major, :division,
-        :curSalBasic, :expSalBasic, :curSalTotal, :expSalTotal)
+        :curSalBasic, :expSalBasic, :curSalTotal, :expSalTotal, :candidateEmail)
      RETURNING HEADER_ID INTO :headerId`,
     { ...h, headerId: { dir: oracledb.BIND_OUT, type: oracledb.STRING } },
   );
@@ -107,6 +107,7 @@ export async function insertEvaluation(connection, e) {
 const mapHeader = (row) => ({
   headerId: row.HEADER_ID,
   candidateName: row.CANDIDATE_NAME,
+  candidateEmail: row.CANDIDATE_EMAIL ?? null,
   positionName: row.POSITION_NAME,
   requisitionNo: row.ATTRIBUTE4,
   candidateSource: row.ATTRIBUTE5,
@@ -152,7 +153,7 @@ const HEADER_COLUMNS = `
   INT.SECONDARY_EDUCATION, INT.SECONDARY_EDUCATION_CHK, INT.LAST_POSITION_HELD, INT.COMPANY_NAME,
   INT.RELEVANT_YEARS_EXPERIENCE, INT.LOCATION, INT.CURR_EMPLOYER,
   TO_CHAR(INT.JOINING, 'DD-Mon-YY') AS JOINING, INT.MAJOR, INT.DIVISION,
-  INT.CUR_SAL_BASIC, INT.EXP_SAL_BASIC, INT.CUR_SAL_TOTAL, INT.EXP_SAL_TOTAL,
+  INT.CUR_SAL_BASIC, INT.EXP_SAL_BASIC, INT.CUR_SAL_TOTAL, INT.EXP_SAL_TOTAL, INT.CANDIDATE_EMAIL,
   INT.INTERVIEWED_BY, INT.INTERVIEWEDBY2, INT.INTERVIEWEDBY3, INT.STATUS, INT.INT_NO,
   INT.PERSONAL_SPEC_TOTAL, INT.PERSONAL_SPEC_RESULT, INT.JOB_COMPETENCY_TOTAL, INT.JOB_COMPETENCY_RESULT,
   INT.CREATION_DATE, INT.LAST_UPDATE_DATE,
@@ -457,6 +458,7 @@ export async function updateHeaderSection(connection, h) {
             EXP_SAL_BASIC = :expSalBasic,
             CUR_SAL_TOTAL = :curSalTotal,
             EXP_SAL_TOTAL = :expSalTotal,
+            CANDIDATE_EMAIL = :candidateEmail,
             LAST_UPDATED_BY = :updatedBy,
             LAST_UPDATE_LOGIN = :updatedBy,
             LAST_UPDATE_DATE = SYSDATE

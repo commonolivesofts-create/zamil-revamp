@@ -57,6 +57,7 @@ export const HR_FIELDS = Object.freeze(
     ['expectedJoiningDate', 'date', {}],
     ['interviewTypeCode', 'select', { required: true, lookup: 'interviewTypes' }],
     ['candidateName', 'text', { required: true }],
+    ['candidateEmail', 'email', {}],
     ['candidateSource', 'select', { required: true, lookup: 'candidateSources' }],
     ['candidateAge', 'number', { min: 18, max: 70 }],
     ['nationality', 'text', {}],
@@ -84,6 +85,7 @@ export const isReasonableInterviewDate = (value) => {
 
 const INTERVIEW_API_FIELDS = {
   candidateName: 'candidateName',
+  candidateEmail: 'candidateEmail',
   candidateSource: 'candidateSource',
   requisitionNo: 'requisitionNumber',
   positionName: 'requisitionNumber',
@@ -439,6 +441,7 @@ export function validateInterview(form, { candidateSourceRequired = true } = {})
   for (const [key, limit] of Object.entries({
     requisitionNumber: 50,
     candidateName: 200,
+    candidateEmail: 240,
     nationality: 100,
     location: 100,
     major: 100,
@@ -447,6 +450,10 @@ export function validateInterview(form, { candidateSourceRequired = true } = {})
   })) {
     check(key, form[key], limit, text.labels[key])
   }
+  // The employment offer letter is later e-mailed to this address.
+  const email = String(form.candidateEmail ?? '').trim()
+  if (email && !errors.candidateEmail && !/^[^s@]+@[^s@]+.[^s@]+$/.test(email))
+    errors.candidateEmail = 'Enter a valid e-mail address, for example name@example.com.'
   for (const [group, keys] of [
     ['spec', SPEC_KEYS],
     ['comp', COMP_KEYS],

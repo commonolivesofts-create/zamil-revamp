@@ -233,11 +233,13 @@ test('creating an offer requires an approved, passed assessment and carries its 
     candidateName: 'Candidate',
     positionName: 'Inspector',
     requisitionNo: 'PR-100',
+    candidateEmail: 'candidate@example.com',
   }
   assert.deepEqual(offerCandidateFields(candidate), {
     candidateNameEn: 'Candidate',
     position: 'Inspector',
     intNo: 'IA-100',
+    candidateEmail: 'candidate@example.com',
     reqNo: 'PR-100',
   })
   const secondCandidateWithSameName = { ...candidate, intNo: 'IA-101', requisitionNo: 'PR-101' }
@@ -534,7 +536,7 @@ test('offer optional Arabic conversion and post-save follow-up do not trigger un
   form.benefits.start = { en: TODAY, ar: '٢٠/١١/٢٠٢٦', linked: true }
   const saved = await offers.save(null, form)
   assert.equal(saved.offerId, '88')
-  assert.equal(saved.status, 'COMPLETE')
+  assert.equal(saved.status, 'DRAFT')
   const followUpGet = calls.find((c) => c.method === 'GET' && c.path === '/hr/employment-offers/88')
   assert.equal(followUpGet?.options.retryRead, false)
   assert.equal(typeof recordWorkflowApi.forPath, 'function')

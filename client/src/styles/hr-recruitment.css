@@ -507,6 +507,43 @@
   background: color-mix(in srgb, var(--amber) 16%, transparent);
   color: var(--amber-text);
 }
+.zrv-hr-pill.zrv-hr-is-bad {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+
+/* Probation form: new-hire context (probation end + orientation outcomes). */
+.zrv-hr-newhire {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.zrv-hr-newhire__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.zrv-hr-newhire__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-hr-newhire__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.zrv-hr-newhire__list small {
+  flex-basis: 100%;
+  color: var(--muted);
+}
 
 /* step track */
 .zrv-hr-track {

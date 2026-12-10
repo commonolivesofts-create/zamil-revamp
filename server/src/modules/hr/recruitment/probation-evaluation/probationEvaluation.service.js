@@ -9,6 +9,8 @@ import { cachedCounts } from '../../../../shared/cache/cachedCounts.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { parsePermission } from '../../../access-control/authorization.service.js';
 import * as defaultRepository from './probationEvaluation.repository.js';
+import * as defaultOrientationRepository from '../orientation-training/orientationTraining.repository.js';
+import { riyadhTodayIso } from '../../../../shared/utils/date.js';
 import {
   isProbationApprovalParticipant,
   PROBATION_FORM_CODE,
@@ -17,6 +19,7 @@ import {
   evaluationResult,
   fromStoredDate,
   isEditable,
+  probationDueDate,
   ratingTotal,
   submitProblems,
   toStoredDate,
@@ -70,8 +73,31 @@ export function createProbationEvaluationService({
   // `authorizationService.holds`; denies by default so a missing wiring never widens access.
   holds = async () => false,
   countsCache,
+  orientationRepository = defaultOrientationRepository,
+  today = riyadhTodayIso,
 }) {
   const read = (work) => withConnection(POOLS.LOW, work);
+
+  /** The latest orientation of an employee with each activity's outcome, or null. */
+  async function orientationSummary(connection, empNo) {
+    const headerId = await orientationRepository.findLatestScheduleForEmployee(connection, empNo);
+    if (!headerId) return null;
+    const table = orientationRepository.TABLES.N;
+    const header = await orientationRepository.findHeader(connection, table, headerId);
+    const lines = await orientationRepository.listLines(connection, table, headerId);
+    return {
+      headerId,
+      reference: header?.reference ?? null,
+      status: header?.status ?? null,
+      activities: lines.map((line) => ({
+        activity: line.department,
+        departmentHead: line.departmentHead,
+        fromDate: line.fromDate,
+        activityStatus: line.activityStatus ?? null,
+        activityRemarks: line.activityRemarks ?? null,
+      })),
+    };
+  }
 
   /**
    * Record-level access by ID: the creator, HR, same-department VIEW, and (for GET only) a V2
@@ -457,6 +483,54 @@ export function createProbationEvaluationService({
 
     requestor(actor) {
       return read((connection) => repository.findRequestor(connection, actor.employeeNumber));
+    },
+
+    /**
+     * New hires of the actor's hierarchy whose probation ends within `withinDays` (or has ended)
+     * and who have no evaluation yet. The end is the joining date plus the employment offer's
+     * probationary period (3 months when unknown). Computed on read; there is no scheduler.
+     */
+    async dueEvaluations(actor, { withinDays = 30 } = {}) {
+      if (!actor.employeeNumber) return [];
+      const candidates = await read((connection) =>
+        repository.listProbationCandidates(connection, { employeeNumber: actor.employeeNumber }),
+      );
+      const now = today();
+      const horizon = new Date(`${now}T00:00:00Z`);
+      horizon.setUTCDate(horizon.getUTCDate() + withinDays);
+      const limit = horizon.toISOString().slice(0, 10);
+      return candidates
+        .map((candidate) => {
+          const dueDate = probationDueDate(candidate.joiningDate, candidate.probationaryPeriod);
+          return { ...candidate, dueDate, overdue: Boolean(dueDate && dueDate < now) };
+        })
+        .filter((candidate) => candidate.dueDate && candidate.dueDate <= limit)
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    },
+
+    /**
+     * Prefill for a new evaluation of one employee of the actor's hierarchy: the employee's name
+     * (the form's legacy key), joining date, probation end and their orientation outcomes.
+     */
+    async newHireContext(actor, empNo) {
+      return read(async (connection) => {
+        const subject = await repository.findHierarchyEmployee(connection, {
+          employeeNumber: actor.employeeNumber,
+          subjectNumber: empNo,
+        });
+        if (!subject) throw notInHierarchy();
+        const employee = await orientationRepository.findEmployeeDetails(connection, empNo);
+        const joiningDate = employee?.startDate ?? null;
+        const probationaryPeriod = await repository.findProbationaryPeriod(connection, empNo);
+        return {
+          employeeNumber: subject.employeeNumber,
+          fullName: subject.fullName,
+          joiningDate,
+          dueDate: probationDueDate(joiningDate, probationaryPeriod),
+          probationaryPeriod,
+          orientation: await orientationSummary(connection, empNo),
+        };
+      });
     },
 
     // Legacy getEmpDetails, limited to the employees the select offers (the actor's hierarchy).

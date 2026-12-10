@@ -24,6 +24,7 @@ export const MfaEnrollmentPage = lazy(() => import('@/pages/auth/MfaEnrollmentPa
 export const MfaReplacementPage = lazy(() => import('@/pages/auth/MfaReplacementPage.jsx'))
 export const PasswordSetupPage = lazy(() => import('@/pages/auth/PasswordSetupPage.jsx'))
 export const PasswordResetPage = lazy(() => import('@/pages/auth/PasswordResetPage.jsx'))
+export const OfferAcceptPage = lazy(() => import('@/pages/offer/OfferAcceptPage.jsx'))
 export const MfaRecoveryPage = lazy(() => import('@/pages/auth/MfaRecoveryPage.jsx'))
 export const ChangePasswordPage = lazy(() => import('@/pages/auth/ChangePasswordPage.jsx'))
 // Security administration (Stage 3).
@@ -89,6 +90,9 @@ export const OrientationPage = lazy(
 )
 export const OrientationReportPage = lazy(
   () => import('@/features/hr/recruitment/orientation-training/OrientationReportPage.jsx'),
+)
+export const OrientationActivitiesPage = lazy(
+  () => import('@/features/hr/recruitment/orientation-training/OrientationActivitiesPage.jsx'),
 )
 export const ProbationPage = lazy(
   () => import('@/features/hr/recruitment/probation-evaluation/ProbationPage.jsx'),

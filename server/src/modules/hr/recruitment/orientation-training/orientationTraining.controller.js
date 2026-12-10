@@ -20,6 +20,21 @@ export function createOrientationTrainingController({ orientationTrainingService
         await orientationTrainingService.get(req.auth, req.params.headerId, req.query.flag),
       );
     },
+    async myActivities(req, res) {
+      sendSuccess(res, await orientationTrainingService.myActivities(req.auth, req.query));
+    },
+    async recordActivityOutcome(req, res) {
+      const { headerId, lineId } = req.params;
+      sendSuccess(
+        res,
+        await orientationTrainingService.recordActivityOutcome(
+          req.auth,
+          headerId,
+          lineId,
+          req.body,
+        ),
+      );
+    },
     async submit(req, res) {
       sendSuccess(
         res,

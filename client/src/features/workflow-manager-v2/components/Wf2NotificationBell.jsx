@@ -13,6 +13,7 @@ import {
   groupNotificationsByDay,
   isPriorityNotification,
   notificationEvent,
+  notificationPath,
 } from '../wf2NotificationPresentation.js'
 import { wf2Service } from '../wf2Service.js'
 import '@/styles/report-table.css'
@@ -137,7 +138,7 @@ function NotificationRows({
                                   : 'Mark read'}
                               </button>
                             )}
-                            <Link to={PATHS.request(notification.instanceId)} onClick={onNavigate}>
+                            <Link to={notificationPath(notification, PATHS.request)} onClick={onNavigate}>
                               {event.action}
                             </Link>
                           </span>
@@ -452,9 +453,7 @@ function NotificationTable({
                     )}
 
                     <Link
-                      to={PATHS.request(
-                        notification.instanceId,
-                      )}
+                      to={notificationPath(notification, PATHS.request)}
                       onClick={onNavigate}
                     >
                       {event.action}
@@ -534,7 +533,7 @@ function NotificationDetail({ notification, onBack, onNavigate }) {
       </dl>
       <Link
         className="zrv-wf2-notification-detail-action"
-        to={PATHS.request(notification.instanceId)}
+        to={notificationPath(notification, PATHS.request)}
         onClick={onNavigate}
       >
         {event.action}
@@ -579,7 +578,7 @@ function NotificationPreview({ notification, onBack, onNavigate }) {
           View full notification
         </Link>
         <Link
-          to={PATHS.request(notification.instanceId)}
+          to={notificationPath(notification, PATHS.request)}
           onClick={onNavigate}
           className="zrv-wf2-notification-detail-action"
         >

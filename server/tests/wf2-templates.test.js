@@ -348,7 +348,6 @@ describe('V2 template rules and rendering', () => {
     assert.ok(html.includes('Completed'), 'kpi.group rendered');
     assert.ok(html.includes('One-Time Verification Code'), 'sec.otp title rendered');
   });
-
   it('produces valid unified Zamil Design System configs across all 12 workflow events', () => {
     for (const eventCode of TEMPLATE_EVENTS) {
       const cfg = globalTemplateConfigFor(eventCode, { isGlobal: true });
