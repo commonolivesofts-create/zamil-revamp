@@ -3,6 +3,8 @@ import { createRequireCsrfToken } from '../../../../middleware/csrf.js';
 import { validate } from '../../../../middleware/validate.js';
 import { createOrientationTrainingController } from './orientationTraining.controller.js';
 import {
+  activitiesQuerySchema,
+  activityOutcomeBody,
   createBodySchema,
   emptyBodySchema,
   emptyQuerySchema,
@@ -58,6 +60,21 @@ export function createOrientationTrainingRouter({
     controller.employeeDetails,
   );
   router.get('/lookups/skills', ...read({ query: skillsQuerySchema }), controller.skills);
+  // Department heads sign off activities assigned to them on approved schedules. Like a workflow
+  // task, access comes from the assignment (checked per line in the service), not a permission key.
+  router.get(
+    '/activities/mine',
+    authenticate,
+    validate({ query: activitiesQuerySchema }),
+    controller.myActivities,
+  );
+  router.put(
+    '/:headerId/lines/:lineId/outcome',
+    authenticate,
+    requireCsrfToken,
+    validate({ params: lineIdParams, query: emptyQuerySchema, body: activityOutcomeBody }),
+    controller.recordActivityOutcome,
+  );
   router.post('/', ...write('CREATE', { body: createBodySchema }), controller.create);
   router.delete(
     '/:headerId/lines/:lineId',

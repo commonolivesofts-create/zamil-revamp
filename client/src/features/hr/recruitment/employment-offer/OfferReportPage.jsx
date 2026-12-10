@@ -190,7 +190,9 @@ export default function OfferReportPage() {
     plural: 'offers',
     // Accepted offers cannot be deleted (the backend refuses them too).
     canDelete: (row) =>
-      row.status === 'ACCEPTED' ? 'Accepted offers cannot be deleted.' : undefined,
+      row.status === 'ACCEPTED' || row.status === 'COMPLETED'
+        ? 'Accepted offers cannot be deleted.'
+        : undefined,
   })
 
   return (

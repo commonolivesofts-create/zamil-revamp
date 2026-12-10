@@ -64,7 +64,42 @@ const FIELDS = [
   { key: 'search', label: INSIGHT_TEXT.search, type: 'search', placeholder: R.search },
   { key: 'dateFrom', label: R.from, type: 'date' },
   { key: 'dateTo', label: R.to, type: 'date' },
+  // Department-head sign-off of approved Production schedules.
+  {
+    key: 'activity',
+    label: 'Activities',
+    type: 'select',
+    options: [
+      { value: 'OPEN', label: 'Open' },
+      { value: 'OVERDUE', label: 'Overdue' },
+      { value: 'FINISHED', label: 'Finished' },
+    ],
+  },
 ]
+const ACTIVITY_LABEL = Object.freeze({
+  PENDING: 'Pending',
+  COMPLETED: 'Completed',
+  NOT_COMPLETED: 'Not completed',
+})
+const ACTIVITY_TONE = Object.freeze({ PENDING: 'warn', COMPLETED: 'ok', NOT_COMPLETED: 'bad' })
+// "4/6 done", plus not-completed and overdue counts; a dash until heads can sign off.
+function activityProgress(row) {
+  const progress = row.activityProgress
+  if (!progress?.total) return COMMON_TEXT.dash
+  const done = progress.completed + progress.notCompleted
+  const tone = progress.overdue ? 'bad' : progress.pending ? 'warn' : 'ok'
+  const extra = [
+    progress.notCompleted ? `${progress.notCompleted} not completed` : '',
+    progress.overdue ? `${progress.overdue} overdue` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <Pill tone={tone}>
+      {done}/{progress.total} done{extra ? ` · ${extra}` : ''}
+    </Pill>
+  )
+}
 // The legacy report columns (nht_list.php).
 const COLUMNS = [
   { key: 'reference', label: R.reference, sort: 'HEADER_ID', render: (row) => row.scheduleNumber },
@@ -99,6 +134,7 @@ const COLUMNS = [
     label: R.status,
     render: (row) => <Pill tone={statusTone(row.status)}>{statusLabel(row.status)}</Pill>,
   },
+  { key: 'activityProgress', label: 'Activities', render: activityProgress },
 ]
 
 const step = (key, count, pick) => ({
@@ -261,6 +297,11 @@ function OrientationTrainingDetails({ row }) {
                       {date(line.fromDate)} – {date(line.toDate)}
                     </p>
                   </div>
+                  {line.activityStatus && (
+                    <Pill tone={ACTIVITY_TONE[line.activityStatus] ?? 'warn'}>
+                      {ACTIVITY_LABEL[line.activityStatus] ?? line.activityStatus}
+                    </Pill>
+                  )}
                 </header>
                 {drawerFacts(
                   [
@@ -275,6 +316,12 @@ function OrientationTrainingDetails({ row }) {
                   <div className="zrv-ir-orientation-remark">
                     <span>{T.labels.remark}</span>
                     <p>{line.remarks}</p>
+                  </div>
+                )}
+                {line.activityRemarks && (
+                  <div className="zrv-ir-orientation-remark">
+                    <span>Department head’s remarks</span>
+                    <p>{line.activityRemarks}</p>
                   </div>
                 )}
               </article>
@@ -382,9 +429,10 @@ export default function OrientationReportPage() {
         create={CREATE}
         openLabel={R.detail.open}
         empty={R.empty}
-        initial={{ flag, status: '', search: '', dateFrom: '', dateTo: '' }}
+        initial={{ flag, status: '', search: '', dateFrom: '', dateTo: '', activity: '' }}
         required={['flag']}
-        fields={FIELDS}
+        // Activity sign-off exists only on Production (Plant) schedules.
+        fields={flag === 'N' ? FIELDS : FIELDS.filter((field) => field.key !== 'activity')}
         columns={COLUMNS}
         cards={CARDS}
         groups={dateGroups}

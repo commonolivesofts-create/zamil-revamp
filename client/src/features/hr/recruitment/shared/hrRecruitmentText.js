@@ -969,6 +969,7 @@ export const INTERVIEW_TEXT = Object.freeze({
     expectedJoiningDate: 'Joining date',
     interviewTypeCode: 'Type',
     candidateName: 'Name',
+    candidateEmail: 'E-mail',
     candidateSource: 'Candidate source',
     candidateAge: 'Age',
     nationality: 'Nationality',
@@ -1150,8 +1151,10 @@ export const OFFER_TEXT = Object.freeze({
   duplicateOfferCheckUnavailable: 'Could not check whether this interview already has an offer.',
   status: Object.freeze({
     INCOMPLETE: 'Incomplete',
-    COMPLETE: 'Completed',
-    ACCEPTED: 'Offer Accepted',
+    DRAFT: 'Draft',
+    SENT: 'Sent',
+    ACCEPTED: 'Accepted by candidate',
+    COMPLETED: 'Completed',
   }),
   labels: Object.freeze({
     position: 'Position offered',

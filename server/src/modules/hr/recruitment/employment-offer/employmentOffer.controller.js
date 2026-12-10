@@ -18,6 +18,9 @@ export function createEmploymentOfferController({ employmentOfferService }) {
     async get(req, res) {
       sendSuccess(res, await employmentOfferService.get(req.params.headerId, req.auth));
     },
+    async onboarding(req, res) {
+      sendSuccess(res, await employmentOfferService.onboarding(req.auth, req.params.headerId));
+    },
     async accept(req, res) {
       sendSuccess(
         res,
@@ -25,7 +28,12 @@ export function createEmploymentOfferController({ employmentOfferService }) {
       );
     },
     async send(req, res) {
-      sendSuccess(res, await employmentOfferService.send(req.auth, req.params.headerId, req.body));
+      sendSuccess(
+        res,
+        await employmentOfferService.send(req.auth, req.params.headerId, req.body ?? {}, {
+          letterPdf: req.file?.buffer ?? null,
+        }),
+      );
     },
     async versions(req, res) {
       sendSuccess(res, await employmentOfferService.versions(req.auth, req.params.headerId));

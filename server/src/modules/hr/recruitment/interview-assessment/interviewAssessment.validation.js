@@ -180,6 +180,8 @@ const evaluationSchema = Joi.object({
  */
 export const writeBodySchema = Joi.object({
   candidateName: dbText(200, { required: true }),
+  // Where the employment offer letter is later e-mailed (required before the offer is sent).
+  candidateEmail: Joi.string().trim().lowercase().email({ tlds: false }).max(240).allow('', null),
   candidateSource: Joi.string()
     .valid(...CANDIDATE_SOURCE_CODES)
     .allow('')

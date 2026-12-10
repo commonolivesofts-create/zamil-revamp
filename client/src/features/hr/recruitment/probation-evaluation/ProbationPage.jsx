@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
 import { recordFeedback } from '@/components/feedback/actionFeedback.js'
@@ -101,6 +101,14 @@ function ProbationEditor({ lookups, record: savedRecord }) {
   const [criteria, setCriteria] = useState({ status: savedRecord ? 'ready' : 'idle', items: [] })
   const employeeRequest = useRef(0)
   const criteriaRequest = useRef(0)
+  const [newHire, setNewHire] = useState(null)
+  const { search } = useLocation()
+  const [prefillEmpNo] = useState(() => {
+    if (savedRecord) return ''
+    const value = new URLSearchParams(search).get('empNo') ?? ''
+    return /^\d{1,15}$/.test(value) ? value : ''
+  })
+  const prefilled = useRef(false)
   const [saving, setSaving] = useState(false)
   const [dialog, setDialog] = useState(null)
   const saved = Boolean(record)
@@ -157,12 +165,26 @@ function ProbationEditor({ lookups, record: savedRecord }) {
     if (employee?.employeeNumber === item.employeeNumber && employeeStatus === 'ready') return
     const request = ++employeeRequest.current
     setEmployeeStatus('loading')
+    setNewHire(null)
     patch({ employee: item, formDate: '' })
     try {
       const details = await service.employeeDetails(item.name)
       if (request !== employeeRequest.current) return
       patch({ employee: details, formDate: details.startDate || '' })
       setEmployeeStatus('ready')
+      // New-hire journey: suggest the period (joining date → probation end from the offer) and
+      // show the orientation outcomes. Optional: the form works the same without it.
+      service
+        .newHireContext(details.employeeNumber || item.employeeNumber)
+        .then((context) => {
+          if (request !== employeeRequest.current || !context) return
+          setNewHire(context)
+          patch((current) => ({
+            fromDate: current.fromDate || context.joiningDate || '',
+            toDate: current.toDate || context.dueDate || '',
+          }))
+        })
+        .catch(() => {})
     } catch (error) {
       if (request !== employeeRequest.current) return
       setEmployeeStatus('error')
@@ -172,6 +194,21 @@ function ProbationEditor({ lookups, record: savedRecord }) {
       )
     }
   }
+  // ?empNo= (offer journey, due list, orientation report): start with that new hire selected.
+  useEffect(() => {
+    if (!prefillEmpNo || prefilled.current) return
+    prefilled.current = true
+    service
+      .newHireContext(prefillEmpNo)
+      .then((context) => {
+        if (context?.fullName)
+          void selectEmployee({ employeeNumber: context.employeeNumber, name: context.fullName })
+      })
+      .catch((error) =>
+        editor.showProblem(error?.message || 'Could not load the selected new hire.'),
+      )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefillEmpNo])
   // Legacy showDropInfo replaces criteria when the form type changes, never on a same-type reselect.
   const selectFormType = async (option) => {
     const formType = option.code
@@ -501,6 +538,7 @@ function ProbationEditor({ lookups, record: savedRecord }) {
                 Select the form type again to retry loading its criteria.
               </p>
             )}
+            {!saved && newHire && <NewHireSummary context={newHire} />}
           </>
         )}
         {step === 1 && (
@@ -691,6 +729,47 @@ const when = (value) =>
         minute: '2-digit',
       })
     : ''
+
+const ACTIVITY_TEXT = Object.freeze({
+  COMPLETED: ['Completed', 'ok'],
+  NOT_COMPLETED: ['Not completed', 'bad'],
+  PENDING: ['Pending', 'warn'],
+})
+
+// Read-only context for the evaluator: the probation end and the new hire's orientation outcomes.
+function NewHireSummary({ context }) {
+  const activities = context.orientation?.activities ?? []
+  return (
+    <section className="zrv-hr-newhire" aria-label="New-hire context">
+      <p className="zrv-admin-hint">
+        {context.dueDate
+          ? `Probation ends ${enDate(context.dueDate)}${context.probationaryPeriod ? ` (offer: ${context.probationaryPeriod})` : ' (standard 3 months)'}.`
+          : 'No joining date recorded for this employee.'}
+      </p>
+      {context.orientation ? (
+        <>
+          <h3 className="zrv-hr-newhire__title">
+            Orientation {context.orientation.reference || ''}
+          </h3>
+          <ul className="zrv-hr-newhire__list">
+            {activities.map((item, index) => {
+              const [label, tone] = ACTIVITY_TEXT[item.activityStatus] ?? ['Not started', 'warn']
+              return (
+                <li key={`${item.activity}-${index}`}>
+                  <span>{item.activity}</span>
+                  <Pill tone={tone}>{label}</Pill>
+                  {item.activityRemarks && <small>{item.activityRemarks}</small>}
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      ) : (
+        <p className="zrv-admin-hint">No orientation training recorded for this employee.</p>
+      )}
+    </section>
+  )
+}
 
 function ProbationApprovalProgress({ approval }) {
   if (!approval) return null

@@ -33,6 +33,17 @@ export default defineModule({
       group: 'workspace',
       order: 20,
     },
+    // Department heads sign off the orientation activities assigned to them. Access comes
+    // from the assignment (checked by the API per activity), not a business permission.
+    {
+      id: 'hr-orientation-activities',
+      path: '/hr/recruitment/orientation/activities',
+      title: 'Orientation activities',
+      icon: 'clipboard-check',
+      group: 'workspace',
+      order: 25,
+      enabledBy: { env: 'VITE_FEATURE_HR_RECRUITMENT' },
+    },
     {
       id: 'account-password',
       path: '/account/password',

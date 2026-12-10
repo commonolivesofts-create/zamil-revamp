@@ -448,7 +448,11 @@ export function dsHeader(c, options = {}) {
   );
 }
 
-export function dsFooter(c) {
+export const DEFAULT_FOOTER_NOTICE =
+  'This is an automated email from Workflow Manager. Please do not reply directly. Links require sign-in.';
+
+/** `notice` replaces the automated-email sentence (plain text); defaults to the workflow wording. */
+export function dsFooter(c, { notice = DEFAULT_FOOTER_NOTICE } = {}) {
   const year = String(new Date().getFullYear());
   return dsTable(
     dsTr(
@@ -473,7 +477,7 @@ export function dsFooter(c) {
                 dsGap(8) +
                 dsMuted(
                   c,
-                  `This is an automated email from Workflow Manager. Please do not reply directly. Links require sign-in.<br>&copy; ${year} Zamil Plastics. All rights reserved.`,
+                  `${escapeHtml(notice)}<br>&copy; ${year} Zamil Plastics. All rights reserved.`,
                 ),
               `border-left:4px solid ${c.primary};padding-left:12px;`,
             ),
@@ -493,6 +497,7 @@ export function wrapDesignSystemEmail(
     preheader = 'Workflow Manager notification',
     logoUrl = DEFAULT_LOGO_URL,
     blockImages = false,
+    footerNotice = DEFAULT_FOOTER_NOTICE,
   } = {},
 ) {
   const c = designTokens(design.theme, design.mode);
@@ -523,7 +528,7 @@ export function wrapDesignSystemEmail(
         ),
       ),
     ) +
-    dsFooter(c);
+    dsFooter(c, { notice: footerNotice });
 
   const mainShell = `<table role="presentation" align="center" class="email-main" width="${widthAttr}" cellpadding="0" cellspacing="0" border="0" bgcolor="${c.surface}" style="width:100%;max-width:${maxWidth};margin:0 auto;border-collapse:collapse;background-color:${c.surface};border:1px solid ${c.border};"><tr><td>${innerContent}</td></tr></table>`;
 

@@ -22,6 +22,7 @@ import {
   MfaReplacementPage,
   PasswordSetupPage,
   PasswordResetPage,
+  OfferAcceptPage,
   MfaRecoveryPage,
   ChangePasswordPage,
   UserAccountsPage,
@@ -45,6 +46,7 @@ import {
   OfferReportPage,
   OrientationPage,
   OrientationReportPage,
+  OrientationActivitiesPage,
   ProbationPage,
   ProbationReportPage,
   EmployeeReportPage,
@@ -146,6 +148,8 @@ export const router = createBrowserRouter([
           { path: 'password/setup', element: <PasswordSetupPage /> },
           { path: 'password/reset', element: <PasswordResetPage /> },
           { path: 'mfa/recovery', element: <MfaRecoveryPage /> },
+          // Candidate accepts an employment offer from the e-mailed link.
+          { path: 'offer/accept', element: <OfferAcceptPage /> },
         ],
       },
       {
@@ -307,6 +311,11 @@ export const router = createBrowserRouter([
                     path: 'hr/recruitment/orientation/report',
                     handle: { routeId: 'hr-orientation-report' },
                     element: <OrientationReportPage />,
+                  },
+                  {
+                    path: 'hr/recruitment/orientation/activities',
+                    handle: { routeId: 'hr-orientation-activities' },
+                    element: <OrientationActivitiesPage />,
                   },
                   {
                     path: 'hr/recruitment/orientation/:scheduleId',

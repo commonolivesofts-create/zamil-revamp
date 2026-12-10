@@ -4,6 +4,7 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { OfferLetter } from './OfferLetter.jsx'
 import { OfferReportActions } from './OfferReportActions.jsx'
+import { NewHireJourney } from './NewHireJourney.jsx'
 import { offerFormFromRecord } from './offerModel.js'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 import { subscribeApiRetry } from '@/services/api/apiEvents.js'
@@ -106,6 +107,7 @@ export function OfferPreview({ row, onClose }) {
       ) : (
         <OfferLetterSkeleton label={T.report.preview.loading} />
       )}
+      <NewHireJourney row={row} record={letterReady ? letter.data : null} />
     </section>
   )
 }

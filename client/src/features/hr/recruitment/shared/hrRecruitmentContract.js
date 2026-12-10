@@ -351,6 +351,10 @@ export function readOffer(data) {
     intNo: text(data.intNo, 100),
     reqNo: text(data.reqNo, 100),
     applicant: text(data.applicant, 200),
+    // Send offer needs both; the accept time shows once the candidate used the e-mail link.
+    candidateEmail: text(data.candidateEmail ?? '', 240),
+    acceptByDate: data.acceptByDate ? date(data.acceptByDate) : null,
+    candidateAcceptedAt: data.candidateAcceptedAt ? String(data.candidateAcceptedAt) : null,
     benefits: Object.freeze(
       Object.fromEntries(
         BENEFIT_KEYS.map((key) => {

@@ -29,7 +29,30 @@ const EVENTS = Object.freeze({
     description: () => 'The workflow request was cancelled.',
     action: 'View workflow',
   },
+  // Orientation Training: a department head has activities on an approved schedule.
+  ACTIVITY_ASSIGNED: {
+    title: 'Orientation activities assigned',
+    icon: 'clipboard-check',
+    description: (notification) =>
+      `Mark your orientation activities for ${notification.reference ?? 'a new hire'} as completed or not completed.`,
+    action: 'Open my activities',
+  },
+  // Orientation Training: every activity of the schedule has an outcome.
+  ACTIVITIES_DONE: {
+    title: 'Orientation activities finished',
+    icon: 'circle-check',
+    description: () => 'Department heads recorded an outcome for every orientation activity.',
+    action: 'View training',
+  },
 })
+
+// A head's activity notification opens their activity list; everything else (including
+// ACTIVITIES_DONE) opens the orientation's workflow request, which links to the record.
+const ORIENTATION_ACTIVITIES_PATH = '/hr/recruitment/orientation/activities'
+export function notificationPath(notification, requestPath) {
+  if (notification?.eventCode === 'ACTIVITY_ASSIGNED') return ORIENTATION_ACTIVITIES_PATH
+  return requestPath(notification.instanceId)
+}
 
 export function notificationEvent(eventCode) {
   return (

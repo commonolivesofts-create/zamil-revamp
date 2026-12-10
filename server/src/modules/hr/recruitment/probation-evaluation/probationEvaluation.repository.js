@@ -384,6 +384,63 @@ export async function listEmployees(connection, { employeeNumber, search = '' })
 }
 
 /**
+ * New hires of the actor's hierarchy (joined in the last 12 months) with no live probation
+ * evaluation, with the offer's probationary period when the orientation was started from an
+ * employment offer (20261210_new_hire_journey). The service computes and filters the due date.
+ */
+// The probationary period of the offer linked to the employee's latest non-cancelled
+// orientation (one value, never MAX over free text across old schedules).
+const LATEST_OFFER_PERIOD = (employeeNumberSql) => `
+              SELECT OL.PROBATIONARY_PERIOD
+                FROM XXZP.XXZP_NEW_HIRETRAIN_PROD_HDR_T OH
+                JOIN XXZP.XXZP_EMPLOYMENT_OFFER_LINES_T OL ON OL.HEADER_ID = OH.OFFER_HEADER_ID
+               WHERE OH.EMPLOYEE_NUMBER = ${employeeNumberSql}
+                 AND UPPER(NVL(OH.STATUS, 'Draft')) <> 'CANCELLED'
+               ORDER BY OH.HEADER_ID DESC, OL.OFFER_LINE_ID DESC
+               FETCH FIRST 1 ROWS ONLY`;
+
+export async function listProbationCandidates(connection, { employeeNumber }) {
+  const result = await rows(
+    connection,
+    `SELECT H.EMPLOYEE_NUMBER, H.FULL_NAME, TO_CHAR(E.JOINING_DATE, 'YYYY-MM-DD') AS JOINING_DATE,
+            E.JOB_TITLE, E.DEPARTMENT,
+            (${LATEST_OFFER_PERIOD('H.EMPLOYEE_NUMBER')}) AS PROBATIONARY_PERIOD
+       FROM (SELECT DISTINCT EMPLOYEE_NUMBER, FULL_NAME FROM (${HIERARCHY}
+       )) H
+       JOIN XX_DIGI_EMP_MASTER E
+         ON E.EMPLOYEE_NUMBER = H.EMPLOYEE_NUMBER AND E.CURRENT_EMP_FLAG = 'Y'
+      WHERE E.JOINING_DATE >= ADD_MONTHS(TRUNC(SYSDATE), -12)
+        AND NOT EXISTS (
+          SELECT 1 FROM XXZP.XXZP_PAF_PROBATION_HEADER P
+           WHERE TO_CHAR(P.EMP_NUMBER) = TO_CHAR(H.EMPLOYEE_NUMBER)
+             AND UPPER(NVL(P.REQUEST_STATUS, 'DRAFT')) <> 'REJECTED'
+        )
+      ORDER BY E.JOINING_DATE ASC
+      FETCH FIRST 200 ROWS ONLY`,
+    { employeeNumber },
+    { EMPLOYEE_NUMBER: ID },
+  );
+  return result.map((row) => ({
+    employeeNumber: row.EMPLOYEE_NUMBER,
+    fullName: row.FULL_NAME,
+    joiningDate: row.JOINING_DATE,
+    jobTitle: row.JOB_TITLE,
+    department: row.DEPARTMENT,
+    probationaryPeriod: row.PROBATIONARY_PERIOD ?? null,
+  }));
+}
+
+/** The offer's probationary period for one employee (via the linked orientation), or null. */
+export async function findProbationaryPeriod(connection, employeeNumber) {
+  const [row] = await rows(
+    connection,
+    `SELECT (${LATEST_OFFER_PERIOD(':employeeNumber')}) AS PROBATIONARY_PERIOD FROM DUAL`,
+    { employeeNumber },
+  );
+  return row?.PROBATIONARY_PERIOD ?? null;
+}
+
+/**
  * One employee of the actor's list above, by employee number or by full name (the legacy key of the
  * employee select), or null: the legacy form offers no one else.
  */

@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { COMMON_TEXT, INSIGHT_TEXT } from '../shared/hrRecruitmentText.js'
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { HR_RECRUITMENT_ACTIONS as ACTIONS } from '../shared/hrRecruitmentActions.js'
@@ -127,6 +128,47 @@ const CARDS = [
             ...pick({ formType }),
           }))}
         />
+      </Card>
+    ),
+  },
+  // New hires in the user's hierarchy whose probation ends within 30 days (or has ended) and
+  // who have no evaluation yet. Never fails the overview: an error shows a short note instead.
+  {
+    key: 'due',
+    load: async () => {
+      try {
+        return { items: await hrRecruitmentServices.probations.dueEvaluations(30) }
+      } catch {
+        return { items: [], failed: true }
+      }
+    },
+    render: (data) => (
+      <Card
+        index={3}
+        icon="calendar-clock"
+        label="Due for evaluation"
+        theme="primary"
+        aside={<Hint>{data && !data.failed && `${data.items.length} in the next 30 days`}</Hint>}
+      >
+        {data?.failed ? (
+          <Foot>Could not load the due list.</Foot>
+        ) : data && data.items.length === 0 ? (
+          <Foot>No probation evaluations due.</Foot>
+        ) : (
+          <ul className="zrv-ir-due">
+            {(data?.items ?? []).slice(0, 5).map((item) => (
+              <li key={item.employeeNumber}>
+                <Link to={`${BASE}?empNo=${encodeURIComponent(item.employeeNumber)}`}>
+                  {item.fullName}
+                </Link>
+                <span className={item.overdue ? 'zrv-ir-due__late' : undefined}>
+                  {item.overdue ? 'Overdue · ' : 'Due '}
+                  {enDate(item.dueDate)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
     ),
   },

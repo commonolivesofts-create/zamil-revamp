@@ -109,6 +109,7 @@ export function createInterviewAssessmentService({
 
     const common = {
       candidateName: body.candidateName,
+      candidateEmail: body.candidateEmail || null,
       candidateSource: body.candidateSource || null,
       positionName: body.positionName,
       nationality: text(body.nationality),
