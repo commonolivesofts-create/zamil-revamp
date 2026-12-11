@@ -1,0 +1,263 @@
+/* Reward Nomination — Distinction Edition print sheet (approved design v2).
+   Print only. Scoped to .zrv-hr-rwd-print-cover so it never affects another
+   document, the application theme or a shared component. The cover is a portal
+   rendered only while printing (display:none on screen); the @media print
+   isolation replaces the whole application surface with this document alone,
+   keyed off the cover class (same verified pattern as the other HR sheets).
+   Emerald/mint recognition certificate: white page, curved mint banner with a
+   star/laurel emblem, mint information strip, dark green category ribbon,
+   quotation panel and ruled signatures. */
+.zrv-hr-rwd-print-cover { display: none; }
+.zrv-hr-rwd-print, .zrv-hr-rwd-print * { box-sizing: border-box; }
+
+.zrv-hr-rwd-print-cover .zrv-hr-rwd-print {
+  --rwd-forest: #075B3C; --rwd-dark: #064E35; --rwd-accent: #0B875A;
+  --rwd-mint: #E3F3EA; --rwd-muted: #639B85; --rwd-divider: #A4D2C0;
+  --rwd-ink: #173B2F;
+  width: 100%; max-width: 186mm; margin: 0 auto;
+  background: #FFFFFF; color: var(--rwd-ink);
+  font: 10pt/1.45 Arial, Tahoma, 'Segoe UI', sans-serif;
+  print-color-adjust: exact; -webkit-print-color-adjust: exact;
+}
+.zrv-hr-rwd-print p, .zrv-hr-rwd-print h1, .zrv-hr-rwd-print h2,
+.zrv-hr-rwd-print h3, .zrv-hr-rwd-print h4 { margin: 0; }
+
+/* Corporate header */
+.zrv-hr-rwd-print__masthead {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  padding: 3pt 0 6pt; border-top: 2pt solid var(--rwd-dark);
+}
+.zrv-hr-rwd-print__brand { display: flex; flex-direction: column; }
+.zrv-hr-rwd-print__brand-main {
+  font: 700 11pt/1.1 Georgia, 'Times New Roman', serif;
+  letter-spacing: .03em; color: var(--rwd-forest);
+}
+.zrv-hr-rwd-print__brand-sub {
+  margin-top: 2.2pt; font-size: 6.2pt; font-weight: 700; letter-spacing: .27em;
+  text-transform: uppercase; color: var(--rwd-muted);
+}
+.zrv-hr-rwd-print__org {
+  padding-top: 2pt; font-size: 8pt; font-weight: 700; letter-spacing: .07em;
+  color: var(--rwd-forest); text-align: right;
+}
+
+/* Recognition banner */
+.zrv-hr-rwd-print__banner {
+  position: relative; overflow: hidden; margin-top: 3pt;
+  padding: 8pt 10pt 9mm;
+  background: var(--rwd-mint); text-align: center;
+}
+.zrv-hr-rwd-print__curve {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  width: 100%; height: 8mm; z-index: 2;
+}
+.zrv-hr-rwd-print__decor { position: absolute; bottom: 0; width: 44mm; height: 36mm; z-index: 0; }
+.zrv-hr-rwd-print__decor--left { left: 0; }
+.zrv-hr-rwd-print__decor--right { right: 0; transform: scaleX(-1); }
+.zrv-hr-rwd-print__banner-inner { position: relative; z-index: 1; }
+.zrv-hr-rwd-print__emblem-row { display: flex; align-items: center; justify-content: center; gap: 2pt; }
+.zrv-hr-rwd-print__emblem { width: 19mm; height: 19mm; flex: none; }
+.zrv-hr-rwd-print__laurel { width: 10.5mm; height: 18mm; flex: none; }
+.zrv-hr-rwd-print__laurel--flip { transform: scaleX(-1); }
+.zrv-hr-rwd-print__eyebrow {
+  margin-top: 3pt; font-size: 7.4pt; font-weight: 700; letter-spacing: .3em;
+  text-transform: uppercase; color: var(--rwd-forest);
+}
+.zrv-hr-rwd-print__title { margin-top: 2pt; line-height: 1; }
+.zrv-hr-rwd-print__title-strong {
+  display: block; font: 700 30pt/0.95 Georgia, 'Times New Roman', serif;
+  letter-spacing: -.01em; color: var(--rwd-forest);
+}
+.zrv-hr-rwd-print__title-italic {
+  display: block; margin-top: 1pt; font: italic 400 29pt/1 Georgia, 'Times New Roman', serif;
+  color: var(--rwd-accent);
+}
+.zrv-hr-rwd-print__rule {
+  display: flex; align-items: center; justify-content: center; gap: 5pt; margin-top: 5pt;
+}
+.zrv-hr-rwd-print__rule::before, .zrv-hr-rwd-print__rule::after {
+  content: ''; width: 19mm; height: .7pt; background: var(--rwd-divider);
+}
+.zrv-hr-rwd-print__rule i { font-size: 4.5pt; font-style: normal; line-height: 1; color: var(--rwd-accent); }
+.zrv-hr-rwd-print__tagline {
+  display: flex; align-items: center; justify-content: center; gap: 6pt;
+  margin-top: 4pt; font-size: 7.2pt; font-weight: 700; letter-spacing: .2em;
+  text-transform: uppercase; color: var(--rwd-accent);
+}
+.zrv-hr-rwd-print__tagline i { font-style: normal; color: var(--rwd-muted); }
+
+/* Nominee */
+.zrv-hr-rwd-print__spotlight { padding-top: 5pt; text-align: center; }
+.zrv-hr-rwd-print__presented {
+  font-size: 7.2pt; font-weight: 700; letter-spacing: .26em;
+  text-transform: uppercase; color: var(--rwd-muted);
+}
+.zrv-hr-rwd-print__name {
+  margin-top: 3pt; font: 700 17.5pt/1.15 Georgia, 'Times New Roman', serif;
+  color: var(--rwd-forest); overflow-wrap: anywhere;
+}
+.zrv-hr-rwd-print__role-line {
+  margin-top: 2pt; font-size: 9.5pt; color: var(--rwd-accent); overflow-wrap: anywhere;
+}
+
+/* Information strip */
+.zrv-hr-rwd-print__details-bar {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  margin-top: 6pt; background: var(--rwd-mint); border-radius: 2.5pt;
+  print-color-adjust: exact; -webkit-print-color-adjust: exact;
+}
+.zrv-hr-rwd-print__detail { padding: 4.5pt 8pt; text-align: left; }
+.zrv-hr-rwd-print__detail + .zrv-hr-rwd-print__detail { border-left: .8pt solid var(--rwd-divider); }
+.zrv-hr-rwd-print__detail small {
+  display: block; font-size: 6.6pt; font-weight: 700; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--rwd-muted);
+}
+.zrv-hr-rwd-print__detail b {
+  display: block; margin-top: 2pt; font-size: 10.4pt; color: var(--rwd-forest);
+  overflow-wrap: anywhere;
+}
+
+/* Numbered sections */
+.zrv-hr-rwd-print__section { margin-top: 7pt; break-inside: avoid; }
+.zrv-hr-rwd-print__section-head {
+  display: flex; align-items: center; gap: 6pt;
+  padding-bottom: 3pt; border-bottom: .8pt solid var(--rwd-divider);
+}
+.zrv-hr-rwd-print__section-num { font: 700 11.5pt/1 Georgia, 'Times New Roman', serif; color: var(--rwd-accent); }
+.zrv-hr-rwd-print__section-bar { width: .8pt; height: 10pt; background: var(--rwd-divider); }
+.zrv-hr-rwd-print__section-head h3 {
+  font: 700 11.5pt/1.15 Georgia, 'Times New Roman', serif; color: var(--rwd-accent);
+}
+
+/* Employee distinction grid — three columns, two rows, no field chrome */
+.zrv-hr-rwd-print__grid {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 5.5pt 12pt; margin-top: 6pt;
+}
+.zrv-hr-rwd-print__field small {
+  display: block; font-size: 6.7pt; font-weight: 700; letter-spacing: .11em;
+  text-transform: uppercase; color: var(--rwd-muted);
+}
+.zrv-hr-rwd-print__field b {
+  display: block; margin-top: 1.4pt; font-size: 9.6pt; font-weight: 600;
+  color: var(--rwd-ink); overflow-wrap: anywhere;
+}
+
+/* Reward category ribbon */
+.zrv-hr-rwd-print__ribbon {
+  position: relative; display: flex; align-items: center; gap: 8pt;
+  margin-top: 7pt; padding: 5pt 10pt;
+  background: var(--rwd-dark); border-radius: 4pt; overflow: hidden;
+  print-color-adjust: exact; -webkit-print-color-adjust: exact;
+}
+.zrv-hr-rwd-print__medal { position: relative; z-index: 1; width: 11mm; height: 13mm; flex: none; }
+.zrv-hr-rwd-print__ribbon-rule {
+  position: relative; z-index: 1; width: .8pt; height: 8mm; flex: none;
+  background: rgba(255, 255, 255, .45);
+}
+.zrv-hr-rwd-print__ribbon-text { position: relative; z-index: 1; }
+.zrv-hr-rwd-print__ribbon-text small {
+  display: block; font-size: 6.9pt; font-weight: 700; letter-spacing: .15em;
+  text-transform: uppercase; color: #CFE7DA;
+}
+.zrv-hr-rwd-print__ribbon-text b {
+  display: block; margin-top: 1.4pt; font: 700 12.5pt/1.2 Georgia, 'Times New Roman', serif;
+  color: #FFFFFF; overflow-wrap: anywhere;
+}
+.zrv-hr-rwd-print__ribbon-angles { position: absolute; right: 0; top: 0; height: 100%; width: 56mm; }
+
+/* Reason for recognition */
+.zrv-hr-rwd-print__quote-box {
+  position: relative; margin-top: 6pt; padding: 7pt 11pt 6pt 26pt;
+  background: var(--rwd-mint); border-radius: 4pt; break-inside: avoid;
+  print-color-adjust: exact; -webkit-print-color-adjust: exact;
+}
+.zrv-hr-rwd-print__quote {
+  position: absolute; font: 700 27pt/1 Georgia, 'Times New Roman', serif;
+  color: #7FA893;
+}
+.zrv-hr-rwd-print__quote--open { left: 8pt; top: 2pt; }
+.zrv-hr-rwd-print__quote--close { right: 9pt; bottom: 0; }
+.zrv-hr-rwd-print__quote-body { border-left: 1.2pt solid #8FBFAA; padding-left: 9pt; }
+.zrv-hr-rwd-print__quote-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8pt;
+}
+.zrv-hr-rwd-print__quote-head h4 {
+  font-size: 7.4pt; font-weight: 700; letter-spacing: .13em;
+  text-transform: uppercase; color: var(--rwd-forest);
+}
+.zrv-hr-rwd-print__quote-overall {
+  font-size: 6.9pt; font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--rwd-muted); text-align: right;
+}
+.zrv-hr-rwd-print__quote-text {
+  margin-top: 4pt; font-size: 9.3pt; line-height: 1.45; color: #244F3E;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.zrv-hr-rwd-print__lines { margin: 4pt 0 0; padding: 0; list-style: none; }
+.zrv-hr-rwd-print__lines li { margin-top: 2.5pt; break-inside: avoid; }
+.zrv-hr-rwd-print__lines b { font-size: 8.7pt; color: var(--rwd-forest); overflow-wrap: anywhere; }
+.zrv-hr-rwd-print__rating {
+  margin-left: 5pt; font-size: 7.5pt; font-weight: 700; letter-spacing: .04em;
+  color: var(--rwd-accent);
+}
+.zrv-hr-rwd-print__lines p {
+  margin-top: 1.4pt; font-size: 9.1pt; line-height: 1.4; color: #2F463D;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.zrv-hr-rwd-print__empty { margin-top: 4pt; font-size: 9.4pt; color: var(--rwd-muted); }
+.zrv-hr-rwd-print__remarks { margin-top: 6pt; }
+.zrv-hr-rwd-print__remarks small {
+  display: block; font-size: 6.7pt; font-weight: 700; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--rwd-muted);
+}
+.zrv-hr-rwd-print__remarks p {
+  margin-top: 1.5pt; font-size: 9.6pt; line-height: 1.5; color: var(--rwd-ink);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+/* Endorsement */
+.zrv-hr-rwd-print__signatures {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 18mm;
+  margin-top: 7pt; padding: 0 3pt;
+}
+.zrv-hr-rwd-print__signature { text-align: center; break-inside: avoid; }
+.zrv-hr-rwd-print__sign-space { height: 7mm; }
+.zrv-hr-rwd-print__sign-name {
+  min-height: 9.5pt; font-size: 9.6pt; font-weight: 600; color: var(--rwd-forest);
+  overflow-wrap: anywhere;
+}
+.zrv-hr-rwd-print__sign-line { margin-top: 2pt; border-top: .9pt solid var(--rwd-forest); }
+.zrv-hr-rwd-print__signature small {
+  display: block; margin-top: 2.5pt; font-size: 8.8pt; color: var(--rwd-forest);
+}
+
+/* Footer */
+.zrv-hr-rwd-print__footer {
+  display: flex; justify-content: space-between; margin-top: 6pt; padding-top: 4pt;
+  border-top: 1.4pt solid var(--rwd-dark);
+  font-size: 7pt; font-weight: 700; letter-spacing: .13em; text-transform: uppercase;
+  color: var(--rwd-muted);
+}
+
+@page reward-nomination { size: A4 portrait; margin: 10mm 12mm; }
+
+@media print {
+  body:has(.zrv-hr-rwd-print-cover),
+  body:has(.zrv-hr-rwd-print-cover) *:has(.zrv-hr-rwd-print-cover),
+  .zrv-hr-rwd-print-cover {
+    display: block !important; position: static !important; width: auto !important; min-width:0 !important; max-width:none !important; min-height:0 !important; height:auto !important; margin:0 !important; padding:0 !important; overflow:visible !important; transform:none !important; contain:none !important; background:#fff !important;
+  }
+  body:has(.zrv-hr-rwd-print-cover) *:not(:has(.zrv-hr-rwd-print-cover)):not(.zrv-hr-rwd-print-cover):not(.zrv-hr-rwd-print-cover *) { display:none !important; }
+  body:has(.zrv-hr-rwd-print-cover) { margin:0 !important; padding:0 !important; background:#fff !important; }
+  .zrv-hr-rwd-print-cover, .zrv-hr-rwd-print-cover * { visibility: visible !important; }
+  .zrv-hr-rwd-print__section, .zrv-hr-rwd-print__quote-box { break-inside: auto; }
+  .zrv-hr-rwd-print__lines li, .zrv-hr-rwd-print__ribbon,
+  .zrv-hr-rwd-print__signatures, .zrv-hr-rwd-print__banner { break-inside: avoid; }
+  .zrv-hr-rwd-print-cover .zrv-hr-rwd-print {
+    display:block !important; width:100% !important; max-width:none !important; min-height:0 !important;
+    margin:0 !important; padding:0 !important; box-shadow:none !important; overflow:visible !important;
+    page: reward-nomination; break-inside:auto;
+    print-color-adjust:exact; -webkit-print-color-adjust:exact;
+  }
+}

@@ -1,0 +1,624 @@
+/* Employee Clearance print sheet (approved design) — print only.
+   Scoped to .zrv-hr-ecl-print so it never affects other documents. The cover
+   is a portal rendered only while printing (display:none on screen); the
+   @media print isolation replaces the whole application surface with this
+   document alone, keyed off the cover class (same verified pattern as
+   Sick Leave / Transfer / Performance Appraisal). */
+.zrv-hr-ecl-print-cover {
+  display: none !important;
+}
+@page employee-clearance {
+  size: A4 portrait;
+  margin: 6mm;
+}
+@media print {
+  body:has(.zrv-hr-ecl-print-cover),
+  body:has(.zrv-hr-ecl-print-cover) *:has(.zrv-hr-ecl-print-cover),
+  .zrv-hr-ecl-print-cover,
+  .zrv-hr-ecl-print-cover * {
+    /* hr-recruitment.css hides everything under body:has(.zrv-hr) and only
+       re-shows .zrv-hr descendants; this cover is a body portal outside
+       .zrv-hr, so without this it prints blank. Visibility must beat that
+       global rule, hence !important here. */
+    visibility: visible !important;
+  }
+  body:has(.zrv-hr-ecl-print-cover),
+  body:has(.zrv-hr-ecl-print-cover) *:has(.zrv-hr-ecl-print-cover),
+  .zrv-hr-ecl-print-cover {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    contain: none !important;
+    background: #fff !important;
+    page: employee-clearance;
+  }
+  body:has(.zrv-hr-ecl-print-cover)
+    *:not(:has(.zrv-hr-ecl-print-cover)):not(.zrv-hr-ecl-print-cover):not(
+      .zrv-hr-ecl-print-cover *
+    ) {
+    display: none !important;
+  }
+  body:has(.zrv-hr-ecl-print-cover) *:has(.zrv-hr-ecl-print-cover) {
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    outline: 0 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+.zrv-hr-ecl-print {
+  --zrv-ecl-forest: #154b3b;
+  --zrv-ecl-emerald: #28634f;
+  --zrv-ecl-muted: #507966;
+  --zrv-ecl-sage: #a8bfb2;
+  --zrv-ecl-soft: #e7f1eb;
+  --zrv-ecl-gold: #c9a227;
+  position: relative;
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 22px 26px 12px;
+  border-top: 4px solid var(--zrv-ecl-emerald);
+  border-radius: 0 0 18px 18px;
+  background: #fff;
+  color: var(--zrv-ecl-forest);
+  font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+  break-inside: avoid;
+}
+.zrv-hr-ecl-print *,
+.zrv-hr-ecl-print *::before,
+.zrv-hr-ecl-print *::after {
+  box-sizing: border-box;
+}
+/* header */
+.zrv-hr-ecl-print__brandrow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.zrv-hr-ecl-print__brand {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.zrv-hr-ecl-print__brand-main {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--zrv-ecl-forest);
+}
+.zrv-hr-ecl-print__brand-sub {
+  display: block;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.42em;
+  color: var(--zrv-ecl-muted);
+}
+.zrv-hr-ecl-print__org {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: end;
+}
+.zrv-hr-ecl-print__org-icon {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.zrv-hr-ecl-print__org-main {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--zrv-ecl-emerald);
+}
+.zrv-hr-ecl-print__org-sub {
+  display: block;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  color: var(--zrv-ecl-muted);
+}
+/* title + illustration */
+.zrv-hr-ecl-print__titleblock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 14px;
+}
+.zrv-hr-ecl-print__title {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 0;
+}
+.zrv-hr-ecl-print__title-goldbar {
+  flex: none;
+  width: 5px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--zrv-ecl-gold), var(--zrv-ecl-emerald));
+}
+.zrv-hr-ecl-print__title h1 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.12;
+}
+.zrv-hr-ecl-print__title-strong {
+  display: block;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--zrv-ecl-forest);
+}
+.zrv-hr-ecl-print__title-italic {
+  display: block;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--zrv-ecl-emerald);
+}
+.zrv-hr-ecl-print__subtitle {
+  margin: 6px 0 0;
+  max-width: 340px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--zrv-ecl-muted);
+}
+.zrv-hr-ecl-print__illustration {
+  flex: 0 0 300px;
+  width: 300px;
+  height: auto;
+}
+/* employee summary */
+.zrv-hr-ecl-print__summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 12px 0;
+  break-inside: avoid;
+}
+.zrv-hr-ecl-print__avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--zrv-ecl-soft);
+  border: 1px solid var(--zrv-ecl-sage);
+}
+.zrv-hr-ecl-print__avatar-icon {
+  width: 28px;
+  height: 28px;
+}
+.zrv-hr-ecl-print__summary-emp {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.zrv-hr-ecl-print__summary-emp h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--zrv-ecl-forest);
+  overflow-wrap: anywhere;
+}
+.zrv-hr-ecl-print__summary-emp p {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--zrv-ecl-muted);
+  overflow-wrap: anywhere;
+}
+.zrv-hr-ecl-print__summary-divider {
+  flex: none;
+  width: 1px;
+  align-self: stretch;
+  background: linear-gradient(180deg, transparent, var(--zrv-ecl-sage), transparent);
+}
+.zrv-hr-ecl-print__doc-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+.zrv-hr-ecl-print__summary-no small,
+.zrv-hr-ecl-print__summary-status small {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--zrv-ecl-muted);
+}
+.zrv-hr-ecl-print__summary-no b {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--zrv-ecl-forest);
+  white-space: nowrap;
+}
+.zrv-hr-ecl-print__summary-status {
+  flex: none;
+  text-align: end;
+}
+.zrv-hr-ecl-print__status-pill {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 3px 13px;
+  border-radius: 999px;
+  background: var(--zrv-ecl-forest);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* sections */
+.zrv-hr-ecl-print__section {
+  margin-top: 14px;
+  break-inside: avoid;
+}
+.zrv-hr-ecl-print__section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px 7px 0;
+  border-radius: 0 999px 999px 0;
+  background: linear-gradient(90deg, var(--zrv-ecl-forest), var(--zrv-ecl-emerald) 70%, var(--zrv-ecl-emerald));
+  color: #fff;
+  break-after: avoid;
+}
+.zrv-hr-ecl-print__section-num {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.zrv-hr-ecl-print__section-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.zrv-hr-ecl-print__info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 10px;
+  border: 1px solid var(--zrv-ecl-sage);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+  break-inside: avoid;
+}
+.zrv-hr-ecl-print__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  min-width: 0;
+}
+.zrv-hr-ecl-print__info:nth-child(odd) {
+  border-inline-end: 1px solid var(--zrv-ecl-soft);
+}
+.zrv-hr-ecl-print__info:nth-child(-n + 2) {
+  border-bottom: 1px solid var(--zrv-ecl-soft);
+}
+.zrv-hr-ecl-print__info-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.zrv-hr-ecl-print__info-icon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.zrv-hr-ecl-print__info-head small {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--zrv-ecl-muted);
+}
+.zrv-hr-ecl-print__info b {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--zrv-ecl-forest);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+/* tables (IT access + departments) */
+.zrv-hr-ecl-print__table {
+  width: 100%;
+  margin-top: 10px;
+  border: 1px solid var(--zrv-ecl-sage);
+  border-radius: 14px;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  background: #fff;
+  font-size: 12px;
+  break-inside: avoid;
+}
+.zrv-hr-ecl-print__table th {
+  padding: 7px 12px;
+  background: var(--zrv-ecl-soft);
+  color: var(--zrv-ecl-emerald);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-align: start;
+  text-transform: uppercase;
+}
+.zrv-hr-ecl-print__table td {
+  padding: 7px 12px;
+  border-top: 1px solid var(--zrv-ecl-soft);
+  color: var(--zrv-ecl-forest);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.zrv-hr-ecl-print__table td b {
+  font-weight: 800;
+}
+.zrv-hr-ecl-print__cell-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--zrv-ecl-muted);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+/* sign-off */
+.zrv-hr-ecl-print__approvals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 10px;
+  border: 1px solid var(--zrv-ecl-sage);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+  break-inside: avoid;
+}
+.zrv-hr-ecl-print__approval-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 10px 14px 12px;
+  min-width: 0;
+}
+.zrv-hr-ecl-print__approval-cell + .zrv-hr-ecl-print__approval-cell {
+  border-inline-start: 1px solid var(--zrv-ecl-soft);
+}
+.zrv-hr-ecl-print__approval-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  margin: -2px -6px 4px;
+  border-radius: 9px;
+  background: var(--zrv-ecl-soft);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--zrv-ecl-forest);
+}
+.zrv-hr-ecl-print__approval-icon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.zrv-hr-ecl-print__approval-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--zrv-ecl-forest);
+  overflow-wrap: anywhere;
+}
+.zrv-hr-ecl-print__approval-role {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--zrv-ecl-muted);
+}
+.zrv-hr-ecl-print__approval-meta {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--zrv-ecl-muted);
+  overflow-wrap: anywhere;
+}
+.zrv-hr-ecl-print__sign-line {
+  margin-top: 14px;
+  border-bottom: 1px solid var(--zrv-ecl-sage);
+}
+/* footer */
+.zrv-hr-ecl-print__footer {
+  position: relative;
+  margin-top: 16px;
+  break-inside: avoid;
+}
+.zrv-hr-ecl-print__footer-wave {
+  display: block;
+  width: 100%;
+  height: 34px;
+}
+.zrv-hr-ecl-print__footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: -26px;
+  padding: 0 14px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.zrv-hr-ecl-print__footer-row span:last-child {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--zrv-ecl-gold);
+  color: var(--zrv-ecl-forest);
+  letter-spacing: 0.08em;
+}
+@media print {
+  /* Compact print layout: everything sits on one A4 page with breathing
+     room to spare for long comments. */
+  .zrv-hr-ecl-print {
+    padding: 8px 2px 2px;
+    border-top-width: 3px;
+    border-radius: 0;
+  }
+  .zrv-hr-ecl-print__brand-main {
+    font-size: 13px;
+  }
+  .zrv-hr-ecl-print__brand-sub {
+    font-size: 7.5px;
+  }
+  .zrv-hr-ecl-print__org-icon {
+    width: 24px;
+    height: 24px;
+  }
+  .zrv-hr-ecl-print__org-main {
+    font-size: 10.5px;
+  }
+  .zrv-hr-ecl-print__org-sub {
+    font-size: 7px;
+  }
+  .zrv-hr-ecl-print__titleblock {
+    margin-top: 5px;
+    gap: 8px;
+  }
+  .zrv-hr-ecl-print__title {
+    gap: 9px;
+  }
+  .zrv-hr-ecl-print__title h1 {
+    font-size: 24px;
+    line-height: 1.08;
+  }
+  .zrv-hr-ecl-print__subtitle {
+    margin-top: 3px;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .zrv-hr-ecl-print__illustration {
+    flex-basis: 180px;
+    width: 180px;
+  }
+  .zrv-hr-ecl-print__summary {
+    margin-top: 6px;
+    padding: 6px 0;
+    gap: 10px;
+  }
+  .zrv-hr-ecl-print__avatar {
+    width: 36px;
+    height: 36px;
+  }
+  .zrv-hr-ecl-print__avatar-icon {
+    width: 22px;
+    height: 22px;
+  }
+  .zrv-hr-ecl-print__doc-icon {
+    width: 22px;
+    height: 22px;
+  }
+  .zrv-hr-ecl-print__summary-emp h2 {
+    font-size: 14px;
+  }
+  .zrv-hr-ecl-print__summary-emp p {
+    font-size: 10.5px;
+  }
+  .zrv-hr-ecl-print__summary-no b {
+    font-size: 12.5px;
+  }
+  .zrv-hr-ecl-print__status-pill {
+    font-size: 10.5px;
+    padding: 2px 11px;
+  }
+  .zrv-hr-ecl-print__section {
+    margin-top: 5px;
+  }
+  .zrv-hr-ecl-print__section-head {
+    padding: 4px 12px 4px 0;
+    gap: 8px;
+  }
+  .zrv-hr-ecl-print__section-num {
+    font-size: 11px;
+    padding: 2px 8px;
+  }
+  .zrv-hr-ecl-print__section-head h3 {
+    font-size: 13px;
+  }
+  .zrv-hr-ecl-print__info-grid,
+  .zrv-hr-ecl-print__table,
+  .zrv-hr-ecl-print__approvals {
+    margin-top: 4px;
+    border-radius: 10px;
+  }
+  .zrv-hr-ecl-print__info {
+    padding: 5px 10px;
+    gap: 1px;
+  }
+  .zrv-hr-ecl-print__info b {
+    font-size: 11.5px;
+  }
+  .zrv-hr-ecl-print__info-icon,
+  .zrv-hr-ecl-print__approval-icon {
+    width: 18px;
+    height: 18px;
+  }
+  .zrv-hr-ecl-print__table th,
+  .zrv-hr-ecl-print__table td {
+    padding: 2px 7px;
+    font-size: 10px;
+    line-height: 1.3;
+  }
+  .zrv-hr-ecl-print__cell-note {
+    font-size: 10px;
+    margin-top: 1px;
+  }
+  .zrv-hr-ecl-print__approval-cell {
+    padding: 5px 10px 6px;
+  }
+  .zrv-hr-ecl-print__approval-head {
+    padding: 3px 8px;
+    margin-bottom: 3px;
+    font-size: 10px;
+  }
+  .zrv-hr-ecl-print__approval-name {
+    font-size: 12px;
+  }
+  .zrv-hr-ecl-print__approval-role,
+  .zrv-hr-ecl-print__approval-meta {
+    font-size: 10px;
+  }
+  .zrv-hr-ecl-print__sign-line {
+    margin-top: 6px;
+  }
+  .zrv-hr-ecl-print__footer {
+    margin-top: 4px;
+  }
+  .zrv-hr-ecl-print__footer-wave {
+    height: 20px;
+  }
+  .zrv-hr-ecl-print__footer-row {
+    margin-top: -15px;
+    font-size: 9px;
+    padding: 0 10px;
+  }
+}

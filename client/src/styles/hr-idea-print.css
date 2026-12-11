@@ -1,0 +1,481 @@
+/* Share an Idea — approved innovation print sheet.
+   Scoped to .zrv-hr-idea-print-cover so it never affects other documents. */
+.zrv-hr-idea-print-cover {
+  display: none;
+}
+.zrv-hr-idea-print,
+.zrv-hr-idea-print * {
+  box-sizing: border-box;
+}
+
+.zrv-hr-idea-print {
+  --ip-forest: #154b3b;
+  --ip-emerald: #28634f;
+  --ip-green: #1f7a4d;
+  --ip-sage: #e7f1eb;
+  --ip-gold: #c9a227;
+  --ip-gold-light: #f3d27a;
+  --ip-ink: #173b2f;
+  --ip-line: #c9d9d1;
+  width: 100%;
+  max-width: 190mm;
+  margin: 0 auto;
+  padding: 0;
+  background: #ffffff;
+  color: var(--ip-ink);
+  font: 9.5pt/1.35 Arial, Tahoma, sans-serif;
+  border-top: 3pt solid var(--ip-emerald);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.zrv-hr-idea-print p,
+.zrv-hr-idea-print h1,
+.zrv-hr-idea-print h2 {
+  margin: 0;
+}
+
+/* Masthead */
+.zrv-hr-idea-print__masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5pt 0 3pt;
+}
+.zrv-hr-idea-print__brand {
+  display: flex;
+  align-items: center;
+  gap: 6pt;
+}
+.zrv-hr-idea-print__mark {
+  width: 30pt;
+  height: auto;
+}
+.zrv-hr-idea-print__brand-main {
+  display: block;
+  font-size: 11pt;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--ip-forest);
+}
+.zrv-hr-idea-print__brand-sub {
+  display: block;
+  font-size: 7pt;
+  letter-spacing: 0.22em;
+  color: var(--ip-emerald);
+}
+.zrv-hr-idea-print__org {
+  display: flex;
+  align-items: center;
+  gap: 5pt;
+  text-align: right;
+}
+.zrv-hr-idea-print__people {
+  width: 20pt;
+  height: 20pt;
+}
+.zrv-hr-idea-print__org span {
+  display: block;
+  font-size: 8pt;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ip-forest);
+}
+
+/* Hero */
+.zrv-hr-idea-print__hero {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  align-items: center;
+  gap: 4pt;
+  padding: 3pt 0 5pt;
+}
+.zrv-hr-idea-print__title {
+  line-height: 0.95;
+}
+.zrv-hr-idea-print__title-line {
+  display: block;
+  font: italic 700 24pt/1 Georgia, 'Times New Roman', serif;
+  color: var(--ip-emerald);
+}
+.zrv-hr-idea-print__title-green {
+  color: var(--ip-green);
+}
+.zrv-hr-idea-print__title-gold {
+  color: var(--ip-gold);
+}
+.zrv-hr-idea-print__tagline {
+  margin-top: 5pt;
+  font-size: 9pt;
+  color: #3f5a4e;
+  max-width: 62mm;
+}
+.zrv-hr-idea-print__hero-art {
+  width: 100%;
+}
+.zrv-hr-idea-print__art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Employee ribbon */
+.zrv-hr-idea-print__ribbon {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8pt;
+  background: linear-gradient(135deg, #1f7a4d, #154b3b);
+  border-radius: 8pt;
+  padding: 6pt 10pt;
+  color: #fff;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.zrv-hr-idea-print__ribbon-person {
+  display: flex;
+  align-items: center;
+  gap: 7pt;
+}
+.zrv-hr-idea-print__ribbon-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 26pt;
+  height: 26pt;
+  border-radius: 50%;
+  background: var(--ip-sage);
+  color: var(--ip-emerald);
+}
+.zrv-hr-idea-print__ribbon-avatar .zrv-hr-idea-print__field-icon {
+  width: 15pt;
+  height: 15pt;
+}
+.zrv-hr-idea-print__ribbon-person b {
+  display: block;
+  font-size: 12pt;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.zrv-hr-idea-print__ribbon-person small {
+  display: block;
+  font-size: 8pt;
+  color: #d6eadf;
+}
+.zrv-hr-idea-print__ribbon-meta {
+  display: flex;
+  align-items: center;
+  gap: 12pt;
+}
+.zrv-hr-idea-print__ribbon-meta small {
+  display: block;
+  font-size: 7pt;
+  letter-spacing: 0.1em;
+  color: #d6eadf;
+  text-transform: uppercase;
+}
+.zrv-hr-idea-print__ribbon-meta b {
+  display: block;
+  font-size: 10pt;
+  font-weight: 700;
+}
+.zrv-hr-idea-print__status {
+  display: inline-block;
+  margin-top: 2pt;
+  padding: 2pt 10pt;
+  border-radius: 999pt;
+  background: linear-gradient(135deg, var(--ip-gold-light), #d9b44a);
+  color: var(--ip-forest);
+  font-size: 9pt;
+  font-weight: 800;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+/* Idea details */
+.zrv-hr-idea-print__details {
+  display: grid;
+  grid-template-columns: 50mm 1fr;
+  gap: 6pt;
+  margin-top: 8pt;
+}
+.zrv-hr-idea-print__details-art {
+  display: grid;
+  place-items: center;
+  padding: 4pt;
+  background: var(--ip-sage);
+  border-radius: 8pt;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.zrv-hr-idea-print__brain {
+  display: block;
+  width: 100%;
+  max-height: 40mm;
+}
+.zrv-hr-idea-print__details-body {
+  padding: 0;
+}
+.zrv-hr-idea-print__panel-head {
+  display: flex;
+  align-items: center;
+  gap: 5pt;
+  margin-bottom: 4pt;
+}
+.zrv-hr-idea-print__panel-head h2 {
+  font-size: 11pt;
+  font-weight: 800;
+  color: var(--ip-forest);
+}
+.zrv-hr-idea-print__panel-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 16pt;
+  height: 16pt;
+  border-radius: 4pt;
+  background: var(--ip-emerald);
+  color: #fff;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.zrv-hr-idea-print__panel-icon .zrv-hr-idea-print__field-icon {
+  width: 10pt;
+  height: 10pt;
+}
+.zrv-hr-idea-print__details-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4pt 10pt;
+}
+.zrv-hr-idea-print__field {
+  display: flex;
+  align-items: flex-start;
+  gap: 5pt;
+}
+.zrv-hr-idea-print__field-icon {
+  flex: none;
+  width: 12pt;
+  height: 12pt;
+  color: var(--ip-emerald);
+}
+.zrv-hr-idea-print__field small {
+  display: block;
+  font-size: 7pt;
+  letter-spacing: 0.06em;
+  color: #6b7f74;
+  text-transform: uppercase;
+}
+.zrv-hr-idea-print__field b {
+  display: block;
+  font-size: 9pt;
+  font-weight: 700;
+  color: var(--ip-ink);
+  overflow-wrap: anywhere;
+}
+
+/* Idea description */
+.zrv-hr-idea-print__description {
+  display: flex;
+  align-items: stretch;
+  margin-top: 7pt;
+}
+.zrv-hr-idea-print__description-label {
+  display: flex;
+  align-items: center;
+  gap: 5pt;
+  flex: none;
+  padding: 2pt 8pt 2pt 0;
+  color: var(--ip-forest);
+}
+.zrv-hr-idea-print__description-label .zrv-hr-idea-print__field-icon {
+  width: 13pt;
+  height: 13pt;
+  color: var(--ip-emerald);
+}
+.zrv-hr-idea-print__description-label h2 {
+  font-size: 10pt;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.zrv-hr-idea-print__description-body {
+  padding: 2pt 0 2pt 10pt;
+}
+.zrv-hr-idea-print__description-body p {
+  font-size: 9pt;
+  line-height: 1.45;
+  color: #2f463d;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Impact */
+.zrv-hr-idea-print__impact {
+  margin-top: 7pt;
+  padding: 0;
+}
+.zrv-hr-idea-print__impact-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4pt 8pt;
+}
+.zrv-hr-idea-print__impact-field {
+  padding-left: 5pt;
+  border-left: 2pt solid var(--ip-sage);
+}
+.zrv-hr-idea-print__impact-field small {
+  display: block;
+  font-size: 7pt;
+  letter-spacing: 0.05em;
+  color: #6b7f74;
+  text-transform: uppercase;
+}
+.zrv-hr-idea-print__impact-field b {
+  display: block;
+  font-size: 9pt;
+  font-weight: 700;
+  color: var(--ip-ink);
+  overflow-wrap: anywhere;
+}
+
+/* Approval */
+.zrv-hr-idea-print__approval {
+  margin-top: 7pt;
+  padding: 0;
+}
+.zrv-hr-idea-print__approval-row {
+  display: flex;
+  align-items: center;
+  gap: 8pt;
+}
+.zrv-hr-idea-print__approval-step {
+  flex: 1;
+  text-align: center;
+}
+.zrv-hr-idea-print__approval-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4pt;
+  padding: 2pt 8pt;
+  border-radius: 999pt;
+  background: var(--ip-sage);
+  color: var(--ip-forest);
+  font-size: 8pt;
+  font-weight: 700;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.zrv-hr-idea-print__approval-chip .zrv-hr-idea-print__field-icon {
+  width: 10pt;
+  height: 10pt;
+}
+.zrv-hr-idea-print__approval-step b {
+  display: block;
+  margin-top: 3pt;
+  font-size: 10pt;
+  color: var(--ip-forest);
+  overflow-wrap: anywhere;
+}
+.zrv-hr-idea-print__approval-step small {
+  display: block;
+  font-size: 8pt;
+  color: #6b7f74;
+}
+.zrv-hr-idea-print__arrow {
+  color: var(--ip-gold);
+  font-size: 14pt;
+  font-weight: 800;
+}
+
+/* Footer */
+.zrv-hr-idea-print__footer {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 9pt;
+  padding: 8pt 10pt;
+  border-radius: 8pt;
+  background: linear-gradient(135deg, #1f7a4d, #154b3b);
+  color: #fff;
+  overflow: hidden;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.zrv-hr-idea-print__footer-wave {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.zrv-hr-idea-print__footer-text,
+.zrv-hr-idea-print__page-no {
+  position: relative;
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.zrv-hr-idea-print__page-no::after {
+  content: '01 / 01';
+}
+
+@page idea-request {
+  size: A4 portrait;
+  margin: 8mm;
+}
+
+@media print {
+  body:has(.zrv-hr-idea-print-cover),
+  body:has(.zrv-hr-idea-print-cover) *:has(.zrv-hr-idea-print-cover),
+  .zrv-hr-idea-print-cover {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    contain: none !important;
+    background: #fff !important;
+  }
+  body:has(.zrv-hr-idea-print-cover)
+    *:not(:has(.zrv-hr-idea-print-cover)):not(.zrv-hr-idea-print-cover):not(
+      .zrv-hr-idea-print-cover *
+    ) {
+    display: none !important;
+  }
+  body:has(.zrv-hr-idea-print-cover) {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  .zrv-hr-idea-print-cover,
+  .zrv-hr-idea-print-cover * {
+    visibility: visible !important;
+  }
+  .zrv-hr-idea-print-cover .zrv-hr-idea-print {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    page: idea-request;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .zrv-hr-idea-print__hero,
+  .zrv-hr-idea-print__ribbon,
+  .zrv-hr-idea-print__details,
+  .zrv-hr-idea-print__description,
+  .zrv-hr-idea-print__impact,
+  .zrv-hr-idea-print__approval,
+  .zrv-hr-idea-print__footer {
+    break-inside: avoid;
+  }
+}
