@@ -29,17 +29,20 @@ export function registerEmployeeServicesRoutes(router, appConfig, deps, shared) 
       withConnection: db.withConnection,
       withTransaction: db.withTransaction,
       holds,
+      lookupCache: shared.lookupCache,
     });
   const transferRequestService = createTransferRequestService({
     repository: deps.transferRequestRepository,
     withConnection: db.withConnection,
     withTransaction: db.withTransaction,
+    lookupCache: shared.lookupCache,
   });
   const sickLeaveService = createSickLeaveService({
     repository: deps.sickLeaveRepository,
     withConnection: db.withConnection,
     withTransaction: db.withTransaction,
     storage: deps.sickLeaveStorage ?? createDiskStorage(),
+    lookupCache: shared.lookupCache,
     // HR visibility must be verified through RBAC.
     hrCheck:
       deps.sickLeaveHrCheck ??

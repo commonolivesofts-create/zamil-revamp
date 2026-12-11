@@ -18,6 +18,8 @@ const STATUS = {
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
   CANCELLED: 'Cancelled',
+  WITHDRAWN: 'Withdrawn by requester',
+  SUPERSEDED: 'Resubmitted as a new round',
 };
 
 /** One CSV cell: quoted, quotes doubled, formula-looking text prefixed with an apostrophe. */
@@ -76,6 +78,8 @@ export function createMonitorService({
   clock = () => new Date(),
 } = {}) {
   const read = (work) => withConnection(POOLS.LOW, work);
+  // The CSV export (up to MAX_EXPORT rows with their per-row details) is a reporting query: HIGH.
+  const readReport = (work) => withConnection(POOLS.HIGH, work);
   const filtersOf = ({ status, formId, overdue, search, from, to }) => ({
     status,
     formId,
@@ -96,7 +100,7 @@ export function createMonitorService({
       ),
     summary: () => read((c) => repository.monitorSummary(c)),
     async exportCsv(actor, query) {
-      const { total, items } = await read((c) =>
+      const { total, items } = await readReport((c) =>
         repository.listMonitored(c, { limit: MAX_EXPORT, offset: 0, filters: filtersOf(query) }),
       );
       logger.info(

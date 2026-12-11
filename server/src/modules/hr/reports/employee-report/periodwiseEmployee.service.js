@@ -1,4 +1,5 @@
 import { POOLS, withConnection as defaultWithConnection } from '../../../../database/oracle.js';
+import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { utcTodayIso } from '../../../../shared/utils/date.js';
 import * as defaultRepository from './periodwiseEmployee.repository.js';
 import { AGE_BANDS } from './periodwiseEmployee.validation.js';
@@ -230,8 +231,13 @@ export function createPeriodwiseEmployeeService({
   repository = defaultRepository,
   withConnection = defaultWithConnection,
   today = utcTodayIso,
+  // Paging, sorting and refining re-use the scope just read (keyed by its filters and the day),
+  // instead of re-reading the whole period from the employee master for every page.
+  scopeCache = null,
 } = {}) {
-  const read = (work) => withConnection(POOLS.LOW, work);
+  // An analytical report over the employee master (and its exports): the HIGH pool, which is
+  // reserved for reporting, so it never competes with sign-ins and form saves on LOW.
+  const read = (work) => withConnection(POOLS.HIGH, work);
   return {
     /**
      * One page of rows (after refinements, sorted) and the summary of the full scope, which
@@ -239,13 +245,16 @@ export function createPeriodwiseEmployeeService({
      */
     async report(query) {
       const day = today();
-      const scope = await read((connection) =>
-        repository.listScope(connection, {
-          dateFrom: query.dateFrom,
-          dateTo: query.dateTo,
-          department: query.department,
-          status: query.status,
-        }),
+      const filters = {
+        dateFrom: query.dateFrom,
+        dateTo: query.dateTo,
+        department: query.department,
+        status: query.status,
+      };
+      const scope = await cachedLookup(
+        scopeCache,
+        `periodwise:${day}:${JSON.stringify(filters)}`,
+        () => read((connection) => repository.listScope(connection, filters)),
       );
       const items = scope.map((row) => deriveRow(row, query, day));
       const rows = sortItems(refine(items, query), query.sortBy, query.sortDir);

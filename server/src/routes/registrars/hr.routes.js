@@ -14,6 +14,15 @@ export function registerHrRoutes(router, appConfig, deps, shared) {
       maxEntries: appConfig.dashboard?.countsCacheMaxEntries ?? 1,
     });
 
+  // Reference lookups shared by every user; services that receive no cache simply load.
+  const lookupCache =
+    deps.lookupCache ??
+    createTtlCache({
+      ttlMs: appConfig.lookups?.cacheTtlMs ?? 0,
+      maxEntries: appConfig.lookups?.cacheMaxEntries ?? 1,
+    });
+  shared = { ...shared, lookupCache };
+
   // The offer e-mail carries an accept link on the frontend (same base as password links).
   registerRecruitmentRoutes(
     router,
@@ -21,7 +30,10 @@ export function registerHrRoutes(router, appConfig, deps, shared) {
     { ...shared, acceptLinkBase: appConfig.links?.baseUrl ?? null },
     countsCache,
   );
-  registerHrReportRoutes(router, deps, shared);
+  registerHrReportRoutes(router, deps, {
+    ...shared,
+    surveySubmitRateLimit: appConfig.survey?.submitRateLimit,
+  });
   registerEmployeeServicesRoutes(router, appConfig, deps, shared);
   registerTalentManagementRoutes(router, deps, shared, countsCache);
   registerHrLetterRoutes(router, deps, shared);

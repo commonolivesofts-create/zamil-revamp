@@ -393,3 +393,24 @@ export async function userEmail(connection, userId) {
   );
   return row?.EMAIL ?? null;
 }
+
+/** Map userId → e-mail address of several accounts in one round trip (same rule as userEmail). */
+export async function userEmails(connection, userIds) {
+  const ids = [...new Set(userIds.map(String))];
+  const found = new Map();
+  for (let start = 0; start < ids.length; start += 500) {
+    const chunk = ids.slice(start, start + 500);
+    const binds = Object.fromEntries(chunk.map((id, i) => [`u${i}`, id]));
+    const result = await rows(
+      connection,
+      `SELECT u.user_id, MAX(e.email_address) AS email FROM xx_zrv_users u
+         JOIN xx_digi_emp_master e ON e.employee_number = u.employee_number
+        WHERE u.user_id IN (${chunk.map((_, i) => `:u${i}`).join(', ')})
+        GROUP BY u.user_id`,
+      binds,
+      { USER_ID: ID },
+    );
+    for (const row of result) if (row.EMAIL) found.set(String(row.USER_ID), row.EMAIL);
+  }
+  return found;
+}

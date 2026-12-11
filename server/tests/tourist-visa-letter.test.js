@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTouristVisaService } from '../src/modules/hr/letters/tourist-visa-letter/touristVisaLetter.service.js';
+import {
+  createTouristVisaService,
+  formatTouristVisaReference,
+} from '../src/modules/hr/letters/tourist-visa-letter/touristVisaLetter.service.js';
 import { writeBody } from '../src/modules/hr/letters/tourist-visa-letter/touristVisaLetter.validation.js';
 
 const LETTER = {
@@ -61,7 +64,15 @@ function fakeRepository({ salary = 5000, country = 'India', insertError } = {}) 
     approvers: async () => [{ approval_name: 'Manager', position_name: 'HR Manager' }],
     insert: async (_c, data) => {
       if (insertError) throw insertError;
-      inserted.push(data);
+      inserted.push({ ...data });
+      return String(inserted.length + 40);
+    },
+    setReference: async (_c, id, refNo) => {
+      const letter = inserted[Number(id) - 41];
+      if (!letter || letter.ref_no) return 0;
+      letter.ref_no = refNo;
+      letter.id = id;
+      return 1;
     },
     get: async (_c, uuid) => ({ uuid, ...inserted[inserted.length - 1] }),
   };
@@ -160,4 +171,38 @@ test('create and update require an authenticated actor before opening a transact
   }
 
   assert.equal(transactionCalls, 0);
+});
+
+test('the reference is derived from the letter id, never random, and inserted without one', async () => {
+  const repository = fakeRepository();
+  const service = createTouristVisaService({
+    repository,
+    withConnection: run,
+    withTransaction: run,
+  });
+
+  const first = await service.create(LETTER, auth);
+  const second = await service.create(LETTER, auth);
+  const yy = String(new Date().getFullYear()).slice(-2);
+  assert.equal(first.ref_no, `ZPIL/${yy}/0041`);
+  assert.equal(second.ref_no, `ZPIL/${yy}/0042`);
+  assert.equal(repository.inserted[0].ref_no, `ZPIL/${yy}/0041`);
+
+  const year = new Date('2027-03-01T00:00:00Z');
+  assert.equal(formatTouristVisaReference('7', year), 'ZPIL/27/0007');
+  // Never equal to a legacy random reference (always exactly 3 digits, 100-999).
+  assert.equal(formatTouristVisaReference('415', year), 'ZPIL/27/0415');
+  assert.equal(formatTouristVisaReference('123456', year), 'ZPIL/27/123456', 'never truncated');
+});
+
+test('a reference that cannot be set fails the create with 409', async () => {
+  const repository = fakeRepository();
+  repository.setReference = async () => 0;
+  const service = createTouristVisaService({
+    repository,
+    withConnection: run,
+    withTransaction: run,
+  });
+
+  await assert.rejects(service.create(LETTER, auth), { code: 'REF_COLLISION' });
 });

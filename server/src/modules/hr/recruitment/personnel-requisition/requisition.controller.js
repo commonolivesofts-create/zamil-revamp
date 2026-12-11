@@ -87,7 +87,7 @@ export function createRequisitionController({ requisitionService }) {
       sendSuccess(res, await requisitionService.replacementFor(req.auth, req.query.search));
     },
     async budget(req, res) {
-      sendSuccess(res, await requisitionService.budget(req.query.fullName));
+      sendSuccess(res, await requisitionService.budget(req.auth, req.query.fullName));
     },
     async filterOptions(req, res) {
       sendSuccess(res, await requisitionService.filterOptions(req.auth));

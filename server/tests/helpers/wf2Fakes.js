@@ -1269,6 +1269,14 @@ export function installWf2(store) {
       const number = store.state.users?.find((u) => u.userId === userId)?.employeeNumber;
       return number ? `user.${number}@example.com` : null;
     },
+    async userEmails(_c, userIds) {
+      const found = new Map();
+      for (const userId of userIds) {
+        const number = store.state.users?.find((u) => u.userId === userId)?.employeeNumber;
+        if (number) found.set(String(userId), `user.${number}@example.com`);
+      }
+      return found;
+    },
   });
 
   // --- delegations (M5) -------------------------------------------------------------------------
@@ -1577,6 +1585,10 @@ export function installWf2(store) {
     async insertAction(_c, action) {
       t().actions.push({ ...structuredClone(action), actionId: newId() });
     },
+    async insertActions(_c, actions) {
+      for (const action of actions)
+        t().actions.push({ ...structuredClone(action), actionId: newId() });
+    },
     async insertNotification(_c, notification) {
       if (t().notifications.some((x) => x.dedupeKey === notification.dedupeKey))
         throw uniqueViolation('ZWF2_UQ_NTF_1');
@@ -1877,6 +1889,7 @@ export function installWf2(store) {
       if (!o || !['PENDING', 'FAILED'].includes(o.status) || o.rowVersion !== rowVersion)
         return false;
       Object.assign(o, {
+        status: 'SENDING',
         attempts: o.attempts + 1,
         lastAttemptAt: at,
         rowVersion: o.rowVersion + 1,
@@ -1885,12 +1898,21 @@ export function installWf2(store) {
     },
     async markOutbox(_c, outboxId, { status, error = null, at }) {
       const o = t().outbox.find((x) => x.outboxId === outboxId);
+      if (!o || o.status !== 'SENDING') return false;
       Object.assign(o, {
         status,
         lastError: error,
         sentAt: status === 'SENT' ? at : o.sentAt,
         rowVersion: o.rowVersion + 1,
       });
+      return true;
+    },
+    async requeueStaleOutbox(_c, { olderThan }) {
+      const stale = t().outbox.filter(
+        (o) => o.status === 'SENDING' && o.lastAttemptAt && o.lastAttemptAt < olderThan,
+      );
+      for (const o of stale) Object.assign(o, { status: 'PENDING', rowVersion: o.rowVersion + 1 });
+      return stale.length;
     },
     async cancelOutbox(_c, outboxId, { rowVersion }) {
       const o = t().outbox.find((x) => x.outboxId === outboxId);
@@ -1898,6 +1920,18 @@ export function installWf2(store) {
         return false;
       Object.assign(o, { status: 'CANCELLED', rowVersion: o.rowVersion + 1 });
       return true;
+    },
+    async retryableOutboxIds(_c, { at, limit, maxAttempts, retryAfterMinutes, permanent }) {
+      const now = Date.parse(at);
+      return t()
+        .outbox.filter((o) => {
+          if (o.status !== 'FAILED' || o.attempts >= maxAttempts) return false;
+          if (permanent.includes(o.lastError)) return false;
+          const wait = retryAfterMinutes[o.attempts - 1] ?? retryAfterMinutes.at(-1);
+          return Date.parse(o.lastAttemptAt) <= now - wait * 60000;
+        })
+        .slice(0, limit)
+        .map((o) => o.outboxId);
     },
     async pendingOutboxIds(_c, { limit }) {
       return t()
@@ -1982,12 +2016,13 @@ export function installWf2(store) {
       }
       return updatedCount;
     },
-    async dueTasks(_c, { at, limit }) {
+    async dueTasks(_c, { at, limit, afterTaskId = null }) {
       const now = Date.parse(at);
       return t()
         .tasks.filter(
           (x) =>
             x.status === 'OPEN' &&
+            (afterTaskId === null || Number(x.taskId) > Number(afterTaskId)) &&
             ((x.nextReminderAt && Date.parse(x.nextReminderAt) <= now) ||
               (x.escalateAt && !x.escalatedAt && Date.parse(x.escalateAt) <= now)),
         )

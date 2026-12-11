@@ -5,7 +5,13 @@ import {
 } from '../../../../database/oracle.js';
 import { searchPattern } from '../../../../database/queryHelpers.js';
 import { cachedCounts } from '../../../../shared/cache/cachedCounts.js';
+import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
+import {
+  discardUploads,
+  promoteUploads,
+  stageUploads,
+} from '../../../../shared/storage/stagedUploads.js';
 import { toLegacyDate as formatLegacyDate } from '../../../../shared/utils/date.js';
 import * as defaultRepository from './requisition.repository.js';
 import { recordRecruitmentChange } from '../../shared/recruitmentAudit.js';
@@ -32,8 +38,9 @@ const deriveRequisitionType = (body) =>
  * checked the actor's HR.REQUISITIONS action; these rules apply on top:
  *   - REQUISITION_STATUS is 'Draft' on insert. Submit for approval hands the request to
  *     Workflow Manager V2, whose handler (requisition.workflow.js) moves it to Inprocess,
- *     Approved, Rejected, or back to Draft when returned; Inprocess/Approved gate non-HR
- *     updates with 409 (§5.0).
+ *     Approved, Rejected, or back to Draft when returned; Inprocess/Approved requests cannot
+ *     be edited by anyone, HR included (409, §5.0): a change goes through the workflow
+ *     (return for revision / withdraw) so approvers never sign off content edited under them.
  *   - Recruitment status (ATTRIBUTE1) is Open on insert and read-only in form updates.
  *     Dedicated HR actions require Approved status and audit atomically with the change.
  *     First offer acceptance and its actual date are owned by the offer module.
@@ -53,12 +60,15 @@ export function createRequisitionService({
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   countsCache,
+  // Organization lookups (job titles, grades, departments, sections) shared by every user.
+  lookupCache = null,
   // Workflow Manager V2 runtime (isLive, submit, sendQueued, timeline); composed in api.routes.
   workflowRuntime = null,
 }) {
   const read = (fn) => withConnection(POOLS.LOW, fn);
+  const lookup = (key, fn) => cachedLookup(lookupCache, `requisition:${key}`, () => read(fn));
 
-  const notFound = () => new AppError(404, 'NOT_FOUND', 'Requisition not found');
+  const notFound = () => new AppError(404, 'RESOURCE_NOT_FOUND', 'Requisition not found');
 
   const rejectFormStatus = (body) => {
     if (body.ticketStatus !== undefined) {
@@ -124,24 +134,52 @@ export function createRequisitionService({
     return loaded;
   };
 
-  /** Inserts one attachment row per file and writes the bytes; compensates on failure. */
-  const appendAttachments = async (connection, requisitionId, uploaded) => {
-    const written = [];
-    try {
-      for (const file of uploaded) {
+  // §5.0 gate: nobody (HR included) saves an Inprocess/Approved request. The legacy app let HR
+  // edit under an open approval; changes now go back through the workflow instead.
+  const assertUpdatable = (header) => {
+    if (header.requisitionStatus === 'Inprocess' || header.requisitionStatus === 'Approved') {
+      throw new AppError(
+        409,
+        'CANNOT_UPDATE_STATUS',
+        'Request is InProcess/Approved — cannot update data',
+      );
+    }
+  };
+  // §6 guard 1: only Draft requests may be deleted (approved ones feed the interview form).
+  const assertDeletable = (header) => {
+    if (header.requisitionStatus !== 'Draft') {
+      throw new AppError(409, 'CANNOT_DELETE_STATUS', 'Only Draft requisitions can be deleted');
+    }
+  };
+
+  /*
+   * Attachment files are never written inside a transaction (that held a pool connection, and
+   * on update the header's row lock, during up to 10 file writes). `withUploads` stages the files
+   * on disk first (a failure saves nothing), runs `work` — whose transaction only inserts the
+   * attachment rows through `attach(connection, requisitionId)` — and gives the staged files their
+   * final names after it committed. Anything failing before that deletes the staged files.
+   */
+  const withUploads = async (uploaded, work) => {
+    const staged = await stageUploads(storage, uploaded);
+    const pending = [];
+    const attach = async (connection, requisitionId) => {
+      for (const [index, file] of uploaded.entries()) {
         const attachmentId = await repository.insertAttachment(connection, {
           requisitionId,
           fileName: file.fileName,
         });
-        await storage.save({ attachmentId, fileName: file.fileName, buffer: file.buffer });
-        written.push({ attachmentId, fileName: file.fileName });
+        pending.push({ staged: staged[index], attachmentId, fileName: file.fileName });
       }
+    };
+    let result;
+    try {
+      result = await work(attach);
     } catch (error) {
-      // The transaction rolls back the rows; bytes already written are removed here.
-      await Promise.allSettled(written.map((file) => storage.remove(file)));
+      await discardUploads(storage, staged);
       throw error;
     }
-    return written;
+    await promoteUploads(storage, pending);
+    return result;
   };
 
   const recordKey = (requisitionId) => ({ REQUISITION_ID: String(requisitionId) });
@@ -386,150 +424,152 @@ export function createRequisitionService({
       const uploaded = normalizeFiles(files);
       rejectFormStatus(body);
 
-      const { requisitionId } = await withTransaction(POOLS.LOW, async (connection) => {
-        await validateOrganization(connection, body);
-        // REQUESTED_BY/REQUESTER_NAME are server-set from the employee master (§3.2), never body.
-        const requestor = await repository.findRequestor(connection, actor.employeeNumber);
-        if (!requestor) {
-          throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [
-            { field: 'employeeNumber', message: 'No employee record exists for your account' },
-          ]);
-        }
-        const id = await repository.insertHeader(connection, {
-          requestedBy: requestor.employeeNumber,
-          requesterName: requestor.fullName,
-          requestDate: toLegacyDate(body.requestDate),
-          jobId: emptyToNull(body.jobId),
-          jobName: body.jobName,
-          deptId: emptyToNull(body.deptId),
-          deptName: body.deptName,
-          dateNeeded: toLegacyDate(body.dateNeeded),
-          reasonOfReq: body.reasonOfReq,
-          replacementFor: emptyToNull(body.replacementFor),
-          reason: emptyToNull(body.reason),
-          budgeted: body.budgeted,
-          budgetedSal: body.budgetedSal,
-          highSchool: body.highSchool,
-          diploma: body.diploma,
-          higherDiploma: body.higherDiploma,
-          degree: body.degree,
-          masterDegree: body.masterDegree,
-          gccExp: body.gccExp,
-          workExp: body.workExp,
-          skills: emptyToNull(body.skills),
-          other: emptyToNull(body.other),
-          remark: emptyToNull(body.remark),
-          totalPackage: body.totalPackage ?? null,
-          requisitionType: deriveRequisitionType(body),
-          headcount: body.headcount ?? 1,
-          employmentType: body.employmentType || 'Full-time',
-          jobGrade: emptyToNull(body.jobGrade),
-          workLocation: emptyToNull(body.workLocation),
-          salaryMin: body.salaryMin ?? null,
-          salaryMax: body.salaryMax ?? null,
-          saudizationRequired: emptyToNull(body.saudizationRequired),
-          saudizationJustification: emptyToNull(body.saudizationJustification),
-          ticketStatus: 'Open',
-          createdBy: actor.employeeNumber ?? actor.userId,
-        });
-        await repository.setRequisitionNumber(connection, id);
-        await appendAttachments(connection, id, uploaded);
-        await recordRecruitmentChange(auditService, connection, {
-          actor,
-          requisitionId: id,
-          oldValue: null,
-          newValue: 'Open',
-          source: 'REQUISITION_CREATE',
-        });
-        return { requisitionId: id };
-      });
+      const { requisitionId } = await withUploads(uploaded, (attach) =>
+        withTransaction(POOLS.LOW, async (connection) => {
+          await validateOrganization(connection, body);
+          // REQUESTED_BY/REQUESTER_NAME are server-set from the employee master (§3.2), never body.
+          const requestor = await repository.findRequestor(connection, actor.employeeNumber);
+          if (!requestor) {
+            throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [
+              { field: 'employeeNumber', message: 'No employee record exists for your account' },
+            ]);
+          }
+          const id = await repository.insertHeader(connection, {
+            requestedBy: requestor.employeeNumber,
+            requesterName: requestor.fullName,
+            requestDate: toLegacyDate(body.requestDate),
+            jobId: emptyToNull(body.jobId),
+            jobName: body.jobName,
+            deptId: emptyToNull(body.deptId),
+            deptName: body.deptName,
+            dateNeeded: toLegacyDate(body.dateNeeded),
+            reasonOfReq: body.reasonOfReq,
+            replacementFor: emptyToNull(body.replacementFor),
+            reason: emptyToNull(body.reason),
+            budgeted: body.budgeted,
+            budgetedSal: body.budgetedSal,
+            highSchool: body.highSchool,
+            diploma: body.diploma,
+            higherDiploma: body.higherDiploma,
+            degree: body.degree,
+            masterDegree: body.masterDegree,
+            gccExp: body.gccExp,
+            workExp: body.workExp,
+            skills: emptyToNull(body.skills),
+            other: emptyToNull(body.other),
+            remark: emptyToNull(body.remark),
+            totalPackage: body.totalPackage ?? null,
+            requisitionType: deriveRequisitionType(body),
+            headcount: body.headcount ?? 1,
+            employmentType: body.employmentType || 'Full-time',
+            jobGrade: emptyToNull(body.jobGrade),
+            workLocation: emptyToNull(body.workLocation),
+            salaryMin: body.salaryMin ?? null,
+            salaryMax: body.salaryMax ?? null,
+            saudizationRequired: emptyToNull(body.saudizationRequired),
+            saudizationJustification: emptyToNull(body.saudizationJustification),
+            ticketStatus: 'Open',
+            createdBy: actor.employeeNumber ?? actor.userId,
+          });
+          await repository.setRequisitionNumber(connection, id);
+          await attach(connection, id);
+          await recordRecruitmentChange(auditService, connection, {
+            actor,
+            requisitionId: id,
+            oldValue: null,
+            newValue: 'Open',
+            source: 'REQUISITION_CREATE',
+          });
+          return { requisitionId: id };
+        }),
+      );
 
       return { requisitionId, requisitionNumber: requisitionId };
     },
 
     async update(actor, requisitionId, body, files) {
-      const { header, isHr } = await loadForActor(actor, requisitionId);
-      // §5.0 legacy gate: non-HR users may not save an Inprocess/Approved request.
-      if (
-        !isHr &&
-        (header.requisitionStatus === 'Inprocess' || header.requisitionStatus === 'Approved')
-      ) {
-        throw new AppError(
-          409,
-          'CANNOT_UPDATE_STATUS',
-          'Request is InProcess/Approved — cannot update data',
-        );
-      }
+      const { header } = await loadForActor(actor, requisitionId);
+      assertUpdatable(header);
       rejectFormStatus(body);
       const uploaded = normalizeFiles(files);
 
-      await withTransaction(POOLS.LOW, async (connection) => {
-        await validateOrganization(connection, body);
-        const values = {
-          jobId: emptyToNull(body.jobId),
-          jobName: body.jobName,
-          deptId: emptyToNull(body.deptId),
-          deptName: body.deptName,
-          dateNeeded: toLegacyDate(body.dateNeeded),
-          reasonOfReq: body.reasonOfReq,
-          replacementFor: emptyToNull(body.replacementFor),
-          reason: emptyToNull(body.reason),
-          budgeted: body.budgeted,
-          budgetedSal: body.budgetedSal,
-          highSchool: body.highSchool,
-          diploma: body.diploma,
-          higherDiploma: body.higherDiploma,
-          degree: body.degree,
-          masterDegree: body.masterDegree,
-          gccExp: body.gccExp,
-          workExp: body.workExp,
-          skills: emptyToNull(body.skills),
-          other: emptyToNull(body.other),
-          remark: emptyToNull(body.remark),
-          totalPackage: body.totalPackage ?? null,
-          ...(body.requisitionType !== undefined && {
-            requisitionType: deriveRequisitionType(body),
-          }),
-          ...(body.headcount !== undefined && { headcount: body.headcount }),
-          ...(body.employmentType !== undefined && {
-            employmentType: emptyToNull(body.employmentType),
-          }),
-          ...(body.jobGrade !== undefined && { jobGrade: emptyToNull(body.jobGrade) }),
-          ...(body.workLocation !== undefined && { workLocation: emptyToNull(body.workLocation) }),
-          ...(body.salaryMin !== undefined && { salaryMin: body.salaryMin }),
-          ...(body.salaryMax !== undefined && { salaryMax: body.salaryMax }),
-          ...(body.saudizationRequired !== undefined && {
-            saudizationRequired: emptyToNull(body.saudizationRequired),
-          }),
-          ...(body.saudizationJustification !== undefined && {
-            saudizationJustification: emptyToNull(body.saudizationJustification),
-          }),
-        };
-        // Absent ticketStatus (any caller) leaves ATTRIBUTE1/14/15 untouched (D6).
-        const updated = await repository.updateHeader(connection, {
-          requisitionId,
-          values,
-          ticket: null,
-          updatedBy: actor.employeeNumber ?? actor.userId,
-        });
-        if (!updated) throw notFound();
-        await appendAttachments(connection, requisitionId, uploaded);
-      });
+      await withUploads(uploaded, (attach) =>
+        withTransaction(POOLS.LOW, async (connection) => {
+          // Re-read under a row lock: a submit committed since the check above must not be
+          // overwritten (the status is checked again here and in the UPDATE itself).
+          const locked = await repository.findHeader(connection, requisitionId, {
+            forUpdate: true,
+          });
+          if (!locked) throw notFound();
+          assertUpdatable(locked);
+          await validateOrganization(connection, body);
+          const values = {
+            jobId: emptyToNull(body.jobId),
+            jobName: body.jobName,
+            deptId: emptyToNull(body.deptId),
+            deptName: body.deptName,
+            dateNeeded: toLegacyDate(body.dateNeeded),
+            reasonOfReq: body.reasonOfReq,
+            replacementFor: emptyToNull(body.replacementFor),
+            reason: emptyToNull(body.reason),
+            budgeted: body.budgeted,
+            budgetedSal: body.budgetedSal,
+            highSchool: body.highSchool,
+            diploma: body.diploma,
+            higherDiploma: body.higherDiploma,
+            degree: body.degree,
+            masterDegree: body.masterDegree,
+            gccExp: body.gccExp,
+            workExp: body.workExp,
+            skills: emptyToNull(body.skills),
+            other: emptyToNull(body.other),
+            remark: emptyToNull(body.remark),
+            totalPackage: body.totalPackage ?? null,
+            ...(body.requisitionType !== undefined && {
+              requisitionType: deriveRequisitionType(body),
+            }),
+            ...(body.headcount !== undefined && { headcount: body.headcount }),
+            ...(body.employmentType !== undefined && {
+              employmentType: emptyToNull(body.employmentType),
+            }),
+            ...(body.jobGrade !== undefined && { jobGrade: emptyToNull(body.jobGrade) }),
+            ...(body.workLocation !== undefined && {
+              workLocation: emptyToNull(body.workLocation),
+            }),
+            ...(body.salaryMin !== undefined && { salaryMin: body.salaryMin }),
+            ...(body.salaryMax !== undefined && { salaryMax: body.salaryMax }),
+            ...(body.saudizationRequired !== undefined && {
+              saudizationRequired: emptyToNull(body.saudizationRequired),
+            }),
+            ...(body.saudizationJustification !== undefined && {
+              saudizationJustification: emptyToNull(body.saudizationJustification),
+            }),
+          };
+          // Absent ticketStatus (any caller) leaves ATTRIBUTE1/14/15 untouched (D6).
+          const updated = await repository.updateHeader(connection, {
+            requisitionId,
+            values,
+            ticket: null,
+            updatedBy: actor.employeeNumber ?? actor.userId,
+            formEdit: true,
+          });
+          if (!updated) throw notFound();
+          await attach(connection, requisitionId);
+        }),
+      );
 
       return { requisitionId };
     },
 
     async remove(actor, requisitionId) {
       const { header } = await loadForActor(actor, requisitionId);
-      // §6 guard 1: only Draft requests may be deleted (approved ones feed the interview form).
-      if (header.requisitionStatus !== 'Draft') {
-        throw new AppError(409, 'CANNOT_DELETE_STATUS', 'Only Draft requisitions can be deleted');
-      }
-      const attachments = await read((connection) =>
-        repository.listAttachments(connection, requisitionId),
-      );
+      assertDeletable(header);
 
-      await withTransaction(POOLS.LOW, async (connection) => {
+      const attachments = await withTransaction(POOLS.LOW, async (connection) => {
+        // Re-read under a row lock so a submit committed since the check above is seen.
+        const locked = await repository.findHeader(connection, requisitionId, { forUpdate: true });
+        if (!locked) throw notFound();
+        assertDeletable(locked);
         // A returned request is Draft again but its approval cycle is still open.
         if (await runningCycle(connection, requisitionId)) {
           throw new AppError(
@@ -541,7 +581,7 @@ export function createRequisitionService({
         // §6 guard 2: refuse when an interview assessment references this requisition.
         const references = await repository.countInterviewReferences(
           connection,
-          header.requisitionNumber,
+          locked.requisitionNumber,
         );
         if (references > 0) {
           throw new AppError(
@@ -550,9 +590,11 @@ export function createRequisitionService({
             'This requisition is referenced by an interview assessment and cannot be deleted',
           );
         }
+        const files = await repository.listAttachments(connection, requisitionId);
         await repository.deleteAttachmentsByHeader(connection, requisitionId);
         const removed = await repository.deleteHeader(connection, requisitionId);
         if (!removed) throw notFound();
+        return files;
       });
 
       await Promise.allSettled(attachments.map((file) => storage.remove(file)));
@@ -567,8 +609,8 @@ export function createRequisitionService({
           { field: 'files', message: 'At least one file is required' },
         ]);
       }
-      await withTransaction(POOLS.LOW, (connection) =>
-        appendAttachments(connection, requisitionId, uploaded),
+      await withUploads(uploaded, (attach) =>
+        withTransaction(POOLS.LOW, (connection) => attach(connection, requisitionId)),
       );
       const attachments = await read((connection) =>
         repository.listAttachments(connection, requisitionId),
@@ -581,14 +623,14 @@ export function createRequisitionService({
       const attachment = await read((connection) =>
         repository.findAttachment(connection, { requisitionId, attachmentId }),
       );
-      if (!attachment) throw new AppError(404, 'NOT_FOUND', 'Attachment not found');
+      if (!attachment) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Attachment not found');
 
       await withTransaction(POOLS.LOW, async (connection) => {
         const removed = await repository.deleteAttachment(connection, {
           requisitionId,
           attachmentId,
         });
-        if (!removed) throw new AppError(404, 'NOT_FOUND', 'Attachment not found');
+        if (!removed) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Attachment not found');
       });
 
       // The DB row is authoritative; a failed physical removal only orphans a file on disk.
@@ -599,14 +641,18 @@ export function createRequisitionService({
     // --- Lookups (README §8) --------------------------------------------------------------------
 
     async jobTitles({ departmentId, sectionId } = {}) {
-      const rows = await read((connection) =>
+      const organization =
+        departmentId && sectionId
+          ? `${departmentId}|${String(sectionId).trim().toUpperCase()}`
+          : 'all';
+      const rows = await lookup(`job-titles:${organization}`, (connection) =>
         departmentId && sectionId
           ? repository.listJobTitlesForOrganization(connection, departmentId, sectionId)
           : repository.listJobTitles(connection),
       );
       let grades = [];
       try {
-        grades = await read((connection) => repository.listJobGrades(connection));
+        grades = await lookup('job-grades', (connection) => repository.listJobGrades(connection));
       } catch {
         // Grade is optional enrichment; a missing job-master grant must not hide job titles.
       }
@@ -628,17 +674,19 @@ export function createRequisitionService({
       const requestor = await read((connection) =>
         repository.findRequestor(connection, actor.employeeNumber),
       );
-      if (!requestor) throw new AppError(404, 'NOT_FOUND', 'Employee record not found');
+      if (!requestor) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Employee record not found');
       return requestor;
     },
 
     async departments() {
-      const rows = await read((connection) => repository.listDepartments(connection));
+      const rows = await lookup('departments', (connection) =>
+        repository.listDepartments(connection),
+      );
       return rows.map((row) => ({ deptId: row.ORGANIZATION_ID, name: row.NAME }));
     },
 
     async sections(departmentId) {
-      const rows = await read(async (connection) => {
+      const rows = await lookup(`sections:${departmentId}`, async (connection) => {
         const departments = await repository.listDepartments(connection);
         const selected = departments.find(
           (row) => String(row.ORGANIZATION_ID) === String(departmentId),
@@ -663,9 +711,19 @@ export function createRequisitionService({
       );
     },
 
-    async budget(fullName) {
-      const totalPackage = await read((connection) => repository.findBudget(connection, fullName));
-      if (totalPackage === null) throw new AppError(404, 'NOT_FOUND', 'Employee not found');
+    // A salary is personal data: HR may look up anyone; a requestor only their own replacement
+    // candidates (direct reports). Anyone else gets the same answer as an unknown name.
+    async budget(actor, fullName) {
+      const totalPackage = await read(async (connection) => {
+        if (await repository.isHrUser(connection, actor.userId))
+          return repository.findBudget(connection, fullName);
+        if (!actor.employeeNumber) return null;
+        return repository.findBudget(connection, fullName, {
+          supervisorEmployeeNumber: String(actor.employeeNumber),
+        });
+      });
+      if (totalPackage === null)
+        throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Employee not found');
       return { fullName, totalPackage };
     },
 
@@ -740,7 +798,8 @@ function likePattern(term) {
 /** Validates multer uploads against the §9 extension allowlist and normalises the list. */
 function normalizeFiles(files) {
   const list = Array.isArray(files) ? files : [];
-  const allowed = /\.(jpg|jpeg|png|gif|txt|doc|docx|pdf|xls|xlsx|csv|html|ppt|pptx|odt)$/i;
+  // No html/xml: a stored page could be served back as active content (stored XSS).
+  const allowed = /\.(jpg|jpeg|png|gif|txt|doc|docx|pdf|xls|xlsx|csv|ppt|pptx|odt)$/i;
   for (const file of list) {
     if (!file.originalname || !allowed.test(file.originalname)) {
       throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [
@@ -751,5 +810,10 @@ function normalizeFiles(files) {
       ]);
     }
   }
-  return list.map((file) => ({ fileName: file.originalname, buffer: file.buffer }));
+  // Uploads arrive as temporary files (multer disk storage) or, from callers in code, buffers.
+  return list.map((file) => ({
+    fileName: file.originalname,
+    buffer: file.buffer,
+    path: file.path,
+  }));
 }

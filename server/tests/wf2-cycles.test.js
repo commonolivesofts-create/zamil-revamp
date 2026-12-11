@@ -1,13 +1,11 @@
 /*
- * Workflow Manager V2 — E6: a request returned for correction continues its cycle when submitted
- * again (new round from the returning level, earlier approvals kept, skipped levels stay
- * skipped); cancelling (requester or administrator, with a reason); monitoring, filters, summary
- * and a formula-safe CSV export.
+ * Workflow Manager V2 — E6: a request returned for correction is submitted again as a new round
+ * from level 1 (the returned round ends SUPERSEDED); the requester withdraws and an administrator
+ * cancels (both with a reason); monitoring, filters, summary and a formula-safe CSV export.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { csvCell, toCsv } from '../src/modules/workflow-manager-v2/runtime/monitor.service.js';
-import { resumePlan } from '../src/modules/workflow-manager-v2/runtime/submissionModel.js';
 import { defaultLevel } from '../src/modules/workflow-manager-v2/workflows/workflowModel.js';
 import { setupLiveForm } from './helpers/wf2Live.js';
 
@@ -23,34 +21,11 @@ const levels = (n) => [
 ];
 
 describe('V2 return-for-correction rounds', () => {
-  it('plans a new round from the returning level', () => {
-    const stage = (stageNo, iterationNo, status) => ({
-      stageNo,
-      iterationNo,
-      status,
-      levelId: `l${stageNo}`,
-      levelName: `L${stageNo}`,
-      mode: 'ANY',
-    });
-    const plan = resumePlan(
-      [stage(1, 1, 'APPROVED'), stage(2, 1, 'RETURNED'), stage(3, 1, 'CANCELLED')],
-      2,
-      [{ skipped: false }, { skipped: false }, { skipped: true }],
-    );
-    assert.deepEqual(
-      plan.map((s) => [s.stageNo, s.iterationNo, s.status]),
-      [
-        [2, 2, 'ACTIVE'],
-        [3, 2, 'SKIPPED'],
-      ],
-    );
-  });
-
-  it('continues the same cycle after correction and keeps earlier approvals', async () => {
+  it('starts a new round from level 1 when the corrected record is submitted again', async () => {
     const { f, ok, submit, applied } = await setupLiveForm({ levels });
     const first = await submit(1);
-    const step = async (as, body) => {
-      const { myTask } = ok(await f.get(`/requests/${first.instanceId}`, as));
+    const step = async (instanceId, as, body) => {
+      const { myTask } = ok(await f.get(`/requests/${instanceId}`, as));
       return ok(
         await f.send(
           'post',
@@ -60,8 +35,8 @@ describe('V2 return-for-correction rounds', () => {
         ),
       );
     };
-    await step('mahmood', { action: 'APPROVE' });
-    const returned = await step('bader', {
+    await step(first.instanceId, 'mahmood', { action: 'APPROVE' });
+    const returned = await step(first.instanceId, 'bader', {
       action: 'RETURN',
       comment: 'Attach the budget approval',
     });
@@ -69,24 +44,23 @@ describe('V2 return-for-correction rounds', () => {
     assert.equal(applied.at(-1).status, 'RETURNED');
 
     const again = await submit(1);
-    assert.equal(again.resumed, true);
-    assert.equal(again.instanceId, first.instanceId, 'same cycle');
-    assert.equal(again.cycleNo, 1);
+    assert.equal(again.resumed, true, 'submitted again after a return');
+    assert.notEqual(again.instanceId, first.instanceId, 'a new round');
+    assert.equal(again.cycleNo, 2);
     assert.equal(applied.at(-1).status, 'IN_PROCESS');
-    const resumed = ok(await f.get(`/requests/${first.instanceId}`, 'bader'));
-    assert.deepEqual(
-      resumed.stages.map((s) => `${s.levelName}:${s.status}`),
-      [
-        'Direct supervisor:APPROVED',
-        'HR:RETURNED',
-        'HR:ACTIVE',
-        'HR check:SKIPPED',
-        'HR check:SKIPPED',
-      ],
-    );
-    assert.ok(resumed.myTask, 'Bader decides again');
-    assert.ok(resumed.actions.some((a) => a.actionCode === 'RESUBMITTED_AFTER_CORRECTION'));
-    const done = await step('bader', { action: 'APPROVE' });
+
+    // The returned round is closed and points to its successor.
+    const old = ok(await f.get(`/requests/${first.instanceId}`, 'zaid'));
+    assert.equal(old.status, 'SUPERSEDED');
+    assert.ok(old.actions.some((a) => a.actionCode === 'RESUBMITTED_AS_NEW_ROUND'));
+
+    // Every level approves the corrected version again, starting with the supervisor.
+    const fresh = ok(await f.get(`/requests/${again.instanceId}`, 'mahmood'));
+    assert.equal(fresh.stages[0].status, 'ACTIVE');
+    assert.equal(fresh.stages[0].levelName, 'Direct supervisor');
+    assert.ok(fresh.myTask, 'the supervisor decides again');
+    await step(again.instanceId, 'mahmood', { action: 'APPROVE' });
+    const done = await step(again.instanceId, 'bader', { action: 'APPROVE' });
     assert.equal(done.status, 'APPROVED');
   });
 });
@@ -113,10 +87,13 @@ describe('V2 cancelling a request (E6)', () => {
       'STALE_RECORD',
     );
     const cancelled = ok(await cancel({ comment: 'Position no longer needed' }, 'zaid'));
-    assert.equal(cancelled.status, 'CANCELLED');
+    // The requester's own cancel is a withdrawal; the form goes back to Draft like a cancel.
+    assert.equal(cancelled.status, 'WITHDRAWN');
+    assert.ok(cancelled.actions.some((a) => a.actionCode === 'REQUEST_WITHDRAWN'));
+    // The form's handler is told WITHDRAWN, which always makes the record editable again.
     assert.equal(cancelled.canCancel, false);
     assert.ok(cancelled.tasks.every((t) => t.status !== 'OPEN'));
-    assert.equal(applied.at(-1).status, 'CANCELLED');
+    assert.equal(applied.at(-1).status, 'WITHDRAWN');
     assert.equal(ok(await f.get('/worklist', 'mahmood')).length, 0, 'the task left the worklist');
     // A cancelled record may be submitted again as a new cycle.
     assert.equal((await submit(2)).cycleNo, 2);

@@ -11,7 +11,9 @@
  *     // Is this user allowed to open this record under the form's own record/organization rules?
  *     canView: async (connection, { userId, recordKey }) => boolean,
  *     // Apply a workflow outcome to the form's own status (inside V2's transaction).
- *     // status is one of IN_PROCESS, APPROVED, REJECTED, RETURNED, CANCELLED.
+ *     // status is one of IN_PROCESS, APPROVED, REJECTED, RETURNED, CANCELLED, WITHDRAWN.
+ *     // WITHDRAWN (the requester pulled the request back) must make the record editable again
+ *     // (its Draft value), whatever value the form keeps for an administrator's CANCELLED.
  *     applyStatus: async (connection, { recordKey, status, actorUserId, cycleNo }) => void,
  *   }
  *
@@ -25,6 +27,7 @@ export const FORM_STATUSES = Object.freeze([
   'REJECTED',
   'RETURNED',
   'CANCELLED',
+  'WITHDRAWN',
 ]);
 
 export function createFormHandlerRegistry(initial = []) {

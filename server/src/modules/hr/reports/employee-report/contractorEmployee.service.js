@@ -10,6 +10,7 @@ const notFound = (what = 'Contractor employee') =>
   new AppError(404, 'RESOURCE_NOT_FOUND', `${what} was not found`);
 const invalidReference = (what) => new AppError(400, 'INVALID_REFERENCE', `${what} was not found`);
 const duplicate = (error) => error?.errorNum === 1 || error?.code === 'ORA-00001';
+const MAX_CREATE_ATTEMPTS = 5;
 const asText = (value) =>
   value === undefined || value === null || value === '' ? null : String(value);
 const flag = (value) => (value ? 'on' : null);
@@ -118,16 +119,18 @@ export function createContractorEmployeeService({
       return employee;
     },
 
-    create(actor, body) {
-      return (async () => {
+    // EMP_ID is MAX(EMP_ID)+1 over all contractors while only the chosen contractor is locked,
+    // so two creates for different contractors can read the same next id. The unique index on
+    // EMP_ID (docs/db/migrations/2026-12-12-hr-numbering-uniqueness) makes the later insert fail
+    // instead of duplicating it; that create is retried with fresh identifiers, a bounded number
+    // of times.
+    async create(actor, body) {
+      for (let attempt = 1; ; attempt += 1) {
         try {
           return await insertOnce(actor, body);
         } catch (error) {
           if (!duplicate(error)) throw error;
-          try {
-            return await insertOnce(actor, body);
-          } catch (retryError) {
-            if (!duplicate(retryError)) throw retryError;
+          if (attempt >= MAX_CREATE_ATTEMPTS) {
             throw new AppError(
               409,
               'EMPLOYEE_NUMBER_CONFLICT',
@@ -135,7 +138,7 @@ export function createContractorEmployeeService({
             );
           }
         }
-      })();
+      }
     },
 
     async update(actor, empId, body) {

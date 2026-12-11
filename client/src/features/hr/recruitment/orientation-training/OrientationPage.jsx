@@ -56,6 +56,16 @@ const WEEKDAY_FORMAT = new Intl.DateTimeFormat('en-GB', { weekday: 'short', time
 const MONTH_FORMAT = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' })
 const shortDate = (iso) =>
   isIsoDate(iso) ? SHORT_DATE_FORMAT.format(new Date(`${iso}T00:00:00Z`)) : ''
+// The server searches from two characters on; a single character narrows the list the form
+// already loaded, matching the server's name / employee-number contains rule.
+const filterEmployees = (employees, query) => {
+  const term = query.trim().toUpperCase()
+  if (!term) return employees
+  return employees.filter(
+    (employee) =>
+      employee.name.toUpperCase().includes(term) || employee.employeeNumber.includes(term),
+  )
+}
 const weekday = (iso) => WEEKDAY_FORMAT.format(new Date(`${iso}T00:00:00Z`))
 const month = (iso) => MONTH_FORMAT.format(new Date(`${iso}T00:00:00Z`))
 const shortTime = (value) => (/^\d{2}:\d{2}/.test(value ?? '') ? value.slice(0, 5) : '')
@@ -524,7 +534,9 @@ function OrientationEditor({ lookups, record: savedRecord }) {
               error={setupError || errors.employee}
               cacheKey="orientation-training-employees"
               searchService={(query, options) =>
-                query ? service.searchEmployees(query, options) : { items: lookups.employees }
+                query.length > 1
+                  ? service.searchEmployees(query, options)
+                  : { items: filterEmployees(lookups.employees, query) }
               }
             />
             {setupLoading && (

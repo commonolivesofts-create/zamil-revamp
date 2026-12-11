@@ -21,7 +21,8 @@ export const REQUISITION_TEXT = Object.freeze({
     savesFirst: 'Your unsaved changes are saved first.',
     submitted: (number) => `Requisition ${number} was submitted for approval.`,
     resubmitted: (number) => `Requisition ${number} was resubmitted for approval.`,
-    resumed: (number) => `Requisition ${number} was sent back to the approver who returned it.`,
+    resumed: (number) =>
+      `Requisition ${number} was submitted again; approval starts again from the first level.`,
   }),
   final: 'Save Draft',
   status: Object.freeze({

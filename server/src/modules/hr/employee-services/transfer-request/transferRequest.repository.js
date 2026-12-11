@@ -216,7 +216,7 @@ function listWhere(filters, userId, employeeNumber, isHr) {
   };
   const where = `WHERE (:search IS NULL OR UPPER(TSF.REQUESTED_BY) LIKE UPPER(:search) ESCAPE '\\' OR
     UPPER(TSF.C_EMPLOYEE_NAME) LIKE UPPER(:search) ESCAPE '\\' OR UPPER(TSF.T_JOB_TITLE) LIKE UPPER(:search) ESCAPE '\\' OR
-    TO_CHAR(TSF.C_EMP_NO) LIKE :search) AND (UPPER(TSF.STATUS)=UPPER(:status) OR :status IS NULL)
+    TO_CHAR(TSF.C_EMP_NO) LIKE :search ESCAPE '\\') AND (UPPER(TSF.STATUS)=UPPER(:status) OR :status IS NULL)
     AND (TSF.PLANT=:plant OR :plant IS NULL) AND (TSF.T_DEPT=:transferDept OR :transferDept IS NULL)
     AND (TSF.C_DEPT=:currentDept OR :currentDept IS NULL) AND (TSF.T_JOB_TITLE=:jobTitle OR :jobTitle IS NULL)
     AND (TSF.MGR_DATE >= TO_DATE(:dateFrom,'YYYY-MM-DD') OR :dateFrom IS NULL)
@@ -279,14 +279,18 @@ export async function findRequest(c, headerId) {
   );
   return r ? mapHeader(r) : null;
 }
+// In Process and Approved requests belong to the workflow: UPDATE and DELETE repeat the service's
+// locked status check as a second guard.
+const EDITABLE = `NVL(UPPER(STATUS), '-') NOT IN ('INPROCESS', 'APPROVED')`;
+
 export async function findStatusForUpdate(c, headerId) {
   const [r] = await rows(
     c,
-    `SELECT STATUS, REQUESTED_BY FROM XXZP.XXZP_TRANSFER_REQUEST WHERE HEADER_ID=:headerId FOR UPDATE`,
+    `SELECT STATUS, REQUESTED_BY, CREATED_BY FROM XXZP.XXZP_TRANSFER_REQUEST WHERE HEADER_ID=:headerId FOR UPDATE`,
     { headerId },
     ID_FETCH,
   );
-  return r ? { status: r.STATUS, requestedBy: r.REQUESTED_BY } : null;
+  return r ? { status: r.STATUS, requestedBy: r.REQUESTED_BY, createdBy: r.CREATED_BY } : null;
 }
 export async function insertRequest(c, d) {
   await c.execute(
@@ -323,7 +327,7 @@ export async function updateRequest(c, d) {
     T_DIRECT_SUPERIOR_NO=:tSuperiorNo, T_DIRECT_SUPERIOR_NAME=:tSuperiorName,
     T_CHANGE_SALARY=:tChangeSalary, T_BUDGET_SALARY=:tBudgetSalary, HR_SIGNATURE=:hrSignature,
     IT_SIGNATURE=:itSignature, HR_DATE=TO_DATE(:hrDate,'YYYY-MM-DD'), IT_DATE=TO_DATE(:itDate,'YYYY-MM-DD'),
-    ADMIN_DATE=TO_DATE(:adminDate,'YYYY-MM-DD') WHERE HEADER_ID=:headerId`,
+    ADMIN_DATE=TO_DATE(:adminDate,'YYYY-MM-DD') WHERE HEADER_ID=:headerId AND ${EDITABLE}`,
     d,
   );
   return r.rowsAffected === 1;
@@ -331,9 +335,10 @@ export async function updateRequest(c, d) {
 export async function deleteRequest(c, headerId) {
   return (
     (
-      await c.execute(`DELETE FROM XXZP.XXZP_TRANSFER_REQUEST WHERE HEADER_ID=:headerId`, {
-        headerId,
-      })
+      await c.execute(
+        `DELETE FROM XXZP.XXZP_TRANSFER_REQUEST WHERE HEADER_ID=:headerId AND ${EDITABLE}`,
+        { headerId },
+      )
     ).rowsAffected === 1
   );
 }

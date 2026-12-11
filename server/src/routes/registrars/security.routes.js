@@ -89,6 +89,8 @@ export function registerSecurityRoutes(router, appConfig, deps = {}) {
     issuer: mfa.issuer,
     argon2Cost: deps.argon2Cost ?? appConfig.auth.argon2,
     backgroundTasks: deps.backgroundTasks,
+    selfServiceConcurrency: deps.recoveryConcurrency ??
+      appConfig.auth.recoveryConcurrency ?? { maxRunning: 2, maxQueued: 20 },
     withConnection: db.withConnection,
     withTransaction: db.withTransaction,
   });

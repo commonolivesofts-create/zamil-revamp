@@ -172,6 +172,63 @@ export async function insertAction(connection, a) {
   );
 }
 
+// COMMENT_TEXT and DETAIL_JSON are VARCHAR2(4000 CHAR): at most 16,000 bytes in AL32UTF8.
+const ACTION_TEXT_BYTES = 16000;
+const ACTION_ID_BIND = { type: oracledb.STRING, maxSize: 40 };
+const ACTION_BIND_DEFS = {
+  instanceId: ACTION_ID_BIND,
+  stageId: ACTION_ID_BIND,
+  taskId: ACTION_ID_BIND,
+  actionCode: { type: oracledb.STRING, maxSize: 160 },
+  actorUserId: ACTION_ID_BIND,
+  onBehalfOfUserId: ACTION_ID_BIND,
+  fromUserId: ACTION_ID_BIND,
+  toUserId: ACTION_ID_BIND,
+  commentText: { type: oracledb.STRING, maxSize: ACTION_TEXT_BYTES },
+  detail: { type: oracledb.STRING, maxSize: ACTION_TEXT_BYTES },
+  at: { type: oracledb.DB_TYPE_TIMESTAMP_LTZ },
+};
+const idText = (value) => (value === null || value === undefined ? null : String(value));
+
+/**
+ * Appends several history rows in one round trip (same rows, same order as insertAction one by
+ * one). Text the binds cannot hold falls back to single inserts, so Oracle reports it as before.
+ */
+export async function insertActions(connection, actions) {
+  const binds = actions.map((a) => ({
+    instanceId: idText(a.instanceId),
+    stageId: idText(a.stageId),
+    taskId: idText(a.taskId),
+    actionCode: a.actionCode,
+    actorUserId: idText(a.actorUserId),
+    onBehalfOfUserId: idText(a.onBehalfOfUserId),
+    fromUserId: idText(a.fromUserId),
+    toUserId: idText(a.toUserId),
+    commentText: a.comment ?? null,
+    detail: a.detail ? JSON.stringify(a.detail) : null,
+    at: tsIn(a.at),
+  }));
+  const fits = binds.every(
+    (b) =>
+      Buffer.byteLength(b.commentText ?? '', 'utf8') <= ACTION_TEXT_BYTES &&
+      Buffer.byteLength(b.detail ?? '', 'utf8') <= ACTION_TEXT_BYTES &&
+      Buffer.byteLength(b.actionCode ?? '', 'utf8') <= 160,
+  );
+  if (binds.length < 2 || !fits || typeof connection.executeMany !== 'function') {
+    for (const action of actions) await insertAction(connection, action);
+    return;
+  }
+  await connection.executeMany(
+    `INSERT INTO xx_zrv_wf2_actions
+       (instance_id, stage_id, task_id, action_code, actor_user_id, on_behalf_of_user_id,
+        from_user_id, to_user_id, comment_text, detail_json, acted_at)
+     VALUES (:instanceId, :stageId, :taskId, :actionCode, :actorUserId, :onBehalfOfUserId,
+             :fromUserId, :toUserId, :commentText, :detail, :at)`,
+    binds,
+    { bindDefs: ACTION_BIND_DEFS },
+  );
+}
+
 export async function insertException(connection, e) {
   const result = await connection.execute(
     `INSERT INTO xx_zrv_wf2_exceptions
@@ -907,28 +964,51 @@ export async function findOutbox(connection, outboxId) {
 }
 
 /**
- * Claims a PENDING or FAILED email for one sending attempt (optimistic: only one sender wins).
+ * Claims a PENDING or FAILED email for one sending attempt: it becomes SENDING, so no other
+ * sender (the step's background send, the sweep, an administrator's retry) can claim it until
+ * markOutbox ends the attempt. Optimistic: only one sender wins.
  * @returns {Promise<boolean>}
  */
 export async function claimOutbox(connection, outboxId, { rowVersion, at }) {
   const result = await connection.execute(
     `UPDATE xx_zrv_wf2_outbox
-        SET attempts = attempts + 1, last_attempt_at = :at, row_version = row_version + 1
+        SET status = 'SENDING', attempts = attempts + 1, last_attempt_at = :at,
+            row_version = row_version + 1
       WHERE outbox_id = :outboxId AND status IN ('PENDING', 'FAILED') AND row_version = :rowVersion`,
     { at: tsIn(at), outboxId, rowVersion },
   );
   return result.rowsAffected === 1;
 }
 
+/**
+ * Ends a sending attempt: SENDING becomes SENT or FAILED. False when the row is no longer SENDING
+ * (re-queued by the sweep after the attempt was considered cut off).
+ * @returns {Promise<boolean>}
+ */
 export async function markOutbox(connection, outboxId, { status, error = null, at }) {
-  await connection.execute(
+  const result = await connection.execute(
     `UPDATE xx_zrv_wf2_outbox
         SET status = :status, last_error = :error,
             sent_at = CASE WHEN :status = 'SENT' THEN :at ELSE sent_at END,
             row_version = row_version + 1
-      WHERE outbox_id = :outboxId`,
+      WHERE outbox_id = :outboxId AND status = 'SENDING'`,
     { status, error: error ? String(error).slice(0, 1000) : null, at: tsIn(at), outboxId },
   );
+  return result.rowsAffected === 1;
+}
+
+/**
+ * Crash recovery: puts e-mails whose sending attempt started before `olderThan` and never ended
+ * (the process stopped mid-send) back to PENDING. Returns how many were re-queued.
+ */
+export async function requeueStaleOutbox(connection, { olderThan }) {
+  const result = await connection.execute(
+    `UPDATE xx_zrv_wf2_outbox
+        SET status = 'PENDING', row_version = row_version + 1
+      WHERE status = 'SENDING' AND last_attempt_at < :olderThan`,
+    { olderThan: tsIn(olderThan) },
+  );
+  return result.rowsAffected ?? 0;
 }
 
 export async function cancelOutbox(connection, outboxId, { rowVersion }) {
@@ -938,6 +1018,35 @@ export async function cancelOutbox(connection, outboxId, { rowVersion }) {
     { outboxId, rowVersion },
   );
   return result.rowsAffected === 1;
+}
+
+/**
+ * FAILED e-mails due for an automatic retry: fewer than `maxAttempts` attempts, a failure another
+ * attempt can fix (not one of `permanent`), and the backoff after the last attempt has passed
+ * (`retryAfterMinutes[attempts - 1]`, the last value after that). Oldest first.
+ */
+export async function retryableOutboxIds(
+  connection,
+  { at, limit, maxAttempts, retryAfterMinutes, permanent },
+) {
+  const waits = retryAfterMinutes
+    .map((minutes, index) => `WHEN ${index + 1} THEN ${Number(minutes)}`)
+    .join(' ');
+  const last = Number(retryAfterMinutes.at(-1));
+  const permanentBinds = Object.fromEntries(permanent.map((code, index) => [`p${index}`, code]));
+  const notPermanent = permanent.length
+    ? `AND (last_error IS NULL OR last_error NOT IN (${permanent.map((_, i) => `:p${i}`).join(', ')}))`
+    : '';
+  const result = await rows(
+    connection,
+    `SELECT outbox_id FROM xx_zrv_wf2_outbox
+      WHERE status = 'FAILED' AND attempts < :maxAttempts ${notPermanent}
+        AND last_attempt_at <= :at - NUMTODSINTERVAL(CASE attempts ${waits} ELSE ${last} END, 'MINUTE')
+      ORDER BY last_attempt_at, outbox_id FETCH FIRST :limit ROWS ONLY`,
+    { at: tsIn(at), limit, maxAttempts, ...permanentBinds },
+    { OUTBOX_ID: ID },
+  );
+  return result.map((r) => r.OUTBOX_ID);
 }
 
 /** Emails still waiting to be sent (oldest first). */
@@ -1094,15 +1203,21 @@ export async function markAllNotificationsRead(connection, userId, readAt) {
 
 // --- timing: reminders and escalation (E5) -------------------------------------------------------------
 /** Open tasks whose reminder or escalation moment has passed. */
-export async function dueTasks(connection, { at, limit }) {
+/**
+ * One page of due tasks after `afterTaskId` (keyset paging by task id). Tasks that stay due (a
+ * request for information is open, or handling fails) must not hide the ones after them, so the
+ * sweep walks every page instead of re-reading the first one.
+ */
+export async function dueTasks(connection, { at, limit, afterTaskId = null }) {
   const result = await rows(
     connection,
     `SELECT t.task_id, t.instance_id FROM xx_zrv_wf2_tasks t
       WHERE t.status = 'OPEN'
+        AND (:afterTaskId IS NULL OR t.task_id > TO_NUMBER(:afterTaskId))
         AND ((t.next_reminder_at IS NOT NULL AND t.next_reminder_at <= :at)
           OR (t.escalate_at IS NOT NULL AND t.escalated_at IS NULL AND t.escalate_at <= :at))
       ORDER BY t.task_id FETCH FIRST :limit ROWS ONLY`,
-    { at: tsIn(at), limit },
+    { at: tsIn(at), limit, afterTaskId: afterTaskId ?? null },
     { TASK_ID: ID, INSTANCE_ID: ID },
   );
   return result.map((r) => ({ taskId: r.TASK_ID, instanceId: r.INSTANCE_ID }));
@@ -1187,27 +1302,44 @@ function monitorFilters(filters) {
   return { clause: where.length ? `WHERE ${where.join(' AND ')}` : '', binds };
 }
 
-/** Every request (all forms) for monitoring, newest first, with who it waits for. */
+/**
+ * Every request (all forms) for monitoring, newest first, with who it waits for. The page is
+ * chosen over the instances alone (filter, sort, OFFSET) and only its rows are read with the
+ * per-request subqueries of MONITOR_COLUMNS (current level, waiting for, due, overdue, RFI), so
+ * they run for one page rather than for every request of every form. INSTANCE_ID is the key and
+ * the last sort key, so the outer ORDER BY keeps the page order.
+ */
 export async function listMonitored(connection, { limit, offset, filters }) {
   const { clause, binds } = monitorFilters(filters);
-  return page(connection, {
-    countSql: `SELECT COUNT(*) AS total FROM xx_zrv_wf2_instances i ${clause}`,
-    listSql: `SELECT ${MONITOR_COLUMNS}
-                FROM xx_zrv_wf2_instances i JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
-               ${clause}
-               ORDER BY i.submitted_at DESC, i.instance_id DESC`,
+  const [{ TOTAL: total }] = await rows(
+    connection,
+    `SELECT COUNT(*) AS total FROM xx_zrv_wf2_instances i ${clause}`,
     binds,
-    limit,
-    offset,
-    fetchInfo: INSTANCE_FETCH,
-    map: (row) => ({
+  );
+  const items = await rows(
+    connection,
+    `SELECT ${MONITOR_COLUMNS}
+       FROM (SELECT i.instance_id AS page_id
+               FROM xx_zrv_wf2_instances i JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
+              ${clause}
+              ORDER BY i.submitted_at DESC, i.instance_id DESC
+              OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY) p
+       JOIN xx_zrv_wf2_instances i ON i.instance_id = p.page_id
+       JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
+      ORDER BY i.submitted_at DESC, i.instance_id DESC`,
+    { ...binds, offset, limit },
+    INSTANCE_FETCH,
+  );
+  return {
+    total,
+    items: items.map((row) => ({
       ...mapSummary(row),
       waitingFor: row.WAITING_FOR ?? null,
       nextDueAt: iso(row.NEXT_DUE_AT),
       overdue: row.OVERDUE === 'Y',
       waitingForInformation: row.WAITING_INFO === 'Y',
-    }),
-  });
+    })),
+  };
 }
 
 /** Headline numbers for the monitoring page. */

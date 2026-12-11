@@ -153,7 +153,7 @@ export function createAuthRouter({
     requireCsrfToken,
     recovery.changePassword,
   );
-  router.get('/me', validate({ query: emptyQuerySchema }), authenticate, controller.getCurrentUser);
+  router.get('/me', authenticate, validate({ query: emptyQuerySchema }), controller.getCurrentUser);
   router.get(
     '/me/profile-image',
     authenticate,
@@ -185,7 +185,7 @@ export function createAuthRouter({
     await profileImageService.remove(req.auth.userId);
     res.status(204).end();
   });
-  router.get('/csrf', validate({ query: emptyQuerySchema }), authenticate, controller.getCsrfToken);
+  router.get('/csrf', authenticate, validate({ query: emptyQuerySchema }), controller.getCsrfToken);
   router.post(
     '/session/keepalive',
     validate({ query: emptyQuerySchema, body: emptyBodySchema }),

@@ -6,6 +6,7 @@ import {
 } from '../../../../database/oracle.js';
 import { searchPattern } from '../../../../database/queryHelpers.js';
 import { cachedCounts } from '../../../../shared/cache/cachedCounts.js';
+import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { parsePermission } from '../../../access-control/authorization.service.js';
 import { riyadhTodayIso } from '../../../../shared/utils/date.js';
@@ -61,6 +62,8 @@ export function createOrientationTrainingService({
   // `authorizationService.holds`; denies by default so a missing wiring never widens access.
   holds = async () => false,
   countsCache,
+  // Shared reference-lookup cache (only HR's unfiltered employee list uses it).
+  lookupCache = null,
   logger = defaultLogger,
   // WF2 notification store (tests); defaults to the runtime repository.
   notificationStore,
@@ -87,9 +90,18 @@ export function createOrientationTrainingService({
    * a user in the trained employee's department who holds HR.ORIENTATION_TRAININGS:VIEW.
    * Returns the record's table and header; unknown IDs are 404 and other records 403.
    */
-  async function authorizeRecord(connection, actor, headerId, flag) {
+  // `viewHeld` (the actor holds HR.ORIENTATION_TRAININGS:VIEW) is resolved before the caller opens
+  // its connection: `holds` takes a pool connection of its own, and asking for one while holding
+  // a connection (and row locks) can exhaust the pool under load.
+  async function authorizeRecord(
+    connection,
+    actor,
+    headerId,
+    flag,
+    { forUpdate = false, viewHeld } = {},
+  ) {
     const table = await selectedTable(connection, headerId, flag);
-    const header = await repository.findHeader(connection, table, headerId);
+    const header = await repository.findHeader(connection, table, headerId, { forUpdate });
     if (!header) throw notFound();
     if (
       String(header.createdBy) === String(actor.employeeNumber) ||
@@ -103,7 +115,7 @@ export function createOrientationTrainingService({
         actorEmployeeNumber: actor.employeeNumber,
         subjectEmployeeNumber: header.empNo,
       })) &&
-      (await holds(actor.userId, VIEW))
+      viewHeld
     ) {
       return { table, header };
     }
@@ -295,7 +307,7 @@ export function createOrientationTrainingService({
     const normalize = (value) =>
       String(value ?? '')
         .trim()
-        .replace(/s+/g, ' ')
+        .replace(/\s+/g, ' ')
         .toUpperCase();
     for (const item of picked) {
       const name = managers.get(String(item.departmentHeadEmpNo).trim());
@@ -440,8 +452,11 @@ export function createOrientationTrainingService({
     },
 
     async get(actor, headerId, flag) {
+      const viewHeld = await holds(actor.userId, VIEW);
       return read(async (connection) => {
-        const { table, header } = await authorizeRecord(connection, actor, headerId, flag);
+        const { table, header } = await authorizeRecord(connection, actor, headerId, flag, {
+          viewHeld,
+        });
         const lines = await repository.listLines(connection, table, headerId);
         const approval = await approvalState(connection, table, headerId);
         return { ...header, flag: table === repository.TABLES.Y ? 'Y' : 'N', lines, approval };
@@ -512,8 +527,12 @@ export function createOrientationTrainingService({
 
     async submit(actor, headerId, flag) {
       if (!workflowRuntime) throw notLive();
+      const viewHeld = await holds(actor.userId, VIEW);
       const result = await withTransaction(POOLS.LOW, async (connection) => {
-        const { table, header } = await authorizeRecord(connection, actor, headerId, flag);
+        const { table, header } = await authorizeRecord(connection, actor, headerId, flag, {
+          forUpdate: true,
+          viewHeld,
+        });
         if (table !== repository.TABLES.N) {
           throw new AppError(
             409,
@@ -581,8 +600,13 @@ export function createOrientationTrainingService({
     },
 
     async update(actor, headerId, body, flag) {
+      const viewHeld = await holds(actor.userId, VIEW);
       return withTransaction(POOLS.LOW, async (connection) => {
-        const { table, header } = await authorizeRecord(connection, actor, headerId, flag);
+        // Locked: a submit committed meanwhile is seen before anything is written.
+        const { table, header } = await authorizeRecord(connection, actor, headerId, flag, {
+          forUpdate: true,
+          viewHeld,
+        });
         if (!isEditable(header.rawStatus)) throw conflict('updated');
         const employee = await requestEmployee(connection, actor, body.empNo);
         // Saving sets the status back to Draft (legacy), so a rejected request can be re-submitted.
@@ -608,8 +632,12 @@ export function createOrientationTrainingService({
     },
 
     async remove(actor, headerId, flag) {
+      const viewHeld = await holds(actor.userId, VIEW);
       return withTransaction(POOLS.LOW, async (connection) => {
-        const { table, header } = await authorizeRecord(connection, actor, headerId, flag);
+        const { table, header } = await authorizeRecord(connection, actor, headerId, flag, {
+          forUpdate: true,
+          viewHeld,
+        });
         if (header.status !== 'Draft') throw conflict();
         await repository.deleteLines(connection, table, headerId);
         if (!(await repository.deleteHeader(connection, table, headerId))) throw notFound();
@@ -619,8 +647,12 @@ export function createOrientationTrainingService({
     },
 
     async removeLine(actor, headerId, lineId, flag) {
+      const viewHeld = await holds(actor.userId, VIEW);
       return withTransaction(POOLS.LOW, async (connection) => {
-        const { table, header } = await authorizeRecord(connection, actor, headerId, flag);
+        const { table, header } = await authorizeRecord(connection, actor, headerId, flag, {
+          forUpdate: true,
+          viewHeld,
+        });
         if (!isEditable(header.rawStatus)) throw conflict('changed');
         if (!(await repository.deleteLine(connection, table, headerId, lineId))) {
           throw notFound('Orientation training line');
@@ -636,12 +668,20 @@ export function createOrientationTrainingService({
     },
 
     async employees(actor, search = '') {
+      // A one-character search would match most of the master; the form filters its loaded
+      // list locally until two characters are typed.
+      if (String(search ?? '').trim().length === 1) return [];
       return read(async (connection) => {
         const isHr = await repository.isHrUser(connection, actor.userId);
-        return repository.listEmployees(connection, {
-          search,
-          employeeNumber: isHr ? null : String(actor.employeeNumber ?? ''),
-        });
+        const list = () =>
+          repository.listEmployees(connection, {
+            search,
+            employeeNumber: isHr ? null : String(actor.employeeNumber ?? ''),
+          });
+        // HR's unfiltered list is every current employee, the same for every HR user; anyone
+        // else's list (their own record) and any search are read fresh.
+        if (!isHr || String(search ?? '').trim()) return list();
+        return [...(await cachedLookup(lookupCache, 'orientation:employees:hr', list))];
       });
     },
 

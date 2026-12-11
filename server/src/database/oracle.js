@@ -125,6 +125,11 @@ async function acquireConnectionWithAbort(pool, signal) {
  * Acquisition failures (database unreachable, queue full or timed out) become a 503.
  * Read-only calls respect client-disconnect `AbortSignal`s before queue entry, during
  * pool-queue waits, and via `connection.breakExecution()` while never releasing mid-query.
+ * Every database round trip is bounded by the pool's `callTimeoutMs` (ORACLE_*_CALL_TIMEOUT_MS;
+ * 0 = none): the driver cancels a call that runs longer (NJS-123, answered as 503), so one slow
+ * statement cannot hold one of the pool's few connections indefinitely. The connection's own
+ * setting is restored before it returns to the pool (code that sets its own limit, such as the
+ * data-dictionary reads, keeps working).
  */
 export async function withConnection(
   poolName,
@@ -166,6 +171,10 @@ export async function withConnection(
     signal.addEventListener('abort', onAbortExecution, { once: true });
   }
 
+  const callTimeoutMs = config.database.pools[poolName]?.callTimeoutMs ?? 0;
+  const previousCallTimeout = connection.callTimeout;
+  if (callTimeoutMs > 0) connection.callTimeout = callTimeoutMs;
+
   try {
     return await work(connection);
   } catch (error) {
@@ -176,6 +185,13 @@ export async function withConnection(
   } finally {
     if (onAbortExecution && signal) {
       signal.removeEventListener('abort', onAbortExecution);
+    }
+    if (callTimeoutMs > 0) {
+      try {
+        connection.callTimeout = previousCallTimeout;
+      } catch {
+        // A connection broken by the timeout is discarded by the pool on release anyway.
+      }
     }
     await release(connection);
   }

@@ -34,7 +34,7 @@ frontend only hides controls. Audit findings and open items are in
 
 - Services and response mappers: `hrRecruitmentService.js`.
 - Strict response readers: `hrRecruitmentContract.js`.
-- Visible text: `hrRecruitmentText.js`.
+- Visible text: `text/*.js`, one file per screen (import those directly; `hrRecruitmentText.js` only re-exports them, so adding strings there duplicates them).
 - Frontend action keys: `hrRecruitmentActions.js`.
 - Per-form pages and models: `requisition/`, `interview/`, `offer/`, `orientation/`, `probation/`.
 - Shared shell, loader, inputs and dialogs: `shared/`.

@@ -328,6 +328,27 @@ describe('orientation training API', () => {
     }
   });
 
+  it('re-reads the status under a lock: a submit committed in between makes the save a 409', async () => {
+    f.store.seedOrientationTraining({ lines: [{ lineId: '1' }] });
+    f.store.beforeHeaderLock = (row) => {
+      row.status = 'INPROCESS';
+    };
+    try {
+      const blocked = await send('put', '/1', hr, BODY);
+      assert.equal(blocked.status, 409, JSON.stringify(blocked.body));
+      assert.equal(blocked.body.error.code, 'ORIENTATION_TRAINING_NOT_DRAFT');
+      const removal = await send('delete', '/1');
+      assert.equal(removal.status, 409, JSON.stringify(removal.body));
+      assert.equal(
+        state().headers.N.length + state().headers.Y.length,
+        1,
+        'the submitted request is not deleted',
+      );
+    } finally {
+      delete f.store.beforeHeaderLock;
+    }
+  });
+
   it('deletes draft records only', async () => {
     f.store.seedOrientationTraining({ lines: [{ lineId: '1' }] });
     assert.equal((await send('delete', '/1')).status, 200);
@@ -813,6 +834,17 @@ describe('orientation training new-hire journey', () => {
       assert.equal(response.status, 422, JSON.stringify(response.body));
       assert.equal(response.body.error.code, 'INVALID_DEPARTMENT_HEAD');
     }
+  });
+
+  it('matches the head name regardless of extra spaces and letter case', async () => {
+    // The comparison collapsed runs of the letter "s" instead of whitespace (/s+/ for /\s+/).
+    const created = await send('post', '', hr, {
+      ...BODY,
+      lines: [
+        { ...BODY.lines[0], departmentHead: '  manager   EXAMPLE ', departmentHeadEmpNo: '1153' },
+      ],
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
   });
 
   it('stores the chosen head employee number and requires a head on every activity to submit', async () => {

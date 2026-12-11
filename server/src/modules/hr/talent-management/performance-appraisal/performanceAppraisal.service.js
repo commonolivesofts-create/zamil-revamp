@@ -37,9 +37,48 @@ export function createPerformanceAppraisalService({
   const currentYear = () => new Date().getFullYear();
   const yearValid = (y) => Number.isInteger(y) && y >= currentYear() - 5 && y <= currentYear();
   const searchPattern = (s) => buildSearchPattern(s, { emptyValue: null });
+  const same = (a, b) => a !== undefined && a !== null && String(a) === String(b);
+  const isCreator = (actor, facts) =>
+    same(facts.createdBy, actor.userId) || same(facts.createdBy, actor.employeeNumber);
+  /**
+   * Record scope by ID, the same as the list's: HR sees every appraisal, others the ones they
+   * created. `appraisedMayRead` also lets the appraised employee read their own appraisal (they
+   * add the employee remarks). Anything else is reported as not found, like an unknown ID.
+   * HR is resolved on the caller's connection, so no second pool connection is taken.
+   */
+  async function assertInScope(connection, actor, facts, { appraisedMayRead = false } = {}) {
+    if (isCreator(actor, facts)) return;
+    if (appraisedMayRead && same(facts.employeeNumber, actor.employeeNumber)) return;
+    if (await repository.isHrUser(connection, actor.userId)) return;
+    throw notFound();
+  }
+  // Inprocess and Approved appraisals belong to the workflow and cannot change.
+  function assertEditable(status, verb) {
+    const value = String(status ?? '').toUpperCase();
+    if (value === 'INPROCESS')
+      throw new AppError(
+        409,
+        'APPRAISAL_INPROCESS',
+        `Request is Inprocess. Can not ${verb} Request`,
+      );
+    if (value === 'APPROVED')
+      throw new AppError(409, 'APPRAISAL_APPROVED', `Request is Approved. Can not ${verb} Request`);
+  }
+  const alreadyRated = () => new AppError(409, 'ALREADY_RATED', 'Already Rating Given');
   async function assertUnique(connection, employeeNumber, year) {
-    if (await repository.hasDuplicate(connection, employeeNumber, year))
-      throw new AppError(409, 'ALREADY_RATED', 'Already Rating Given');
+    if (await repository.hasDuplicate(connection, employeeNumber, year)) throw alreadyRated();
+  }
+  // Two concurrent creates for the same employee and year both pass the check above; the unique
+  // index XXZPI_HR_PA_HEADER_UX1 (docs/db/migrations/2026-12-12-hr-numbering-uniqueness) then
+  // refuses the second insert, which answers exactly like the check does.
+  const isUniqueViolation = (error) => error?.errorNum === 1 || error?.code === 'ORA-00001';
+  async function insertHeaderOnce(connection, header) {
+    try {
+      await repository.insertHeader(connection, header);
+    } catch (error) {
+      if (isUniqueViolation(error)) throw alreadyRated();
+      throw error;
+    }
   }
   function validateLines(body) {
     if (
@@ -135,10 +174,18 @@ export function createPerformanceAppraisalService({
         });
       });
     },
-    async get(headerId) {
-      const result = await read((c) => repository.findHeader(c, headerId));
-      if (!result) throw notFound();
-      return result;
+    async get(actor, headerId) {
+      return read(async (c) => {
+        const result = await repository.findHeader(c, headerId);
+        if (!result) throw notFound();
+        await assertInScope(
+          c,
+          actor,
+          { createdBy: result.createdBy, employeeNumber: result.employee?.number },
+          { appraisedMayRead: true },
+        );
+        return result;
+      });
     },
     async create(actor, body) {
       if (!body || !yearValid(body.year))
@@ -160,7 +207,7 @@ export function createPerformanceAppraisalService({
         await assertUnique(c, employee.number, body.year);
         const { result, employeeRemarks, appraiserRemarks } = computedBinds(body);
         const uuid = randomUUID();
-        await repository.insertHeader(c, {
+        await insertHeaderOnce(c, {
           uuid,
           personId: employee.personId,
           empName: employee.name,
@@ -193,17 +240,14 @@ export function createPerformanceAppraisalService({
         return { headerId };
       });
     },
-    async update(headerId, body) {
+    async update(actor, headerId, body) {
       validateLines(body);
       return withTransaction(POOLS.LOW, async (c) => {
-        const status = await repository.findStatus(c, headerId, true);
-        if (!status) throw notFound();
-        if (status === 'Inprocess')
-          throw new AppError(
-            409,
-            'APPRAISAL_INPROCESS',
-            'Request is Inprocess. Can not Update Request',
-          );
+        // Locked, so the status cannot change before the write below.
+        const facts = await repository.findAccessFacts(c, headerId, { lock: true });
+        if (!facts) throw notFound();
+        await assertInScope(c, actor, facts);
+        assertEditable(facts.status, 'Update');
         const { result, employeeRemarks, appraiserRemarks } = computedBinds(body);
         if (
           !(await repository.updateHeader(c, {
@@ -247,9 +291,12 @@ export function createPerformanceAppraisalService({
         return { headerId, remarks };
       });
     },
-    async remove(headerId) {
+    async remove(actor, headerId) {
       return withTransaction(POOLS.LOW, async (c) => {
-        if (!(await repository.findStatus(c, headerId))) throw notFound();
+        const facts = await repository.findAccessFacts(c, headerId, { lock: true });
+        if (!facts) throw notFound();
+        await assertInScope(c, actor, facts);
+        assertEditable(facts.status, 'Delete');
         if (!(await repository.deleteAppraisal(c, headerId))) throw notFound();
         return { headerId };
       });

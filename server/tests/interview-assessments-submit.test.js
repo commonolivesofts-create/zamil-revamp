@@ -1,7 +1,8 @@
 /*
  * Interview Assessment → Workflow Manager V2 submission (generic connection, form
  * INTERVIEW_ASSESSMENTS): only Incomplete or Rejected assessments, only when the form is live,
- * RESUBMIT after a rejection, e-mails sent after the transaction.
+ * RESUBMIT after a rejection, e-mails sent after the transaction; the header is locked and must be
+ * in the actor's §7.4 scope (its creator or an HR user).
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -10,10 +11,14 @@ import {
   createInterviewAssessmentService,
 } from '../src/modules/hr/recruitment/interview-assessment/interviewAssessment.service.js';
 
-function setup({ status = 'Incomplete', live = true } = {}) {
-  const calls = { submit: [], sent: [] };
+function setup({ status = 'Incomplete', live = true, createdBy = '1001', hrUserIds = [] } = {}) {
+  const calls = { submit: [], sent: [], locks: [] };
   const repository = {
-    findHeaderStatus: async (_c, headerId) => (headerId === '7' ? { headerId: 7, status } : null),
+    findHeaderStatus: async (_c, headerId, options = {}) => {
+      calls.locks.push(Boolean(options.forUpdate));
+      return headerId === '7' ? { headerId: 7, status, createdBy } : null;
+    },
+    isHrUser: async (_c, userId) => hrUserIds.includes(userId),
   };
   const workflowRuntime = {
     isLive: async (_c, formCode) => formCode === INTERVIEW_FORM_CODE && live,
@@ -49,6 +54,15 @@ describe('interview assessment submit for approval (Workflow Manager V2)', () =>
       },
     ]);
     assert.deepEqual(calls.sent, [[5]]);
+    assert.deepEqual(calls.locks, [true], 'the header row is locked before its status is checked');
+  });
+
+  it("refuses another user's assessment as not found, but lets HR submit it", async () => {
+    const other = setup({ createdBy: '2002' });
+    await assert.rejects(other.service.submit(actor, '7'), { code: 'RESOURCE_NOT_FOUND' });
+    assert.equal(other.calls.submit.length, 0);
+    const hr = setup({ createdBy: '2002', hrUserIds: [11] });
+    assert.equal((await hr.service.submit(actor, '7')).eventCode, 'SUBMIT');
   });
 
   it('resubmits a Rejected assessment', async () => {

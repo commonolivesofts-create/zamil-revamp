@@ -96,7 +96,7 @@ export function formatCertificateReference(id, now = new Date()) {
 /** Ensures a certificate exists and is still in `DRAFT` before mutation or deletion. */
 export function assertDraftCertificate(existing, conflictMessage) {
   if (!existing) {
-    throw new AppError(404, 'NOT_FOUND', 'Salary certificate not found');
+    throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Salary certificate not found');
   }
 
   if (existing.STATUS !== 'DRAFT') {

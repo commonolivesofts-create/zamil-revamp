@@ -4,6 +4,7 @@ import {
   withConnection as defaultWithConnection,
   withTransaction as defaultWithTransaction,
 } from '../../../../database/oracle.js';
+import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { isValidIsoDate, utcTodayIso } from '../../../../shared/utils/date.js';
 import * as defaultRepository from './transferRequest.repository.js';
@@ -22,8 +23,23 @@ export function createTransferRequestService({
   repository = defaultRepository,
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
+  // Reference data shared by every user (organization, directors, blood types).
+  lookupCache = null,
 } = {}) {
   const read = (work) => withConnection(POOLS.LOW, work);
+  const lookup = (key, work) => cachedLookup(lookupCache, `transfer:${key}`, () => read(work));
+  const organizationAssignments = () =>
+    lookup('organization', (c) => repository.listOrganizationAssignments(c));
+  const same = (a, b) => a !== undefined && a !== null && String(a) === String(b);
+  // Record scope by ID, the same as the list's: HR sees every request, others the ones they
+  // created. Anything else is reported as not found, like an unknown ID. HR is resolved on the
+  // caller's connection, so no second pool connection is taken.
+  async function assertInScope(connection, actor, createdBy) {
+    if (same(createdBy, actor.userId) || same(createdBy, actor.employeeNumber)) return;
+    if (await repository.isHrUser(connection, actor.userId)) return;
+    throw notFound();
+  }
+  const locked = (status) => ['INPROCESS', 'APPROVED'].includes(String(status ?? '').toUpperCase());
 
   async function prepare(actor, body, connection, existing = null) {
     if (!PLANTS.includes(body.plant)) throw fail('PLANT_INVALID', 'plant', 'plant is invalid');
@@ -197,92 +213,93 @@ export function createTransferRequestService({
         rows: result.rows,
       };
     },
-    async get(headerId) {
-      const record = await read((c) => repository.findRequest(c, headerId));
-      if (!record) throw notFound();
-      return record;
+    async get(actor, headerId) {
+      return read(async (c) => {
+        const record = await repository.findRequest(c, headerId);
+        if (!record) throw notFound();
+        await assertInScope(c, actor, record.createdBy);
+        return record;
+      });
     },
     async update(actor, headerId, body) {
       return withTransaction(POOLS.LOW, async (c) => {
         const existing = await repository.findStatusForUpdate(c, headerId);
         if (!existing) throw notFound();
-        if (['Inprocess', 'Approved'].includes(existing.status))
-          throw conflict('Cannot update request while it is In Process');
+        await assertInScope(c, actor, existing.createdBy);
+        if (locked(existing.status)) throw conflict('Cannot update request while it is In Process');
         const binds = await prepare(actor, body, c, existing);
         const updated = await repository.updateRequest(c, { ...binds, headerId });
         if (!updated) throw notFound();
         return { headerId: String(headerId) };
       });
     },
-    async remove(_actor, headerId) {
+    async remove(actor, headerId) {
       return withTransaction(POOLS.LOW, async (c) => {
         const existing = await repository.findStatusForUpdate(c, headerId);
         if (!existing) throw notFound();
-        if (['Inprocess', 'Approved'].includes(existing.status))
+        await assertInScope(c, actor, existing.createdBy);
+        if (locked(existing.status))
           throw conflict('Cannot delete a request that is not Draft or Rejected');
         if (!(await repository.deleteRequest(c, headerId))) throw notFound();
         return { headerId: String(headerId) };
       });
     },
-    employees: () => read((c) => repository.listEmployeeNames(c)),
+    // The whole current-employee list (legacy datalist), the same for every caller.
+    employees: async () => [...(await lookup('employees', (c) => repository.listEmployeeNames(c)))],
     employeeDetails: (name) =>
       read(async (c) => {
         const result = await repository.findEmployeeDetails(c, name);
         if (!result) throw notFound('Employee not found');
         return result;
       }),
-    jobs: () =>
-      read(async (c) =>
-        (await repository.listOrganizationAssignments(c)).map((item) => ({
-          jobId: String(item.JOB_ID),
-          name: item.JOB_NAME,
-          departmentId: String(item.DEPARTMENT_ID),
-          departmentName: item.DEPARTMENT_NAME,
-          sectionId: String(item.SECTION_ID),
-          sectionName: item.SECTION_NAME,
-        })),
-      ),
-    sections: () =>
-      read(async (c) => {
-        const assignments = await repository.listOrganizationAssignments(c);
-        return [
-          ...new Map(
-            assignments.map((item) => [
-              String(item.SECTION_ID),
-              {
-                sectionId: String(item.SECTION_ID),
-                name: item.SECTION_NAME,
-              },
-            ]),
-          ).values(),
-        ].sort((a, b) => a.name.localeCompare(b.name));
-      }),
-    departments: () =>
-      read(async (c) => {
-        const assignments = await repository.listOrganizationAssignments(c);
-        const departments = new Map();
-        for (const item of assignments) {
-          const id = String(item.DEPARTMENT_ID);
-          let department = departments.get(id);
-          if (!department) {
-            department = { departmentId: id, name: item.DEPARTMENT_NAME, sections: new Map() };
-            departments.set(id, department);
-          }
-          department.sections.set(String(item.SECTION_ID), {
-            sectionId: String(item.SECTION_ID),
-            name: item.SECTION_NAME,
-          });
+    jobs: async () =>
+      (await organizationAssignments()).map((item) => ({
+        jobId: String(item.JOB_ID),
+        name: item.JOB_NAME,
+        departmentId: String(item.DEPARTMENT_ID),
+        departmentName: item.DEPARTMENT_NAME,
+        sectionId: String(item.SECTION_ID),
+        sectionName: item.SECTION_NAME,
+      })),
+    sections: async () => {
+      const assignments = await organizationAssignments();
+      return [
+        ...new Map(
+          assignments.map((item) => [
+            String(item.SECTION_ID),
+            {
+              sectionId: String(item.SECTION_ID),
+              name: item.SECTION_NAME,
+            },
+          ]),
+        ).values(),
+      ].sort((a, b) => a.name.localeCompare(b.name));
+    },
+    departments: async () => {
+      const assignments = await organizationAssignments();
+      const departments = new Map();
+      for (const item of assignments) {
+        const id = String(item.DEPARTMENT_ID);
+        let department = departments.get(id);
+        if (!department) {
+          department = { departmentId: id, name: item.DEPARTMENT_NAME, sections: new Map() };
+          departments.set(id, department);
         }
-        return [...departments.values()]
-          .map((item) => ({
-            departmentId: item.departmentId,
-            name: item.name,
-            sections: [...item.sections.values()].sort((a, b) => a.name.localeCompare(b.name)),
-          }))
-          .sort((a, b) => a.name.localeCompare(b.name));
-      }),
-    directors: () => read((c) => repository.listDirectors(c)),
-    bloodTypes: () => read((c) => repository.listBloodTypes(c)),
+        department.sections.set(String(item.SECTION_ID), {
+          sectionId: String(item.SECTION_ID),
+          name: item.SECTION_NAME,
+        });
+      }
+      return [...departments.values()]
+        .map((item) => ({
+          departmentId: item.departmentId,
+          name: item.name,
+          sections: [...item.sections.values()].sort((a, b) => a.name.localeCompare(b.name)),
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    },
+    directors: async () => [...(await lookup('directors', (c) => repository.listDirectors(c)))],
+    bloodTypes: async () => [...(await lookup('blood-types', (c) => repository.listBloodTypes(c)))],
     requestor: (actor) => read((c) => repository.findRequestor(c, actor.employeeNumber)),
   };
 }

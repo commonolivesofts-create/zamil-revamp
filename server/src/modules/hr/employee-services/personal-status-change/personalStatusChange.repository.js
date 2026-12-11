@@ -412,16 +412,26 @@ export const createPersonalStatusRepository = () => {
     const sortColumn = SORT_COLUMNS[filters.sort];
     const sortOrder = filters.order === 'asc' ? 'ASC' : 'DESC';
 
-    // Column and direction come from fixed whitelists.
+    // Column and direction come from fixed whitelists. The page is chosen over the request table
+    // alone, then only its rows are read with the employee-master, requester and workflow
+    // subqueries of LIST_COLUMNS. HEADER_ID is the key and the last sort key, so the outer ORDER
+    // BY keeps the page order.
     const listSql = `
       SELECT ${LIST_COLUMNS}
-      FROM ${TABLE} R
-      ${where}
+      FROM (
+        SELECT R.HEADER_ID PAGE_ID
+        FROM ${TABLE} R
+        ${where}
+        ORDER BY
+          ${sortColumn} ${sortOrder},
+          R.HEADER_ID DESC
+        OFFSET :offset ROWS
+        FETCH NEXT :pageSize ROWS ONLY
+      ) P
+      JOIN ${TABLE} R ON R.HEADER_ID = P.PAGE_ID
       ORDER BY
         ${sortColumn} ${sortOrder},
         R.HEADER_ID DESC
-      OFFSET :offset ROWS
-      FETCH NEXT :pageSize ROWS ONLY
     `;
 
     const rowsResult = await connection.execute(
@@ -456,7 +466,7 @@ export const createPersonalStatusRepository = () => {
               OR UPPER(FULL_NAME) LIKE '%' || UPPER(:search) || '%'
               OR TO_CHAR(EMPLOYEE_NUMBER) LIKE '%' || :search || '%')
        GROUP BY EMPLOYEE_NUMBER
-       ORDER BY EMPLOYEE_NUMBER`,
+       ORDER BY EMPLOYEE_NUMBER${term ? ' FETCH FIRST 50 ROWS ONLY' : ''}`,
       { search: term || null },
       options,
     );

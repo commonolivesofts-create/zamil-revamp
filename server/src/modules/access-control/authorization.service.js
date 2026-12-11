@@ -82,11 +82,16 @@ export function createAuthorizationService({
       return decision;
     },
 
-    /** Whether a user effectively holds a permission (no MFA aspect, no audit): escalation checks. */
-    async holds(userId, permission) {
-      const facts = await withConnection(POOLS.LOW, (connection) =>
-        repository.findPermissionDecision(connection, { userId, ...permission }),
-      );
+    /**
+     * Whether a user effectively holds a permission (no MFA aspect, no audit): escalation checks.
+     * Pass `{ connection }` when the caller already holds a pooled connection (or is inside a
+     * transaction): the decision then runs on it. Taking a second LOW connection while holding
+     * one lets a burst of concurrent requests exhaust the pool and wait on each other until the
+     * queue times out (503), possibly while holding row locks.
+     */
+    async holds(userId, permission, { connection } = {}) {
+      const query = (c) => repository.findPermissionDecision(c, { userId, ...permission });
+      const facts = connection ? await query(connection) : await withConnection(POOLS.LOW, query);
       return Boolean(
         facts?.catalogActive && !facts.denied && (facts.allowedByOverride || facts.allowedByRole),
       );

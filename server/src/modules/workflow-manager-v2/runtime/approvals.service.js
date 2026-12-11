@@ -27,6 +27,8 @@ import {
 import * as defaultRepository from './runtime.repository.js';
 import * as defaultDelegations from '../delegations/delegations.repository.js';
 import { assignTasks } from './assignment.js';
+import { createHistoryWriter } from './historyWriter.js';
+import { createPublishedCache, publishedVersion } from './publishedCache.js';
 import { createMailer, notifyFinished, notifyLevelStarted, requesterPeople } from './mail.js';
 import { createNotificationsService } from './notifications.service.js';
 import { createUnconfiguredDelivery } from '../../notifications/delivery.js';
@@ -55,6 +57,8 @@ export function createApprovalsService({
   resolver = createResolverEngine(),
   delivery = createUnconfiguredDelivery(),
   linkBase = null,
+  // Published template versions and workflow designs read once per process (publishedCache.js).
+  publishedCache = createPublishedCache(),
   delegations = defaultDelegations,
   handlers = formHandlerRegistry,
   // Forms without their own handler run on the generic connection (their mapped status column).
@@ -81,6 +85,7 @@ export function createApprovalsService({
     logger,
     clock,
     background: emailsInBackground,
+    publishedCache,
   });
   const notifications = createNotificationsService({ repository, withConnection, logger, clock });
   const nameOf = async (c, userId) => (await delegations.findAccount(c, userId))?.fullName ?? '';
@@ -98,18 +103,15 @@ export function createApprovalsService({
       }
     });
 
-  // The design of a published workflow version never changes, so it is read from the database
-  // once (every decision and request page needs it; the cloud database is far from the server).
-  const designs = new Map();
-  const designOfVersion = async (c, versionId) => {
-    if (designs.has(versionId)) return designs.get(versionId);
-    const version = await workflows.findVersion(c, versionId);
-    if (version && version.lifecycleState !== 'DRAFT') {
-      if (designs.size >= 200) designs.delete(designs.keys().next().value);
-      designs.set(versionId, version.config);
-    }
-    return version?.config ?? null;
-  };
+  // The design (routes and levels) of a published workflow version never changes, so it is read
+  // from the database once (every decision and request page needs it; the cloud database is far
+  // from the server). Only its e-mail choices may be updated later, and they are not read here.
+  const designOfVersion = async (c, versionId) =>
+    (
+      await publishedVersion(publishedCache, `workflow:${versionId}`, () =>
+        workflows.findVersion(c, versionId),
+      )
+    )?.config ?? null;
   const levelDesigns = async (c, instance) => {
     const config = await designOfVersion(c, instance.workflowVersionId);
     const route = config?.routes.find((r) => r.id === instance.routeId);
@@ -137,21 +139,38 @@ export function createApprovalsService({
     }
   }
 
-  async function requireVisible(c, actor, instanceId) {
+  /**
+   * The viewer's monitoring and recovery rights. canMonitor/canRecover each take their own pooled
+   * connection, so they are resolved BEFORE the caller takes one: acquiring a second connection
+   * while holding the first lets concurrent request pages exhaust the pool and wait on each other
+   * until the queue times out. The two run in parallel (neither waits while holding the other).
+   */
+  async function rightsOf(actor) {
+    const [monitor, recover] = await Promise.all([canMonitor(actor), canRecover(actor)]);
+    return { monitor: monitor === true, recover: recover === true };
+  }
+
+  /** The request page for `actor`, with the rights resolved before the connection is taken. */
+  async function viewDetail(actor, instanceId) {
+    const rights = await rightsOf(actor);
+    return read((c) => detail(c, actor, instanceId, rights));
+  }
+
+  async function requireVisible(c, actor, instanceId, rights) {
     const instance = await repository.findRequest(c, instanceId);
     if (!instance) throw notFound('Request');
     if (
       !(await repository.isParticipant(c, instanceId, actor.userId)) &&
-      !(await canMonitor(actor)) &&
-      !(await canRecover(actor))
+      !rights.monitor &&
+      !rights.recover
     ) {
       throw notFound('Request'); // no existence oracle for other people's requests
     }
     return instance;
   }
 
-  async function detail(c, actor, instanceId) {
-    const instance = await requireVisible(c, actor, instanceId);
+  async function detail(c, actor, instanceId, rights) {
+    const instance = await requireVisible(c, actor, instanceId, rights);
     const [{ config, levels }, stages, tasks, actions, rfis, unreadFyiIds] = await Promise.all([
       levelDesigns(c, instance),
       repository.listStages(c, instanceId),
@@ -161,7 +180,7 @@ export function createApprovalsService({
       repository.unreadFyisOf(c, instanceId, actor.userId),
     ]);
     const openRfi = rfis.find((r) => r.status === 'OPEN') ?? null;
-    const admin = await canRecover(actor);
+    const admin = rights.recover;
     const mine = tasks.find((t) => t.status === 'OPEN' && t.holderUserId === actor.userId) ?? null;
     let myTask = null;
     if (mine) {
@@ -224,6 +243,12 @@ export function createApprovalsService({
         (instance.requesterUserId === actor.userId ||
           instance.submittedBy === actor.userId ||
           admin),
+      // What that does for this viewer: the requester / submitter withdraws their own request
+      // (WITHDRAWN); an administrator cancels someone else's (CANCELLED). See cancelRequest().
+      cancelAs:
+        instance.requesterUserId === actor.userId || instance.submittedBy === actor.userId
+          ? 'WITHDRAW'
+          : 'CANCEL',
     };
   }
 
@@ -280,177 +305,12 @@ export function createApprovalsService({
     const queued = [];
     const instanceId = await recordingFailures(() =>
       write(async (c) => {
-        const peek = await repository.findTask(c, taskId);
-        if (!peek) throw notFound('Task');
-        // Lock the request, then read everything fresh: decisions on one request are serialised.
-        const instance = await repository.findRequest(c, peek.instanceId, { forUpdate: true });
-        const task = await repository.findTask(c, taskId);
-        const stages = await repository.listStages(c, instance.instanceId);
-        const stage = stages.find((s) => s.stageId === task.stageId);
-        const { levels } = await levelDesigns(c, instance);
-        const design = designOf(levels, stage);
-        const refusal = decisionRefusal({
-          task,
-          instance,
-          actorUserId: actor.userId,
-          action,
-          comment,
-          design,
-          rowVersion,
-          openRfi: (await repository.countOpenRfis(c, instance.instanceId)) > 0,
-        });
-        if (refusal?.code === 'STALE_RECORD') throw stale('task');
-        if (refusal?.code === 'NOT_YOUR_TASK')
-          throw new AppError(403, 'NOT_YOUR_TASK', refusal.message);
-        if (refusal) throw conflict(refusal.code, refusal.message);
-
-        const outcome = OUTCOME_OF[action];
-        if (
-          !(await repository.completeTask(c, taskId, {
-            outcome,
-            actorUserId: actor.userId,
-            rowVersion: task.rowVersion,
-            at: stamp,
-          }))
-        ) {
-          throw stale('task');
-        }
-        const history = (entry) =>
-          repository.insertAction(c, { instanceId: instance.instanceId, at: stamp, ...entry });
-        await history({
-          stageId: stage.stageId,
-          taskId,
-          actionCode: outcome,
-          actorUserId: actor.userId,
-          onBehalfOfUserId: task.onBehalfOfUserId,
-          comment: comment?.trim() || null,
-        });
-
-        const finish = async (status, actionCode) => {
-          await repository.closeOpenTasks(c, { instanceId: instance.instanceId, at: stamp });
-          await repository.cancelPendingStages(c, instance.instanceId, stamp);
-          await repository.updateRequest(c, instance.instanceId, {
-            status,
-            currentStageNo: status === 'APPROVED' ? null : stage.stageNo,
-            completedAt: status === 'RETURNED' ? null : stamp,
-          });
-          await history({ actionCode, actorUserId: actor.userId });
-          await applyStatus(c, instance, status, actor.userId);
-          await history({
-            actionCode: 'STATUS_APPLIED',
-            actorUserId: actor.userId,
-            detail: { status },
-          });
-          queued.push(
-            ...(await notifyFinished(c, mailer, {
-              instance,
-              event: status,
-              stage,
-              actor: { userId: actor.userId, name: await nameOf(c, actor.userId) },
-              comment: comment?.trim() || null,
-              tasks: await repository.listTasks(c, instance.instanceId),
-            })),
-          );
-          await notifications.outcome(c, {
-            instance,
-            stageId: stage.stageId,
-            eventCode: status,
-          });
-        };
-
-        if (action === 'RETURN') {
-          await repository.updateStage(c, stage.stageId, {
-            status: 'RETURNED',
-            completedAt: stamp,
-          });
-          await finish('RETURNED', 'REQUEST_RETURNED');
-          return instance.instanceId;
-        }
-        const tasks = (await repository.listTasks(c, instance.instanceId)).filter(
-          (t) => t.stageId === stage.stageId,
-        );
-        const result = stageOutcome(
-          { mode: stage.mode, quorum: stage.quorum, rejectionPolicy: design.rejectionPolicy },
-          tasks,
-        );
-        if (!result) return instance.instanceId; // other approvers of this level still decide
-
-        await repository.closeOpenTasks(c, {
-          instanceId: instance.instanceId,
-          stageId: stage.stageId,
-          at: stamp,
-        });
-        await repository.updateStage(c, stage.stageId, { status: result, completedAt: stamp });
-        await history({
-          stageId: stage.stageId,
-          actionCode: `STAGE_${result}`,
-          detail: { level: stage.levelName },
-        });
-        if (result === 'REJECTED') {
-          await finish('REJECTED', 'REQUEST_REJECTED');
-          return instance.instanceId;
-        }
-        const next = nextStage(stages, stage.stageNo);
-        if (!next) {
-          await finish('APPROVED', 'REQUEST_APPROVED');
-          return instance.instanceId;
-        }
-        // Activate the next level with the people resolved at submission.
-        const plan = activation(
-          designOf(levels, next),
-          instance.snapshot.levels[next.stageNo - 1],
-          at,
-        );
-        await repository.updateStage(c, next.stageId, { status: 'ACTIVE', activatedAt: stamp });
-        await repository.updateRequest(c, instance.instanceId, {
-          status: 'IN_PROCESS',
-          currentStageNo: next.stageNo,
-        });
-        await history({
-          stageId: next.stageId,
-          actionCode: 'STAGE_ACTIVATED',
-          detail: { level: next.levelName },
-        });
-        const created = await assignTasks(c, {
-          repository,
-          delegations,
-          history,
-          instanceId: instance.instanceId,
-          stageId: next.stageId,
-          tasks: plan.tasks,
-          formId: instance.formId,
-          workflowId: instance.snapshot.versions?.workflowId ?? null,
-          at,
-        });
-        for (const f of plan.fyi) {
-          await repository.insertFyi(c, {
-            instanceId: instance.instanceId,
-            stageId: next.stageId,
-            ...f,
-            at: stamp,
-          });
-          await history({
-            stageId: next.stageId,
-            actionCode: 'FYI_ADDED',
-            toUserId: f.userId,
-            detail: { employeeNumber: f.employeeNumber },
-          });
-        }
-        queued.push(
-          ...(await notifyLevelStarted(c, mailer, {
-            instance,
-            stage: next,
-            tasks: created,
-            fyi: plan.fyi,
-            accounts: delegations,
-          })),
-        );
-        await notifications.levelStarted(c, {
-          instance,
-          stage: next,
-          tasks: created,
-        });
-        return instance.instanceId;
+        // History rows are written together (one round trip) before e-mails read them and before
+        // the step commits.
+        const log = createHistoryWriter(c, repository);
+        const decided = await decideIn(c, log);
+        await log.flush();
+        return decided;
       }),
     );
     await mailer.send(queued);
@@ -458,7 +318,184 @@ export function createApprovalsService({
       { event: 'WF2_DECISION', taskId, action, actorUserId: actor.userId },
       'Workflow V2 decision',
     );
-    return read((c) => detail(c, actor, instanceId));
+    return viewDetail(actor, instanceId);
+
+    async function decideIn(c, log) {
+      const peek = await repository.findTask(c, taskId);
+      if (!peek) throw notFound('Task');
+      // Lock the request, then read everything fresh: decisions on one request are serialised.
+      const instance = await repository.findRequest(c, peek.instanceId, { forUpdate: true });
+      const task = await repository.findTask(c, taskId);
+      const stages = await repository.listStages(c, instance.instanceId);
+      const stage = stages.find((s) => s.stageId === task.stageId);
+      const { levels } = await levelDesigns(c, instance);
+      const design = designOf(levels, stage);
+      const refusal = decisionRefusal({
+        task,
+        instance,
+        actorUserId: actor.userId,
+        action,
+        comment,
+        design,
+        rowVersion,
+        openRfi: (await repository.countOpenRfis(c, instance.instanceId)) > 0,
+      });
+      if (refusal?.code === 'STALE_RECORD') throw stale('task');
+      if (refusal?.code === 'NOT_YOUR_TASK')
+        throw new AppError(403, 'NOT_YOUR_TASK', refusal.message);
+      if (refusal) throw conflict(refusal.code, refusal.message);
+
+      const outcome = OUTCOME_OF[action];
+      if (
+        !(await repository.completeTask(c, taskId, {
+          outcome,
+          actorUserId: actor.userId,
+          rowVersion: task.rowVersion,
+          at: stamp,
+        }))
+      ) {
+        throw stale('task');
+      }
+      const history = (entry) => log.add({ instanceId: instance.instanceId, at: stamp, ...entry });
+      await history({
+        stageId: stage.stageId,
+        taskId,
+        actionCode: outcome,
+        actorUserId: actor.userId,
+        onBehalfOfUserId: task.onBehalfOfUserId,
+        comment: comment?.trim() || null,
+      });
+
+      // `allTasks`: the request's tasks read after this decision, when the caller has them.
+      const finish = async (status, actionCode, allTasks = null) => {
+        await repository.closeOpenTasks(c, { instanceId: instance.instanceId, at: stamp });
+        await repository.cancelPendingStages(c, instance.instanceId, stamp);
+        await repository.updateRequest(c, instance.instanceId, {
+          status,
+          currentStageNo: status === 'APPROVED' ? null : stage.stageNo,
+          completedAt: status === 'RETURNED' ? null : stamp,
+        });
+        await history({ actionCode, actorUserId: actor.userId });
+        await applyStatus(c, instance, status, actor.userId);
+        await history({
+          actionCode: 'STATUS_APPLIED',
+          actorUserId: actor.userId,
+          detail: { status },
+        });
+        await log.flush();
+        queued.push(
+          ...(await notifyFinished(c, mailer, {
+            instance,
+            event: status,
+            stage,
+            actor: { userId: actor.userId, name: await nameOf(c, actor.userId) },
+            comment: comment?.trim() || null,
+            // Closing the open tasks does not change who approved, so the list read after
+            // this decision still names the prior approvers.
+            tasks: allTasks ?? (await repository.listTasks(c, instance.instanceId)),
+          })),
+        );
+        await notifications.outcome(c, {
+          instance,
+          stageId: stage.stageId,
+          eventCode: status,
+        });
+      };
+
+      if (action === 'RETURN') {
+        await repository.updateStage(c, stage.stageId, {
+          status: 'RETURNED',
+          completedAt: stamp,
+        });
+        await finish('RETURNED', 'REQUEST_RETURNED');
+        return instance.instanceId;
+      }
+      const allTasks = await repository.listTasks(c, instance.instanceId);
+      const tasks = allTasks.filter((t) => t.stageId === stage.stageId);
+      const result = stageOutcome(
+        { mode: stage.mode, quorum: stage.quorum, rejectionPolicy: design.rejectionPolicy },
+        tasks,
+      );
+      if (!result) return instance.instanceId; // other approvers of this level still decide
+
+      await repository.closeOpenTasks(c, {
+        instanceId: instance.instanceId,
+        stageId: stage.stageId,
+        at: stamp,
+      });
+      await repository.updateStage(c, stage.stageId, { status: result, completedAt: stamp });
+      await history({
+        stageId: stage.stageId,
+        actionCode: `STAGE_${result}`,
+        detail: { level: stage.levelName },
+      });
+      if (result === 'REJECTED') {
+        await finish('REJECTED', 'REQUEST_REJECTED', allTasks);
+        return instance.instanceId;
+      }
+      const next = nextStage(stages, stage.stageNo);
+      if (!next) {
+        await finish('APPROVED', 'REQUEST_APPROVED', allTasks);
+        return instance.instanceId;
+      }
+      // Activate the next level with the people resolved at submission.
+      const plan = activation(
+        designOf(levels, next),
+        instance.snapshot.levels[next.stageNo - 1],
+        at,
+      );
+      await repository.updateStage(c, next.stageId, { status: 'ACTIVE', activatedAt: stamp });
+      await repository.updateRequest(c, instance.instanceId, {
+        status: 'IN_PROCESS',
+        currentStageNo: next.stageNo,
+      });
+      await history({
+        stageId: next.stageId,
+        actionCode: 'STAGE_ACTIVATED',
+        detail: { level: next.levelName },
+      });
+      const created = await assignTasks(c, {
+        repository,
+        delegations,
+        history,
+        instanceId: instance.instanceId,
+        stageId: next.stageId,
+        tasks: plan.tasks,
+        formId: instance.formId,
+        workflowId: instance.snapshot.versions?.workflowId ?? null,
+        at,
+      });
+      for (const f of plan.fyi) {
+        await repository.insertFyi(c, {
+          instanceId: instance.instanceId,
+          stageId: next.stageId,
+          ...f,
+          at: stamp,
+        });
+        await history({
+          stageId: next.stageId,
+          actionCode: 'FYI_ADDED',
+          toUserId: f.userId,
+          detail: { employeeNumber: f.employeeNumber },
+        });
+      }
+      await log.flush();
+      queued.push(
+        ...(await notifyLevelStarted(c, mailer, {
+          instance,
+          stage: next,
+          tasks: created,
+          fyi: plan.fyi,
+          accounts: delegations,
+        })),
+      );
+      await notifications.levelStarted(c, {
+        instance,
+        stage: next,
+        tasks: created,
+      });
+      return instance.instanceId;
+    }
   }
 
   const LISTS = {
@@ -606,7 +643,7 @@ export function createApprovalsService({
       { event: `WF2_TASK_${kind}`, taskId, toUserId, actorUserId: actor.userId },
       'Workflow V2 task transferred',
     );
-    return read((c) => detail(c, actor, instanceId));
+    return viewDetail(actor, instanceId);
   }
 
   /** Locks the request of a task or RFI and returns it fresh. */
@@ -710,7 +747,7 @@ export function createApprovalsService({
       return instance.instanceId;
     });
     await mailer.send(queued);
-    return read((c) => detail(c, actor, instanceId));
+    return viewDetail(actor, instanceId);
   }
 
   /** Answer (only the person asked, exactly once); the asking task can then be decided again. */
@@ -763,7 +800,7 @@ export function createApprovalsService({
       return instance.instanceId;
     });
     await mailer.send(queued);
-    return read((c) => detail(c, actor, instanceId));
+    return viewDetail(actor, instanceId);
   }
 
   /** Withdraw an open question (the asker, or an administrator when nobody can answer). */
@@ -791,13 +828,15 @@ export function createApprovalsService({
       });
       return instance.instanceId;
     });
-    return read((c) => detail(c, actor, instanceId));
+    return viewDetail(actor, instanceId);
   }
 
   /**
-   * Cancel a running request (E6): the requester or submitter, or an administrator, with a
-   * reason. Open tasks close, waiting levels and any open question end, the form is set to
-   * CANCELLED by its handler (nothing is saved if the form cannot), and people are told.
+   * Withdraw or cancel a running request (E6), with a reason. The requester or submitter
+   * WITHDRAWS their own request; an administrator CANCELS someone else's. Either way open tasks
+   * close, waiting levels and any open question end, the form goes back through its handler's
+   * CANCELLED outcome (back to Draft; nothing is saved if the form cannot), and people are told.
+   * The record can then be edited and submitted again as a new round from level 1.
    */
   async function cancelRequest(actor, instanceId, { comment, rowVersion }) {
     const stamp = clock().toISOString();
@@ -823,7 +862,16 @@ export function createApprovalsService({
           throw conflict('REQUEST_CLOSED', 'This request is no longer running.');
         }
         if (instance.rowVersion !== rowVersion) throw stale('request');
-        if (!comment?.trim()) throw conflict('COMMENT_REQUIRED', 'Give the reason for cancelling.');
+        // The form's handler receives the same status: WITHDRAWN always makes the record editable
+        // again (Draft), CANCELLED applies the form's own cancelled value.
+        const outcome = own
+          ? { status: 'WITHDRAWN', action: 'REQUEST_WITHDRAWN', label: 'Withdrawn' }
+          : { status: 'CANCELLED', action: 'REQUEST_CANCELLED', label: 'Cancelled' };
+        if (!comment?.trim())
+          throw conflict(
+            'COMMENT_REQUIRED',
+            own ? 'Give the reason for withdrawing.' : 'Give the reason for cancelling.',
+          );
         const tasks = await repository.listTasks(c, instanceId);
         const holders = tasks
           .filter((t) => t.status === 'OPEN')
@@ -839,22 +887,22 @@ export function createApprovalsService({
         await repository.cancelPendingStages(c, instanceId, stamp);
         await repository.cancelOpenRfis(c, instanceId);
         await repository.updateRequest(c, instanceId, {
-          status: 'CANCELLED',
+          status: outcome.status,
           currentStageNo: instance.currentStageNo,
           completedAt: stamp,
         });
         const history = (entry) => repository.insertAction(c, { instanceId, at: stamp, ...entry });
         await history({
-          actionCode: 'REQUEST_CANCELLED',
+          actionCode: outcome.action,
           actorUserId: actor.userId,
           comment: comment.trim(),
           detail: asAdmin && !own ? { byAdministrator: true } : null,
         });
-        await applyStatus(c, instance, 'CANCELLED', actor.userId);
+        await applyStatus(c, instance, outcome.status, actor.userId);
         await history({
           actionCode: 'STATUS_APPLIED',
           actorUserId: actor.userId,
-          detail: { status: 'CANCELLED' },
+          detail: { status: outcome.status },
         });
         queued.push(
           ...(await mailer.enqueue(c, {
@@ -870,10 +918,10 @@ export function createApprovalsService({
                 .map((t) => ({ userId: t.completedBy ?? t.holderUserId })),
             },
             values: {
-              actionName: 'Cancelled',
+              actionName: outcome.label,
               actorName: await nameOf(c, actor.userId),
               comment: comment.trim(),
-              status: 'CANCELLED',
+              status: outcome.status,
             },
           })),
         );
@@ -886,10 +934,10 @@ export function createApprovalsService({
     );
     await mailer.send(queued);
     logger.info(
-      { event: 'WF2_CANCELLED', instanceId, actorUserId: actor.userId },
-      'Workflow V2 request cancelled',
+      { event: 'WF2_CANCELLED_OR_WITHDRAWN', instanceId, actorUserId: actor.userId },
+      'Workflow V2 request withdrawn or cancelled',
     );
-    return read((c) => detail(c, actor, instanceId));
+    return viewDetail(actor, instanceId);
   }
 
   return {
@@ -900,13 +948,14 @@ export function createApprovalsService({
     /** Marks the user's FYI items of a request as read. */
     async markFyiRead(actor, instanceId) {
       const at = clock().toISOString();
+      const rights = await rightsOf(actor);
       await write(async (c) => {
-        await requireVisible(c, actor, instanceId);
+        await requireVisible(c, actor, instanceId, rights);
         for (const fyiId of await repository.unreadFyisOf(c, instanceId, actor.userId)) {
           await repository.markFyiRead(c, fyiId, { userId: actor.userId, at });
         }
       });
-      return read((c) => detail(c, actor, instanceId));
+      return viewDetail(actor, instanceId);
     },
     transfer,
     /** People a task can be passed to (active accounts of current employees). */
@@ -921,7 +970,7 @@ export function createApprovalsService({
         LISTS[tab](c, actor.userId, { limit: pageSize, offset: (page - 1) * pageSize }),
       );
     },
-    getRequest: (actor, instanceId) => read((c) => detail(c, actor, instanceId)),
+    getRequest: (actor, instanceId) => viewDetail(actor, instanceId),
     decide,
   };
 }

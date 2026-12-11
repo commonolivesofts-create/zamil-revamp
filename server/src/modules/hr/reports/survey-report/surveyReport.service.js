@@ -162,7 +162,9 @@ export function createSurveyReportService({
   withConnection = defaultRead,
   withTransaction = defaultWrite,
 } = {}) {
-  const read = (callback) => withConnection(POOLS.LOW, callback);
+  // Survey reporting reads (listings, charts, statistics) use the HIGH reporting pool; the
+  // anonymous submission stays a LOW transaction.
+  const read = (callback) => withConnection(POOLS.HIGH, callback);
 
   const transaction = (callback) => withTransaction(POOLS.LOW, callback);
 

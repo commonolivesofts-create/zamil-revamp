@@ -3,6 +3,10 @@ import multer from 'multer';
 import { createRequireCsrfToken } from '../../../../middleware/csrf.js';
 import { validate } from '../../../../middleware/validate.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
+import {
+  incomingDiskStorage,
+  removeLeftoverUploads,
+} from '../../../../shared/storage/stagedUploads.js';
 import { createRequisitionController } from './requisition.controller.js';
 import {
   attachmentParams,
@@ -50,13 +54,17 @@ export function createRequisitionRouter({
 }) {
   const controller = createRequisitionController({ requisitionService });
   const requireCsrfToken = createRequireCsrfToken({ auditService });
+  // Uploads stream to temporary files (not process memory: up to 10 x 10 MB per request);
+  // the service stages and finalises them around its transaction.
   const upload = multer({
-    storage: multer.memoryStorage(),
+    storage: incomingDiskStorage(),
     limits: { fileSize: MAX_ATTACHMENT_BYTES, files: MAX_ATTACHMENT_FILES },
   });
   // Parses multipart uploads after authorization (bounded by multer's limits); JSON requests
   // pass through untouched. Multer's own errors surface as 400, never as 500.
-  const files = (req, res, next) =>
+  const files = (req, res, next) => {
+    // Temporary upload files nobody took over are deleted once the response is done.
+    removeLeftoverUploads(req, res, () => {});
     upload.array('files', MAX_ATTACHMENT_FILES)(req, res, (error) => {
       if (!error) return next();
       if (error.name === 'MulterError') {
@@ -68,6 +76,7 @@ export function createRequisitionRouter({
       }
       next(error);
     });
+  };
   const normalizeEmptyPlanningNumbers = (req, _res, next) => {
     if (req.is('multipart/form-data')) {
       for (const field of ['headcount', 'salaryMin', 'salaryMax']) {

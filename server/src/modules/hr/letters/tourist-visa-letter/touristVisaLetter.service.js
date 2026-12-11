@@ -1,4 +1,4 @@
-import { randomUUID, randomInt } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 
 import {
   POOLS,
@@ -6,11 +6,21 @@ import {
   withTransaction as defaultTransaction,
 } from '../../../../database/oracle.js';
 
+import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { utcTodayIso } from '../../../../shared/utils/date.js';
 import { resolveHrActorId } from '../../shared/hrActor.js';
 
 import { repository as defaultRepository } from './touristVisaLetter.repository.js';
+
+/**
+ * The letter reference: ZPIL/<two-digit year>/<identity id, zero-padded to at least 4 digits>.
+ * Legacy references were random 3-digit numbers (100-999), so a reference with 4 or more digits
+ * can never repeat one of them.
+ */
+export function formatTouristVisaReference(id, now = new Date()) {
+  return `ZPIL/${String(now.getFullYear()).slice(-2)}/${String(id).padStart(4, '0')}`;
+}
 
 const fail = (status, code, message) => new AppError(status, code, message);
 
@@ -198,9 +208,28 @@ export function createTouristVisaService({
   repository = defaultRepository,
   withConnection = defaultConnection,
   withTransaction = defaultTransaction,
+  // Caches the table's data-dictionary columns and the country list, the same for every user.
+  lookupCache = null,
 } = {}) {
+  // An empty dictionary read is never cached (undefined), so it is retried on the next request.
+  const lookup = (key, load) =>
+    cachedLookup(lookupCache, `tourist-visa:${key}`, async () => (await load()) ?? undefined);
+  // Without a connection (the lookup endpoints) one is taken only on a cache miss.
+  const using = (connection, work) =>
+    connection ? work(connection) : withConnection(POOLS.LOW, work);
+  const countryList = (connection) =>
+    lookup('countries', () => using(connection, (c) => repository.countries(c)));
+  const countryByName = (connection, country) =>
+    lookup(`country:${String(country ?? '').toUpperCase()}`, () =>
+      using(connection, (c) => repository.country(c, country)),
+    );
+
   const types = async (connection) => {
-    const cols = await repository.metadata(connection);
+    const cols =
+      (await lookup('columns', async () => {
+        const read = await repository.metadata(connection);
+        return read.length ? read : undefined;
+      })) ?? [];
 
     if (!cols.length) {
       throw fail(503, 'SCHEMA_UNVERIFIED', 'Tourist visa table metadata is unavailable');
@@ -214,7 +243,7 @@ export function createTouristVisaService({
       const result = await repository.get(connection, uuid, await types(connection));
 
       if (!result) {
-        throw fail(404, 'NOT_FOUND', 'Tourist visa letter not found');
+        throw fail(404, 'RESOURCE_NOT_FOUND', 'Tourist visa letter not found');
       }
 
       return result;
@@ -326,7 +355,7 @@ export function createTouristVisaService({
       }
     }
 
-    const countries = await repository.countries(connection);
+    const countries = await countryList(connection);
 
     const found = (value) =>
       countries.some(
@@ -337,16 +366,14 @@ export function createTouristVisaService({
       throw fail(400, 'COUNTRY_INVALID', 'Country, origin or destination is invalid');
     }
 
-    result.country_ar = (await repository.country(connection, result.country))?.country_ar;
+    result.country_ar = (await countryByName(connection, result.country))?.country_ar;
 
     if (!result.tourism_to_ar) {
-      result.tourism_to_ar = (await repository.country(connection, result.tourism_to))?.country_ar;
+      result.tourism_to_ar = (await countryByName(connection, result.tourism_to))?.country_ar;
     }
 
     if (!result.tourism_from_ar) {
-      result.tourism_from_ar = (
-        await repository.country(connection, result.tourism_from)
-      )?.country_ar;
+      result.tourism_from_ar = (await countryByName(connection, result.tourism_from))?.country_ar;
     }
 
     const approvers = await repository.approvers(connection);
@@ -378,24 +405,16 @@ export function createTouristVisaService({
         data.uuid = randomUUID();
         data.created_by = currentActor;
 
-        for (let attempt = 0; attempt < 3; attempt++) {
-          data.ref_no =
-            `ZPIL/${String(new Date().getFullYear()).slice(-2)}` + `/${randomInt(100, 1000)}`;
-
-          try {
-            await repository.insert(connection, data, schema);
-
-            return await repository.get(connection, data.uuid, schema);
-          } catch (error) {
-            if (error.errorNum !== 1) {
-              throw error;
-            }
-
-            if (attempt === 2) {
-              throw fail(409, 'REF_COLLISION', 'Reference number collision');
-            }
-          }
+        // The reference comes from the letter's identity id (unique by construction) and is set
+        // in the same transaction: ZPIL/<YY>/<id, at least 4 digits>. It used to be a random
+        // number out of 900 per year, which collided as letters accumulated.
+        const id = await repository.insert(connection, data, schema);
+        const refNo = formatTouristVisaReference(id);
+        if ((await repository.setReference(connection, id, refNo)) !== 1) {
+          throw fail(409, 'REF_COLLISION', 'Reference number collision');
         }
+
+        return repository.get(connection, data.uuid, schema);
       });
     },
 
@@ -408,7 +427,7 @@ export function createTouristVisaService({
         const previous = await repository.get(connection, uuid, schema);
 
         if (!previous) {
-          throw fail(404, 'NOT_FOUND', 'Tourist visa letter not found');
+          throw fail(404, 'RESOURCE_NOT_FOUND', 'Tourist visa letter not found');
         }
 
         if (
@@ -433,7 +452,7 @@ export function createTouristVisaService({
         const affected = await repository.remove(connection, uuid);
 
         if (!affected) {
-          throw fail(404, 'NOT_FOUND', 'Tourist visa letter not found');
+          throw fail(404, 'RESOURCE_NOT_FOUND', 'Tourist visa letter not found');
         }
 
         return { uuid };
@@ -445,18 +464,17 @@ export function createTouristVisaService({
         repository.list(connection, query, await types(connection)),
       ),
 
-    countries: () => withConnection(POOLS.LOW, (connection) => repository.countries(connection)),
+    countries: async () => [...(await countryList(null))],
 
-    country: (country) =>
-      withConnection(POOLS.LOW, async (connection) => {
-        const result = await repository.country(connection, country);
+    country: async (country) => {
+      const result = await countryByName(null, country);
 
-        if (!result) {
-          throw fail(404, 'NOT_FOUND', 'Country not found');
-        }
+      if (!result) {
+        throw fail(404, 'RESOURCE_NOT_FOUND', 'Country not found');
+      }
 
-        return result;
-      }),
+      return result;
+    },
 
     employees: (query) =>
       withConnection(POOLS.LOW, (connection) => repository.employees(connection, query)),

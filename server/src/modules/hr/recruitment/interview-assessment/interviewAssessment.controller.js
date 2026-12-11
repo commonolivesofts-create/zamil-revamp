@@ -16,7 +16,7 @@ export function createInterviewAssessmentController({ interviewAssessmentService
       sendPaginated(res, items, { page, limit: pageSize, total });
     },
     async get(req, res) {
-      sendSuccess(res, await interviewAssessmentService.get(req.params.headerId));
+      sendSuccess(res, await interviewAssessmentService.get(req.auth, req.params.headerId));
     },
     async create(req, res) {
       sendSuccess(res, await interviewAssessmentService.create(req.auth, req.body), 201);

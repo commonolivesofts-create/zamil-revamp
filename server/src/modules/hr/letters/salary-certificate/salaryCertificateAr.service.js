@@ -81,7 +81,7 @@ export function createSalaryCertificateService({
       const record = await repository.read(connection, id);
 
       if (!record) {
-        throw createAppError(404, 'NOT_FOUND', 'Salary certificate not found');
+        throw createAppError(404, 'RESOURCE_NOT_FOUND', 'Salary certificate not found');
       }
 
       return view(record);

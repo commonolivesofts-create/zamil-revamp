@@ -259,7 +259,8 @@ export async function headerExists(connection, table, headerId) {
   return Boolean(row);
 }
 
-export async function findHeader(connection, table, headerId) {
+/** `forUpdate` locks the header so a write sees the status a concurrent submit committed. */
+export async function findHeader(connection, table, headerId, { forUpdate = false } = {}) {
   const [row] = await rows(
     connection,
     `SELECT HEADER_ID, UUID, EMPLOYEE_NUMBER, DIVISION, EMPLOYEE_NAME,
@@ -269,7 +270,7 @@ export async function findHeader(connection, table, headerId) {
             ORIENTATION_SCHEDULE_BY, STATUS, CREATED_BY,
             TO_CHAR(CREATION_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS CREATION_DATE,
             ATTRIBUTE2, ATTRIBUTE4, ATTRIBUTE5, EMP_POSITION, EMP_TYPE, REQ_TYPE${headerJourneyColumns(table)}
-       FROM ${table.header} WHERE HEADER_ID = :headerId`,
+       FROM ${table.header} WHERE HEADER_ID = :headerId${forUpdate ? ' FOR UPDATE' : ''}`,
     { headerId },
     HEADER_FETCH,
   );
@@ -291,6 +292,7 @@ export async function listLines(connection, table, headerId) {
   return result.map(mapLine);
 }
 
+/** Saves an editable (Draft/Rejected) request only: the status is part of the statement. */
 export async function updateHeader(connection, table, header) {
   const result = await connection.execute(
     `UPDATE ${table.header}
@@ -301,7 +303,8 @@ export async function updateHeader(connection, table, header) {
             ORIENTATION_SCHEDULE_BY = :orientationBy, STATUS = 'Draft', ATTRIBUTE2 = :personId,
             ATTRIBUTE4 = :division, EMP_POSITION = :position, EMP_TYPE = :empType,
             LAST_UPDATED_BY = :updatedBy, LAST_UPDATE_LOGIN = :updatedBy, LAST_UPDATE_DATE = SYSDATE
-      WHERE HEADER_ID = :headerId`,
+      WHERE HEADER_ID = :headerId
+        AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) NOT IN ('INPROCESS', 'APPROVED'))`,
     header,
   );
   return result.rowsAffected === 1;
@@ -490,9 +493,12 @@ export async function deleteFlag(connection, headerId) {
   );
 }
 
+/** Deletes a Draft request only (statusLabel: anything not Inprocess/Approved/Rejected). */
 export async function deleteHeader(connection, table, headerId) {
   const result = await connection.execute(
-    `DELETE FROM ${table.header} WHERE HEADER_ID = :headerId`,
+    `DELETE FROM ${table.header}
+      WHERE HEADER_ID = :headerId
+        AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) NOT IN ('INPROCESS', 'APPROVED', 'REJECTED'))`,
     { headerId },
   );
   return result.rowsAffected === 1;
@@ -644,6 +650,10 @@ export async function listTrainings(
     `SELECT COUNT(*) AS TOTAL FROM ${table.header} H ${where}`,
     binds,
   );
+  // The page is chosen first (filter, sort and OFFSET over the header alone) and only its rows are
+  // read with the workflow and progress columns: their per-row subqueries then run for one page,
+  // not for every matching header. HEADER_ID is the key and the last sort key, so the outer ORDER
+  // BY returns the page in the same order.
   const result = await rows(
     connection,
     `SELECT H.HEADER_ID, H.REQ_TYPE, H.EMPLOYEE_NUMBER, H.DIVISION, H.EMPLOYEE_NAME,
@@ -654,9 +664,11 @@ export async function listTrainings(
             H.EMP_POSITION, H.EMP_TYPE, H.STATUS, H.CREATED_BY,
             TO_CHAR(H.CREATION_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS CREATION_DATE,
             ${WORKFLOW_COLUMNS}${production ? `,${PROGRESS_COLUMNS}` : ''}
-       FROM ${table.header} H ${where}
-      ORDER BY ${column} ${direction}, H.HEADER_ID
-      OFFSET :offset ROWS FETCH NEXT :pageSize ROWS ONLY`,
+       FROM (SELECT H.HEADER_ID AS PAGE_ID FROM ${table.header} H ${where}
+              ORDER BY ${column} ${direction}, H.HEADER_ID
+              OFFSET :offset ROWS FETCH NEXT :pageSize ROWS ONLY) P
+       JOIN ${table.header} H ON H.HEADER_ID = P.PAGE_ID
+      ORDER BY ${column} ${direction}, H.HEADER_ID`,
     { ...binds, offset, pageSize: limit },
     HEADER_FETCH,
   );
@@ -689,6 +701,10 @@ export const isHrUser = hasHrLookupTag;
  * Legacy getEmpNum: HR users choose from every current employee; any other user only from
  * themselves (`employeeNumber`). `search` (optional) matches the name or employee number.
  */
+// A typed search is a typeahead: at most this many matches (the unfiltered list is not capped,
+// it is the legacy datalist the form loads once).
+export const EMPLOYEE_SEARCH_LIMIT = 50;
+
 export async function listEmployees(connection, { search = '', employeeNumber = null }) {
   const result = await rows(
     connection,
@@ -703,7 +719,12 @@ export async function listEmployees(connection, { search = '', employeeNumber = 
         AND (:employeeNumber IS NULL OR TO_CHAR(e.EMPLOYEE_NUMBER) = :employeeNumber)
         AND (:search IS NULL OR INSTR(UPPER(e.FULL_NAME), UPPER(:search)) > 0
              OR INSTR(TO_CHAR(e.EMPLOYEE_NUMBER), :search) > 0)
-      ORDER BY e.EMPLOYEE_NUMBER`,
+      ORDER BY e.EMPLOYEE_NUMBER${
+        search
+          ? `
+      FETCH FIRST ${EMPLOYEE_SEARCH_LIMIT} ROWS ONLY`
+          : ''
+      }`,
     { search: search || null, employeeNumber },
     { PERSON_ID: ID, EMPLOYEE_NUMBER: ID, JOB_ID: ID, ORGANIZATION_ID: ID },
   );

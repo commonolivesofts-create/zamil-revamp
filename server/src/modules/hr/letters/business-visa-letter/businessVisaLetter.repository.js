@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { escapeLike } from '../../../../database/queryHelpers.js';
 
 export const FIELDS = [
   'division_id',
@@ -153,11 +154,11 @@ function predicate(q) {
 
   for (const k of ['ref_no', 'status', 'division_id']) {
     if (q[k]) {
-      b[k] = k === 'ref_no' ? `%${q[k]}%` : q[k];
+      b[k] = k === 'ref_no' ? `%${escapeLike(q[k])}%` : q[k];
 
       where.push(
         k === 'ref_no'
-          ? 'UPPER(REF_NO) LIKE UPPER(:ref_no)'
+          ? "UPPER(REF_NO) LIKE UPPER(:ref_no) ESCAPE '\\'"
           : k === 'status'
             ? 'UPPER(TRIM(STATUS)) = UPPER(TRIM(:status))'
             : 'DIVISION_ID = :division_id',
@@ -176,14 +177,14 @@ function predicate(q) {
   }
 
   if (q.search) {
-    b.search = `%${q.search}%`;
+    b.search = `%${escapeLike(q.search)}%`;
 
     where.push(`
       (
-        UPPER(REF_NO) LIKE UPPER(:search)
-        OR UPPER(EMPLOYEE_NAME) LIKE UPPER(:search)
-        OR UPPER(EMBASSY) LIKE UPPER(:search)
-        OR UPPER(SUBJECT) LIKE UPPER(:search)
+        UPPER(REF_NO) LIKE UPPER(:search) ESCAPE '\\'
+        OR UPPER(EMPLOYEE_NAME) LIKE UPPER(:search) ESCAPE '\\'
+        OR UPPER(EMBASSY) LIKE UPPER(:search) ESCAPE '\\'
+        OR UPPER(SUBJECT) LIKE UPPER(:search) ESCAPE '\\'
       )
     `);
   }
@@ -235,6 +236,10 @@ export async function list(c, q) {
   };
 }
 
+// A number/name search returns at most this many matches; the unfiltered list (the legacy
+// datalist the form loads once) is not capped.
+export const EMPLOYEE_SEARCH_LIMIT = 50;
+
 export async function employees(c, term = '') {
   const search = String(term ?? '').trim();
 
@@ -247,14 +252,19 @@ export async function employees(c, term = '') {
        ${
          search
            ? `AND (
-                UPPER(EMPLOYEE_NUMBER) LIKE UPPER(:term)
-                OR UPPER(FULL_NAME) LIKE UPPER(:term)
+                UPPER(EMPLOYEE_NUMBER) LIKE UPPER(:term) ESCAPE '\\'
+                OR UPPER(FULL_NAME) LIKE UPPER(:term) ESCAPE '\\'
               )`
            : ''
        }
      GROUP BY EMPLOYEE_NUMBER, FULL_NAME
-     ORDER BY FULL_NAME`,
-    search ? { term: `%${search}%` } : {},
+     ORDER BY FULL_NAME${
+       search
+         ? `
+     FETCH FIRST ${EMPLOYEE_SEARCH_LIMIT} ROWS ONLY`
+         : ''
+     }`,
+    search ? { term: `%${escapeLike(search)}%` } : {},
   );
 
   return r.rows.map(map);

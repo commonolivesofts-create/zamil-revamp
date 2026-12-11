@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { searchPattern } from '../../../../database/queryHelpers.js';
 
 /*
  * Business Visa Request (legacy visa_request, Visa_model.php) over XXZP.XX_BUS_VISA_HEADER and
@@ -156,7 +157,7 @@ export async function insertHeader(connection, body, { uuid, requestedBy, create
   );
   const id = result.outBinds.newId[0];
   await connection.execute(
-    `UPDATE ${HEADER} SET REQ_NO = :division || ' - ' || LPAD(:id, 4, '0') WHERE HEADER_ID = :id`,
+    `UPDATE ${HEADER} SET REQ_NO = :division || ' - ' || LPAD(:id, GREATEST(4, LENGTH(:id)), '0') WHERE HEADER_ID = :id`,
     { division: body.division, id },
   );
   return String(id);
@@ -214,10 +215,11 @@ function where({ q, status, division, dept, dateFrom, dateTo }) {
   const binds = {};
   if (q) {
     clauses.push(
-      `(UPPER(H.VISIT_NAME) LIKE :q OR UPPER(H.REQ_NO) LIKE :q OR UPPER(H.NATION) LIKE :q
-        OR UPPER(H.COMPANY_NAME) LIKE :q OR UPPER(H.VISIT_PURPOSE) LIKE :q)`,
+      `(UPPER(H.VISIT_NAME) LIKE :q ESCAPE '\\' OR UPPER(H.REQ_NO) LIKE :q ESCAPE '\\'
+        OR UPPER(H.NATION) LIKE :q ESCAPE '\\' OR UPPER(H.COMPANY_NAME) LIKE :q ESCAPE '\\'
+        OR UPPER(H.VISIT_PURPOSE) LIKE :q ESCAPE '\\')`,
     );
-    binds.q = `%${q.toUpperCase()}%`;
+    binds.q = searchPattern(q);
   }
   if (status) {
     clauses.push('UPPER(H.STATUS) = :status');
