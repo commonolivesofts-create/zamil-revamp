@@ -1877,6 +1877,7 @@ export function installWf2(store) {
       if (!o || !['PENDING', 'FAILED'].includes(o.status) || o.rowVersion !== rowVersion)
         return false;
       Object.assign(o, {
+        status: 'SENDING',
         attempts: o.attempts + 1,
         lastAttemptAt: at,
         rowVersion: o.rowVersion + 1,
@@ -1885,12 +1886,21 @@ export function installWf2(store) {
     },
     async markOutbox(_c, outboxId, { status, error = null, at }) {
       const o = t().outbox.find((x) => x.outboxId === outboxId);
+      if (!o || o.status !== 'SENDING') return false;
       Object.assign(o, {
         status,
         lastError: error,
         sentAt: status === 'SENT' ? at : o.sentAt,
         rowVersion: o.rowVersion + 1,
       });
+      return true;
+    },
+    async requeueStaleOutbox(_c, { olderThan }) {
+      const stale = t().outbox.filter(
+        (o) => o.status === 'SENDING' && o.lastAttemptAt && o.lastAttemptAt < olderThan,
+      );
+      for (const o of stale) Object.assign(o, { status: 'PENDING', rowVersion: o.rowVersion + 1 });
+      return stale.length;
     },
     async cancelOutbox(_c, outboxId, { rowVersion }) {
       const o = t().outbox.find((x) => x.outboxId === outboxId);

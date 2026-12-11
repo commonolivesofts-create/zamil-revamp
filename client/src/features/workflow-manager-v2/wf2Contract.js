@@ -1052,7 +1052,8 @@ export function readRequest(value) {
 }
 
 // --- e-mails and recovery (E5) --------------------------------------------------------------------
-export const OUTBOX_STATUSES = Object.freeze(['PENDING', 'FAILED', 'SENT', 'CANCELLED'])
+// SENDING: claimed by a sender right now (only one sender can deliver an e-mail).
+export const OUTBOX_STATUSES = Object.freeze(['PENDING', 'SENDING', 'FAILED', 'SENT', 'CANCELLED'])
 
 export function readOutboxItem(value) {
   check(isObject(value))

@@ -93,6 +93,14 @@ describe('performance appraisal API', () => {
     employee = await signIn(f.store, f.appraised);
   });
 
+  it('a concurrent duplicate refused by the unique index answers like the duplicate check', async () => {
+    f.store.state.performanceAppraisals.failAt = 'headerUnique';
+    const res = await createAll(f, hr);
+    assert.equal(res.status, 409, JSON.stringify(res.body));
+    assert.equal(res.body.error.code, 'ALREADY_RATED');
+    assert.equal(f.store.state.performanceAppraisals.headers.length, 0);
+  });
+
   it('T-01/T-02/T-16 creates a 20-line bilingual appraisal with server-computed result and DML in one transaction', async () => {
     const res = await createAll(f, hr);
     assert.equal(res.status, 201, JSON.stringify(res.body));

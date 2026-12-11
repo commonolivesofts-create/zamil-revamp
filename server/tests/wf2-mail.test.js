@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createMailer, runtimeContext } from '../src/modules/workflow-manager-v2/runtime/mail.js';
 import { defaultLevel } from '../src/modules/workflow-manager-v2/workflows/workflowModel.js';
-import { setupLiveForm } from './helpers/wf2Live.js';
+import { fakeDelivery, setupLiveForm } from './helpers/wf2Live.js';
 
 const HOUR = 3600000;
 const EMAILS = {
@@ -207,6 +207,80 @@ describe('V2 workflow e-mails (E5)', () => {
       sent: 1,
       failed: 0,
     });
+  });
+});
+
+describe('V2 e-mail sending is claimed once (outbox SENDING)', () => {
+  // A mail server that holds every message until released, to overlap two senders.
+  const heldDelivery = () => {
+    const delivery = fakeDelivery();
+    const waiting = [];
+    const deliver = delivery.deliverWorkflowMessage;
+    delivery.deliverWorkflowMessage = (message) =>
+      new Promise((resolve, reject) => {
+        waiting.push(() => deliver(message).then(resolve, reject));
+      });
+    delivery.releaseAll = async () => {
+      while (waiting.length) await waiting.shift()();
+    };
+    delivery.waiting = waiting;
+    return delivery;
+  };
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+  it('two senders overlapping on the same e-mail deliver it once', async () => {
+    const delivery = heldDelivery();
+    const { f, ok, submit } = await setupLiveForm({ levels: twoLevels, emails: EMAILS, delivery });
+    await submit(1); // queued; the "form" did not send it
+    const [row] = f.wf2.state().outbox;
+
+    // .then() starts the request now (a supertest request is only sent once awaited).
+    const first = f.send('post', '/outbox/send-pending', {}, 'recovery').then((r) => r);
+    for (let i = 0; i < 500 && !delivery.waiting.length; i += 1) await settle();
+    assert.equal(delivery.waiting.length, 1, 'the first sender is at the mail server');
+    assert.equal(f.wf2.state().outbox[0].status, 'SENDING');
+
+    // Meanwhile a second sweep and an administrator's retry find nothing to send.
+    assert.deepEqual(ok(await f.send('post', '/outbox/send-pending', {}, 'recovery')), {
+      sent: 0,
+      failed: 0,
+    });
+    const retry = await f.send('post', `/outbox/${row.outboxId}/retry`, {}, 'recovery');
+    assert.equal(retry.status, 409);
+    assert.equal(retry.body.error.code, 'EMAIL_NOT_RETRYABLE');
+    assert.equal(retry.body.error.message, 'This e-mail is being sent right now.');
+
+    await delivery.releaseAll();
+    assert.deepEqual(ok(await first), { sent: 1, failed: 0 });
+    assert.equal(delivery.sent.length, 1, 'delivered exactly once');
+    assert.equal(f.wf2.state().outbox[0].status, 'SENT');
+  });
+
+  it('queues an e-mail again only when its sending attempt was cut off long ago', async () => {
+    const { f, ok, submit, delivery } = await setupLiveForm({ levels: twoLevels, emails: EMAILS });
+    await submit(2);
+    const [row] = f.wf2.state().outbox;
+
+    // An attempt that started a minute ago is still in progress: left alone.
+    Object.assign(row, {
+      status: 'SENDING',
+      lastAttemptAt: new Date(Date.now() - 60000).toISOString(),
+    });
+    assert.deepEqual(ok(await f.send('post', '/outbox/send-pending', {}, 'recovery')), {
+      sent: 0,
+      failed: 0,
+    });
+    assert.equal(row.status, 'SENDING');
+    assert.equal(delivery.sent.length, 0);
+
+    // One that started 11 minutes ago was cut off (the process stopped mid-send): sent once more.
+    row.lastAttemptAt = new Date(Date.now() - 11 * 60000).toISOString();
+    assert.deepEqual(ok(await f.send('post', '/outbox/send-pending', {}, 'recovery')), {
+      sent: 1,
+      failed: 0,
+    });
+    assert.equal(row.status, 'SENT');
+    assert.equal(delivery.sent.length, 1);
   });
 });
 

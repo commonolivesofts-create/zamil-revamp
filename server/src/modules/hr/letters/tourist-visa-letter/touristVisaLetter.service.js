@@ -1,4 +1,4 @@
-import { randomUUID, randomInt } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 
 import {
   POOLS,
@@ -11,6 +11,15 @@ import { utcTodayIso } from '../../../../shared/utils/date.js';
 import { resolveHrActorId } from '../../shared/hrActor.js';
 
 import { repository as defaultRepository } from './touristVisaLetter.repository.js';
+
+/**
+ * The letter reference: ZPIL/<two-digit year>/<identity id, zero-padded to at least 4 digits>.
+ * Legacy references were random 3-digit numbers (100-999), so a reference with 4 or more digits
+ * can never repeat one of them.
+ */
+export function formatTouristVisaReference(id, now = new Date()) {
+  return `ZPIL/${String(now.getFullYear()).slice(-2)}/${String(id).padStart(4, '0')}`;
+}
 
 const fail = (status, code, message) => new AppError(status, code, message);
 
@@ -378,24 +387,16 @@ export function createTouristVisaService({
         data.uuid = randomUUID();
         data.created_by = currentActor;
 
-        for (let attempt = 0; attempt < 3; attempt++) {
-          data.ref_no =
-            `ZPIL/${String(new Date().getFullYear()).slice(-2)}` + `/${randomInt(100, 1000)}`;
-
-          try {
-            await repository.insert(connection, data, schema);
-
-            return await repository.get(connection, data.uuid, schema);
-          } catch (error) {
-            if (error.errorNum !== 1) {
-              throw error;
-            }
-
-            if (attempt === 2) {
-              throw fail(409, 'REF_COLLISION', 'Reference number collision');
-            }
-          }
+        // The reference comes from the letter's identity id (unique by construction) and is set
+        // in the same transaction: ZPIL/<YY>/<id, at least 4 digits>. It used to be a random
+        // number out of 900 per year, which collided as letters accumulated.
+        const id = await repository.insert(connection, data, schema);
+        const refNo = formatTouristVisaReference(id);
+        if ((await repository.setReference(connection, id, refNo)) !== 1) {
+          throw fail(409, 'REF_COLLISION', 'Reference number collision');
         }
+
+        return repository.get(connection, data.uuid, schema);
       });
     },
 

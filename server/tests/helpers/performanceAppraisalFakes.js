@@ -114,6 +114,9 @@ export function installPerformanceAppraisals(store) {
       return state().headers.find((h) => h.uuid === uuid)?.headerId ?? null;
     },
     async insertHeader(_c, x) {
+      // The unique index on (employee, year) for non-rejected rows refusing a concurrent create.
+      if (state().failAt === 'headerUnique')
+        throw Object.assign(new Error('ORA-00001: unique constraint violated'), { errorNum: 1 });
       const id = String(Math.max(0, ...state().headers.map((h) => Number(h.headerId))) + 1);
       state().headers.push({
         headerId: id,

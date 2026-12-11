@@ -17,6 +17,7 @@ import '@/styles/workflow-manager-v2.css'
 
 const STATUS = {
   PENDING: ['Waiting', 'warn'],
+  SENDING: ['Sending', 'warn'],
   FAILED: ['Failed', 'bad'],
   SENT: ['Sent', 'good'],
   CANCELLED: ['Cancelled', 'neutral'],
@@ -85,7 +86,7 @@ export default function Wf2EmailsPage() {
         {(counts) => (
           <div className="zrv-wf2-stats">
             {OUTBOX_STATUSES.map((s) => (
-              <StatTile key={s} icon={s === 'FAILED' ? 'circle-alert' : s === 'SENT' ? 'circle-check' : s === 'PENDING' ? 'clock' : 'circle-slash'} label={STATUS[s][0]} value={counts[s] ?? 0} />
+              <StatTile key={s} icon={s === 'FAILED' ? 'circle-alert' : s === 'SENT' ? 'circle-check' : s === 'PENDING' ? 'clock' : s === 'SENDING' ? 'send' : 'circle-slash'} label={STATUS[s][0]} value={counts[s] ?? 0} />
             ))}
           </div>
         )}

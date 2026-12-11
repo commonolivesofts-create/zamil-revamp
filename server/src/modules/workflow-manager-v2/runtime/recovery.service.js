@@ -26,6 +26,14 @@ import * as defaultRepository from './runtime.repository.js';
  */
 const HOUR = 3600000;
 
+// An e-mail attempt still SENDING this long after it started is treated as cut off and queued again.
+export const OUTBOX_STALE_SENDING_MS = 10 * 60 * 1000;
+
+const notRetryable = (status) =>
+  status === 'SENDING'
+    ? 'This e-mail is being sent right now.'
+    : `This e-mail is already ${status.toLowerCase()}.`;
+
 /** An outbox row without its message bodies. */
 const brief = (row) => {
   const copy = { ...row };
@@ -60,6 +68,12 @@ export function createRecoveryService({
   });
 
   async function sendPending({ limit = 200 } = {}) {
+    // An attempt still SENDING long after it started was cut off (the process stopped mid-send):
+    // put it back in the queue first. It may then be delivered twice; losing it would be worse.
+    const olderThan = new Date(clock().getTime() - OUTBOX_STALE_SENDING_MS).toISOString();
+    const requeued = await write((c) => repository.requeueStaleOutbox(c, { olderThan }));
+    if (requeued)
+      logger.warn({ requeued }, 'Workflow V2 e-mails cut off while sending were queued again');
     const ids = await read((c) => repository.pendingOutboxIds(c, { limit }));
     return mailer.dispatch(ids);
   }
@@ -207,10 +221,7 @@ export function createRecoveryService({
       const row = await read((c) => repository.findOutbox(c, outboxId));
       if (!row) throw notFound('E-mail');
       if (!['PENDING', 'FAILED'].includes(row.status)) {
-        throw conflict(
-          'EMAIL_NOT_RETRYABLE',
-          `This e-mail is already ${row.status.toLowerCase()}.`,
-        );
+        throw conflict('EMAIL_NOT_RETRYABLE', notRetryable(row.status));
       }
       await mailer.dispatch([outboxId]);
       return brief(await read((c) => repository.findOutbox(c, outboxId)));
@@ -221,10 +232,7 @@ export function createRecoveryService({
         if (!row) throw notFound('E-mail');
         if (!(await repository.cancelOutbox(c, outboxId, { rowVersion }))) {
           if (!['PENDING', 'FAILED'].includes(row.status)) {
-            throw conflict(
-              'EMAIL_NOT_RETRYABLE',
-              `This e-mail is already ${row.status.toLowerCase()}.`,
-            );
+            throw conflict('EMAIL_NOT_RETRYABLE', notRetryable(row.status));
           }
           throw stale('e-mail');
         }

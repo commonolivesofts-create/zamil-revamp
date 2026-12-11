@@ -64,9 +64,21 @@ export function createPerformanceAppraisalService({
     if (value === 'APPROVED')
       throw new AppError(409, 'APPRAISAL_APPROVED', `Request is Approved. Can not ${verb} Request`);
   }
+  const alreadyRated = () => new AppError(409, 'ALREADY_RATED', 'Already Rating Given');
   async function assertUnique(connection, employeeNumber, year) {
-    if (await repository.hasDuplicate(connection, employeeNumber, year))
-      throw new AppError(409, 'ALREADY_RATED', 'Already Rating Given');
+    if (await repository.hasDuplicate(connection, employeeNumber, year)) throw alreadyRated();
+  }
+  // Two concurrent creates for the same employee and year both pass the check above; the unique
+  // index XXZPI_HR_PA_HEADER_UX1 (docs/db/migrations/2026-12-12-hr-numbering-uniqueness) then
+  // refuses the second insert, which answers exactly like the check does.
+  const isUniqueViolation = (error) => error?.errorNum === 1 || error?.code === 'ORA-00001';
+  async function insertHeaderOnce(connection, header) {
+    try {
+      await repository.insertHeader(connection, header);
+    } catch (error) {
+      if (isUniqueViolation(error)) throw alreadyRated();
+      throw error;
+    }
   }
   function validateLines(body) {
     if (
@@ -195,7 +207,7 @@ export function createPerformanceAppraisalService({
         await assertUnique(c, employee.number, body.year);
         const { result, employeeRemarks, appraiserRemarks } = computedBinds(body);
         const uuid = randomUUID();
-        await repository.insertHeader(c, {
+        await insertHeaderOnce(c, {
           uuid,
           personId: employee.personId,
           empName: employee.name,

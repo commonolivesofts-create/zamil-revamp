@@ -15504,7 +15504,7 @@ paths:
       tags:
         - Workflow Manager V2
       summary: Workflow e-mails
-      description: 'E-mails written with each step (one per recipient), newest first. PENDING: waiting to be sent; FAILED: delivery failed (retry); SENT; CANCELLED. Requires `WORKFLOW_MANAGER_V2.RECOVERY:MANAGE`.'
+      description: 'E-mails written with each step (one per recipient), newest first. PENDING: waiting to be sent; SENDING: being sent now (an attempt cut off for 10 minutes is queued again); FAILED: delivery failed (retry); SENT; CANCELLED. Requires `WORKFLOW_MANAGER_V2.RECOVERY:MANAGE`.'
       security:
         - sessionCookie: []
       parameters:
@@ -15515,6 +15515,7 @@ paths:
           schema:
             enum:
               - PENDING
+              - SENDING
               - SENT
               - FAILED
               - CANCELLED
@@ -20315,6 +20316,7 @@ components:
         status:
           enum:
             - PENDING
+            - SENDING
             - SENT
             - FAILED
             - CANCELLED

@@ -293,9 +293,14 @@ export function createMailer({
           status = 'FAILED';
           error = failure.reason ?? 'DELIVERY_FAILED';
         }
-        await withTransaction(POOLS.LOW, (c) =>
+        const ended = await withTransaction(POOLS.LOW, (c) =>
           repository.markOutbox(c, outboxId, { status, error, at: clock().toISOString() }),
         );
+        if (ended === false)
+          logger.warn(
+            { outboxId, status },
+            'Workflow V2 e-mail attempt ended after it was queued again',
+          );
         result[status === 'SENT' ? 'sent' : 'failed'] += 1;
       } catch (failure) {
         result.failed += 1;

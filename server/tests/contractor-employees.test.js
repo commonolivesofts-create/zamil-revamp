@@ -202,3 +202,55 @@ describe('contractor employee API', () => {
     assert.equal(f.store.state.contractorEmployees.employees.length, 1);
   });
 });
+
+describe('contractor employee identifiers under concurrent creates', () => {
+  // EMP_ID is MAX+1 across all contractors; a concurrent create for another contractor can take
+  // the same id, which the unique index on EMP_ID refuses (ORA-00001). The create then retries.
+  const uniqueViolation = () => Object.assign(new Error('ORA-00001'), { errorNum: 1 });
+  const serviceWith = async (collisions) => {
+    const { createContractorEmployeeService } =
+      await import('../src/modules/hr/reports/employee-report/contractorEmployee.service.js');
+    let nextId = 100;
+    const inserted = [];
+    let remaining = collisions;
+    const repository = {
+      lockContractor: async () => ({ conNumber: 88, conName: 'Contractor' }),
+      findJob: async () => ({ jobId: 40, jobTitle: 'Operator' }),
+      findBoss: async () => ({ personId: 50, fullName: 'Boss Example' }),
+      generateEmployeeId: async () => String((nextId += 1)),
+      generateEmployeeNumber: async () => '8801',
+      insertEmployee: async (_c, input) => {
+        if (remaining > 0) {
+          remaining -= 1;
+          throw uniqueViolation();
+        }
+        inserted.push(input.empId);
+      },
+    };
+    const run = (_pool, work) => work({});
+    return {
+      inserted,
+      service: createContractorEmployeeService({
+        repository,
+        withConnection: run,
+        withTransaction: run,
+      }),
+    };
+  };
+
+  it('retries a create whose EMP_ID was taken meanwhile, with fresh identifiers', async () => {
+    const { service, inserted } = await serviceWith(3);
+    const created = await service.create({ userId: '1', employeeNumber: 'E-HR' }, BODY);
+    assert.equal(created.emp_id, '104', 'the fourth attempt got a fresh id');
+    assert.deepEqual(inserted, ['104']);
+  });
+
+  it('gives up with 409 after a bounded number of attempts', async () => {
+    const { service, inserted } = await serviceWith(100);
+    await assert.rejects(service.create({ userId: '1', employeeNumber: 'E-HR' }, BODY), {
+      statusCode: 409,
+      code: 'EMPLOYEE_NUMBER_CONFLICT',
+    });
+    assert.deepEqual(inserted, []);
+  });
+});

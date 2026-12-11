@@ -907,28 +907,51 @@ export async function findOutbox(connection, outboxId) {
 }
 
 /**
- * Claims a PENDING or FAILED email for one sending attempt (optimistic: only one sender wins).
+ * Claims a PENDING or FAILED email for one sending attempt: it becomes SENDING, so no other
+ * sender (the step's background send, the sweep, an administrator's retry) can claim it until
+ * markOutbox ends the attempt. Optimistic: only one sender wins.
  * @returns {Promise<boolean>}
  */
 export async function claimOutbox(connection, outboxId, { rowVersion, at }) {
   const result = await connection.execute(
     `UPDATE xx_zrv_wf2_outbox
-        SET attempts = attempts + 1, last_attempt_at = :at, row_version = row_version + 1
+        SET status = 'SENDING', attempts = attempts + 1, last_attempt_at = :at,
+            row_version = row_version + 1
       WHERE outbox_id = :outboxId AND status IN ('PENDING', 'FAILED') AND row_version = :rowVersion`,
     { at: tsIn(at), outboxId, rowVersion },
   );
   return result.rowsAffected === 1;
 }
 
+/**
+ * Ends a sending attempt: SENDING becomes SENT or FAILED. False when the row is no longer SENDING
+ * (re-queued by the sweep after the attempt was considered cut off).
+ * @returns {Promise<boolean>}
+ */
 export async function markOutbox(connection, outboxId, { status, error = null, at }) {
-  await connection.execute(
+  const result = await connection.execute(
     `UPDATE xx_zrv_wf2_outbox
         SET status = :status, last_error = :error,
             sent_at = CASE WHEN :status = 'SENT' THEN :at ELSE sent_at END,
             row_version = row_version + 1
-      WHERE outbox_id = :outboxId`,
+      WHERE outbox_id = :outboxId AND status = 'SENDING'`,
     { status, error: error ? String(error).slice(0, 1000) : null, at: tsIn(at), outboxId },
   );
+  return result.rowsAffected === 1;
+}
+
+/**
+ * Crash recovery: puts e-mails whose sending attempt started before `olderThan` and never ended
+ * (the process stopped mid-send) back to PENDING. Returns how many were re-queued.
+ */
+export async function requeueStaleOutbox(connection, { olderThan }) {
+  const result = await connection.execute(
+    `UPDATE xx_zrv_wf2_outbox
+        SET status = 'PENDING', row_version = row_version + 1
+      WHERE status = 'SENDING' AND last_attempt_at < :olderThan`,
+    { olderThan: tsIn(olderThan) },
+  );
+  return result.rowsAffected ?? 0;
 }
 
 export async function cancelOutbox(connection, outboxId, { rowVersion }) {
