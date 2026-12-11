@@ -1,5 +1,5 @@
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import { INSIGHT_TEXT as T } from '../hrRecruitmentText.js'
+import { INSIGHT_TEXT as T } from '../text/insightText.js'
 import '@/styles/hr-report-pager.css'
 
 // Page numbers around the current one, with gaps ("…") toward the ends.

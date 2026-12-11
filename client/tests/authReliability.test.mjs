@@ -76,7 +76,8 @@ test('no session (401) resolves to guest at once, which the root route sends to 
   assert.equal(ctx.auth.getSnapshot().notice, null)
   assert.deepEqual(
     ctx.calls.map((c) => c.url),
-    ['/api/v1/auth/me'],
+    // The CSRF read runs alongside /auth/me; neither is retried after the 401.
+    ['/api/v1/auth/me', '/api/v1/auth/csrf'],
     'a 401 is never retried',
   )
 })
@@ -208,7 +209,8 @@ test('actual HTTP: a backend that starts listening during recovery is reached au
   try {
     await ctx.auth.restore()
     assert.equal(ctx.auth.getSnapshot().status, 'guest')
-    assert.equal(attempts, 2, 'refused once (NETWORK_ERROR), then answered 401')
+    // Each attempt sends /auth/me and /auth/csrf together.
+    assert.equal(attempts, 4, 'refused once (NETWORK_ERROR), then answered 401')
   } finally {
     await new Promise((resolve) => server.close(resolve))
   }

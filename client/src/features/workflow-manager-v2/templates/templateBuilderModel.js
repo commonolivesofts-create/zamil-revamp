@@ -1832,3 +1832,65 @@ export function summarizeRecipients(recipients = {}, contextVocabulary = []) {
       (recipients.to?.length ?? 0) + (recipients.cc?.length ?? 0) + (recipients.bcc?.length ?? 0),
   }
 }
+
+const GLOBAL_DEFAULT_COPY = Object.freeze({
+  SUBMITTED: {
+    subject: 'Request Submitted: {{form.name}} ({{request.reference}})',
+    body: '{{msg.info}}\n\nDear {{requester.name}},\n\nYour {{form.name}} request ({{request.reference}}) has been submitted and routed for approval.\n\n{{card.request}}\n\n{{btn.primary}}\n\n{{wf.timeline}}\n\n{{ui.signature}}',
+  },
+  TASK_ASSIGNED: {
+    subject: 'Approval Required: {{form.name}} ({{request.reference}})',
+    body: '{{msg.info}}\n\nDear {{task.assignee}},\n\n{{form.name}} ({{request.reference}}) submitted by {{requester.name}} is awaiting your review at {{level.name}}.\n\n{{card.stage}}\n\n{{card.request}}\n\n{{btn.actions}}\n\n{{wf.timeline}}\n\n{{ui.signature}}',
+  },
+  REMINDER: {
+    subject: 'Reminder — Approval Pending: {{form.name}} ({{request.reference}})',
+    body: '{{msg.reminder}}\n\nDear {{task.assignee}},\n\nThis is a reminder that {{form.name}} ({{request.reference}}) from {{requester.name}} is awaiting your action at {{level.name}} (due {{task.dueAt}}).\n\n{{card.stage}}\n\n{{card.request}}\n\n{{btn.primary}}\n\n{{ui.signature}}',
+  },
+  ESCALATED: {
+    subject: 'Escalation Notice: {{form.name}} ({{request.reference}})',
+    body: '{{msg.escalation}}\n\nDear colleague,\n\n{{form.name}} ({{request.reference}}) from {{requester.name}} has been escalated at {{level.name}} for priority review.\n\n{{card.stage}}\n\n{{card.request}}\n\n{{btn.primary}}\n\n{{ui.signature}}',
+  },
+  TRANSFERRED: {
+    subject: 'Workflow Forwarded: {{form.name}} ({{request.reference}})',
+    body: '{{msg.info}}\n\nDear {{task.assignee}},\n\n{{form.name}} ({{request.reference}}) has been forwarded to you by {{action.actor}} at {{level.name}}.\n\n{{card.remarks}}\n\n{{card.request}}\n\n{{btn.primary}}\n\n{{ui.signature}}',
+  },
+  FYI: {
+    subject: 'For Your Information: {{form.name}} ({{request.reference}})',
+    body: '{{msg.info}}\n\nDear colleague,\n\nYou are copied for awareness on {{form.name}} ({{request.reference}}) at {{level.name}}.\n\n{{card.request}}\n\n{{btn.secondary}}\n\n{{ui.signature}}',
+  },
+  RFI_REQUESTED: {
+    subject: 'Information Requested: {{form.name}} ({{request.reference}})',
+    body: '{{msg.warning}}\n\nDear colleague,\n\nAdditional information is requested regarding {{form.name}} ({{request.reference}}): {{rfi.question}}\n\n{{card.request}}\n\n{{btn.primary}}\n\n{{ui.signature}}',
+  },
+  RFI_ANSWERED: {
+    subject: 'Information Provided: {{form.name}} ({{request.reference}})',
+    body: '{{msg.info}}\n\nDear colleague,\n\nRequested information was provided for {{form.name}} ({{request.reference}}): {{rfi.answer}}\n\n{{card.request}}\n\n{{btn.primary}}\n\n{{ui.signature}}',
+  },
+  APPROVED: {
+    subject: 'Request Approved: {{form.name}} ({{request.reference}})',
+    body: '{{msg.success}}\n\nDear {{requester.name}},\n\nYour {{form.name}} request ({{request.reference}}) has been approved by {{action.actor}}.\n\n{{card.remarks}}\n\n{{card.request}}\n\n{{wf.timeline}}\n\n{{btn.secondary}}\n\n{{ui.signature}}',
+  },
+  REJECTED: {
+    subject: 'Request Rejected: {{form.name}} ({{request.reference}})',
+    body: '{{msg.error}}\n\nDear {{requester.name}},\n\nYour {{form.name}} request ({{request.reference}}) was declined by {{action.actor}}.\n\n{{card.remarks}}\n\n{{card.request}}\n\n{{wf.timeline}}\n\n{{btn.secondary}}\n\n{{ui.signature}}',
+  },
+  RETURNED: {
+    subject: 'Returned for Correction: {{form.name}} ({{request.reference}})',
+    body: '{{msg.warning}}\n\nDear {{requester.name}},\n\nYour {{form.name}} request ({{request.reference}}) was returned for correction by {{action.actor}}.\n\n{{card.remarks}}\n\n{{card.request}}\n\n{{btn.primary}}\n\n{{ui.signature}}',
+  },
+  CANCELLED: {
+    subject: 'Request Cancelled: {{form.name}} ({{request.reference}})',
+    body: '{{msg.warning}}\n\nDear {{requester.name}},\n\nYour {{form.name}} request ({{request.reference}}) has been cancelled.\n\n{{card.request}}\n\n{{btn.secondary}}\n\n{{ui.signature}}',
+  },
+})
+
+/** Applies the unified Zamil Corporate Design System global layout to a template config. */
+export function buildGlobalFormatConfig(eventCode, existingConfig = {}) {
+  const copy = GLOBAL_DEFAULT_COPY[eventCode] ?? GLOBAL_DEFAULT_COPY.SUBMITTED
+  return {
+    ...existingConfig,
+    subject: { ...(existingConfig.subject ?? {}), en: copy.subject },
+    body: { ...(existingConfig.body ?? {}), en: copy.body },
+    design: { theme: 'zamil-corporate', mode: 'light', width: '680' },
+  }
+}

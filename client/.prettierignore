@@ -1,4 +1,6 @@
 dist
 coverage
-public/orvexa/assets/vendor
+scripts/vendor
 package-lock.json
+# Licensed Command Center theme, kept byte-for-byte as purchased.
+src/styles/command-center-theme

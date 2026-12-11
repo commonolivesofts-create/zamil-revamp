@@ -773,7 +773,7 @@
   html:not([data-sidebar-mode='full'])
     #sidebar:not(:hover):not(:has(:focus-visible)):not(.is-hover-open)
     .zrv-sidebar-subgroup {
-    justify-content: center;
+    justify-content: flex-start;
   }
 
   html:not([data-sidebar-mode='full'])
@@ -794,14 +794,13 @@
   html:not([data-sidebar-mode='full'])
     #sidebar:not(:hover):not(:has(:focus-visible)):not(.is-hover-open)
     > .min-h-0.flex-1 {
-    padding-inline: 8px !important;
+    padding-inline: 10px !important;
   }
 
   html:not([data-sidebar-mode='full'])
     #sidebar:not(:hover):not(:has(:focus-visible)):not(.is-hover-open)
     .sidebar-domain {
-    display: flex;
-    justify-content: center;
+    display: block;
     margin-inline: 0 !important;
   }
 
@@ -809,11 +808,11 @@
     #sidebar:not(:hover):not(:has(:focus-visible)):not(.is-hover-open)
     .sidebar-domain-toggle {
     display: flex !important;
-    justify-content: center;
-    width: 48px !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
     min-height: 48px !important;
-    margin-inline: auto;
-    padding: 2px !important;
+    margin-inline: 0 !important;
+    padding: 2px 5px !important;
     gap: 0 !important;
   }
 
@@ -828,11 +827,11 @@
   html:not([data-sidebar-mode='full'])
     #sidebar:not(:hover):not(:has(:focus-visible)):not(.is-hover-open)
     .zrv-sidebar-subgroup {
-    justify-content: center;
-    width: 48px;
+    justify-content: flex-start;
+    width: 100%;
     min-height: 48px;
-    margin-inline: auto;
-    padding: 0;
+    margin-inline: 0;
+    padding: 0 8px;
   }
 
   /* Pointer exit dismisses the expanded rail even if keyboard focus remains
@@ -870,28 +869,29 @@
   html:not([data-sidebar-mode='full'])
     #sidebar.is-pointer-dismissed
     :is(.sidebar-domain-toggle, .sidebar-domain-link, .zrv-sidebar-subgroup) {
-    justify-content: center;
+    justify-content: flex-start;
   }
 
   html:not([data-sidebar-mode='full']) #sidebar.is-pointer-dismissed #sidebar-brand {
-    justify-content: center;
+    justify-content: flex-start;
   }
 
   html:not([data-sidebar-mode='full']) #sidebar.is-pointer-dismissed > .min-h-0.flex-1 {
-    padding-inline: 8px !important;
+    padding-inline: 10px !important;
   }
 
   html:not([data-sidebar-mode='full']) #sidebar.is-pointer-dismissed .sidebar-domain {
-    display: flex;
-    justify-content: center;
+    display: block;
     margin-inline: 0 !important;
   }
 
   html:not([data-sidebar-mode='full']) #sidebar.is-pointer-dismissed .sidebar-domain-toggle {
-    width: 48px !important;
+    display: flex !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
     min-height: 48px !important;
-    margin-inline: auto;
-    padding: 2px !important;
+    margin-inline: 0 !important;
+    padding: 2px 5px !important;
     gap: 0 !important;
   }
 
@@ -909,10 +909,11 @@
   }
 
   html:not([data-sidebar-mode='full']) #sidebar.is-pointer-dismissed .zrv-sidebar-subgroup {
-    width: 48px;
+    justify-content: flex-start;
+    width: 100%;
     min-height: 48px;
-    margin-inline: auto;
-    padding: 0;
+    margin-inline: 0;
+    padding: 0 8px;
   }
 
   html[dir='rtl']:not([data-sidebar-mode='full']) #app-main {

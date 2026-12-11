@@ -9,6 +9,7 @@ import { MAX_COMPARE } from './interviewComparisonModel.js'
 import { groupByRequisition, suggestionsSummary } from './interviewSuggestionsModel.js'
 import { InterviewCandidateComparison } from './InterviewCandidateComparison.jsx'
 import { getApiUnavailableError, subscribeApiRetry } from '@/services/api/apiEvents.js'
+import { readAllPages } from '@/services/api/readAllPages.js'
 
 const service = hrRecruitmentServices.interviews
 const REPORT_PATH = '/hr/recruitment/interview/report'
@@ -17,13 +18,7 @@ const percentOf = (value, of) => (of ? Math.round((value / of) * 100) : 0)
 
 const loadAll = async (signal) => {
   const query = { status: 'Approved', evaluationStatus: 'Passed', page: 1, limit: 100 }
-  const first = await service.list(query, { signal })
-  const items = [...first.items]
-  for (let page = 2; page <= first.pagination.totalPages; page += 1) {
-    const next = await service.list({ ...query, page }, { signal })
-    items.push(...next.items)
-  }
-  return items
+  return readAllPages((page) => service.list({ ...query, page }, { signal }))
 }
 
 function Stat({ icon, label, value, unit, hint, tone = 'mint' }) {

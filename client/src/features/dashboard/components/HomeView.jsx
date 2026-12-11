@@ -1,5 +1,5 @@
 
-import { useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 
@@ -328,12 +328,10 @@ async function optimizeProfileImage(file) {
   }
 }
 
-export default function HomeView({
-  profile,
-  pages = [],
-  onNavigate,
-  onOpenPage,
-}) {
+
+// The approvals announcement and queue own the approvals worklist: its 30 s polling and focus
+// refreshes re-render only this part, not the whole dashboard home view (memo: no props).
+const ApprovalsSection = memo(function ApprovalsSection() {
   const approvals = useDashboardApprovals()
 
   const approvalItems = approvals.items ?? []
@@ -368,6 +366,478 @@ export default function HomeView({
               : approvalTotal === 1
                 ? '1 approval waiting for your action'
                 : `${approvalTotal} approvals waiting for your action`
+
+  return (
+    <>
+        <div
+          className="attention-announcement"
+          role="region"
+          aria-label="Attention queue announcement"
+          tabIndex={0}
+        >
+          <div className="attention-announcement-head">
+            <span className="attention-announcement-label">
+              <OrvexaIcon name="sparkles" /> ANNOUNCEMENT
+            </span>
+
+            <span className="attention-announcement-caption">
+              Workspace updates <i /> Moving continuously
+            </span>
+          </div>
+
+          <div className="attention-announcement-window">
+            <p
+              className="attention-announcement-sr"
+              aria-live="polite"
+            >
+              {approvalSummary}
+            </p>
+
+            <div
+              className="attention-announcement-track"
+              aria-hidden="true"
+            >
+              {[0, 1].map((copy) => (
+                <span
+                  className="attention-announcement-copy"
+                  key={copy}
+                >
+                  <span className="attention-announcement-item">
+                    <i />
+
+                    {approvalSummary}
+
+                    <small>My Approvals</small>
+                  </span>
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Workflow Manager V2 - My Approvals */}
+
+        <div className="section-line attention-section-line">
+          <div>
+            <span className="eyebrow">
+              04 / WHAT NEEDS YOU
+            </span>
+
+            <h2>Your next actions.</h2>
+
+            <p>
+              Review the items waiting for your
+              attention.
+            </p>
+          </div>
+
+          {approvals.enabled && (
+            <Link
+              className="btn tiny quiet"
+              to={PATHS.worklist}
+            >
+              View all approvals{' '}
+              <OrvexaIcon name="arrow-right" />
+            </Link>
+          )}
+        </div>
+
+        <section
+          className="attention-queue surface"
+          data-zrv-reveal
+          aria-labelledby="attentionQueueTitle"
+          aria-busy={
+            approvalLoading || approvalRefreshing
+          }
+        >
+          <div className="attention-queue-head">
+            <div>
+              <span className="eyebrow">
+                YOUR WORK, AT A GLANCE
+              </span>
+
+              <h3 id="attentionQueueTitle">
+                Items to review
+              </h3>
+
+              <p>
+                Requests assigned to you for approval.
+              </p>
+            </div>
+
+            <div className="attention-queue-controls">
+              <span
+                className="attention-preview-badge"
+                aria-live="polite"
+              >
+                {approvalReady && approvalTotal != null
+                  ? `${approvalTotal} PENDING`
+                  : 'MY APPROVALS'}
+              </span>
+
+              {/* {approvals.enabled && (
+                <button
+                  type="button"
+                  className="attention-refresh-btn"
+                  title="Refresh approvals"
+                  aria-label="Refresh approvals"
+                  disabled={
+                    approvalLoading ||
+                    approvalRefreshing
+                  }
+                  onClick={() => approvals.reload()}
+                >
+                  <OrvexaIcon name="refresh-cw" />
+                </button>
+              )} */}
+
+     
+  {approvals.enabled && (
+    <button
+      type="button"
+      className="attention-refresh-btn"
+      title={
+        approvalRefreshing
+          ? 'Refreshing approvals'
+          : 'Refresh approvals'
+      }
+      aria-label={
+        approvalRefreshing
+          ? 'Refreshing approvals'
+          : 'Refresh approvals'
+      }
+      data-refreshing={approvalRefreshing}
+      aria-busy={
+        approvalLoading ||
+        approvalRefreshing
+      }
+      disabled={
+        approvalLoading ||
+        approvalRefreshing
+      }
+      onClick={() => approvals.reload()}
+    >
+      <OrvexaIcon name="refresh-cw" />
+    </button>
+  )}
+
+
+
+            </div>
+          </div>
+
+          {/* Permission State */}
+
+          {!approvals.enabled ? (
+            <div className="attention-resource-state">
+              <OrvexaIcon name="shield-check" />
+
+              <strong>
+                Approval worklist unavailable
+              </strong>
+
+              <p>
+                Your approval worklist is not
+                currently accessible.
+              </p>
+            </div>
+          ) : approvalLoading ? (
+
+            /* Loading State */
+
+            <div
+              className="attention-table-wrap"
+              role="status"
+              aria-label="Loading approvals"
+            >
+              <table
+                className="attention-table"
+                aria-hidden="true"
+              >
+                <thead>
+                  <tr>
+                    <th scope="col">Work item</th>
+                    <th scope="col">Requester</th>
+                    <th scope="col">Submitted</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {Array.from(
+                    { length: 3 },
+                    (_, index) => (
+                      <tr key={index}>
+                        {Array.from(
+                          { length: 5 },
+                          (_, column) => (
+                            <td key={column}>
+                              <span className="attention-skeleton" />
+                            </td>
+                          ),
+                        )}
+                      </tr>
+                    ),
+                  )}
+                </tbody>
+              </table>
+            </div>
+          ) : approvalError ? (
+
+            /* API Error State */
+
+            <div
+              className="attention-resource-state"
+              role="alert"
+            >
+              <OrvexaIcon name="circle-alert" />
+
+              <strong>
+                Unable to load approvals
+              </strong>
+
+              <p>
+                Your pending approvals could not
+                be retrieved. Please try again.
+              </p>
+
+              {/* <button
+                type="button"
+                className="attention-action"
+                disabled={approvalRefreshing}
+                onClick={() => approvals.reload()}
+              >
+                Try again{' '}
+                <OrvexaIcon name="refresh-cw" />
+              </button> */}
+
+
+  <button
+    type="button"
+    className="attention-action"
+    disabled={
+      approvalLoading ||
+      approvalRefreshing
+    }
+    onClick={() => approvals.reload()}
+  >
+    Try again{' '}
+    <OrvexaIcon name="refresh-cw" />
+  </button>
+
+
+            </div>
+          ) : !approvalReady ? (
+
+            /* Waiting for Approval Data */
+
+            <div
+              className="attention-resource-state"
+              role="status"
+            >
+              Loading your approvals...
+            </div>
+          ) : approvalItems.length === 0 ? (
+
+            /* Empty State */
+
+            <div className="attention-resource-state attention-empty-state" role="status">
+              <div className="attention-empty-icon">
+                <OrvexaIcon name="circle-check" />
+              </div>
+              <strong className="attention-empty-title">
+                {approvalEmpty ? "You're all caught up!" : 'No approval records available'}
+              </strong>
+              <p className="attention-empty-description">
+                {approvalEmpty
+                  ? 'You have no pending approvals at the moment.'
+                  : 'Open My Approvals or refresh the worklist to check your pending requests.'}
+              </p>
+              {approvalEmpty && (
+                <span className="attention-empty-note">
+                  New approval requests will appear here.
+                </span>
+              )}
+              <Link className="attention-action attention-empty-action" to={PATHS.worklist}>
+                View My Approvals{' '}
+                <OrvexaIcon name="arrow-right" />
+              </Link>
+            </div>
+          ) : (
+
+            /* Actual Pending Approval Records */
+
+            <>
+              <div className="attention-table-wrap">
+                <table className="attention-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">
+                        Work item
+                      </th>
+
+                      <th scope="col">
+                        Requester
+                      </th>
+
+                      <th scope="col">
+                        Submitted
+                      </th>
+
+                      <th scope="col">
+                        Status
+                      </th>
+
+                      <th scope="col">
+                        Action
+                      </th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {approvalItems.map(
+                      (item, index) => {
+                        const requestTitle =
+                          item.formName ||
+                          item.formCode ||
+                          'Approval request'
+
+                        const requestPath =
+                          item.instanceId != null
+                            ? PATHS.request(
+                                item.instanceId,
+                              )
+                            : null
+
+                        return (
+                          <tr
+                            className={`attention-row attention-row-${index + 1}`}
+                            key={`${item.instanceId}:${item.taskId ?? ''}`}
+                          >
+                            <td>
+                              <span className="attention-work-icon">
+                                <OrvexaIcon name="clipboard-list" />
+                              </span>
+
+                              <span className="attention-work-copy">
+                                {requestPath ? (
+                                  <Link
+                                    className="attention-request-link"
+                                    to={requestPath}
+                                  >
+                                    {requestTitle}
+                                  </Link>
+                                ) : (
+                                  <strong>
+                                    {requestTitle}
+                                  </strong>
+                                )}
+
+                                <small>
+                                  {item.reference ||
+                                    '—'}
+                                </small>
+
+                                {item.formCode && (
+                                  <small>
+                                    {item.formCode}
+                                  </small>
+                                )}
+                              </span>
+                            </td>
+
+                            <td>
+                              {item.requesterName ||
+                                '—'}
+                            </td>
+
+                            <td>
+                              {item.submittedAt
+                                ? formatInstant(
+                                    item.submittedAt,
+                                  )
+                                : '—'}
+                            </td>
+
+                            <td>
+                              <span className="attention-team-tag">
+                                {REQUEST_STATUS_LABELS[
+                                  item.status
+                                ] ??
+                                  item.status ??
+                                  '—'}
+                              </span>
+
+                              {item.currentLevel !=
+                                null && (
+                                <small className="attention-level">
+                                  {item.currentLevel}
+                                </small>
+                              )}
+
+                              {item.onBehalfOfName && (
+                                <small className="attention-level">
+                                  On behalf of{' '}
+                                  {item.onBehalfOfName}
+                                </small>
+                              )}
+                            </td>
+
+                            <td>
+                              {requestPath ? (
+                                <Link
+                                  className="attention-action"
+                                  to={requestPath}
+                                  aria-label={`View approval ${
+                                    item.reference ||
+                                    requestTitle
+                                  }`}
+                                >
+                                  View{' '}
+                                  <OrvexaIcon name="arrow-right" />
+                                </Link>
+                              ) : (
+                                <span>Unavailable</span>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      },
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="attention-queue-footer">
+                <span>
+                  Showing {approvalItems.length}
+                  {approvalTotal != null
+                    ? ` of ${approvalTotal} pending approvals`
+                    : ' pending approvals'}
+                </span>
+
+                <Link
+                  className="attention-action"
+                  to={PATHS.worklist}
+                >
+                  View all approvals{' '}
+                  <OrvexaIcon name="arrow-right" />
+                </Link>
+              </div>
+            </>
+          )}
+        </section>
+    </>
+  )
+})
+
+export default function HomeView({
+  profile,
+  pages = [],
+  onNavigate,
+  onOpenPage,
+}) {
 
   const [quickCategory, setQuickCategory] =
     useState('HR')
@@ -513,31 +983,50 @@ export default function HomeView({
     }
   }
 
-  const hrPages = pages.filter(
-    (page) =>
-      page.sectionLabel === 'Human resources' ||
-      page.section === 'human-resources',
+  // Memoized: FolioBook's own memos depend on this array's identity.
+  const hrPages = useMemo(
+    () =>
+      pages.filter(
+        (page) =>
+          page.sectionLabel === 'Human resources' ||
+          page.section === 'human-resources',
+      ),
+    [pages],
   )
 
-  const openHrPage = (page) => {
+  // Stable callback (the latest usage counts come from a ref), so the memoized FolioBook does not
+  // re-render whenever the home view does.
+  const hrUsageRef = useRef(hrUsage)
+  useEffect(() => {
+    hrUsageRef.current = hrUsage
+  }, [hrUsage])
+
+  const openHrPage = useCallback((page) => {
     if (!page?.id || !(page.path || page.href)) {
       return
     }
 
+    const usage = hrUsageRef.current
     const next = {
-      ...hrUsage,
-      [page.id]: (hrUsage[page.id] || 0) + 1,
+      ...usage,
+      [page.id]: (usage[page.id] || 0) + 1,
     }
+    hrUsageRef.current = next
 
     setHrUsage(next)
 
-    window.localStorage.setItem(
-      HR_USAGE_KEY,
-      JSON.stringify(next),
-    )
+    // Storage can be unavailable (private mode, blocked or full); the usage order is a nicety.
+    try {
+      window.localStorage.setItem(
+        HR_USAGE_KEY,
+        JSON.stringify(next),
+      )
+    } catch {
+      // Keep the in-memory order only.
+    }
 
     onOpenPage(page)
-  }
+  }, [onOpenPage])
 
   return (
     <>
@@ -1122,465 +1611,7 @@ export default function HomeView({
         </div>
       </div>
 
-      <div
-        className="attention-announcement"
-        role="region"
-        aria-label="Attention queue announcement"
-        tabIndex={0}
-      >
-        <div className="attention-announcement-head">
-          <span className="attention-announcement-label">
-            <OrvexaIcon name="sparkles" /> ANNOUNCEMENT
-          </span>
-
-          <span className="attention-announcement-caption">
-            Workspace updates <i /> Moving continuously
-          </span>
-        </div>
-
-        <div className="attention-announcement-window">
-          <p
-            className="attention-announcement-sr"
-            aria-live="polite"
-          >
-            {approvalSummary}
-          </p>
-
-          <div
-            className="attention-announcement-track"
-            aria-hidden="true"
-          >
-            {[0, 1].map((copy) => (
-              <span
-                className="attention-announcement-copy"
-                key={copy}
-              >
-                <span className="attention-announcement-item">
-                  <i />
-
-                  {approvalSummary}
-
-                  <small>My Approvals</small>
-                </span>
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Workflow Manager V2 - My Approvals */}
-
-      <div className="section-line attention-section-line">
-        <div>
-          <span className="eyebrow">
-            04 / WHAT NEEDS YOU
-          </span>
-
-          <h2>Your next actions.</h2>
-
-          <p>
-            Review the items waiting for your
-            attention.
-          </p>
-        </div>
-
-        {approvals.enabled && (
-          <Link
-            className="btn tiny quiet"
-            to={PATHS.worklist}
-          >
-            View all approvals{' '}
-            <OrvexaIcon name="arrow-right" />
-          </Link>
-        )}
-      </div>
-
-      <section
-        className="attention-queue surface"
-        data-zrv-reveal
-        aria-labelledby="attentionQueueTitle"
-        aria-busy={
-          approvalLoading || approvalRefreshing
-        }
-      >
-        <div className="attention-queue-head">
-          <div>
-            <span className="eyebrow">
-              YOUR WORK, AT A GLANCE
-            </span>
-
-            <h3 id="attentionQueueTitle">
-              Items to review
-            </h3>
-
-            <p>
-              Requests assigned to you for approval.
-            </p>
-          </div>
-
-          <div className="attention-queue-controls">
-            <span
-              className="attention-preview-badge"
-              aria-live="polite"
-            >
-              {approvalReady && approvalTotal != null
-                ? `${approvalTotal} PENDING`
-                : 'MY APPROVALS'}
-            </span>
-
-            {/* {approvals.enabled && (
-              <button
-                type="button"
-                className="attention-refresh-btn"
-                title="Refresh approvals"
-                aria-label="Refresh approvals"
-                disabled={
-                  approvalLoading ||
-                  approvalRefreshing
-                }
-                onClick={() => approvals.reload()}
-              >
-                <OrvexaIcon name="refresh-cw" />
-              </button>
-            )} */}
-
-   
-{approvals.enabled && (
-  <button
-    type="button"
-    className="attention-refresh-btn"
-    title={
-      approvalRefreshing
-        ? 'Refreshing approvals'
-        : 'Refresh approvals'
-    }
-    aria-label={
-      approvalRefreshing
-        ? 'Refreshing approvals'
-        : 'Refresh approvals'
-    }
-    data-refreshing={approvalRefreshing}
-    aria-busy={
-      approvalLoading ||
-      approvalRefreshing
-    }
-    disabled={
-      approvalLoading ||
-      approvalRefreshing
-    }
-    onClick={() => approvals.reload()}
-  >
-    <OrvexaIcon name="refresh-cw" />
-  </button>
-)}
-
-
-
-          </div>
-        </div>
-
-        {/* Permission State */}
-
-        {!approvals.enabled ? (
-          <div className="attention-resource-state">
-            <OrvexaIcon name="shield-check" />
-
-            <strong>
-              Approval worklist unavailable
-            </strong>
-
-            <p>
-              Your approval worklist is not
-              currently accessible.
-            </p>
-          </div>
-        ) : approvalLoading ? (
-
-          /* Loading State */
-
-          <div
-            className="attention-table-wrap"
-            role="status"
-            aria-label="Loading approvals"
-          >
-            <table
-              className="attention-table"
-              aria-hidden="true"
-            >
-              <thead>
-                <tr>
-                  <th scope="col">Work item</th>
-                  <th scope="col">Requester</th>
-                  <th scope="col">Submitted</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {Array.from(
-                  { length: 3 },
-                  (_, index) => (
-                    <tr key={index}>
-                      {Array.from(
-                        { length: 5 },
-                        (_, column) => (
-                          <td key={column}>
-                            <span className="attention-skeleton" />
-                          </td>
-                        ),
-                      )}
-                    </tr>
-                  ),
-                )}
-              </tbody>
-            </table>
-          </div>
-        ) : approvalError ? (
-
-          /* API Error State */
-
-          <div
-            className="attention-resource-state"
-            role="alert"
-          >
-            <OrvexaIcon name="circle-alert" />
-
-            <strong>
-              Unable to load approvals
-            </strong>
-
-            <p>
-              Your pending approvals could not
-              be retrieved. Please try again.
-            </p>
-
-            {/* <button
-              type="button"
-              className="attention-action"
-              disabled={approvalRefreshing}
-              onClick={() => approvals.reload()}
-            >
-              Try again{' '}
-              <OrvexaIcon name="refresh-cw" />
-            </button> */}
-
-
-<button
-  type="button"
-  className="attention-action"
-  disabled={
-    approvalLoading ||
-    approvalRefreshing
-  }
-  onClick={() => approvals.reload()}
->
-  Try again{' '}
-  <OrvexaIcon name="refresh-cw" />
-</button>
-
-
-          </div>
-        ) : !approvalReady ? (
-
-          /* Waiting for Approval Data */
-
-          <div
-            className="attention-resource-state"
-            role="status"
-          >
-            Loading your approvals...
-          </div>
-        ) : approvalItems.length === 0 ? (
-
-          /* Empty State */
-
-          <div className="attention-resource-state attention-empty-state" role="status">
-            <div className="attention-empty-icon">
-              <OrvexaIcon name="circle-check" />
-            </div>
-            <strong className="attention-empty-title">
-              {approvalEmpty ? "You're all caught up!" : 'No approval records available'}
-            </strong>
-            <p className="attention-empty-description">
-              {approvalEmpty
-                ? 'You have no pending approvals at the moment.'
-                : 'Open My Approvals or refresh the worklist to check your pending requests.'}
-            </p>
-            {approvalEmpty && (
-              <span className="attention-empty-note">
-                New approval requests will appear here.
-              </span>
-            )}
-            <Link className="attention-action attention-empty-action" to={PATHS.worklist}>
-              View My Approvals{' '}
-              <OrvexaIcon name="arrow-right" />
-            </Link>
-          </div>
-        ) : (
-
-          /* Actual Pending Approval Records */
-
-          <>
-            <div className="attention-table-wrap">
-              <table className="attention-table">
-                <thead>
-                  <tr>
-                    <th scope="col">
-                      Work item
-                    </th>
-
-                    <th scope="col">
-                      Requester
-                    </th>
-
-                    <th scope="col">
-                      Submitted
-                    </th>
-
-                    <th scope="col">
-                      Status
-                    </th>
-
-                    <th scope="col">
-                      Action
-                    </th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {approvalItems.map(
-                    (item, index) => {
-                      const requestTitle =
-                        item.formName ||
-                        item.formCode ||
-                        'Approval request'
-
-                      const requestPath =
-                        item.instanceId != null
-                          ? PATHS.request(
-                              item.instanceId,
-                            )
-                          : null
-
-                      return (
-                        <tr
-                          className={`attention-row attention-row-${index + 1}`}
-                          key={`${item.instanceId}:${item.taskId ?? ''}`}
-                        >
-                          <td>
-                            <span className="attention-work-icon">
-                              <OrvexaIcon name="clipboard-list" />
-                            </span>
-
-                            <span className="attention-work-copy">
-                              {requestPath ? (
-                                <Link
-                                  className="attention-request-link"
-                                  to={requestPath}
-                                >
-                                  {requestTitle}
-                                </Link>
-                              ) : (
-                                <strong>
-                                  {requestTitle}
-                                </strong>
-                              )}
-
-                              <small>
-                                {item.reference ||
-                                  '—'}
-                              </small>
-
-                              {item.formCode && (
-                                <small>
-                                  {item.formCode}
-                                </small>
-                              )}
-                            </span>
-                          </td>
-
-                          <td>
-                            {item.requesterName ||
-                              '—'}
-                          </td>
-
-                          <td>
-                            {item.submittedAt
-                              ? formatInstant(
-                                  item.submittedAt,
-                                )
-                              : '—'}
-                          </td>
-
-                          <td>
-                            <span className="attention-team-tag">
-                              {REQUEST_STATUS_LABELS[
-                                item.status
-                              ] ??
-                                item.status ??
-                                '—'}
-                            </span>
-
-                            {item.currentLevel !=
-                              null && (
-                              <small className="attention-level">
-                                {item.currentLevel}
-                              </small>
-                            )}
-
-                            {item.onBehalfOfName && (
-                              <small className="attention-level">
-                                On behalf of{' '}
-                                {item.onBehalfOfName}
-                              </small>
-                            )}
-                          </td>
-
-                          <td>
-                            {requestPath ? (
-                              <Link
-                                className="attention-action"
-                                to={requestPath}
-                                aria-label={`View approval ${
-                                  item.reference ||
-                                  requestTitle
-                                }`}
-                              >
-                                View{' '}
-                                <OrvexaIcon name="arrow-right" />
-                              </Link>
-                            ) : (
-                              <span>Unavailable</span>
-                            )}
-                          </td>
-                        </tr>
-                      )
-                    },
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="attention-queue-footer">
-              <span>
-                Showing {approvalItems.length}
-                {approvalTotal != null
-                  ? ` of ${approvalTotal} pending approvals`
-                  : ' pending approvals'}
-              </span>
-
-              <Link
-                className="attention-action"
-                to={PATHS.worklist}
-              >
-                View all approvals{' '}
-                <OrvexaIcon name="arrow-right" />
-              </Link>
-            </div>
-          </>
-        )}
-      </section>
+      <ApprovalsSection />
 
       {/* Dashboard Footer */}
 

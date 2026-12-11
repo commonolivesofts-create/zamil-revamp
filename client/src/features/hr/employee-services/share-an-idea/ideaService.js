@@ -3,7 +3,7 @@
 // build).
 import { apiClient } from '../../../../services/api/apiClient.js'
 import { employeeServicesFormsConfig } from '../shared/employeeServicesFormsConfig.js'
-import { createIdeaDemoClient } from '../shared/demo/ideaDemoClient.js'
+import { createLazyClient } from '../../../../services/api/lazyClient.js'
 import { createEmployeeList, employeePage } from '../shared/employeeList.js'
 import { invalidResponse, params, segment } from '../shared/formRecords.js'
 import {
@@ -141,5 +141,10 @@ export function createIdeaService({ client }) {
 
 export const ideaDemo = employeeServicesFormsConfig.demo.idea
 export const ideaService = createIdeaService({
-  client: ideaDemo ? createIdeaDemoClient() : apiClient,
+  // Demo adapter: loaded only when demo mode is on (a separate chunk), see lazyClient.js.
+  client: ideaDemo
+    ? createLazyClient(() =>
+        import('../shared/demo/ideaDemoClient.js').then((mod) => mod.createIdeaDemoClient()),
+      )
+    : apiClient,
 })

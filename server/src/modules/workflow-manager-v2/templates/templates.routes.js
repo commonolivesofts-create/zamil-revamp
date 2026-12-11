@@ -8,6 +8,8 @@ import {
   templateDeleteQuerySchema,
   templateDraftPreviewBodySchema,
   templateFormQuerySchema,
+  templateGlobalApplyBodySchema,
+  templateGlobalStandardBodySchema,
   templateIdParams,
   templateListQuerySchema,
   templatePreviewBodySchema,
@@ -55,6 +57,16 @@ export function registerTemplateRoutes(router, { read, write, P, service }) {
     ok((req) => service.createTemplate(req.auth, req.body), 201),
   );
   router.get(
+    '/templates/global',
+    ...read(VIEW),
+    ok(() => service.getGlobalSummary()),
+  );
+  router.post(
+    '/templates/global-standard',
+    ...write([VIEW, [P.TEMPLATES, 'UPDATE']], { body: templateGlobalStandardBodySchema }),
+    ok((req) => service.applyGlobalStandard(req.auth, req.body)),
+  );
+  router.get(
     '/templates/:templateId',
     ...read(VIEW, { params: templateIdParams }),
     ok((req) => service.getTemplate(req.params.templateId)),
@@ -89,6 +101,14 @@ export function registerTemplateRoutes(router, { read, write, P, service }) {
       ok((req) => service.setTemplateActive(req.auth, req.params.templateId, active, req.body)),
     );
   }
+  router.post(
+    '/templates/:templateId/apply-global',
+    ...write([VIEW, [P.TEMPLATES, 'UPDATE']], {
+      params: templateIdParams,
+      body: templateGlobalApplyBodySchema,
+    }),
+    ok((req) => service.applyGlobalTemplate(req.auth, req.params.templateId, req.body)),
+  );
 
   const base = '/templates/:templateId/versions';
   router.post(

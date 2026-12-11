@@ -19,9 +19,9 @@ import {
   StepHead,
   Tilt,
 } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
-import { EMPLOYEE_SERVICES_BREADCRUMB, ES_COMMON_TEXT as C } from '../shared/hrEmployeeServicesText.js'
+import { EMPLOYEE_SERVICES_BREADCRUMB, ES_COMMON_TEXT as C } from '../shared/esCommonText.js'
 import { CHARTER_PATHS } from '../shared/employeeServicesPaths.js'
-import { NO_IDENTIFY } from '../shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../shared/noIdentify.js'
 import { INCOMPLETE_STEP, lockedStepsOf, problemsInStep } from '../shared/stepGating.js'
 import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'

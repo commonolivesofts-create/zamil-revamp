@@ -1,5 +1,5 @@
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import { COMMON_TEXT } from '../hrRecruitmentText.js'
+import { COMMON_TEXT } from '../text/commonText.js'
 import '@/styles/report-drawer.css'
 
 // Shared building blocks for report drawers. Every report uses the same fact grid,

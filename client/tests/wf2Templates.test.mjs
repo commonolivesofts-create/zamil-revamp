@@ -6,6 +6,8 @@ import { readFile } from 'node:fs/promises'
 import { createApiClient } from '../src/services/api/apiClient.js'
 import { createCsrfStore } from '../src/services/api/csrfStore.js'
 import {
+  readGlobalApplyResult,
+  readGlobalTemplatesSummary,
   readTemplateVersionDetail,
   readTemplateVocabulary,
 } from '../src/features/workflow-manager-v2/wf2Contract.js'
@@ -18,6 +20,7 @@ import {
 import {
   allUnknownPlaceholders,
   buildComponentGroups,
+  buildGlobalFormatConfig,
   buildPlaceholderGroups,
   renderLocalEmailPreview,
   replacePlaceholderToken,
@@ -96,6 +99,54 @@ test('template service calls preview, test-send and publication on the V2 routes
   await service.templateAction('4', '21', 'submit', { rowVersion: 1 })
   assert.match(calls[2].url, /\/versions\/21\/submit$/)
   await assert.rejects(() => service.templateAction('4', '21', 'send-to-all', { rowVersion: 1 }))
+
+  const globalCall = recordingFetch((url) =>
+    url.endsWith('/templates/global')
+      ? success({
+          totalWorkflows: 3,
+          customizedWorkflows: 0,
+          events: [
+            {
+              eventCode: 'TASK_ASSIGNED',
+              appliedWorkflows: 3,
+              customOverrides: 0,
+              totalWorkflows: 3,
+              globalTemplate: {
+                templateId: '9',
+                templateCode: 'GLOBAL_TASK_ASSIGNED',
+                templateName: 'Task assigned (Global)',
+                versionNo: 1,
+                isActive: true,
+              },
+            },
+          ],
+        })
+      : success({
+          appliedEvents: 12,
+          createdTemplates: 12,
+          updatedTemplates: 0,
+          updatedVersions: 3,
+          updatedWorkflows: 3,
+        }),
+  )
+  const gCsrf = createCsrfStore()
+  gCsrf.setSessionToken(SESSION_TOKEN)
+  const gService = createWf2Service({
+    client: createApiClient({
+      baseUrl: '/api/v1',
+      fetchImpl: globalCall.fetchImpl,
+      csrfStore: gCsrf,
+      onUnauthorized: () => {},
+    }),
+  })
+  const summary = await gService.getGlobalTemplates()
+  assert.equal(summary.totalWorkflows, 3)
+  assert.equal(summary.events[0].globalTemplate.templateCode, 'GLOBAL_TASK_ASSIGNED')
+  const applied = await gService.applyGlobalStandard({ resetOverrides: true })
+  assert.equal(applied.appliedEvents, 12)
+  assert.equal(applied.updatedWorkflows, 3)
+  assert.ok(readGlobalTemplatesSummary(summary))
+  assert.ok(readGlobalApplyResult(applied))
 })
 
 test('template builder groups published mapping fields, searches placeholders, and inspects inserted tokens', async () => {
@@ -137,7 +188,7 @@ test('template builder groups published mapping fields, searches placeholders, a
 
   const used = usedPlaceholderInfos({
     subject: 'Review {{form.name}}',
-    body: 'For {{requestessr.name}} and {{field.requester}} — unknown {{field.missing}}',
+    body: 'For {{requestr.name}} and {{field.requester}} — unknown {{field.missing}}',
     mappedFields,
     vocabularyPlaceholders: [
       ...vocabulary,
@@ -149,20 +200,20 @@ test('template builder groups published mapping fields, searches placeholders, a
     used.map((u) => [u.name, u.known, u.suggestion]),
     [
       ['form.name', true, null],
-      ['requestessr.name', false, 'requester.name'],
+      ['requestr.name', false, 'requester.name'],
       ['field.requester', true, null],
       ['field.missing', false, null],
     ],
   )
   assert.equal(
-    replacePlaceholderToken('Hello {{requestessr.name}}!', 'requestessr.name', 'requester.name'),
+    replacePlaceholderToken('Hello {{requestr.name}}!', 'requestr.name', 'requester.name'),
     'Hello {{requester.name}}!',
   )
 
   const crossLang = allUnknownPlaceholders({
     config: {
       subject: { en: 'Ok {{form.name}}', ar: null },
-      body: { en: 'Valid', ar: 'مرحبا {{requestessr.name}}' },
+      body: { en: 'Valid', ar: 'مرحبا {{requestr.name}}' },
     },
     mappedFields,
     vocabularyPlaceholders: [
@@ -173,7 +224,7 @@ test('template builder groups published mapping fields, searches placeholders, a
   })
   assert.deepEqual(
     crossLang.map((u) => [u.name, u.suggestion, u.languages]),
-    [['requestessr.name', 'requester.name', ['ar']]],
+    [['requestr.name', 'requester.name', ['ar']]],
   )
 
   const localPreview = renderLocalEmailPreview(
@@ -325,4 +376,13 @@ test('template builder groups published mapping fields, searches placeholders, a
   assert.ok(enterprisePreview.html.includes('&lt;img src=x&gt;Audit.pdf'))
   assert.ok(enterprisePreview.html.includes('Workflow Distribution (%)'))
   assert.ok(enterprisePreview.html.includes('Pending Review'))
+
+  const unified = buildGlobalFormatConfig('APPROVED', {
+    subject: { en: 'Old', ar: null },
+    body: { en: 'Old', ar: null },
+    recipients: { to: [{ type: 'CONTEXT', who: 'REQUESTER' }], cc: [], bcc: [] },
+  })
+  assert.equal(unified.design.theme, 'zamil-corporate')
+  assert.ok(unified.body.en.includes('{{msg.success}}'))
+  assert.ok(unified.body.en.includes('{{wf.timeline}}'))
 })

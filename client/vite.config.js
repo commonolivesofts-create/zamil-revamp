@@ -134,6 +134,11 @@ export default defineConfig((context) =>
           '@': fileURLToPath(new URL('./src', import.meta.url)),
         },
       },
+      // Keep third-party license banners (/*! … @license … */) in minified chunks: the
+      // bundled Lucide icon subset carries Lucide's ISC notice this way.
+      build: {
+        rolldownOptions: { output: { comments: { legal: true } } },
+      },
       server: {
         port: DEV_PORT,
         strictPort: true,

@@ -9,7 +9,8 @@ import {
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { COMMON_TEXT, PERIODWISE_TEXT as T } from '../../recruitment/shared/hrRecruitmentText.js'
+import { COMMON_TEXT } from '../../recruitment/shared/text/commonText.js'
+import { PERIODWISE_TEXT as T } from '../../recruitment/shared/text/periodwiseText.js'
 import {
   PERIODWISE_PAGE_SIZE as PAGE_SIZE,
   hrRecruitmentDemo,

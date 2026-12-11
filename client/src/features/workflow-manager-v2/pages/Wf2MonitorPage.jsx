@@ -30,6 +30,12 @@ export default function Wf2MonitorPage() {
     search: params.get('q') ?? '',
   }
   const [searchText, setSearchText] = useState(filters.search)
+  const [syncedSearch, setSyncedSearch] = useState(filters.search)
+  // Browser back/forward changes the URL without remounting this page; follow it.
+  if (syncedSearch !== filters.search) {
+    setSyncedSearch(filters.search)
+    setSearchText(filters.search)
+  }
   const query = { page, pageSize: PAGE_SIZE, ...filters }
   const requests = useResource(`wf2-monitor:${JSON.stringify(query)}`, (signal) => wf2Service.monitorRequests(query, { signal }))
   const summary = useResource('wf2-monitor-summary', (signal) => wf2Service.monitorSummary({ signal }))

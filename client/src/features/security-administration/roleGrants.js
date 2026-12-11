@@ -82,13 +82,24 @@ export function toggleGrant(selected, permissionId, { catalog, grants }) {
   return [...selected, permissionId]
 }
 
-/** Keeps only selected IDs that are still selectable after the data changed (e.g. a refresh). */
-export const validSelection = (selected, data) =>
-  selected.filter((id) =>
-    grantOptions(data.catalog, data.grants).some(
-      (item) => item.permissionId === id && item.grantState !== 'granted',
-    ),
+/** The permission IDs that can be selected (grantable and not actively held), as a Set. */
+export const selectableIds = (data) =>
+  new Set(
+    grantOptions(data.catalog, data.grants)
+      .filter((item) => item.grantState !== 'granted')
+      .map((item) => item.permissionId),
   )
+
+/**
+ * Keeps only selected IDs that are still selectable after the data changed (e.g. a refresh).
+ * `selectable` (from selectableIds) may be passed when the caller already has it; otherwise the
+ * catalogue is flattened once for the whole selection, not once per selected ID.
+ */
+export const validSelection = (selected, data, selectable) => {
+  if (!selected.length) return []
+  const allowed = selectable ?? selectableIds(data)
+  return selected.filter((id) => allowed.has(id))
+}
 
 /**
  * Grants the selected permissions to `roleId` one at a time, never retrying. Results:

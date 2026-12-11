@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom'
 import { ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { announceFeedback } from '@/components/feedback/actionFeedback.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { COMMON_TEXT, REPORT_TEXT as T } from '../../recruitment/shared/hrRecruitmentText.js'
+import { COMMON_TEXT } from '../../recruitment/shared/text/commonText.js'
+import { REPORT_TEXT as T } from '../../recruitment/shared/text/reportText.js'
 import { hrRecruitmentServices } from '../../recruitment/shared/hrRecruitmentService.js'
 import { businessToday, enDate } from '../../recruitment/shared/hrFormat.js'
 import { addDays } from '../../recruitment/shared/insightDates.js'
@@ -43,7 +44,9 @@ const TOP = 5
 const realOptions = (list) => list.filter((item) => item.value !== 'ALL')
 const date = (value) => (value ? enDate(value) : COMMON_TEXT.dash)
 const yesNo = (value) => (value ? F.yes : F.no)
-const rate = (value) => new Intl.NumberFormat('en', { maximumFractionDigits: 2 }).format(value)
+// Created once: rate() runs for every row.
+const RATE_FORMAT = new Intl.NumberFormat('en', { maximumFractionDigits: 2 })
+const rate = (value) => RATE_FORMAT.format(value)
 const statusPill = (row) =>
   row.status ? (
     <Pill tone={row.status === 'Active' ? 'ok' : 'warn'}>{row.status}</Pill>

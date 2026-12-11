@@ -524,7 +524,19 @@ test('interview lookups load nationalities, requisitions, interviewers and named
       ],
     },
     'GET /hr/interview-assessments/lookups/candidate-sources': {
-      data: [{ code: 'DIRECT_APPLICATION', name: 'Direct application' }],
+      data: [
+        { code: 'DIRECT_APPLICATION', name: 'Direct application' },
+        { code: 'EMPLOYEE_REFERRAL', name: 'Employee referral' },
+        { code: 'JOB_BOARD', name: 'Job board' },
+        { code: 'LINKEDIN', name: 'LinkedIn' },
+        { code: 'BAYT', name: 'Bayt' },
+        { code: 'NAUKRIGULF', name: 'Naukrigulf' },
+        { code: 'RECRUITMENT_AGENCY', name: 'Recruitment agency' },
+        { code: 'WALK_IN', name: 'Walk-in' },
+        { code: 'CAMPUS_JOB_FAIR', name: 'Campus/job fair' },
+        { code: 'INTERNAL_MOBILITY', name: 'Internal mobility' },
+        { code: 'OTHER', name: 'Other' },
+      ],
     },
   })
   const signal = new AbortController().signal
@@ -538,6 +550,16 @@ test('interview lookups load nationalities, requisitions, interviewers and named
   assert.deepEqual(lookups.employees, ['Sample Interviewer A'])
   assert.deepEqual(lookups.candidateSources, [
     { code: 'DIRECT_APPLICATION', name: 'Direct application' },
+    { code: 'EMPLOYEE_REFERRAL', name: 'Employee referral' },
+    { code: 'JOB_BOARD', name: 'Job board' },
+    { code: 'LINKEDIN', name: 'LinkedIn' },
+    { code: 'BAYT', name: 'Bayt' },
+    { code: 'NAUKRIGULF', name: 'Naukrigulf' },
+    { code: 'RECRUITMENT_AGENCY', name: 'Recruitment agency' },
+    { code: 'WALK_IN', name: 'Walk-in' },
+    { code: 'CAMPUS_JOB_FAIR', name: 'Campus/job fair' },
+    { code: 'INTERNAL_MOBILITY', name: 'Internal mobility' },
+    { code: 'OTHER', name: 'Other' },
   ])
   assert.deepEqual(lookups.lookupErrors, [])
   assert.ok(client.calls.every((call) => call.options.signal === signal))

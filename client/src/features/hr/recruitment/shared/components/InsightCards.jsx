@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import { COMMON_TEXT, INSIGHT_TEXT as T } from '../hrRecruitmentText.js'
+import { COMMON_TEXT } from '../text/commonText.js'
+import { INSIGHT_TEXT as T } from '../text/insightText.js'
 import { percent } from '../insightFormat.js'
 
 // Overview card building blocks of the recruitment reports. Every block takes

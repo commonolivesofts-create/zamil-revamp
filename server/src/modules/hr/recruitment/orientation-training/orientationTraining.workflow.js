@@ -82,7 +82,7 @@ export function createOrientationTrainingWorkflowHandler({
   const notifyDeps = { notificationStore, logger, clock };
 
   /**
-   * Final approval opens every activity for its department head and tells each head once.
+   * Final approval opens each assigned activity for its department head and tells each head once.
    * Runs in the approval's transaction, so the activities open only if the approval commits.
    */
   async function startActivitySignOff(connection, headerId, instanceId) {

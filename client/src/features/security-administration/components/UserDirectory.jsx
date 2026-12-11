@@ -15,20 +15,15 @@ import { securityAdminService } from '../securityAdminService.js'
 import { useResource } from '../useAdminData.js'
 import '@/styles/report-table.css'
 
-import { downloadCsv, loadAllRows } from '@/features/hr/recruitment/shared/reportExport.js'
 
 import { Badge, Field, Pagination, Panel, ResourceState } from './AdminUi.jsx'
+import { loadAccountTotals } from '../accountTotals.js'
 
 // ======================================================
 // SUMMARY QUERIES
 // ======================================================
 
-const SUMMARY_QUERIES = Object.freeze([
-  {},
-  { status: 'ACTIVE' },
-  { mfaEnrolled: 'true' },
-  { locked: 'true' },
-])
+// The summary counts come from accountTotals.js (shared with the other account pages).
 
 // ======================================================
 // EXPORT COLUMNS
@@ -265,21 +260,9 @@ export default function UserDirectory({
   const summary = useResource(
     dashboard ? `users:summary:${refreshKey}` : null,
 
-    async (signal) => {
-      const result = await Promise.allSettled(
-        SUMMARY_QUERIES.map((extra) =>
-          securityAdminService.listUsers(
-            {
-              page: 1,
-              limit: 1,
-              sortBy: 'employeeNumber',
-              sortOrder: 'asc',
-              ...extra,
-            },
-            { signal },
-          ),
-        ),
-      )
+    async () => {
+      // Shared with the User roles and Permission overrides pages; Refresh asks again.
+      const result = await loadAccountTotals({ fresh: refreshKey > 0 })
 
       const totals = result.map((entry) => {
         if (entry.status !== 'fulfilled') {
@@ -424,6 +407,11 @@ export default function UserDirectory({
     setExportError('')
 
     try {
+      // Loaded on Export only: the module brings the HR report text and CSV helpers, which the
+      // account pages otherwise never need.
+      const { downloadCsv, loadAllRows } = await import(
+        '@/features/hr/recruitment/shared/reportExport.js'
+      )
       const rows = await loadAllRows((params) => securityAdminService.listUsers(params), query)
 
       if (kind === 'csv') {

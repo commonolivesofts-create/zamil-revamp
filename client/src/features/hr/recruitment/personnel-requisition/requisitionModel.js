@@ -1,6 +1,6 @@
 // Personal Requisition Form 1060. Field names and values here are translated
 // to the existing /hr/requisitions API by hrRecruitmentService.js.
-import { REQUISITION_TEXT } from '../shared/hrRecruitmentText.js'
+import { REQUISITION_TEXT } from '../shared/text/requisitionText.js'
 import { daysBetween } from '../shared/hrFormat.js'
 import {
   normalizeDigits,

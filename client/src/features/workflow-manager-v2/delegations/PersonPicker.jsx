@@ -47,8 +47,10 @@ export default function PersonPicker({
     const onKey = (event) => {
       if (event.key === 'Escape') close()
     }
-    const reposition = (event) => {
-      if (event?.target && panel.current?.contains(event.target)) return
+    // Measured at most once per frame (scroll fires far more often), from passive listeners.
+    let frame = 0
+    const measure = () => {
+      frame = 0
       if (!trigger.current) return
       const next = trigger.current.getBoundingClientRect()
       setRect((current) =>
@@ -57,15 +59,21 @@ export default function PersonPicker({
           : next,
       )
     }
+    const reposition = (event) => {
+      if (event?.target && panel.current?.contains(event.target)) return
+      if (!frame) frame = requestAnimationFrame(measure)
+    }
+    const listen = { capture: true, passive: true }
     document.addEventListener('pointerdown', dismiss)
     window.addEventListener('keydown', onKey)
-    window.addEventListener('scroll', reposition, true)
-    window.addEventListener('resize', reposition)
+    window.addEventListener('scroll', reposition, listen)
+    window.addEventListener('resize', reposition, { passive: true })
     return () => {
+      cancelAnimationFrame(frame)
       document.removeEventListener('pointerdown', dismiss)
       window.removeEventListener('keydown', onKey)
-      window.removeEventListener('scroll', reposition, true)
-      window.removeEventListener('resize', reposition)
+      window.removeEventListener('scroll', reposition, listen)
+      window.removeEventListener('resize', reposition, { passive: true })
     }
   }, [open])
 
@@ -78,19 +86,24 @@ export default function PersonPicker({
       return undefined
     }
     const request = ++sequence.current
+    // A newer query cancels the request of the one it replaces.
+    const controller = new AbortController()
     const timer = window.setTimeout(async () => {
       setState({ status: 'pending', people: [], error: null })
       try {
         const people = await (searchPeople
-          ? searchPeople(term)
-          : wf2Service.searchDelegationPeople(admin, term))
+          ? searchPeople(term, { signal: controller.signal })
+          : wf2Service.searchDelegationPeople(admin, term, { signal: controller.signal }))
         if (request === sequence.current) setState({ status: 'ready', people, error: null })
       } catch (failure) {
         if (request === sequence.current)
           setState({ status: 'error', people: [], error: describeWf2Failure(failure).message })
       }
     }, 300)
-    return () => window.clearTimeout(timer)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
   }, [open, text, admin, searchPeople])
 
   return (

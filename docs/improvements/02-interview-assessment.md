@@ -61,13 +61,13 @@ HR rep, department rep, HR comment.
 
 ## 3. Proposed new fields
 
-> **Top priority: `candidateSource`.** Storage: prefer a new column on the interview header (G1),
-> or an unused `ATTRIBUTE*` with owner sign-off. Repeating groups (panel feedback, rounds) need a
-> child table (G1).
+> **Implemented: `candidateSource`.** Stored in the existing interview-header `ATTRIBUTE5` field;
+> no database column was added. Repeating groups (panel feedback, rounds) remain proposals requiring
+> separate review.
 
 | Field (camelCase) | Label EN / AR | Type & values | Req. | Storage | Validation / notes |
 |---|---|---|---|---|---|
-| **`candidateSource`** | **Candidate source / مصدر المرشح** | enum: Referral, LinkedIn, Naukri Gulf, GulfTalent, Bayt, Indeed, Facebook/Social, Recruitment Agency, Walk-in, Campus Hiring, Internal Mobility, Ministry Portal, Job Fair, Other | ✅ | NEW `ATTRIBUTE5` or column | Required on create. Drives source-effectiveness KPI. |
+| **`candidateSource`** | **Candidate source / مصدر المرشح** | Direct application, Employee referral, Job board, LinkedIn, Bayt, Naukrigulf, Recruitment agency, Walk-in, Campus/job fair, Internal mobility, Other | ✅ | Existing `ATTRIBUTE5` | Required on create. Drives source-effectiveness KPI. |
 | `sourceDetail` | Source detail / تفاصيل المصدر | text ≤200 bytes | conditional | NEW | e.g. agency name, job fair name, portal URL. Required when source is Agency/Other/Job Fair. |
 | `referrerEmployeeId` | Referred by / تم الإحالة بواسطة | employee picker | when Referral | NEW | Link to employee master; referral bonus reporting later. |
 | `sourceCampaignId` | Campaign / الحملة | lookup/string | ⚙️ | NEW | Connects sourcing plan → source outcome. |

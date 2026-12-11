@@ -5,21 +5,28 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { formatInstant, describeFailure } from '@/features/security-administration/adminFeedback.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import useAuth from '@/features/auth/useAuth.js'
-import { Wf2Page } from './Wf2Ui.jsx'
 import { PATHS } from '../wf2Model.js'
 import { positionNotificationPanel } from '../wf2NotificationLayout.js'
 import {
   buildSmartBriefing,
   groupNotificationsByDay,
   isPriorityNotification,
+  notificationDetailsLabel,
   notificationEvent,
   notificationPath,
+  notificationSummary,
 } from '../wf2NotificationPresentation.js'
-import { wf2Service } from '../wf2Service.js'
-import '@/styles/report-table.css'
+// The slim notifications API, not wf2Service: this file is in the always-loaded header.
+import { wf2NotificationsApi as wf2Service } from '../wf2NotificationsApi.js'
 import './Wf2NotificationBell.css'
 
 export const WF2_NOTIFICATIONS_UPDATED_EVENT = 'wf2:notifications-updated'
+
+// Notifications are polled only while the tab is visible: background tabs (often several per
+// user) used to poll every 30 s for nobody. A tab that comes back after missing a poll
+// refreshes once at once instead.
+const POLL_INTERVAL_MS = 30000
+const tabHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
 
 const CATEGORY_OPTIONS = [
   ['ALL', 'All categories'],
@@ -74,24 +81,21 @@ function NotificationRows({
             {groupItems.map((notification) => {
               const event = notificationEvent(notification.eventCode)
               const priority = !notification.readAt && isPriorityNotification(notification)
-              const summary =
-                [notification.formName, notification.reference].filter(Boolean).join(' · ') ||
-                'Workflow request'
-              return (
-                <li
-                  key={notification.notificationId}
-                  className={`zrv-wf2-notification-item${notification.readAt ? '' : ' is-unread'}${priority ? ' is-priority' : ''}${compact ? ' is-compact' : ''}`}
-                >
+              const summary = notificationSummary(notification)
+              const rowContent = (
+                <>
                   <span className="zrv-wf2-notification-icon">
                     <OrvexaIcon name={event.icon} className="size-[18px]" />
                   </span>
-                  <div className="zrv-wf2-notification-copy">
-                    <div className="zrv-wf2-notification-title-row">
-                      {onOpen ? (
+                  <span className="zrv-wf2-notification-copy">
+                    <span className="zrv-wf2-notification-title-row">
+                      {compact ? (
+                        <span className="zrv-wf2-notification-title">{event.title}</span>
+                      ) : onOpen ? (
                         <button
                           type="button"
                           className="zrv-wf2-notification-title"
-                          aria-label={`View details: ${event.title}`}
+                          aria-label={notificationDetailsLabel(notification)}
                           onClick={() => onOpen(notification)}
                         >
                           {event.title}
@@ -100,24 +104,41 @@ function NotificationRows({
                         <h4>{event.title}</h4>
                       )}
                       {compact ? (
-                        <span className="zrv-wf2-notification-type">
-                          {notificationTypeLabel(notification)}
-                        </span>
+                        !notification.readAt && (
+                          <span
+                            className={`zrv-wf2-notification-type${priority ? ' is-priority' : ''}`}
+                          >
+                            {priority ? 'Priority' : 'Unread'}
+                          </span>
+                        )
                       ) : (
                         priority && <span className="zrv-wf2-notification-priority">Priority</span>
                       )}
-                      {!notification.readAt && (
+                      {!compact && !notification.readAt && (
                         <span className="zrv-wf2-notification-unread" aria-label="Unread" />
                       )}
-                    </div>
-                    <p className="zrv-wf2-notification-description">
+                    </span>
+                    <span className="zrv-wf2-notification-description">
                       {event.description(notification)}
-                    </p>
-                    {!compact && (
-                      <>
-                        <p className="zrv-wf2-notification-reference" title={summary}>
+                    </span>
+                    {compact ? (
+                      <span className="zrv-wf2-notification-compact-meta">
+                        <span className="zrv-wf2-notification-reference" title={summary}>
                           {summary}
-                        </p>
+                        </span>
+                        <time
+                          title={formatInstant(notification.createdAt)}
+                          dateTime={notification.createdAt ?? undefined}
+                        >
+                          {relativeTime(notification.createdAt)}
+                          {notification.cycleNo > 1 ? ` · Cycle ${notification.cycleNo}` : ''}
+                        </time>
+                      </span>
+                    ) : (
+                      <>
+                        <span className="zrv-wf2-notification-reference" title={summary}>
+                          {summary}
+                        </span>
                         <div className="zrv-wf2-notification-meta">
                           <time
                             title={formatInstant(notification.createdAt)}
@@ -145,21 +166,25 @@ function NotificationRows({
                         </div>
                       </>
                     )}
-                  </div>
-                  {compact && !notification.readAt && (
+                  </span>
+                </>
+              )
+              return (
+                <li
+                  key={notification.notificationId}
+                  className={`zrv-wf2-notification-item${notification.readAt ? '' : ' is-unread'}${priority ? ' is-priority' : ''}${compact ? ' is-compact' : ''}`}
+                >
+                  {compact && onOpen ? (
                     <button
                       type="button"
-                      className="zrv-wf2-notification-compact-read"
-                      aria-label={`Mark as read: ${summary}`}
-                      title={pendingId === notification.notificationId ? 'Saving…' : 'Mark as read'}
-                      disabled={pendingId !== null}
-                      onClick={() => onMarkRead(notification.notificationId)}
+                      className="zrv-wf2-notification-open"
+                      aria-label={notificationDetailsLabel(notification)}
+                      onClick={() => onOpen(notification)}
                     >
-                      <OrvexaIcon
-                        name={pendingId === notification.notificationId ? 'loader-circle' : 'check'}
-                        className="size-4"
-                      />
+                      {rowContent}
                     </button>
+                  ) : (
+                    rowContent
                   )}
                 </li>
               )
@@ -368,7 +393,7 @@ function NotificationTable({
                       <button
                         type="button"
                         className="zrv-wf2-notification-title"
-                        aria-label={`View details: ${event.title}`}
+                        aria-label={notificationDetailsLabel(notification)}
                         onClick={() =>
                           onOpen(notification)
                         }
@@ -545,9 +570,7 @@ function NotificationDetail({ notification, onBack, onNavigate }) {
 
 function NotificationPreview({ notification, onBack, onNavigate }) {
   const event = notificationEvent(notification.eventCode)
-  const summary =
-    [notification.formName, notification.reference].filter(Boolean).join(' · ') ||
-    'Workflow request'
+  const summary = notificationSummary(notification)
   return (
     <article className="zrv-wf2-notification-preview">
       <button type="button" className="zrv-wf2-notification-back" onClick={onBack}>
@@ -666,6 +689,7 @@ function NotificationLoadError({ error, retrying, onRetry }) {
 
 function NotificationEmpty({ readStatus, category }) {
   const categoryLabel = CATEGORY_OPTIONS.find(([key]) => key === category)?.[1]
+  const noNotifications = readStatus === 'ALL' && category === 'ALL'
   const message =
     readStatus === 'PRIORITY' || (readStatus === 'UNREAD' && category === 'APPROVALS')
       ? 'No unread approval requests are waiting for review.'
@@ -673,9 +697,11 @@ function NotificationEmpty({ readStatus, category }) {
         ? 'You are all caught up.'
         : readStatus === 'READ'
           ? 'No read notifications in this view.'
-          : category === 'ALL'
-            ? 'Workflow updates will appear here when an approver is assigned or a request changes state.'
-            : `No ${categoryLabel.toLowerCase()} notifications in this view.`
+          : noNotifications
+            ? 'Workflow updates will appear here when a request changes.'
+            : category === 'ALL'
+              ? 'Workflow updates will appear here when an approver is assigned or a request changes state.'
+              : `No ${categoryLabel.toLowerCase()} notifications in this view.`
   return (
     <div className="zrv-wf2-notification-empty">
       <span>
@@ -686,7 +712,9 @@ function NotificationEmpty({ readStatus, category }) {
           ? 'No priority requests'
           : readStatus === 'UNREAD'
             ? 'You’re all caught up'
-            : 'Nothing to see here'}
+            : noNotifications
+              ? 'No notifications yet'
+              : 'Nothing to see here'}
       </h3>
       <p>{message}</p>
     </div>
@@ -730,6 +758,9 @@ export function Wf2NotificationView({
   setAlertsEnabled,
   muteUntil = null,
   setMuteUntil,
+  // Page frame for pageMode, passed in by the Notifications page so the header bell does not
+  // import Wf2Ui (and the 232 KB workflow stylesheet) into the entry bundle.
+  PageFrame,
 }) {
   const location = useLocation()
   const { status, user } = useAuth()
@@ -813,28 +844,52 @@ export function Wf2NotificationView({
   useEffect(() => {
     if (!authenticated || pageMode || unread.status !== 'ready' || unread.refreshing)
       return undefined
-    const timer = window.setInterval(reloadUnread, 30000)
+    const timer = window.setInterval(() => {
+      if (!tabHidden()) reloadUnread()
+    }, POLL_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [authenticated, pageMode, unread.status, unread.refreshing, reloadUnread])
 
   useEffect(() => {
     if ((!open && !pageMode) || notifications.status !== 'ready' || notifications.refreshing)
       return undefined
-    const timer = window.setInterval(reloadNotifications, 30000)
+    const timer = window.setInterval(() => {
+      if (!tabHidden()) reloadNotifications()
+    }, POLL_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [open, pageMode, notifications.status, notifications.refreshing, reloadNotifications])
 
   useEffect(() => {
     if (!authenticated || !pageMode) return undefined
     const timer = window.setInterval(() => {
+      if (tabHidden()) return
       if (unread.status !== 'loading' && !unread.refreshing) reloadUnread()
       if (summary.status !== 'loading' && !summary.refreshing) reloadSummary()
-    }, 30000)
+    }, POLL_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [
     authenticated, pageMode, unread.status, unread.refreshing,
     summary.status, summary.refreshing, reloadUnread, reloadSummary,
   ])
+
+  useEffect(() => {
+    if (!authenticated) return undefined
+    let hiddenAt = tabHidden() ? Date.now() : null
+    const onVisibilityChange = () => {
+      if (tabHidden()) {
+        hiddenAt = Date.now()
+        return
+      }
+      const missedPoll = hiddenAt !== null && Date.now() - hiddenAt >= POLL_INTERVAL_MS
+      hiddenAt = null
+      if (!missedPoll) return
+      reloadUnread()
+      if (pageMode || open) reloadNotifications()
+      if (pageMode) reloadSummary()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange)
+  }, [authenticated, pageMode, open, reloadUnread, reloadNotifications, reloadSummary])
 
   useEffect(() => {
     if (!authenticated) return undefined
@@ -939,20 +994,32 @@ export function Wf2NotificationView({
     }
 
     positionPanel()
-    window.addEventListener('resize', positionPanel)
-    window.addEventListener('scroll', positionPanel, true)
-    window.visualViewport?.addEventListener('resize', positionPanel)
-    window.visualViewport?.addEventListener('scroll', positionPanel)
+    // Scroll and resize fire many times per frame and every call forces a layout read; measure
+    // at most once per animation frame, with passive listeners so scrolling is never blocked.
+    let frame = 0
+    const schedule = () => {
+      if (frame) return
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        positionPanel()
+      })
+    }
+    const scrollOptions = { capture: true, passive: true }
+    window.addEventListener('resize', schedule, { passive: true })
+    window.addEventListener('scroll', schedule, scrollOptions)
+    window.visualViewport?.addEventListener('resize', schedule, { passive: true })
+    window.visualViewport?.addEventListener('scroll', schedule, { passive: true })
     const observer =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(positionPanel)
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule)
     if (triggerRef.current) observer?.observe(triggerRef.current)
     if (panelRef.current) observer?.observe(panelRef.current)
 
     return () => {
-      window.removeEventListener('resize', positionPanel)
-      window.removeEventListener('scroll', positionPanel, true)
-      window.visualViewport?.removeEventListener('resize', positionPanel)
-      window.visualViewport?.removeEventListener('scroll', positionPanel)
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('resize', schedule, { passive: true })
+      window.removeEventListener('scroll', schedule, scrollOptions)
+      window.visualViewport?.removeEventListener('resize', schedule, { passive: true })
+      window.visualViewport?.removeEventListener('scroll', schedule, { passive: true })
       observer?.disconnect()
     }
   }, [open, pageMode, notifications.status, notifications.data, readStatus])
@@ -1099,7 +1166,7 @@ export function Wf2NotificationView({
 
   if (pageMode) {
     return (
-      <Wf2Page
+      <PageFrame
         eyebrow="Workflow Manager V2 · Notifications"
         title="Notification center"
         actions={
@@ -1268,7 +1335,7 @@ export function Wf2NotificationView({
             )}
           </div>
         </section>
-      </Wf2Page>
+      </PageFrame>
     )
   }
 
@@ -1356,28 +1423,21 @@ export function Wf2NotificationView({
             >
               <div className="zrv-wf2-notification-panel-head">
                 <div className="zrv-wf2-notification-panel-heading">
-                  <span className="zrv-wf2-notification-panel-bell">
-                    <OrvexaIcon name="bell" className="size-[18px]" />
-                  </span>
                   <div className="zrv-wf2-notification-panel-title">
                     <h2>Notifications</h2>
                   </div>
                 </div>
                 <div className="zrv-wf2-notification-panel-head-actions">
-                  <button
-                    type="button"
-                    className="zrv-wf2-notification-mark-all"
-                    disabled={
-                      pendingAll ||
-                      pendingId !== null ||
-                      unreadCount === null ||
-                      unreadCount === 0 ||
-                      unread.refreshing
-                    }
-                    onClick={markAllRead}
-                  >
-                    {pendingAll || unread.refreshing ? 'Marking…' : 'Mark all as read'}
-                  </button>
+                  {(unreadCount > 0 || pendingAll) && (
+                    <button
+                      type="button"
+                      className="zrv-wf2-notification-mark-all"
+                      disabled={pendingAll || pendingId !== null || unread.refreshing}
+                      onClick={markAllRead}
+                    >
+                      {pendingAll || unread.refreshing ? 'Marking…' : 'Mark all as read'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="zrv-wf2-notification-close"
@@ -1434,9 +1494,6 @@ export function Wf2NotificationView({
                   View all notifications
                   <OrvexaIcon name="chevron-right" className="size-4" />
                 </Link>
-                <span>
-                  {unreadCount === null ? 'Unread count unavailable' : `${unreadCount} unread`}
-                </span>
               </div>
             </section>
           </div>,

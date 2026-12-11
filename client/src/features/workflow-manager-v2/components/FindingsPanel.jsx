@@ -1,8 +1,9 @@
+import { memo } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 
 // Server validation findings: errors block publication, warnings are informational.
 // `stepOf(path)` and `onOpen(step)` let a finding jump to the editor step that fixes it.
-export default function FindingsPanel({ findings, stepOf, steps, onOpen }) {
+function FindingsPanel({ findings, stepOf, steps, onOpen }) {
   if (!findings.length) {
     return (
       <p className="zrv-wf2-findings__ok" role="status">
@@ -47,3 +48,6 @@ export default function FindingsPanel({ findings, stepOf, steps, onOpen }) {
     </div>
   )
 }
+
+// Re-renders only when the findings (or how they are grouped) change.
+export default memo(FindingsPanel)

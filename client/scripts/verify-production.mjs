@@ -8,16 +8,18 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const dist = path.join(root, 'dist')
 const required = [
   'index.html',
-  'orvexa/assets/css/tailwind.css',
-  'orvexa/assets/css/admin-ux.css',
-  'orvexa/assets/css/command-center-layout.css',
-  'orvexa/assets/css/sidebar.css',
-  'orvexa/assets/vendor/lucide.min.js',
   'favicon.svg',
   'theme-init.js',
 ]
 // Template and scaffold leftovers that must not ship (ZRV-FE-005).
-const forbidden = ['orvexa/assets/images', 'icons.svg']
+// The theme CSS and the Lucide icons are bundled by Vite now (content-hashed); the former
+// unhashed copies must not come back.
+const forbidden = [
+  'orvexa/assets/images',
+  'icons.svg',
+  'orvexa/assets/vendor/lucide.min.js',
+  'orvexa/assets/css/tailwind.css',
+]
 const errors = []
 for (const relative of required) {
   if (!existsSync(path.join(dist, relative))) errors.push(`Missing build asset: ${relative}`)
