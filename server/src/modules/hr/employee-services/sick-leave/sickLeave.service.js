@@ -6,6 +6,7 @@ import {
   withTransaction as defaultWrite,
 } from '../../../../database/oracle.js';
 
+import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import {
   discardUploads,
@@ -157,8 +158,21 @@ export function createSickLeaveService({
   withTransaction = defaultWrite,
   storage,
   hrCheck = async () => false,
+  // Caches the data-dictionary capability read (ALL_TAB_COLUMNS), the same for every user.
+  lookupCache = null,
 } = {}) {
   const read = (cb) => withConnection(POOLS.LOW, cb);
+
+  const capabilities = (connection) =>
+    lookupCache
+      ? cachedLookup(lookupCache, 'sick-leave:capabilities', () =>
+          repository.capabilities(connection),
+        )
+      : repository.capabilities(connection);
+  const ensureWriteSchema = async (connection) =>
+    lookupCache
+      ? repository.ensureWriteSchema(connection, await capabilities(connection))
+      : repository.ensureWriteSchema(connection);
 
   const write = (cb) => withTransaction(POOLS.LOW, cb);
 
@@ -250,7 +264,7 @@ export function createSickLeaveService({
   return {
     async capabilities() {
       return read(async (connection) => {
-        const { dayTypes, fractional } = await repository.capabilities(connection);
+        const { dayTypes, fractional } = await capabilities(connection);
         return { halfDays: Boolean(dayTypes && fractional) };
       });
     },
@@ -261,7 +275,7 @@ export function createSickLeaveService({
 
       return withUploads(files, (staged, pending) =>
         write(async (connection) => {
-          const capability = await repository.ensureWriteSchema(connection);
+          const capability = await ensureWriteSchema(connection);
           const dayTypes = requireSupportedDayTypes(capability, body);
 
           const data = await prepare(connection, actor, body);
@@ -298,7 +312,7 @@ export function createSickLeaveService({
 
         // Half-day columns are optional in older schemas. When absent, legacy
         // full-day records load normally and the form hides unsupported choices.
-        const capability = await repository.capabilities(connection);
+        const capability = await capabilities(connection);
         const detail = await repository.header(connection, id, false, capability.dayTypes);
 
         return {
@@ -315,7 +329,7 @@ export function createSickLeaveService({
     async update(actor, id, body) {
       const hr = await hrCheck(actor);
       return write(async (connection) => {
-        const capability = await repository.ensureWriteSchema(connection);
+        const capability = await ensureWriteSchema(connection);
         const dayTypes = requireSupportedDayTypes(capability, body);
 
         const header = await repository.header(connection, id, true);
@@ -460,7 +474,7 @@ export function createSickLeaveService({
 
       return withUploads(files, (staged, pending) =>
         write(async (connection) => {
-          await repository.ensureWriteSchema(connection);
+          await ensureWriteSchema(connection);
 
           const header = await repository.header(connection, id, true);
 

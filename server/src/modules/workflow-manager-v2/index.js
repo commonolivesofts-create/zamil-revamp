@@ -12,6 +12,7 @@ import { createNotificationsService } from './runtime/notifications.service.js';
 import { createRecoveryService } from './runtime/recovery.service.js';
 import { createMonitorService } from './runtime/monitor.service.js';
 import { createRecordWorkflowService } from './runtime/recordWorkflow.service.js';
+import { createPublishedCache } from './runtime/publishedCache.js';
 import { PERMISSIONS } from './wf2.catalog.js';
 import { createGenericHandlers } from './integration/genericHandler.js';
 import {
@@ -31,6 +32,8 @@ export function createWorkflowRuntime({
   delivery,
   linkBase = null,
   emailsInBackground = false,
+  // Published template versions read once per process; tests may pass their own (or null).
+  publishedCache = createPublishedCache(),
 }) {
   return createSubmissionService({
     withConnection: db.withConnection,
@@ -48,6 +51,7 @@ export function createWorkflowRuntime({
     delivery,
     linkBase,
     emailsInBackground,
+    publishedCache,
   });
 }
 
@@ -78,6 +82,8 @@ export function createWorkflowManagerV2Router({
   authenticate,
   authorize,
   auditService,
+  // Published template versions and workflow designs shared by the router's services.
+  publishedCache = createPublishedCache(),
 }) {
   const common = { withConnection: db.withConnection, withTransaction: db.withTransaction };
   const publication = createPublication({ versions: repositories.versions });
@@ -106,6 +112,7 @@ export function createWorkflowManagerV2Router({
       resolver: createResolverEngine({ repository: repositories.resolver }),
       delivery,
       linkBase,
+      publishedCache,
     }),
     approvals: createApprovalsService({
       ...common,
@@ -117,6 +124,7 @@ export function createWorkflowManagerV2Router({
       delivery,
       linkBase,
       emailsInBackground,
+      publishedCache,
       handlers,
       genericHandlers: genericHandlersOf(repositories),
       canRecover: (actor) => {
@@ -135,6 +143,7 @@ export function createWorkflowManagerV2Router({
       delivery,
       linkBase,
       emailsInBackground,
+      publishedCache,
     }),
     overview: createOverviewService({ ...common, repository: repositories.overview }),
     forms: createFormsService({

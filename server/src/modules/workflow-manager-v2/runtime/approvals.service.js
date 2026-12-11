@@ -27,6 +27,8 @@ import {
 import * as defaultRepository from './runtime.repository.js';
 import * as defaultDelegations from '../delegations/delegations.repository.js';
 import { assignTasks } from './assignment.js';
+import { createHistoryWriter } from './historyWriter.js';
+import { createPublishedCache, publishedVersion } from './publishedCache.js';
 import { createMailer, notifyFinished, notifyLevelStarted, requesterPeople } from './mail.js';
 import { createNotificationsService } from './notifications.service.js';
 import { createUnconfiguredDelivery } from '../../notifications/delivery.js';
@@ -55,6 +57,8 @@ export function createApprovalsService({
   resolver = createResolverEngine(),
   delivery = createUnconfiguredDelivery(),
   linkBase = null,
+  // Published template versions and workflow designs read once per process (publishedCache.js).
+  publishedCache = createPublishedCache(),
   delegations = defaultDelegations,
   handlers = formHandlerRegistry,
   // Forms without their own handler run on the generic connection (their mapped status column).
@@ -81,6 +85,7 @@ export function createApprovalsService({
     logger,
     clock,
     background: emailsInBackground,
+    publishedCache,
   });
   const notifications = createNotificationsService({ repository, withConnection, logger, clock });
   const nameOf = async (c, userId) => (await delegations.findAccount(c, userId))?.fullName ?? '';
@@ -98,18 +103,15 @@ export function createApprovalsService({
       }
     });
 
-  // The design of a published workflow version never changes, so it is read from the database
-  // once (every decision and request page needs it; the cloud database is far from the server).
-  const designs = new Map();
-  const designOfVersion = async (c, versionId) => {
-    if (designs.has(versionId)) return designs.get(versionId);
-    const version = await workflows.findVersion(c, versionId);
-    if (version && version.lifecycleState !== 'DRAFT') {
-      if (designs.size >= 200) designs.delete(designs.keys().next().value);
-      designs.set(versionId, version.config);
-    }
-    return version?.config ?? null;
-  };
+  // The design (routes and levels) of a published workflow version never changes, so it is read
+  // from the database once (every decision and request page needs it; the cloud database is far
+  // from the server). Only its e-mail choices may be updated later, and they are not read here.
+  const designOfVersion = async (c, versionId) =>
+    (
+      await publishedVersion(publishedCache, `workflow:${versionId}`, () =>
+        workflows.findVersion(c, versionId),
+      )
+    )?.config ?? null;
   const levelDesigns = async (c, instance) => {
     const config = await designOfVersion(c, instance.workflowVersionId);
     const route = config?.routes.find((r) => r.id === instance.routeId);
@@ -303,177 +305,12 @@ export function createApprovalsService({
     const queued = [];
     const instanceId = await recordingFailures(() =>
       write(async (c) => {
-        const peek = await repository.findTask(c, taskId);
-        if (!peek) throw notFound('Task');
-        // Lock the request, then read everything fresh: decisions on one request are serialised.
-        const instance = await repository.findRequest(c, peek.instanceId, { forUpdate: true });
-        const task = await repository.findTask(c, taskId);
-        const stages = await repository.listStages(c, instance.instanceId);
-        const stage = stages.find((s) => s.stageId === task.stageId);
-        const { levels } = await levelDesigns(c, instance);
-        const design = designOf(levels, stage);
-        const refusal = decisionRefusal({
-          task,
-          instance,
-          actorUserId: actor.userId,
-          action,
-          comment,
-          design,
-          rowVersion,
-          openRfi: (await repository.countOpenRfis(c, instance.instanceId)) > 0,
-        });
-        if (refusal?.code === 'STALE_RECORD') throw stale('task');
-        if (refusal?.code === 'NOT_YOUR_TASK')
-          throw new AppError(403, 'NOT_YOUR_TASK', refusal.message);
-        if (refusal) throw conflict(refusal.code, refusal.message);
-
-        const outcome = OUTCOME_OF[action];
-        if (
-          !(await repository.completeTask(c, taskId, {
-            outcome,
-            actorUserId: actor.userId,
-            rowVersion: task.rowVersion,
-            at: stamp,
-          }))
-        ) {
-          throw stale('task');
-        }
-        const history = (entry) =>
-          repository.insertAction(c, { instanceId: instance.instanceId, at: stamp, ...entry });
-        await history({
-          stageId: stage.stageId,
-          taskId,
-          actionCode: outcome,
-          actorUserId: actor.userId,
-          onBehalfOfUserId: task.onBehalfOfUserId,
-          comment: comment?.trim() || null,
-        });
-
-        const finish = async (status, actionCode) => {
-          await repository.closeOpenTasks(c, { instanceId: instance.instanceId, at: stamp });
-          await repository.cancelPendingStages(c, instance.instanceId, stamp);
-          await repository.updateRequest(c, instance.instanceId, {
-            status,
-            currentStageNo: status === 'APPROVED' ? null : stage.stageNo,
-            completedAt: status === 'RETURNED' ? null : stamp,
-          });
-          await history({ actionCode, actorUserId: actor.userId });
-          await applyStatus(c, instance, status, actor.userId);
-          await history({
-            actionCode: 'STATUS_APPLIED',
-            actorUserId: actor.userId,
-            detail: { status },
-          });
-          queued.push(
-            ...(await notifyFinished(c, mailer, {
-              instance,
-              event: status,
-              stage,
-              actor: { userId: actor.userId, name: await nameOf(c, actor.userId) },
-              comment: comment?.trim() || null,
-              tasks: await repository.listTasks(c, instance.instanceId),
-            })),
-          );
-          await notifications.outcome(c, {
-            instance,
-            stageId: stage.stageId,
-            eventCode: status,
-          });
-        };
-
-        if (action === 'RETURN') {
-          await repository.updateStage(c, stage.stageId, {
-            status: 'RETURNED',
-            completedAt: stamp,
-          });
-          await finish('RETURNED', 'REQUEST_RETURNED');
-          return instance.instanceId;
-        }
-        const tasks = (await repository.listTasks(c, instance.instanceId)).filter(
-          (t) => t.stageId === stage.stageId,
-        );
-        const result = stageOutcome(
-          { mode: stage.mode, quorum: stage.quorum, rejectionPolicy: design.rejectionPolicy },
-          tasks,
-        );
-        if (!result) return instance.instanceId; // other approvers of this level still decide
-
-        await repository.closeOpenTasks(c, {
-          instanceId: instance.instanceId,
-          stageId: stage.stageId,
-          at: stamp,
-        });
-        await repository.updateStage(c, stage.stageId, { status: result, completedAt: stamp });
-        await history({
-          stageId: stage.stageId,
-          actionCode: `STAGE_${result}`,
-          detail: { level: stage.levelName },
-        });
-        if (result === 'REJECTED') {
-          await finish('REJECTED', 'REQUEST_REJECTED');
-          return instance.instanceId;
-        }
-        const next = nextStage(stages, stage.stageNo);
-        if (!next) {
-          await finish('APPROVED', 'REQUEST_APPROVED');
-          return instance.instanceId;
-        }
-        // Activate the next level with the people resolved at submission.
-        const plan = activation(
-          designOf(levels, next),
-          instance.snapshot.levels[next.stageNo - 1],
-          at,
-        );
-        await repository.updateStage(c, next.stageId, { status: 'ACTIVE', activatedAt: stamp });
-        await repository.updateRequest(c, instance.instanceId, {
-          status: 'IN_PROCESS',
-          currentStageNo: next.stageNo,
-        });
-        await history({
-          stageId: next.stageId,
-          actionCode: 'STAGE_ACTIVATED',
-          detail: { level: next.levelName },
-        });
-        const created = await assignTasks(c, {
-          repository,
-          delegations,
-          history,
-          instanceId: instance.instanceId,
-          stageId: next.stageId,
-          tasks: plan.tasks,
-          formId: instance.formId,
-          workflowId: instance.snapshot.versions?.workflowId ?? null,
-          at,
-        });
-        for (const f of plan.fyi) {
-          await repository.insertFyi(c, {
-            instanceId: instance.instanceId,
-            stageId: next.stageId,
-            ...f,
-            at: stamp,
-          });
-          await history({
-            stageId: next.stageId,
-            actionCode: 'FYI_ADDED',
-            toUserId: f.userId,
-            detail: { employeeNumber: f.employeeNumber },
-          });
-        }
-        queued.push(
-          ...(await notifyLevelStarted(c, mailer, {
-            instance,
-            stage: next,
-            tasks: created,
-            fyi: plan.fyi,
-            accounts: delegations,
-          })),
-        );
-        await notifications.levelStarted(c, {
-          instance,
-          stage: next,
-          tasks: created,
-        });
-        return instance.instanceId;
+        // History rows are written together (one round trip) before e-mails read them and before
+        // the step commits.
+        const log = createHistoryWriter(c, repository);
+        const decided = await decideIn(c, log);
+        await log.flush();
+        return decided;
       }),
     );
     await mailer.send(queued);
@@ -482,6 +319,183 @@ export function createApprovalsService({
       'Workflow V2 decision',
     );
     return viewDetail(actor, instanceId);
+
+    async function decideIn(c, log) {
+      const peek = await repository.findTask(c, taskId);
+      if (!peek) throw notFound('Task');
+      // Lock the request, then read everything fresh: decisions on one request are serialised.
+      const instance = await repository.findRequest(c, peek.instanceId, { forUpdate: true });
+      const task = await repository.findTask(c, taskId);
+      const stages = await repository.listStages(c, instance.instanceId);
+      const stage = stages.find((s) => s.stageId === task.stageId);
+      const { levels } = await levelDesigns(c, instance);
+      const design = designOf(levels, stage);
+      const refusal = decisionRefusal({
+        task,
+        instance,
+        actorUserId: actor.userId,
+        action,
+        comment,
+        design,
+        rowVersion,
+        openRfi: (await repository.countOpenRfis(c, instance.instanceId)) > 0,
+      });
+      if (refusal?.code === 'STALE_RECORD') throw stale('task');
+      if (refusal?.code === 'NOT_YOUR_TASK')
+        throw new AppError(403, 'NOT_YOUR_TASK', refusal.message);
+      if (refusal) throw conflict(refusal.code, refusal.message);
+
+      const outcome = OUTCOME_OF[action];
+      if (
+        !(await repository.completeTask(c, taskId, {
+          outcome,
+          actorUserId: actor.userId,
+          rowVersion: task.rowVersion,
+          at: stamp,
+        }))
+      ) {
+        throw stale('task');
+      }
+      const history = (entry) => log.add({ instanceId: instance.instanceId, at: stamp, ...entry });
+      await history({
+        stageId: stage.stageId,
+        taskId,
+        actionCode: outcome,
+        actorUserId: actor.userId,
+        onBehalfOfUserId: task.onBehalfOfUserId,
+        comment: comment?.trim() || null,
+      });
+
+      // `allTasks`: the request's tasks read after this decision, when the caller has them.
+      const finish = async (status, actionCode, allTasks = null) => {
+        await repository.closeOpenTasks(c, { instanceId: instance.instanceId, at: stamp });
+        await repository.cancelPendingStages(c, instance.instanceId, stamp);
+        await repository.updateRequest(c, instance.instanceId, {
+          status,
+          currentStageNo: status === 'APPROVED' ? null : stage.stageNo,
+          completedAt: status === 'RETURNED' ? null : stamp,
+        });
+        await history({ actionCode, actorUserId: actor.userId });
+        await applyStatus(c, instance, status, actor.userId);
+        await history({
+          actionCode: 'STATUS_APPLIED',
+          actorUserId: actor.userId,
+          detail: { status },
+        });
+        await log.flush();
+        queued.push(
+          ...(await notifyFinished(c, mailer, {
+            instance,
+            event: status,
+            stage,
+            actor: { userId: actor.userId, name: await nameOf(c, actor.userId) },
+            comment: comment?.trim() || null,
+            // Closing the open tasks does not change who approved, so the list read after
+            // this decision still names the prior approvers.
+            tasks: allTasks ?? (await repository.listTasks(c, instance.instanceId)),
+          })),
+        );
+        await notifications.outcome(c, {
+          instance,
+          stageId: stage.stageId,
+          eventCode: status,
+        });
+      };
+
+      if (action === 'RETURN') {
+        await repository.updateStage(c, stage.stageId, {
+          status: 'RETURNED',
+          completedAt: stamp,
+        });
+        await finish('RETURNED', 'REQUEST_RETURNED');
+        return instance.instanceId;
+      }
+      const allTasks = await repository.listTasks(c, instance.instanceId);
+      const tasks = allTasks.filter((t) => t.stageId === stage.stageId);
+      const result = stageOutcome(
+        { mode: stage.mode, quorum: stage.quorum, rejectionPolicy: design.rejectionPolicy },
+        tasks,
+      );
+      if (!result) return instance.instanceId; // other approvers of this level still decide
+
+      await repository.closeOpenTasks(c, {
+        instanceId: instance.instanceId,
+        stageId: stage.stageId,
+        at: stamp,
+      });
+      await repository.updateStage(c, stage.stageId, { status: result, completedAt: stamp });
+      await history({
+        stageId: stage.stageId,
+        actionCode: `STAGE_${result}`,
+        detail: { level: stage.levelName },
+      });
+      if (result === 'REJECTED') {
+        await finish('REJECTED', 'REQUEST_REJECTED', allTasks);
+        return instance.instanceId;
+      }
+      const next = nextStage(stages, stage.stageNo);
+      if (!next) {
+        await finish('APPROVED', 'REQUEST_APPROVED', allTasks);
+        return instance.instanceId;
+      }
+      // Activate the next level with the people resolved at submission.
+      const plan = activation(
+        designOf(levels, next),
+        instance.snapshot.levels[next.stageNo - 1],
+        at,
+      );
+      await repository.updateStage(c, next.stageId, { status: 'ACTIVE', activatedAt: stamp });
+      await repository.updateRequest(c, instance.instanceId, {
+        status: 'IN_PROCESS',
+        currentStageNo: next.stageNo,
+      });
+      await history({
+        stageId: next.stageId,
+        actionCode: 'STAGE_ACTIVATED',
+        detail: { level: next.levelName },
+      });
+      const created = await assignTasks(c, {
+        repository,
+        delegations,
+        history,
+        instanceId: instance.instanceId,
+        stageId: next.stageId,
+        tasks: plan.tasks,
+        formId: instance.formId,
+        workflowId: instance.snapshot.versions?.workflowId ?? null,
+        at,
+      });
+      for (const f of plan.fyi) {
+        await repository.insertFyi(c, {
+          instanceId: instance.instanceId,
+          stageId: next.stageId,
+          ...f,
+          at: stamp,
+        });
+        await history({
+          stageId: next.stageId,
+          actionCode: 'FYI_ADDED',
+          toUserId: f.userId,
+          detail: { employeeNumber: f.employeeNumber },
+        });
+      }
+      await log.flush();
+      queued.push(
+        ...(await notifyLevelStarted(c, mailer, {
+          instance,
+          stage: next,
+          tasks: created,
+          fyi: plan.fyi,
+          accounts: delegations,
+        })),
+      );
+      await notifications.levelStarted(c, {
+        instance,
+        stage: next,
+        tasks: created,
+      });
+      return instance.instanceId;
+    }
   }
 
   const LISTS = {

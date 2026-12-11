@@ -650,6 +650,10 @@ export async function listTrainings(
     `SELECT COUNT(*) AS TOTAL FROM ${table.header} H ${where}`,
     binds,
   );
+  // The page is chosen first (filter, sort and OFFSET over the header alone) and only its rows are
+  // read with the workflow and progress columns: their per-row subqueries then run for one page,
+  // not for every matching header. HEADER_ID is the key and the last sort key, so the outer ORDER
+  // BY returns the page in the same order.
   const result = await rows(
     connection,
     `SELECT H.HEADER_ID, H.REQ_TYPE, H.EMPLOYEE_NUMBER, H.DIVISION, H.EMPLOYEE_NAME,
@@ -660,9 +664,11 @@ export async function listTrainings(
             H.EMP_POSITION, H.EMP_TYPE, H.STATUS, H.CREATED_BY,
             TO_CHAR(H.CREATION_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS CREATION_DATE,
             ${WORKFLOW_COLUMNS}${production ? `,${PROGRESS_COLUMNS}` : ''}
-       FROM ${table.header} H ${where}
-      ORDER BY ${column} ${direction}, H.HEADER_ID
-      OFFSET :offset ROWS FETCH NEXT :pageSize ROWS ONLY`,
+       FROM (SELECT H.HEADER_ID AS PAGE_ID FROM ${table.header} H ${where}
+              ORDER BY ${column} ${direction}, H.HEADER_ID
+              OFFSET :offset ROWS FETCH NEXT :pageSize ROWS ONLY) P
+       JOIN ${table.header} H ON H.HEADER_ID = P.PAGE_ID
+      ORDER BY ${column} ${direction}, H.HEADER_ID`,
     { ...binds, offset, pageSize: limit },
     HEADER_FETCH,
   );

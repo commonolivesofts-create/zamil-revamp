@@ -6,6 +6,7 @@ import {
 } from '../../../../database/oracle.js';
 import { searchPattern } from '../../../../database/queryHelpers.js';
 import { cachedCounts } from '../../../../shared/cache/cachedCounts.js';
+import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { toLegacyDate } from '../../../../shared/utils/date.js';
 import * as defaultRepository from './interviewAssessment.repository.js';
@@ -60,6 +61,8 @@ export function createInterviewAssessmentService({
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   countsCache,
+  // Reference lookups shared by every user (nationalities).
+  lookupCache = null,
   // Workflow Manager V2 runtime (isLive, submit, sendQueued, timeline); composed in api.routes.
   workflowRuntime = null,
 }) {
@@ -472,7 +475,11 @@ export function createInterviewAssessmentService({
 
     payrollUnits: () => PAYROLL_UNITS.map((unit) => ({ ...unit })),
     candidateSources: () => CANDIDATE_SOURCES.map((source) => ({ ...source })),
-    nationalities: () => read((c) => repository.listNationalities(c)),
+    nationalities: async () => [
+      ...(await cachedLookup(lookupCache, 'interview:nationalities', () =>
+        read((c) => repository.listNationalities(c)),
+      )),
+    ],
     requisitions: () => read((c) => repository.listApprovedRequisitions(c)),
     employees: () => read((c) => repository.listEmployeeNames(c)),
   };

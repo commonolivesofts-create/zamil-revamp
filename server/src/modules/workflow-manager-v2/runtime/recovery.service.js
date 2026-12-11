@@ -49,6 +49,8 @@ export function createRecoveryService({
   resolver = createResolverEngine(),
   delivery = createUnconfiguredDelivery(),
   linkBase = null,
+  // Published template versions read once per process (publishedCache.js); null reads each time.
+  publishedCache = null,
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   logger = defaultLogger,
@@ -65,6 +67,7 @@ export function createRecoveryService({
     withTransaction,
     logger,
     clock,
+    publishedCache,
   });
 
   async function sendPending({ limit = 200 } = {}) {

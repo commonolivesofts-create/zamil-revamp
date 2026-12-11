@@ -1269,6 +1269,14 @@ export function installWf2(store) {
       const number = store.state.users?.find((u) => u.userId === userId)?.employeeNumber;
       return number ? `user.${number}@example.com` : null;
     },
+    async userEmails(_c, userIds) {
+      const found = new Map();
+      for (const userId of userIds) {
+        const number = store.state.users?.find((u) => u.userId === userId)?.employeeNumber;
+        if (number) found.set(String(userId), `user.${number}@example.com`);
+      }
+      return found;
+    },
   });
 
   // --- delegations (M5) -------------------------------------------------------------------------
@@ -1576,6 +1584,10 @@ export function installWf2(store) {
     },
     async insertAction(_c, action) {
       t().actions.push({ ...structuredClone(action), actionId: newId() });
+    },
+    async insertActions(_c, actions) {
+      for (const action of actions)
+        t().actions.push({ ...structuredClone(action), actionId: newId() });
     },
     async insertNotification(_c, notification) {
       if (t().notifications.some((x) => x.dedupeKey === notification.dedupeKey))

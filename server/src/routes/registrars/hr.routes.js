@@ -14,6 +14,15 @@ export function registerHrRoutes(router, appConfig, deps, shared) {
       maxEntries: appConfig.dashboard?.countsCacheMaxEntries ?? 1,
     });
 
+  // Reference lookups shared by every user; services that receive no cache simply load.
+  const lookupCache =
+    deps.lookupCache ??
+    createTtlCache({
+      ttlMs: appConfig.lookups?.cacheTtlMs ?? 0,
+      maxEntries: appConfig.lookups?.cacheMaxEntries ?? 1,
+    });
+  shared = { ...shared, lookupCache };
+
   // The offer e-mail carries an accept link on the frontend (same base as password links).
   registerRecruitmentRoutes(
     router,

@@ -126,8 +126,9 @@ export async function capabilities(connection) {
  * separately before accepting a half-day request.
  */
 
-export async function ensureWriteSchema(connection) {
-  const result = await capabilities(connection);
+export async function ensureWriteSchema(connection, known) {
+  // `known`: capabilities the caller already read (the service caches the dictionary read).
+  const result = known ?? (await capabilities(connection));
 
   if (!result.headerGenerated) {
     throw schemaError('Safe HEADER_ID generation is not verified for XXZP.XXZP_SICK_LEAVE');

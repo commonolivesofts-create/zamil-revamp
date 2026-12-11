@@ -117,6 +117,9 @@ const envSchema = Joi.object({
   // Dashboard counts cache (per user and module; 0 disables it). Refresh always bypasses it.
   DASHBOARD_COUNTS_CACHE_TTL_MS: Joi.number().integer().min(0).max(600000).default(30000),
   DASHBOARD_COUNTS_CACHE_MAX_ENTRIES: Joi.number().integer().min(1).max(100000).default(5000),
+  // Reference lookups and data-dictionary facts shared by every user (0 disables it).
+  LOOKUP_CACHE_TTL_MS: Joi.number().integer().min(0).max(3600000).default(300000),
+  LOOKUP_CACHE_MAX_ENTRIES: Joi.number().integer().min(1).max(10000).default(500),
 
   ORACLE_USER: requiredOutsideTest(Joi.string()),
   ORACLE_PASSWORD: requiredOutsideTest(Joi.string()),
@@ -427,6 +430,10 @@ export function loadConfig(env) {
     dashboard: Object.freeze({
       countsCacheTtlMs: value.DASHBOARD_COUNTS_CACHE_TTL_MS,
       countsCacheMaxEntries: value.DASHBOARD_COUNTS_CACHE_MAX_ENTRIES,
+    }),
+    lookups: Object.freeze({
+      cacheTtlMs: value.LOOKUP_CACHE_TTL_MS,
+      cacheMaxEntries: value.LOOKUP_CACHE_MAX_ENTRIES,
     }),
     sickLeave: Object.freeze({
       hrResourceKey: value.SICK_LEAVE_HR_RESOURCE_KEY || null,

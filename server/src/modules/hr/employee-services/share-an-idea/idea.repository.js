@@ -129,13 +129,13 @@ export async function list(c, userId, f) {
       AND (:inv IS NULL OR I.INV_CATEGORY = :inv)
       AND (
         :createdFrom IS NULL
-        OR TRUNC(I.CREATION_DATE) >=
+        OR I.CREATION_DATE >=
            TO_DATE(:createdFrom,'YYYY-MM-DD')
       )
       AND (
         :createdTo IS NULL
-        OR TRUNC(I.CREATION_DATE) <=
-           TO_DATE(:createdTo,'YYYY-MM-DD')
+        OR I.CREATION_DATE <
+           TO_DATE(:createdTo,'YYYY-MM-DD') + 1
       )
       AND (
         :q IS NULL

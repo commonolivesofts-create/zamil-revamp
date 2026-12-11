@@ -56,6 +56,7 @@ export function registerHrLetterRoutes(router, deps, shared) {
           storage:
             deps.businessVisaRequestStorage ??
             createDiskStorage({ dir: path.join(ATTACHMENTS_DIR, 'business-visa-requests') }),
+          lookupCache: shared.lookupCache,
         }),
       authenticate,
       authorize,
@@ -71,6 +72,7 @@ export function registerHrLetterRoutes(router, deps, shared) {
           repository: deps.touristVisaRepository,
           withConnection: db.withConnection,
           withTransaction: db.withTransaction,
+          lookupCache: shared.lookupCache,
         }),
       authorize,
       authenticate,

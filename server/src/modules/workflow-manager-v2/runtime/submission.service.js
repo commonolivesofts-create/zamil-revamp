@@ -20,6 +20,7 @@ import { selectRoute } from '../workflows/workflowModel.js';
 import * as defaultRepository from './runtime.repository.js';
 import * as defaultDelegations from '../delegations/delegations.repository.js';
 import { assignTasks } from './assignment.js';
+import { createHistoryWriter } from './historyWriter.js';
 import { createMailer, notifyLevelStarted, requesterPeople } from './mail.js';
 import { createNotificationsService } from './notifications.service.js';
 import { createUnconfiguredDelivery } from '../../notifications/delivery.js';
@@ -63,6 +64,8 @@ export function createSubmissionService({
   delegations = defaultDelegations,
   delivery = createUnconfiguredDelivery(),
   linkBase = null,
+  // Published template versions read once per process (publishedCache.js); null reads each time.
+  publishedCache = null,
   resolver = createResolverEngine(),
   handlers = formHandlerRegistry,
   // Forms without their own handler run on the generic connection (their mapped status column).
@@ -89,6 +92,7 @@ export function createSubmissionService({
     logger,
     clock,
     background: emailsInBackground,
+    publishedCache,
   });
   const notifications = createNotificationsService({ repository, withConnection, logger, clock });
   const record =
@@ -237,7 +241,9 @@ export function createSubmissionService({
     // Email templates may use mapped header fields directly; workflow fields remain canonical
     // for approval rules whenever both contracts contain the same key.
     const values = { ...mappedValues, ...workflowValues };
-    const requesterIssues = await resolver.normalizeRequester(c, values, config.fields);
+    // One submission reads each employee once, however many levels name them.
+    const people = typeof resolver.memoized === 'function' ? resolver.memoized() : resolver;
+    const requesterIssues = await people.normalizeRequester(c, values, config.fields);
     if (requesterIssues.length) {
       return refuse(
         context,
@@ -261,7 +267,7 @@ export function createSubmissionService({
       });
 
     const ctx = { values, fields: config.fields, requesterNormalized: true };
-    const levels = await resolver.resolveRoute(c, route, ctx);
+    const levels = await people.resolveRoute(c, route, ctx);
     const blocking = blockingIssues(levels);
     if (blocking.length) {
       return refuse(
@@ -275,7 +281,7 @@ export function createSubmissionService({
       );
     }
     const requester = requesterField
-      ? ((await resolver.resolvePeople(c, [{ type: 'REQUESTER' }], ctx)).people[0] ?? null)
+      ? ((await people.resolvePeople(c, [{ type: 'REQUESTER' }], ctx)).people[0] ?? null)
       : null;
 
     // Template versions are resolved cleanly: unless overridden per form, active Global templates
@@ -365,8 +371,9 @@ export function createSubmissionService({
       throw error;
     }
 
-    const history = (action) =>
-      repository.insertAction(c, { instanceId, at: at.toISOString(), ...action });
+    // History rows are written together (one round trip) before the e-mails read them.
+    const log = createHistoryWriter(c, repository);
+    const history = (action) => log.add({ instanceId, at: at.toISOString(), ...action });
     await history({
       actionCode: eventCode === 'RESUBMIT' ? 'RESUBMITTED' : 'SUBMITTED',
       actorUserId,
@@ -434,6 +441,7 @@ export function createSubmissionService({
       );
     }
     await history({ actionCode: 'STATUS_APPLIED', actorUserId, detail: { status: 'IN_PROCESS' } });
+    await log.flush();
 
     // E-mails are queued in this (the form's) transaction; the form sends them after its commit.
     const request = await repository.findRequest(c, instanceId);

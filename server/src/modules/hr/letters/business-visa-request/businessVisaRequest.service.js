@@ -5,6 +5,7 @@ import {
   withConnection as defaultWithConnection,
   withTransaction as defaultWithTransaction,
 } from '../../../../database/oracle.js';
+import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { logger } from '../../../../shared/logger/index.js';
 
@@ -75,9 +76,16 @@ export function createBusinessVisaRequestService({
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   storage,
+  // The department list, shared by every user.
+  lookupCache = null,
 } = {}) {
   const read = (work) => withConnection(POOLS.LOW, work);
   const write = (work) => withTransaction(POOLS.LOW, work);
+  // On a cache hit no connection is needed; `connection` is used when the caller has one.
+  const departments = (connection) =>
+    cachedLookup(lookupCache, 'business-visa-request:departments', () =>
+      connection ? repository.departments(connection) : read((c) => repository.departments(c)),
+    );
 
   async function editableHeader(connection, id) {
     const row = await repository.header(connection, id, { lock: true });
@@ -102,7 +110,7 @@ export function createBusinessVisaRequestService({
   async function assertDepartment(connection, dept) {
     if (!dept) return;
 
-    const names = await repository.departments(connection);
+    const names = await departments(connection);
 
     if (!names.some((name) => String(name).toUpperCase() === String(dept).toUpperCase())) {
       throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', [
@@ -113,10 +121,7 @@ export function createBusinessVisaRequestService({
 
   return {
     async options() {
-      return read(async (connection) => ({
-        divisions: DIVISIONS,
-        departments: await repository.departments(connection),
-      }));
+      return { divisions: DIVISIONS, departments: [...(await departments(null))] };
     },
 
     async list(query) {

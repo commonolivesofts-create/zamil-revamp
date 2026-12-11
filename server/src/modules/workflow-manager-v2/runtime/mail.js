@@ -2,6 +2,7 @@ import { POOLS } from '../../../database/oracle.js';
 import { renderTemplate } from '../templates/templateModel.js';
 import { isUniqueViolation } from '../wf2.errors.js';
 import { recordLink } from './decisionModel.js';
+import { publishedVersion } from './publishedCache.js';
 
 /*
  * Workflow e-mails (E5). Inside the transaction of a step, enqueue() renders the request's PINNED
@@ -86,10 +87,13 @@ export async function notifyLevelStarted(
   { instance, stage, tasks, fyi = [], accounts },
 ) {
   const ids = [];
+  // Every message of the level renders the same template and history: read them once.
+  const memo = new Map();
   for (const task of tasks) {
     const holder = await accounts.findAccount(c, task.holderUserId);
     ids.push(
       ...(await mailer.enqueue(c, {
+        memo,
         instance,
         event: 'TASK_ASSIGNED',
         key: `task:${task.taskId}:assigned`,
@@ -104,6 +108,7 @@ export async function notifyLevelStarted(
   if (fyi.length) {
     ids.push(
       ...(await mailer.enqueue(c, {
+        memo,
         instance,
         event: 'FYI',
         key: `stage:${stage.stageId}:fyi`,
@@ -154,12 +159,32 @@ export function createMailer({
   // true: send() returns at once and the e-mails go out after the response (the step never
   // waits for the mail server); false (tests): send() waits for the outcome.
   background = false,
+  // Published template versions read once per process (publishedCache.js); null reads each time.
+  publishedCache = null,
 }) {
+  /** Reads `load()` once per memo (one step's messages), or every time without a memo. */
+  const once = (memo, key, load) => {
+    if (!memo) return load();
+    if (!memo.has(key)) memo.set(key, load());
+    return memo.get(key);
+  };
+
   async function addressesOf(c, people) {
     const out = [];
+    // Accounts' addresses in one round trip when the repository can (prior approvers, holders…).
+    const userIds = [
+      ...new Set((people ?? []).filter((p) => !p.email && p.userId).map((p) => p.userId)),
+    ];
+    const known =
+      userIds.length > 1 && typeof templates.userEmails === 'function'
+        ? await templates.userEmails(c, userIds)
+        : null;
     for (const p of people ?? []) {
       let email = p.email ?? null;
-      if (!email && p.userId) email = await templates.userEmail(c, p.userId);
+      if (!email && p.userId)
+        email = known
+          ? (known.get(String(p.userId)) ?? null)
+          : await templates.userEmail(c, p.userId);
       if (!email && p.employeeNumber) {
         const found = await resolver.resolvePeople(
           c,
@@ -183,25 +208,29 @@ export function createMailer({
    * @param {object} p.values    context values (levelName, assignee, dueAt, actionName, …)
    * @returns {Promise<string[]>} the queued outbox ids
    */
-  async function enqueue(c, { instance, event, key, people = {}, values = {} }) {
+  async function enqueue(c, { instance, event, key, people = {}, values = {}, memo = null }) {
     const overrideSet = new Set(instance.snapshot?.emailOverrides ?? []);
     const globalTpl =
       !overrideSet.has(event) && templates.findGlobalByEvent
-        ? await templates.findGlobalByEvent(c, event)
+        ? await once(memo, `global:${event}`, () => templates.findGlobalByEvent(c, event))
         : null;
     const pin = instance.snapshot?.emails?.[event];
     let version = globalTpl;
     let templateVersionId = globalTpl?.templateVersionId ?? null;
     if (!version) {
       if (!pin?.templateVersionId) return [];
-      version = await templates.findVersion(c, pin.templateVersionId);
+      version = await publishedVersion(publishedCache, `template:${pin.templateVersionId}`, () =>
+        templates.findVersion(c, pin.templateVersionId),
+      );
       if (!version) return [];
       templateVersionId = pin.templateVersionId;
     }
     // History is a best-effort enrichment: a missing log must never block the email.
     let history = [];
     try {
-      const actions = await repository.listActions(c, instance.instanceId);
+      const actions = await once(memo, `history:${instance.instanceId}`, () =>
+        repository.listActions(c, instance.instanceId),
+      );
       if (actions.length)
         history = [
           {

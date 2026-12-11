@@ -6,6 +6,7 @@ import {
 } from '../../../../database/oracle.js';
 import { searchPattern } from '../../../../database/queryHelpers.js';
 import { cachedCounts } from '../../../../shared/cache/cachedCounts.js';
+import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import {
   isValidIsoDate,
@@ -114,6 +115,8 @@ export function createEmploymentOfferService({
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   countsCache,
+  // Reference lookups (titles, allowances) and the requisition columns' dictionary read.
+  lookupCache = null,
   // Mail channel (SMTP when configured); the offer letter is e-mailed when it is marked as sent.
   delivery = createUnconfiguredDelivery(),
   // Frontend base URL for the candidate's accept link (config links.baseUrl); null omits the link.
@@ -121,6 +124,19 @@ export function createEmploymentOfferService({
   logger = defaultLogger,
 }) {
   const read = (work) => withConnection(POOLS.LOW, work);
+  const lookup = async (key, work) => [
+    ...(await cachedLookup(lookupCache, `employment-offer:${key}`, () => read(work))),
+  ];
+  const approvedCompensation = async (c, requisitionNo) =>
+    lookupCache
+      ? repository.findApprovedCompensation(
+          c,
+          requisitionNo,
+          await cachedLookup(lookupCache, 'employment-offer:compensation-columns', () =>
+            repository.compensationColumns(c),
+          ),
+        )
+      : repository.findApprovedCompensation(c, requisitionNo);
 
   async function versionSource(connection, actor, headerId, { forUpdate = false } = {}) {
     const isHr = await repository.isHrUser(connection, actor.userId);
@@ -706,7 +722,7 @@ export function createEmploymentOfferService({
     compensationSummary: (actor, requisitionNo) =>
       read(async (c) => {
         const approved = (await repository.isHrUser(c, actor.userId))
-          ? await repository.findApprovedCompensation(c, requisitionNo)
+          ? await approvedCompensation(c, requisitionNo)
           : null;
         if (!approved) return { salaryBand: null, headcountAcceptance: null };
         const { SALARY_MIN: min, SALARY_MAX: max } = approved.requisition;
@@ -726,9 +742,9 @@ export function createEmploymentOfferService({
     candidates: ({ excludeOffered } = {}) =>
       read((c) => repository.listCandidates(c, { excludeOffered: excludeOffered === true })),
 
-    titles: () => read((c) => repository.listTitles(c)),
+    titles: () => lookup('titles', (c) => repository.listTitles(c)),
 
-    allowances: (type) => read((c) => repository.listAllowances(c, type)),
+    allowances: (type) => lookup(`allowances:${type}`, (c) => repository.listAllowances(c, type)),
 
     /** Raw BU ids only — the legacy labels are contradictory (README §8.9). */
     businessUnits: () => ({ businessUnits: [...BU_VALUES] }),

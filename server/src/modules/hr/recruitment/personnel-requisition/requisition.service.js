@@ -5,6 +5,7 @@ import {
 } from '../../../../database/oracle.js';
 import { searchPattern } from '../../../../database/queryHelpers.js';
 import { cachedCounts } from '../../../../shared/cache/cachedCounts.js';
+import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import {
   discardUploads,
@@ -59,10 +60,13 @@ export function createRequisitionService({
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   countsCache,
+  // Organization lookups (job titles, grades, departments, sections) shared by every user.
+  lookupCache = null,
   // Workflow Manager V2 runtime (isLive, submit, sendQueued, timeline); composed in api.routes.
   workflowRuntime = null,
 }) {
   const read = (fn) => withConnection(POOLS.LOW, fn);
+  const lookup = (key, fn) => cachedLookup(lookupCache, `requisition:${key}`, () => read(fn));
 
   const notFound = () => new AppError(404, 'NOT_FOUND', 'Requisition not found');
 
@@ -637,14 +641,18 @@ export function createRequisitionService({
     // --- Lookups (README §8) --------------------------------------------------------------------
 
     async jobTitles({ departmentId, sectionId } = {}) {
-      const rows = await read((connection) =>
+      const organization =
+        departmentId && sectionId
+          ? `${departmentId}|${String(sectionId).trim().toUpperCase()}`
+          : 'all';
+      const rows = await lookup(`job-titles:${organization}`, (connection) =>
         departmentId && sectionId
           ? repository.listJobTitlesForOrganization(connection, departmentId, sectionId)
           : repository.listJobTitles(connection),
       );
       let grades = [];
       try {
-        grades = await read((connection) => repository.listJobGrades(connection));
+        grades = await lookup('job-grades', (connection) => repository.listJobGrades(connection));
       } catch {
         // Grade is optional enrichment; a missing job-master grant must not hide job titles.
       }
@@ -671,12 +679,14 @@ export function createRequisitionService({
     },
 
     async departments() {
-      const rows = await read((connection) => repository.listDepartments(connection));
+      const rows = await lookup('departments', (connection) =>
+        repository.listDepartments(connection),
+      );
       return rows.map((row) => ({ deptId: row.ORGANIZATION_ID, name: row.NAME }));
     },
 
     async sections(departmentId) {
-      const rows = await read(async (connection) => {
+      const rows = await lookup(`sections:${departmentId}`, async (connection) => {
         const departments = await repository.listDepartments(connection);
         const selected = departments.find(
           (row) => String(row.ORGANIZATION_ID) === String(departmentId),

@@ -172,6 +172,63 @@ export async function insertAction(connection, a) {
   );
 }
 
+// COMMENT_TEXT and DETAIL_JSON are VARCHAR2(4000 CHAR): at most 16,000 bytes in AL32UTF8.
+const ACTION_TEXT_BYTES = 16000;
+const ACTION_ID_BIND = { type: oracledb.STRING, maxSize: 40 };
+const ACTION_BIND_DEFS = {
+  instanceId: ACTION_ID_BIND,
+  stageId: ACTION_ID_BIND,
+  taskId: ACTION_ID_BIND,
+  actionCode: { type: oracledb.STRING, maxSize: 160 },
+  actorUserId: ACTION_ID_BIND,
+  onBehalfOfUserId: ACTION_ID_BIND,
+  fromUserId: ACTION_ID_BIND,
+  toUserId: ACTION_ID_BIND,
+  commentText: { type: oracledb.STRING, maxSize: ACTION_TEXT_BYTES },
+  detail: { type: oracledb.STRING, maxSize: ACTION_TEXT_BYTES },
+  at: { type: oracledb.DB_TYPE_TIMESTAMP_LTZ },
+};
+const idText = (value) => (value === null || value === undefined ? null : String(value));
+
+/**
+ * Appends several history rows in one round trip (same rows, same order as insertAction one by
+ * one). Text the binds cannot hold falls back to single inserts, so Oracle reports it as before.
+ */
+export async function insertActions(connection, actions) {
+  const binds = actions.map((a) => ({
+    instanceId: idText(a.instanceId),
+    stageId: idText(a.stageId),
+    taskId: idText(a.taskId),
+    actionCode: a.actionCode,
+    actorUserId: idText(a.actorUserId),
+    onBehalfOfUserId: idText(a.onBehalfOfUserId),
+    fromUserId: idText(a.fromUserId),
+    toUserId: idText(a.toUserId),
+    commentText: a.comment ?? null,
+    detail: a.detail ? JSON.stringify(a.detail) : null,
+    at: tsIn(a.at),
+  }));
+  const fits = binds.every(
+    (b) =>
+      Buffer.byteLength(b.commentText ?? '', 'utf8') <= ACTION_TEXT_BYTES &&
+      Buffer.byteLength(b.detail ?? '', 'utf8') <= ACTION_TEXT_BYTES &&
+      Buffer.byteLength(b.actionCode ?? '', 'utf8') <= 160,
+  );
+  if (binds.length < 2 || !fits || typeof connection.executeMany !== 'function') {
+    for (const action of actions) await insertAction(connection, action);
+    return;
+  }
+  await connection.executeMany(
+    `INSERT INTO xx_zrv_wf2_actions
+       (instance_id, stage_id, task_id, action_code, actor_user_id, on_behalf_of_user_id,
+        from_user_id, to_user_id, comment_text, detail_json, acted_at)
+     VALUES (:instanceId, :stageId, :taskId, :actionCode, :actorUserId, :onBehalfOfUserId,
+             :fromUserId, :toUserId, :commentText, :detail, :at)`,
+    binds,
+    { bindDefs: ACTION_BIND_DEFS },
+  );
+}
+
 export async function insertException(connection, e) {
   const result = await connection.execute(
     `INSERT INTO xx_zrv_wf2_exceptions
@@ -1210,27 +1267,44 @@ function monitorFilters(filters) {
   return { clause: where.length ? `WHERE ${where.join(' AND ')}` : '', binds };
 }
 
-/** Every request (all forms) for monitoring, newest first, with who it waits for. */
+/**
+ * Every request (all forms) for monitoring, newest first, with who it waits for. The page is
+ * chosen over the instances alone (filter, sort, OFFSET) and only its rows are read with the
+ * per-request subqueries of MONITOR_COLUMNS (current level, waiting for, due, overdue, RFI), so
+ * they run for one page rather than for every request of every form. INSTANCE_ID is the key and
+ * the last sort key, so the outer ORDER BY keeps the page order.
+ */
 export async function listMonitored(connection, { limit, offset, filters }) {
   const { clause, binds } = monitorFilters(filters);
-  return page(connection, {
-    countSql: `SELECT COUNT(*) AS total FROM xx_zrv_wf2_instances i ${clause}`,
-    listSql: `SELECT ${MONITOR_COLUMNS}
-                FROM xx_zrv_wf2_instances i JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
-               ${clause}
-               ORDER BY i.submitted_at DESC, i.instance_id DESC`,
+  const [{ TOTAL: total }] = await rows(
+    connection,
+    `SELECT COUNT(*) AS total FROM xx_zrv_wf2_instances i ${clause}`,
     binds,
-    limit,
-    offset,
-    fetchInfo: INSTANCE_FETCH,
-    map: (row) => ({
+  );
+  const items = await rows(
+    connection,
+    `SELECT ${MONITOR_COLUMNS}
+       FROM (SELECT i.instance_id AS page_id
+               FROM xx_zrv_wf2_instances i JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
+              ${clause}
+              ORDER BY i.submitted_at DESC, i.instance_id DESC
+              OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY) p
+       JOIN xx_zrv_wf2_instances i ON i.instance_id = p.page_id
+       JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
+      ORDER BY i.submitted_at DESC, i.instance_id DESC`,
+    { ...binds, offset, limit },
+    INSTANCE_FETCH,
+  );
+  return {
+    total,
+    items: items.map((row) => ({
       ...mapSummary(row),
       waitingFor: row.WAITING_FOR ?? null,
       nextDueAt: iso(row.NEXT_DUE_AT),
       overdue: row.OVERDUE === 'Y',
       waitingForInformation: row.WAITING_INFO === 'Y',
-    }),
-  });
+    })),
+  };
 }
 
 /** Headline numbers for the monitoring page. */

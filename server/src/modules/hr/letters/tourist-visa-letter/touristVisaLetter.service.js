@@ -6,6 +6,7 @@ import {
   withTransaction as defaultTransaction,
 } from '../../../../database/oracle.js';
 
+import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { utcTodayIso } from '../../../../shared/utils/date.js';
 import { resolveHrActorId } from '../../shared/hrActor.js';
@@ -207,9 +208,28 @@ export function createTouristVisaService({
   repository = defaultRepository,
   withConnection = defaultConnection,
   withTransaction = defaultTransaction,
+  // Caches the table's data-dictionary columns and the country list, the same for every user.
+  lookupCache = null,
 } = {}) {
+  // An empty dictionary read is never cached (undefined), so it is retried on the next request.
+  const lookup = (key, load) =>
+    cachedLookup(lookupCache, `tourist-visa:${key}`, async () => (await load()) ?? undefined);
+  // Without a connection (the lookup endpoints) one is taken only on a cache miss.
+  const using = (connection, work) =>
+    connection ? work(connection) : withConnection(POOLS.LOW, work);
+  const countryList = (connection) =>
+    lookup('countries', () => using(connection, (c) => repository.countries(c)));
+  const countryByName = (connection, country) =>
+    lookup(`country:${String(country ?? '').toUpperCase()}`, () =>
+      using(connection, (c) => repository.country(c, country)),
+    );
+
   const types = async (connection) => {
-    const cols = await repository.metadata(connection);
+    const cols =
+      (await lookup('columns', async () => {
+        const read = await repository.metadata(connection);
+        return read.length ? read : undefined;
+      })) ?? [];
 
     if (!cols.length) {
       throw fail(503, 'SCHEMA_UNVERIFIED', 'Tourist visa table metadata is unavailable');
@@ -335,7 +355,7 @@ export function createTouristVisaService({
       }
     }
 
-    const countries = await repository.countries(connection);
+    const countries = await countryList(connection);
 
     const found = (value) =>
       countries.some(
@@ -346,16 +366,14 @@ export function createTouristVisaService({
       throw fail(400, 'COUNTRY_INVALID', 'Country, origin or destination is invalid');
     }
 
-    result.country_ar = (await repository.country(connection, result.country))?.country_ar;
+    result.country_ar = (await countryByName(connection, result.country))?.country_ar;
 
     if (!result.tourism_to_ar) {
-      result.tourism_to_ar = (await repository.country(connection, result.tourism_to))?.country_ar;
+      result.tourism_to_ar = (await countryByName(connection, result.tourism_to))?.country_ar;
     }
 
     if (!result.tourism_from_ar) {
-      result.tourism_from_ar = (
-        await repository.country(connection, result.tourism_from)
-      )?.country_ar;
+      result.tourism_from_ar = (await countryByName(connection, result.tourism_from))?.country_ar;
     }
 
     const approvers = await repository.approvers(connection);
@@ -446,18 +464,17 @@ export function createTouristVisaService({
         repository.list(connection, query, await types(connection)),
       ),
 
-    countries: () => withConnection(POOLS.LOW, (connection) => repository.countries(connection)),
+    countries: async () => [...(await countryList(null))],
 
-    country: (country) =>
-      withConnection(POOLS.LOW, async (connection) => {
-        const result = await repository.country(connection, country);
+    country: async (country) => {
+      const result = await countryByName(null, country);
 
-        if (!result) {
-          throw fail(404, 'NOT_FOUND', 'Country not found');
-        }
+      if (!result) {
+        throw fail(404, 'NOT_FOUND', 'Country not found');
+      }
 
-        return result;
-      }),
+      return result;
+    },
 
     employees: (query) =>
       withConnection(POOLS.LOW, (connection) => repository.employees(connection, query)),

@@ -216,7 +216,7 @@ function listWhere(filters, userId, employeeNumber, isHr) {
   };
   const where = `WHERE (:search IS NULL OR UPPER(TSF.REQUESTED_BY) LIKE UPPER(:search) ESCAPE '\\' OR
     UPPER(TSF.C_EMPLOYEE_NAME) LIKE UPPER(:search) ESCAPE '\\' OR UPPER(TSF.T_JOB_TITLE) LIKE UPPER(:search) ESCAPE '\\' OR
-    TO_CHAR(TSF.C_EMP_NO) LIKE :search) AND (UPPER(TSF.STATUS)=UPPER(:status) OR :status IS NULL)
+    TO_CHAR(TSF.C_EMP_NO) LIKE :search ESCAPE '\\') AND (UPPER(TSF.STATUS)=UPPER(:status) OR :status IS NULL)
     AND (TSF.PLANT=:plant OR :plant IS NULL) AND (TSF.T_DEPT=:transferDept OR :transferDept IS NULL)
     AND (TSF.C_DEPT=:currentDept OR :currentDept IS NULL) AND (TSF.T_JOB_TITLE=:jobTitle OR :jobTitle IS NULL)
     AND (TSF.MGR_DATE >= TO_DATE(:dateFrom,'YYYY-MM-DD') OR :dateFrom IS NULL)

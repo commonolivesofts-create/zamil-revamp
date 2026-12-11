@@ -48,3 +48,32 @@ test('the workflow monitor exports on HIGH but lists on LOW', async () => {
   await service.summary();
   assert.deepEqual(used, [POOLS.HIGH, POOLS.LOW]);
 });
+
+test('period-wise paging re-uses the scope it just read instead of rescanning the period', async () => {
+  const { createTtlCache } = await import('../src/shared/cache/ttlCache.js');
+  const reads = [];
+  const service = createPeriodwiseEmployeeService({
+    withConnection: async (_pool, work) => work({}),
+    repository: {
+      listScope: async (_connection, filters) => {
+        reads.push(filters);
+        return [];
+      },
+    },
+    today: () => '2026-12-11',
+    scopeCache: createTtlCache({ ttlMs: 60_000, maxEntries: 8 }),
+  });
+  const query = {
+    dateFrom: '2026-01-01',
+    dateTo: '2026-12-31',
+    department: null,
+    status: 'ALL',
+    page: 1,
+    pageSize: 25,
+  };
+  await service.report(query);
+  await service.report({ ...query, page: 2 });
+  assert.equal(reads.length, 1, 'the second page is served from the scope just read');
+  await service.report({ ...query, department: 'IT' });
+  assert.equal(reads.length, 2, 'different filters read their own scope');
+});

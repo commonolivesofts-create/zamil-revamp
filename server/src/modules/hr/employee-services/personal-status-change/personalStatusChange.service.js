@@ -3,6 +3,7 @@ import {
   withConnection as defaultWithConnection,
   withTransaction as defaultWithTransaction,
 } from '../../../../database/oracle.js';
+import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { parsePermission } from '../../../access-control/authorization.service.js';
 import {
   PersonalStatusError,
@@ -204,6 +205,8 @@ export const createPersonalStatusService = ({
   withTransaction = defaultWithTransaction,
   // `authorizationService.holds`; denies by default so a missing wiring never widens access.
   holds = async () => false,
+  // Reference data shared by every user (the position list).
+  lookupCache = null,
 } = {}) => {
   const read = (work) => withConnection(POOLS.LOW, work);
   const write = (work) => withTransaction(POOLS.LOW, work);
@@ -482,7 +485,11 @@ export const createPersonalStatusService = ({
     employees: (search) => read((connection) => repository.employees(connection, search)),
 
     // POSITION DATALIST
-    positions: () => read((connection) => repository.positions(connection)),
+    positions: async () => [
+      ...(await cachedLookup(lookupCache, 'personal-status:positions', () =>
+        read((connection) => repository.positions(connection)),
+      )),
+    ],
 
     // EMPLOYEE AUTO-FILL
     async autoFill(rawEmpNo) {
