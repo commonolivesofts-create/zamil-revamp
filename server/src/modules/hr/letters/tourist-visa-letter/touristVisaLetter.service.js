@@ -243,7 +243,7 @@ export function createTouristVisaService({
       const result = await repository.get(connection, uuid, await types(connection));
 
       if (!result) {
-        throw fail(404, 'NOT_FOUND', 'Tourist visa letter not found');
+        throw fail(404, 'RESOURCE_NOT_FOUND', 'Tourist visa letter not found');
       }
 
       return result;
@@ -427,7 +427,7 @@ export function createTouristVisaService({
         const previous = await repository.get(connection, uuid, schema);
 
         if (!previous) {
-          throw fail(404, 'NOT_FOUND', 'Tourist visa letter not found');
+          throw fail(404, 'RESOURCE_NOT_FOUND', 'Tourist visa letter not found');
         }
 
         if (
@@ -452,7 +452,7 @@ export function createTouristVisaService({
         const affected = await repository.remove(connection, uuid);
 
         if (!affected) {
-          throw fail(404, 'NOT_FOUND', 'Tourist visa letter not found');
+          throw fail(404, 'RESOURCE_NOT_FOUND', 'Tourist visa letter not found');
         }
 
         return { uuid };
@@ -470,7 +470,7 @@ export function createTouristVisaService({
       const result = await countryByName(null, country);
 
       if (!result) {
-        throw fail(404, 'NOT_FOUND', 'Country not found');
+        throw fail(404, 'RESOURCE_NOT_FOUND', 'Country not found');
       }
 
       return result;

@@ -128,7 +128,7 @@ export function createWarningLetterService({
       const row = await repository.read(connection, id);
 
       if (!row) {
-        throw fail(404, 'NOT_FOUND', 'Warning letter not found');
+        throw fail(404, 'RESOURCE_NOT_FOUND', 'Warning letter not found');
       }
 
       return row;
@@ -215,7 +215,7 @@ export function createWarningLetterService({
         const before = await repository.read(connection, id);
 
         if (!before) {
-          throw fail(404, 'NOT_FOUND', 'Warning letter not found');
+          throw fail(404, 'RESOURCE_NOT_FOUND', 'Warning letter not found');
         }
 
         const payload = validation(() =>
@@ -239,7 +239,7 @@ export function createWarningLetterService({
         const result = await repository.remove(connection, id);
 
         if (!result.rowsAffected) {
-          throw fail(404, 'NOT_FOUND', 'Warning letter not found');
+          throw fail(404, 'RESOURCE_NOT_FOUND', 'Warning letter not found');
         }
 
         return {

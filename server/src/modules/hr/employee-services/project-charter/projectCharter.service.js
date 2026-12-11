@@ -8,7 +8,7 @@ import { AppError } from '../../../../shared/errors/AppError.js';
 
 import * as defaultRepository from './projectCharter.repository.js';
 
-const missing = () => new AppError(404, 'NOT_FOUND', 'Project charter not found');
+const missing = () => new AppError(404, 'RESOURCE_NOT_FOUND', 'Project charter not found');
 
 const invalid = (field, message) =>
   new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [{ field, message }]);
@@ -167,7 +167,7 @@ export function createProjectCharterService({
         const found = await repository.findEmployee(c, id);
 
         if (!found) {
-          throw new AppError(404, 'NOT_FOUND', 'Employee not found');
+          throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Employee not found');
         }
 
         return found;

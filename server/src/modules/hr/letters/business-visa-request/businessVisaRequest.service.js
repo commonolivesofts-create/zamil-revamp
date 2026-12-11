@@ -13,7 +13,7 @@ import * as repo from './businessVisaRequest.repository.js';
 import { CHECKS, DATE_COLUMNS, TEXT_COLUMNS } from './businessVisaRequest.repository.js';
 import { DIVISIONS } from './businessVisaRequest.validation.js';
 
-const missing = () => new AppError(404, 'NOT_FOUND', 'Business visa request not found');
+const missing = () => new AppError(404, 'RESOURCE_NOT_FOUND', 'Business visa request not found');
 const locked = (status) =>
   new AppError(409, 'STATE_CONFLICT', `Request is ${status} and cannot be modified`);
 const invalidFile = (message) =>
@@ -236,7 +236,7 @@ export function createBusinessVisaRequestService({
         await editableHeader(connection, id);
         const document = await repository.document(connection, id, lineId);
         if (!document || !(await repository.deleteDocument(connection, id, lineId))) {
-          throw new AppError(404, 'NOT_FOUND', 'Document not found');
+          throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Document not found');
         }
         return document;
       });

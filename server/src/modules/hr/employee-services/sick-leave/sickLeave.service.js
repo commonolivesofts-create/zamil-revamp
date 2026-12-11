@@ -22,7 +22,7 @@ const bad = (msg) =>
 const conflict = (status) =>
   new AppError(409, 'STATE_CONFLICT', `Request is ${status} and cannot be modified`);
 
-const missing = () => new AppError(404, 'NOT_FOUND', 'Sick leave request not found');
+const missing = () => new AppError(404, 'RESOURCE_NOT_FOUND', 'Sick leave request not found');
 
 const deny = () => new AppError(403, 'FORBIDDEN', 'Access denied');
 
@@ -213,7 +213,7 @@ export function createSickLeaveService({
     const emp = await repository.findEmployee(connection, body.empNumber, self);
 
     if (!emp) {
-      throw new AppError(404, 'NOT_FOUND', 'Employee not found');
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Employee not found');
     }
 
     return {
@@ -460,7 +460,7 @@ export function createSickLeaveService({
         );
 
         if (!employee) {
-          throw new AppError(404, 'NOT_FOUND', 'Employee not found');
+          throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Employee not found');
         }
 
         return employee;
@@ -514,7 +514,7 @@ export function createSickLeaveService({
         file = await repository.attachment(connection, id, attachmentId);
 
         if (!file) {
-          throw new AppError(404, 'NOT_FOUND', 'Attachment not found');
+          throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Attachment not found');
         }
 
         await repository.deleteAttachment(connection, id, attachmentId);

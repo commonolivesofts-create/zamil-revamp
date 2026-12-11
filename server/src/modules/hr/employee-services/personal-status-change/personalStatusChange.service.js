@@ -26,7 +26,7 @@ const defaultRepository = createPersonalStatusRepository();
 const VIEW = parsePermission('HR.PERSONNEL_RECORD_CHANGES', 'VIEW');
 
 const notFound = () =>
-  new PersonalStatusError(404, 'NOT_FOUND', 'Personnel record change not found');
+  new PersonalStatusError(404, 'RESOURCE_NOT_FOUND', 'Personnel record change not found');
 
 const noEmployee = () =>
   new PersonalStatusError(404, 'EMP_NOT_FOUND', 'No Data Available for given Employee Number');

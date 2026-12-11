@@ -68,7 +68,7 @@ export function createRequisitionService({
   const read = (fn) => withConnection(POOLS.LOW, fn);
   const lookup = (key, fn) => cachedLookup(lookupCache, `requisition:${key}`, () => read(fn));
 
-  const notFound = () => new AppError(404, 'NOT_FOUND', 'Requisition not found');
+  const notFound = () => new AppError(404, 'RESOURCE_NOT_FOUND', 'Requisition not found');
 
   const rejectFormStatus = (body) => {
     if (body.ticketStatus !== undefined) {
@@ -623,14 +623,14 @@ export function createRequisitionService({
       const attachment = await read((connection) =>
         repository.findAttachment(connection, { requisitionId, attachmentId }),
       );
-      if (!attachment) throw new AppError(404, 'NOT_FOUND', 'Attachment not found');
+      if (!attachment) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Attachment not found');
 
       await withTransaction(POOLS.LOW, async (connection) => {
         const removed = await repository.deleteAttachment(connection, {
           requisitionId,
           attachmentId,
         });
-        if (!removed) throw new AppError(404, 'NOT_FOUND', 'Attachment not found');
+        if (!removed) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Attachment not found');
       });
 
       // The DB row is authoritative; a failed physical removal only orphans a file on disk.
@@ -674,7 +674,7 @@ export function createRequisitionService({
       const requestor = await read((connection) =>
         repository.findRequestor(connection, actor.employeeNumber),
       );
-      if (!requestor) throw new AppError(404, 'NOT_FOUND', 'Employee record not found');
+      if (!requestor) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Employee record not found');
       return requestor;
     },
 
@@ -722,7 +722,8 @@ export function createRequisitionService({
           supervisorEmployeeNumber: String(actor.employeeNumber),
         });
       });
-      if (totalPackage === null) throw new AppError(404, 'NOT_FOUND', 'Employee not found');
+      if (totalPackage === null)
+        throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Employee not found');
       return { fullName, totalPackage };
     },
 
