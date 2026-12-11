@@ -35,7 +35,8 @@ export function createProbationEvaluationWorkflowHandler({
 
     async canView(connection, { userId, recordKey }) {
       const headerId = headerIdOf(recordKey);
-      if (!headerId || !(await holds(userId, PROBATION_VIEW))) return false;
+      // On the engine's connection (see authorizationService.holds: never a second one).
+      if (!headerId || !(await holds(userId, PROBATION_VIEW, { connection }))) return false;
       const facts = await repository.findAccessFacts(connection, headerId);
       if (!facts) return false;
 

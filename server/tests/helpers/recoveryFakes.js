@@ -26,10 +26,16 @@ export function installRecovery(store) {
           t.createdAt.getTime() > nowMs() - seconds * 1000,
       );
     },
-    async revokeOutstandingTokens(_c, { userId, actionType, actorUserId }) {
+    async revokeOutstandingTokens(_c, { userId, actionType, actorUserId, exceptTokenId = null }) {
       let count = 0;
       for (const t of tokens()) {
-        if (t.userId === userId && t.actionType === actionType && !t.consumedAt && !t.revokedAt) {
+        if (
+          t.userId === userId &&
+          t.actionType === actionType &&
+          !t.consumedAt &&
+          !t.revokedAt &&
+          t.tokenId !== exceptTokenId
+        ) {
           Object.assign(t, { revokedAt: store.now(), updatedBy: actorUserId });
           count += 1;
         }
@@ -50,6 +56,12 @@ export function installRecovery(store) {
       };
       tokens().push(token);
       return { tokenId: token.tokenId, expiresAt: token.expiresAt };
+    },
+    async deleteToken(_c, tokenId) {
+      const index = tokens().findIndex((t) => t.tokenId === tokenId);
+      if (index === -1) return false;
+      tokens().splice(index, 1);
+      return true;
     },
     async findToken(_c, tokenHash) {
       const t = tokens().find((x) => x.tokenHash === tokenHash.toString('hex'));

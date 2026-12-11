@@ -137,21 +137,38 @@ export function createApprovalsService({
     }
   }
 
-  async function requireVisible(c, actor, instanceId) {
+  /**
+   * The viewer's monitoring and recovery rights. canMonitor/canRecover each take their own pooled
+   * connection, so they are resolved BEFORE the caller takes one: acquiring a second connection
+   * while holding the first lets concurrent request pages exhaust the pool and wait on each other
+   * until the queue times out. The two run in parallel (neither waits while holding the other).
+   */
+  async function rightsOf(actor) {
+    const [monitor, recover] = await Promise.all([canMonitor(actor), canRecover(actor)]);
+    return { monitor: monitor === true, recover: recover === true };
+  }
+
+  /** The request page for `actor`, with the rights resolved before the connection is taken. */
+  async function viewDetail(actor, instanceId) {
+    const rights = await rightsOf(actor);
+    return read((c) => detail(c, actor, instanceId, rights));
+  }
+
+  async function requireVisible(c, actor, instanceId, rights) {
     const instance = await repository.findRequest(c, instanceId);
     if (!instance) throw notFound('Request');
     if (
       !(await repository.isParticipant(c, instanceId, actor.userId)) &&
-      !(await canMonitor(actor)) &&
-      !(await canRecover(actor))
+      !rights.monitor &&
+      !rights.recover
     ) {
       throw notFound('Request'); // no existence oracle for other people's requests
     }
     return instance;
   }
 
-  async function detail(c, actor, instanceId) {
-    const instance = await requireVisible(c, actor, instanceId);
+  async function detail(c, actor, instanceId, rights) {
+    const instance = await requireVisible(c, actor, instanceId, rights);
     const [{ config, levels }, stages, tasks, actions, rfis, unreadFyiIds] = await Promise.all([
       levelDesigns(c, instance),
       repository.listStages(c, instanceId),
@@ -161,7 +178,7 @@ export function createApprovalsService({
       repository.unreadFyisOf(c, instanceId, actor.userId),
     ]);
     const openRfi = rfis.find((r) => r.status === 'OPEN') ?? null;
-    const admin = await canRecover(actor);
+    const admin = rights.recover;
     const mine = tasks.find((t) => t.status === 'OPEN' && t.holderUserId === actor.userId) ?? null;
     let myTask = null;
     if (mine) {
@@ -464,7 +481,7 @@ export function createApprovalsService({
       { event: 'WF2_DECISION', taskId, action, actorUserId: actor.userId },
       'Workflow V2 decision',
     );
-    return read((c) => detail(c, actor, instanceId));
+    return viewDetail(actor, instanceId);
   }
 
   const LISTS = {
@@ -612,7 +629,7 @@ export function createApprovalsService({
       { event: `WF2_TASK_${kind}`, taskId, toUserId, actorUserId: actor.userId },
       'Workflow V2 task transferred',
     );
-    return read((c) => detail(c, actor, instanceId));
+    return viewDetail(actor, instanceId);
   }
 
   /** Locks the request of a task or RFI and returns it fresh. */
@@ -716,7 +733,7 @@ export function createApprovalsService({
       return instance.instanceId;
     });
     await mailer.send(queued);
-    return read((c) => detail(c, actor, instanceId));
+    return viewDetail(actor, instanceId);
   }
 
   /** Answer (only the person asked, exactly once); the asking task can then be decided again. */
@@ -769,7 +786,7 @@ export function createApprovalsService({
       return instance.instanceId;
     });
     await mailer.send(queued);
-    return read((c) => detail(c, actor, instanceId));
+    return viewDetail(actor, instanceId);
   }
 
   /** Withdraw an open question (the asker, or an administrator when nobody can answer). */
@@ -797,7 +814,7 @@ export function createApprovalsService({
       });
       return instance.instanceId;
     });
-    return read((c) => detail(c, actor, instanceId));
+    return viewDetail(actor, instanceId);
   }
 
   /**
@@ -906,7 +923,7 @@ export function createApprovalsService({
       { event: 'WF2_CANCELLED_OR_WITHDRAWN', instanceId, actorUserId: actor.userId },
       'Workflow V2 request withdrawn or cancelled',
     );
-    return read((c) => detail(c, actor, instanceId));
+    return viewDetail(actor, instanceId);
   }
 
   return {
@@ -917,13 +934,14 @@ export function createApprovalsService({
     /** Marks the user's FYI items of a request as read. */
     async markFyiRead(actor, instanceId) {
       const at = clock().toISOString();
+      const rights = await rightsOf(actor);
       await write(async (c) => {
-        await requireVisible(c, actor, instanceId);
+        await requireVisible(c, actor, instanceId, rights);
         for (const fyiId of await repository.unreadFyisOf(c, instanceId, actor.userId)) {
           await repository.markFyiRead(c, fyiId, { userId: actor.userId, at });
         }
       });
-      return read((c) => detail(c, actor, instanceId));
+      return viewDetail(actor, instanceId);
     },
     transfer,
     /** People a task can be passed to (active accounts of current employees). */
@@ -938,7 +956,7 @@ export function createApprovalsService({
         LISTS[tab](c, actor.userId, { limit: pageSize, offset: (page - 1) * pageSize }),
       );
     },
-    getRequest: (actor, instanceId) => read((c) => detail(c, actor, instanceId)),
+    getRequest: (actor, instanceId) => viewDetail(actor, instanceId),
     decide,
   };
 }

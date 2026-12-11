@@ -34,7 +34,12 @@ try {
 // Listen as soon as the pools exist. The readiness probe below only logs; awaiting it first kept
 // the port closed for several seconds after every (watch-mode) start, during which the dev proxy
 // answered 502 to session checks and sign-ins.
-const server = createApp().listen(config.port, config.http.host, (error) => {
+// Background work started by requests (anonymous self-service recovery) is tracked here so a
+// graceful shutdown can let it finish before the database pools close.
+const backgroundTasks = new Set();
+
+const app = createApp(config, { api: { backgroundTasks } });
+const server = app.listen(config.port, config.http.host, (error) => {
   if (error) {
     logger.fatal({ err: error }, 'HTTP server failed to start');
     process.exit(1);
@@ -59,6 +64,7 @@ async function shutdown(signal) {
   process.exit(
     await shutdownGracefully({
       server,
+      backgroundTasks,
       closeResources: closeDatabase,
       timeoutMs: config.shutdownTimeoutMs,
     }),

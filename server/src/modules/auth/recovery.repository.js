@@ -28,16 +28,35 @@ export async function hasRecentToken(connection, { userId, actionType, seconds }
   return result.rows[0].N > 0;
 }
 
-/** Revokes every outstanding (unconsumed, unrevoked) token of one type for a user. */
-export async function revokeOutstandingTokens(connection, { userId, actionType, actorUserId }) {
+/**
+ * Revokes every outstanding (unconsumed, unrevoked) token of one type for a user, except
+ * `exceptTokenId` (the token just delivered) when given.
+ */
+export async function revokeOutstandingTokens(
+  connection,
+  { userId, actionType, actorUserId, exceptTokenId = null },
+) {
   const result = await connection.execute(
     `UPDATE xx_zrv_account_action_tokens
         SET revoked_at = ${UTC_NOW}, updated_at = ${UTC_NOW}, updated_by = :actorUserId
       WHERE user_id = :userId AND action_type = :actionType
-        AND consumed_at IS NULL AND revoked_at IS NULL`,
-    { userId, actionType, actorUserId },
+        AND consumed_at IS NULL AND revoked_at IS NULL
+        AND (:exceptTokenId IS NULL OR action_token_id <> :exceptTokenId)`,
+    { userId, actionType, actorUserId, exceptTokenId },
   );
   return result.rowsAffected;
+}
+
+/**
+ * Removes a token whose delivery failed, so the account is exactly as before the request (no
+ * usable token, no issuance counted by the cooldown). Returns whether the row existed.
+ */
+export async function deleteToken(connection, tokenId) {
+  const result = await connection.execute(
+    'DELETE FROM xx_zrv_account_action_tokens WHERE action_token_id = :tokenId',
+    { tokenId },
+  );
+  return result.rowsAffected === 1;
 }
 
 export async function insertToken(

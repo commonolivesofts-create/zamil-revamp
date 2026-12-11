@@ -78,6 +78,9 @@ const poolSchema = (prefix, defaults) => ({
     .default(defaults.max),
   [`${prefix}_QUEUE_MAX`]: Joi.number().integer().min(0).default(defaults.queueMax),
   [`${prefix}_QUEUE_TIMEOUT_MS`]: Joi.number().integer().min(1).default(defaults.queueTimeoutMs),
+  // Longest a single database round trip may run before the driver cancels it (0 = no limit).
+  // A slow statement otherwise holds one of the pool's few connections until it finishes.
+  [`${prefix}_CALL_TIMEOUT_MS`]: Joi.number().integer().min(0).default(defaults.callTimeoutMs),
 });
 
 const envSchema = Joi.object({
@@ -124,8 +127,20 @@ const envSchema = Joi.object({
   ORACLE_CONNECT_TIMEOUT_S: Joi.number().integer().min(1).default(15),
   ORACLE_STMT_CACHE_SIZE: Joi.number().integer().min(0).default(30),
   ORACLE_POOL_STATISTICS: Joi.boolean().default(true),
-  ...poolSchema('ORACLE_LOW', { min: 1, max: 8, queueMax: 50, queueTimeoutMs: 10000 }),
-  ...poolSchema('ORACLE_HIGH', { min: 0, max: 2, queueMax: 10, queueTimeoutMs: 30000 }),
+  ...poolSchema('ORACLE_LOW', {
+    min: 1,
+    max: 8,
+    queueMax: 50,
+    queueTimeoutMs: 10000,
+    callTimeoutMs: 30000,
+  }),
+  ...poolSchema('ORACLE_HIGH', {
+    min: 0,
+    max: 2,
+    queueMax: 10,
+    queueTimeoutMs: 30000,
+    callTimeoutMs: 120000,
+  }),
 
   // Session cookie. The __Host- prefix requires Secure, Path=/ and no Domain attribute.
   AUTH_SESSION_COOKIE_NAME: Joi.string()
@@ -147,6 +162,9 @@ const envSchema = Joi.object({
   // Per-client-IP login attempt limit (in-process; complements the per-account lockout).
   AUTH_LOGIN_RATE_LIMIT_MAX: Joi.number().integer().min(1).default(60),
   AUTH_LOGIN_RATE_LIMIT_WINDOW_S: Joi.number().integer().min(1).default(60),
+  // Anonymous self-service recovery requests processed at once / waiting; more are dropped.
+  AUTH_RECOVERY_MAX_CONCURRENT: Joi.number().integer().min(1).max(20).default(2),
+  AUTH_RECOVERY_MAX_QUEUED: Joi.number().integer().min(0).max(1000).default(20),
   // Argon2id cost for newly created hashes. Verification reads the cost from each stored hash.
   AUTH_ARGON2_MEMORY_KIB: Joi.number().integer().min(ARGON2_MIN_MEMORY_KIB).default(19456),
   AUTH_ARGON2_PASSES: Joi.number().integer().min(ARGON2_MIN_PASSES).max(16).default(2),
@@ -337,6 +355,7 @@ const poolConfig = (value, prefix) =>
     poolMax: value[`${prefix}_POOL_MAX`],
     queueMax: value[`${prefix}_QUEUE_MAX`],
     queueTimeout: value[`${prefix}_QUEUE_TIMEOUT_MS`],
+    callTimeoutMs: value[`${prefix}_CALL_TIMEOUT_MS`],
   });
 
 /**
@@ -437,6 +456,10 @@ export function loadConfig(env) {
       loginRateLimit: Object.freeze({
         max: value.AUTH_LOGIN_RATE_LIMIT_MAX,
         windowMs: value.AUTH_LOGIN_RATE_LIMIT_WINDOW_S * 1000,
+      }),
+      recoveryConcurrency: Object.freeze({
+        maxRunning: value.AUTH_RECOVERY_MAX_CONCURRENT,
+        maxQueued: value.AUTH_RECOVERY_MAX_QUEUED,
       }),
       argon2: Object.freeze({
         memoryKiB: value.AUTH_ARGON2_MEMORY_KIB,

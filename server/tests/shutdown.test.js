@@ -62,3 +62,37 @@ describe('graceful shutdown', () => {
     assert.equal(exitCode, 1);
   });
 });
+
+describe('graceful shutdown with background work', () => {
+  it('waits for tracked background work before closing resources', async () => {
+    const { server } = await startServer();
+    const order = [];
+    let finishWork;
+    const work = new Promise((resolve) => {
+      finishWork = resolve;
+    }).then(() => order.push('background-finished'));
+    const backgroundTasks = new Set([work]);
+    work.finally(() => backgroundTasks.delete(work));
+
+    const exitCode = shutdownGracefully({
+      server,
+      backgroundTasks,
+      closeResources: async () => order.push('resources-closed'),
+      timeoutMs: 2000,
+    });
+    setTimeout(finishWork, 50);
+    assert.equal(await exitCode, 0);
+    assert.deepEqual(order, ['background-finished', 'resources-closed']);
+  });
+
+  it('still respects the deadline when background work never finishes', async () => {
+    const { server } = await startServer();
+    const exitCode = await shutdownGracefully({
+      server,
+      backgroundTasks: new Set([new Promise(() => {})]),
+      closeResources: async () => {},
+      timeoutMs: 100,
+    });
+    assert.equal(exitCode, 1);
+  });
+});

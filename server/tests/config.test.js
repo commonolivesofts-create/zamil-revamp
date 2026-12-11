@@ -199,9 +199,20 @@ describe('Oracle configuration', () => {
       poolMax: 8,
       queueMax: 50,
       queueTimeout: 10000,
+      callTimeoutMs: 30000,
     });
     assert.equal(pools.HIGH.alias, 'example_high');
     assert.equal(pools.HIGH.poolMax, 3);
+    assert.equal(pools.HIGH.callTimeoutMs, 120000);
+  });
+
+  it('lets each pool set or disable its call timeout', () => {
+    const { pools } = loadConfig(
+      env({ ORACLE_LOW_CALL_TIMEOUT_MS: '0', ORACLE_HIGH_CALL_TIMEOUT_MS: '600000' }),
+    ).database;
+    assert.equal(pools.LOW.callTimeoutMs, 0);
+    assert.equal(pools.HIGH.callTimeoutMs, 600000);
+    assert.throws(() => loadConfig(env({ ORACLE_LOW_CALL_TIMEOUT_MS: '-1' })), /CALL_TIMEOUT/);
   });
 
   it('rejects a pool whose maximum is below its minimum', () => {

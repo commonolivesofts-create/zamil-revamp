@@ -231,7 +231,9 @@ export function createPeriodwiseEmployeeService({
   withConnection = defaultWithConnection,
   today = utcTodayIso,
 } = {}) {
-  const read = (work) => withConnection(POOLS.LOW, work);
+  // An analytical report over the employee master (and its exports): the HIGH pool, which is
+  // reserved for reporting, so it never competes with sign-ins and form saves on LOW.
+  const read = (work) => withConnection(POOLS.HIGH, work);
   return {
     /**
      * One page of rows (after refinements, sorted) and the summary of the full scope, which

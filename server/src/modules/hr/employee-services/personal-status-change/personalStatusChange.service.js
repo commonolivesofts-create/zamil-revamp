@@ -298,8 +298,13 @@ export const createPersonalStatusService = ({
   /**
    * Record-level access: the creator, an HR user (fail-closed XXZP_HR check), or a user in the
    * employee's department who holds HR.PERSONNEL_RECORD_CHANGES:VIEW. Other records are 403.
+   * `viewHeld` (that VIEW permission) is resolved by viewPermission() BEFORE the caller takes its
+   * connection: holds() needs its own pooled connection, and acquiring it while holding one (here
+   * even under a FOR UPDATE row lock) lets concurrent requests exhaust the pool and wait on each
+   * other until the queue times out.
    */
-  const authorizeRecord = async (connection, actor, facts) => {
+  const viewPermission = (actor) => holds(actor.userId, VIEW);
+  const authorizeRecord = async (connection, actor, facts, viewHeld) => {
     if (
       String(facts.CREATED_BY) === actor.userId ||
       String(facts.CREATED_BY) === String(actor.employeeNumber)
@@ -314,7 +319,7 @@ export const createPersonalStatusService = ({
         actorEmployeeNumber: actor.employeeNumber,
         subjectEmployeeNumber: facts.EMP_NO,
       })) &&
-      (await holds(actor.userId, VIEW))
+      viewHeld
     ) {
       return;
     }
@@ -322,14 +327,14 @@ export const createPersonalStatusService = ({
     throw forbidden();
   };
 
-  const lockForWrite = async (connection, actor, headerId, action) => {
+  const lockForWrite = async (connection, actor, headerId, action, viewHeld) => {
     const facts = await repository.lockRow(connection, headerId);
 
     if (!facts) {
       throw notFound();
     }
 
-    await authorizeRecord(connection, actor, facts);
+    await authorizeRecord(connection, actor, facts, viewHeld);
 
     if (String(facts.STATUS ?? '').toUpperCase() !== 'DRAFT') {
       throw notDraft(action);
@@ -373,6 +378,7 @@ export const createPersonalStatusService = ({
     async read(rawId, auth) {
       const headerId = positiveId(rawId);
       const actor = actorOf(auth);
+      const viewHeld = await viewPermission(actor);
 
       return read(async (connection) => {
         const row = await repository.read(headerId, connection);
@@ -381,7 +387,7 @@ export const createPersonalStatusService = ({
           throw notFound();
         }
 
-        await authorizeRecord(connection, actor, row);
+        await authorizeRecord(connection, actor, row, viewHeld);
 
         return mapRecord(row);
       });
@@ -392,9 +398,10 @@ export const createPersonalStatusService = ({
     async update(rawId, body, auth) {
       const headerId = positiveId(rawId);
       const actor = actorOf(auth);
+      const viewHeld = await viewPermission(actor);
 
       return write(async (connection) => {
-        const facts = await lockForWrite(connection, actor, headerId, 'updated');
+        const facts = await lockForWrite(connection, actor, headerId, 'updated', viewHeld);
 
         const employeeChanged = String(facts.EMP_NO ?? '') !== String(body?.empNo ?? '');
 
@@ -429,9 +436,10 @@ export const createPersonalStatusService = ({
     async delete(rawId, auth) {
       const headerId = positiveId(rawId);
       const actor = actorOf(auth);
+      const viewHeld = await viewPermission(actor);
 
       return write(async (connection) => {
-        await lockForWrite(connection, actor, headerId, 'deleted');
+        await lockForWrite(connection, actor, headerId, 'deleted', viewHeld);
 
         const result = await repository.delete(connection, headerId);
 

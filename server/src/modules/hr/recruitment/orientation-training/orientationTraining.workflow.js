@@ -109,7 +109,9 @@ export function createOrientationTrainingWorkflowHandler({
       const table = repository.TABLES.N;
       const header = await repository.findHeader(connection, table, headerId);
       if (!header) return false;
-      if (!(await holds(userId, ORIENTATION_VIEW))) return false;
+      // On the engine's connection: a second pooled connection taken while this one is held lets
+      // concurrent request pages exhaust the pool (see authorizationService.holds).
+      if (!(await holds(userId, ORIENTATION_VIEW, { connection }))) return false;
       if (await repository.isHrUser(connection, userId)) return true;
 
       const employeeNumber = await repository.findEmployeeNumberForUser(connection, userId);
@@ -128,7 +130,7 @@ export function createOrientationTrainingWorkflowHandler({
           actorEmployeeNumber: employeeNumber,
           subjectEmployeeNumber: header.empNo,
         })) &&
-        (await holds(userId, ORIENTATION_VIEW))
+        (await holds(userId, ORIENTATION_VIEW, { connection }))
       ) {
         return true;
       }

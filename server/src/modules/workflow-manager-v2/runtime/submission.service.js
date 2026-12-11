@@ -105,18 +105,32 @@ export function createSubmissionService({
       }
     });
 
-  /** Throws a refusal and records it as an exception administrators can act on. */
+  /**
+   * Throws a refusal and records it as an exception administrators can act on. The record is a
+   * separate transaction (it must survive the caller's rollback), so it is started but NOT
+   * awaited: submit() runs on the caller's connection, often inside its transaction, and waiting
+   * for a second pooled connection while holding that one lets concurrent submissions exhaust the
+   * pool and wait on each other until the queue times out. Started now, it gets a connection at
+   * the latest once the caller's transaction ends; record() logs its own failures.
+   */
   async function refuse(context, code, message, detail) {
-    await record({
-      formId: context.formId,
-      eventCode: context.eventCode,
-      keyJson: context.keyJson ?? null,
-      keyHash: context.keyHash ?? null,
-      errorCode: code,
-      message,
-      detail,
-      createdBy: context.actorUserId,
-    });
+    // Not awaited (it needs its own connection, which must not be taken while the caller's
+    // transaction holds one); any failure is caught here, because an unhandled rejection would
+    // stop the server.
+    Promise.resolve()
+      .then(() =>
+        record({
+          formId: context.formId,
+          eventCode: context.eventCode,
+          keyJson: context.keyJson ?? null,
+          keyHash: context.keyHash ?? null,
+          errorCode: code,
+          message,
+          detail,
+          createdBy: context.actorUserId,
+        }),
+      )
+      .catch((error) => logger.error({ err: error, code }, 'Workflow V2 exception not recorded'));
     logger.warn({ formId: context.formId, code }, 'Workflow V2 submission refused');
     throw cannotStart(
       code,

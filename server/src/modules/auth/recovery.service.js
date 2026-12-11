@@ -26,8 +26,8 @@ import { base32Encode, otpauthUri, verifyTotp } from './totp.js';
  * Tokens: PASSWORD_SETUP 24 h, PASSWORD_RESET 30 min, MFA_RECOVERY 15 min; 256-bit random, only the
  * SHA-256 digest stored; single use (atomic guarded UPDATE); one outstanding per user and type
  * (issuance locks the user row and revokes the previous one); never returned by any API. A token is
- * created only together with an accepted delivery: the channel is called inside the issuing
- * transaction, so a failed delivery leaves no usable token.
+ * kept only together with an accepted delivery: the channel is called between two short
+ * transactions (never inside one), and a failed delivery deletes the new token again.
  *
  * Authority:
  *   - Self-service password reset: ordinary employees and the Super Administrator (pinned address).
@@ -89,8 +89,13 @@ export function createRecoveryService({
   keyring = null,
   issuer = PRODUCT.name,
   argon2Cost,
-  // Optional Set that tracks background self-service work (tests await it; production ignores it).
+  // Set that tracks background self-service work: tests await it, and shutdown drains it before
+  // the database pools close (server.js passes the same Set to shutdownGracefully).
   backgroundTasks = null,
+  // Anonymous self-service requests run in the background with at most `maxRunning` at a time and
+  // `maxQueued` waiting; beyond that a request is dropped (same response), so a flood of requests
+  // cannot occupy the database pool or the SMTP connection.
+  selfServiceConcurrency = { maxRunning: 2, maxQueued: 20 },
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
 }) {
@@ -125,8 +130,18 @@ export function createRecoveryService({
   // --- Issuance -----------------------------------------------------------------------------------
 
   /**
-   * Creates a token and hands it to the delivery channel inside one transaction. Throws
-   * DeliveryUnavailable (nothing persisted) or Throttled. `actorUserId` null = anonymous request.
+   * Creates a token and hands it to the delivery channel. Throws DeliveryUnavailable (nothing left
+   * behind) or Throttled. `actorUserId` null = anonymous request.
+   *
+   * The send can take up to a minute, so it runs OUTSIDE any transaction (it used to hold a pooled
+   * connection and the user's row lock, blocking that user's sign-in and lockout updates):
+   *   1. a short transaction locks the user, applies the cooldown and inserts the new token;
+   *   2. the token is delivered;
+   *   3. a short transaction then, on success, revokes the user's previous tokens of the type and
+   *      audits the issuance; on failure the new token is deleted, so a failed delivery still
+   *      leaves no usable token and counts nothing towards the cooldown.
+   * Until step 3 the new token exists but is known only to the channel; the cooldown committed in
+   * step 1 keeps concurrent requests for the same user and type from issuing a second one.
    */
   async function issueToken(account, actionType, { actorUserId, context, details = {} }) {
     const recipient = delivery.resolveRecipient(account, actionType);
@@ -136,62 +151,41 @@ export function createRecoveryService({
       ? { actorType: ACTOR_TYPES.USER, actorUserId }
       : { actorType: ACTOR_TYPES.ANONYMOUS };
     const token = generateSessionToken();
+
+    const issued = await withTransaction(POOLS.LOW, async (c) => {
+      if (!(await recoveryRepository.lockUser(c, account.userId))) throw conflict();
+      const cooldownSeconds = ACTION_TOKEN_POLICY.issueCooldownMs / 1000;
+      if (
+        await recoveryRepository.hasRecentToken(c, {
+          userId: account.userId,
+          actionType,
+          seconds: cooldownSeconds,
+        })
+      ) {
+        throw new Throttled();
+      }
+      return recoveryRepository.insertToken(c, {
+        userId: account.userId,
+        actionType,
+        tokenHash: hashSessionToken(token),
+        lifetimeSeconds: ACTION_TOKEN_POLICY.lifetimeMs[actionType] / 1000,
+        actorUserId,
+      });
+    });
+
     try {
-      return await withTransaction(POOLS.LOW, async (c) => {
-        if (!(await recoveryRepository.lockUser(c, account.userId))) throw conflict();
-        const cooldownSeconds = ACTION_TOKEN_POLICY.issueCooldownMs / 1000;
-        if (
-          await recoveryRepository.hasRecentToken(c, {
-            userId: account.userId,
-            actionType,
-            seconds: cooldownSeconds,
-          })
-        ) {
-          throw new Throttled();
-        }
-        const previousTokensRevoked = await recoveryRepository.revokeOutstandingTokens(c, {
-          userId: account.userId,
-          actionType,
-          actorUserId,
-        });
-        const issued = await recoveryRepository.insertToken(c, {
-          userId: account.userId,
-          actionType,
-          tokenHash: hashSessionToken(token),
-          lifetimeSeconds: ACTION_TOKEN_POLICY.lifetimeMs[actionType] / 1000,
-          actorUserId,
-        });
-        await auditService.record(c, {
-          eventCode: AUDIT_EVENTS.ACTION_TOKEN_ISSUED,
-          outcome: AUDIT_OUTCOMES.SUCCESS,
-          ...actor,
-          subjectUserId: account.userId,
-          target: { type: 'ACTION_TOKEN', id: issued.tokenId },
-          reasonCode: actionType,
-          details: { recipientSource: recipient.source, previousTokensRevoked, ...details },
-          context,
-        });
-        // Last step: if the provider refuses, the transaction (token and audit row) rolls back.
-        try {
-          await delivery.deliver({
-            purpose: actionType,
-            recipient,
-            userId: account.userId,
-            employeeNumber: account.employeeNumber,
-            token,
-            expiresAt: issued.expiresAt,
-          });
-        } catch (error) {
-          throw error instanceof DeliveryUnavailable
-            ? error
-            : new DeliveryUnavailable('DELIVERY_FAILED');
-        }
-        return issued;
+      await delivery.deliver({
+        purpose: actionType,
+        recipient,
+        userId: account.userId,
+        employeeNumber: account.employeeNumber,
+        token,
+        expiresAt: issued.expiresAt,
       });
     } catch (error) {
-      // Only channel failures are delivery failures; anything else (e.g. Oracle) propagates.
-      if (!(error instanceof DeliveryUnavailable)) throw error;
-      const { reason } = error;
+      // Every send failure removes the token; only channel failures keep their own reason.
+      const reason = error instanceof DeliveryUnavailable ? error.reason : 'DELIVERY_FAILED';
+      await discardUndelivered(issued.tokenId, actionType);
       // No error object: provider errors may echo addresses; tokens and links are never logged.
       logger.error({ actionType, reason }, 'Action token delivery failed');
       await auditService.recordIndependently({
@@ -204,6 +198,48 @@ export function createRecoveryService({
         context,
       });
       throw new DeliveryUnavailable(reason);
+    }
+
+    try {
+      await withTransaction(POOLS.LOW, async (c) => {
+        await recoveryRepository.lockUser(c, account.userId);
+        const previousTokensRevoked = await recoveryRepository.revokeOutstandingTokens(c, {
+          userId: account.userId,
+          actionType,
+          actorUserId,
+          exceptTokenId: issued.tokenId,
+        });
+        await auditService.record(c, {
+          eventCode: AUDIT_EVENTS.ACTION_TOKEN_ISSUED,
+          outcome: AUDIT_OUTCOMES.SUCCESS,
+          ...actor,
+          subjectUserId: account.userId,
+          target: { type: 'ACTION_TOKEN', id: issued.tokenId },
+          reasonCode: actionType,
+          details: { recipientSource: recipient.source, previousTokensRevoked, ...details },
+          context,
+        });
+      });
+    } catch (error) {
+      // The message is out and its token is valid; only the bookkeeping failed. Older tokens of
+      // the type still expire on their own (at most the type's lifetime).
+      logger.error(
+        { err: error, actionType, tokenId: issued.tokenId },
+        'Action token delivered but its issuance could not be finalised',
+      );
+    }
+    return issued;
+  }
+
+  /** Removes a token that could not be delivered (best effort: nobody ever saw it). */
+  async function discardUndelivered(tokenId, actionType) {
+    try {
+      await withTransaction(POOLS.LOW, (c) => recoveryRepository.deleteToken(c, tokenId));
+    } catch (error) {
+      logger.error(
+        { err: error, actionType, tokenId },
+        'Undelivered action token could not be removed',
+      );
     }
   }
 
@@ -494,6 +530,31 @@ export function createRecoveryService({
     }
   }
 
+  // Runs background self-service work at most `maxRunning` at a time; a request arriving while
+  // `maxQueued` are already waiting is dropped and only logged (auditing it would itself add the
+  // database load this gate exists to bound). The response is the same either way.
+  const waiting = [];
+  let running = 0;
+  function selfServiceGate(work) {
+    const { maxRunning, maxQueued } = selfServiceConcurrency;
+    if (running >= maxRunning && waiting.length >= maxQueued) {
+      logger.warn({ running, waiting: waiting.length }, 'Self-service recovery request dropped');
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const start = () => {
+        running += 1;
+        work().finally(() => {
+          running -= 1;
+          waiting.shift()?.();
+          resolve();
+        });
+      };
+      if (running < maxRunning) start();
+      else waiting.push(start);
+    });
+  }
+
   return {
     TOKEN_TYPES,
 
@@ -506,9 +567,11 @@ export function createRecoveryService({
     requestSelfService(input, context) {
       // Uniform for every username: without a channel nothing can ever be sent.
       if (!delivery.configured) throw deliveryUnavailable();
-      const completion = processSelfService(input, context).catch((error) => {
-        logger.error({ errorName: error?.name }, 'Self-service recovery request failed');
-      });
+      const completion = selfServiceGate(() =>
+        processSelfService(input, context).catch((error) => {
+          logger.error({ errorName: error?.name }, 'Self-service recovery request failed');
+        }),
+      );
       if (backgroundTasks) {
         backgroundTasks.add(completion);
         completion.finally(() => backgroundTasks.delete(completion));

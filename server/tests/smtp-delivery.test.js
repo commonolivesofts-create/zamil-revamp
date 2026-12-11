@@ -490,3 +490,58 @@ describe('SMTP delivery through the recovery API (fake transport)', () => {
     }
   });
 });
+
+describe('OAuth token request limits', () => {
+  it('shares one in-flight request between concurrent callers', async () => {
+    let calls = 0;
+    let respond;
+    const get = createOAuthTokenProvider(OAUTH, {
+      fetchImpl: () => {
+        calls += 1;
+        return new Promise((resolve) => {
+          respond = () =>
+            resolve({
+              ok: true,
+              status: 200,
+              json: async () => ({ access_token: 'at', expires_in: 3600 }),
+            });
+        });
+      },
+    });
+    const both = Promise.all([get(), get(true)]);
+    respond();
+    const [a, b] = await both;
+    assert.equal(calls, 1);
+    assert.equal(a.accessToken, 'at');
+    assert.equal(b, a);
+  });
+
+  it('gives up after the timeout with a safe error, and the next call tries again', async () => {
+    let calls = 0;
+    const get = createOAuthTokenProvider(OAUTH, {
+      timeoutMs: 20,
+      fetchImpl: (_url, init) => {
+        calls += 1;
+        return new Promise((_resolve, reject) => {
+          init.signal.addEventListener('abort', () => reject(init.signal.reason));
+        });
+      },
+    });
+    await assert.rejects(get(), (error) => {
+      assert.equal(error.code, 'SMTP_OAUTH_TOKEN_FAILED');
+      assert.equal(error.message, 'OAuth token request timed out');
+      return true;
+    });
+    await assert.rejects(get());
+    assert.equal(calls, 2, 'a failed request is not reused');
+  });
+
+  it('pools SMTP connections', () => {
+    const options = createTransportOptions(
+      smtpConfig({ authMethod: 'BASIC', password: 'x' }),
+      null,
+    );
+    assert.equal(options.pool, true);
+    assert.equal(options.maxConnections, 2);
+  });
+});

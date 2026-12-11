@@ -72,28 +72,44 @@ export function composeMessage({ purpose, link, expiresAt, test, employeeNumber 
   return { subject: `${test ? '[TEST] ' : ''}${text.subject}`, text: body, html };
 }
 
-/** Entra ID client-credentials token provider for SMTP XOAUTH2 (cached; never logged). */
+/**
+ * Entra ID client-credentials token provider for SMTP XOAUTH2 (cached; never logged). Concurrent
+ * callers share one in-flight request (no stampede when the token is cold or expiring), and the
+ * request is abandoned after `timeoutMs` instead of waiting for the HTTP client's long default.
+ */
 export function createOAuthTokenProvider(
   { tenantId, clientId, clientSecret },
-  { fetchImpl = fetch, now = Date.now } = {},
+  { fetchImpl = fetch, now = Date.now, timeoutMs = 10_000 } = {},
 ) {
   let cached = null;
-  return async function getAccessToken(renew = false) {
-    if (!renew && cached && cached.expires - TOKEN_EARLY_RENEW_MS > now()) return cached;
-    const response = await fetchImpl(
-      `https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/token`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          client_id: clientId,
-          client_secret: clientSecret,
-          scope: TOKEN_SCOPE,
-          grant_type: 'client_credentials',
-        }),
-        redirect: 'error',
-      },
-    );
+  let inFlight = null;
+
+  async function requestToken() {
+    let response;
+    try {
+      response = await fetchImpl(
+        `https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/token`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            client_id: clientId,
+            client_secret: clientSecret,
+            scope: TOKEN_SCOPE,
+            grant_type: 'client_credentials',
+          }),
+          redirect: 'error',
+          signal: AbortSignal.timeout(timeoutMs),
+        },
+      );
+    } catch (cause) {
+      const timedOut = cause?.name === 'TimeoutError' || cause?.name === 'AbortError';
+      const error = new Error(
+        timedOut ? 'OAuth token request timed out' : 'OAuth token request failed (network)',
+      );
+      error.code = 'SMTP_OAUTH_TOKEN_FAILED';
+      throw error;
+    }
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || typeof payload.access_token !== 'string') {
       // Only the OAuth error code is surfaced; descriptions can echo tenant details.
@@ -106,6 +122,16 @@ export function createOAuthTokenProvider(
       expires: now() + Number(payload.expires_in ?? 0) * 1000,
     };
     return cached;
+  }
+
+  return function getAccessToken(renew = false) {
+    if (!renew && cached && cached.expires - TOKEN_EARLY_RENEW_MS > now()) {
+      return Promise.resolve(cached);
+    }
+    inFlight ??= requestToken().finally(() => {
+      inFlight = null;
+    });
+    return inFlight;
   };
 }
 
@@ -130,6 +156,10 @@ export function createTransportOptions(smtp, getAccessToken) {
     requireTLS: true, // ... and never continue without it
     tls: { minVersion: 'TLSv1.2', rejectUnauthorized: true, servername: smtp.host },
     auth,
+    // Reuse up to two authenticated connections instead of a new TCP + STARTTLS + AUTH
+    // handshake for every message (workflow mail can send several in a row).
+    pool: true,
+    maxConnections: 2,
     connectionTimeout: 15_000,
     greetingTimeout: 15_000,
     socketTimeout: 30_000,

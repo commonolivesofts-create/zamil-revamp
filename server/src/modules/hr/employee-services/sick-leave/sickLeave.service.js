@@ -7,6 +7,11 @@ import {
 } from '../../../../database/oracle.js';
 
 import { AppError } from '../../../../shared/errors/AppError.js';
+import {
+  discardUploads,
+  promoteUploads,
+  stageUploads,
+} from '../../../../shared/storage/stagedUploads.js';
 import * as repo from './sickLeave.repository.js';
 import { SICK_LEAVE_TYPE } from './sickLeave.validation.js';
 
@@ -87,12 +92,11 @@ const validFiles = (files) => {
     'xls',
     'xlsx',
     'csv',
-    'html',
     'ppt',
     'pptx',
     'odt',
-    'xml',
   ]);
+  // No html/xml: a stored page could be served back as active content (stored XSS).
 
   if (!files?.length) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', [
@@ -106,7 +110,8 @@ const validFiles = (files) => {
   for (const f of files) {
     const ext = f.originalname?.split('.').pop()?.toLowerCase();
 
-    if (!extensions.has(ext) || !f.buffer?.length) {
+    // Uploads arrive as temporary files (multer disk storage, `size`) or as buffers.
+    if (!extensions.has(ext) || !(f.size ?? f.buffer?.length)) {
       throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', [
         {
           field: 'files',
@@ -167,11 +172,11 @@ export function createSickLeaveService({
   }
 
   // Employee or creator can access record.
-  // HR privilege is determined by existing RBAC.
-  async function permitted(connection, actor, header) {
+  // HR privilege is determined by existing RBAC. `hr` is resolved by the caller BEFORE it takes a
+  // connection: the RBAC check opens a pool connection of its own, and asking for a second one
+  // while holding the first (and the header's row lock) can exhaust the pool.
+  async function permitted(connection, actor, header, hr) {
     const self = await identity(connection, actor);
-
-    const hr = await hrCheck(actor);
 
     if (
       !hr &&
@@ -206,9 +211,10 @@ export function createSickLeaveService({
     };
   }
 
-  // Save attachment rows and files.
-  async function persistFiles(connection, headerId, files, saved) {
-    for (const f of files) {
+  // Insert the attachment rows (inside the transaction); the files themselves are staged before
+  // it and finalised after it committed (withUploads), never written while it is open.
+  async function persistFiles(connection, headerId, files, staged, pending) {
+    for (const [index, f] of files.entries()) {
       const fileName = f.originalname.replace(/[^A-Za-z0-9._-]/g, '_');
 
       const attachmentId = await repository.addAttachment(connection, {
@@ -217,22 +223,28 @@ export function createSickLeaveService({
         fileName,
       });
 
-      saved.push({
-        attachmentId,
-        fileName,
-      });
-
-      await storage.save({
-        attachmentId,
-        fileName,
-        buffer: f.buffer,
-      });
+      pending.push({ staged: staged[index], attachmentId, fileName });
     }
   }
 
-  // Cleanup on failed creation or upload.
-  async function cleanup(saved) {
-    await Promise.allSettled(saved.map((f) => storage.remove(f)));
+  // Stages the files on disk (a failure saves nothing), runs `work(staged, pending)` (its
+  // transaction inserts the rows), then gives the files their final names after commit.
+  // Anything failing before that deletes the staged files.
+  async function withUploads(files, work) {
+    const staged = await stageUploads(
+      storage,
+      files.map((f) => ({ buffer: f.buffer, path: f.path })),
+    );
+    const pending = [];
+    let result;
+    try {
+      result = await work(staged, pending);
+    } catch (error) {
+      await discardUploads(storage, staged);
+      throw error;
+    }
+    await promoteUploads(storage, pending);
+    return result;
   }
 
   return {
@@ -247,10 +259,8 @@ export function createSickLeaveService({
     async create(actor, body, files) {
       validFiles(files);
 
-      const saved = [];
-
-      try {
-        return await write(async (connection) => {
+      return withUploads(files, (staged, pending) =>
+        write(async (connection) => {
           const capability = await repository.ensureWriteSchema(connection);
           const dayTypes = requireSupportedDayTypes(capability, body);
 
@@ -265,28 +275,26 @@ export function createSickLeaveService({
             { dayTypes },
           );
 
-          await persistFiles(connection, headerId, files, saved);
+          await persistFiles(connection, headerId, files, staged, pending);
 
           return {
             headerId,
             days: data.days,
-            attachments: saved,
+            attachments: pending.map(({ attachmentId, fileName }) => ({ attachmentId, fileName })),
           };
-        });
-      } catch (error) {
-        await cleanup(saved);
-        throw error;
-      }
+        }),
+      );
     },
 
     // GET SICK LEAVE
     async get(actor, id) {
+      const hr = await hrCheck(actor);
       return read(async (connection) => {
         const header = await repository.header(connection, id);
 
         if (!header) throw missing();
 
-        await permitted(connection, actor, header);
+        await permitted(connection, actor, header, hr);
 
         // Half-day columns are optional in older schemas. When absent, legacy
         // full-day records load normally and the form hides unsupported choices.
@@ -305,6 +313,7 @@ export function createSickLeaveService({
 
     // UPDATE SICK LEAVE
     async update(actor, id, body) {
+      const hr = await hrCheck(actor);
       return write(async (connection) => {
         const capability = await repository.ensureWriteSchema(connection);
         const dayTypes = requireSupportedDayTypes(capability, body);
@@ -313,7 +322,7 @@ export function createSickLeaveService({
 
         if (!header) throw missing();
 
-        await permitted(connection, actor, header);
+        await permitted(connection, actor, header, hr);
 
         if (!allowed.has(header.STATUS)) {
           throw conflict(header.STATUS);
@@ -344,13 +353,14 @@ export function createSickLeaveService({
     // DELETE SICK LEAVE
     async remove(actor, id) {
       const deleted = [];
+      const hr = await hrCheck(actor);
 
       const result = await write(async (connection) => {
         const header = await repository.header(connection, id, true);
 
         if (!header) throw missing();
 
-        const hr = await permitted(connection, actor, header);
+        await permitted(connection, actor, header, hr);
 
         // Delete allowed for HR or creator only.
         if (
@@ -394,10 +404,10 @@ export function createSickLeaveService({
         throw bad('Invalid listing date range');
       }
 
+      const privileged = await hrCheck(actor);
+
       return read(async (connection) => {
         const self = await identity(connection, actor);
-
-        const privileged = await hrCheck(actor);
 
         const { items, total } = await repository.list(connection, {
           self,
@@ -446,45 +456,42 @@ export function createSickLeaveService({
     // UPLOAD ATTACHMENTS
     async upload(actor, id, files) {
       validFiles(files);
+      const hr = await hrCheck(actor);
 
-      const saved = [];
-
-      try {
-        return await write(async (connection) => {
+      return withUploads(files, (staged, pending) =>
+        write(async (connection) => {
           await repository.ensureWriteSchema(connection);
 
           const header = await repository.header(connection, id, true);
 
           if (!header) throw missing();
 
-          await permitted(connection, actor, header);
+          await permitted(connection, actor, header, hr);
 
           if (!allowed.has(header.STATUS)) {
             throw conflict(header.STATUS);
           }
 
-          await persistFiles(connection, id, files, saved);
+          await persistFiles(connection, id, files, staged, pending);
 
           return {
-            attachments: saved,
+            attachments: pending.map(({ attachmentId, fileName }) => ({ attachmentId, fileName })),
           };
-        });
-      } catch (error) {
-        await cleanup(saved);
-        throw error;
-      }
+        }),
+      );
     },
 
     // DELETE AN ATTACHMENT
     async removeAttachment(actor, id, attachmentId) {
       let file;
+      const hr = await hrCheck(actor);
 
       const data = await write(async (connection) => {
         const header = await repository.header(connection, id, true);
 
         if (!header) throw missing();
 
-        await permitted(connection, actor, header);
+        await permitted(connection, actor, header, hr);
 
         if (!allowed.has(header.STATUS)) {
           throw conflict(header.STATUS);
