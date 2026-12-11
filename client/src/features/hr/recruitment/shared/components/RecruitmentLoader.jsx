@@ -63,7 +63,7 @@ export function RecruitmentLoader({
   )
   const lookupGlobalError =
     lookups.status === 'error'
-      ? isGlobalDataLoadFailure(lookups.error) || lookups.error?.code === 'ABORTED'
+      ? isGlobalDataLoadFailure(lookups.error)
       : Boolean(
           lookupFailureKey &&
             (!apiUnavailable?.resourceKey || apiUnavailable.resourceKey === lookups.resourceKey) &&

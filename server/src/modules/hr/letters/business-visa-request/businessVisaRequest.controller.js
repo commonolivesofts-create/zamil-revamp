@@ -1,5 +1,18 @@
 import { sendSuccess } from '../../../../shared/responses/apiResponse.js';
 
+const MIME_BY_EXT = {
+  pdf: 'application/pdf',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  txt: 'text/plain',
+};
+const mimeType = (fileName) => {
+  const ext = String(fileName).split('.').pop()?.toLowerCase();
+  return MIME_BY_EXT[ext] || 'application/octet-stream';
+};
+
 export function createBusinessVisaRequestController(service) {
   return {
     options: async (_req, res) => sendSuccess(res, await service.options()),
@@ -13,5 +26,15 @@ export function createBusinessVisaRequestController(service) {
       sendSuccess(res, await service.addDocument(req.params.id, req.file, req.body.name), 201),
     removeDocument: async (req, res) =>
       sendSuccess(res, await service.removeDocument(req.params.id, req.params.lineId)),
+    downloadDocument: async (req, res, next) => {
+      try {
+        const result = await service.downloadDocument(req.params.id, req.params.lineId);
+        res.set('Content-Type', mimeType(result.fileName));
+        res.set('Content-Disposition', `inline; filename="${result.fileName}"`);
+        res.send(result.buffer);
+      } catch (error) {
+        next(error);
+      }
+    },
   };
 }

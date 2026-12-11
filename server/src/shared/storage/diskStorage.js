@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 /*
@@ -23,6 +23,9 @@ export function createDiskStorage({ dir = ATTACHMENTS_DIR } = {}) {
     },
     async remove({ attachmentId, fileName }) {
       await rm(fileOf({ attachmentId, fileName }), { force: true });
+    },
+    async read({ attachmentId, fileName }) {
+      return readFile(fileOf({ attachmentId, fileName }));
     },
   };
 }

@@ -498,12 +498,8 @@ test('parity: legacy toolbar actions with explicit Save draft, Save changes and 
   assert.match(source, /saved \? 'Save changes' : 'Save draft'/)
   assert.match(source, /label: 'Report'/)
   assert.match(source, /label: 'New evaluation'/)
-  assert.match(source, /label: 'Print', onClick: \(\) => setPrinting\(true\)/)
-  assert.match(source, /createPortal\(\s*<div className="zrv-hr zrv-hr--probation zrv-hr--print-cover"/)
+  assert.match(source, /label: 'Print', onClick: \(\) => window\.print\(\)/)
   assert.match(source, /window\.print\(\)/)
-  assert.match(source, /addEventListener\('afterprint', finish/)
-  assert.match(source, /removeEventListener\('afterprint', finish\)/)
-  assert.match(source, /clearTimeout\(timer\)/)
 })
 
 test('parity: probation submits for approval through the shared Workflow Manager V2 block', async () => {

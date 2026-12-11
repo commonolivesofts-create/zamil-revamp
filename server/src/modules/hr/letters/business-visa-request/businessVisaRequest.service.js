@@ -225,6 +225,22 @@ export function createBusinessVisaRequestService({
       }
     },
 
+    async downloadDocument(id, lineId) {
+      return read(async (connection) => {
+        const row = await repository.document(connection, id, lineId);
+        if (!row) throw new AppError(404, 'NOT_FOUND', 'Document not found');
+        const buffer = await storage.read({
+          attachmentId: String(row.LINE_ID),
+          fileName: row.DOC_FILE_NAME ?? '',
+        });
+        return {
+          lineId: String(lineId),
+          fileName: row.DOC_FILE_NAME ?? '',
+          buffer,
+        };
+      });
+    },
+
     async removeDocument(id, lineId) {
       return write(async (connection) => {
         await editableHeader(connection, id);

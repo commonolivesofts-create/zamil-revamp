@@ -1,5 +1,18 @@
 import { sendPaginated, sendSuccess } from '../../../../shared/responses/apiResponse.js';
 
+const MIME_BY_EXT = {
+  pdf: 'application/pdf',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  txt: 'text/plain',
+};
+const mimeType = (fileName) => {
+  const ext = String(fileName).split('.').pop()?.toLowerCase();
+  return MIME_BY_EXT[ext] || 'application/octet-stream';
+};
+
 /** HTTP adapter for the Personal Requisition Form; rules live in requisition.service.js. */
 export function createRequisitionController({ requisitionService }) {
   return {
@@ -64,6 +77,20 @@ export function createRequisitionController({ requisitionService }) {
           req.params.attachmentId,
         ),
       );
+    },
+    async downloadAttachment(req, res, next) {
+      try {
+        const result = await requisitionService.downloadAttachment(
+          req.auth,
+          req.params.requisitionId,
+          req.params.attachmentId,
+        );
+        res.set('Content-Type', mimeType(result.fileName));
+        res.set('Content-Disposition', `inline; filename="${result.fileName}"`);
+        res.send(result.buffer);
+      } catch (error) {
+        next(error);
+      }
     },
 
     // --- Lookups (README §8) --------------------------------------------------------------------

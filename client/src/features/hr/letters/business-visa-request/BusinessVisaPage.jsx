@@ -21,6 +21,8 @@ import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
 import { NO_IDENTIFY } from '../../employee-services/shared/useEmployeeServicesUser.js'
 import '@/styles/hr-business-visa.css'
+import '@/styles/hr-business-visa-print.css'
+import BusinessVisaRequestPrintSheet from './BusinessVisaRequestPrintSheet.jsx'
 import { NATIONALITIES } from './nationalities.js'
 import {
   FILE_EXTENSIONS,
@@ -244,7 +246,7 @@ function VisaEditor({ lookups, initial }) {
   const leave = (path) =>
     (editor.dirty || files.length) && !locked ? setDialog({ path }) : navigate(path)
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: Boolean(record) && !editor.pending },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(PATHS.report) },
     { icon: 'file-plus', label: 'New request', onClick: () => leave(PATHS.form) },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },
@@ -562,7 +564,7 @@ function VisaEditor({ lookups, initial }) {
           )}
         </section>
       </RecruitmentShell>
-      {dialog?.path && (
+            { dialog?.path && (
         <NewFormDialog
           onConfirm={() => {
             const { path } = dialog
@@ -572,6 +574,17 @@ function VisaEditor({ lookups, initial }) {
           onClose={() => setDialog(null)}
         />
       )}
+      <div className="zrv-hr-bv-print-cover" aria-hidden="true">
+        <BusinessVisaRequestPrintSheet
+          form={form}
+          record={record}
+          divisionName={divisionName}
+          nationality={nationalityLabel(form.nationality)}
+          attachments={[...documents, ...files]}
+          language={language}
+        />
+      </div>
     </>
   )
 }
+

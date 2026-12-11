@@ -176,6 +176,12 @@ export function createRequisitionRouter({
     validate({ params: requisitionIdParams, query: emptyQuerySchema, body: emptyBodySchema }),
     controller.uploadAttachments,
   );
+  router.get(
+    '/:requisitionId/attachments/:attachmentId',
+    ...guard('VIEW'),
+    validate({ params: attachmentParams, query: emptyQuerySchema, body: emptyBodySchema }),
+    controller.downloadAttachment,
+  );
   router.delete(
     '/:requisitionId/attachments/:attachmentId',
     ...guard('MANAGE_ATTACHMENTS'),

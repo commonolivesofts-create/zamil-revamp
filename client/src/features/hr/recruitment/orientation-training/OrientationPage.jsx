@@ -9,6 +9,7 @@ import { COMMON_TEXT, ORIENTATION_TEXT as T } from '../shared/hrRecruitmentText.
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { businessToday, enDate, initials, isIsoDate } from '../shared/hrFormat.js'
 import { useRecruitmentForm } from '../shared/useRecruitmentForm.js'
+import OrientationPrintSheet from './OrientationPrintSheet.jsx'
 import { useRecruitmentSteps } from '../shared/useRecruitmentSteps.js'
 import { reviewCompletion } from '../shared/recruitmentSteps.js'
 import { RecruitmentLoader } from '../shared/components/RecruitmentLoader.jsx'
@@ -155,7 +156,6 @@ function OrientationEditor({ lookups, record: savedRecord }) {
   const planned = lines.filter(isPlanned).length
   const minutes = lines.reduce((sum, line) => sum + lineMinutes(line), 0)
   const status = orientationStatus(record?.status ?? 'Draft')
-  const isDraft = Boolean(record && orientationStatus(record.status) === 'Draft')
   const canSave = permissions.can(`HR.ORIENTATION_TRAININGS:${record ? 'UPDATE' : 'CREATE'}`)
   const canSubmit = Boolean(
     record &&
@@ -346,7 +346,7 @@ function OrientationEditor({ lookups, record: savedRecord }) {
       icon: 'printer',
       label: COMMON_TEXT.print,
       onClick: () => window.print(),
-      visible: isDraft && !saving && !editor.pending,
+      visible: Boolean(record) && !saving && !editor.pending,
     },
     {
       icon: 'chart-column',
@@ -889,6 +889,15 @@ function OrientationEditor({ lookups, record: savedRecord }) {
           onClose={() => setDialog(null)}
         />
       )}
+      <div className="zrv-hr--orientation zrv-hr--print-cover" aria-hidden="true">
+        <OrientationPrintSheet
+          employee={employee}
+          record={record}
+          form={form}
+          status={status}
+          scheduledBy={record?.scheduledByName || user?.fullName?.trim() || ''}
+        />
+      </div>
     </>
   )
 }

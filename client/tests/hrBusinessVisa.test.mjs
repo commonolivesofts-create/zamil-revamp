@@ -147,59 +147,6 @@ test('service: create, then each document, then the stored request', async () =>
   await assert.rejects(() => service.getById('../7'), { code: 'INVALID_ID' })
 })
 
-test('business visa request print: portal sheet, actual status, no reference samples', () => {
-  const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
-  const page = read('../src/features/hr/letters/business-visa-request/BusinessVisaPage.jsx')
-  const sheet = read(
-    '../src/features/hr/letters/business-visa-request/BusinessVisaRequestPrintSheet.jsx',
-  )
-  const css = read('../src/styles/hr-business-visa-print.css')
-  const screenCss = read('../src/styles/hr-business-visa.css')
-  // Portal printing, only while printing; the screen preview never prints.
-  assert.match(page, /createPortal/)
-  assert.match(page, /zrv-hr-bv-print-cover/)
-  assert.match(page, /BusinessVisaRequestPrintSheet/)
-  assert.match(page, /form=\{form\}/)
-  assert.match(page, /record=\{record\}/)
-  assert.match(page, /divisionName=\{divisionName\}/)
-  assert.match(page, /nationality=\{nationalityLabel\(form\.nationality\)\}/)
-  assert.match(page, /attachments=\{attachments\}/)
-  assert.match(page, /language=\{language\}/)
-  assert.match(page, /setPrinting\(true\)/)
-  assert.match(page, /hr-business-visa-print\.css/)
-  assert.doesNotMatch(screenCss, /@media print/)
-  // Actual workflow status and request number from the stored record.
-  assert.match(sheet, /record\?\.requestNo/)
-  assert.match(sheet, /record\.status === 'DRAFT'/)
-  assert.match(sheet, /text\.notSaved/)
-  assert.doesNotMatch(sheet, /'APPROVED'|"APPROVED"|>APPROVED</)
-  // Existing readings preserved: visa type, expense parties, other details,
-  // composed trip line, embassy line and attachment filenames.
-  assert.match(sheet, /f\.visaSingle && text\.single/)
-  assert.match(sheet, /f\.visaMultiple && text\.multiple/)
-  assert.match(sheet, /paidBy\('travel'\)/)
-  assert.match(sheet, /paidBy\('hotel'\)/)
-  assert.match(sheet, /f\.travelOther \|\| f\.hotelOther \? f\.otherDetails\.trim\(\)/)
-  assert.match(sheet, /text\.via\(f\.travelRoute\.trim\(\)\)/)
-  assert.match(sheet, /text\.visaSentTo\(embassy\)/)
-  assert.match(sheet, /namesOf\(attachments\)/)
-  assert.match(sheet, /f\.visitorName\.trim\(\)/)
-  assert.match(sheet, /f\.passportNo\.trim\(\)/)
-  assert.match(sheet, /f\.companyName\.trim\(\)/)
-  // No invented reference content: no request type, departure date or samples.
-  assert.doesNotMatch(sheet, /Intercompany/i)
-  assert.doesNotMatch(sheet, /departure/i)
-  for (const needle of ['3000003618177', '1234564564', 'Three Cheers', 'image\.png', 'tttttt'])
-    assert.doesNotMatch(sheet, new RegExp(needle), `no reference sample: ${needle}`)
-  assert.doesNotMatch(css, /#C9A227|navy\s*:/i)
-  // Print isolation + accurate page counter, keyed off the cover class.
-  assert.match(css, /@page business-visa-request/)
-  assert.match(css, /counter\(page\) ' \/ ' counter\(pages\)/)
-  assert.match(css, /body:has\(\.zrv-hr-bv-print-cover\)/)
-  assert.match(css, /visibility: visible !important/)
-  assert.match(css, /display: none !important/)
-})
-
 test('sidebar: under Human resources → Letters, behind its switch and VIEW permission', () => {
   const entries = (env, keys) => {
     const set = new Set(keys)

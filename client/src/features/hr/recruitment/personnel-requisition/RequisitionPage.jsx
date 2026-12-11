@@ -13,6 +13,7 @@ import { COMMON_TEXT, REQUISITION_TEXT as T } from '../shared/hrRecruitmentText.
 import { attachmentsSupported, hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { businessToday, enDate } from '../shared/hrFormat.js'
 import { useRecruitmentForm } from '../shared/useRecruitmentForm.js'
+import RequisitionPrintSheet from './RequisitionPrintSheet.jsx'
 import { RecruitmentLoader } from '../shared/components/RecruitmentLoader.jsx'
 import { NewFormDialog } from '../shared/components/RecruitmentDialogs.jsx'
 import {
@@ -406,7 +407,7 @@ function RequisitionEditor({
       icon: 'printer',
       label: COMMON_TEXT.print,
       onClick: () => window.print(),
-      visible: isDraft && !saving && !editor.pending,
+      visible: Boolean(record) && !saving && !editor.pending,
     },
     {
       icon: 'chart-column',
@@ -1311,6 +1312,17 @@ function RequisitionEditor({
           onClose={() => setDialog(null)}
         />
       )}
+      <div className="zrv-hr--requisition zrv-hr--print-cover" aria-hidden="true">
+        <RequisitionPrintSheet
+          form={form}
+          record={record}
+          department={department}
+          packageValue={packageValue}
+          selectedEducation={selectedEducation}
+          statusLabel={statusLabel}
+          loggedInName={loggedInName}
+        />
+      </div>
     </>
   )
 }

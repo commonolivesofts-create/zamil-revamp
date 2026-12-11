@@ -3,9 +3,10 @@ import { LetterReportPreview } from '../../employee-services/shared/LetterReport
 import { SALARY_CERTIFICATE_PATHS as PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
 import { LANGUAGES, salaryCertificateService as service } from './salaryCertificateService.js'
 import SalaryCertificatePreview from './SalaryCertificatePreview.jsx'
+import SalaryCertificatePrintSheet from './SalaryCertificatePrintSheet.jsx'
 // The report is a lazily loaded route, so the certificate paper styles load here.
 import '@/styles/hr-salary-certificate.css'
-
+import '@/styles/hr-salary-certificate-print.css'
 // A saved certificate reads in its own language (the Arabic API stores Arabic
 // names and titles), so this drawer has no language switch: it prints exactly
 // as it was stored.
@@ -17,7 +18,7 @@ const formOf = (record) => ({
   approvalName: record.approvalName,
 })
 
-function Paper({ record }) {
+function Paper({ record, language }) {
   const form = formOf(record)
   return (
     <SalaryCertificatePreview
@@ -43,7 +44,7 @@ export function SalaryCertificateReportPreview({ row, onClose }) {
       languageSwitch={false}
       moduleClass="zrv-hr--salary-certificate"
       load={(signal) => service.getById(row.certificateId, { signal })}
-      paper={(record) => <Paper record={record} />}
+      paper={(record, language) => <Paper record={record} language={language} />}
       actions={({ record, language: previewLanguage }) => (
         <LetterReportActions
           row={row}
@@ -53,7 +54,15 @@ export function SalaryCertificateReportPreview({ row, onClose }) {
           viewPermission={`${language.permission}:VIEW`}
           canEdit={(saved) => saved?.status === 'DRAFT'}
           loadRecord={() => service.getById(row.certificateId)}
-          paper={(saved) => <Paper record={saved} />}
+          paper={(saved) => (
+            <SalaryCertificatePrintSheet
+              form={formOf(saved)}
+              record={saved}
+              lang={LANGUAGES[saved.language]}
+              employee={saved.employee}
+              approver={{ position: saved.approvalPosition }}
+            />
+          )}
           moduleClass="zrv-hr--salary-certificate"
           printNoun="salary certificate"
           language={previewLanguage}

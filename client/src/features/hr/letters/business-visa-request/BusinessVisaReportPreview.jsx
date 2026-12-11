@@ -4,8 +4,10 @@ import { BUSINESS_VISA_PATHS as PATHS } from '../../employee-services/shared/emp
 import { NATIONALITIES } from './nationalities.js'
 import { RESOURCE, blankRequest, businessVisaService as service } from './businessVisaService.js'
 import BusinessVisaRequestPreview from './BusinessVisaRequestPreview.jsx'
+import BusinessVisaRequestPrintSheet from './BusinessVisaRequestPrintSheet.jsx'
 // The report is a lazily loaded route, so the request paper styles load here.
 import '@/styles/hr-business-visa.css'
+import '@/styles/hr-business-visa-print.css'
 
 const EMPTY = blankRequest('')
 const nationality = (value) => NATIONALITIES.find((item) => item.value === value)?.label ?? value
@@ -27,8 +29,6 @@ function Paper({ record, language }) {
   )
 }
 
-// Approval decisions on business visa requests are made in the Workflow
-// Manager worklist once the form's workflow is live, not in this drawer.
 export function BusinessVisaReportPreview({ row, onClose }) {
   return (
     <LetterReportPreview
@@ -50,7 +50,16 @@ export function BusinessVisaReportPreview({ row, onClose }) {
           viewPermission={`${RESOURCE}:VIEW`}
           canEdit={(saved) => saved?.editable === true}
           loadRecord={() => service.getById(row.requestId)}
-          paper={(saved, previewLanguage) => <Paper record={saved} language={previewLanguage} />}
+          paper={(saved, previewLanguage) => (
+            <BusinessVisaRequestPrintSheet
+              form={formOf(saved)}
+              record={saved}
+              divisionName={saved.divisionName}
+              nationality={nationality(saved.nationality)}
+              attachments={saved.documents}
+              language={previewLanguage}
+            />
+          )}
           moduleClass="zrv-hr--business-visa"
           printNoun="business visa request"
           language={language}

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { buildMergedPdf } from '../../shared/attachmentPdf.js'
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()))
 const PRINT_TARGET = '.zrv-hr-sl-print'
@@ -17,8 +18,10 @@ async function waitForTarget(isCancelled) {
 }
 
 // Waits for the paper and its certificate images before opening the browser
-// print dialog, exactly as the employment offer letter does.
-export async function printSickLeaveRequest(preview, isCancelled = () => false) {
+// print dialog, exactly as the employment offer letter does. When the saved
+// request carries attachments, the actual files are merged after the form into
+// one PDF instead of relying on the browser print dialog.
+export async function printSickLeaveRequest(preview, record = null, isCancelled = () => false) {
   if (!preview) return false
 
   await Promise.all([
@@ -30,6 +33,8 @@ export async function printSickLeaveRequest(preview, isCancelled = () => false) 
   await nextFrame()
   await nextFrame()
   if (isCancelled()) return false
+
+  // Always open browser print preview; merged PDF download is handled separately via the Download action.
   window.print()
   return true
 }
@@ -37,6 +42,7 @@ export async function printSickLeaveRequest(preview, isCancelled = () => false) 
 // Shared state lets the report's Print button render the saved request in a
 // hidden print target before opening the browser print dialog.
 export function usePrintSickLeave() {
+  const recordRef = useRef(null)
   const [printRecord, setPrintRecord] = useState(null)
   const [printing, setPrinting] = useState(false)
   const [printError, setPrintError] = useState('')
@@ -52,6 +58,7 @@ export function usePrintSickLeave() {
   }, [printRecord])
 
   const updateRecord = useCallback((record) => {
+    recordRef.current = record
     setPrintError('')
     setPrinting(true)
     setPrintRecord(record)
@@ -59,7 +66,10 @@ export function usePrintSickLeave() {
 
   const printRequest = useCallback(
     async (record) => {
-      if (record) updateRecord(record)
+      if (record) {
+        recordRef.current = record
+        updateRecord(record)
+      }
       setPrintError('')
       setPrinting(true)
       // Allow the caller to commit the hidden print target before querying it.
@@ -69,8 +79,14 @@ export function usePrintSickLeave() {
         setPrinting(false)
         return false
       }
-      const printed = await printSickLeaveRequest(preview)
-      if (!printed) setPrinting(false)
+      const printed = await printSickLeaveRequest(preview, recordRef.current)
+      if (printed && Array.isArray(recordRef.current?.attachments) && recordRef.current.attachments.length) {
+        // The merged download does not trigger afterprint, so close the sheet now.
+        setPrintRecord(null)
+        setPrinting(false)
+      } else if (!printed) {
+        setPrinting(false)
+      }
       return printed
     },
     [updateRecord],

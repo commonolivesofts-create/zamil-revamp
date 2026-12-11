@@ -58,6 +58,18 @@ export function SickLeaveReportActions({ row, language = 'bi', previewRecord = n
         </Link>
       )}
       {permissions.can(`${RESOURCE}:VIEW`) && (
+        <Link
+          className="zrv-ir-btn"
+          to={`/${FORM_PATHS.sickLeave}/${encodeURIComponent(row.leaveId)}`}
+          onClick={(event) => event.stopPropagation()}
+          aria-label={`View sick leave request ${reference}`}
+          title={`View sick leave request ${reference}`}
+        >
+          <OrvexaIcon name="eye" size={15} />
+          <span>View</span>
+        </Link>
+      )}
+      {permissions.can(`${RESOURCE}:VIEW`) && (
         <button
           type="button"
           className="zrv-ir-btn zrv-ir-btn--primary zrv-ir-sick-leave-print-btn"

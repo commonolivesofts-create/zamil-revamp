@@ -108,6 +108,13 @@ export function createSickLeaveService({ client }) {
       await client.delete(`${SICK_LEAVE_BASE}/${segment(id)}/attachments/${segment(attachmentId)}`)
       return getById(id)
     },
+    async downloadAttachment(id, attachmentId) {
+      const { data } = await client.get(
+        `${SICK_LEAVE_BASE}/${segment(id)}/attachments/${segment(attachmentId)}`,
+        { responseType: 'blob' },
+      )
+      return data
+    },
   })
 }
 

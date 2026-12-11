@@ -39,6 +39,7 @@ import {
   probationStepErrors,
   probationValidationFields,
 } from './probationForm.js'
+import ProbationPrintSheet from './ProbationPrintSheet.jsx'
 
 // Legacy probation.php creates a draft; prf_uplines.php edits only comments and points.
 const BASE = '/hr/recruitment/probation-evaluation'
@@ -114,7 +115,6 @@ function ProbationEditor({ lookups, record: savedRecord }) {
   const saved = Boolean(record)
   const canSave = permissions.can(`HR.PROBATION_EVALUATIONS:${saved ? 'UPDATE' : 'CREATE'}`)
   const locked = !canSave || (saved && !isEditable(record.status))
-  const isDraft = record?.status === 'DRAFT'
   const canSubmit = Boolean(
     record && canSave && ['DRAFT', 'REJECTED'].includes(record.status) && !editor.pending,
   )
@@ -284,7 +284,7 @@ function ProbationEditor({ lookups, record: savedRecord }) {
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
-    { icon: 'printer', label: 'Print', onClick: () => window.print(), visible: isDraft },
+    { icon: 'printer', label: 'Print', onClick: () => window.print(), visible: Boolean(record) && !editor.pending },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(`${BASE}/report`) },
     { icon: 'file-plus', label: 'New evaluation', onClick: () => leave(BASE) },
     { icon: 'house', label: 'Home', onClick: () => navigate('/dashboard') },
@@ -708,6 +708,17 @@ function ProbationEditor({ lookups, record: savedRecord }) {
           onClose={() => setDialog(null)}
         />
       )}
+      <div className="zrv-hr--probation zrv-hr--print-cover" aria-hidden="true">
+        <ProbationPrintSheet
+          form={form}
+          record={record}
+          lookups={lookups}
+          totalRating={total}
+          resultLabel={result ? RESULT_TEXT[result] : undefined}
+          preparedBy={saved ? record.preparedBy : lookups.requestor?.fullName}
+          approvedBy={approvedBy(record?.status)}
+        />
+      </div>
     </>
   )
 }

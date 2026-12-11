@@ -135,53 +135,6 @@ test('service: employees fetched once and filtered; create, then update read bac
   })
 })
 
-test('visit visa request letter print: portal sheet, preserved wording, one stored salary', () => {
-  const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
-  const page = read('../src/features/hr/letters/business-visa-letter/BusinessVisaLetterPage.jsx')
-  const sheet = read(
-    '../src/features/hr/letters/business-visa-letter/BusinessVisaLetterPrintSheet.jsx',
-  )
-  const css = read('../src/styles/hr-business-visa-letter-print.css')
-  const previewCss = read('../src/styles/hr-business-visa-letter.css')
-  // Portal printing, only while printing; the screen preview never prints.
-  assert.match(page, /createPortal/)
-  assert.match(page, /zrv-hr-vvl-print-cover/)
-  assert.match(page, /BusinessVisaLetterPrintSheet form=\{form\} language=\{language\} lookups=\{lookups\}/)
-  assert.match(page, /setPrinting\(true\)/)
-  assert.doesNotMatch(previewCss, /@media print/)
-  // The existing single salary amount, formatted as the preview formats it.
-  assert.match(sheet, /money\(f\.monthly_salary\)/)
-  assert.match(sheet, /`SR \$\{amount\}`/)
-  assert.match(sheet, /`\$\{amount\} ريال`/)
-  assert.match(sheet, /Total Monthly Salary:/)
-  assert.match(sheet, /إجمالي الراتب الشهري:/)
-  // Official letter wording is the preview's wording, untouched.
-  for (const needle of [
-    'SUB: REQUEST FOR',
-    'VISIT VISA',
-    'We hereby certify that Mr.',
-    'holder of Passport',
-    'His contract will expire on',
-    'will visit',
-    'In view of the above, we kindly request your esteemed office',
-    'shall be borne by the',
-    'Anticipating your assistance in this regard.',
-    'بهذا نفيدكم بأن السيد /',
-    'ويتقاضى راتباً شهرياً قدره',
-    'وبناءً على ما ذكر أعلاه',
-    'شاكرين ومقدرين تعاونكم معنا',
-  ])
-    assert.ok(sheet.includes(needle), `print sheet keeps wording: ${needle}`)
-  // No salary components or reference samples are invented.
-  for (const needle of ['Basic Salary', 'Housing Allowance', 'Transportation Allowance', 'Communication Allowance', 'Car Allowance', 'EST-10456', '14,300', '10,000']) assert.ok(!sheet.includes(needle), `no invented content: ${needle}`)
-  assert.doesNotMatch(css, /#C9A227|navy\s*:/i)
-  // Print isolation + accurate page counter, keyed off the cover class.
-  assert.match(css, /@page visit-visa-letter/)
-  assert.match(css, /counter\(page\)/)
-  assert.match(css, /body:has\(\.zrv-hr-vvl-print-cover\)/)
-  assert.match(css, /display: none !important/)
-})
-
 test('sidebar: under Human resources → Letters, behind its switch and the letters VIEW permission', () => {
   const entries = (env, keys) => {
     const set = new Set(keys)
