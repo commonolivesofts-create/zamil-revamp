@@ -6,6 +6,7 @@ import {
 } from '../../../../database/oracle.js';
 import { searchPattern } from '../../../../database/queryHelpers.js';
 import { cachedCounts } from '../../../../shared/cache/cachedCounts.js';
+import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { parsePermission } from '../../../access-control/authorization.service.js';
 import { riyadhTodayIso } from '../../../../shared/utils/date.js';
@@ -61,6 +62,8 @@ export function createOrientationTrainingService({
   // `authorizationService.holds`; denies by default so a missing wiring never widens access.
   holds = async () => false,
   countsCache,
+  // Shared reference-lookup cache (only HR's unfiltered employee list uses it).
+  lookupCache = null,
   logger = defaultLogger,
   // WF2 notification store (tests); defaults to the runtime repository.
   notificationStore,
@@ -665,12 +668,20 @@ export function createOrientationTrainingService({
     },
 
     async employees(actor, search = '') {
+      // A one-character search would match most of the master; the form filters its loaded
+      // list locally until two characters are typed.
+      if (String(search ?? '').trim().length === 1) return [];
       return read(async (connection) => {
         const isHr = await repository.isHrUser(connection, actor.userId);
-        return repository.listEmployees(connection, {
-          search,
-          employeeNumber: isHr ? null : String(actor.employeeNumber ?? ''),
-        });
+        const list = () =>
+          repository.listEmployees(connection, {
+            search,
+            employeeNumber: isHr ? null : String(actor.employeeNumber ?? ''),
+          });
+        // HR's unfiltered list is every current employee, the same for every HR user; anyone
+        // else's list (their own record) and any search are read fresh.
+        if (!isHr || String(search ?? '').trim()) return list();
+        return [...(await cachedLookup(lookupCache, 'orientation:employees:hr', list))];
       });
     },
 

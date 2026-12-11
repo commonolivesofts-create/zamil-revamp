@@ -38,6 +38,7 @@ export function registerHrLetterRoutes(router, deps, shared) {
       service: createVisitingVisaService({
         withConnection: db.withConnection,
         withTransaction: db.withTransaction,
+        lookupCache: shared.lookupCache,
       }),
       authorize,
       authenticate,

@@ -1020,6 +1020,35 @@ export async function cancelOutbox(connection, outboxId, { rowVersion }) {
   return result.rowsAffected === 1;
 }
 
+/**
+ * FAILED e-mails due for an automatic retry: fewer than `maxAttempts` attempts, a failure another
+ * attempt can fix (not one of `permanent`), and the backoff after the last attempt has passed
+ * (`retryAfterMinutes[attempts - 1]`, the last value after that). Oldest first.
+ */
+export async function retryableOutboxIds(
+  connection,
+  { at, limit, maxAttempts, retryAfterMinutes, permanent },
+) {
+  const waits = retryAfterMinutes
+    .map((minutes, index) => `WHEN ${index + 1} THEN ${Number(minutes)}`)
+    .join(' ');
+  const last = Number(retryAfterMinutes.at(-1));
+  const permanentBinds = Object.fromEntries(permanent.map((code, index) => [`p${index}`, code]));
+  const notPermanent = permanent.length
+    ? `AND (last_error IS NULL OR last_error NOT IN (${permanent.map((_, i) => `:p${i}`).join(', ')}))`
+    : '';
+  const result = await rows(
+    connection,
+    `SELECT outbox_id FROM xx_zrv_wf2_outbox
+      WHERE status = 'FAILED' AND attempts < :maxAttempts ${notPermanent}
+        AND last_attempt_at <= :at - NUMTODSINTERVAL(CASE attempts ${waits} ELSE ${last} END, 'MINUTE')
+      ORDER BY last_attempt_at, outbox_id FETCH FIRST :limit ROWS ONLY`,
+    { at: tsIn(at), limit, maxAttempts, ...permanentBinds },
+    { OUTBOX_ID: ID },
+  );
+  return result.map((r) => r.OUTBOX_ID);
+}
+
 /** Emails still waiting to be sent (oldest first). */
 export async function pendingOutboxIds(connection, { limit }) {
   const result = await rows(
@@ -1174,15 +1203,21 @@ export async function markAllNotificationsRead(connection, userId, readAt) {
 
 // --- timing: reminders and escalation (E5) -------------------------------------------------------------
 /** Open tasks whose reminder or escalation moment has passed. */
-export async function dueTasks(connection, { at, limit }) {
+/**
+ * One page of due tasks after `afterTaskId` (keyset paging by task id). Tasks that stay due (a
+ * request for information is open, or handling fails) must not hide the ones after them, so the
+ * sweep walks every page instead of re-reading the first one.
+ */
+export async function dueTasks(connection, { at, limit, afterTaskId = null }) {
   const result = await rows(
     connection,
     `SELECT t.task_id, t.instance_id FROM xx_zrv_wf2_tasks t
       WHERE t.status = 'OPEN'
+        AND (:afterTaskId IS NULL OR t.task_id > TO_NUMBER(:afterTaskId))
         AND ((t.next_reminder_at IS NOT NULL AND t.next_reminder_at <= :at)
           OR (t.escalate_at IS NOT NULL AND t.escalated_at IS NULL AND t.escalate_at <= :at))
       ORDER BY t.task_id FETCH FIRST :limit ROWS ONLY`,
-    { at: tsIn(at), limit },
+    { at: tsIn(at), limit, afterTaskId: afterTaskId ?? null },
     { TASK_ID: ID, INSTANCE_ID: ID },
   );
   return result.map((r) => ({ taskId: r.TASK_ID, instanceId: r.INSTANCE_ID }));

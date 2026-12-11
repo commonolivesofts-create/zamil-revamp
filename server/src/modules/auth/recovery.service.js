@@ -711,6 +711,7 @@ export function createRecoveryService({
           passwordHash,
           expectedStatus: 'ACTIVE',
           actorUserId: auth.userId,
+          expectedHash: stored,
         });
         if (!updated) throw conflict();
         const ended = await endSessions(c, auth.userId, auth.userId, 'PASSWORD_CHANGE', context);

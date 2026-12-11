@@ -481,6 +481,11 @@ export function createInterviewAssessmentService({
       )),
     ],
     requisitions: () => read((c) => repository.listApprovedRequisitions(c)),
-    employees: () => read((c) => repository.listEmployeeNames(c)),
+    // The whole current-employee name list (legacy datalist), the same for every caller.
+    employees: async () => [
+      ...(await cachedLookup(lookupCache, 'interview:employees', () =>
+        read((c) => repository.listEmployeeNames(c)),
+      )),
+    ],
   };
 }

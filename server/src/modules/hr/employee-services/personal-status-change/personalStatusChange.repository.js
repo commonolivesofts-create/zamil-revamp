@@ -466,7 +466,7 @@ export const createPersonalStatusRepository = () => {
               OR UPPER(FULL_NAME) LIKE '%' || UPPER(:search) || '%'
               OR TO_CHAR(EMPLOYEE_NUMBER) LIKE '%' || :search || '%')
        GROUP BY EMPLOYEE_NUMBER
-       ORDER BY EMPLOYEE_NUMBER`,
+       ORDER BY EMPLOYEE_NUMBER${term ? ' FETCH FIRST 50 ROWS ONLY' : ''}`,
       { search: term || null },
       options,
     );

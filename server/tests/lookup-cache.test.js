@@ -60,7 +60,7 @@ describe('cachedLookup', () => {
 });
 
 describe('services cache user-independent lookups only', () => {
-  it('transfer request: organization, directors and blood types load once; employees every time', async () => {
+  it('transfer request: organization, directors, blood types and the employee list load once', async () => {
     const calls = { organization: 0, directors: 0, bloodTypes: 0, employees: 0 };
     const repository = {
       async listOrganizationAssignments() {
@@ -103,7 +103,7 @@ describe('services cache user-independent lookups only', () => {
       await service.bloodTypes();
       await service.employees();
     }
-    assert.deepEqual(calls, { organization: 1, directors: 1, bloodTypes: 1, employees: 2 });
+    assert.deepEqual(calls, { organization: 1, directors: 1, bloodTypes: 1, employees: 1 });
 
     // A caller changing the returned list does not change the cached one.
     (await service.directors()).push({ name: 'X' });

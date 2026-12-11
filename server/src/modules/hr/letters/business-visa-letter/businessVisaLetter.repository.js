@@ -236,6 +236,10 @@ export async function list(c, q) {
   };
 }
 
+// A number/name search returns at most this many matches; the unfiltered list (the legacy
+// datalist the form loads once) is not capped.
+export const EMPLOYEE_SEARCH_LIMIT = 50;
+
 export async function employees(c, term = '') {
   const search = String(term ?? '').trim();
 
@@ -254,7 +258,12 @@ export async function employees(c, term = '') {
            : ''
        }
      GROUP BY EMPLOYEE_NUMBER, FULL_NAME
-     ORDER BY FULL_NAME`,
+     ORDER BY FULL_NAME${
+       search
+         ? `
+     FETCH FIRST ${EMPLOYEE_SEARCH_LIMIT} ROWS ONLY`
+         : ''
+     }`,
     search ? { term: `%${escapeLike(search)}%` } : {},
   );
 

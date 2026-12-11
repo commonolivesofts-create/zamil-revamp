@@ -133,16 +133,26 @@ export async function findPasswordHash(connection, userId) {
  */
 export async function setPassword(
   connection,
-  { userId, passwordHash, expectedStatus, activate = false, actorUserId },
+  { userId, passwordHash, expectedStatus, activate = false, actorUserId, expectedHash = null },
 ) {
+  // `expectedHash` (a password change): only replace the hash that was verified, so a reset or
+  // another session's change that landed in between is not silently overwritten.
   const result = await connection.execute(
     `UPDATE xx_zrv_users
         SET password_hash = :passwordHash, password_changed_at = ${UTC_NOW},
             failed_login_attempts = 0, locked_until = NULL,
             account_status = CASE WHEN :activate = 1 THEN 'ACTIVE' ELSE account_status END,
             updated_at = ${UTC_NOW}, updated_by = :actorUserId
-      WHERE user_id = :userId AND account_status = :expectedStatus`,
-    { userId, passwordHash, expectedStatus, activate: activate ? 1 : 0, actorUserId },
+      WHERE user_id = :userId AND account_status = :expectedStatus
+        AND (:expectedHash IS NULL OR password_hash = :expectedHash)`,
+    {
+      userId,
+      passwordHash,
+      expectedStatus,
+      activate: activate ? 1 : 0,
+      actorUserId,
+      expectedHash,
+    },
   );
   return result.rowsAffected === 1;
 }

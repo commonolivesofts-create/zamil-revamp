@@ -1,6 +1,7 @@
 // Finished sessions and account-action tokens — `npm run auth:purge -- --days=<N> [--apply]`.
 // Without --apply it only counts what is eligible. The retention period is a policy decision, so
-// there is no default: pass the approved number of days (at least 7). Safe to run repeatedly;
+// there is no default: pass the approved number of days (at least 7; 90 is the recommendation,
+// run weekly off-hours: `npm run auth:purge -- --days=90 --apply`). Safe to run repeatedly;
 // schedule it off-hours with the operating system's scheduler once a period is approved.
 // The security audit log is never touched. Prints counts only.
 import { config } from '../src/config/index.js';

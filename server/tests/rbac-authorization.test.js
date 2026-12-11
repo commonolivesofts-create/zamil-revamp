@@ -637,6 +637,52 @@ describe('RBAC administration rules', () => {
       );
     });
 
+    it('re-checks inside the transaction when the role gains a permission mid-request', async () => {
+      const crew = f.rbac.addRole('CREW');
+      f.rbac.grant(crew, f.view);
+      const repository = f.store.rbacRepository;
+      const lockRole = repository.lockRole;
+      // Another administrator grants APPROVE to the role after the pre-check passed.
+      repository.lockRole = async (...args) => {
+        f.rbac.grant(crew, f.approve);
+        return lockRole(...args);
+      };
+      try {
+        assertRefused(
+          await send('put', `/users/${f.user.userId}/roles/${crew.roleId}`, admin, {}),
+          'PRIVILEGE_ESCALATION_FORBIDDEN',
+        );
+      } finally {
+        repository.lockRole = lockRole;
+      }
+      assert.equal(
+        f.rbac.tables().userRoles.some((ur) => ur.roleId === crew.roleId),
+        false,
+      );
+    });
+
+    it('re-checks inside the transaction when the target becomes privileged mid-request', async () => {
+      const repository = f.store.rbacRepository;
+      const lockUser = repository.lockUser;
+      repository.lockUser = async (...args) => {
+        // The Super Administrator makes the target an administrator after the pre-check passed.
+        f.rbac.assign(f.store.user(f.user.userId), f.roles.ADMINISTRATOR);
+        return lockUser(...args);
+      };
+      try {
+        const res = await send(
+          'put',
+          `/users/${f.user.userId}/roles/${f.viewer.roleId}`,
+          admin,
+          {},
+        );
+        assert.equal(res.status, 403);
+        assert.equal(res.body.error.code, 'PROTECTED_ACCOUNT');
+      } finally {
+        repository.lockUser = lockUser;
+      }
+    });
+
     it('returns 404 for an unknown user', async () => {
       const res = await send('put', `/users/999999/roles/${f.viewer.roleId}`, admin, {});
       assert.equal(res.status, 404);

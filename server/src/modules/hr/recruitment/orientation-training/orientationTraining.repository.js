@@ -701,6 +701,10 @@ export const isHrUser = hasHrLookupTag;
  * Legacy getEmpNum: HR users choose from every current employee; any other user only from
  * themselves (`employeeNumber`). `search` (optional) matches the name or employee number.
  */
+// A typed search is a typeahead: at most this many matches (the unfiltered list is not capped,
+// it is the legacy datalist the form loads once).
+export const EMPLOYEE_SEARCH_LIMIT = 50;
+
 export async function listEmployees(connection, { search = '', employeeNumber = null }) {
   const result = await rows(
     connection,
@@ -715,7 +719,12 @@ export async function listEmployees(connection, { search = '', employeeNumber = 
         AND (:employeeNumber IS NULL OR TO_CHAR(e.EMPLOYEE_NUMBER) = :employeeNumber)
         AND (:search IS NULL OR INSTR(UPPER(e.FULL_NAME), UPPER(:search)) > 0
              OR INSTR(TO_CHAR(e.EMPLOYEE_NUMBER), :search) > 0)
-      ORDER BY e.EMPLOYEE_NUMBER`,
+      ORDER BY e.EMPLOYEE_NUMBER${
+        search
+          ? `
+      FETCH FIRST ${EMPLOYEE_SEARCH_LIMIT} ROWS ONLY`
+          : ''
+      }`,
     { search: search || null, employeeNumber },
     { PERSON_ID: ID, EMPLOYEE_NUMBER: ID, JOB_ID: ID, ORGANIZATION_ID: ID },
   );

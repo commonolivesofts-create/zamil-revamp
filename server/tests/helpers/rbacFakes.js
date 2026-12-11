@@ -319,6 +319,9 @@ export function installRbac(store, { syncPrivilegeFlags = false } = {}) {
         }))
         .sort(sortKeys);
     },
+    // Fake transactions already run one at a time, so the row locks have nothing to add.
+    async lockRole() {},
+    async lockUser() {},
     async listActiveRoleGrantKeys(_c, roleId) {
       return t()
         .rolePermissions.filter((g) => g.roleId === roleId && g.isActive)

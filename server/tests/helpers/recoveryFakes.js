@@ -87,9 +87,13 @@ export function installRecovery(store) {
       const u = store.user(userId);
       return u && u.accountStatus === 'ACTIVE' ? u.passwordHash : null;
     },
-    async setPassword(_c, { userId, passwordHash, expectedStatus, activate, actorUserId }) {
+    async setPassword(
+      _c,
+      { userId, passwordHash, expectedStatus, activate, actorUserId, expectedHash = null },
+    ) {
       const u = store.user(userId);
       if (!u || u.accountStatus !== expectedStatus) return false;
+      if (expectedHash !== null && u.passwordHash !== expectedHash) return false;
       Object.assign(u, {
         passwordHash,
         passwordChangedAt: store.now(),

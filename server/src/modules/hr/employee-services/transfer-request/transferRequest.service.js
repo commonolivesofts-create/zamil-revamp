@@ -244,7 +244,8 @@ export function createTransferRequestService({
         return { headerId: String(headerId) };
       });
     },
-    employees: () => read((c) => repository.listEmployeeNames(c)),
+    // The whole current-employee list (legacy datalist), the same for every caller.
+    employees: async () => [...(await lookup('employees', (c) => repository.listEmployeeNames(c)))],
     employeeDetails: (name) =>
       read(async (c) => {
         const result = await repository.findEmployeeDetails(c, name);

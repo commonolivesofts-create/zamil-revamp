@@ -1921,6 +1921,18 @@ export function installWf2(store) {
       Object.assign(o, { status: 'CANCELLED', rowVersion: o.rowVersion + 1 });
       return true;
     },
+    async retryableOutboxIds(_c, { at, limit, maxAttempts, retryAfterMinutes, permanent }) {
+      const now = Date.parse(at);
+      return t()
+        .outbox.filter((o) => {
+          if (o.status !== 'FAILED' || o.attempts >= maxAttempts) return false;
+          if (permanent.includes(o.lastError)) return false;
+          const wait = retryAfterMinutes[o.attempts - 1] ?? retryAfterMinutes.at(-1);
+          return Date.parse(o.lastAttemptAt) <= now - wait * 60000;
+        })
+        .slice(0, limit)
+        .map((o) => o.outboxId);
+    },
     async pendingOutboxIds(_c, { limit }) {
       return t()
         .outbox.filter((o) => o.status === 'PENDING')
@@ -2004,12 +2016,13 @@ export function installWf2(store) {
       }
       return updatedCount;
     },
-    async dueTasks(_c, { at, limit }) {
+    async dueTasks(_c, { at, limit, afterTaskId = null }) {
       const now = Date.parse(at);
       return t()
         .tasks.filter(
           (x) =>
             x.status === 'OPEN' &&
+            (afterTaskId === null || Number(x.taskId) > Number(afterTaskId)) &&
             ((x.nextReminderAt && Date.parse(x.nextReminderAt) <= now) ||
               (x.escalateAt && !x.escalatedAt && Date.parse(x.escalateAt) <= now)),
         )

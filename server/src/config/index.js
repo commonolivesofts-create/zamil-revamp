@@ -100,6 +100,8 @@ const envSchema = Joi.object({
   REQUEST_BODY_LIMIT: Joi.string()
     .pattern(/^\d+(b|kb|mb)$/i)
     .default('100kb'),
+  // gzip/deflate for JSON responses of 1 KB or more. Switch it off when the gateway compresses.
+  HTTP_COMPRESSION_ENABLED: Joi.boolean().default(true),
   SHUTDOWN_TIMEOUT_MS: Joi.number().integer().min(1000).default(10000),
   // Swagger UI stays development-only until the documentation access policy is finalized.
   API_DOCS_ENABLED: Joi.when('NODE_ENV', {
@@ -421,6 +423,7 @@ export function loadConfig(env) {
       host: value.HTTP_HOST,
       trustProxyHops: value.TRUST_PROXY_HOPS,
       bodyLimit: value.REQUEST_BODY_LIMIT,
+      compression: value.HTTP_COMPRESSION_ENABLED,
     }),
     apiDocs: Object.freeze({ enabled: value.API_DOCS_ENABLED }),
     health: Object.freeze({

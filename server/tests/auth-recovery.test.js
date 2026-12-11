@@ -434,6 +434,24 @@ describe('authentication recovery', () => {
       assert.equal((await login('sara.k', NEW_PASSWORD)).status, 200);
     });
 
+    it('refuses with 409, keeping the newer password, when a reset lands mid-change', async () => {
+      const repository = f.store.recoveryRepository;
+      const original = repository.findPasswordHash;
+      repository.findPasswordHash = async (c, userId) => {
+        const hash = await original(c, userId);
+        f.store.user(userId).passwordHash = 'reset-by-someone-else';
+        return hash;
+      };
+      try {
+        const res = await change({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
+        assert.equal(res.status, 409);
+        assert.equal(res.body.error.code, 'CONFLICT');
+        assert.equal(f.store.user(f.user.userId).passwordHash, 'reset-by-someone-else');
+      } finally {
+        repository.findPasswordHash = original;
+      }
+    });
+
     it('requires a session and the CSRF token', async () => {
       const anonymous = await request(f.app)
         .post('/api/v1/auth/password/change')

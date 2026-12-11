@@ -482,7 +482,19 @@ export const createPersonalStatusService = ({
     },
 
     // EMPLOYEE DATALIST
-    employees: (search) => read((connection) => repository.employees(connection, search)),
+    // The form loads the whole list once (no term; the same for every caller) and narrows it
+    // locally; only that unfiltered list is cached, a typed term is always read fresh.
+    // A typed term (not used by the form) is a typeahead: two characters at least, 50 matches.
+    employees: async (search) =>
+      String(search ?? '').trim()
+        ? String(search).trim().length < 2
+          ? []
+          : read((connection) => repository.employees(connection, search))
+        : [
+            ...(await cachedLookup(lookupCache, 'personal-status:employees', () =>
+              read((connection) => repository.employees(connection, search)),
+            )),
+          ],
 
     // POSITION DATALIST
     positions: async () => [
