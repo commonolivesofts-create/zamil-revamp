@@ -3,6 +3,8 @@
 // sidebar entry. Mocked: a recording client; no network, no Oracle.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { authorizedNavigation, resolveNavigationEntries } from '../src/config/appNavigation.js'
 import { registry } from '../src/config/registry/index.js'
 import {
@@ -135,6 +137,79 @@ test('service: search needs two characters; create and update return the stored 
     flag: 'absent',
     date_from: '2026-01-01',
   })
+})
+
+test('warning letter print: portal sheet, stored values only, one controlled A4 page, no preview print ', () => {
+  const at = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
+  const sheet = at('../src/features/hr/letters/warning-letter/WarningLetterPrintSheet.jsx')
+  const page = at('../src/features/hr/letters/warning-letter/WarningLetterPage.jsx')
+  const report = at('../src/features/hr/letters/warning-letter/WarningLetterReportPreview.jsx')
+  const css = at('../src/styles/hr-warning-letter-print.css')
+  const screenCss = at('../src/styles/hr-warning-letter.css')
+
+  // Both print paths render the redesigned sheet through a hidden cover.
+  assert.match(page, /createPortal/)
+  assert.match(page, /zrv-hr-wl-print-cover/)
+  assert.match(page, /<WarningLetterPrintSheet/)
+  assert.match(page, /form=\{form\}/)
+  assert.match(page, /employee=\{employee\}/)
+  assert.match(page, /warningNo=\{warningNo\}/)
+  assert.match(page, /language=\{language\}/)
+  assert.match(page, /setPrinting\(true\)/)
+  assert.match(report, /<WarningLetterPrintSheet/)
+  assert.match(report, /hr-warning-letter-print\.css/)
+
+  // Every displayed value comes from the preview's own mappings; the
+  // official wording is the preview's verbatim.
+  for (const needle of [
+    'record?.referenceNo',
+    'f.warDate',
+    'warningNo',
+    'record?.status',
+    'employee?.name',
+    'employee?.employeeNo',
+    'employee?.position',
+    'employee?.division',
+    'REASONS.filter',
+    'f.othersText',
+    'f.actionText',
+    'f.warningLetter',
+    'f.otherLetter',
+    'f.warningComment',
+    'f.otherComment',
+    'Due to not following company rules and regulations, this warning letter is issued as per the policy for the reason(s) ticked below:',
+    'نظراً لعدم الالتزام بقوانين وأنظمة الشركة، تم إصدار هذا الإنذار حسب السياسة للأسباب الموضحة أدناه:',
+    'No letter selected.',
+    'Approved By (Admin Manager)',
+    'ZAMIL DIGITALIZATION / HUMAN RESOURCES',
+  ]) {
+    assert.ok(sheet.includes(needle), `print sheet missing ${needle}`)
+  }
+
+  // The reference's illustrative content is never copied.
+  for (const needle of [
+    'SAYYED',
+    'ZPL/21/9376',
+    '2172',
+    'IPP BU',
+    'General Manager',
+    'for the reason(s) listed below',
+    'ZPL/',
+  ]) {
+    assert.equal(sheet.includes(needle), false, `print sheet must not contain ${needle}`)
+  }
+
+  // Dedicated A4 page with an accurate counter and the blank guard; the
+  // report drawer's shared target prints on the same page.
+  assert.match(css, /@page warning-letter/)
+  assert.match(css, /counter\(page\)/)
+  assert.match(css, /visibility:\s*visible\s*!important/)
+  assert.match(css, /body:has\(\.zrv-ir-letter-print\)/)
+  assert.match(css, /\.zrv-ir-letter-print \.zrv-hr-body/)
+
+  // The old preview-printing block is gone; screen styles stay.
+  assert.equal(screenCss.includes('@media print'), false)
+  assert.match(screenCss, /zrv-hr-wl-preview__reasons/)
 })
 
 test('sidebar: under Human resources → Letters, behind its switch and VIEW permission', () => {

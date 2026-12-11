@@ -64,17 +64,24 @@ export function RecordApproval({ api = recordWorkflowApi }) {
   const currentLookup =
     lookup.path === pathname ? lookup : { path: pathname, state: null, loading: true }
   const confirming = confirmingPath === pathname
+
+  // Approval availability failures (including timeouts) are surfaced through a
+  // toast instead of inline technical text in the action bar. The hook stays
+  // unconditional so React's hook order is stable across renders.
+  useEffect(() => {
+    if (currentLookup.loading || !currentLookup.error) return
+    const availabilityMessage =
+      typeof currentLookup.error?.message === 'string' && currentLookup.error.message.trim()
+        ? currentLookup.error.message
+        : 'Approval availability couldn’t be checked.'
+    toast.error(availabilityMessage, { title: 'Approval availability' })
+  }, [currentLookup.error, currentLookup.loading])
+
   if (currentLookup.loading) return null
 
   if (currentLookup.error) {
     return (
       <div className="zrv-record-approval__actions" aria-label="Approval actions">
-        <span
-          className="zrv-record-approval__message zrv-record-approval__message--error"
-          role="status"
-        >
-          Approval availability couldn’t be checked.
-        </span>
         <button
           type="button"
           className="btn-secondary zrv-hr-btn"
@@ -130,7 +137,8 @@ export function RecordApproval({ api = recordWorkflowApi }) {
             .map((item) => item?.message)
             .filter((item) => typeof item === 'string' && item && item !== text)
         : []
-      setMessage({ kind: 'error', text, details })
+      // Submit failures are reported as a toast, not raw text in the action bar.
+      toast.error(text, { title: 'Submission failed', details })
     } finally {
       setConfirmingPath(null)
       setSending(false)
@@ -163,7 +171,6 @@ export function RecordApproval({ api = recordWorkflowApi }) {
         <span
           className={`zrv-record-approval__message zrv-record-approval__message--${message.kind}`}
           role={message.kind === 'error' ? 'alert' : 'status'}
-          title={message.details?.join('\n')}
         >
           {message.text}
         </span>

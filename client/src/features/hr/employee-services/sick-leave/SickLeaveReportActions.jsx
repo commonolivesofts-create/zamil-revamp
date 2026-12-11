@@ -6,7 +6,8 @@ import { FORM_PATHS } from '../shared/employeeServicesPaths.js'
 import { isEditable } from '../shared/formRecords.js'
 import { sickLeaveFormFromRecord } from './sickLeaveModel.js'
 import { sickLeaveService } from './sickLeaveService.js'
-import SickLeavePreview from './SickLeavePreview.jsx'
+import '@/styles/hr-sick-leave-print.css'
+import SickLeavePrintSheet from './SickLeavePrintSheet.jsx'
 import { usePrintSickLeave } from './printSickLeave.js'
 
 const RESOURCE = 'HR.SICK_LEAVE'
@@ -76,19 +77,15 @@ export function SickLeaveReportActions({ row, language = 'bi', previewRecord = n
       )}
       {printer.printRecord &&
         createPortal(
-          <div className="zrv-hr zrv-hr--sick-leave zrv-ir-sick-leave-print" aria-hidden="true">
-            <div className="zrv-hr-body">
-              <div className="zrv-hr-side">
-                <SickLeavePreview
-                  form={sickLeaveFormFromRecord(printer.printRecord)}
-                  record={printer.printRecord}
-                  days={printer.printRecord.days}
-                  single={singleOf(sickLeaveFormFromRecord(printer.printRecord))}
-                  files={printer.printRecord.attachments}
-                  language={language}
-                />
-              </div>
-            </div>
+          <div className="zrv-hr-sl-print-cover">
+            <SickLeavePrintSheet
+              form={sickLeaveFormFromRecord(printer.printRecord)}
+              record={printer.printRecord}
+              days={printer.printRecord.days}
+              single={singleOf(sickLeaveFormFromRecord(printer.printRecord))}
+              files={printer.printRecord.attachments}
+              language={language}
+            />
           </div>,
           document.body,
         )}

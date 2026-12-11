@@ -734,15 +734,30 @@ test('sick leave report: a row opens the saved request like the employment offer
   assert.doesNotMatch(actions, /approval workflow is pending setup|>Approve<|>Reject</)
   assert.match(
     actions,
-    /zrv-ir-sick-leave-print/,
+    /zrv-hr-sl-print-cover/,
     'printing renders the request in a hidden target',
   )
 
   const print = await read('../src/features/hr/employee-services/sick-leave/printSickLeave.js')
   assert.match(print, /document\.fonts\?\.ready/)
-  assert.match(print, /PRINT_TARGET = '\.zrv-ir-sick-leave-print \.zrv-hr-esf-preview'/)
+  assert.match(print, /PRINT_TARGET = '\.zrv-hr-sl-print'/)
   assert.match(print, /window\.print\(\)/)
   assert.match(print, /afterprint/)
+
+  // The print cover is a body portal outside .zrv-hr, so the recruitment
+  // print rule (body:has(.zrv-hr) * hidden, only .zrv-hr re-shown) would
+  // make it invisible. The print stylesheet must re-show it explicitly.
+  const printCss = await read('../src/styles/hr-sick-leave-print.css')
+  assert.match(
+    printCss,
+    /\.zrv-hr-sl-print-cover \* \{[\s\S]*?visibility: visible !important;/,
+    'the print cover beats the global visibility hide',
+  )
+  assert.match(
+    printCss,
+    /body:has\(\.zrv-hr-sl-print-cover\)[\s\S]*?visibility: visible !important;/,
+    'the cover ancestors are visible in print',
+  )
 
   const form = sickLeaveFormFromRecord({
     employee: { employeeNumber: '9200', name: 'Demo Requester' },

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()))
-const PRINT_TARGET = '.zrv-ir-sick-leave-print .zrv-hr-esf-preview'
+const PRINT_TARGET = '.zrv-hr-sl-print'
 
 // The hidden print target is rendered from React state, so it may appear a
 // frame or two after the Print button updates it. Wait briefly instead of

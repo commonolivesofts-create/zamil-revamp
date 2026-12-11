@@ -422,6 +422,7 @@ test('source: live API only, no browser storage, routed, permission-gated writes
   const files = await readdir(dir)
   assert.deepEqual(files.sort(), [
     'ClearancePage.jsx',
+    'ClearancePrintSheet.jsx',
     'ClearanceReportPage.jsx',
     'clearanceContract.js',
     'clearanceModel.js',
@@ -450,6 +451,30 @@ test('source: live API only, no browser storage, routed, permission-gated writes
     page,
     /disabled=\{!saved\}/,
     'the tabs and signatures stay disabled until the first save',
+  )
+  assert.match(page, /createPortal/, 'printing renders through a portal, never the app screen')
+  assert.match(page, /zrv-hr-ecl-print-cover/, 'the hidden print target cover is rendered')
+  assert.match(page, /hr-clearance-print\.css/, 'the print sheet brings its styles')
+  assert.match(page, /ClearancePrintSheet/, 'printing renders the clearance print sheet')
+  assert.match(page, /afterprint/, 'the print target is cleaned up after printing')
+  assert.doesNotMatch(
+    page,
+    /onClick: \(\) => window\.print\(\)/,
+    'the Print tool never prints the raw editor screen',
+  )
+  // The print cover is a body portal outside .zrv-hr, so the recruitment
+  // print rule (body:has(.zrv-hr) * hidden, only .zrv-hr re-shown) would
+  // make it invisible. The print stylesheet must re-show it explicitly.
+  const printCss = await read('../src/styles/hr-clearance-print.css')
+  assert.match(
+    printCss,
+    /\.zrv-hr-ecl-print-cover \* \{[\s\S]*?visibility: visible !important;/,
+    'the print cover beats the global visibility hide',
+  )
+  assert.match(
+    printCss,
+    /body:has\(\.zrv-hr-ecl-print-cover\)[\s\S]*?visibility: visible !important;/,
+    'the cover ancestors are visible in print',
   )
   const router = await read('../src/app/router.jsx')
   for (const path of [

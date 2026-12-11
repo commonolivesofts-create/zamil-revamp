@@ -46,6 +46,97 @@ const ROW = {
 }
 const APPROVERS = [{ name: 'Approver', position: 'Manager' }]
 
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const at = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
+
+test('tourist visa letter print: portal sheet, stored values only, one controlled A4 page, no preview print ', () => {
+  const sheet = at('../src/features/hr/letters/tourist-visa-letter/TouristVisaPrintSheet.jsx')
+  const page = at('../src/features/hr/letters/tourist-visa-letter/TouristVisaPage.jsx')
+  const report = at('../src/features/hr/letters/tourist-visa-letter/TouristVisaReportPreview.jsx')
+  const css = at('../src/styles/hr-tourist-visa-print.css')
+  const screenCss = at('../src/styles/hr-tourist-visa.css')
+
+  // Both print paths render the redesigned sheet through a hidden cover.
+  assert.match(page, /createPortal/)
+  assert.match(page, /zrv-hr-tv-print-cover/)
+  assert.match(page, /<TouristVisaPrintSheet/)
+  assert.match(page, /form=\{form\}/)
+  assert.match(page, /employee=\{employee\}/)
+  assert.match(page, /approver=\{approver\}/)
+  assert.match(page, /language=\{language\}/)
+  assert.match(page, /setPrinting\(true\)/)
+  assert.match(report, /<TouristVisaPrintSheet/)
+  assert.match(report, /hr-tourist-visa-print\.css/)
+
+  // Every displayed value comes from the preview's own mappings.
+  for (const needle of [
+    'record?.salaryWordAr',
+    'record?.salaryWord',
+    'record?.refNo',
+    'f.division',
+    'employee?.employee_name_ar',
+    'employee?.position_ar',
+    'curDateAr',
+    'countryAr',
+    'tourismFromAr',
+    'tourismToAr',
+    'f.country',
+    'f.tourismFrom',
+    'f.tourismTo',
+    'employee?.employee_name',
+    'employee?.passport_no',
+    'employee?.national_id',
+    'employee?.position',
+    'employee?.contract',
+    'employee.salary',
+    'DATE_FIELDS',
+    'f.dates[item.key]',
+    'f.approvalName',
+    'approver?.position',
+    'Anticipating your assistance in this regard.',
+    'record ? text.saved : text.notSaved',
+    'text.closingTitle',
+    'ZAMIL DIGITALIZATION / HUMAN RESOURCES',
+  ]) {
+    assert.ok(sheet.includes(needle), `print sheet missing ${needle}`)
+  }
+
+  // The reference's illustrative content is never copied.
+  for (const needle of [
+    'SAYYED',
+    '12379145614',
+    '19 Jan 2026',
+    '11 – 21 Feb 2027',
+    '123,452 SAR',
+    'Twelve Thousand Four Hundred Fifty-Two',
+    'Zamil Plastic Arabia',
+    'Visit Date',
+    'Duration of Stay',
+    '6 Days',
+    'Visa Details',
+    'Application No.',
+    'Round Trip',
+    'Attestation Block',
+    'tourist visa is requested',
+  ]) {
+    assert.equal(sheet.includes(needle), false, `print sheet must not contain ${needle}`)
+  }
+
+  // Dedicated A4 page with an accurate counter and the blank guard; the
+  // report drawer's shared target prints on the same page.
+  assert.match(css, /@page tourist-visa-letter/)
+  assert.match(css, /counter\(page\)/)
+  assert.match(css, /visibility:\s*visible\s*!important/)
+  assert.match(css, /body:has\(\.zrv-ir-letter-print\)/)
+  assert.match(css, /\.zrv-ir-letter-print \.zrv-hr-body/)
+
+  // The old preview-printing block is gone; screen styles stay.
+  assert.equal(screenCss.includes('@media print'), false)
+  assert.match(screenCss, /preview__grid dd small/)
+})
+
 test('readers map the letter and refuse an unexpected one', () => {
   const letter = readLetter(ROW)
   assert.equal(letter.letterId, UUID)

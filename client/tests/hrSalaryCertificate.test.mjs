@@ -3,6 +3,7 @@
 // language and the sidebar entry. Mocked: a recording client; no network, no Oracle.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { authorizedNavigation, resolveNavigationEntries } from '../src/config/appNavigation.js'
 import { registry } from '../src/config/registry/index.js'
 import {
@@ -278,4 +279,69 @@ test('sidebar: one entry for both languages, behind its switch and the English V
   )
   assert.deepEqual(ids({ VITE_FEATURE_HR_SALARY_CERTIFICATE: 'true', DEV: false }, []), [])
   assert.deepEqual(ids({ DEV: false }, ['HR.SALARY_CERTIFICATES:VIEW']), [])
+})
+
+test('salary certificate print: portal sheet replaces the preview print, with the blank-print guard', async () => {
+  const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
+  const page = await read(
+    '../src/features/hr/letters/salary-certificate/SalaryCertificatePage.jsx',
+  )
+  assert.match(page, /import SalaryCertificatePrintSheet from '.\/SalaryCertificatePrintSheet.jsx'/)
+  assert.match(page, /hr-salary-certificate-print.css/)
+  assert.match(page, /createPortal\(/)
+  assert.match(page, /zrv-hr-sc-print-cover/)
+  assert.match(page, /onClick: \(\) => setPrinting\(true\)/)
+  assert.doesNotMatch(page, /onClick: \(\) => window\.print\(\)/)
+
+  const sheet = await read(
+    '../src/features/hr/letters/salary-certificate/SalaryCertificatePrintSheet.jsx',
+  )
+  // Every printed value comes from the same props the on-screen preview
+  // receives; the stored total is shown as-is, never recalculated.
+  for (const needle of [
+    'employee?.name',
+    'employee?.employeeNo',
+    'employee?.nationality',
+    'employee?.nationalIdentifier',
+    'employee?.jobTitle',
+    'employee?.joiningDate',
+    'employee?.division',
+    'employee.totalSalary',
+    'SALARY_ROWS',
+    'form.certDate',
+    'form.toEmpName.trim()',
+    'form.approvalName',
+    'record?.refNo',
+    'record?.status',
+    'amount(employee[key], text.currency)',
+    'Not saved yet',
+  ]) {
+    assert.ok(sheet.includes(needle), needle)
+  }
+  // The official notes stay verbatim; validity is the certificate's own one
+  // month (derived from the issue date), never the reference's three months.
+  for (const note of [
+    'without any legal liability on the company or its affiliates',
+    'Valid for one month from the issue date; any alteration cancels it.',
+    'دون أي مسؤولية قانونية على الشركة أو الشركات التابعة لها',
+    'صالحة لمدة شهر واحد من تاريخ الإصدار',
+  ]) {
+    assert.ok(sheet.includes(note), note)
+  }
+  assert.doesNotMatch(sheet, /addMonths|setMonth\(\s*3\s*\)/)
+  assert.doesNotMatch(sheet, /SAYYED|ZAID|E-10456|IT Supervisor|14,300|10,000 SAR/)
+
+  const css = await read('../src/styles/hr-salary-certificate-print.css')
+  assert.match(css, /@page salary-certificate/)
+  assert.match(css, /page: salary-certificate/)
+  assert.match(css, /counter\(page\)/)
+  // The cover lives outside .zrv-hr, so the global print hide must be undone explicitly.
+  assert.match(css, /\.zrv-hr-sc-print-cover \* \{[\s\S]*?visibility: visible !important/)
+  assert.match(css, /body:has\(\.zrv-hr-sc-print-cover\)/)
+
+  // The old rules that printed the on-screen preview aside are gone, so no
+  // duplicate layout can appear; the preview's own styles stay for the screen.
+  const screenCss = await read('../src/styles/hr-salary-certificate.css')
+  assert.doesNotMatch(screenCss, /@media print/)
+  assert.match(screenCss, /\.zrv-hr-sc-preview__salary/)
 })

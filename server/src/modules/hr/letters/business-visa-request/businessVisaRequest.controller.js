@@ -2,7 +2,7 @@ import { sendSuccess } from '../../../../shared/responses/apiResponse.js';
 
 export function createBusinessVisaRequestController(service) {
   return {
-    options: async (_req, res) => sendSuccess(res, service.options()),
+    options: async (_req, res) => sendSuccess(res, await service.options()),
     list: async (req, res) => sendSuccess(res, await service.list(req.query)),
     get: async (req, res) => sendSuccess(res, await service.get(req.params.id)),
     create: async (req, res) => sendSuccess(res, await service.create(req.auth, req.body), 201),

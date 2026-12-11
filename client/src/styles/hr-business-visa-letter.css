@@ -79,29 +79,7 @@
   color: var(--muted);
 }
 
-/* Print the letter itself, English and Arabic side by side as before. */
-@media print {
-  .zrv-hr--business-visa-letter .zrv-hr-form-header,
-  .zrv-hr--business-visa-letter .zrv-hr-stage {
-    display: none !important;
-  }
-  .zrv-hr--business-visa-letter .zrv-hr-body {
-    display: block;
-  }
-  .zrv-hr--business-visa-letter .zrv-hr-side {
-    display: block;
-    width: 100%;
-  }
-  /* both letters side by side; a single language fills the page */
-  .zrv-hr--business-visa-letter .zrv-hr-bvl-preview {
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 14px;
-  }
-  .zrv-hr--business-visa-letter .zrv-hr-bvl-page {
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-    font-size: 13.5px;
-  }
-}
+/* Print output is the approved Visit Visa Request Letter print sheet
+   (hr-business-visa-letter-print.css, portal-printed). The earlier rules
+   that printed this on-screen preview aside are removed, so the preview
+   is never a print target. */
