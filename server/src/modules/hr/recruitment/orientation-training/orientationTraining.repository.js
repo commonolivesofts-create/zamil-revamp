@@ -437,6 +437,24 @@ export async function setActivityOutcome(
   return result.rowsAffected === 1;
 }
 
+export async function rescheduleActivity(
+  connection,
+  { headerId, lineId, fromDate, toDate, orientationDays, remarks, actedBy },
+) {
+  const result = await connection.execute(
+    `UPDATE ${TABLES.N.line}
+        SET FROM_DATE = TO_DATE(:fromDate, 'YYYY-MM-DD'),
+            TO_DATE = TO_DATE(:toDate, 'YYYY-MM-DD'),
+            ORIENTATION_DAYS = :orientationDays,
+            REMARKS = :remarks,
+            ACTED_BY = :actedBy,
+            ACTED_AT = SYSDATE
+      WHERE HEADER_ID = :headerId AND DEP_LINE_ID = :lineId`,
+    { headerId, lineId, fromDate, toDate, orientationDays, remarks, actedBy },
+  );
+  return result.rowsAffected === 1;
+}
+
 /** Activity counts of a schedule's assigned activities: total, completed, notCompleted, pending. */
 export async function activityProgress(connection, headerId) {
   const [row] = await rows(

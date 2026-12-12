@@ -5,6 +5,7 @@ import { createOrientationTrainingController } from './orientationTraining.contr
 import {
   activitiesQuerySchema,
   activityOutcomeBody,
+  activityRescheduleBody,
   createBodySchema,
   emptyBodySchema,
   emptyQuerySchema,
@@ -74,6 +75,13 @@ export function createOrientationTrainingRouter({
     requireCsrfToken,
     validate({ params: lineIdParams, query: emptyQuerySchema, body: activityOutcomeBody }),
     controller.recordActivityOutcome,
+  );
+  router.put(
+    '/:headerId/lines/:lineId/reschedule',
+    authenticate,
+    requireCsrfToken,
+    validate({ params: lineIdParams, query: emptyQuerySchema, body: activityRescheduleBody }),
+    controller.rescheduleActivity,
   );
   router.post('/', ...write('CREATE', { body: createBodySchema }), controller.create);
   router.delete(

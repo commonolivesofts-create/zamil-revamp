@@ -255,6 +255,16 @@ export function installOrientationTrainings(
       Object.assign(line, { activityStatus: outcome, activityRemarks: remarks, actedBy });
       return true;
     },
+    async rescheduleActivity(
+      _connection,
+      { headerId, lineId, fromDate, toDate, orientationDays: days, remarks, actedBy },
+    ) {
+      const line = state().lines.N.find(
+        (item) => item.headerId === headerId && item.lineId === lineId,
+      );
+      Object.assign(line, { fromDate, toDate, orientationDays: days, remarks, actedBy });
+      return true;
+    },
     async activityProgress(_connection, headerId) {
       const lines = state().lines.N.filter((line) => line.headerId === headerId);
       const count = (status) => lines.filter((line) => line.activityStatus === status).length;

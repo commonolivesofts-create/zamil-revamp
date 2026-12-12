@@ -330,6 +330,23 @@ export function createOrientationTrainingService({
     }
   }
 
+  async function loadOpenActivity(connection, actor, headerId, lineId, notOpenMessage) {
+    // Serialise updates per schedule: with the header row locked, sign-off and rescheduling always
+    // observe consistent activity status and progress (pending === 0 -> notify once).
+    if (!(await repository.lockScheduleHeader(connection, headerId))) {
+      throw notFound('Orientation activity');
+    }
+    const activity = await repository.findActivity(connection, headerId, lineId);
+    if (!activity) throw notFound('Orientation activity');
+    const isHead =
+      actor.employeeNumber && String(activity.departmentHeadEmpNo) === String(actor.employeeNumber);
+    if (!isHead && !(await repository.isHrUser(connection, actor.userId))) throw forbidden();
+    if (statusLabel(activity.headerStatus) !== 'Approved' || !activity.activityStatus) {
+      throw new AppError(409, 'ACTIVITY_NOT_OPEN', notOpenMessage);
+    }
+    return activity;
+  }
+
   return {
     async create(actor, body) {
       return withTransaction(POOLS.LOW, async (connection) => {
@@ -478,24 +495,13 @@ export function createOrientationTrainingService({
      */
     async recordActivityOutcome(actor, headerId, lineId, { outcome, remarks }) {
       return withTransaction(POOLS.LOW, async (connection) => {
-        // Serialise outcomes per schedule: with the header row locked, the head recording the
-        // last outcome always sees every other outcome committed (pending === 0 → notify once).
-        if (!(await repository.lockScheduleHeader(connection, headerId))) {
-          throw notFound('Orientation activity');
-        }
-        const activity = await repository.findActivity(connection, headerId, lineId);
-        if (!activity) throw notFound('Orientation activity');
-        const isHead =
-          actor.employeeNumber &&
-          String(activity.departmentHeadEmpNo) === String(actor.employeeNumber);
-        if (!isHead && !(await repository.isHrUser(connection, actor.userId))) throw forbidden();
-        if (statusLabel(activity.headerStatus) !== 'Approved' || !activity.activityStatus) {
-          throw new AppError(
-            409,
-            'ACTIVITY_NOT_OPEN',
-            'Activities can be signed off only after the orientation schedule is approved.',
-          );
-        }
+        const activity = await loadOpenActivity(
+          connection,
+          actor,
+          headerId,
+          lineId,
+          'Activities can be signed off only after the orientation schedule is approved.',
+        );
         if (activity.fromDate && activity.fromDate > riyadhTodayIso()) {
           throw new AppError(
             409,
@@ -522,6 +528,42 @@ export function createOrientationTrainingService({
         const progress = await repository.activityProgress(connection, headerId);
         if (progress.pending === 0) await notifyActivitiesDone(connection, headerId);
         return { headerId, lineId, outcome, progress };
+      });
+    },
+
+    /**
+     * Postpones or reschedules a pending activity on an approved schedule to today or a future
+     * date. Allowed both before and after the originally planned date until an outcome is recorded.
+     */
+    async rescheduleActivity(actor, headerId, lineId, { fromDate, toDate, remarks }) {
+      return withTransaction(POOLS.LOW, async (connection) => {
+        const activity = await loadOpenActivity(
+          connection,
+          actor,
+          headerId,
+          lineId,
+          'Activities can be postponed only after the orientation schedule is approved.',
+        );
+        if (activity.activityStatus !== 'PENDING') {
+          throw new AppError(
+            409,
+            'ACTIVITY_ALREADY_DECIDED',
+            'Completed or missed activities cannot be postponed.',
+          );
+        }
+        const nextToDate = blankToNull(toDate) ?? fromDate;
+        const days = orientationDays(fromDate, nextToDate);
+        const nextRemarks = blankToNull(remarks) ?? blankToNull(activity.remarks);
+        await repository.rescheduleActivity(connection, {
+          headerId,
+          lineId,
+          fromDate,
+          toDate: nextToDate,
+          orientationDays: days === null ? null : String(days),
+          remarks: nextRemarks,
+          actedBy: actor.userId,
+        });
+        return { headerId, lineId, fromDate, toDate: nextToDate, remarks: nextRemarks };
       });
     },
 

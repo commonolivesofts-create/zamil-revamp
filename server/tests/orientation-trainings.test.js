@@ -958,6 +958,70 @@ describe('orientation training new-hire journey', () => {
       .set('Cookie', hr.cookie);
     assert.equal(production.status, 200, JSON.stringify(production.body));
   });
+
+  it('lets the assigned head or HR postpone pending activities to today or a future date', async () => {
+    const draftId = f.store.seedOrientationTraining({
+      header: { createdBy: 'E-HR', status: 'INPROCESS' },
+      flag: 'N',
+      lines: [{ departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: YESTERDAY }],
+    });
+    const notOpen = await send('put', `/${draftId}/lines/1/reschedule`, nobody, {
+      fromDate: TOMORROW,
+    });
+    assert.equal(notOpen.status, 409);
+    assert.equal(notOpen.body.error.code, 'ACTIVITY_NOT_OPEN');
+
+    const headerId = seedApproved([
+      { departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: YESTERDAY },
+      { departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: TOMORROW },
+      { departmentHeadEmpNo: 'E-NONE', activityStatus: 'COMPLETED', fromDate: YESTERDAY },
+    ]);
+
+    const notMine = await send('put', `/${headerId}/lines/1/reschedule`, staff, {
+      fromDate: TOMORROW,
+    });
+    assert.equal(notMine.status, 403);
+
+    const pastDate = await send('put', `/${headerId}/lines/1/reschedule`, nobody, {
+      fromDate: YESTERDAY,
+    });
+    assert.equal(pastDate.status, 400);
+
+    const badOrder = await send('put', `/${headerId}/lines/1/reschedule`, nobody, {
+      fromDate: TOMORROW,
+      toDate: YESTERDAY,
+    });
+    assert.equal(badOrder.status, 400);
+
+    const postponed = await send('put', `/${headerId}/lines/1/reschedule`, nobody, {
+      fromDate: TOMORROW,
+      toDate: TOMORROW,
+      remarks: 'Moved due to plant audit',
+    });
+    assert.equal(postponed.status, 200, JSON.stringify(postponed.body));
+    assert.equal(postponed.body.data.fromDate, TOMORROW);
+    assert.equal(postponed.body.data.toDate, TOMORROW);
+    assert.equal(postponed.body.data.remarks, 'Moved due to plant audit');
+    const updatedLine = state().lines.N.find(
+      (line) => line.headerId === headerId && line.lineId === '1',
+    );
+    assert.equal(updatedLine.fromDate, TOMORROW);
+    assert.equal(updatedLine.toDate, TOMORROW);
+    assert.equal(updatedLine.orientationDays, '0');
+    assert.equal(updatedLine.remarks, 'Moved due to plant audit');
+
+    const byHrUpcoming = await send('put', `/${headerId}/lines/2/reschedule`, hr, {
+      fromDate: TOMORROW,
+    });
+    assert.equal(byHrUpcoming.status, 200, JSON.stringify(byHrUpcoming.body));
+    assert.equal(byHrUpcoming.body.data.toDate, TOMORROW);
+
+    const completed = await send('put', `/${headerId}/lines/3/reschedule`, nobody, {
+      fromDate: TOMORROW,
+    });
+    assert.equal(completed.status, 409);
+    assert.equal(completed.body.error.code, 'ACTIVITY_ALREADY_DECIDED');
+  });
 });
 
 describe('orientation activity outcomes (service)', () => {

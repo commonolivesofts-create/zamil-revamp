@@ -35,6 +35,13 @@ export function createOrientationTrainingController({ orientationTrainingService
         ),
       );
     },
+    async rescheduleActivity(req, res) {
+      const { headerId, lineId } = req.params;
+      sendSuccess(
+        res,
+        await orientationTrainingService.rescheduleActivity(req.auth, headerId, lineId, req.body),
+      );
+    },
     async submit(req, res) {
       sendSuccess(
         res,

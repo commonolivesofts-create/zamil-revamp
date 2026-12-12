@@ -74,3 +74,14 @@ test('orientation activity workboard supports narrow screens, reduced motion and
   assert.match(styles, /var\(--surface-solid\)/)
   assert.match(styles, /var\(--danger-text\)/)
 })
+
+test('orientation activities support postpone and reschedule controls with future-date checks', () => {
+  assert.match(page, /service\.rescheduleActivity\(item\.headerId, item\.lineId, \{/)
+  assert.match(page, /Postpone \/ Reschedule/)
+  assert.match(page, /Save new date/)
+  assert.match(page, /min=\{today\}/)
+  assert.match(page, /New date must be today or a future date\./)
+  assert.match(page, /To date must be on or after From date\./)
+  assert.match(styles, /\.zrv-oa-button--reschedule/)
+  assert.match(styles, /\.zrv-oa-reschedule__dates/)
+})

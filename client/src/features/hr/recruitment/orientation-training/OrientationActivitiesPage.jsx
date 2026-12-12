@@ -191,14 +191,27 @@ function ActivityLoading() {
 }
 
 function ActivityCard({ item, editable, onDone }) {
+  const today = businessToday()
+  const initialFromDate = item.fromDate && item.fromDate >= today ? item.fromDate : today
+  const initialToDate =
+    item.toDate && item.toDate >= initialFromDate ? item.toDate : initialFromDate
   const [remarks, setRemarks] = useState(item.activityRemarks ?? '')
   const [saving, setSaving] = useState('')
   const [validationError, setValidationError] = useState('')
   const [saveError, setSaveError] = useState('')
-  const notStarted = Boolean(item.fromDate && item.fromDate > businessToday())
+  const [rescheduling, setRescheduling] = useState(false)
+  const [nextFromDate, setNextFromDate] = useState(initialFromDate)
+  const [nextToDate, setNextToDate] = useState(initialToDate)
+  const [postponeNote, setPostponeNote] = useState('')
+  const [dateError, setDateError] = useState('')
+  const notStarted = Boolean(item.fromDate && item.fromDate > today)
   const reasonId = `oa-reason-${item.headerId}-${item.lineId}`
   const remarksHelpId = `${reasonId}-help`
   const validationErrorId = `${reasonId}-error`
+  const fromDateId = `${reasonId}-from-date`
+  const toDateId = `${reasonId}-to-date`
+  const postponeNoteId = `${reasonId}-postpone-note`
+  const dateErrorId = `${reasonId}-date-error`
   const actionTime = recordedOn(item.actedAt)
   const status = editable
     ? notStarted
@@ -223,6 +236,45 @@ function ActivityCard({ item, editable, onDone }) {
       onDone()
     } catch (problem) {
       setSaveError(problem?.message || 'Could not save the outcome. Try again.')
+      setSaving('')
+    }
+  }
+
+  const openReschedule = () => {
+    setNextFromDate(initialFromDate)
+    setNextToDate(initialToDate)
+    setPostponeNote('')
+    setDateError('')
+    setSaveError('')
+    setRescheduling(true)
+  }
+
+  const reschedule = async () => {
+    if (saving) return
+    setSaveError('')
+    if (!nextFromDate) {
+      setDateError('Choose a new date for this activity.')
+      return
+    }
+    if (nextFromDate < today) {
+      setDateError('New date must be today or a future date.')
+      return
+    }
+    if (nextToDate && nextToDate < nextFromDate) {
+      setDateError('To date must be on or after From date.')
+      return
+    }
+    setDateError('')
+    setSaving('RESCHEDULE')
+    try {
+      await service.rescheduleActivity(item.headerId, item.lineId, {
+        fromDate: nextFromDate,
+        toDate: nextToDate || nextFromDate,
+        remarks: postponeNote.trim(),
+      })
+      onDone()
+    } catch (problem) {
+      setSaveError(problem?.message || 'Could not postpone the activity. Try again.')
       setSaving('')
     }
   }
@@ -301,69 +353,171 @@ function ActivityCard({ item, editable, onDone }) {
           aria-label={editable ? 'Record activity outcome' : 'Recorded activity outcome'}
         >
           {editable ? (
-            <>
-              <div className="zrv-oa-action__head">
-                <OrvexaIcon name="clipboard-check" size={18} />
-                <h4>Record outcome</h4>
-              </div>
-              <p className="zrv-oa-action__help">
-                Confirm whether this department session took place.
-              </p>
-              {notStarted && (
-                <p className="zrv-oa-upcoming" role="note">
-                  Available from {enDate(item.fromDate)}. You can record the outcome on or after
-                  this date.
+            rescheduling ? (
+              <>
+                <div className="zrv-oa-action__head">
+                  <OrvexaIcon name="calendar-clock" size={18} />
+                  <h4>Postpone / Reschedule</h4>
+                </div>
+                <p className="zrv-oa-action__help">
+                  Select a new date (today or later) for this activity.
                 </p>
-              )}
-              <label htmlFor={reasonId} className="zrv-oa-card__label">
-                Outcome remarks
-                <span id={remarksHelpId}>Required if not completed · {remarks.length}/1000</span>
-              </label>
-              <textarea
-                id={reasonId}
-                rows={3}
-                maxLength={1000}
-                placeholder="Add a reason if the session did not take place."
-                value={remarks}
-                onChange={(event) => {
-                  setRemarks(event.target.value)
-                  setValidationError('')
-                }}
-                disabled={Boolean(saving) || notStarted}
-                aria-invalid={validationError ? 'true' : undefined}
-                aria-describedby={
-                  validationError ? `${remarksHelpId} ${validationErrorId}` : remarksHelpId
-                }
-              />
-              {validationError && (
-                <p id={validationErrorId} className="zrv-oa-card__error" role="alert">
-                  {validationError}
+                <div className="zrv-oa-reschedule__dates">
+                  <label htmlFor={fromDateId} className="zrv-oa-reschedule__field">
+                    <span>New from date</span>
+                    <input
+                      id={fromDateId}
+                      type="date"
+                      min={today}
+                      value={nextFromDate}
+                      onChange={(event) => {
+                        const value = event.target.value
+                        setNextFromDate(value)
+                        if (!nextToDate || nextToDate < value) setNextToDate(value)
+                        setDateError('')
+                      }}
+                      disabled={Boolean(saving)}
+                      aria-invalid={dateError ? 'true' : undefined}
+                      aria-describedby={dateError ? dateErrorId : undefined}
+                    />
+                  </label>
+                  <label htmlFor={toDateId} className="zrv-oa-reschedule__field">
+                    <span>New to date</span>
+                    <input
+                      id={toDateId}
+                      type="date"
+                      min={nextFromDate || today}
+                      value={nextToDate}
+                      onChange={(event) => {
+                        setNextToDate(event.target.value)
+                        setDateError('')
+                      }}
+                      disabled={Boolean(saving)}
+                      aria-invalid={dateError ? 'true' : undefined}
+                      aria-describedby={dateError ? dateErrorId : undefined}
+                    />
+                  </label>
+                </div>
+                <label htmlFor={postponeNoteId} className="zrv-oa-card__label">
+                  Reschedule note
+                  <span>Optional · {postponeNote.length}/1000</span>
+                </label>
+                <textarea
+                  id={postponeNoteId}
+                  rows={2}
+                  maxLength={1000}
+                  placeholder="Optional reason for postponing this activity."
+                  value={postponeNote}
+                  onChange={(event) => setPostponeNote(event.target.value)}
+                  disabled={Boolean(saving)}
+                />
+                {dateError && (
+                  <p id={dateErrorId} className="zrv-oa-card__error" role="alert">
+                    {dateError}
+                  </p>
+                )}
+                {saveError && (
+                  <p className="zrv-oa-card__error" role="alert">
+                    {saveError}
+                  </p>
+                )}
+                <div className="zrv-oa-card__buttons">
+                  <button
+                    type="button"
+                    className="btn-primary zrv-oa-button"
+                    onClick={reschedule}
+                    disabled={Boolean(saving)}
+                  >
+                    {saving === 'RESCHEDULE' ? 'Saving…' : 'Save new date'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary zrv-oa-button"
+                    onClick={() => {
+                      setRescheduling(false)
+                      setDateError('')
+                      setSaveError('')
+                    }}
+                    disabled={Boolean(saving)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="zrv-oa-action__head">
+                  <OrvexaIcon name="clipboard-check" size={18} />
+                  <h4>Record outcome</h4>
+                </div>
+                <p className="zrv-oa-action__help">
+                  Confirm whether this department session took place.
                 </p>
-              )}
-              {saveError && (
-                <p className="zrv-oa-card__error" role="alert">
-                  {saveError}
-                </p>
-              )}
-              <div className="zrv-oa-card__buttons">
+                {notStarted && (
+                  <p className="zrv-oa-upcoming" role="note">
+                    Available from {enDate(item.fromDate)}. You can record the outcome on or after
+                    this date.
+                  </p>
+                )}
+                <label htmlFor={reasonId} className="zrv-oa-card__label">
+                  Outcome remarks
+                  <span id={remarksHelpId}>Required if not completed · {remarks.length}/1000</span>
+                </label>
+                <textarea
+                  id={reasonId}
+                  rows={3}
+                  maxLength={1000}
+                  placeholder="Add a reason if the session did not take place."
+                  value={remarks}
+                  onChange={(event) => {
+                    setRemarks(event.target.value)
+                    setValidationError('')
+                  }}
+                  disabled={Boolean(saving) || notStarted}
+                  aria-invalid={validationError ? 'true' : undefined}
+                  aria-describedby={
+                    validationError ? `${remarksHelpId} ${validationErrorId}` : remarksHelpId
+                  }
+                />
+                {validationError && (
+                  <p id={validationErrorId} className="zrv-oa-card__error" role="alert">
+                    {validationError}
+                  </p>
+                )}
+                {saveError && (
+                  <p className="zrv-oa-card__error" role="alert">
+                    {saveError}
+                  </p>
+                )}
+                <div className="zrv-oa-card__buttons">
+                  <button
+                    type="button"
+                    className="btn-primary zrv-oa-button"
+                    onClick={() => record('COMPLETED')}
+                    disabled={Boolean(saving) || notStarted}
+                  >
+                    {saving === 'COMPLETED' ? 'Saving…' : 'Mark completed'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary zrv-oa-button zrv-oa-button--not-completed"
+                    onClick={() => record('NOT_COMPLETED')}
+                    disabled={Boolean(saving) || notStarted}
+                  >
+                    {saving === 'NOT_COMPLETED' ? 'Saving…' : 'Not completed'}
+                  </button>
+                </div>
                 <button
                   type="button"
-                  className="btn-primary zrv-oa-button"
-                  onClick={() => record('COMPLETED')}
-                  disabled={Boolean(saving) || notStarted}
+                  className="btn-secondary zrv-oa-button zrv-oa-button--reschedule"
+                  onClick={openReschedule}
+                  disabled={Boolean(saving)}
                 >
-                  {saving === 'COMPLETED' ? 'Saving…' : 'Mark completed'}
+                  <OrvexaIcon name="calendar-clock" size={15} />
+                  Postpone / Reschedule
                 </button>
-                <button
-                  type="button"
-                  className="btn-secondary zrv-oa-button zrv-oa-button--not-completed"
-                  onClick={() => record('NOT_COMPLETED')}
-                  disabled={Boolean(saving) || notStarted}
-                >
-                  {saving === 'NOT_COMPLETED' ? 'Saving…' : 'Not completed'}
-                </button>
-              </div>
-            </>
+              </>
+            )
           ) : (
             <>
               <div className="zrv-oa-action__head">

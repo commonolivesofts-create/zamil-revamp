@@ -135,6 +135,19 @@ const optionalFutureDate = (label) =>
     .custom(notPastDate)
     .messages({ 'date.past': `${label} must be today or a future date.` });
 
+export const activityRescheduleBody = Joi.object({
+  fromDate: isoDate
+    .required()
+    .custom(notPastDate)
+    .messages({ 'date.past': 'New date must be today or a future date.' }),
+  toDate: optionalFutureDate('To date'),
+  remarks: dbText(1000, { multiline: true, nullable: true }),
+})
+  .custom((value, helpers) =>
+    value.toDate && value.toDate < value.fromDate ? helpers.error('date.order') : value,
+  )
+  .messages({ 'date.order': 'To date must be on or after From date.' });
+
 // Legacy line inputs: Training (read only), Department Head, From/To Date, Time From/To and Remark;
 // none is required. Orientation Days and Orientation Time are computed by the server.
 const line = Joi.object({
