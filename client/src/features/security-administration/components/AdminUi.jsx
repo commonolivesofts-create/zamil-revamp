@@ -34,6 +34,37 @@ export function AdminPage({
   )
 }
 
+export function SecurityStatCard({
+  label,
+  value,
+  subtitle,
+  percentage,
+  icon,
+  tone = 'good',
+  loading = false,
+}) {
+  return (
+    <article
+      className={`zrv-admin-stat${tone === 'amber' ? ' zrv-admin-stat--amber' : ''}`}
+      aria-label={label}
+    >
+      <span className="zrv-admin-stat__icon" aria-hidden="true">
+        <OrvexaIcon name={icon} />
+      </span>
+      <div className="zrv-admin-stat__body">
+        <span className="zrv-admin-stat__label">{label}</span>
+        <div className="zrv-admin-stat__row">
+          <strong className="zrv-admin-stat__value">{loading ? '—' : value}</strong>
+          {!loading && percentage !== null && percentage !== undefined && (
+            <span className="zrv-admin-stat__badge">{percentage}</span>
+          )}
+        </div>
+        {subtitle && <small className="zrv-admin-stat__sub">{subtitle}</small>}
+      </div>
+    </article>
+  )
+}
+
 export function Panel({ title, description, actions, children, className = '' }) {
   const id = useId()
   return (

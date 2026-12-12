@@ -2,12 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Wf2Page } from '@/features/workflow-manager-v2/components/Wf2Ui.jsx'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
-import { SECURITY_ACTIONS } from '@/features/security-administration/securityActions.js'
 import { HR_RECRUITMENT_ACTIONS } from '../shared/hrRecruitmentActions.js'
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { businessToday, enDate, initials } from '../shared/hrFormat.js'
 import { SearchableLookup } from '../shared/components/RecruitmentInputs.jsx'
-import OrientationActivityPermissions from './OrientationActivityPermissions.jsx'
 import '@/styles/hr-recruitment.css'
 import '@/styles/hr-orientation-activities.css'
 
@@ -60,17 +58,6 @@ export default function OrientationActivitiesPage() {
   const canComplete = permissions.can(HR_RECRUITMENT_ACTIONS.ORIENTATION_ACTIVITY_COMPLETE)
   const canSchedule = permissions.can(HR_RECRUITMENT_ACTIONS.ORIENTATION_ACTIVITY_SCHEDULE)
   const canAssign = permissions.can(HR_RECRUITMENT_ACTIONS.ORIENTATION_ACTIVITY_ASSIGN)
-  const adminMfaOk = !permissions.adminMfaRequired || permissions.mfaVerified
-  const canManagePermissions =
-    adminMfaOk &&
-    (permissions.can(SECURITY_ACTIONS.PERMISSION_CATALOG_VIEW) ||
-      (permissions.can(SECURITY_ACTIONS.ROLES_VIEW) &&
-        permissions.can(SECURITY_ACTIONS.ROLE_PERMISSIONS_VIEW)) ||
-      (permissions.can(SECURITY_ACTIONS.USER_ACCOUNTS_VIEW) &&
-        permissions.can(SECURITY_ACTIONS.USER_PERMISSION_OVERRIDES_VIEW)))
-  const tabs = canManagePermissions
-    ? [...TABS, ['PERMISSIONS', 'Permissions', 'shield-check']]
-    : TABS
 
   const [tab, setTab] = useState('PENDING')
   const [state, setState] = useState({ status: 'loading', items: [] })
@@ -78,7 +65,6 @@ export default function OrientationActivitiesPage() {
   const [trainersState, setTrainersState] = useState({ status: 'idle', items: [], error: '' })
 
   useEffect(() => {
-    if (tab !== 'PENDING' && tab !== 'DONE') return undefined
     const controller = new AbortController()
     service
       .myActivities(tab, { signal: controller.signal })
@@ -114,9 +100,7 @@ export default function OrientationActivitiesPage() {
   }, [])
   const chooseTab = (value) => {
     if (value === tab) return
-    if (value === 'PENDING' || value === 'DONE') {
-      setState({ status: 'loading', items: [] })
-    }
+    setState({ status: 'loading', items: [] })
     setTab(value)
   }
 
@@ -127,7 +111,7 @@ export default function OrientationActivitiesPage() {
       description="Activities assigned to you on approved orientation schedules. Record whether each one took place."
       actions={
         <div className="zrv-oa-tabs" role="group" aria-label="Show activity outcomes">
-          {tabs.map(([value, label, icon]) => (
+          {TABS.map(([value, label, icon]) => (
             <button
               key={value}
               type="button"
@@ -143,83 +127,75 @@ export default function OrientationActivitiesPage() {
       }
     >
       <div className="zrv-oa-content">
-        {tab === 'PERMISSIONS' && canManagePermissions ? (
-          <OrientationActivityPermissions permissions={permissions} />
-        ) : (
-          <>
-            {state.status === 'ready' && state.items.length > 0 && (
-              <p className="zrv-oa-count" aria-live="polite">
-                Showing <strong>{state.items.length}</strong>{' '}
-                {tab === 'PENDING'
-                  ? state.items.length === 1
-                    ? 'activity'
-                    : 'activities'
-                  : state.items.length === 1
-                    ? 'outcome'
-                    : 'outcomes'}{' '}
-                in this view
-              </p>
-            )}
-
-            <div className="zrv-oa-results" aria-busy={state.status === 'loading'}>
-              {state.status === 'loading' && <ActivityLoading />}
-              {state.status === 'error' && (
-                <div className="zrv-oa-state zrv-oa-state--error" role="alert">
-                  <span className="zrv-oa-state__icon" aria-hidden="true">
-                    <OrvexaIcon name="triangle-alert" size={22} />
-                  </span>
-                  <div className="zrv-oa-state__copy">
-                    <h3>Activities could not be loaded</h3>
-                    <p>{state.error?.message || 'Check your connection and try again.'}</p>
-                  </div>
-                  <button type="button" className="btn-secondary" onClick={refresh}>
-                    Try again
-                  </button>
-                </div>
-              )}
-              {state.status === 'ready' && state.items.length === 0 && (
-                <div className="zrv-oa-state zrv-oa-state--empty">
-                  <span className="zrv-oa-state__icon" aria-hidden="true">
-                    <OrvexaIcon
-                      name={tab === 'PENDING' ? 'clipboard-check' : 'circle-check'}
-                      size={24}
-                    />
-                  </span>
-                  <div className="zrv-oa-state__copy">
-                    <h3>
-                      {tab === 'PENDING' ? "You're all caught up" : 'No outcomes recorded yet'}
-                    </h3>
-                    <p>
-                      {tab === 'PENDING'
-                        ? 'There are no orientation activities waiting for your sign-off.'
-                        : 'Activities you sign off will appear here for reference.'}
-                    </p>
-                  </div>
-                </div>
-              )}
-              {state.status === 'ready' && state.items.length > 0 && (
-                <ul
-                  className="zrv-oa-list"
-                  aria-label={tab === 'PENDING' ? 'Activities to do' : 'Recorded outcomes'}
-                >
-                  {state.items.map((item) => (
-                    <ActivityCard
-                      key={`${item.headerId}:${item.lineId}`}
-                      item={item}
-                      editable={tab === 'PENDING'}
-                      canComplete={canComplete}
-                      canSchedule={canSchedule}
-                      canAssign={canAssign}
-                      trainersState={trainersState}
-                      onNeedTrainers={loadTrainers}
-                      onDone={refresh}
-                    />
-                  ))}
-                </ul>
-              )}
-            </div>
-          </>
+        {state.status === 'ready' && state.items.length > 0 && (
+          <p className="zrv-oa-count" aria-live="polite">
+            Showing <strong>{state.items.length}</strong>{' '}
+            {tab === 'PENDING'
+              ? state.items.length === 1
+                ? 'activity'
+                : 'activities'
+              : state.items.length === 1
+                ? 'outcome'
+                : 'outcomes'}{' '}
+            in this view
+          </p>
         )}
+
+        <div className="zrv-oa-results" aria-busy={state.status === 'loading'}>
+          {state.status === 'loading' && <ActivityLoading />}
+          {state.status === 'error' && (
+            <div className="zrv-oa-state zrv-oa-state--error" role="alert">
+              <span className="zrv-oa-state__icon" aria-hidden="true">
+                <OrvexaIcon name="triangle-alert" size={22} />
+              </span>
+              <div className="zrv-oa-state__copy">
+                <h3>Activities could not be loaded</h3>
+                <p>{state.error?.message || 'Check your connection and try again.'}</p>
+              </div>
+              <button type="button" className="btn-secondary" onClick={refresh}>
+                Try again
+              </button>
+            </div>
+          )}
+          {state.status === 'ready' && state.items.length === 0 && (
+            <div className="zrv-oa-state zrv-oa-state--empty">
+              <span className="zrv-oa-state__icon" aria-hidden="true">
+                <OrvexaIcon
+                  name={tab === 'PENDING' ? 'clipboard-check' : 'circle-check'}
+                  size={24}
+                />
+              </span>
+              <div className="zrv-oa-state__copy">
+                <h3>{tab === 'PENDING' ? "You're all caught up" : 'No outcomes recorded yet'}</h3>
+                <p>
+                  {tab === 'PENDING'
+                    ? 'There are no orientation activities waiting for your sign-off.'
+                    : 'Activities you sign off will appear here for reference.'}
+                </p>
+              </div>
+            </div>
+          )}
+          {state.status === 'ready' && state.items.length > 0 && (
+            <ul
+              className="zrv-oa-list"
+              aria-label={tab === 'PENDING' ? 'Activities to do' : 'Recorded outcomes'}
+            >
+              {state.items.map((item) => (
+                <ActivityCard
+                  key={`${item.headerId}:${item.lineId}`}
+                  item={item}
+                  editable={tab === 'PENDING'}
+                  canComplete={canComplete}
+                  canSchedule={canSchedule}
+                  canAssign={canAssign}
+                  trainersState={trainersState}
+                  onNeedTrainers={loadTrainers}
+                  onDone={refresh}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </Wf2Page>
   )
