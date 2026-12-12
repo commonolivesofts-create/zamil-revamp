@@ -23,6 +23,7 @@ import {
 } from './orientationTraining.validation.js';
 
 const ORIENTATION_TRAININGS = 'HR.ORIENTATION_TRAININGS';
+const ORIENTATION_ACTIVITIES = 'HR.ORIENTATION_ACTIVITIES';
 
 export function createOrientationTrainingRouter({
   orientationTrainingService,
@@ -62,17 +63,19 @@ export function createOrientationTrainingRouter({
     controller.employeeDetails,
   );
   router.get('/lookups/skills', ...read({ query: skillsQuerySchema }), controller.skills);
-  // Department heads sign off activities assigned to them on approved schedules. Like a workflow
-  // task, access comes from the assignment (checked per line in the service), not a permission key.
+  // Orientation activities are guarded by Security Administration permissions (HR.ORIENTATION_ACTIVITIES)
+  // in addition to the per-activity assignment / HR check inside the service.
   router.get(
     '/activities/mine',
     authenticate,
+    authorize(ORIENTATION_ACTIVITIES, 'VIEW'),
     validate({ query: activitiesQuerySchema }),
     controller.myActivities,
   );
   router.get(
     '/activities/trainers',
     authenticate,
+    authorize(ORIENTATION_ACTIVITIES, 'ASSIGN'),
     validate({ query: emptyQuerySchema }),
     controller.activityTrainers,
   );
@@ -80,6 +83,7 @@ export function createOrientationTrainingRouter({
     '/:headerId/lines/:lineId/outcome',
     authenticate,
     requireCsrfToken,
+    authorize(ORIENTATION_ACTIVITIES, 'COMPLETE'),
     validate({ params: lineIdParams, query: emptyQuerySchema, body: activityOutcomeBody }),
     controller.recordActivityOutcome,
   );
@@ -87,6 +91,7 @@ export function createOrientationTrainingRouter({
     '/:headerId/lines/:lineId/reschedule',
     authenticate,
     requireCsrfToken,
+    authorize(ORIENTATION_ACTIVITIES, 'SCHEDULE'),
     validate({ params: lineIdParams, query: emptyQuerySchema, body: activityRescheduleBody }),
     controller.rescheduleActivity,
   );
@@ -94,6 +99,7 @@ export function createOrientationTrainingRouter({
     '/:headerId/lines/:lineId/delegate',
     authenticate,
     requireCsrfToken,
+    authorize(ORIENTATION_ACTIVITIES, 'ASSIGN'),
     validate({ params: lineIdParams, query: emptyQuerySchema, body: activityDelegateBody }),
     controller.delegateActivity,
   );

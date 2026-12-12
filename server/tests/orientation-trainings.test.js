@@ -89,12 +89,24 @@ function setup({ identityStart, workflowRuntime } = {}) {
       rbac.addPermission(resource, action),
     ]),
   );
+  const activityResource = rbac.addResource(module, 'ORIENTATION_ACTIVITIES');
+  const activityPermissions = Object.fromEntries(
+    ['VIEW', 'COMPLETE', 'SCHEDULE', 'ASSIGN'].map((action) => [
+      action,
+      rbac.addPermission(activityResource, action),
+    ]),
+  );
   const hrRole = rbac.addRole('NHT_HR_TEST');
-  for (const permission of Object.values(permissions)) rbac.grant(hrRole, permission);
+  for (const permission of [...Object.values(permissions), ...Object.values(activityPermissions)]) {
+    rbac.grant(hrRole, permission);
+  }
   rbac.assign(hrUser, hrRole);
   const staffRole = rbac.addRole('NHT_STAFF_TEST');
   for (const action of ['VIEW', 'CREATE', 'UPDATE', 'DELETE', 'MANAGE_LINES']) {
     rbac.grant(staffRole, permissions[action]);
+  }
+  for (const action of ['VIEW', 'COMPLETE', 'SCHEDULE', 'ASSIGN']) {
+    rbac.grant(staffRole, activityPermissions[action]);
   }
   rbac.assign(staffUser, staffRole);
   installOrientationTrainings(store, { hrUserIds: [hrUser.userId], identityStart });
@@ -111,7 +123,17 @@ function setup({ identityStart, workflowRuntime } = {}) {
       orientationTrainingRepository: store.orientationTrainingRepository,
     },
   });
-  return { store, rbac, permissions, hrUser, staffUser, nobody, app, workflowRuntime: wf2Runtime };
+  return {
+    store,
+    rbac,
+    permissions,
+    activityPermissions,
+    hrUser,
+    staffUser,
+    nobody,
+    app,
+    workflowRuntime: wf2Runtime,
+  };
 }
 
 function workflowRuntimeStub(store, cycles = []) {
@@ -175,6 +197,17 @@ describe('orientation training API', () => {
     assert.equal((await request(f.app).get(BASE)).status, 401);
     forbidden(await get('/lookups/managers', nobody), 'NO_GRANT');
     forbidden(await send('post', '', nobody, BODY), 'NO_GRANT');
+    forbidden(await get('/activities/mine', nobody), 'NO_GRANT');
+    forbidden(await get('/activities/trainers', nobody), 'NO_GRANT');
+    forbidden(
+      await send('put', '/1/lines/1/outcome', nobody, { outcome: 'COMPLETED' }),
+      'NO_GRANT',
+    );
+    forbidden(await send('put', '/1/lines/1/reschedule', nobody, { fromDate: TODAY }), 'NO_GRANT');
+    forbidden(
+      await send('put', '/1/lines/1/delegate', nobody, { trainerEmpNo: '1153' }),
+      'NO_GRANT',
+    );
   });
 
   it('requires CSRF for every mutation and honors explicit DENY', async () => {
@@ -791,6 +824,14 @@ describe('orientation training new-hire journey', () => {
       .set('X-CSRF-Token', session.csrf)
       .send(body);
   const state = () => f.store.state.orientationTrainings;
+  const grantActivities = (
+    user = f.nobody,
+    actions = ['VIEW', 'COMPLETE', 'SCHEDULE', 'ASSIGN'],
+  ) => {
+    const role = f.rbac.addRole(`ACT_${user.userId}_${Date.now()}`);
+    for (const action of actions) f.rbac.grant(role, f.activityPermissions[action]);
+    f.rbac.assign(user, role);
+  };
   const seedApproved = (lines) =>
     f.store.seedOrientationTraining({
       header: { createdBy: 'E-HR', status: 'Approved', empNo: 'E-100Y' },
@@ -877,6 +918,7 @@ describe('orientation training new-hire journey', () => {
   });
 
   it('lets only the assigned head (or HR) record outcomes, from the activity date on', async () => {
+    grantActivities(f.nobody);
     const headerId = seedApproved([
       { departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: YESTERDAY },
       { departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: TOMORROW },
@@ -920,6 +962,7 @@ describe('orientation training new-hire journey', () => {
   });
 
   it('refuses outcomes before approval and once every activity has one', async () => {
+    grantActivities(f.nobody);
     const draftId = f.store.seedOrientationTraining({
       header: { createdBy: 'E-HR', status: 'INPROCESS' },
       flag: 'N',
@@ -960,6 +1003,7 @@ describe('orientation training new-hire journey', () => {
   });
 
   it('lets the assigned head or HR postpone pending activities to today or a future date', async () => {
+    grantActivities(f.nobody);
     const draftId = f.store.seedOrientationTraining({
       header: { createdBy: 'E-HR', status: 'INPROCESS' },
       flag: 'N',
@@ -1024,6 +1068,7 @@ describe('orientation training new-hire journey', () => {
   });
 
   it('lets the assigned head or HR delegate pending activities to another trainer', async () => {
+    grantActivities(f.nobody);
     const draftId = f.store.seedOrientationTraining({
       header: { createdBy: 'E-HR', status: 'INPROCESS' },
       flag: 'N',
@@ -1110,6 +1155,38 @@ describe('orientation training new-hire journey', () => {
     });
     assert.equal(completed.status, 409);
     assert.equal(completed.body.error.code, 'ACTIVITY_ALREADY_DECIDED');
+  });
+
+  it('enforces Security Administration grants and explicit DENY overrides on orientation activities', async () => {
+    const headerId = seedApproved([
+      { departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: TODAY },
+    ]);
+
+    const deniedView = await request(f.app)
+      .get(`${BASE}/activities/mine`)
+      .set('Cookie', nobody.cookie);
+    assert.equal(deniedView.status, 403);
+    assert.equal(f.store.auditEvents('ACCESS_DENIED').at(-1).reasonCode, 'NO_GRANT');
+
+    grantActivities(f.nobody, ['VIEW']);
+    const allowedView = await request(f.app)
+      .get(`${BASE}/activities/mine`)
+      .set('Cookie', nobody.cookie);
+    assert.equal(allowedView.status, 200);
+    assert.equal(allowedView.body.data.length, 1);
+
+    const missingSchedule = await send('put', `/${headerId}/lines/1/reschedule`, nobody, {
+      fromDate: TOMORROW,
+    });
+    assert.equal(missingSchedule.status, 403);
+    assert.equal(f.store.auditEvents('ACCESS_DENIED').at(-1).reasonCode, 'NO_GRANT');
+
+    f.rbac.override(f.nobody, f.activityPermissions.VIEW, 'DENY');
+    const overriddenView = await request(f.app)
+      .get(`${BASE}/activities/mine`)
+      .set('Cookie', nobody.cookie);
+    assert.equal(overriddenView.status, 403);
+    assert.equal(f.store.auditEvents('ACCESS_DENIED').at(-1).reasonCode, 'EXPLICIT_DENY');
   });
 });
 

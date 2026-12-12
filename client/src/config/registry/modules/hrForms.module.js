@@ -337,6 +337,22 @@ export default defineModule({
       ],
     },
     {
+      code: 'ORIENTATION_ACTIVITIES',
+      name: 'Orientation Activities',
+      actions: ['VIEW', 'COMPLETE', 'SCHEDULE', 'ASSIGN'],
+      navigation: [
+        {
+          id: 'hr-orientation-activities',
+          path: '/hr/recruitment/orientation/activities',
+          title: 'Orientation activities',
+          icon: 'clipboard-check',
+          group: 'workspace',
+          order: 25,
+          enabledBy: { env: 'VITE_FEATURE_HR_RECRUITMENT' },
+        },
+      ],
+    },
+    {
       // Form 1076: /api/v1/hr/sick-leave (MANAGE_ATTACHMENTS guards the attachment routes).
       code: 'SICK_LEAVE',
       name: 'Sick Leave Form',

@@ -1,10 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import {
+  extractOrientationActivityCatalog,
+  mapRoleOrientationPermissions,
+  mapUserOrientationOverrides,
+} from '../src/features/hr/recruitment/orientation-training/orientationActivityPermissionsModel.js'
 
 const page = await readFile(
   new URL(
     '../src/features/hr/recruitment/orientation-training/OrientationActivitiesPage.jsx',
+    import.meta.url,
+  ),
+  'utf8',
+)
+const permissionsPanel = await readFile(
+  new URL(
+    '../src/features/hr/recruitment/orientation-training/OrientationActivityPermissions.jsx',
     import.meta.url,
   ),
   'utf8',
@@ -97,4 +109,70 @@ test('orientation activities support trainer delegation with shared searchable l
   assert.match(page, /Choose another trainer to delegate this activity to\./)
   assert.match(styles, /\.zrv-oa-card__secondary-actions/)
   assert.match(styles, /\.zrv-oa-delegate__picker/)
+})
+
+test('orientation activities fetches and manages permissions through Security Administration', () => {
+  assert.match(page, /usePermissions\(\)/)
+  assert.match(page, /HR_RECRUITMENT_ACTIONS\.ORIENTATION_ACTIVITY_COMPLETE/)
+  assert.match(page, /HR_RECRUITMENT_ACTIONS\.ORIENTATION_ACTIVITY_SCHEDULE/)
+  assert.match(page, /HR_RECRUITMENT_ACTIONS\.ORIENTATION_ACTIVITY_ASSIGN/)
+  assert.match(page, /SECURITY_ACTIONS\.PERMISSION_CATALOG_VIEW/)
+  assert.match(page, /<OrientationActivityPermissions permissions=\{permissions\} \/>/)
+  assert.match(permissionsPanel, /securityAdminService\s*\.getCatalog/)
+  assert.match(permissionsPanel, /securityAdminService\s*\.listAllRoles/)
+  assert.match(permissionsPanel, /securityAdminService\s*\.grantRolePermission/)
+  assert.match(permissionsPanel, /securityAdminService\s*\.revokeRolePermission/)
+  assert.match(permissionsPanel, /securityAdminService\s*\.setUserOverride/)
+  assert.match(permissionsPanel, /securityAdminService\s*\.revokeUserOverride/)
+  assert.match(styles, /\.zrv-oa-permissions__panel/)
+
+  const summary = extractOrientationActivityCatalog([
+    {
+      moduleId: '1',
+      moduleCode: 'HR',
+      isActive: true,
+      resources: [
+        {
+          resourceId: '10',
+          resourceCode: 'ORIENTATION_ACTIVITIES',
+          isActive: true,
+          permissions: [
+            { permissionId: '101', actionCode: 'VIEW', isActive: true },
+            { permissionId: '102', actionCode: 'COMPLETE', isActive: false },
+          ],
+        },
+      ],
+    },
+  ])
+  assert.equal(summary.grantable, true)
+  assert.equal(summary.actions.length, 4)
+  assert.deepEqual(
+    summary.missingActions.map((item) => item.actionCode),
+    ['SCHEDULE', 'ASSIGN'],
+  )
+
+  const roleMapped = mapRoleOrientationPermissions(summary.actions, [{ permissionId: '101' }])
+  assert.equal(roleMapped[0].granted, true)
+  assert.equal(roleMapped[0].grantable, true)
+  assert.equal(roleMapped[1].granted, false)
+  assert.equal(roleMapped[1].grantable, false)
+
+  const userMapped = mapUserOrientationOverrides(
+    summary.actions,
+    [{ permissionId: '101', effect: 'ALLOW', justification: 'Temp delegate' }],
+    {
+      permissions: [
+        {
+          moduleCode: 'HR',
+          resourceCode: 'ORIENTATION_ACTIVITIES',
+          actionCode: 'VIEW',
+          viaRole: false,
+          viaOverride: true,
+        },
+      ],
+    },
+  )
+  assert.equal(userMapped[0].overrideEffect, 'ALLOW')
+  assert.equal(userMapped[0].effective, true)
+  assert.equal(userMapped[0].viaOverride, true)
 })

@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Wf2Page } from '@/features/workflow-manager-v2/components/Wf2Ui.jsx'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+import usePermissions from '@/features/access/usePermissions.js'
+import { SECURITY_ACTIONS } from '@/features/security-administration/securityActions.js'
+import { HR_RECRUITMENT_ACTIONS } from '../shared/hrRecruitmentActions.js'
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { businessToday, enDate, initials } from '../shared/hrFormat.js'
 import { SearchableLookup } from '../shared/components/RecruitmentInputs.jsx'
+import OrientationActivityPermissions from './OrientationActivityPermissions.jsx'
 import '@/styles/hr-recruitment.css'
 import '@/styles/hr-orientation-activities.css'
 
@@ -52,12 +56,29 @@ const recordedOn = (value) => {
  * the assignment per activity; the list is empty for anyone with nothing assigned.
  */
 export default function OrientationActivitiesPage() {
+  const permissions = usePermissions()
+  const canComplete = permissions.can(HR_RECRUITMENT_ACTIONS.ORIENTATION_ACTIVITY_COMPLETE)
+  const canSchedule = permissions.can(HR_RECRUITMENT_ACTIONS.ORIENTATION_ACTIVITY_SCHEDULE)
+  const canAssign = permissions.can(HR_RECRUITMENT_ACTIONS.ORIENTATION_ACTIVITY_ASSIGN)
+  const adminMfaOk = !permissions.adminMfaRequired || permissions.mfaVerified
+  const canManagePermissions =
+    adminMfaOk &&
+    (permissions.can(SECURITY_ACTIONS.PERMISSION_CATALOG_VIEW) ||
+      (permissions.can(SECURITY_ACTIONS.ROLES_VIEW) &&
+        permissions.can(SECURITY_ACTIONS.ROLE_PERMISSIONS_VIEW)) ||
+      (permissions.can(SECURITY_ACTIONS.USER_ACCOUNTS_VIEW) &&
+        permissions.can(SECURITY_ACTIONS.USER_PERMISSION_OVERRIDES_VIEW)))
+  const tabs = canManagePermissions
+    ? [...TABS, ['PERMISSIONS', 'Permissions', 'shield-check']]
+    : TABS
+
   const [tab, setTab] = useState('PENDING')
   const [state, setState] = useState({ status: 'loading', items: [] })
   const [reload, setReload] = useState(0)
   const [trainersState, setTrainersState] = useState({ status: 'idle', items: [], error: '' })
 
   useEffect(() => {
+    if (tab !== 'PENDING' && tab !== 'DONE') return undefined
     const controller = new AbortController()
     service
       .myActivities(tab, { signal: controller.signal })
@@ -93,7 +114,9 @@ export default function OrientationActivitiesPage() {
   }, [])
   const chooseTab = (value) => {
     if (value === tab) return
-    setState({ status: 'loading', items: [] })
+    if (value === 'PENDING' || value === 'DONE') {
+      setState({ status: 'loading', items: [] })
+    }
     setTab(value)
   }
 
@@ -104,7 +127,7 @@ export default function OrientationActivitiesPage() {
       description="Activities assigned to you on approved orientation schedules. Record whether each one took place."
       actions={
         <div className="zrv-oa-tabs" role="group" aria-label="Show activity outcomes">
-          {TABS.map(([value, label, icon]) => (
+          {tabs.map(([value, label, icon]) => (
             <button
               key={value}
               type="button"
@@ -120,72 +143,83 @@ export default function OrientationActivitiesPage() {
       }
     >
       <div className="zrv-oa-content">
-        {state.status === 'ready' && state.items.length > 0 && (
-          <p className="zrv-oa-count" aria-live="polite">
-            Showing <strong>{state.items.length}</strong>{' '}
-            {tab === 'PENDING'
-              ? state.items.length === 1
-                ? 'activity'
-                : 'activities'
-              : state.items.length === 1
-                ? 'outcome'
-                : 'outcomes'}{' '}
-            in this view
-          </p>
-        )}
+        {tab === 'PERMISSIONS' && canManagePermissions ? (
+          <OrientationActivityPermissions permissions={permissions} />
+        ) : (
+          <>
+            {state.status === 'ready' && state.items.length > 0 && (
+              <p className="zrv-oa-count" aria-live="polite">
+                Showing <strong>{state.items.length}</strong>{' '}
+                {tab === 'PENDING'
+                  ? state.items.length === 1
+                    ? 'activity'
+                    : 'activities'
+                  : state.items.length === 1
+                    ? 'outcome'
+                    : 'outcomes'}{' '}
+                in this view
+              </p>
+            )}
 
-        <div className="zrv-oa-results" aria-busy={state.status === 'loading'}>
-          {state.status === 'loading' && <ActivityLoading />}
-          {state.status === 'error' && (
-            <div className="zrv-oa-state zrv-oa-state--error" role="alert">
-              <span className="zrv-oa-state__icon" aria-hidden="true">
-                <OrvexaIcon name="triangle-alert" size={22} />
-              </span>
-              <div className="zrv-oa-state__copy">
-                <h3>Activities could not be loaded</h3>
-                <p>{state.error?.message || 'Check your connection and try again.'}</p>
-              </div>
-              <button type="button" className="btn-secondary" onClick={refresh}>
-                Try again
-              </button>
+            <div className="zrv-oa-results" aria-busy={state.status === 'loading'}>
+              {state.status === 'loading' && <ActivityLoading />}
+              {state.status === 'error' && (
+                <div className="zrv-oa-state zrv-oa-state--error" role="alert">
+                  <span className="zrv-oa-state__icon" aria-hidden="true">
+                    <OrvexaIcon name="triangle-alert" size={22} />
+                  </span>
+                  <div className="zrv-oa-state__copy">
+                    <h3>Activities could not be loaded</h3>
+                    <p>{state.error?.message || 'Check your connection and try again.'}</p>
+                  </div>
+                  <button type="button" className="btn-secondary" onClick={refresh}>
+                    Try again
+                  </button>
+                </div>
+              )}
+              {state.status === 'ready' && state.items.length === 0 && (
+                <div className="zrv-oa-state zrv-oa-state--empty">
+                  <span className="zrv-oa-state__icon" aria-hidden="true">
+                    <OrvexaIcon
+                      name={tab === 'PENDING' ? 'clipboard-check' : 'circle-check'}
+                      size={24}
+                    />
+                  </span>
+                  <div className="zrv-oa-state__copy">
+                    <h3>
+                      {tab === 'PENDING' ? "You're all caught up" : 'No outcomes recorded yet'}
+                    </h3>
+                    <p>
+                      {tab === 'PENDING'
+                        ? 'There are no orientation activities waiting for your sign-off.'
+                        : 'Activities you sign off will appear here for reference.'}
+                    </p>
+                  </div>
+                </div>
+              )}
+              {state.status === 'ready' && state.items.length > 0 && (
+                <ul
+                  className="zrv-oa-list"
+                  aria-label={tab === 'PENDING' ? 'Activities to do' : 'Recorded outcomes'}
+                >
+                  {state.items.map((item) => (
+                    <ActivityCard
+                      key={`${item.headerId}:${item.lineId}`}
+                      item={item}
+                      editable={tab === 'PENDING'}
+                      canComplete={canComplete}
+                      canSchedule={canSchedule}
+                      canAssign={canAssign}
+                      trainersState={trainersState}
+                      onNeedTrainers={loadTrainers}
+                      onDone={refresh}
+                    />
+                  ))}
+                </ul>
+              )}
             </div>
-          )}
-          {state.status === 'ready' && state.items.length === 0 && (
-            <div className="zrv-oa-state zrv-oa-state--empty">
-              <span className="zrv-oa-state__icon" aria-hidden="true">
-                <OrvexaIcon
-                  name={tab === 'PENDING' ? 'clipboard-check' : 'circle-check'}
-                  size={24}
-                />
-              </span>
-              <div className="zrv-oa-state__copy">
-                <h3>{tab === 'PENDING' ? "You're all caught up" : 'No outcomes recorded yet'}</h3>
-                <p>
-                  {tab === 'PENDING'
-                    ? 'There are no orientation activities waiting for your sign-off.'
-                    : 'Activities you sign off will appear here for reference.'}
-                </p>
-              </div>
-            </div>
-          )}
-          {state.status === 'ready' && state.items.length > 0 && (
-            <ul
-              className="zrv-oa-list"
-              aria-label={tab === 'PENDING' ? 'Activities to do' : 'Recorded outcomes'}
-            >
-              {state.items.map((item) => (
-                <ActivityCard
-                  key={`${item.headerId}:${item.lineId}`}
-                  item={item}
-                  editable={tab === 'PENDING'}
-                  trainersState={trainersState}
-                  onNeedTrainers={loadTrainers}
-                  onDone={refresh}
-                />
-              ))}
-            </ul>
-          )}
-        </div>
+          </>
+        )}
       </div>
     </Wf2Page>
   )
@@ -212,7 +246,16 @@ function ActivityLoading() {
   )
 }
 
-function ActivityCard({ item, editable, trainersState, onNeedTrainers, onDone }) {
+function ActivityCard({
+  item,
+  editable,
+  canComplete,
+  canSchedule,
+  canAssign,
+  trainersState,
+  onNeedTrainers,
+  onDone,
+}) {
   const today = businessToday()
   const initialFromDate = item.fromDate && item.fromDate >= today ? item.fromDate : today
   const initialToDate =
@@ -617,87 +660,111 @@ function ActivityCard({ item, editable, trainersState, onNeedTrainers, onDone })
               </>
             ) : (
               <>
-                <div className="zrv-oa-action__head">
-                  <OrvexaIcon name="clipboard-check" size={18} />
-                  <h4>Record outcome</h4>
-                </div>
-                <p className="zrv-oa-action__help">
-                  Confirm whether this department session took place.
-                </p>
-                {notStarted && (
-                  <p className="zrv-oa-upcoming" role="note">
-                    Available from {enDate(item.fromDate)}. You can record the outcome on or after
-                    this date.
-                  </p>
+                {canComplete ? (
+                  <>
+                    <div className="zrv-oa-action__head">
+                      <OrvexaIcon name="clipboard-check" size={18} />
+                      <h4>Record outcome</h4>
+                    </div>
+                    <p className="zrv-oa-action__help">
+                      Confirm whether this department session took place.
+                    </p>
+                    {notStarted && (
+                      <p className="zrv-oa-upcoming" role="note">
+                        Available from {enDate(item.fromDate)}. You can record the outcome on or
+                        after this date.
+                      </p>
+                    )}
+                    <label htmlFor={reasonId} className="zrv-oa-card__label">
+                      Outcome remarks
+                      <span id={remarksHelpId}>
+                        Required if not completed · {remarks.length}/1000
+                      </span>
+                    </label>
+                    <textarea
+                      id={reasonId}
+                      rows={3}
+                      maxLength={1000}
+                      placeholder="Add a reason if the session did not take place."
+                      value={remarks}
+                      onChange={(event) => {
+                        setRemarks(event.target.value)
+                        setValidationError('')
+                      }}
+                      disabled={Boolean(saving) || notStarted}
+                      aria-invalid={validationError ? 'true' : undefined}
+                      aria-describedby={
+                        validationError ? `${remarksHelpId} ${validationErrorId}` : remarksHelpId
+                      }
+                    />
+                    {validationError && (
+                      <p id={validationErrorId} className="zrv-oa-card__error" role="alert">
+                        {validationError}
+                      </p>
+                    )}
+                    {saveError && (
+                      <p className="zrv-oa-card__error" role="alert">
+                        {saveError}
+                      </p>
+                    )}
+                    <div className="zrv-oa-card__buttons">
+                      <button
+                        type="button"
+                        className="btn-primary zrv-oa-button"
+                        onClick={() => record('COMPLETED')}
+                        disabled={Boolean(saving) || notStarted}
+                      >
+                        {saving === 'COMPLETED' ? 'Saving…' : 'Mark completed'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary zrv-oa-button zrv-oa-button--not-completed"
+                        onClick={() => record('NOT_COMPLETED')}
+                        disabled={Boolean(saving) || notStarted}
+                      >
+                        {saving === 'NOT_COMPLETED' ? 'Saving…' : 'Not completed'}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="zrv-oa-action__readonly">
+                    <div className="zrv-oa-action__head">
+                      <OrvexaIcon name="lock" size={18} />
+                      <h4>{canSchedule || canAssign ? 'Manage activity' : 'Read-only access'}</h4>
+                    </div>
+                    <p className="zrv-oa-action__help">
+                      {canSchedule || canAssign
+                        ? 'You can reschedule or delegate this activity, but recording outcomes requires the Complete permission.'
+                        : 'You do not have permission to record outcomes, reschedule, or delegate activities.'}
+                    </p>
+                  </div>
                 )}
-                <label htmlFor={reasonId} className="zrv-oa-card__label">
-                  Outcome remarks
-                  <span id={remarksHelpId}>Required if not completed · {remarks.length}/1000</span>
-                </label>
-                <textarea
-                  id={reasonId}
-                  rows={3}
-                  maxLength={1000}
-                  placeholder="Add a reason if the session did not take place."
-                  value={remarks}
-                  onChange={(event) => {
-                    setRemarks(event.target.value)
-                    setValidationError('')
-                  }}
-                  disabled={Boolean(saving) || notStarted}
-                  aria-invalid={validationError ? 'true' : undefined}
-                  aria-describedby={
-                    validationError ? `${remarksHelpId} ${validationErrorId}` : remarksHelpId
-                  }
-                />
-                {validationError && (
-                  <p id={validationErrorId} className="zrv-oa-card__error" role="alert">
-                    {validationError}
-                  </p>
+                {(canSchedule || canAssign) && (
+                  <div className="zrv-oa-card__secondary-actions">
+                    {canSchedule && (
+                      <button
+                        type="button"
+                        className="btn-secondary zrv-oa-button zrv-oa-button--reschedule"
+                        onClick={openReschedule}
+                        disabled={Boolean(saving)}
+                      >
+                        <OrvexaIcon name="calendar-clock" size={15} />
+                        Postpone / Reschedule
+                      </button>
+                    )}
+                    {canAssign && (
+                      <button
+                        type="button"
+                        className="btn-secondary zrv-oa-button zrv-oa-button--delegate"
+                        onClick={openDelegate}
+                        disabled={Boolean(saving)}
+                      >
+                        <OrvexaIcon name="user-check" size={15} />
+                        Delegate trainer
+                      </button>
+                    )}
+                  </div>
                 )}
-                {saveError && (
-                  <p className="zrv-oa-card__error" role="alert">
-                    {saveError}
-                  </p>
-                )}
-                <div className="zrv-oa-card__buttons">
-                  <button
-                    type="button"
-                    className="btn-primary zrv-oa-button"
-                    onClick={() => record('COMPLETED')}
-                    disabled={Boolean(saving) || notStarted}
-                  >
-                    {saving === 'COMPLETED' ? 'Saving…' : 'Mark completed'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary zrv-oa-button zrv-oa-button--not-completed"
-                    onClick={() => record('NOT_COMPLETED')}
-                    disabled={Boolean(saving) || notStarted}
-                  >
-                    {saving === 'NOT_COMPLETED' ? 'Saving…' : 'Not completed'}
-                  </button>
-                </div>
-                <div className="zrv-oa-card__secondary-actions">
-                  <button
-                    type="button"
-                    className="btn-secondary zrv-oa-button zrv-oa-button--reschedule"
-                    onClick={openReschedule}
-                    disabled={Boolean(saving)}
-                  >
-                    <OrvexaIcon name="calendar-clock" size={15} />
-                    Postpone / Reschedule
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary zrv-oa-button zrv-oa-button--delegate"
-                    onClick={openDelegate}
-                    disabled={Boolean(saving)}
-                  >
-                    <OrvexaIcon name="user-check" size={15} />
-                    Delegate trainer
-                  </button>
-                </div>
               </>
             )
           ) : (
