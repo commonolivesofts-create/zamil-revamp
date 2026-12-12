@@ -649,8 +649,8 @@
 }
 
 .zrv-admin-danger {
-  background: var(--danger) !important;
-  border-color: var(--danger) !important;
+  background: color-mix(in srgb, var(--danger) 88%, #3a0808) !important;
+  border-color: transparent !important;
   color: #fff !important;
 }
 .zrv-admin-danger-outline {
