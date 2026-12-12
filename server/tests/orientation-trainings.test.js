@@ -89,12 +89,24 @@ function setup({ identityStart, workflowRuntime } = {}) {
       rbac.addPermission(resource, action),
     ]),
   );
+  const activityResource = rbac.addResource(module, 'ORIENTATION_ACTIVITIES');
+  const activityPermissions = Object.fromEntries(
+    ['VIEW', 'COMPLETE', 'SCHEDULE', 'ASSIGN'].map((action) => [
+      action,
+      rbac.addPermission(activityResource, action),
+    ]),
+  );
   const hrRole = rbac.addRole('NHT_HR_TEST');
-  for (const permission of Object.values(permissions)) rbac.grant(hrRole, permission);
+  for (const permission of [...Object.values(permissions), ...Object.values(activityPermissions)]) {
+    rbac.grant(hrRole, permission);
+  }
   rbac.assign(hrUser, hrRole);
   const staffRole = rbac.addRole('NHT_STAFF_TEST');
   for (const action of ['VIEW', 'CREATE', 'UPDATE', 'DELETE', 'MANAGE_LINES']) {
     rbac.grant(staffRole, permissions[action]);
+  }
+  for (const action of ['VIEW', 'COMPLETE', 'SCHEDULE', 'ASSIGN']) {
+    rbac.grant(staffRole, activityPermissions[action]);
   }
   rbac.assign(staffUser, staffRole);
   installOrientationTrainings(store, { hrUserIds: [hrUser.userId], identityStart });
@@ -111,7 +123,17 @@ function setup({ identityStart, workflowRuntime } = {}) {
       orientationTrainingRepository: store.orientationTrainingRepository,
     },
   });
-  return { store, rbac, permissions, hrUser, staffUser, nobody, app, workflowRuntime: wf2Runtime };
+  return {
+    store,
+    rbac,
+    permissions,
+    activityPermissions,
+    hrUser,
+    staffUser,
+    nobody,
+    app,
+    workflowRuntime: wf2Runtime,
+  };
 }
 
 function workflowRuntimeStub(store, cycles = []) {
@@ -175,6 +197,17 @@ describe('orientation training API', () => {
     assert.equal((await request(f.app).get(BASE)).status, 401);
     forbidden(await get('/lookups/managers', nobody), 'NO_GRANT');
     forbidden(await send('post', '', nobody, BODY), 'NO_GRANT');
+    forbidden(await get('/activities/mine', nobody), 'NO_GRANT');
+    forbidden(await get('/activities/trainers', nobody), 'NO_GRANT');
+    forbidden(
+      await send('put', '/1/lines/1/outcome', nobody, { outcome: 'COMPLETED' }),
+      'NO_GRANT',
+    );
+    forbidden(await send('put', '/1/lines/1/reschedule', nobody, { fromDate: TODAY }), 'NO_GRANT');
+    forbidden(
+      await send('put', '/1/lines/1/delegate', nobody, { trainerEmpNo: '1153' }),
+      'NO_GRANT',
+    );
   });
 
   it('requires CSRF for every mutation and honors explicit DENY', async () => {
@@ -791,6 +824,14 @@ describe('orientation training new-hire journey', () => {
       .set('X-CSRF-Token', session.csrf)
       .send(body);
   const state = () => f.store.state.orientationTrainings;
+  const grantActivities = (
+    user = f.nobody,
+    actions = ['VIEW', 'COMPLETE', 'SCHEDULE', 'ASSIGN'],
+  ) => {
+    const role = f.rbac.addRole(`ACT_${user.userId}_${Date.now()}`);
+    for (const action of actions) f.rbac.grant(role, f.activityPermissions[action]);
+    f.rbac.assign(user, role);
+  };
   const seedApproved = (lines) =>
     f.store.seedOrientationTraining({
       header: { createdBy: 'E-HR', status: 'Approved', empNo: 'E-100Y' },
@@ -877,6 +918,7 @@ describe('orientation training new-hire journey', () => {
   });
 
   it('lets only the assigned head (or HR) record outcomes, from the activity date on', async () => {
+    grantActivities(f.nobody);
     const headerId = seedApproved([
       { departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: YESTERDAY },
       { departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: TOMORROW },
@@ -920,6 +962,7 @@ describe('orientation training new-hire journey', () => {
   });
 
   it('refuses outcomes before approval and once every activity has one', async () => {
+    grantActivities(f.nobody);
     const draftId = f.store.seedOrientationTraining({
       header: { createdBy: 'E-HR', status: 'INPROCESS' },
       flag: 'N',
@@ -958,10 +1001,197 @@ describe('orientation training new-hire journey', () => {
       .set('Cookie', hr.cookie);
     assert.equal(production.status, 200, JSON.stringify(production.body));
   });
+
+  it('lets the assigned head or HR postpone pending activities to today or a future date', async () => {
+    grantActivities(f.nobody);
+    const draftId = f.store.seedOrientationTraining({
+      header: { createdBy: 'E-HR', status: 'INPROCESS' },
+      flag: 'N',
+      lines: [{ departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: YESTERDAY }],
+    });
+    const notOpen = await send('put', `/${draftId}/lines/1/reschedule`, nobody, {
+      fromDate: TOMORROW,
+    });
+    assert.equal(notOpen.status, 409);
+    assert.equal(notOpen.body.error.code, 'ACTIVITY_NOT_OPEN');
+
+    const headerId = seedApproved([
+      { departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: YESTERDAY },
+      { departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: TOMORROW },
+      { departmentHeadEmpNo: 'E-NONE', activityStatus: 'COMPLETED', fromDate: YESTERDAY },
+    ]);
+
+    const notMine = await send('put', `/${headerId}/lines/1/reschedule`, staff, {
+      fromDate: TOMORROW,
+    });
+    assert.equal(notMine.status, 403);
+
+    const pastDate = await send('put', `/${headerId}/lines/1/reschedule`, nobody, {
+      fromDate: YESTERDAY,
+    });
+    assert.equal(pastDate.status, 400);
+
+    const badOrder = await send('put', `/${headerId}/lines/1/reschedule`, nobody, {
+      fromDate: TOMORROW,
+      toDate: YESTERDAY,
+    });
+    assert.equal(badOrder.status, 400);
+
+    const postponed = await send('put', `/${headerId}/lines/1/reschedule`, nobody, {
+      fromDate: TOMORROW,
+      toDate: TOMORROW,
+      remarks: 'Moved due to plant audit',
+    });
+    assert.equal(postponed.status, 200, JSON.stringify(postponed.body));
+    assert.equal(postponed.body.data.fromDate, TOMORROW);
+    assert.equal(postponed.body.data.toDate, TOMORROW);
+    assert.equal(postponed.body.data.remarks, 'Moved due to plant audit');
+    const updatedLine = state().lines.N.find(
+      (line) => line.headerId === headerId && line.lineId === '1',
+    );
+    assert.equal(updatedLine.fromDate, TOMORROW);
+    assert.equal(updatedLine.toDate, TOMORROW);
+    assert.equal(updatedLine.orientationDays, '0');
+    assert.equal(updatedLine.remarks, 'Moved due to plant audit');
+
+    const byHrUpcoming = await send('put', `/${headerId}/lines/2/reschedule`, hr, {
+      fromDate: TOMORROW,
+    });
+    assert.equal(byHrUpcoming.status, 200, JSON.stringify(byHrUpcoming.body));
+    assert.equal(byHrUpcoming.body.data.toDate, TOMORROW);
+
+    const completed = await send('put', `/${headerId}/lines/3/reschedule`, nobody, {
+      fromDate: TOMORROW,
+    });
+    assert.equal(completed.status, 409);
+    assert.equal(completed.body.error.code, 'ACTIVITY_ALREADY_DECIDED');
+  });
+
+  it('lets the assigned head or HR delegate pending activities to another trainer', async () => {
+    grantActivities(f.nobody);
+    const draftId = f.store.seedOrientationTraining({
+      header: { createdBy: 'E-HR', status: 'INPROCESS' },
+      flag: 'N',
+      lines: [{ departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: TODAY }],
+    });
+    const notOpen = await send('put', `/${draftId}/lines/1/delegate`, nobody, {
+      trainerEmpNo: '1153',
+    });
+    assert.equal(notOpen.status, 409);
+    assert.equal(notOpen.body.error.code, 'ACTIVITY_NOT_OPEN');
+
+    const deniedLookup = await request(f.app)
+      .get(`${BASE}/activities/trainers`)
+      .set('Cookie', staff.cookie);
+    assert.equal(deniedLookup.status, 403);
+
+    const headerId = seedApproved([
+      {
+        departmentHeadEmpNo: 'E-NONE',
+        departmentHead: 'Initial Head',
+        activityStatus: 'PENDING',
+        fromDate: TODAY,
+      },
+      {
+        departmentHeadEmpNo: '1153',
+        departmentHead: 'Manager Example',
+        activityStatus: 'PENDING',
+        fromDate: TOMORROW,
+      },
+      { departmentHeadEmpNo: 'E-NONE', activityStatus: 'COMPLETED', fromDate: YESTERDAY },
+    ]);
+
+    const trainersLookup = await request(f.app)
+      .get(`${BASE}/activities/trainers`)
+      .set('Cookie', nobody.cookie);
+    assert.equal(trainersLookup.status, 200, JSON.stringify(trainersLookup.body));
+    assert.deepEqual(trainersLookup.body.data, [{ empNo: '1153', fullName: 'Manager Example' }]);
+
+    const notMine = await send('put', `/${headerId}/lines/1/delegate`, staff, {
+      trainerEmpNo: '1153',
+    });
+    assert.equal(notMine.status, 403);
+
+    const unknownTrainer = await send('put', `/${headerId}/lines/1/delegate`, nobody, {
+      trainerEmpNo: '999999',
+    });
+    assert.equal(unknownTrainer.status, 422);
+    assert.equal(unknownTrainer.body.error.code, 'INVALID_DEPARTMENT_HEAD');
+
+    const sameTrainer = await send('put', `/${headerId}/lines/2/delegate`, hr, {
+      trainerEmpNo: '1153',
+    });
+    assert.equal(sameTrainer.status, 409);
+    assert.equal(sameTrainer.body.error.code, 'SAME_ACTIVITY_TRAINER');
+
+    const delegated = await send('put', `/${headerId}/lines/1/delegate`, nobody, {
+      trainerEmpNo: '1153',
+      remarks: 'Original trainer is unavailable',
+    });
+    assert.equal(delegated.status, 200, JSON.stringify(delegated.body));
+    assert.deepEqual(delegated.body.data, {
+      headerId,
+      lineId: '1',
+      trainerEmpNo: '1153',
+      trainerName: 'Manager Example',
+      remarks: 'Original trainer is unavailable',
+    });
+
+    const lineAfter = state().lines.N.find(
+      (line) => line.headerId === headerId && line.lineId === '1',
+    );
+    assert.equal(lineAfter.departmentHeadEmpNo, '1153');
+    assert.equal(lineAfter.departmentHead, 'Manager Example');
+    assert.equal(lineAfter.remarks, 'Original trainer is unavailable');
+
+    const mineAfter = await request(f.app)
+      .get(`${BASE}/activities/mine`)
+      .set('Cookie', nobody.cookie);
+    assert.equal(mineAfter.status, 200);
+    assert.equal(mineAfter.body.data.length, 0);
+
+    const completed = await send('put', `/${headerId}/lines/3/delegate`, nobody, {
+      trainerEmpNo: '1153',
+    });
+    assert.equal(completed.status, 409);
+    assert.equal(completed.body.error.code, 'ACTIVITY_ALREADY_DECIDED');
+  });
+
+  it('enforces Security Administration grants and explicit DENY overrides on orientation activities', async () => {
+    const headerId = seedApproved([
+      { departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: TODAY },
+    ]);
+
+    const deniedView = await request(f.app)
+      .get(`${BASE}/activities/mine`)
+      .set('Cookie', nobody.cookie);
+    assert.equal(deniedView.status, 403);
+    assert.equal(f.store.auditEvents('ACCESS_DENIED').at(-1).reasonCode, 'NO_GRANT');
+
+    grantActivities(f.nobody, ['VIEW']);
+    const allowedView = await request(f.app)
+      .get(`${BASE}/activities/mine`)
+      .set('Cookie', nobody.cookie);
+    assert.equal(allowedView.status, 200);
+    assert.equal(allowedView.body.data.length, 1);
+
+    const missingSchedule = await send('put', `/${headerId}/lines/1/reschedule`, nobody, {
+      fromDate: TOMORROW,
+    });
+    assert.equal(missingSchedule.status, 403);
+    assert.equal(f.store.auditEvents('ACCESS_DENIED').at(-1).reasonCode, 'NO_GRANT');
+
+    f.rbac.override(f.nobody, f.activityPermissions.VIEW, 'DENY');
+    const overriddenView = await request(f.app)
+      .get(`${BASE}/activities/mine`)
+      .set('Cookie', nobody.cookie);
+    assert.equal(overriddenView.status, 403);
+    assert.equal(f.store.auditEvents('ACCESS_DENIED').at(-1).reasonCode, 'EXPLICIT_DENY');
+  });
 });
 
 describe('orientation activity outcomes (service)', () => {
-  const build = ({ runtime, notificationStore, logger } = {}) => {
+  const build = ({ runtime, notificationStore, delivery, logger } = {}) => {
     const store = createAuthStore();
     installOrientationTrainings(store);
     const service = createOrientationTrainingService({
@@ -970,6 +1200,7 @@ describe('orientation activity outcomes (service)', () => {
       withTransaction: (_pool, work) => work({}),
       workflowRuntime: runtime,
       notificationStore,
+      delivery,
       logger: logger ?? { error() {} },
     });
     const headerId = store.seedOrientationTraining({
@@ -1026,6 +1257,78 @@ describe('orientation activity outcomes (service)', () => {
     });
     assert.equal(result.progress.pending, 0);
     assert.equal(store.state.orientationTrainings.lines.N[0].activityStatus, 'COMPLETED');
+    assert.equal(errors.length, 1);
+  });
+
+  it('delegates an activity to another trainer and notifies them when they hold an account', async () => {
+    const sent = [];
+    const { store, service, headerId } = build({
+      runtime: {
+        async timeline() {
+          return [{ status: 'APPROVED', instanceId: '88', requesterUserId: '42' }];
+        },
+      },
+      notificationStore: {
+        async insertNotification(_connection, notification) {
+          sent.push(notification);
+        },
+      },
+    });
+    store.state.users.push({ userId: '9002', employeeNumber: '1153', status: 'ACTIVE' });
+
+    const delegated = await service.delegateActivity(head, headerId, '1', {
+      trainerEmpNo: '1153',
+      remarks: 'Covering while head is on leave',
+    });
+    assert.equal(delegated.trainerEmpNo, '1153');
+    assert.equal(delegated.trainerName, 'Manager Example');
+    assert.equal(store.state.orientationTrainings.lines.N[0].departmentHeadEmpNo, '1153');
+    assert.equal(store.state.orientationTrainings.lines.N[0].actedBy, '9001');
+    assert.deepEqual(
+      sent.map(({ recipientUserId, instanceId, eventCode }) => ({
+        recipientUserId,
+        instanceId,
+        eventCode,
+      })),
+      [{ recipientUserId: '9002', instanceId: '88', eventCode: 'ACTIVITY_ASSIGNED' }],
+    );
+  });
+
+  it('emails affected users when an activity is postponed without failing if delivery errs', async () => {
+    const emails = [];
+    const errors = [];
+    const { store, service, headerId } = build({
+      delivery: {
+        configured: true,
+        async deliverWorkflowMessage(payload) {
+          emails.push(payload);
+          if (payload.to === 'hr@zamil.example') throw new Error('smtp temporary failure');
+        },
+      },
+      logger: { error: (...args) => errors.push(args) },
+    });
+    store.state.orientationEmails = { 'E-100Y': 'Trainee@zamil.example' };
+    store.state.users.push({
+      userId: '1234',
+      employeeNumber: 'E-SCHED',
+      email: 'hr@zamil.example',
+    });
+
+    const updated = await service.rescheduleActivity(head, headerId, '1', {
+      fromDate: TOMORROW,
+      toDate: TWO_DAYS,
+      remarks: 'Trainer travelling until next week',
+    });
+    assert.equal(updated.fromDate, TOMORROW);
+    assert.equal(updated.toDate, TWO_DAYS);
+    assert.equal(store.state.orientationTrainings.lines.N[0].fromDate, TOMORROW);
+    assert.deepEqual(
+      emails.map((entry) => entry.to),
+      ['trainee@zamil.example', 'hr@zamil.example'],
+    );
+    assert.match(emails[0].subject, /Orientation activity postponed/);
+    assert.match(emails[0].text, new RegExp(`${TOMORROW}.*${TWO_DAYS}`));
+    assert.match(emails[0].html, /Trainer travelling until next week/);
     assert.equal(errors.length, 1);
   });
 });

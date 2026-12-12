@@ -38,6 +38,7 @@ export function registerRecruitmentRoutes(router, deps, shared, countsCache) {
     countsCache,
     lookupCache: shared.lookupCache,
     workflowRuntime: wf2Runtime,
+    delivery: shared.delivery,
     repository: deps.orientationTrainingRepository,
     withConnection: db.withConnection,
     withTransaction: db.withTransaction,

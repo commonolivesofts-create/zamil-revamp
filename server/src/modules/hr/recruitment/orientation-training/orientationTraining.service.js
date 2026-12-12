@@ -19,6 +19,8 @@ import {
   ORIENTATION_FORM_CODE,
 } from './orientationTraining.workflow.js';
 import { SKILLS_BY_TYPE } from './orientationTraining.validation.js';
+import { createUnconfiguredDelivery } from '../../../notifications/delivery.js';
+import { composePostponeEmail } from './orientationTraining.email.js';
 import { ORIENTATION_OFFER_STATUSES } from '../employment-offer/employmentOffer.service.js';
 import {
   activitiesWithoutHead,
@@ -65,6 +67,8 @@ export function createOrientationTrainingService({
   // Shared reference-lookup cache (only HR's unfiltered employee list uses it).
   lookupCache = null,
   logger = defaultLogger,
+  // Mail channel (SMTP when configured); postpone notices go to affected participants.
+  delivery = createUnconfiguredDelivery(),
   // WF2 notification store (tests); defaults to the runtime repository.
   notificationStore,
 }) {
@@ -294,6 +298,83 @@ export function createOrientationTrainingService({
     }
   }
 
+  async function notifyActivityDelegated(connection, headerId, lineId, targetEmpNo) {
+    if (!workflowRuntime || !repository.findActiveUserIdByEmployeeNumber) return;
+    try {
+      const recipientUserId = await repository.findActiveUserIdByEmployeeNumber(
+        connection,
+        targetEmpNo,
+      );
+      if (!recipientUserId) return;
+      const cycles = await workflowRuntime.timeline(connection, {
+        formCode: ORIENTATION_FORM_CODE,
+        recordKey: { HEADER_ID: String(headerId) },
+      });
+      const cycle = cycles.at(-1);
+      await notifyOrientationUser(
+        connection,
+        { logger, ...(notificationStore ? { notificationStore } : {}) },
+        {
+          recipientUserId,
+          instanceId: cycle?.instanceId,
+          eventCode: ACTIVITY_EVENTS.ASSIGNED,
+          dedupeKey: `orient:${headerId}:delegated:${lineId}:${targetEmpNo}`,
+        },
+      );
+    } catch (error) {
+      logger.error({ err: error, headerId, lineId }, 'Orientation delegation notice not sent');
+    }
+  }
+
+  async function resolvePostponeEmailTargets(connection, activity, actor) {
+    if (!delivery?.configured) return { recipients: [], actedByName: null };
+    const candidates = [
+      activity.empNo ? () => repository.findEmployeeEmail?.(connection, activity.empNo) : null,
+      activity.departmentHeadEmpNo &&
+      String(activity.departmentHeadEmpNo) !== String(actor.employeeNumber ?? '')
+        ? () => repository.findEmployeeEmail?.(connection, activity.departmentHeadEmpNo)
+        : null,
+      activity.createdBy &&
+      ![actor.userId, actor.employeeNumber]
+        .filter((v) => v !== null && v !== undefined)
+        .some((v) => String(v) === String(activity.createdBy))
+        ? async () =>
+            (await repository.findEmployeeEmail?.(connection, activity.createdBy)) ||
+            (await repository.findUserEmail?.(connection, activity.createdBy))
+        : null,
+    ].filter(Boolean);
+    const seen = new Set();
+    const recipients = [];
+    for (const lookup of candidates) {
+      const address = String((await lookup()) ?? '')
+        .trim()
+        .toLowerCase();
+      if (/^[^\s@]+@[^\s@]+$/.test(address) && !seen.has(address)) {
+        seen.add(address);
+        recipients.push(address);
+      }
+    }
+    const actedByName = actor.employeeNumber
+      ? ((await repository.findActorName?.(connection, actor.employeeNumber)) ?? null)
+      : null;
+    return { recipients, actedByName };
+  }
+
+  async function sendPostponeEmails({ recipients, ...context }) {
+    if (!delivery?.configured || !recipients?.length) return;
+    const message = composePostponeEmail(context);
+    for (const to of recipients) {
+      try {
+        await delivery.deliverWorkflowMessage({ to, ...message });
+      } catch (error) {
+        logger.error(
+          { err: error, headerId: context.activity.headerId, lineId: context.activity.lineId },
+          'Orientation postpone e-mail not sent',
+        );
+      }
+    }
+  }
+
   /**
    * The head employee number decides who signs off an activity, so it must be one of the managers
    * the head picker offers and belong to the head name saved on the same line.
@@ -328,6 +409,33 @@ export function createOrientationTrainingService({
     for (const item of lines) {
       await repository.insertLine(connection, table, lineBinds(headerId, actorId, item));
     }
+  }
+
+  async function loadOpenActivity(
+    connection,
+    actor,
+    headerId,
+    lineId,
+    notOpenMessage,
+    pendingMessage = null,
+  ) {
+    // Serialise updates per schedule: with the header row locked, sign-off, rescheduling, and
+    // delegation always observe consistent status and progress (pending === 0 -> notify once).
+    if (!(await repository.lockScheduleHeader(connection, headerId))) {
+      throw notFound('Orientation activity');
+    }
+    const activity = await repository.findActivity(connection, headerId, lineId);
+    if (!activity) throw notFound('Orientation activity');
+    const isHead =
+      actor.employeeNumber && String(activity.departmentHeadEmpNo) === String(actor.employeeNumber);
+    if (!isHead && !(await repository.isHrUser(connection, actor.userId))) throw forbidden();
+    if (statusLabel(activity.headerStatus) !== 'Approved' || !activity.activityStatus) {
+      throw new AppError(409, 'ACTIVITY_NOT_OPEN', notOpenMessage);
+    }
+    if (pendingMessage && activity.activityStatus !== 'PENDING') {
+      throw new AppError(409, 'ACTIVITY_ALREADY_DECIDED', pendingMessage);
+    }
+    return activity;
   }
 
   return {
@@ -478,24 +586,13 @@ export function createOrientationTrainingService({
      */
     async recordActivityOutcome(actor, headerId, lineId, { outcome, remarks }) {
       return withTransaction(POOLS.LOW, async (connection) => {
-        // Serialise outcomes per schedule: with the header row locked, the head recording the
-        // last outcome always sees every other outcome committed (pending === 0 → notify once).
-        if (!(await repository.lockScheduleHeader(connection, headerId))) {
-          throw notFound('Orientation activity');
-        }
-        const activity = await repository.findActivity(connection, headerId, lineId);
-        if (!activity) throw notFound('Orientation activity');
-        const isHead =
-          actor.employeeNumber &&
-          String(activity.departmentHeadEmpNo) === String(actor.employeeNumber);
-        if (!isHead && !(await repository.isHrUser(connection, actor.userId))) throw forbidden();
-        if (statusLabel(activity.headerStatus) !== 'Approved' || !activity.activityStatus) {
-          throw new AppError(
-            409,
-            'ACTIVITY_NOT_OPEN',
-            'Activities can be signed off only after the orientation schedule is approved.',
-          );
-        }
+        const activity = await loadOpenActivity(
+          connection,
+          actor,
+          headerId,
+          lineId,
+          'Activities can be signed off only after the orientation schedule is approved.',
+        );
         if (activity.fromDate && activity.fromDate > riyadhTodayIso()) {
           throw new AppError(
             409,
@@ -522,6 +619,118 @@ export function createOrientationTrainingService({
         const progress = await repository.activityProgress(connection, headerId);
         if (progress.pending === 0) await notifyActivitiesDone(connection, headerId);
         return { headerId, lineId, outcome, progress };
+      });
+    },
+
+    /**
+     * Postpones or reschedules a pending activity on an approved schedule to today or a future
+     * date. Allowed both before and after the originally planned date until an outcome is recorded.
+     */
+    async rescheduleActivity(actor, headerId, lineId, { fromDate, toDate, remarks }) {
+      const outcome = await withTransaction(POOLS.LOW, async (connection) => {
+        const activity = await loadOpenActivity(
+          connection,
+          actor,
+          headerId,
+          lineId,
+          'Activities can be postponed only after the orientation schedule is approved.',
+          'Completed or missed activities cannot be postponed.',
+        );
+        const nextToDate = blankToNull(toDate) ?? fromDate;
+        const days = orientationDays(fromDate, nextToDate);
+        const nextRemarks = blankToNull(remarks) ?? blankToNull(activity.remarks);
+        await repository.rescheduleActivity(connection, {
+          headerId,
+          lineId,
+          fromDate,
+          toDate: nextToDate,
+          orientationDays: days === null ? null : String(days),
+          remarks: nextRemarks,
+          actedBy: actor.userId,
+        });
+        const emailMeta = await resolvePostponeEmailTargets(connection, activity, actor);
+        return {
+          result: { headerId, lineId, fromDate, toDate: nextToDate, remarks: nextRemarks },
+          emailContext: {
+            activity,
+            previousFromDate: activity.fromDate,
+            previousToDate: activity.toDate,
+            fromDate,
+            toDate: nextToDate,
+            remarks: nextRemarks,
+            ...emailMeta,
+          },
+        };
+      });
+      await sendPostponeEmails(outcome.emailContext);
+      return outcome.result;
+    },
+
+    /** Lists candidate trainers for activity delegation (available to HR and heads with pending work). */
+    async activityTrainers(actor) {
+      return read(async (connection) => {
+        const isHr = await repository.isHrUser(connection, actor.userId);
+        if (!isHr) {
+          if (!actor.employeeNumber) throw forbidden();
+          const pending = await repository.listHeadActivities(connection, {
+            headEmpNo: actor.employeeNumber,
+            state: 'PENDING',
+          });
+          if (!pending.length) throw forbidden();
+        }
+        const managers = await repository.listManagers(connection);
+        return [...managers].sort((a, b) => String(a.fullName).localeCompare(String(b.fullName)));
+      });
+    },
+
+    /**
+     * Reassigns a pending activity on an approved schedule to another trainer when the assigned
+     * trainer is unavailable.
+     */
+    async delegateActivity(actor, headerId, lineId, { trainerEmpNo, remarks }) {
+      return withTransaction(POOLS.LOW, async (connection) => {
+        const activity = await loadOpenActivity(
+          connection,
+          actor,
+          headerId,
+          lineId,
+          'Activities can be delegated only after the orientation schedule is approved.',
+          'Completed or missed activities cannot be delegated.',
+        );
+        const targetEmpNo = String(trainerEmpNo).trim();
+        if (activity.departmentHeadEmpNo && String(activity.departmentHeadEmpNo) === targetEmpNo) {
+          throw new AppError(
+            409,
+            'SAME_ACTIVITY_TRAINER',
+            'Choose a different trainer to delegate this activity to.',
+          );
+        }
+        const managers = await repository.listManagers(connection);
+        const target = managers.find((item) => String(item.empNo).trim() === targetEmpNo);
+        if (!target) {
+          throw new AppError(
+            422,
+            'INVALID_DEPARTMENT_HEAD',
+            'Choose a valid trainer from the directory.',
+          );
+        }
+        const nextRemarks = blankToNull(remarks) ?? blankToNull(activity.remarks);
+        await repository.delegateActivity(connection, {
+          headerId,
+          lineId,
+          trainerEmpNo: target.empNo,
+          trainerName: target.fullName,
+          remarks: nextRemarks,
+          actedBy: actor.userId,
+        });
+        await notifyActivityDelegated(connection, headerId, lineId, target.empNo);
+        return {
+          headerId,
+          lineId,
+          trainerEmpNo: target.empNo,
+          trainerName: target.fullName,
+          remarks: nextRemarks,
+        };
       });
     },
 

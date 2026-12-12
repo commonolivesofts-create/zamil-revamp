@@ -403,6 +403,261 @@
   color: var(--danger-text);
 }
 
+.zrv-oa-card__secondary-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.zrv-oa-button--reschedule,
+.zrv-oa-button--delegate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  font-size: 12.5px;
+}
+
+.zrv-oa-delegate__picker,
+.zrv-oa-delegate__error {
+  --zrv-hr-accent: var(--primary);
+  --zrv-hr-accent-text: var(--primary-text);
+  --zrv-hr-shadow: 0 24px 60px -36px color-mix(in srgb, var(--text) 45%, transparent);
+  display: grid;
+  gap: 7px;
+}
+
+.zrv-oa-delegate__picker .zrv-hr-input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-solid);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.zrv-oa-delegate__picker .zrv-hr-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.zrv-oa-reschedule__dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.zrv-oa-reschedule__field {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.zrv-oa-reschedule__field input[type='date'] {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-solid);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.zrv-oa-reschedule__field input[type='date']:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.zrv-oa-action__readonly {
+  display: grid;
+  gap: 8px;
+}
+
+.zrv-oa-permissions {
+  display: grid;
+  gap: 16px;
+}
+
+.zrv-oa-permissions__banner,
+.zrv-oa-permissions__panel {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-sm);
+}
+
+.zrv-oa-permissions__banner {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.zrv-oa-permissions__banner h3,
+.zrv-oa-permissions__head h4 {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+}
+
+.zrv-oa-permissions__banner p,
+.zrv-oa-permissions__head p,
+.zrv-oa-permissions__muted {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.zrv-oa-permissions__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.zrv-oa-permissions__feedback {
+  margin: 0;
+  padding: 12px 15px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.zrv-oa-permissions__feedback--success {
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--line));
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface-solid));
+  color: var(--primary-text);
+}
+
+.zrv-oa-permissions__feedback--error {
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line));
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface-solid));
+  color: var(--danger-text);
+}
+
+.zrv-oa-permissions__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+
+.zrv-oa-perm-item {
+  display: grid;
+  gap: 12px;
+  align-content: space-between;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.zrv-oa-perm-item__copy {
+  display: grid;
+  gap: 4px;
+}
+
+.zrv-oa-perm-item__copy strong {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.zrv-oa-perm-item__copy code {
+  color: var(--muted);
+  font-size: 11.5px;
+  word-break: break-word;
+}
+
+.zrv-oa-perm-item__copy p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.zrv-oa-perm-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.zrv-oa-permissions__list {
+  display: grid;
+  gap: 10px;
+}
+
+.zrv-oa-permissions__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.zrv-oa-permissions__row > div:first-child {
+  display: grid;
+  gap: 3px;
+}
+
+.zrv-oa-permissions__row > div:first-child strong {
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+.zrv-oa-permissions__row > div:first-child span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.zrv-oa-permissions__row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.zrv-oa-permissions__search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.zrv-oa-permissions__input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-solid);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.zrv-oa-permissions__input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
 .zrv-oa-recorded {
   margin: -4px 0 2px;
   color: var(--muted);
@@ -561,7 +816,9 @@
 
 @media (max-width: 760px) {
   .zrv-oa-card__layout,
-  .zrv-oa-skeleton {
+  .zrv-oa-skeleton,
+  .zrv-oa-permissions__banner,
+  .zrv-oa-permissions__search {
     grid-template-columns: 1fr;
   }
 
@@ -605,11 +862,14 @@
     margin-left: 59px;
   }
 
-  .zrv-oa-card__buttons {
+  .zrv-oa-card__buttons,
+  .zrv-oa-card__secondary-actions,
+  .zrv-oa-reschedule__dates {
     grid-template-columns: 1fr;
   }
 
-  .zrv-oa-card__buttons button {
+  .zrv-oa-card__buttons button,
+  .zrv-oa-card__secondary-actions button {
     min-height: 44px;
   }
 }
