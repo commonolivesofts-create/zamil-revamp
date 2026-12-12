@@ -15,8 +15,7 @@ import { securityAdminService } from '../securityAdminService.js'
 import { useResource } from '../useAdminData.js'
 import '@/styles/report-table.css'
 
-
-import { Badge, Field, Pagination, Panel, ResourceState } from './AdminUi.jsx'
+import { Badge, Field, Pagination, Panel, ResourceState, SecurityStatCard } from './AdminUi.jsx'
 import { loadAccountTotals } from '../accountTotals.js'
 
 // ======================================================
@@ -76,22 +75,22 @@ const SUMMARY_CARDS = Object.freeze([
   {
     label: 'Total accounts',
     icon: 'users',
-    className: 'total',
+    tone: 'good',
   },
   {
     label: 'Active accounts',
     icon: 'circle-check',
-    className: 'active',
+    tone: 'good',
   },
   {
     label: 'Authenticator enrolled',
     icon: 'shield-check',
-    className: 'mfa',
+    tone: 'good',
   },
   {
     label: 'Locked accounts',
     icon: 'lock-keyhole',
-    className: 'locked',
+    tone: 'amber',
   },
 ])
 
@@ -409,9 +408,8 @@ export default function UserDirectory({
     try {
       // Loaded on Export only: the module brings the HR report text and CSV helpers, which the
       // account pages otherwise never need.
-      const { downloadCsv, loadAllRows } = await import(
-        '@/features/hr/recruitment/shared/reportExport.js'
-      )
+      const { downloadCsv, loadAllRows } =
+        await import('@/features/hr/recruitment/shared/reportExport.js')
       const rows = await loadAllRows((params) => securityAdminService.listUsers(params), query)
 
       if (kind === 'csv') {
@@ -908,87 +906,74 @@ export default function UserDirectory({
           role="region"
           aria-label="Account data"
         >
-          <GlobalErrorScreen
-            inline
-            onRetry={retryGlobalDirectoryFailure}
-            retryAll={false}
-          />
+          <GlobalErrorScreen inline onRetry={retryGlobalDirectoryFailure} retryAll={false} />
         </div>
       ) : (
         <>
-      {/* ======================================
+          {/* ======================================
           ACCOUNT SUMMARY CARDS
          ====================================== */}
 
-      <section className="zrv-ua-metrics" aria-label="Account overview">
-        {SUMMARY_CARDS.map((card, index) => {
-          const value = summary.status === 'ready' ? summary.data[index] : null
+          <section className="zrv-admin-stats zrv-ua-metrics" aria-label="Account overview">
+            {SUMMARY_CARDS.map((card, index) => {
+              const value = summary.status === 'ready' ? summary.data[index] : null
 
-          const total = summary.status === 'ready' ? summary.data[0] : 0
+              const total = summary.status === 'ready' ? summary.data[0] : 0
 
-          const percentage = index && total ? `${((value / total) * 100).toFixed(1)}%` : null
+              const percentage = index && total ? `${((value / total) * 100).toFixed(1)}%` : null
 
-          return (
-            <div className={`zrv-ua-card zrv-ua-card--${card.className}`} key={card.label}>
-              <span className="zrv-ua-card__icon">
-                <OrvexaIcon name={card.icon} />
-              </span>
+              return (
+                <SecurityStatCard
+                  key={card.label}
+                  label={card.label}
+                  icon={card.icon}
+                  tone={card.tone}
+                  value={formatCount(value)}
+                  percentage={percentage}
+                />
+              )
+            })}
+          </section>
 
-              <div className="zrv-ua-card__text">
-                <span className="zrv-ua-card__label">{card.label}</span>
+          {/* Summary loading error */}
 
-                <div className="zrv-ua-card__value">
-                  {formatCount(value)}
+          {summary.status === 'error' && !globalSummaryFailure && (
+            <p className="zrv-ua-notice" role="alert">
+              Account summary is unavailable.
+              <button type="button" className="zrv-admin-link" onClick={summary.reload}>
+                Retry summary
+              </button>
+            </p>
+          )}
 
-                  {percentage && <span className="zrv-ua-card__percent">{percentage}</span>}
-                </div>
-              </div>
+          {/* Export error */}
 
-              <span className="zrv-ua-card__wave" aria-hidden="true" />
+          {exportError && (
+            <div className="zrv-ua-notice" role="alert">
+              {exportError}
+
+              <button type="button" className="zrv-admin-link" onClick={() => setExportError('')}>
+                Dismiss
+              </button>
             </div>
-          )
-        })}
-      </section>
+          )}
 
-      {/* Summary loading error */}
-
-      {summary.status === 'error' && !globalSummaryFailure && (
-        <p className="zrv-ua-notice" role="alert">
-          Account summary is unavailable.
-          <button type="button" className="zrv-admin-link" onClick={summary.reload}>
-            Retry summary
-          </button>
-        </p>
-      )}
-
-      {/* Export error */}
-
-      {exportError && (
-        <div className="zrv-ua-notice" role="alert">
-          {exportError}
-
-          <button type="button" className="zrv-admin-link" onClick={() => setExportError('')}>
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* ======================================
+          {/* ======================================
           ACCOUNTS TABLE PANEL
          ====================================== */}
 
-      <Panel title="Accounts" className="zrv-ua-panel">
-        {/* Existing filters */}
+          <Panel title="Accounts" className="zrv-ua-panel">
+            {/* Existing filters */}
 
-        <div id="zrv-ua-filter-region" hidden={!filtersOpen}>
-          {filtersForm}
-        </div>
+            <div id="zrv-ua-filter-region" hidden={!filtersOpen}>
+              {filtersForm}
+            </div>
 
-        {/* Table with horizontal arrows and
+            {/* Table with horizontal arrows and
             mouse-wheel scrolling enabled */}
 
-        {accountsTable}
-      </Panel>
+            {accountsTable}
+          </Panel>
         </>
       )}
     </>
