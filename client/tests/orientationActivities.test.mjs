@@ -85,3 +85,16 @@ test('orientation activities support postpone and reschedule controls with futur
   assert.match(styles, /\.zrv-oa-button--reschedule/)
   assert.match(styles, /\.zrv-oa-reschedule__dates/)
 })
+
+test('orientation activities support trainer delegation with shared searchable lookup', () => {
+  assert.match(page, /<SearchableLookup/)
+  assert.doesNotMatch(page, /<select/)
+  assert.doesNotMatch(page, /Filter trainers/)
+  assert.match(page, /service\.activityTrainers\(\)/)
+  assert.match(page, /service\.delegateActivity\(item\.headerId, item\.lineId, \{/)
+  assert.match(page, /Delegate trainer/)
+  assert.match(page, /Delegate activity/)
+  assert.match(page, /Choose another trainer to delegate this activity to\./)
+  assert.match(styles, /\.zrv-oa-card__secondary-actions/)
+  assert.match(styles, /\.zrv-oa-delegate__picker/)
+})

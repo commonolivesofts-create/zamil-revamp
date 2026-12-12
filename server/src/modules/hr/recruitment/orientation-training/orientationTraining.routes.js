@@ -4,6 +4,7 @@ import { validate } from '../../../../middleware/validate.js';
 import { createOrientationTrainingController } from './orientationTraining.controller.js';
 import {
   activitiesQuerySchema,
+  activityDelegateBody,
   activityOutcomeBody,
   activityRescheduleBody,
   createBodySchema,
@@ -69,6 +70,12 @@ export function createOrientationTrainingRouter({
     validate({ query: activitiesQuerySchema }),
     controller.myActivities,
   );
+  router.get(
+    '/activities/trainers',
+    authenticate,
+    validate({ query: emptyQuerySchema }),
+    controller.activityTrainers,
+  );
   router.put(
     '/:headerId/lines/:lineId/outcome',
     authenticate,
@@ -82,6 +89,13 @@ export function createOrientationTrainingRouter({
     requireCsrfToken,
     validate({ params: lineIdParams, query: emptyQuerySchema, body: activityRescheduleBody }),
     controller.rescheduleActivity,
+  );
+  router.put(
+    '/:headerId/lines/:lineId/delegate',
+    authenticate,
+    requireCsrfToken,
+    validate({ params: lineIdParams, query: emptyQuerySchema, body: activityDelegateBody }),
+    controller.delegateActivity,
   );
   router.post('/', ...write('CREATE', { body: createBodySchema }), controller.create);
   router.delete(

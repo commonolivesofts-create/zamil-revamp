@@ -345,6 +345,41 @@ export async function findHeadUsers(connection, headerId) {
   return result.map((row) => ({ empNo: row.HEAD_EMP_NUMBER, userId: row.USER_ID }));
 }
 
+export async function findActiveUserIdByEmployeeNumber(connection, empNo) {
+  const [row] = await rows(
+    connection,
+    `SELECT MIN(USER_ID) AS USER_ID
+       FROM XX_ZRV_USERS
+      WHERE EMPLOYEE_NUMBER = :empNo AND ACCOUNT_STATUS = 'ACTIVE'`,
+    { empNo },
+    { USER_ID: ID },
+  );
+  return row?.USER_ID ?? null;
+}
+
+export async function findEmployeeEmail(connection, empNo) {
+  const [row] = await rows(
+    connection,
+    `SELECT MAX(EMAIL_ADDRESS) AS EMAIL
+       FROM XX_DIGI_EMP_MASTER
+      WHERE EMPLOYEE_NUMBER = :empNo`,
+    { empNo },
+  );
+  return row?.EMAIL ?? null;
+}
+
+export async function findUserEmail(connection, userId) {
+  const [row] = await rows(
+    connection,
+    `SELECT MAX(e.EMAIL_ADDRESS) AS EMAIL
+       FROM XX_ZRV_USERS u
+       JOIN XX_DIGI_EMP_MASTER e ON e.EMPLOYEE_NUMBER = u.EMPLOYEE_NUMBER
+      WHERE u.USER_ID = :userId`,
+    { userId },
+  );
+  return row?.EMAIL ?? null;
+}
+
 /** Locks a Production schedule header (serialises activity outcomes); false when missing. */
 export async function lockScheduleHeader(connection, headerId) {
   const [row] = await rows(
@@ -360,13 +395,14 @@ const ACTIVITY_COLUMNS = `L.DEP_LINE_ID, L.HEADER_ID, L.DEPARTMENT, L.DEPARTMENT
             TO_CHAR(L.FROM_DATE, 'YYYY-MM-DD') AS FROM_DATE, TO_CHAR(L.TO_DATE, 'YYYY-MM-DD') AS TO_DATE,
             L.TIME_FROM, L.TIME_TO, L.REMARKS, L.ACTIVITY_STATUS, L.ACTIVITY_REMARKS, L.ACTED_BY,
             TO_CHAR(L.ACTED_AT, 'YYYY-MM-DD"T"HH24:MI:SS') AS ACTED_AT,
-            H.EMPLOYEE_NUMBER, H.EMPLOYEE_NAME, H.EMP_POSITION, H.ATTRIBUTE5, H.STATUS AS HEADER_STATUS`;
+            H.EMPLOYEE_NUMBER, H.EMPLOYEE_NAME, H.EMP_POSITION, H.ATTRIBUTE5, H.CREATED_BY, H.STATUS AS HEADER_STATUS`;
 const ACTIVITY_FETCH = Object.freeze({
   DEP_LINE_ID: ID,
   HEADER_ID: ID,
   HEAD_EMP_NUMBER: ID,
   ACTED_BY: ID,
   EMPLOYEE_NUMBER: ID,
+  CREATED_BY: ID,
 });
 const mapActivity = (row) => ({
   lineId: row.DEP_LINE_ID,
@@ -387,6 +423,7 @@ const mapActivity = (row) => ({
   empNo: row.EMPLOYEE_NUMBER,
   empname: row.EMPLOYEE_NAME,
   position: row.EMP_POSITION,
+  createdBy: row.CREATED_BY,
   headerStatus: row.HEADER_STATUS,
 });
 
@@ -451,6 +488,23 @@ export async function rescheduleActivity(
             ACTED_AT = SYSDATE
       WHERE HEADER_ID = :headerId AND DEP_LINE_ID = :lineId`,
     { headerId, lineId, fromDate, toDate, orientationDays, remarks, actedBy },
+  );
+  return result.rowsAffected === 1;
+}
+
+export async function delegateActivity(
+  connection,
+  { headerId, lineId, trainerEmpNo, trainerName, remarks, actedBy },
+) {
+  const result = await connection.execute(
+    `UPDATE ${TABLES.N.line}
+        SET HEAD_EMP_NUMBER = :trainerEmpNo,
+            DEPARTMENT_HEAD = :trainerName,
+            REMARKS = :remarks,
+            ACTED_BY = :actedBy,
+            ACTED_AT = SYSDATE
+      WHERE HEADER_ID = :headerId AND DEP_LINE_ID = :lineId`,
+    { headerId, lineId, trainerEmpNo, trainerName, remarks, actedBy },
   );
   return result.rowsAffected === 1;
 }

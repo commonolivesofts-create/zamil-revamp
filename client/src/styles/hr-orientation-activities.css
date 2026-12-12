@@ -403,12 +403,47 @@
   color: var(--danger-text);
 }
 
-.zrv-oa-button--reschedule {
+.zrv-oa-card__secondary-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.zrv-oa-button--reschedule,
+.zrv-oa-button--delegate {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
   width: 100%;
+  font-size: 12.5px;
+}
+
+.zrv-oa-delegate__picker,
+.zrv-oa-delegate__error {
+  --zrv-hr-accent: var(--primary);
+  --zrv-hr-accent-text: var(--primary-text);
+  --zrv-hr-shadow: 0 24px 60px -36px color-mix(in srgb, var(--text) 45%, transparent);
+  display: grid;
+  gap: 7px;
+}
+
+.zrv-oa-delegate__picker .zrv-hr-input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-solid);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.zrv-oa-delegate__picker .zrv-hr-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .zrv-oa-reschedule__dates {
@@ -645,11 +680,14 @@
     margin-left: 59px;
   }
 
-  .zrv-oa-card__buttons {
+  .zrv-oa-card__buttons,
+  .zrv-oa-card__secondary-actions,
+  .zrv-oa-reschedule__dates {
     grid-template-columns: 1fr;
   }
 
-  .zrv-oa-card__buttons button {
+  .zrv-oa-card__buttons button,
+  .zrv-oa-card__secondary-actions button {
     min-height: 44px;
   }
 }

@@ -148,6 +148,14 @@ export const activityRescheduleBody = Joi.object({
   )
   .messages({ 'date.order': 'To date must be on or after From date.' });
 
+export const activityDelegateBody = Joi.object({
+  trainerEmpNo: id.required().messages({
+    'any.required': 'Choose another trainer to delegate this activity to.',
+    'string.empty': 'Choose another trainer to delegate this activity to.',
+  }),
+  remarks: dbText(1000, { multiline: true, nullable: true }),
+});
+
 // Legacy line inputs: Training (read only), Department Head, From/To Date, Time From/To and Remark;
 // none is required. Orientation Days and Orientation Time are computed by the server.
 const line = Joi.object({

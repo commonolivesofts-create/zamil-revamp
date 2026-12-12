@@ -3,6 +3,8 @@ import { Wf2Page } from '@/features/workflow-manager-v2/components/Wf2Ui.jsx'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { businessToday, enDate, initials } from '../shared/hrFormat.js'
+import { SearchableLookup } from '../shared/components/RecruitmentInputs.jsx'
+import '@/styles/hr-recruitment.css'
 import '@/styles/hr-orientation-activities.css'
 
 const service = hrRecruitmentServices.orientations
@@ -53,6 +55,7 @@ export default function OrientationActivitiesPage() {
   const [tab, setTab] = useState('PENDING')
   const [state, setState] = useState({ status: 'loading', items: [] })
   const [reload, setReload] = useState(0)
+  const [trainersState, setTrainersState] = useState({ status: 'idle', items: [], error: '' })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -66,6 +69,23 @@ export default function OrientationActivitiesPage() {
       })
     return () => controller.abort()
   }, [tab, reload])
+
+  const loadTrainers = useCallback(async (force = false) => {
+    setTrainersState((current) => {
+      if (!force && (current.status === 'loading' || current.status === 'ready')) return current
+      return { status: 'loading', items: current.items, error: '' }
+    })
+    try {
+      const items = await service.activityTrainers()
+      setTrainersState({ status: 'ready', items, error: '' })
+    } catch (problem) {
+      setTrainersState({
+        status: 'error',
+        items: [],
+        error: problem?.message || 'Could not load trainers. Try again.',
+      })
+    }
+  }, [])
 
   const refresh = useCallback(() => {
     setState({ status: 'loading', items: [] })
@@ -158,6 +178,8 @@ export default function OrientationActivitiesPage() {
                   key={`${item.headerId}:${item.lineId}`}
                   item={item}
                   editable={tab === 'PENDING'}
+                  trainersState={trainersState}
+                  onNeedTrainers={loadTrainers}
                   onDone={refresh}
                 />
               ))}
@@ -190,7 +212,7 @@ function ActivityLoading() {
   )
 }
 
-function ActivityCard({ item, editable, onDone }) {
+function ActivityCard({ item, editable, trainersState, onNeedTrainers, onDone }) {
   const today = businessToday()
   const initialFromDate = item.fromDate && item.fromDate >= today ? item.fromDate : today
   const initialToDate =
@@ -199,11 +221,14 @@ function ActivityCard({ item, editable, onDone }) {
   const [saving, setSaving] = useState('')
   const [validationError, setValidationError] = useState('')
   const [saveError, setSaveError] = useState('')
-  const [rescheduling, setRescheduling] = useState(false)
+  const [mode, setMode] = useState('outcome')
   const [nextFromDate, setNextFromDate] = useState(initialFromDate)
   const [nextToDate, setNextToDate] = useState(initialToDate)
   const [postponeNote, setPostponeNote] = useState('')
   const [dateError, setDateError] = useState('')
+  const [delegateEmpNo, setDelegateEmpNo] = useState('')
+  const [delegateNote, setDelegateNote] = useState('')
+  const [delegateError, setDelegateError] = useState('')
   const notStarted = Boolean(item.fromDate && item.fromDate > today)
   const reasonId = `oa-reason-${item.headerId}-${item.lineId}`
   const remarksHelpId = `${reasonId}-help`
@@ -212,6 +237,9 @@ function ActivityCard({ item, editable, onDone }) {
   const toDateId = `${reasonId}-to-date`
   const postponeNoteId = `${reasonId}-postpone-note`
   const dateErrorId = `${reasonId}-date-error`
+  const trainerSelectId = `${reasonId}-trainer`
+  const delegateNoteId = `${reasonId}-delegate-note`
+  const delegateErrorId = `${reasonId}-delegate-error`
   const actionTime = recordedOn(item.actedAt)
   const status = editable
     ? notStarted
@@ -246,7 +274,7 @@ function ActivityCard({ item, editable, onDone }) {
     setPostponeNote('')
     setDateError('')
     setSaveError('')
-    setRescheduling(true)
+    setMode('reschedule')
   }
 
   const reschedule = async () => {
@@ -275,6 +303,40 @@ function ActivityCard({ item, editable, onDone }) {
       onDone()
     } catch (problem) {
       setSaveError(problem?.message || 'Could not postpone the activity. Try again.')
+      setSaving('')
+    }
+  }
+
+  const openDelegate = () => {
+    setDelegateEmpNo('')
+    setDelegateNote('')
+    setDelegateError('')
+    setSaveError('')
+    setMode('delegate')
+    onNeedTrainers()
+  }
+
+  const candidateTrainers = trainersState.items.filter(
+    (trainer) => String(trainer.empNo) !== String(item.departmentHeadEmpNo ?? ''),
+  )
+
+  const delegate = async () => {
+    if (saving) return
+    setSaveError('')
+    if (!delegateEmpNo) {
+      setDelegateError('Choose another trainer to delegate this activity to.')
+      return
+    }
+    setDelegateError('')
+    setSaving('DELEGATE')
+    try {
+      await service.delegateActivity(item.headerId, item.lineId, {
+        trainerEmpNo: delegateEmpNo,
+        remarks: delegateNote.trim(),
+      })
+      onDone()
+    } catch (problem) {
+      setSaveError(problem?.message || 'Could not delegate the activity. Try again.')
       setSaving('')
     }
   }
@@ -353,7 +415,7 @@ function ActivityCard({ item, editable, onDone }) {
           aria-label={editable ? 'Record activity outcome' : 'Recorded activity outcome'}
         >
           {editable ? (
-            rescheduling ? (
+            mode === 'reschedule' ? (
               <>
                 <div className="zrv-oa-action__head">
                   <OrvexaIcon name="calendar-clock" size={18} />
@@ -434,8 +496,117 @@ function ActivityCard({ item, editable, onDone }) {
                     type="button"
                     className="btn-secondary zrv-oa-button"
                     onClick={() => {
-                      setRescheduling(false)
+                      setMode('outcome')
                       setDateError('')
+                      setSaveError('')
+                    }}
+                    disabled={Boolean(saving)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </>
+            ) : mode === 'delegate' ? (
+              <>
+                <div className="zrv-oa-action__head">
+                  <OrvexaIcon name="user-check" size={18} />
+                  <h4>Delegate trainer</h4>
+                </div>
+                <p className="zrv-oa-action__help">
+                  Assign this activity to another trainer if you are unavailable.
+                </p>
+                {trainersState.status === 'error' ? (
+                  <div className="zrv-oa-delegate__error">
+                    <p className="zrv-oa-card__error" role="alert">
+                      {trainersState.error}
+                    </p>
+                    <button
+                      type="button"
+                      className="btn-secondary zrv-oa-button"
+                      onClick={() => onNeedTrainers(true)}
+                      disabled={Boolean(saving)}
+                    >
+                      Reload trainers
+                    </button>
+                  </div>
+                ) : (
+                  <div className="zrv-oa-delegate__picker">
+                    <label htmlFor={trainerSelectId} className="zrv-oa-card__label">
+                      New trainer
+                      <span>
+                        {trainersState.status === 'loading'
+                          ? 'Loading…'
+                          : `${candidateTrainers.length} available`}
+                      </span>
+                    </label>
+                    <SearchableLookup
+                      id={trainerSelectId}
+                      value={delegateEmpNo}
+                      options={candidateTrainers.map((trainer) => ({
+                        code: trainer.empNo,
+                        name: trainer.fullName,
+                        description: trainer.empNo,
+                      }))}
+                      error={delegateError}
+                      loading={trainersState.status === 'loading'}
+                      loadingLabel="Loading trainers…"
+                      describedBy={delegateError ? delegateErrorId : undefined}
+                      placeholder="Search or choose a trainer…"
+                      noResults="No matching trainers"
+                      disabled={Boolean(saving)}
+                      onChange={(option) => {
+                        setDelegateEmpNo(option.code)
+                        setDelegateError('')
+                      }}
+                      onClear={() => {
+                        setDelegateEmpNo('')
+                        setDelegateError('')
+                      }}
+                    />
+                  </div>
+                )}
+                <label htmlFor={delegateNoteId} className="zrv-oa-card__label">
+                  Delegation note
+                  <span>Optional · {delegateNote.length}/1000</span>
+                </label>
+                <textarea
+                  id={delegateNoteId}
+                  rows={2}
+                  maxLength={1000}
+                  placeholder="Optional reason for delegating this activity."
+                  value={delegateNote}
+                  onChange={(event) => setDelegateNote(event.target.value)}
+                  disabled={Boolean(saving)}
+                />
+                {delegateError && (
+                  <p id={delegateErrorId} className="zrv-oa-card__error" role="alert">
+                    {delegateError}
+                  </p>
+                )}
+                {saveError && (
+                  <p className="zrv-oa-card__error" role="alert">
+                    {saveError}
+                  </p>
+                )}
+                <div className="zrv-oa-card__buttons">
+                  <button
+                    type="button"
+                    className="btn-primary zrv-oa-button"
+                    onClick={delegate}
+                    disabled={
+                      Boolean(saving) ||
+                      trainersState.status === 'loading' ||
+                      trainersState.status === 'error'
+                    }
+                  >
+                    {saving === 'DELEGATE' ? 'Delegating…' : 'Delegate activity'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary zrv-oa-button"
+                    onClick={() => {
+                      setMode('outcome')
+                      setDelegateError('')
                       setSaveError('')
                     }}
                     disabled={Boolean(saving)}
@@ -507,15 +678,26 @@ function ActivityCard({ item, editable, onDone }) {
                     {saving === 'NOT_COMPLETED' ? 'Saving…' : 'Not completed'}
                   </button>
                 </div>
-                <button
-                  type="button"
-                  className="btn-secondary zrv-oa-button zrv-oa-button--reschedule"
-                  onClick={openReschedule}
-                  disabled={Boolean(saving)}
-                >
-                  <OrvexaIcon name="calendar-clock" size={15} />
-                  Postpone / Reschedule
-                </button>
+                <div className="zrv-oa-card__secondary-actions">
+                  <button
+                    type="button"
+                    className="btn-secondary zrv-oa-button zrv-oa-button--reschedule"
+                    onClick={openReschedule}
+                    disabled={Boolean(saving)}
+                  >
+                    <OrvexaIcon name="calendar-clock" size={15} />
+                    Postpone / Reschedule
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary zrv-oa-button zrv-oa-button--delegate"
+                    onClick={openDelegate}
+                    disabled={Boolean(saving)}
+                  >
+                    <OrvexaIcon name="user-check" size={15} />
+                    Delegate trainer
+                  </button>
+                </div>
               </>
             )
           ) : (

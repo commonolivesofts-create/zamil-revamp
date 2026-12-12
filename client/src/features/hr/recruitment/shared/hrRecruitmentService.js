@@ -1648,6 +1648,24 @@ export function createOrientationService({ client }) {
       )
       return result.data
     },
+    async activityTrainers({ signal } = {}) {
+      const result = await client.get(`${ORIENTATION_BASE}/activities/trainers`, { signal })
+      return Array.isArray(result.data)
+        ? result.data.map((item) =>
+            Object.freeze({
+              empNo: String(item.empNo),
+              fullName: String(item.fullName),
+            }),
+          )
+        : []
+    },
+    async delegateActivity(headerId, lineId, { trainerEmpNo, remarks = '' }) {
+      const result = await client.put(
+        `${ORIENTATION_BASE}/${segment(headerId)}/lines/${segment(lineId)}/delegate`,
+        { trainerEmpNo, remarks },
+      )
+      return result.data
+    },
   })
 }
 

@@ -1022,10 +1022,99 @@ describe('orientation training new-hire journey', () => {
     assert.equal(completed.status, 409);
     assert.equal(completed.body.error.code, 'ACTIVITY_ALREADY_DECIDED');
   });
+
+  it('lets the assigned head or HR delegate pending activities to another trainer', async () => {
+    const draftId = f.store.seedOrientationTraining({
+      header: { createdBy: 'E-HR', status: 'INPROCESS' },
+      flag: 'N',
+      lines: [{ departmentHeadEmpNo: 'E-NONE', activityStatus: 'PENDING', fromDate: TODAY }],
+    });
+    const notOpen = await send('put', `/${draftId}/lines/1/delegate`, nobody, {
+      trainerEmpNo: '1153',
+    });
+    assert.equal(notOpen.status, 409);
+    assert.equal(notOpen.body.error.code, 'ACTIVITY_NOT_OPEN');
+
+    const deniedLookup = await request(f.app)
+      .get(`${BASE}/activities/trainers`)
+      .set('Cookie', staff.cookie);
+    assert.equal(deniedLookup.status, 403);
+
+    const headerId = seedApproved([
+      {
+        departmentHeadEmpNo: 'E-NONE',
+        departmentHead: 'Initial Head',
+        activityStatus: 'PENDING',
+        fromDate: TODAY,
+      },
+      {
+        departmentHeadEmpNo: '1153',
+        departmentHead: 'Manager Example',
+        activityStatus: 'PENDING',
+        fromDate: TOMORROW,
+      },
+      { departmentHeadEmpNo: 'E-NONE', activityStatus: 'COMPLETED', fromDate: YESTERDAY },
+    ]);
+
+    const trainersLookup = await request(f.app)
+      .get(`${BASE}/activities/trainers`)
+      .set('Cookie', nobody.cookie);
+    assert.equal(trainersLookup.status, 200, JSON.stringify(trainersLookup.body));
+    assert.deepEqual(trainersLookup.body.data, [{ empNo: '1153', fullName: 'Manager Example' }]);
+
+    const notMine = await send('put', `/${headerId}/lines/1/delegate`, staff, {
+      trainerEmpNo: '1153',
+    });
+    assert.equal(notMine.status, 403);
+
+    const unknownTrainer = await send('put', `/${headerId}/lines/1/delegate`, nobody, {
+      trainerEmpNo: '999999',
+    });
+    assert.equal(unknownTrainer.status, 422);
+    assert.equal(unknownTrainer.body.error.code, 'INVALID_DEPARTMENT_HEAD');
+
+    const sameTrainer = await send('put', `/${headerId}/lines/2/delegate`, hr, {
+      trainerEmpNo: '1153',
+    });
+    assert.equal(sameTrainer.status, 409);
+    assert.equal(sameTrainer.body.error.code, 'SAME_ACTIVITY_TRAINER');
+
+    const delegated = await send('put', `/${headerId}/lines/1/delegate`, nobody, {
+      trainerEmpNo: '1153',
+      remarks: 'Original trainer is unavailable',
+    });
+    assert.equal(delegated.status, 200, JSON.stringify(delegated.body));
+    assert.deepEqual(delegated.body.data, {
+      headerId,
+      lineId: '1',
+      trainerEmpNo: '1153',
+      trainerName: 'Manager Example',
+      remarks: 'Original trainer is unavailable',
+    });
+
+    const lineAfter = state().lines.N.find(
+      (line) => line.headerId === headerId && line.lineId === '1',
+    );
+    assert.equal(lineAfter.departmentHeadEmpNo, '1153');
+    assert.equal(lineAfter.departmentHead, 'Manager Example');
+    assert.equal(lineAfter.remarks, 'Original trainer is unavailable');
+
+    const mineAfter = await request(f.app)
+      .get(`${BASE}/activities/mine`)
+      .set('Cookie', nobody.cookie);
+    assert.equal(mineAfter.status, 200);
+    assert.equal(mineAfter.body.data.length, 0);
+
+    const completed = await send('put', `/${headerId}/lines/3/delegate`, nobody, {
+      trainerEmpNo: '1153',
+    });
+    assert.equal(completed.status, 409);
+    assert.equal(completed.body.error.code, 'ACTIVITY_ALREADY_DECIDED');
+  });
 });
 
 describe('orientation activity outcomes (service)', () => {
-  const build = ({ runtime, notificationStore, logger } = {}) => {
+  const build = ({ runtime, notificationStore, delivery, logger } = {}) => {
     const store = createAuthStore();
     installOrientationTrainings(store);
     const service = createOrientationTrainingService({
@@ -1034,6 +1123,7 @@ describe('orientation activity outcomes (service)', () => {
       withTransaction: (_pool, work) => work({}),
       workflowRuntime: runtime,
       notificationStore,
+      delivery,
       logger: logger ?? { error() {} },
     });
     const headerId = store.seedOrientationTraining({
@@ -1090,6 +1180,78 @@ describe('orientation activity outcomes (service)', () => {
     });
     assert.equal(result.progress.pending, 0);
     assert.equal(store.state.orientationTrainings.lines.N[0].activityStatus, 'COMPLETED');
+    assert.equal(errors.length, 1);
+  });
+
+  it('delegates an activity to another trainer and notifies them when they hold an account', async () => {
+    const sent = [];
+    const { store, service, headerId } = build({
+      runtime: {
+        async timeline() {
+          return [{ status: 'APPROVED', instanceId: '88', requesterUserId: '42' }];
+        },
+      },
+      notificationStore: {
+        async insertNotification(_connection, notification) {
+          sent.push(notification);
+        },
+      },
+    });
+    store.state.users.push({ userId: '9002', employeeNumber: '1153', status: 'ACTIVE' });
+
+    const delegated = await service.delegateActivity(head, headerId, '1', {
+      trainerEmpNo: '1153',
+      remarks: 'Covering while head is on leave',
+    });
+    assert.equal(delegated.trainerEmpNo, '1153');
+    assert.equal(delegated.trainerName, 'Manager Example');
+    assert.equal(store.state.orientationTrainings.lines.N[0].departmentHeadEmpNo, '1153');
+    assert.equal(store.state.orientationTrainings.lines.N[0].actedBy, '9001');
+    assert.deepEqual(
+      sent.map(({ recipientUserId, instanceId, eventCode }) => ({
+        recipientUserId,
+        instanceId,
+        eventCode,
+      })),
+      [{ recipientUserId: '9002', instanceId: '88', eventCode: 'ACTIVITY_ASSIGNED' }],
+    );
+  });
+
+  it('emails affected users when an activity is postponed without failing if delivery errs', async () => {
+    const emails = [];
+    const errors = [];
+    const { store, service, headerId } = build({
+      delivery: {
+        configured: true,
+        async deliverWorkflowMessage(payload) {
+          emails.push(payload);
+          if (payload.to === 'hr@zamil.example') throw new Error('smtp temporary failure');
+        },
+      },
+      logger: { error: (...args) => errors.push(args) },
+    });
+    store.state.orientationEmails = { 'E-100Y': 'Trainee@zamil.example' };
+    store.state.users.push({
+      userId: '1234',
+      employeeNumber: 'E-SCHED',
+      email: 'hr@zamil.example',
+    });
+
+    const updated = await service.rescheduleActivity(head, headerId, '1', {
+      fromDate: TOMORROW,
+      toDate: TWO_DAYS,
+      remarks: 'Trainer travelling until next week',
+    });
+    assert.equal(updated.fromDate, TOMORROW);
+    assert.equal(updated.toDate, TWO_DAYS);
+    assert.equal(store.state.orientationTrainings.lines.N[0].fromDate, TOMORROW);
+    assert.deepEqual(
+      emails.map((entry) => entry.to),
+      ['trainee@zamil.example', 'hr@zamil.example'],
+    );
+    assert.match(emails[0].subject, /Orientation activity postponed/);
+    assert.match(emails[0].text, new RegExp(`${TOMORROW}.*${TWO_DAYS}`));
+    assert.match(emails[0].html, /Trainer travelling until next week/);
     assert.equal(errors.length, 1);
   });
 });
