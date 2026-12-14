@@ -574,13 +574,13 @@ describe('POST /api/v1/auth/login', () => {
   });
 
   describe('rate limiting', () => {
-    it('allows 60 attempts per minute per IP by default and answers the 61st with 429', async () => {
+    it('allows 20 attempts per minute per IP by default and answers the 21st with 429', async () => {
       const defaults = createApp(config, {
         checkReadiness: async () => ({ LOW: true, HIGH: true }),
         api: { db: store.db, authRepository: store.authRepository },
       });
       // Invalid bodies are rejected after the limiter, so no hashing or database work is done.
-      for (let i = 0; i < 60; i += 1) await login(defaults, {}).expect(400);
+      for (let i = 0; i < 20; i += 1) await login(defaults, {}).expect(400);
 
       const res = await login(defaults, {}).expect(429);
       assert.equal(res.body.error.code, 'RATE_LIMITED');

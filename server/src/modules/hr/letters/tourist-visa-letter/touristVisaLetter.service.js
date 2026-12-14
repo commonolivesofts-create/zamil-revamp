@@ -10,6 +10,7 @@ import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { utcTodayIso } from '../../../../shared/utils/date.js';
 import { resolveHrActorId } from '../../shared/hrActor.js';
+import { assertRecordAccess } from '../letterOwnership.js';
 
 import { repository as defaultRepository } from './touristVisaLetter.repository.js';
 
@@ -210,6 +211,7 @@ export function createTouristVisaService({
   withTransaction = defaultTransaction,
   // Caches the table's data-dictionary columns and the country list, the same for every user.
   lookupCache = null,
+  hrCheck = async () => false,
 } = {}) {
   // An empty dictionary read is never cached (undefined), so it is retried on the next request.
   const lookup = (key, load) =>
@@ -238,16 +240,19 @@ export function createTouristVisaService({
     return new Map(cols.map((column) => [column.column_name, column.data_type]));
   };
 
-  const read = (uuid) =>
-    withConnection(POOLS.LOW, async (connection) => {
+  const read = async (uuid, auth) => {
+    const isHr = Boolean(auth && (await hrCheck(auth)));
+    return withConnection(POOLS.LOW, async (connection) => {
       const result = await repository.get(connection, uuid, await types(connection));
 
       if (!result) {
         throw fail(404, 'RESOURCE_NOT_FOUND', 'Tourist visa letter not found');
       }
 
+      assertRecordAccess(auth, [result.created_by, result.employee_no], isHr);
       return result;
     });
+  };
 
   const prepare = async (connection, body, existing) => {
     const result = { ...existing, ...body };
@@ -420,6 +425,7 @@ export function createTouristVisaService({
 
     async update(uuid, body, auth) {
       const currentActor = actor(auth);
+      const isHr = Boolean(auth && (await hrCheck(auth)));
 
       return withTransaction(POOLS.LOW, async (connection) => {
         const schema = await types(connection);
@@ -429,6 +435,8 @@ export function createTouristVisaService({
         if (!previous) {
           throw fail(404, 'RESOURCE_NOT_FOUND', 'Tourist visa letter not found');
         }
+
+        assertRecordAccess(auth, [previous.created_by, previous.employee_no], isHr);
 
         if (
           body.employee_no !== undefined &&
@@ -447,8 +455,18 @@ export function createTouristVisaService({
       });
     },
 
-    async remove(uuid) {
+    async remove(uuid, auth) {
+      const isHr = Boolean(auth && (await hrCheck(auth)));
       return withTransaction(POOLS.LOW, async (connection) => {
+        const schema = await types(connection);
+        const existing = await repository.get(connection, uuid, schema);
+
+        if (!existing) {
+          throw fail(404, 'RESOURCE_NOT_FOUND', 'Tourist visa letter not found');
+        }
+
+        assertRecordAccess(auth, [existing.created_by, existing.employee_no], isHr);
+
         const affected = await repository.remove(connection, uuid);
 
         if (!affected) {
@@ -459,10 +477,16 @@ export function createTouristVisaService({
       });
     },
 
-    list: (query) =>
-      withConnection(POOLS.LOW, async (connection) =>
-        repository.list(connection, query, await types(connection)),
-      ),
+    list: async (query, auth) => {
+      const isHr = Boolean(auth && (await hrCheck(auth)));
+      if (!isHr && !auth?.employeeNumber) {
+        return { items: [], page: query.page, pageSize: query.pageSize, total: 0 };
+      }
+      const scopedQuery = isHr ? query : { ...query, employee_no: auth.employeeNumber };
+      return withConnection(POOLS.LOW, async (connection) =>
+        repository.list(connection, scopedQuery, await types(connection)),
+      );
+    },
 
     countries: async () => [...(await countryList(null))],
 
@@ -499,9 +523,9 @@ export function createTouristVisaService({
 
     approvers: () => withConnection(POOLS.LOW, (connection) => repository.approvers(connection)),
 
-    print: async (uuid) => ({
+    print: async (uuid, auth) => ({
       title: 'Tourist Visa Letter',
-      record: await read(uuid),
+      record: await read(uuid, auth),
 
       labels: {
         to: 'To,',

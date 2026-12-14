@@ -21,6 +21,12 @@ if (config.auth.adminMfaRequired === false) {
     'WARNING: Administrator MFA requirement is disabled for this environment.',
   );
 }
+if ((config.env === 'production' || config.env === 'uat') && config.http.trustProxyHops === 0) {
+  logger.warn(
+    { nodeEnv: config.env, trustProxyHops: config.http.trustProxyHops },
+    'TRUST_PROXY_HOPS is 0; if deployed behind a reverse proxy, client IPs and rate limits will share the proxy IP.',
+  );
+}
 
 // Invalid wallet or pool configuration is fatal. An unreachable database is not:
 // the process stays live and /health/ready reports 503 until Oracle becomes available.

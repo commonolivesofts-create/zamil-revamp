@@ -210,9 +210,21 @@ export async function deleteHeader(connection, id) {
 }
 
 // Report filters (legacy report(): every request, newest first).
-function where({ q, status, division, dept, dateFrom, dateTo }) {
+function where({ q, status, division, dept, dateFrom, dateTo, createdByCandidates }) {
   const clauses = [];
   const binds = {};
+  if (Array.isArray(createdByCandidates)) {
+    if (createdByCandidates.length === 0) {
+      clauses.push('1 = 0');
+    } else {
+      const keys = createdByCandidates.map((value, index) => {
+        const key = `owner${index}`;
+        binds[key] = value;
+        return `:${key}`;
+      });
+      clauses.push(`H.CREATED_BY IN (${keys.join(', ')})`);
+    }
+  }
   if (q) {
     clauses.push(
       `(UPPER(H.VISIT_NAME) LIKE :q ESCAPE '\\' OR UPPER(H.REQ_NO) LIKE :q ESCAPE '\\'

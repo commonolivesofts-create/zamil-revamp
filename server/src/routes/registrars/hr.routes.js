@@ -36,5 +36,5 @@ export function registerHrRoutes(router, appConfig, deps, shared) {
   });
   registerEmployeeServicesRoutes(router, appConfig, deps, shared);
   registerTalentManagementRoutes(router, deps, shared, countsCache);
-  registerHrLetterRoutes(router, deps, shared);
+  registerHrLetterRoutes(router, deps, { ...shared, appConfig });
 }

@@ -45,10 +45,17 @@ export function createOriginCheck({ allowedOrigins }) {
 
   return function originCheck(req, _res, next) {
     if (SAFE_METHODS.has(req.method)) return next();
-    if (req.get('Sec-Fetch-Site') === 'cross-site') return reject(req, next);
+    const fetchSite = req.get('Sec-Fetch-Site');
+    if (fetchSite === 'cross-site') return reject(req, next);
+    // API mutations are fetch/XHR calls only; reject top-level browser form navigations.
+    if (req.get('Sec-Fetch-Mode') === 'navigate') return reject(req, next);
 
     const header = req.get('Origin') ?? req.get('Referer');
-    if (header === undefined) return next();
+    if (header === undefined) {
+      // If a browser sent Fetch Metadata without Origin/Referer, only allow explicit same-origin.
+      if (fetchSite !== undefined && fetchSite !== 'same-origin') return reject(req, next);
+      return next();
+    }
 
     const origin = originOf(header);
     const ownOrigin = `${req.protocol}://${req.get('host')}`;
