@@ -16,6 +16,8 @@ import '@/styles/hr-recruitment.css'
 import '@/styles/hr-insight-report.css'
 import '@/styles/hr-employee-services-forms.css'
 import '@/styles/hr-survey-report.css'
+import '@/styles/hr-survey-report-print.css'
+import SurveyReportPrintSheet from './SurveyReportPrintSheet.jsx'
 import {
   ALL,
   ANSWERS,
@@ -825,6 +827,19 @@ function SurveyReport({ questions, filters, scope, choices, onScope, years: vers
           )}
         </div>
       </section>
+      <div className="zrv-hr-sv-print-cover" aria-hidden="true">
+        <SurveyReportPrintSheet
+          overall={overall.status === 'ready' ? overall.data : null}
+          result={result}
+          question={question ? { en: question.en, sectionEn: question.sectionEn } : null}
+          applied={applied}
+          categoryApplied={categoryApplied}
+          categoryScore={categoryScore}
+          yearsApplied={yearsApplied}
+          yearChart={yearwise.status === 'ready' ? yearwise.data.chart : null}
+          activeFilters={activeFilters}
+        />
+      </div>
     </>
   )
 }

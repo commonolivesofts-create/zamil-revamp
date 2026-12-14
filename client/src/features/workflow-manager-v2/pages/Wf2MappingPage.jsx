@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
@@ -58,6 +58,8 @@ export default function Wf2MappingPage() {
   // Kept here so they survive the editor's reload after a save: the message and the open step.
   const [flash, setFlash] = useState(null)
   const [step, setStep] = useState('record')
+  // A saved draft comes back with its new row version and checks; it seeds the reloaded version.
+  const savedVersion = useRef(null)
 
   const list = versions.data ?? []
   const requested = params.get('version')
@@ -124,13 +126,17 @@ export default function Wf2MappingPage() {
                   </nav>
                   {selected && (
                     <VersionEditor
-                      key={`${selected.mappingId}:${selected.rowVersion}`}
+                      key={selected.mappingId}
+                      savedVersion={savedVersion}
                       formId={formId}
                       form={record}
                       versionMeta={selected}
                       hasOpenVersion={list.some((v) => OPEN.includes(v.lifecycleState))}
                       carry={{ flash, setFlash, step, setStep }}
-                      onChanged={(mappingId) => {
+                      onChanged={(mappingId, saved) => {
+                        savedVersion.current = saved
+                          ? { key: `${mappingId}:${saved.rowVersion}`, detail: saved }
+                          : null
                         versions.reload()
                         setup.reload()
                         select(mappingId)
@@ -230,12 +236,23 @@ function StartMapping({ formId, form, onCreated }) {
   )
 }
 
-function VersionEditor({ formId, form, versionMeta, hasOpenVersion, carry, onChanged }) {
+function VersionEditor({
+  formId,
+  form,
+  versionMeta,
+  savedVersion,
+  hasOpenVersion,
+  carry,
+  onChanged,
+}) {
   const { can } = usePermissions()
-  const version = useResource(
-    `wf2-mapping:${versionMeta.mappingId}:${versionMeta.rowVersion}`,
-    (signal) => wf2Service.getMapping(formId, versionMeta.mappingId, { signal }),
-  )
+  const versionKey = `${versionMeta.mappingId}:${versionMeta.rowVersion}`
+  const version = useResource(`wf2-mapping:${versionKey}`, async (signal) => {
+    // The draft just saved is exactly this row version: use the server's answer to the save.
+    const saved = savedVersion.current
+    if (saved?.key === versionKey) return saved.detail
+    return wf2Service.getMapping(formId, versionMeta.mappingId, { signal })
+  })
   const history = useResource(
     `wf2-mapping-history:${versionMeta.mappingId}:${versionMeta.rowVersion}`,
     (signal) => wf2Service.mappingHistory(formId, versionMeta.mappingId, { signal }),
@@ -285,7 +302,12 @@ function Editor({
   const { step, setStep } = carry
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [confirmPublish, setConfirmPublish] = useState(false)
-  const dirty = JSON.stringify(config) !== JSON.stringify(detail.config)
+  // Compared only when the mapping changes; the unchanged mapping is the loaded object itself.
+  const savedJson = useMemo(() => JSON.stringify(detail.config), [detail.config])
+  const dirty = useMemo(
+    () => config !== detail.config && JSON.stringify(config) !== savedJson,
+    [config, detail.config, savedJson],
+  )
   // Load sample records while the user works through the earlier steps, so the Test tab is ready.
   const samples = useResource(
     dirty ? null : `wf2-samples:${detail.mappingId}:${detail.rowVersion}`,
@@ -296,9 +318,9 @@ function Editor({
   const StepComponent = STEP_COMPONENTS[step]
   const readOnly = !canEdit || action.pending
   // After a change the page reloads and this editor is replaced; the message is carried over.
-  const changed = (id, message) => {
+  const changed = (id, message, saved = null) => {
     carry.setFlash(message ? { kind: 'success', message, details: [] } : null)
-    onChanged(id)
+    onChanged(id, saved)
   }
   const reload = () => changed(detail.mappingId, null)
 
@@ -307,7 +329,7 @@ function Editor({
       wf2Service.updateMapping(formId, detail.mappingId, config, detail.rowVersion),
     )
     if (outcome.status === 'success')
-      changed(detail.mappingId, 'Draft saved and checked against the database.')
+      changed(detail.mappingId, 'Draft saved and checked against the database.', outcome.value)
   }
 
   const checks = liveChecks(config, details)

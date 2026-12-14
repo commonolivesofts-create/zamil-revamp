@@ -63,6 +63,11 @@ export function createBusinessVisaRequestRouter({
     validate({ params: idParams, body: documentBody, query: empty }),
     c.addDocument,
   );
+  router.get(
+    '/:id/documents/:lineId',
+    ...read({ params: documentParams, query: empty }),
+    c.downloadDocument,
+  );
   router.delete(
     '/:id/documents/:lineId',
     ...write('UPDATE'),

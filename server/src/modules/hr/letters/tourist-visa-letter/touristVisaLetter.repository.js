@@ -222,13 +222,27 @@ export function createTouristVisaRepository() {
         ['uuid', 'ref_no', ...fields, 'created_by'].map((key) => [key, data[key] ?? null]),
       );
 
-      await exec(
+      const result = await exec(
         connection,
         `INSERT INTO XX_DIGI_TOURIST_VISA
          (${cols.join(',')})
-         VALUES (${values.join(',')})`,
-        binds,
+         VALUES (${values.join(',')})
+         RETURNING ID INTO :id`,
+        { ...binds, id: { dir: oracledb.BIND_OUT, type: oracledb.STRING } },
       );
+      return result.outBinds.id[0];
+    },
+
+    /** Sets the reference of a letter inserted without one (in the same transaction). */
+    async setReference(connection, id, refNo) {
+      const result = await exec(
+        connection,
+        `UPDATE XX_DIGI_TOURIST_VISA
+            SET REF_NO = :refNo
+          WHERE ID = :id AND REF_NO IS NULL`,
+        { refNo, id },
+      );
+      return result.rowsAffected;
     },
 
     async update(connection, uuid, data, types) {

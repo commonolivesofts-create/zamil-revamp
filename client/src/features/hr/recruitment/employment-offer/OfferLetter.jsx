@@ -1,4 +1,6 @@
-import { COMMON_TEXT, OFFER_TEXT as T } from '../shared/hrRecruitmentText.js'
+import { memo } from 'react'
+import { COMMON_TEXT } from '../shared/text/commonText.js'
+import { OFFER_TEXT as T } from '../shared/text/offerText.js'
 import { isIsoDate, toAmount } from '../shared/hrFormat.js'
 import { BENEFIT_KEYS } from './offerModel.js'
 import '@/styles/hr-offer-letter.css'
@@ -26,7 +28,7 @@ function benefitValue(key, value) {
 
 // Saved-report previews and print actions use this print-ready letter. The
 // editor has its own compact live preview; the selected language applies to both.
-export function OfferLetter({ form, language = 'bi', focusRow, printSource = false }) {
+function OfferLetter({ form, language = 'bi', focusRow, printSource = false }) {
   const placeholder = (value, fallback = COMMON_TEXT.dash) =>
     value?.trim() ? value : <span className="zrv-hr-paper__ph">{fallback}</span>
   return (
@@ -153,3 +155,8 @@ export function OfferLetter({ form, language = 'bi', focusRow, printSource = fal
     </article>
   )
 }
+
+// Memoized: the offer page re-renders for steps, dialogs and feedback that do not change the
+// letter; it is redrawn only when its answers, language or highlighted row change.
+const MemoOfferLetter = memo(OfferLetter)
+export { MemoOfferLetter as OfferLetter }

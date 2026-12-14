@@ -16,7 +16,8 @@ import { CONTEXT_RECIPIENTS, TEMPLATE_EVENTS } from './templateModel.js';
 
 /* Request schemas for V2 email templates. */
 const TEXT_LINE = /^[^\p{Cc}]*$/u;
-const MULTILINE = /^[^\p{Cc}]*(?:[\t\r\n]+[^\p{Cc}]*)*$/u;
+// Linear-time; see NO_CONTROL_EXCEPT_LINES in ../wf2.validation.js.
+const MULTILINE = /^(?:[^\p{Cc}]|[\t\r\n])*$/u;
 
 const templateDesignSchema = Joi.object({
   theme: Joi.string()
@@ -101,6 +102,7 @@ export const templateConfigSchema = Joi.object({
     .max(5)
     .default([]),
   design: templateDesignSchema,
+  isGlobal: Joi.boolean().optional(),
 });
 
 /** Render an unsaved editor draft; allows in-progress empty text and sample overrides. */
@@ -126,6 +128,7 @@ export const templateDraftPreviewBodySchema = Joi.object({
     }),
     tables: templateConfigSchema.extract('tables'),
     design: templateDesignSchema,
+    isGlobal: Joi.boolean().optional(),
   }).required(),
   fields: Joi.object()
     .pattern(
@@ -210,3 +213,12 @@ export const templatePreviewBodySchema = Joi.object({
     .max(60)
     .default({}),
 });
+
+export const templateGlobalApplyBodySchema = Joi.object({
+  resetOverrides: Joi.boolean().default(true),
+}).default({ resetOverrides: true });
+
+export const templateGlobalStandardBodySchema = Joi.object({
+  resetOverrides: Joi.boolean().default(true),
+  overwriteCustom: Joi.boolean().default(false),
+}).default({ resetOverrides: true, overwriteCustom: false });

@@ -6,6 +6,8 @@
  * guards, validation, rules and transaction boundaries. `failNext(name)` makes the next call of a
  * repository function throw an Oracle-like error.
  */
+import { sha256 } from '../../src/modules/workflow-manager-v2/mapping/mapping.service.js';
+
 const oraError = (errorNum, message) => Object.assign(new Error(message), { errorNum });
 const uniqueViolation = (constraint) =>
   oraError(1, `ORA-00001: unique constraint (XXZP.${constraint}) violated`);
@@ -802,6 +804,66 @@ export function installWf2(store) {
       t().workflowVersions = t().workflowVersions.filter((x) => x !== v);
       return true;
     },
+    async listActiveWorkflowEmails() {
+      const activeIds = new Set(
+        t()
+          .workflows.filter((w) => w.isActive)
+          .map((w) => w.workflowId),
+      );
+      const out = [];
+      for (const wid of activeIds) {
+        const versions = versionsOf(wid)
+          .filter((v) => v.lifecycleState !== 'RETIRED')
+          .sort((a, b) => {
+            const p =
+              (a.lifecycleState === 'PUBLISHED' ? 0 : 1) -
+              (b.lifecycleState === 'PUBLISHED' ? 0 : 1);
+            return p || b.versionNo - a.versionNo;
+          });
+        if (versions[0]) {
+          out.push({
+            workflowId: wid,
+            workflowVersionId: versions[0].workflowVersionId,
+            emails: { ...(versions[0].config?.emails ?? {}) },
+            emailOverrides: Array.isArray(versions[0].config?.emailOverrides)
+              ? [...versions[0].config.emailOverrides]
+              : [],
+          });
+        }
+      }
+      return out;
+    },
+    async applyGlobalEmails(_c, { eventTemplates, resetOverrides = true, actorUserId }) {
+      const touched = new Set();
+      let updatedVersions = 0;
+      const entries = Object.entries(eventTemplates ?? {});
+      for (const v of t().workflowVersions.filter((x) => x.lifecycleState !== 'RETIRED')) {
+        const existingOverrides = Array.isArray(v.config?.emailOverrides)
+          ? v.config.emailOverrides
+          : [];
+        const nextOverrides = resetOverrides
+          ? existingOverrides.filter((event) => !Object.hasOwn(eventTemplates, event))
+          : existingOverrides;
+        const nextEmails = { ...(v.config?.emails ?? {}) };
+        let changed = nextOverrides.length !== existingOverrides.length;
+        for (const [eventCode, templateCode] of entries) {
+          if (!nextOverrides.includes(eventCode) && nextEmails[eventCode] !== templateCode) {
+            nextEmails[eventCode] = templateCode;
+            changed = true;
+          }
+        }
+        if (!changed && Object.prototype.hasOwnProperty.call(v.config ?? {}, 'emailOverrides'))
+          continue;
+        v.config = { ...v.config, emails: nextEmails, emailOverrides: nextOverrides };
+        v.configSha256 = sha256(v.config);
+        v.updatedAt = now();
+        v.updatedBy = actorUserId;
+        v.rowVersion += 1;
+        updatedVersions += 1;
+        touched.add(v.workflowId);
+      }
+      return { updatedVersions, updatedWorkflows: touched.size };
+    },
     async listBindings(_c, versionId) {
       return t()
         .bindings.filter((b) => b.workflowVersionId === versionId)
@@ -1126,6 +1188,44 @@ export function installWf2(store) {
       }
       return out;
     },
+    async findPublishedTemplates() {
+      const items = [];
+      for (const x of t().templates.filter((tpl) => tpl.isActive)) {
+        const v = templateVersionsOf(x.templateId).find((y) => y.lifecycleState === 'PUBLISHED');
+        if (v) {
+          items.push({
+            ...templateVersionView(v),
+            templateCode: x.templateCode,
+            templateName: x.templateName,
+            eventCode: x.eventCode,
+            isActive: x.isActive,
+            config: structuredClone(v.config),
+          });
+        }
+      }
+      return items.sort(
+        (a, b) =>
+          Date.parse(b.publishedAt || b.updatedAt || 0) -
+            Date.parse(a.publishedAt || a.updatedAt || 0) || b.versionNo - a.versionNo,
+      );
+    },
+    async findGlobalByEvent(_c, eventCode) {
+      const published = await templates.findPublishedTemplates(_c);
+      return (
+        published.find((item) => item.eventCode === eventCode && item.config?.isGlobal === true) ??
+        null
+      );
+    },
+    async findGlobalPublishedByEvents(_c) {
+      const published = await templates.findPublishedTemplates(_c);
+      const map = new Map();
+      for (const item of published) {
+        if (item.config?.isGlobal === true && !map.has(item.eventCode)) {
+          map.set(item.eventCode, item);
+        }
+      }
+      return map;
+    },
     async insertVersion(_c, { templateId, config, sha256, actorUserId }) {
       const siblings = templateVersionsOf(templateId);
       if (siblings.some((v) => OPEN.includes(v.lifecycleState)))
@@ -1168,6 +1268,14 @@ export function installWf2(store) {
     async userEmail(_c, userId) {
       const number = store.state.users?.find((u) => u.userId === userId)?.employeeNumber;
       return number ? `user.${number}@example.com` : null;
+    },
+    async userEmails(_c, userIds) {
+      const found = new Map();
+      for (const userId of userIds) {
+        const number = store.state.users?.find((u) => u.userId === userId)?.employeeNumber;
+        if (number) found.set(String(userId), `user.${number}@example.com`);
+      }
+      return found;
     },
   });
 
@@ -1477,6 +1585,10 @@ export function installWf2(store) {
     async insertAction(_c, action) {
       t().actions.push({ ...structuredClone(action), actionId: newId() });
     },
+    async insertActions(_c, actions) {
+      for (const action of actions)
+        t().actions.push({ ...structuredClone(action), actionId: newId() });
+    },
     async insertNotification(_c, notification) {
       if (t().notifications.some((x) => x.dedupeKey === notification.dedupeKey))
         throw uniqueViolation('ZWF2_UQ_NTF_1');
@@ -1777,6 +1889,7 @@ export function installWf2(store) {
       if (!o || !['PENDING', 'FAILED'].includes(o.status) || o.rowVersion !== rowVersion)
         return false;
       Object.assign(o, {
+        status: 'SENDING',
         attempts: o.attempts + 1,
         lastAttemptAt: at,
         rowVersion: o.rowVersion + 1,
@@ -1785,12 +1898,21 @@ export function installWf2(store) {
     },
     async markOutbox(_c, outboxId, { status, error = null, at }) {
       const o = t().outbox.find((x) => x.outboxId === outboxId);
+      if (!o || o.status !== 'SENDING') return false;
       Object.assign(o, {
         status,
         lastError: error,
         sentAt: status === 'SENT' ? at : o.sentAt,
         rowVersion: o.rowVersion + 1,
       });
+      return true;
+    },
+    async requeueStaleOutbox(_c, { olderThan }) {
+      const stale = t().outbox.filter(
+        (o) => o.status === 'SENDING' && o.lastAttemptAt && o.lastAttemptAt < olderThan,
+      );
+      for (const o of stale) Object.assign(o, { status: 'PENDING', rowVersion: o.rowVersion + 1 });
+      return stale.length;
     },
     async cancelOutbox(_c, outboxId, { rowVersion }) {
       const o = t().outbox.find((x) => x.outboxId === outboxId);
@@ -1798,6 +1920,18 @@ export function installWf2(store) {
         return false;
       Object.assign(o, { status: 'CANCELLED', rowVersion: o.rowVersion + 1 });
       return true;
+    },
+    async retryableOutboxIds(_c, { at, limit, maxAttempts, retryAfterMinutes, permanent }) {
+      const now = Date.parse(at);
+      return t()
+        .outbox.filter((o) => {
+          if (o.status !== 'FAILED' || o.attempts >= maxAttempts) return false;
+          if (permanent.includes(o.lastError)) return false;
+          const wait = retryAfterMinutes[o.attempts - 1] ?? retryAfterMinutes.at(-1);
+          return Date.parse(o.lastAttemptAt) <= now - wait * 60000;
+        })
+        .slice(0, limit)
+        .map((o) => o.outboxId);
     },
     async pendingOutboxIds(_c, { limit }) {
       return t()
@@ -1882,12 +2016,13 @@ export function installWf2(store) {
       }
       return updatedCount;
     },
-    async dueTasks(_c, { at, limit }) {
+    async dueTasks(_c, { at, limit, afterTaskId = null }) {
       const now = Date.parse(at);
       return t()
         .tasks.filter(
           (x) =>
             x.status === 'OPEN' &&
+            (afterTaskId === null || Number(x.taskId) > Number(afterTaskId)) &&
             ((x.nextReminderAt && Date.parse(x.nextReminderAt) <= now) ||
               (x.escalateAt && !x.escalatedAt && Date.parse(x.escalateAt) <= now)),
         )

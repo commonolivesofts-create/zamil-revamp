@@ -13,6 +13,7 @@ import {
 } from './helpers/authFakes.js';
 import { installRbac, signIn } from './helpers/rbacFakes.js';
 import { createRecordingDelivery, installRecovery } from './helpers/recoveryFakes.js';
+import { createRecoveryService } from '../src/modules/auth/recovery.service.js';
 import { installUsers } from './helpers/usersFakes.js';
 
 // Supertest + in-memory doubles (users, sessions, tokens, RBAC, audit); real Argon2id, TOTP and
@@ -433,6 +434,24 @@ describe('authentication recovery', () => {
       assert.equal((await login('sara.k', NEW_PASSWORD)).status, 200);
     });
 
+    it('refuses with 409, keeping the newer password, when a reset lands mid-change', async () => {
+      const repository = f.store.recoveryRepository;
+      const original = repository.findPasswordHash;
+      repository.findPasswordHash = async (c, userId) => {
+        const hash = await original(c, userId);
+        f.store.user(userId).passwordHash = 'reset-by-someone-else';
+        return hash;
+      };
+      try {
+        const res = await change({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
+        assert.equal(res.status, 409);
+        assert.equal(res.body.error.code, 'CONFLICT');
+        assert.equal(f.store.user(f.user.userId).passwordHash, 'reset-by-someone-else');
+      } finally {
+        repository.findPasswordHash = original;
+      }
+    });
+
     it('requires a session and the CSRF token', async () => {
       const anonymous = await request(f.app)
         .post('/api/v1/auth/password/change')
@@ -564,5 +583,107 @@ describe('authentication recovery', () => {
       );
       assert.equal(f.delivery.messages.length, 0);
     });
+  });
+});
+
+describe('action token issuance and its delivery', () => {
+  let f;
+  let admin;
+  beforeEach(async () => {
+    f = await setup();
+    admin = await signIn(f.store, f.admin);
+  });
+  const issueSetup = () =>
+    request(f.app)
+      .post(`/api/v1/users/${f.pending.userId}/password-setup`)
+      .set('Cookie', admin.cookie)
+      .set('X-CSRF-Token', admin.csrf)
+      .send({ confirmEmployeeNumber: '2502' });
+  const tokensOf = (userId) => f.store.state.actionTokens.filter((t) => t.userId === userId);
+
+  it('sends outside the issuing transaction, with the token already committed', async () => {
+    const deliver = f.delivery.deliver;
+    let seen = null;
+    f.delivery.deliver = async (message) => {
+      // Fake transactions run one at a time (as row locks serialise writers): if the send still ran
+      // inside the issuing transaction, this one could not start until the send returned.
+      const outside = await Promise.race([
+        f.store.db.withTransaction('LOW', async () => true),
+        new Promise((resolve) => setTimeout(() => resolve(false), 500)),
+      ]);
+      seen = { outside, tokens: tokensOf(f.pending.userId).length };
+      return deliver(message);
+    };
+    const res = await issueSetup();
+    assert.equal(res.status, 202, JSON.stringify(res.body));
+    assert.deepEqual(seen, { outside: true, tokens: 1 });
+    assert.equal(
+      f.store.auditEvents('ACTION_TOKEN_ISSUED').length,
+      1,
+      'the issuance is audited once the message is out',
+    );
+  });
+
+  it('a failed send leaves no token and no cooldown, and keeps the previous token usable', async () => {
+    assert.equal((await issueSetup()).status, 202);
+    const [first] = tokensOf(f.pending.userId);
+    f.store.advance(10 * MINUTE_MS); // past the issuance cooldown
+
+    f.delivery.fail = true;
+    const failed = await issueSetup();
+    assert.equal(failed.status, 503);
+    assert.equal(failed.body.error.code, 'DELIVERY_UNAVAILABLE');
+    assert.deepEqual(
+      tokensOf(f.pending.userId).map((t) => [t.tokenId, Boolean(t.revokedAt)]),
+      [[first.tokenId, false]],
+      'the undelivered token is gone and the delivered one still works',
+    );
+
+    f.delivery.fail = false;
+    const again = await issueSetup();
+    assert.equal(again.status, 202, 'the failed attempt did not start a cooldown');
+    const tokens = tokensOf(f.pending.userId);
+    assert.equal(tokens.length, 2);
+    assert.equal(tokens.find((t) => t.tokenId === first.tokenId).revokedAt instanceof Date, true);
+  });
+});
+
+describe('self-service recovery concurrency', () => {
+  it('runs at most the configured number at once, queues a few and drops the rest', async () => {
+    const releases = [];
+    let active = 0;
+    let peak = 0;
+    let started = 0;
+    const tasks = new Set();
+    const service = createRecoveryService({
+      auditService: { recordIndependently: async () => {} },
+      delivery: { configured: true },
+      backgroundTasks: tasks,
+      selfServiceConcurrency: { maxRunning: 2, maxQueued: 1 },
+      withConnection: async () => {
+        started += 1;
+        active += 1;
+        peak = Math.max(peak, active);
+        await new Promise((resolve) => releases.push(resolve));
+        active -= 1;
+        throw new Error('stop here');
+      },
+      withTransaction: async () => {
+        throw new Error('not reached');
+      },
+    });
+    for (let i = 0; i < 5; i += 1) {
+      service.requestSelfService({ username: `user${i}`, purpose: 'PASSWORD_RESET' }, {});
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(started, 2, 'two run at once');
+    while (releases.length) {
+      releases.shift()();
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    await Promise.all([...tasks]);
+    assert.equal(started, 3, 'one waited for a free slot; the other two were dropped');
+    assert.equal(peak, 2);
+    assert.equal(tasks.size, 0);
   });
 });

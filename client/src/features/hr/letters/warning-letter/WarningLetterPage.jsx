@@ -12,12 +12,12 @@ import { RecruitmentShell } from '@/features/hr/recruitment/shared/components/Re
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
 import { recordFeedback } from '@/components/feedback/actionFeedback.js'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
-import { ES_COMMON_TEXT as C } from '../../employee-services/shared/hrEmployeeServicesText.js'
+import { ES_COMMON_TEXT as C } from '../../employee-services/shared/esCommonText.js'
 import { LETTERS_BREADCRUMB, WARNING_LETTER_PATHS as PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
 import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
 import '@/styles/hr-warning-letter.css'
-import { NO_IDENTIFY } from '../../employee-services/shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../../employee-services/shared/noIdentify.js'
 import {
   REASONS,
   RESOURCE,
@@ -88,8 +88,6 @@ function LetterEditor({ initial }) {
   const [failedEmployee, setFailedEmployee] = useState(null)
   const employeeRequest = useRef(0)
   const locked = !permissions.can(`${RESOURCE}:${record ? 'UPDATE' : 'CREATE'}`)
-  const formStatus = record?.status ?? 'DRAFT'
-  const isDraft = formStatus === 'DRAFT'
   const employee = form.employee
 
   const clear = (...keys) =>
@@ -179,7 +177,7 @@ function LetterEditor({ initial }) {
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: Boolean(record) && !editor.pending },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(PATHS.report) },
     { icon: 'file-plus', label: 'New letter', onClick: () => leave(PATHS.form) },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },

@@ -41,11 +41,12 @@ export const useMe = () => {
         if (hadSignedInUser) throw error;
 
         // If no TrainingHub cookie exists, the API validates the HttpOnly Zamil cookie and issues
-        // a bounded local session. A failed handoff leaves the existing local login flow available.
+        // a bounded local session. A 401 or 403 from that handoff means the user is signed out of
+        // Zamil, so preserve the original 401 for App's redirect to the Zamil login page.
         try {
           return await api.post<Me>('/auth/sso');
         } catch (ssoError) {
-          if (ssoError instanceof ApiError && ssoError.status === 401) throw error;
+          if (ssoError instanceof ApiError && [401, 403].includes(ssoError.status)) throw error;
           throw ssoError;
         }
       }

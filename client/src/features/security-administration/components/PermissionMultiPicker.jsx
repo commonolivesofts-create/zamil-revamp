@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { fieldProps } from '../adminForms.js'
 import { Field } from './AdminUi.jsx'
 
@@ -18,6 +19,7 @@ export default function PermissionMultiPicker({
   disabled = false,
 }) {
   const visible = options.slice(0, SHOWN)
+  const selectedIds = useMemo(() => new Set(selected), [selected])
   return (
     <div className="zrv-admin-picker">
       <Field
@@ -55,7 +57,7 @@ export default function PermissionMultiPicker({
                 <input
                   id={id}
                   type="checkbox"
-                  checked={granted || selected.includes(item.permissionId)}
+                  checked={granted || selectedIds.has(item.permissionId)}
                   onChange={() => onToggle(item.permissionId)}
                   disabled={disabled || granted}
                 />

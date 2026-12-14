@@ -1,0 +1,491 @@
+/* Probation evaluation print styles — Premium Executive Edition
+   (print-only cover: hidden on screen; scoped to the probation cover). */
+.zrv-hr--probation.zrv-hr--print-cover {
+  display: none;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print {
+  --pb-green: #145C46;
+  --pb-dark: #103F32;
+  --pb-mint: #EAF5EF;
+  --pb-mint-row: #F2F8F5;
+  --pb-text: #24332D;
+  --pb-muted: #64766D;
+  --pb-border: #D5E5DD;
+  width: 100%;
+  max-width: 210mm;
+  margin: 0 auto;
+  padding: 6mm 8mm;
+  box-sizing: border-box;
+  font-family: Arial, Tahoma, sans-serif;
+  color: var(--pb-text);
+  background: #fff;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print *,
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print *::before,
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print *::after {
+  box-sizing: border-box;
+}
+
+/* Corporate header */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--pb-green);
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__brand-img {
+  display: block;
+  height: 34px;
+  width: auto;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__org {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  text-align: right;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__org-main {
+  color: var(--pb-dark);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__org-sub {
+  color: var(--pb-muted);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Title row */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__title-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 10px 0 12px;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__title {
+  margin: 0;
+  color: var(--pb-dark);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__title-sub {
+  display: block;
+  margin-top: 3px;
+  color: var(--pb-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__ref {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  white-space: nowrap;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__ref small {
+  color: var(--pb-muted);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__ref b {
+  color: var(--pb-green);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* Sections */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__section {
+  margin-bottom: 10px;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  background: var(--pb-green);
+  color: #fff;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__section-head--light {
+  background: var(--pb-mint);
+  color: var(--pb-dark);
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__section-num {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  opacity: 0.75;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__section-head h3 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__section-sub {
+  margin-left: auto;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+/* Employee profile with integrated score */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__profile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 168px;
+  border: 1px solid var(--pb-border);
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__profile-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__profile-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 10px;
+  border-right: 1px solid var(--pb-border);
+  border-bottom: 1px solid var(--pb-border);
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__profile-cell:nth-child(3n) {
+  border-right: 0;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__profile-cell:nth-child(n + 7) {
+  border-bottom: 0;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__profile-cell small {
+  color: var(--pb-muted);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__profile-cell b {
+  color: var(--pb-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 10px;
+  background: var(--pb-mint);
+  text-align: center;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__score-value {
+  color: var(--pb-green);
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__score-value small {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pb-muted);
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__score-result {
+  color: var(--pb-dark);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Performance assessment table */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__table {
+  width: 100%;
+  border-collapse: collapse;
+  border-spacing: 0;
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__col-no { width: 34px; }
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__col-rating { width: 118px; }
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__table th {
+  padding: 6px 10px;
+  background: var(--pb-green);
+  border: 1px solid var(--pb-green);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__table td {
+  padding: 3.5px 10px;
+  border: 1px solid var(--pb-border);
+  color: var(--pb-text);
+  vertical-align: middle;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__table tbody tr:nth-child(even) {
+  background: var(--pb-mint-row);
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__table tbody tr {
+  break-inside: avoid;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__cell-no {
+  color: var(--pb-muted);
+  font-weight: 600;
+  text-align: center;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__cell-criteria {
+  overflow-wrap: break-word;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__cell-rating {
+  color: var(--pb-dark);
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__table tfoot td {
+  padding: 6px 10px;
+  background: var(--pb-mint);
+  border: 1px solid var(--pb-border);
+  border-top: 2px solid var(--pb-green);
+  break-inside: avoid;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__footer-cell small {
+  display: block;
+  color: var(--pb-muted);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__footer-cell b {
+  color: var(--pb-dark);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__footer-cell:last-child {
+  text-align: right;
+}
+
+/* Empty state */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__empty-state {
+  padding: 18px 12px;
+  border: 1px solid var(--pb-border);
+  color: var(--pb-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__empty-state p {
+  margin: 3px 0 0;
+  font-size: 10px;
+}
+
+/* Evaluation notes */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__notes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--pb-border);
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__note-cell {
+  min-width: 0;
+  padding: 7px 10px;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__note-cell:first-child {
+  border-right: 1px solid var(--pb-border);
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__note-cell small {
+  color: var(--pb-muted);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__note-cell p {
+  margin: 3px 0 0;
+  color: var(--pb-text);
+  font-size: 11.5px;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+/* Review & approval */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__signoff {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--pb-border);
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__signoff-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 10px;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__signoff-cell:first-child {
+  border-right: 1px solid var(--pb-border);
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__signoff-cell small {
+  color: var(--pb-muted);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__signoff-cell b {
+  color: var(--pb-text);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+/* Footer (page number comes from the @page counter only) */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 1.5px solid var(--pb-green);
+  color: var(--pb-muted);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__footer-left {
+  color: var(--pb-green);
+}
+
+@page probation-evaluation {
+  size: A4 portrait;
+  margin: 8mm;
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    font-size: 8.5pt;
+    color: #6b7280;
+  }
+}
+
+/* Ensure only the probation print sheet appears. Scoped to the print cover
+   via body:has(...) so other HR documents are never affected. */
+@media print {
+  body:has(.zrv-hr--probation.zrv-hr--print-cover),
+  body:has(.zrv-hr--probation.zrv-hr--print-cover)
+    *:has(.zrv-hr--probation.zrv-hr--print-cover),
+  .zrv-hr--probation.zrv-hr--print-cover {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    contain: none !important;
+    background: #fff !important;
+  }
+  body:has(.zrv-hr--probation.zrv-hr--print-cover)
+    *:not(:has(.zrv-hr--probation.zrv-hr--print-cover)):not(
+      .zrv-hr--probation.zrv-hr--print-cover
+    ):not(.zrv-hr--probation.zrv-hr--print-cover *) {
+    display: none !important;
+  }
+  body:has(.zrv-hr--probation.zrv-hr--print-cover) {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  .zrv-hr--probation.zrv-hr--print-cover,
+  .zrv-hr--probation.zrv-hr--print-cover * {
+    visibility: visible !important;
+  }
+  .zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-top: 3pt solid #145C46 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    page: probation-evaluation;
+    break-inside: auto;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .zrv-hr-probation-print,
+  .zrv-hr-probation-print * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

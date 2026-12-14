@@ -546,6 +546,47 @@ export function readTemplateVersionDetail(value) {
   })
 }
 
+export function readGlobalTemplatesSummary(value) {
+  check(isObject(value))
+  return Object.freeze({
+    totalWorkflows: count(value.totalWorkflows),
+    customizedWorkflows: count(value.customizedWorkflows),
+    events: list(value.events, (entry) => {
+      check(isObject(entry))
+      const g = entry.globalTemplate
+      return Object.freeze({
+        eventCode: oneOf(TEMPLATE_EVENTS)(entry.eventCode),
+        appliedWorkflows: count(entry.appliedWorkflows),
+        customOverrides: count(entry.customOverrides),
+        totalWorkflows: count(entry.totalWorkflows),
+        globalTemplate: g
+          ? Object.freeze({
+              templateId: id(g.templateId),
+              templateCode: string(g.templateCode),
+              templateName: string(g.templateName),
+              versionNo: count(g.versionNo),
+              isActive: bool(g.isActive),
+            })
+          : null,
+      })
+    }),
+  })
+}
+
+export function readGlobalApplyResult(value) {
+  check(isObject(value))
+  return Object.freeze({
+    appliedEvents: optionalCount(value.appliedEvents),
+    createdTemplates: optionalCount(value.createdTemplates),
+    updatedTemplates: optionalCount(value.updatedTemplates),
+    updatedVersions: count(value.updatedVersions),
+    updatedWorkflows: count(value.updatedWorkflows),
+    templateId: optionalId(value.templateId),
+    eventCode: optionalOneOf(TEMPLATE_EVENTS)(value.eventCode),
+    templateCode: text(value.templateCode),
+  })
+}
+
 export function readTemplateVocabulary(value) {
   check(isObject(value))
   return Object.freeze({
@@ -780,12 +821,16 @@ export function readRuntimeException(value) {
 }
 
 // --- approvals portal (E2) ------------------------------------------------------------------------
+// WITHDRAWN: the requester pulled it back; SUPERSEDED: returned, corrected and resubmitted as a
+// new round from level 1. Both are closed rounds.
 export const REQUEST_STATUSES = Object.freeze([
   'IN_PROCESS',
   'RETURNED',
   'APPROVED',
   'REJECTED',
   'CANCELLED',
+  'WITHDRAWN',
+  'SUPERSEDED',
 ])
 export const WORKLIST_TABS = Object.freeze([
   'APPROVALS',
@@ -796,13 +841,15 @@ export const WORKLIST_TABS = Object.freeze([
   'HISTORY',
 ])
 export const DECISION_ACTIONS = Object.freeze(['APPROVE', 'REJECT', 'RETURN'])
-export const NOTIFICATION_EVENTS = Object.freeze([
-  'TASK_ASSIGNED',
-  'APPROVED',
-  'REJECTED',
-  'RETURNED',
-  'CANCELLED',
-])
+const NOTIFICATION_EVENT_CODE = /^[A-Z][A-Z0-9_]{0,23}$/
+
+function notificationEventCode(value) {
+  // Event codes can be extended by feature modules. Unknown well-formed codes
+  // are rendered with the generic notification presentation instead of
+  // invalidating the entire notification list.
+  check(typeof value === 'string' && NOTIFICATION_EVENT_CODE.test(value))
+  return value
+}
 
 export function readWorklistItem(value) {
   check(isObject(value))
@@ -850,7 +897,7 @@ export function readNotification(value) {
     instanceId: id(value.instanceId),
     stageId: optionalId(value.stageId),
     taskId: optionalId(value.taskId),
-    eventCode: oneOf(NOTIFICATION_EVENTS)(value.eventCode),
+    eventCode: notificationEventCode(value.eventCode),
     createdAt: instant(value.createdAt),
     readAt: instant(value.readAt),
     formName: string(value.formName),
@@ -959,6 +1006,8 @@ export function readRequest(value) {
     }),
     canReassignAny: value.canReassignAny === true,
     canCancel: value.canCancel === true,
+    // Stopping it is a withdrawal for the requester, a cancellation for an administrator.
+    cancelAs: value.cancelAs === 'CANCEL' ? 'CANCEL' : 'WITHDRAW',
     rowVersion: optionalCount(value.rowVersion),
     requesterUserId: optionalId(value.requesterUserId),
     unreadFyiIds: list(value.unreadFyiIds ?? [], id),
@@ -1003,7 +1052,8 @@ export function readRequest(value) {
 }
 
 // --- e-mails and recovery (E5) --------------------------------------------------------------------
-export const OUTBOX_STATUSES = Object.freeze(['PENDING', 'FAILED', 'SENT', 'CANCELLED'])
+// SENDING: claimed by a sender right now (only one sender can deliver an e-mail).
+export const OUTBOX_STATUSES = Object.freeze(['PENDING', 'SENDING', 'FAILED', 'SENT', 'CANCELLED'])
 
 export function readOutboxItem(value) {
   check(isObject(value))

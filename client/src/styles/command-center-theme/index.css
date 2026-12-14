@@ -1,0 +1,19 @@
+/* The licensed Command Center theme in its original cascade order (formerly 15 <link> tags).
+   Linked once from index.html, before the app's stylesheets, so the cascade is unchanged;
+   Vite inlines these imports into one minified, content-hashed stylesheet. */
+@import './tailwind.css';
+@import './admin-runtime.css';
+@import './admin-ux.css';
+@import './control-plane.css';
+@import './global-quality.css';
+@import './topbar.css';
+@import './feature-layouts.css';
+@import './operations-studio.css';
+@import './shared-visuals.css';
+@import './command-center-visuals.css';
+@import './command-center-layout.css';
+@import './sidebar.css';
+@import './customizer.css';
+@import './app-shell.css';
+/* Additive green palette; the licensed CSS above stays unchanged. */
+@import './theme-green.css';

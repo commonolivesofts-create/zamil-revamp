@@ -125,9 +125,10 @@ export function installInterviewAssessments(
       const h = headerOf(headerId);
       return h ? toReadHeader(h) : null;
     },
+    // `forUpdate` is a row lock in Oracle; the in-memory store serializes transactions instead.
     async findHeaderStatus(_c, headerId) {
       const h = headerOf(headerId);
-      return h ? { headerId: h.headerId, status: h.status } : null;
+      return h ? { headerId: h.headerId, status: h.status, createdBy: h.createdBy } : null;
     },
     async findPersonalSpec(_c, headerId) {
       const row = specOf(headerId);
@@ -261,7 +262,8 @@ export function installInterviewAssessments(
 
     async updateHeaderSection(_c, { headerId, updatedBy, candidateSource, ...fields }) {
       const h = headerOf(headerId);
-      if (!h) return false;
+      // Mirrors the statement's guard: AND STATUS NOT IN ('Inprocess', 'Approved').
+      if (!h || ['Inprocess', 'Approved'].includes(h.status)) return false;
       Object.assign(
         h,
         fields,
@@ -343,7 +345,8 @@ export function installInterviewAssessments(
       t.personalSpecs = t.personalSpecs.filter((s) => s.headerId !== headerId);
       if (store.failures.interviewDelete) throw new Error('simulated header delete failure');
       const before = t.headers.length;
-      t.headers = t.headers.filter((h) => h.headerId !== headerId);
+      // Mirrors the statement's guard: AND STATUS <> 'Inprocess'.
+      t.headers = t.headers.filter((h) => h.headerId !== headerId || h.status === 'Inprocess');
       return before - t.headers.length;
     },
 

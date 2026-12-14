@@ -6,7 +6,8 @@ import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
 import { deleteFeedback, recordFeedback } from '@/components/feedback/actionFeedback.js'
 import usePermissions from '@/features/access/usePermissions.js'
 import { HR_RECRUITMENT_ACTIONS as ACTIONS } from '../shared/hrRecruitmentActions.js'
-import { COMMON_TEXT, OFFER_TEXT as T } from '../shared/hrRecruitmentText.js'
+import { COMMON_TEXT } from '../shared/text/commonText.js'
+import { OFFER_TEXT as T } from '../shared/text/offerText.js'
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { businessToday, enDate, formatAmount, isIsoDate } from '../shared/hrFormat.js'
 import { useRecruitmentForm } from '../shared/useRecruitmentForm.js'
@@ -151,8 +152,6 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
   )
   const locked = isOfferLocked(record?.status) || !canSave
   const status = record?.status ?? 'INCOMPLETE'
-  const formStatus = status
-  const isDraft = formStatus === 'DRAFT'
   const { parts, monthly, yearly } = monthlyPackage(form.benefits)
   const stepErrors = offerStepErrors(form)
   Object.entries(editor.fieldErrors).forEach(([key, message]) => {
@@ -188,9 +187,11 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
     if (!savedRecord?.offerId || !printRequested) return undefined
     let cancelled = false
     printOfferLetter(
-      document.querySelector('.zrv-hr--offer .zrv-offer-letter'),
-      () => cancelled,
-    ).then((printed) => {
+  document.querySelector(
+    '.zrv-hr--offer .zrv-offer-letter--print-source'
+  ),
+  () => cancelled,
+).then((printed) => {
       if (!printed || cancelled) return
       setSearchParams(
         (current) => {
@@ -604,8 +605,13 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
     {
       icon: 'printer',
       label: COMMON_TEXT.print,
-      onClick: () => printOfferLetter(document.querySelector('.zrv-hr--offer .zrv-offer-letter')),
-      visible: isDraft,
+      onClick: () =>
+  printOfferLetter(
+    document.querySelector(
+      '.zrv-hr--offer .zrv-offer-letter--print-source'
+    ),
+  ),
+      visible: Boolean(record) && !editor.pending,
     },
     { icon: 'chart-column', label: COMMON_TEXT.report, onClick: () => leave(`${BASE}/report`) },
     { icon: 'file-plus', label: T.report.newOffer, onClick: () => leave(BASE) },

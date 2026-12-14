@@ -4,7 +4,7 @@
 // files added later go to the attachments endpoint.
 import { apiClient } from '../../../../services/api/apiClient.js'
 import { employeeServicesFormsConfig } from '../shared/employeeServicesFormsConfig.js'
-import { createSickLeaveDemoClient } from '../shared/demo/sickLeaveDemoClient.js'
+import { createLazyClient } from '../../../../services/api/lazyClient.js'
 import { createEmployeeList, employeePage } from '../shared/employeeList.js'
 import { ID, invalidResponse, params, segment } from '../shared/formRecords.js'
 import {
@@ -108,10 +108,24 @@ export function createSickLeaveService({ client }) {
       await client.delete(`${SICK_LEAVE_BASE}/${segment(id)}/attachments/${segment(attachmentId)}`)
       return getById(id)
     },
+    async downloadAttachment(id, attachmentId) {
+      const { data } = await client.get(
+        `${SICK_LEAVE_BASE}/${segment(id)}/attachments/${segment(attachmentId)}`,
+        { responseType: 'blob' },
+      )
+      return data
+    },
   })
 }
 
 export const sickLeaveDemo = employeeServicesFormsConfig.demo.sickLeave
 export const sickLeaveService = createSickLeaveService({
-  client: sickLeaveDemo ? createSickLeaveDemoClient() : apiClient,
+  // Demo adapter: loaded only when demo mode is on (a separate chunk), see lazyClient.js.
+  client: sickLeaveDemo
+    ? createLazyClient(() =>
+        import('../shared/demo/sickLeaveDemoClient.js').then((mod) =>
+          mod.createSickLeaveDemoClient(),
+        ),
+      )
+    : apiClient,
 })

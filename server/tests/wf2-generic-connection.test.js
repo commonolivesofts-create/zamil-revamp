@@ -29,6 +29,16 @@ describe('V2 generic form connection rules', () => {
     assert.equal(storedStatusFor(STATUS, 'APPROVED'), 'Approved');
     assert.equal(storedStatusFor(STATUS, 'RETURNED'), 'Draft');
     assert.equal(storedStatusFor(STATUS, 'CANCELLED'), 'Draft');
+    // A withdrawal always makes the record editable again: never the form's own Cancelled value.
+    const withCancelled = { ...STATUS, values: { ...STATUS.values, CANCELLED: 'Cancelled' } };
+    assert.equal(storedStatusFor(withCancelled, 'CANCELLED'), 'Cancelled');
+    assert.equal(storedStatusFor(withCancelled, 'WITHDRAWN'), 'Draft');
+    const noDraft = {
+      ...STATUS,
+      values: { IN_PROCESS: 'I', RETURNED: 'Returned', CANCELLED: 'X' },
+    };
+    assert.equal(storedStatusFor(noDraft, 'WITHDRAWN'), 'Returned');
+    assert.equal(storedStatusFor({ values: { CANCELLED: 'X' } }, 'WITHDRAWN'), null);
     assert.equal(
       storedStatusFor(
         { ...STATUS, values: { ...STATUS.values, RETURNED: 'Returned' } },

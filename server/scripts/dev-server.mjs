@@ -26,10 +26,15 @@ probe.once('error', (error) => {
 });
 probe.listen(PORT, HOST, () => {
   probe.close(() => {
-    child = spawn(process.execPath, ['--watch', '--env-file-if-exists=.env', 'src/server.js'], {
-      stdio: 'inherit',
-      env: process.env,
-    });
+    // Default --watch follows imported packages too; only app source should restart the API.
+    child = spawn(
+      process.execPath,
+      ['--watch', '--watch-path=src', '--env-file-if-exists=.env', 'src/server.js'],
+      {
+        stdio: 'inherit',
+        env: process.env,
+      },
+    );
     child.on('exit', (code) => process.exit(code ?? 0));
   });
 });

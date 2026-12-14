@@ -19,6 +19,7 @@ import {
   ListCard,
   NameCell,
   RowOpen,
+  Wf2Feedback,
   Wf2Page,
 } from '../components/Wf2Ui.jsx'
 import { LiveField, NameCodeFields } from '../components/Wf2Fields.jsx'
@@ -39,8 +40,24 @@ export default function Wf2TemplatesPage() {
   const templates = useResource(`wf2-templates:${JSON.stringify(query)}`, (signal) =>
     wf2Service.listTemplates(query, { signal }),
   )
+  const globalSummary = useResource('wf2-global-templates', (signal) =>
+    wf2Service.getGlobalTemplates({ signal }),
+  )
   const action = useWf2Action()
   const [creating, setCreating] = useState(null)
+  const [confirmGlobal, setConfirmGlobal] = useState(false)
+  const [globalOptions, setGlobalOptions] = useState({
+    resetOverrides: true,
+    overwriteCustom: false,
+  })
+  const globalTemplateIds = new Set(
+    (globalSummary.data?.events ?? [])
+      .map((entry) => entry.globalTemplate?.templateId)
+      .filter(Boolean),
+  )
+  const globalReadyCount = (globalSummary.data?.events ?? []).filter(
+    (entry) => entry.globalTemplate,
+  ).length
   const startCreate = (forEvent) => {
     action.reset()
     const event = typeof forEvent === 'string' ? forEvent : eventCode || 'TASK_ASSIGNED'
@@ -82,6 +99,65 @@ export default function Wf2TemplatesPage() {
           canCreate={can(WF2.TEMPLATES_CREATE)}
           onCreate={startCreate}
         />
+      )}
+      <Wf2Feedback feedback={action.feedback} onDismiss={() => action.setFeedback(null)} />
+      {globalSummary.data && (
+        <section className="zrv-wf2-globalbox" aria-labelledby="wf2-global-title">
+          <div className="zrv-wf2-globalbox__head">
+            <span className="zrv-wf2-cardhead__icon" data-tone="brand" aria-hidden="true">
+              <OrvexaIcon name="globe" />
+            </span>
+            <div className="zrv-wf2-globalbox__text">
+              <h2 id="wf2-global-title">Global Email Format (All Forms)</h2>
+              <p>
+                {globalReadyCount} of {TEMPLATE_EVENTS.length} workflow events use a standardized
+                Global email template across {globalSummary.data.totalWorkflows} active workflow(s)
+                {globalSummary.data.customizedWorkflows > 0
+                  ? ` · ${globalSummary.data.customizedWorkflows} form override(s)`
+                  : ' · all forms unified'}
+                .
+              </p>
+            </div>
+            {can(WF2.TEMPLATES_UPDATE) && (
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={action.pending}
+                onClick={() => {
+                  action.reset()
+                  setConfirmGlobal(true)
+                }}
+              >
+                <OrvexaIcon name="sparkles" className="size-4" /> Apply Global Format to All Forms
+              </button>
+            )}
+          </div>
+          <details className="zrv-wf2-more">
+            <summary>
+              Global template by workflow event ({globalReadyCount}/{TEMPLATE_EVENTS.length} active)
+            </summary>
+            <ul className="zrv-wf2-globalgrid">
+              {globalSummary.data.events.map((entry) => (
+                <li key={entry.eventCode}>
+                  <span>{TEMPLATE_EVENT_LABELS[entry.eventCode]}</span>
+                  {entry.globalTemplate ? (
+                    <a
+                      href={`#${PATHS.template(entry.globalTemplate.templateId)}`}
+                      onClick={(e) => {
+                        e.preventDefault()
+                        navigate(PATHS.template(entry.globalTemplate.templateId))
+                      }}
+                    >
+                      {entry.globalTemplate.templateName} (v{entry.globalTemplate.versionNo})
+                    </a>
+                  ) : (
+                    <small className="zrv-wf2-fine">Not set globally yet</small>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </section>
       )}
       <ListCard
         title={forForm.data ? 'All email templates' : 'Email templates'}
@@ -162,6 +238,11 @@ export default function Wf2TemplatesPage() {
                             sub={t.templateCode}
                             tone={t.isActive ? undefined : 'muted'}
                           />
+                          {globalTemplateIds.has(t.templateId) && (
+                            <span className="zrv-wf2-globalbadge" title="Active Global template">
+                              Global
+                            </span>
+                          )}
                         </td>
                         <td>{TEMPLATE_EVENT_LABELS[t.eventCode]}</td>
                         <td className="zrv-wf2-nowrap">
@@ -270,6 +351,51 @@ export default function Wf2TemplatesPage() {
               </select>
             )}
           </LiveField>
+        </ConfirmDialog>
+      )}
+      {confirmGlobal && (
+        <ConfirmDialog
+          title="Apply Global Email Format to All Forms"
+          description="Sets one standardized Zamil Corporate Design System email format across every workflow event and updates all active and draft workflows immediately."
+          confirmLabel="Apply globally now"
+          pending={action.pending}
+          onClose={() => setConfirmGlobal(false)}
+          onConfirm={async () => {
+            const outcome = await action.run(() => wf2Service.applyGlobalStandard(globalOptions), {
+              success: (res) =>
+                `Global email format applied to ${res.appliedEvents} events across ${res.updatedWorkflows} workflow(s).`,
+            })
+            setConfirmGlobal(false)
+            if (outcome.status === 'success') {
+              templates.reload()
+              globalSummary.reload()
+            }
+          }}
+        >
+          <div className="zrv-wf2-checks">
+            <label className="zrv-wf2-check">
+              <input
+                type="checkbox"
+                checked={globalOptions.resetOverrides}
+                onChange={(e) =>
+                  setGlobalOptions((opt) => ({ ...opt, resetOverrides: e.target.checked }))
+                }
+              />
+              <span>
+                Replace any per-form custom overrides so every form sends the exact same email
+              </span>
+            </label>
+            <label className="zrv-wf2-check">
+              <input
+                type="checkbox"
+                checked={globalOptions.overwriteCustom}
+                onChange={(e) =>
+                  setGlobalOptions((opt) => ({ ...opt, overwriteCustom: e.target.checked }))
+                }
+              />
+              <span>Reset existing Global templates to the default Zamil Corporate layout</span>
+            </label>
+          </div>
         </ConfirmDialog>
       )}
     </Wf2Page>

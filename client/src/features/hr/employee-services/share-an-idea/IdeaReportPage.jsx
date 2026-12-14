@@ -13,7 +13,7 @@ import {
   Sparkline,
   Steps,
 } from '@/features/hr/recruitment/shared/components/InsightCards.jsx'
-import { EMPLOYEE_SERVICES_BREADCRUMB } from '../shared/hrEmployeeServicesText.js'
+import { EMPLOYEE_SERVICES_BREADCRUMB } from '../shared/esCommonText.js'
 import { FORM_PATHS } from '../shared/employeeServicesPaths.js'
 import { STATUS_TEXT, STATUS_TONE } from '../shared/formRecords.js'
 import { formatSar } from './ideaModel.js'

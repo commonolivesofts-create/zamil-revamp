@@ -317,7 +317,35 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
     return { people: result.people.map(publicPerson), issues: result.issues };
   }
 
-  return { resolveRule, resolveLevel, resolveRoute, resolvePeople, normalizeRequester };
+  /**
+   * The same engine for one submission: each employee is read once, however many levels name
+   * them (a supervisor chain re-walks the requester's managers level after level). People do not
+   * change within one transaction, so the answers are the same; a new submission reads fresh.
+   */
+  function memoized() {
+    const answers = new Map();
+    const once = (name) => (c, value) => {
+      const key = `${name}:${value}`;
+      if (!answers.has(key)) answers.set(key, repository[name](c, value));
+      return answers.get(key);
+    };
+    return createResolverEngine({
+      repository: {
+        ...repository,
+        employeesByNumber: once('employeesByNumber'),
+        employeesByPersonId: once('employeesByPersonId'),
+      },
+    });
+  }
+
+  return {
+    resolveRule,
+    resolveLevel,
+    resolveRoute,
+    resolvePeople,
+    normalizeRequester,
+    memoized,
+  };
 }
 
 export { RESOLVERS };

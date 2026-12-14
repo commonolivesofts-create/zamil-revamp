@@ -192,7 +192,15 @@ const TICKET_SET = `
  * (the ATTRIBUTE1/14/15 group is then left untouched). REQUISITION_STATUS, REQUEST_DATE,
  * REQUESTER_NAME, REQUESTED_BY and REQUISITION_NUMBER are never in the SET list (README §5.1).
  */
-export async function updateHeader(connection, { requisitionId, values, ticket, updatedBy }) {
+/**
+ * `formEdit` (a form save, by anyone) also requires the stored status to still allow it (not
+ * Inprocess/Approved), so a submit committed in between cannot be overwritten. HR recruitment
+ * actions on Approved requests (ticket status) are not form edits and pass `formEdit: false`.
+ */
+export async function updateHeader(
+  connection,
+  { requisitionId, values, ticket, updatedBy, formEdit = false },
+) {
   const sets = [];
   const binds = { requisitionId, updatedBy };
   for (const [key, fragment] of Object.entries(UPDATABLE)) {
@@ -210,7 +218,12 @@ export async function updateHeader(connection, { requisitionId, values, ticket, 
             LAST_UPDATE_DATE = SYSDATE,
             LAST_UPDATED_BY = :updatedBy,
             LAST_UPDATE_LOGIN = :updatedBy
-      WHERE REQUISITION_ID = :requisitionId`,
+      WHERE REQUISITION_ID = :requisitionId${
+        formEdit
+          ? `
+        AND (REQUISITION_STATUS IS NULL OR REQUISITION_STATUS NOT IN ('Inprocess', 'Approved'))`
+          : ''
+      }`,
     binds,
   );
   return result.rowsAffected > 0;
@@ -288,9 +301,11 @@ export async function deleteAttachmentsByHeader(connection, requisitionId) {
   return result.rowsAffected;
 }
 
+/** Deletes a Draft requisition only (the status is part of the statement, not just checked first). */
 export async function deleteHeader(connection, requisitionId) {
   const result = await connection.execute(
-    `DELETE FROM XXZPI_PER_REQUISITIONS_ALL WHERE REQUISITION_ID = :requisitionId`,
+    `DELETE FROM XXZPI_PER_REQUISITIONS_ALL
+      WHERE REQUISITION_ID = :requisitionId AND REQUISITION_STATUS = 'Draft'`,
     { requisitionId },
   );
   return result.rowsAffected > 0;
@@ -346,6 +361,10 @@ const FILTERS = Object.freeze({
  */
 // The explicit column alias list is mandatory for a recursive (self-referencing) subquery in
 // Oracle: without it the database rejects the statement with ORA-32039.
+// The hierarchy is joined on names, so a self-supervisor or two same-named people in a loop form
+// a cycle. Without the CYCLE clause Oracle raises ORA-32044 and every list, count and detail call
+// of everyone above that loop fails; with it, recursion stops at the repeated name (the same
+// behaviour as CONNECT BY NOCYCLE used by probation and appraisal).
 const SCOPE_CTE = `
 WITH emp (FULL_NAME, USER_ID, SUPERVISOR_NAME, EMPLOYEE_NUMBER) AS (
   SELECT FULL_NAME, USER_ID, SUPERVISOR_NAME, EMPLOYEE_NUMBER
@@ -355,7 +374,7 @@ WITH emp (FULL_NAME, USER_ID, SUPERVISOR_NAME, EMPLOYEE_NUMBER) AS (
   SELECT e.FULL_NAME, e.USER_ID, e.SUPERVISOR_NAME, e.EMPLOYEE_NUMBER
     FROM XX_DIGI_EMP_MASTER e
     JOIN emp p ON e.SUPERVISOR_NAME = p.FULL_NAME
-)`;
+) CYCLE FULL_NAME SET IS_CYCLE TO 'Y' DEFAULT 'N'`;
 
 const LIST_COLUMNS = `
   REQUISITION_ID, REQUISITION_NUMBER, REQUISITION_STATUS, REQUESTER_NAME, REQUESTED_BY,
@@ -708,14 +727,30 @@ export async function listReplacementCandidates(connection, employeeNumber, sear
   return result.map((row) => row.FULL_NAME);
 }
 
-/** Basic salary for the readonly "Basic Salary" field (§8.5). */
-export async function findBudget(connection, fullName) {
+/**
+ * Basic salary for the readonly "Basic Salary" field (§8.5). `supervisorEmployeeNumber` limits the
+ * answer to that requestor's direct reports (the replacement candidates of §8.4); HR passes none.
+ * Names are not unique, so the current employee (then the lowest employee number) is preferred and
+ * one row is returned. Former employees stay reachable: they are who a replacement is for.
+ */
+export async function findBudget(connection, fullName, { supervisorEmployeeNumber = null } = {}) {
+  const scoped = supervisorEmployeeNumber !== null;
   const [row] = await rows(
     connection,
     `SELECT BASIC_SALARY AS TOTAL_PACKAGE
        FROM XX_DIGI_EMP_MASTER
-      WHERE FULL_NAME = :fullName`,
-    { fullName },
+      WHERE FULL_NAME = :fullName${
+        scoped
+          ? `
+        AND SUPERVISOR_NAME IN (
+          SELECT FULL_NAME
+            FROM XX_DIGI_EMP_MASTER
+           WHERE EMPLOYEE_NUMBER = :supervisorEmployeeNumber)`
+          : ''
+      }
+      ORDER BY CASE WHEN CURRENT_EMP_FLAG = 'Y' THEN 0 ELSE 1 END, EMPLOYEE_NUMBER
+      FETCH FIRST 1 ROWS ONLY`,
+    scoped ? { fullName, supervisorEmployeeNumber } : { fullName },
   );
   return row ? row.TOTAL_PACKAGE : null;
 }

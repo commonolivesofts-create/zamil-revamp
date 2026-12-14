@@ -160,7 +160,7 @@ describe('Sick Leave fixed leave type (legacy form 1076)', () => {
       storage: { save: async () => {}, remove: async () => {} },
     });
     const result = await service.create({ userId: 9 }, { ...body, leaveType: 'Sick Leave' }, [
-      { originalname: 'certificate.pdf', buffer: Buffer.from('pdf') },
+      { originalname: 'certificate.pdf', buffer: Buffer.from('%PDF-1.4\n') },
     ]);
     assert.equal(result.headerId, 31);
     assert.equal(result.days, 2);

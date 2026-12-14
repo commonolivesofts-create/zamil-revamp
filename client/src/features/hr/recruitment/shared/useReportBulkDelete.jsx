@@ -4,7 +4,7 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
 import { ConfirmDialog } from '@/features/security-administration/components/AdminUi.jsx'
 import { useAdminAction } from '@/features/security-administration/useAdminData.js'
-import { INSIGHT_TEXT as T } from './hrRecruitmentText.js'
+import { INSIGHT_TEXT as T } from './text/insightText.js'
 
 // One bulk-delete implementation for every recruitment report listing. It
 // returns the three props InsightReport needs (rowSelection, tableTools,

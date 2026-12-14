@@ -3,6 +3,7 @@
 // language and the sidebar entry. Mocked: a recording client; no network, no Oracle.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { authorizedNavigation, resolveNavigationEntries } from '../src/config/appNavigation.js'
 import { registry } from '../src/config/registry/index.js'
 import {
@@ -279,3 +280,4 @@ test('sidebar: one entry for both languages, behind its switch and the English V
   assert.deepEqual(ids({ VITE_FEATURE_HR_SALARY_CERTIFICATE: 'true', DEV: false }, []), [])
   assert.deepEqual(ids({ DEV: false }, ['HR.SALARY_CERTIFICATES:VIEW']), [])
 })
+

@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
-import { PICKER_TEXT } from '../hrRecruitmentText.js'
+import { PICKER_TEXT } from '../text/pickerText.js'
 import { initials } from '../hrFormat.js'
 import { useSettled } from '../useSettled.js'
 

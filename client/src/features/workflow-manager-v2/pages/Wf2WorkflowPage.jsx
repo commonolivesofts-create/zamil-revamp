@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import useAuth from '@/features/auth/useAuth.js'
@@ -24,7 +33,6 @@ import {
 import { ActionsStep, ApprovalStep, EmailsStep, FormsStep } from '../designer/DesignerSteps.jsx'
 import { IssuesProvider } from '../designer/designIssues.js'
 import RouteCard from '../designer/RouteCard.jsx'
-import WhoApproves from '../designer/WhoApproves.jsx'
 import useWhoProbe from '../designer/useWhoProbe.js'
 import { NameCodeFields } from '../components/Wf2Fields.jsx'
 import useWf2Action from '../useWf2Action.js'
@@ -39,7 +47,12 @@ import { PATHS, WF2, suggestCode, codeProblem } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 import '@/styles/workflow-manager-v2.css'
 
+// Only the Review step shows it; its chunk is preloaded when that tab is hovered or focused.
+const loadWhoApproves = () => import('../designer/WhoApproves.jsx')
+const WhoApproves = lazy(loadWhoApproves)
+
 const OPEN = ['DRAFT', 'REVIEW', 'APPROVED']
+const NO_FINDINGS = Object.freeze([])
 const PUBLICATION_KEYS = {
   SUBMIT: WF2.PUBLICATION_SUBMIT,
   APPROVE: WF2.PUBLICATION_APPROVE,
@@ -78,6 +91,23 @@ export default function Wf2WorkflowPage() {
     wf2Service.getWorkflow(workflowId, { signal }),
   )
   const { can } = usePermissions()
+  // The designer's lookups do not depend on the workflow, so they load alongside it and are
+  // kept when the designer is replaced after a save.
+  const resolvers = useResource('wf2-resolvers', (signal) => wf2Service.resolvers({ signal }))
+  const roles = useResource('wf2-roles', (signal) => wf2Service.listRoles({ signal }))
+  const templates = useResource(can(WF2.TEMPLATES_VIEW) ? 'wf2-active-templates' : null, (signal) =>
+    wf2Service.listTemplates(
+      { pageSize: 100, status: 'ACTIVE', sortBy: 'TEMPLATE_NAME' },
+      { signal },
+    ),
+  )
+  const forms = useResource('wf2-active-forms', (signal) =>
+    wf2Service.listForms({ pageSize: 100, status: 'ACTIVE', sortBy: 'FORM_NAME' }, { signal }),
+  )
+  const lookupResources = { resolvers, roles, templates, forms }
+  // A saved draft comes back from the server with its new row version and checks; it seeds the
+  // reloaded version so the save does not fetch the same version again.
+  const savedVersion = useRef(null)
   const { user } = useAuth()
   const action = useWf2Action()
   const [confirmActive, setConfirmActive] = useState(false)
@@ -152,7 +182,7 @@ export default function Wf2WorkflowPage() {
         const currentPublishFindings =
           selected && publishFindings?.versionId === selected.workflowVersionId
             ? publishFindings.items
-            : []
+            : NO_FINDINGS
         const select = (id) =>
           setParams(
             (current) => {
@@ -331,9 +361,11 @@ export default function Wf2WorkflowPage() {
             )}
             {selected ? (
               <VersionDesigner
-                key={`${selected.workflowVersionId}:${selected.rowVersion}`}
+                key={selected.workflowVersionId}
                 workflow={wf}
                 meta={selected}
+                lookupResources={lookupResources}
+                savedVersion={savedVersion}
                 publicationFindings={currentPublishFindings}
                 hasOpenVersion={wf.versions.some((v) => OPEN.includes(v.lifecycleState))}
                 carry={{
@@ -356,7 +388,10 @@ export default function Wf2WorkflowPage() {
                 }}
                 onEditorStatus={setEditorStatus}
                 onSelectVersion={chooseVersion}
-                onChanged={(id) => {
+                onChanged={(id, saved) => {
+                  savedVersion.current = saved
+                    ? { key: `${id}:${saved.rowVersion}`, detail: saved }
+                    : null
                   setPublishFindings(null)
                   setEditorStatus(null)
                   workflow.reload()
@@ -503,6 +538,8 @@ export default function Wf2WorkflowPage() {
 function VersionDesigner({
   workflow,
   meta,
+  lookupResources,
+  savedVersion,
   publicationFindings,
   hasOpenVersion,
   carry,
@@ -510,20 +547,31 @@ function VersionDesigner({
   onSelectVersion,
   onChanged,
 }) {
-  const version = useResource(`wf2-wfv:${meta.workflowVersionId}:${meta.rowVersion}`, (signal) =>
-    wf2Service.getWorkflowVersion(workflow.workflowId, meta.workflowVersionId, { signal }),
-  )
-  const resolvers = useResource('wf2-resolvers', (signal) => wf2Service.resolvers({ signal }))
-  const roles = useResource('wf2-roles', (signal) => wf2Service.listRoles({ signal }))
+  const versionKey = `${meta.workflowVersionId}:${meta.rowVersion}`
+  const version = useResource(`wf2-wfv:${versionKey}`, async (signal) => {
+    // The draft just saved is exactly this row version: use the server's answer to the save.
+    const saved = savedVersion.current
+    if (saved?.key === versionKey) return saved.detail
+    return wf2Service.getWorkflowVersion(workflow.workflowId, meta.workflowVersionId, { signal })
+  })
+  const { resolvers, roles, templates, forms } = lookupResources
   const { can } = usePermissions()
-  const templates = useResource(can(WF2.TEMPLATES_VIEW) ? 'wf2-active-templates' : null, (signal) =>
-    wf2Service.listTemplates(
-      { pageSize: 100, status: 'ACTIVE', sortBy: 'TEMPLATE_NAME' },
-      { signal },
-    ),
-  )
-  const forms = useResource('wf2-active-forms', (signal) =>
-    wf2Service.listForms({ pageSize: 100, status: 'ACTIVE', sortBy: 'FORM_NAME' }, { signal }),
+  // Start loading recent records while the earlier designer tabs are being filled in. Kept
+  // across saves (keyed by the bound forms) and only for users who may see the result.
+  // The last loaded bindings are kept while the next row version loads, so a save that leaves
+  // the bound forms unchanged keeps the probe's key (and its result).
+  const [probeBindings, setProbeBindings] = useState(undefined)
+  if (version.data && version.data.bindings !== probeBindings)
+    setProbeBindings(version.data.bindings)
+  const whoProbe = useWhoProbe(probeBindings, can(WF2.MAPPINGS_VIEW))
+  const lookups = useMemo(
+    () => ({
+      resolvers: resolvers.data ?? [],
+      roles: roles.data ?? [],
+      forms: forms.data?.items ?? [],
+      templates: templates.data?.items ?? [],
+    }),
+    [resolvers.data, roles.data, forms.data, templates.data],
   )
   return (
     <ResourceState
@@ -549,12 +597,8 @@ function VersionDesigner({
             detail={detail}
             publicationFindings={publicationFindings}
             hasOpenVersion={hasOpenVersion}
-            lookups={{
-              resolvers: resolvers.data ?? [],
-              roles: roles.data ?? [],
-              forms: forms.data?.items ?? [],
-              templates: templates.data?.items ?? [],
-            }}
+            lookups={lookups}
+            whoProbe={whoProbe}
             carry={carry}
             onEditorStatus={onEditorStatus}
             onSelectVersion={onSelectVersion}
@@ -572,6 +616,7 @@ function Designer({
   publicationFindings,
   hasOpenVersion,
   lookups,
+  whoProbe,
   carry,
   onEditorStatus,
   onSelectVersion,
@@ -579,13 +624,19 @@ function Designer({
 }) {
   const { can } = usePermissions()
   const action = useWf2Action()
-  const initial = {
-    designMode: detail.designMode,
-    config: detail.config,
-    bindings: detail.bindings,
-    effectiveFrom: detail.effectiveFrom,
-    effectiveTo: detail.effectiveTo,
-  }
+  // One object per loaded version (the editor is replaced when the version changes), so the
+  // unchanged design is the same object and needs no comparison.
+  const initial = useMemo(
+    () => ({
+      designMode: detail.designMode,
+      config: detail.config,
+      bindings: detail.bindings,
+      effectiveFrom: detail.effectiveFrom,
+      effectiveTo: detail.effectiveTo,
+    }),
+    [detail],
+  )
+  const initialJson = useMemo(() => JSON.stringify(initial), [initial])
   const [design, setDesign] = useState(initial)
   const { step, setStep } = carry
   const [routeIndex, setRouteIndex] = useState(0)
@@ -594,13 +645,21 @@ function Designer({
   const [showGuide, setShowGuide] = useState(false)
   const [saveIssues, setSaveIssues] = useState([])
   const [confirmDelete, setConfirmDelete] = useState(false)
-  // Start loading recent records while the earlier designer tabs are being filled in.
-  const whoProbe = useWhoProbe(detail.bindings)
   const editable = detail.lifecycleState === 'DRAFT' && can(WF2.WORKFLOWS_UPDATE)
-  const dirty = JSON.stringify(design) !== JSON.stringify(initial)
-  const findings = [...detail.findings, ...saveIssues, ...publicationFindings]
-  const counts = designFindingsByStep(findings)
-  const errors = findings.filter((finding) => finding.severity === 'ERROR').length
+  // Compared only when the design changes, not on every render (route selection, hover, ...).
+  const dirty = useMemo(
+    () => design !== initial && JSON.stringify(design) !== initialJson,
+    [design, initial, initialJson],
+  )
+  const findings = useMemo(
+    () => [...detail.findings, ...saveIssues, ...publicationFindings],
+    [detail.findings, saveIssues, publicationFindings],
+  )
+  const counts = useMemo(() => designFindingsByStep(findings), [findings])
+  const errors = useMemo(
+    () => findings.filter((finding) => finding.severity === 'ERROR').length,
+    [findings],
+  )
   // Let the page header offer Publish for this version. The rowVersion is the one
   // loaded by the editor, so a concurrent change is reported instead of silently overwritten.
   useEffect(() => {
@@ -614,18 +673,21 @@ function Designer({
   }, [onEditorStatus, detail.workflowVersionId, detail.rowVersion, dirty, errors, action.pending])
   useEffect(() => () => onEditorStatus(null), [onEditorStatus])
   const readOnly = !editable || action.pending
-  const ctx = {
-    ...lookups,
-    readOnly,
-    routeIndex,
-    setRouteIndex,
-    connectedFormId: carry.connectedFormId,
-  }
+  const ctx = useMemo(
+    () => ({
+      ...lookups,
+      readOnly,
+      routeIndex,
+      setRouteIndex,
+      connectedFormId: carry.connectedFormId,
+    }),
+    [lookups, readOnly, routeIndex, carry.connectedFormId],
+  )
   const ids = { workflowId: workflow.workflowId, versionId: detail.workflowVersionId }
   // After a change the page reloads and this editor is replaced; the message is carried over.
-  const changed = (id, message) => {
+  const changed = (id, message, saved = null) => {
     carry.setFlash(message ? { kind: 'success', message, details: [] } : null)
-    onChanged(id)
+    onChanged(id, saved)
   }
   const reload = () => changed(ids.versionId, null)
 
@@ -635,7 +697,7 @@ function Designer({
     )
     if (outcome.status === 'success') {
       setSaveIssues([])
-      changed(ids.versionId, 'Draft saved and checked.')
+      changed(ids.versionId, 'Draft saved and checked.', outcome.value)
     } else if (outcome.status === 'failed' && outcome.error?.status === 400) {
       const issues = (outcome.error.details ?? []).map((item) => ({
         severity: 'ERROR',
@@ -648,7 +710,7 @@ function Designer({
     }
   }
 
-  const steps = designSteps(design.designMode)
+  const steps = useMemo(() => designSteps(design.designMode), [design.designMode])
   const shown = steps.some((s) => s.key === step) ? step : 'levels'
   const stepIndex = steps.findIndex((s) => s.key === shown)
   const current = steps[stepIndex]
@@ -745,6 +807,8 @@ function Designer({
                 className="zrv-wf2-tab"
                 data-state={c.errors ? 'todo' : 'none'}
                 aria-current={shown === s.key ? 'step' : undefined}
+                onPointerEnter={s.key === 'review' ? loadWhoApproves : undefined}
+                onFocus={s.key === 'review' ? loadWhoApproves : undefined}
                 onClick={() => {
                   setStep(s.key)
                   setShowGuide(false)
@@ -816,14 +880,16 @@ function Designer({
             <div className="zrv-wf2-mapmain__body">
               {shown === 'review' ? (
                 <div className="zrv-wf2-step">
-                  <WhoApproves
-                    workflowId={ids.workflowId}
-                    versionId={ids.versionId}
-                    config={detail.config}
-                    bindings={detail.bindings}
-                    dirty={dirty}
-                    probe={whoProbe}
-                  />
+                  <Suspense fallback={null}>
+                    <WhoApproves
+                      workflowId={ids.workflowId}
+                      versionId={ids.versionId}
+                      config={detail.config}
+                      bindings={detail.bindings}
+                      dirty={dirty}
+                      probe={whoProbe}
+                    />
+                  </Suspense>
                   <details className="zrv-wf2-more">
                     <summary>Start or end date (optional)</summary>
                     <div className="zrv-wf2-form-grid">

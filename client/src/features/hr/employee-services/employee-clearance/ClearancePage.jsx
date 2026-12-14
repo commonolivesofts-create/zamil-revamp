@@ -17,14 +17,15 @@ import {
   StepHead,
   Tilt,
 } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
-import { EMPLOYEE_SERVICES_BREADCRUMB, ES_COMMON_TEXT as C } from '../shared/hrEmployeeServicesText.js'
+import { EMPLOYEE_SERVICES_BREADCRUMB, ES_COMMON_TEXT as C } from '../shared/esCommonText.js'
 import { CLEARANCE_PATHS } from '../shared/employeeServicesPaths.js'
 import { STATUS_TEXT, isEditable } from '../shared/formRecords.js'
-import { NO_IDENTIFY } from '../shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../shared/noIdentify.js'
 import { lockedStepsOf, problemsInStep } from '../shared/stepGating.js'
 import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
 import '@/styles/hr-employee-clearance.css'
+import '@/styles/hr-clearance-print.css'
 import {
   COMMENTS_MAX,
   CONTACT_MAX,
@@ -43,6 +44,7 @@ import {
 } from './clearanceModel.js'
 import { warmEmployeeList } from '../shared/employeeList.js'
 import { clearanceService } from './clearanceService.js'
+import ClearancePrintSheet from './ClearancePrintSheet.jsx'
 
 // The legacy form: views/ZPIL/empclearance.php creates a request,
 // views/update/empClearance.php edits it (form 1063, workflow EMCF).
@@ -195,7 +197,6 @@ function ClearanceEditor({ lookups, initial }) {
   const [tab, setTab] = useState(SECTIONS[0].key)
   const employeeRequest = useRef(0)
   const canWrite = permissions.can(`${PERMISSION}:${record ? 'UPDATE' : 'CREATE'}`)
-  const isDraft = Boolean(record && record.status === 'DRAFT')
   const locked = Boolean(record && !isEditable(record.status)) || !canWrite
   // Legacy create screen: the clearance tabs and every signature stay disabled until the first save.
   const saved = Boolean(record)
@@ -349,7 +350,7 @@ function ClearanceEditor({ lookups, initial }) {
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft && !editor.pending },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: Boolean(record) && !editor.pending },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(CLEARANCE_PATHS.report) },
     { icon: 'file-plus', label: 'New clearance', onClick: () => leave(CLEARANCE_PATHS.form) },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },
@@ -939,6 +940,13 @@ function ClearanceEditor({ lookups, initial }) {
           onClose={() => setDialog(null)}
         />
       )}
+      <div className="zrv-hr-ecl-print-cover" aria-hidden="true">
+        <ClearancePrintSheet
+          form={form}
+          record={record}
+          receiverLabel={receiver?.label || ''}
+        />
+      </div>
     </>
   )
 }

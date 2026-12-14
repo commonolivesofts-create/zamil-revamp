@@ -9,6 +9,10 @@ import {
 import { registerRequisitionWorkflow } from '../../modules/hr/recruitment/personnel-requisition/requisition.workflow.js';
 import { registerOrientationTrainingWorkflow } from '../../modules/hr/recruitment/orientation-training/orientationTraining.workflow.js';
 import { registerProbationEvaluationWorkflow } from '../../modules/hr/recruitment/probation-evaluation/probationEvaluation.workflow.js';
+import {
+  createTrainingRequestWorkflowRouter,
+  registerTrainingRequestWorkflow,
+} from '../../modules/workflow-manager-v2/integration/trainingHub.js';
 
 /**
  * Prepares the shared Workflow Manager V2 runtime (for form integrations such as requisitions)
@@ -36,20 +40,34 @@ export function prepareWorkflowIntegration(appConfig, deps, shared) {
       emailsInBackground: wf2EmailsInBackground,
     });
   if (!deps.wf2FormHandlers) {
+    registerTrainingRequestWorkflow();
     registerRequisitionWorkflow({ runtime: wf2Runtime });
     registerOrientationTrainingWorkflow({
       runtime: wf2Runtime,
       repository: deps.orientationTrainingRepository,
-      holds: (userId, permission) => authorizationService.holds(userId, permission),
+      holds: (userId, permission, options) =>
+        authorizationService.holds(userId, permission, options),
     });
     registerProbationEvaluationWorkflow({
       runtime: wf2Runtime,
       repository: deps.probationEvaluationRepository,
-      holds: (userId, permission) => authorizationService.holds(userId, permission),
+      holds: (userId, permission, options) =>
+        authorizationService.holds(userId, permission, options),
     });
   }
 
   function mountWorkflowRoutes(router) {
+    if (!deps.wf2FormHandlers) {
+      router.use(
+        '/workflow-v2/hubs/training-requests',
+        createTrainingRequestWorkflowRouter({
+          db,
+          runtime: wf2Runtime,
+          authenticate,
+          auditService,
+        }),
+      );
+    }
     // Workflow Manager M1 (Form Registry, Data Source Registry) and M2-A (source version mapping):
     // configuration only. Dictionary reads run READ ONLY on their own LOW-pool connections.
     router.use(
@@ -59,7 +77,8 @@ export function prepareWorkflowIntegration(appConfig, deps, shared) {
           repository: deps.workflowManagerRepository,
           withConnection: db.withConnection,
           withTransaction: db.withTransaction,
-          holds: (userId, permission) => authorizationService.holds(userId, permission),
+          holds: (userId, permission, options) =>
+            authorizationService.holds(userId, permission, options),
         }),
         sourceMappingService: createSourceMappingService({
           repository: deps.sourceMappingRepository,
@@ -88,7 +107,8 @@ export function prepareWorkflowIntegration(appConfig, deps, shared) {
         linkBase: appConfig.links?.baseUrl ?? null,
         emailsInBackground: wf2EmailsInBackground,
         employeeDirectory,
-        holds: (userId, permission) => authorizationService.holds(userId, permission),
+        holds: (userId, permission, options) =>
+          authorizationService.holds(userId, permission, options),
         authenticate,
         authorize,
         auditService,

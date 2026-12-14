@@ -428,7 +428,7 @@ describe('requisition API', () => {
 
       let tooMany = upload('post', '/', staff);
       for (let index = 1; index <= 11; index += 1) {
-        tooMany = tooMany.attach('files', Buffer.from('x'), `file${index}.pdf`);
+        tooMany = tooMany.attach('files', Buffer.from('%PDF-1.4\n'), `file${index}.pdf`);
       }
       assert.equal((await asForm(tooMany)).status, 400);
       assert.equal(f.store.state.requisitionForm.headers.length, 0);
@@ -437,8 +437,8 @@ describe('requisition API', () => {
     it('rolls the header back when a physical file write fails mid-transaction', async () => {
       f.store.requisitionStorage.failures.save = 2; // first file lands, second fails
       const res = await asForm(upload('post', '/', staff))
-        .attach('files', Buffer.from('one'), 'one.pdf')
-        .attach('files', Buffer.from('two'), 'two.pdf');
+        .attach('files', Buffer.from('%PDF-1.4 one'), 'one.pdf')
+        .attach('files', Buffer.from('%PDF-1.4 two'), 'two.pdf');
       assert.equal(res.status, 500);
       assert.equal(f.store.state.requisitionForm.headers.length, 0); // rolled back
       assert.equal(f.store.state.requisitionForm.attachments.length, 0);
@@ -774,8 +774,34 @@ describe('requisition API', () => {
       assert.equal(gated.body.error.code, 'CANNOT_UPDATE_STATUS');
       assert.equal(gated.body.error.message, 'Request is InProcess/Approved — cannot update data');
 
-      // HR users may always save (§5.0).
-      assert.equal((await send('put', `/${approved}`, hr, PUT_BODY)).status, 200);
+      // HR is gated too: an Approved or Inprocess request is changed through the workflow, never
+      // edited in place (§5.0).
+      for (const status of ['Approved', 'Inprocess']) {
+        const locked = f.seedRequisition({
+          createdBy: f.managerUser.userId,
+          requisitionStatus: status,
+        });
+        const hrSave = await send('put', `/${locked}`, hr, PUT_BODY);
+        assert.equal(hrSave.status, 409, status);
+        assert.equal(hrSave.body.error.code, 'CANNOT_UPDATE_STATUS');
+      }
+    });
+
+    it('refuses a requester save when a submit commits between the check and the update', async () => {
+      const id = f.seedRequisition({ createdBy: f.managerUser.userId });
+      const before = (await get(`/${id}`, hr)).body.data;
+      f.store.beforeHeaderLock = (h) => {
+        h.requisitionStatus = 'Inprocess';
+      };
+      try {
+        const res = await send('put', `/${id}`, manager, PUT_BODY);
+        assert.equal(res.status, 409);
+        assert.equal(res.body.error.code, 'CANNOT_UPDATE_STATUS');
+        const after = (await get(`/${id}`, hr)).body.data;
+        assert.equal(after.jobName, before.jobName, 'the submitted data is not overwritten');
+      } finally {
+        delete f.store.beforeHeaderLock;
+      }
     });
 
     it('returns 404 for unknown or out-of-scope requisitions', async () => {
@@ -790,7 +816,7 @@ describe('requisition API', () => {
         ...PUT_BODY,
         jobId: '11',
         jobName: 'Forklift Operator',
-      }).attach('files', Buffer.from('x'), 'extra.pdf');
+      }).attach('files', Buffer.from('%PDF-1.4\n'), 'extra.pdf');
       assert.equal(res.status, 200, JSON.stringify(res.body));
       const { body } = await get(`/${id}`, hr);
       assert.equal(body.data.jobName, 'Forklift Operator');
@@ -803,7 +829,7 @@ describe('requisition API', () => {
       const failed = await asForm(upload('put', `/${id}`), {
         ...PUT_BODY,
         jobName: 'Machine Operator',
-      }).attach('files', Buffer.from('x'), 'never.pdf');
+      }).attach('files', Buffer.from('%PDF-1.4\n'), 'never.pdf');
       assert.equal(failed.status, 500);
       const after = await get(`/${id}`, hr);
       assert.equal(after.body.data.jobName, 'Forklift Operator'); // rolled back
@@ -826,6 +852,21 @@ describe('requisition API', () => {
       assert.equal((await get(`/${id}`, hr)).status, 404);
       assert.equal(f.store.state.requisitionForm.attachments.length, 0);
       assert.equal(f.store.requisitionStorage.inventory.length, 0);
+    });
+
+    it('refuses a delete when a submit commits between the check and the delete', async () => {
+      const id = f.seedRequisition({ createdBy: f.managerUser.userId });
+      f.store.beforeHeaderLock = (h) => {
+        h.requisitionStatus = 'Inprocess';
+      };
+      try {
+        const res = await send('delete', `/${id}`, manager);
+        assert.equal(res.status, 409);
+        assert.equal(res.body.error.code, 'CANNOT_DELETE_STATUS');
+        assert.equal((await get(`/${id}`, hr)).status, 200, 'the submitted request survives');
+      } finally {
+        delete f.store.beforeHeaderLock;
+      }
     });
 
     it('refuses non-Draft requisitions with 409 even for HR', async () => {
@@ -863,14 +904,14 @@ describe('requisition API', () => {
       // Staff has VIEW/CREATE but not MANAGE_ATTACHMENTS → default deny.
       const denied = await upload('post', `/${id}/attachments`, staff).attach(
         'files',
-        Buffer.from('x'),
+        Buffer.from('%PDF-1.4\n'),
         'cv.pdf',
       );
       assertForbidden(denied, 'NO_GRANT');
 
       const created = await upload('post', `/${id}/attachments`, hr).attach(
         'files',
-        Buffer.from('x'),
+        Buffer.from('%PDF-1.4\n'),
         'cv.pdf',
       );
       assert.equal(created.status, 201, JSON.stringify(created.body));
@@ -899,7 +940,7 @@ describe('requisition API', () => {
         (
           await upload('post', '/999999/attachments', staff).attach(
             'files',
-            Buffer.from('x'),
+            Buffer.from('%PDF-1.4\n'),
             'a.pdf',
           )
         ).status,
@@ -910,7 +951,7 @@ describe('requisition API', () => {
         (
           await upload('post', `/${foreign}/attachments`, staff).attach(
             'files',
-            Buffer.from('x'),
+            Buffer.from('%PDF-1.4\n'),
             'a.pdf',
           )
         ).status,
@@ -1016,6 +1057,18 @@ describe('requisition API', () => {
       assert.deepEqual(budget.body.data, { fullName: 'Sam Staff', totalPackage: 8000 });
       assert.equal((await get('/lookups/budget?fullName=Nobody%20Here')).status, 404);
       assert.equal((await get('/lookups/budget')).status, 400);
+    });
+
+    it('gives a non-HR requestor only the salaries of their own replacement candidates', async () => {
+      // The manager supervises Sam Staff, so the replacement lookup may show Sam's salary.
+      const own = await get('/lookups/budget?fullName=Sam%20Staff', manager);
+      assert.equal(own.status, 200);
+      assert.equal(own.body.data.totalPackage, 8000);
+      // Anyone else's salary answers exactly like an unknown name (no disclosure).
+      const other = await get('/lookups/budget?fullName=Sam%20Staff', staff);
+      const unknown = await get('/lookups/budget?fullName=Nobody%20Here', staff);
+      assert.equal(other.status, 404);
+      assert.deepEqual(other.body.error, unknown.body.error);
     });
 
     it('scopes filter options for non-HR callers', async () => {
@@ -1183,7 +1236,8 @@ describe('requisition approval through Workflow Manager V2', () => {
     }
     assert.deepEqual(
       writes.map((w) => w.status),
-      ['Inprocess', 'Approved', 'Rejected', 'Draft', 'Draft'],
+      // RETURNED, CANCELLED and WITHDRAWN (requester pulled it back) all go back to Draft.
+      ['Inprocess', 'Approved', 'Rejected', 'Draft', 'Draft', 'Draft'],
     );
     const key = (id) => ({ REQUISITION_ID: id });
     await assert.rejects(handler.applyStatus(null, { recordKey: key('7'), status: 'ON_HOLD' }));

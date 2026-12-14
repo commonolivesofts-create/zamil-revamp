@@ -113,9 +113,17 @@ const TOUCH_SESSION_SQL = `
      AND revoked_at IS NULL
      AND expires_at > SYSTIMESTAMP`;
 
-/** Records activity on a still-valid session; returns false if it was revoked or expired meanwhile. */
+/**
+ * Records activity on a still-valid session; returns false if it was revoked or expired meanwhile.
+ * It commits in the same round trip (autoCommit), so it runs on the connection that just read
+ * the session instead of taking a second one: never call it inside a larger transaction.
+ */
 export async function touchSession(connection, { sessionId, userId }) {
-  const result = await connection.execute(TOUCH_SESSION_SQL, { sessionId, userId });
+  const result = await connection.execute(
+    TOUCH_SESSION_SQL,
+    { sessionId, userId },
+    { autoCommit: true },
+  );
   return result.rowsAffected === 1;
 }
 

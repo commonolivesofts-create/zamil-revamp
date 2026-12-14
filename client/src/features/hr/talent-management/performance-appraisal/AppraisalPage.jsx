@@ -30,9 +30,11 @@ import {
 } from '../../employee-services/shared/hrEmployeeServicesText.js'
 import { hrEmployeeServices } from '../../employee-services/shared/hrEmployeeServicesService.js'
 import { ES_PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
-import { NO_IDENTIFY, useEmployeeServicesUser } from '../../employee-services/shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../../employee-services/shared/noIdentify.js'
+import { useEmployeeServicesUser } from '../../employee-services/shared/useEmployeeServicesUser.js'
 import { lockedStepsOf, problemsInStep } from '../../employee-services/shared/stepGating.js'
 import '@/styles/hr-employee-services.css'
+import '@/styles/hr-appraisal-print.css'
 import {
   APPRAISAL_CRITERIA_AR,
   APPRAISAL_SCALE_AR,
@@ -55,6 +57,7 @@ import {
   yearsUntil,
 } from './appraisalModel.js'
 import SignaturePad from './SignaturePad.jsx'
+import AppraisalPrintSheet from './AppraisalPrintSheet.jsx'
 
 const BASE = ES_PATHS.appraisal
 const service = hrEmployeeServices.appraisals
@@ -167,7 +170,6 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
   const [language, setLanguage] = useState('en')
   const tabs = useRef({})
   const locked = isAppraisalLocked(saved?.status)
-  const isDraft = saved?.status === 'DRAFT'
   const T = language === 'ar' ? AR_TEXT : EN_TEXT
   const arabic = language === 'ar'
   const periods = lookups.periods
@@ -434,7 +436,7 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
     },
     { icon: 'save', label: T.submit, onClick: requestSubmit, disabled: locked || editor.pending },
     { icon: 'file-plus', label: T.tools.newAppraisal, onClick: () => leave(BASE) },
-    { icon: 'printer', label: T.common.print, onClick: () => window.print(), visible: isDraft },
+    { icon: 'printer', label: T.common.print, onClick: () => window.print(), visible: Boolean(saved) && !editor.pending },
   ].filter((tool) => tool.visible === undefined || tool.visible)
   const doneSteps = [
     Boolean(employee),
@@ -1130,6 +1132,26 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
           onClose={() => setDialog(null)}
         />
       )}
+      <div className="zrv-hr-apr-print-cover" aria-hidden="true">
+        <AppraisalPrintSheet
+          employee={employee}
+          appraiser={appraiser}
+          period={period}
+          form={form}
+          saved={saved}
+          criteria={criteria}
+          scale={scale}
+          distribution={distribution}
+          result={result}
+          band={band}
+          average={average}
+          rated={rated}
+          arabic={arabic}
+          today={today}
+          statusLabel={T.common.status[status]}
+          T={T}
+        />
+      </div>
     </>
   )
 }

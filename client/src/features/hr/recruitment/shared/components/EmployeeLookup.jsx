@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { PICKER_TEXT } from '../hrRecruitmentText.js'
+import { PICKER_TEXT } from '../text/pickerText.js'
 import { useSettled } from '../useSettled.js'
 import { HrField, SearchableLookup } from './RecruitmentInputs.jsx'
 

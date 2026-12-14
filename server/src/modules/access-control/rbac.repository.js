@@ -304,16 +304,34 @@ export async function listRolePermissions(connection, roleId) {
   }));
 }
 
-/** Active grants of a role (for the no-escalation check when assigning the role). */
+/**
+ * Every active grant of a role (for the no-escalation check when assigning the role). Not
+ * capped: a partial list would let an assignment pass on permissions that were never checked,
+ * and the permission catalogue bounds it anyway.
+ */
 export async function listActiveRoleGrantKeys(connection, roleId) {
   const result = await rows(
     connection,
     `SELECT ${PERMISSION_KEY_COLUMNS} FROM xx_zrv_role_permissions g ${PERMISSION_KEY_JOIN}
-      WHERE g.role_id = :roleId AND g.is_active = 1 FETCH FIRST 1000 ROWS ONLY`,
+      WHERE g.role_id = :roleId AND g.is_active = 1`,
     { roleId },
     { PERMISSION_ID: ID },
   );
   return result.map(mapPermissionKey);
+}
+
+/** Locks a role row for the rest of the transaction (serialises its grants and assignments). */
+export async function lockRole(connection, roleId) {
+  await connection.execute('SELECT role_id FROM xx_zrv_roles WHERE role_id = :roleId FOR UPDATE', {
+    roleId,
+  });
+}
+
+/** Locks a user row for the rest of the transaction (serialises changes to one account). */
+export async function lockUser(connection, userId) {
+  await connection.execute('SELECT user_id FROM xx_zrv_users WHERE user_id = :userId FOR UPDATE', {
+    userId,
+  });
 }
 
 /** Grants (or re-activates) a role permission; false when it was already active. */

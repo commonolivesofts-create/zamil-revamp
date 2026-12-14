@@ -376,11 +376,8 @@ test('sidebar: implemented security pages appear only with their permission and 
 
 test('sidebar source lists only authorized navigation; template demos only in the preview', async () => {
   const sidebar = (await read('../src/components/layout/Sidebar.jsx')).replace(/\s+/g, ' ')
-  assert.match(sidebar, /const sections = authorizedNavigation\(access\)/)
-  assert.match(
-    sidebar,
-    /const demoSections = templateDemosAvailable\(status\) \? orvexaNavigation\.filter/,
-  )
+  assert.match(sidebar, /const sections = (?:useMemo\(\(\) => )?authorizedNavigation\(access\)/)
+  assert.match(sidebar, /templateDemosAvailable\(status\)[\s\S]{0,120}\? orvexaNavigation\.filter/)
   for (const branding of [
     'Orvexa home',
     '>Orvexa<',
@@ -539,7 +536,11 @@ test('the workspace dashboard uses real identity data and labels its demo conten
   const atlas = await read('../src/features/dashboard/components/ModuleAtlas.jsx')
   const meta = await read('../src/features/dashboard/components/DashboardMeta.jsx')
   const avatar = await read('../src/components/profile/ProfileAvatar.jsx')
-  const model = await read('../src/features/dashboard/dashboardExperience.js')
+  // The profile helpers live in profileModel.js (kept out of the dashboard catalogue's module).
+  const model = [
+    await read('../src/features/dashboard/dashboardExperience.js'),
+    await read('../src/features/dashboard/profileModel.js'),
+  ].join(' ')
 
   // The approved design includes illustrative business content, but the
   // signed-in identity remains real and Smart Access lists only pages the

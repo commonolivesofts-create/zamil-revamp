@@ -100,7 +100,7 @@ export default function Wf2RequestPage() {
                     setCancelling(true)
                   }}
                 >
-                  Cancel request
+                  {r.cancelAs === 'CANCEL' ? 'Cancel request' : 'Withdraw request'}
                 </button>
               )}
             </>
@@ -153,9 +153,19 @@ export default function Wf2RequestPage() {
           )}
           {cancelling && (
             <ConfirmDialog
-              title="Cancel this request?"
-              description="All waiting approvals stop and the form is set to cancelled. This cannot be undone; the record can be submitted again later as a new request."
-              confirmLabel="Cancel request"
+              {...(r.cancelAs === 'CANCEL'
+                ? {
+                    title: 'Cancel this request?',
+                    description:
+                      'All waiting approvals stop and the approvers are told. The form goes back to Draft; it can be submitted again later, and approval then starts from the first level.',
+                    confirmLabel: 'Cancel request',
+                  }
+                : {
+                    title: 'Withdraw your request?',
+                    description:
+                      'All waiting approvals stop and the approvers are told. The form goes back to Draft so you can change it; when you submit it again, approval starts from the first level.',
+                    confirmLabel: 'Withdraw request',
+                  })}
               danger
               pending={action.pending}
               confirmDisabled={!reason.trim()}
@@ -168,7 +178,10 @@ export default function Wf2RequestPage() {
                       rowVersion: r.rowVersion,
                     }),
                   {
-                    success: 'The request was cancelled.',
+                    success:
+                      r.cancelAs === 'CANCEL'
+                        ? 'The request was cancelled.'
+                        : 'Your request was withdrawn. You can change the form and submit it again.',
                   },
                 )
                 if (outcome.status !== 'ignored') {

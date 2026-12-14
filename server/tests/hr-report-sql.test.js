@@ -17,7 +17,8 @@ function recordingConnection(
     statements,
     execute: async (sql, binds = {}) => {
       statements.push({ sql, binds });
-      return { rows };
+      // Inserts that return their identity (RETURNING … INTO :id) get one.
+      return { rows, outBinds: { id: [1] } };
     },
   };
 }

@@ -14,7 +14,7 @@ import {
 import type { R } from '../db/tables';
 import { daysBetween } from '../lib/dates';
 import { notFound } from '../lib/errors';
-import { directory, nowIso, today, type Ctx } from './ctx';
+import { directory, nowIso, today, type Ctx, type RequestContext } from './ctx';
 import { effectiveProfile, levelsOf } from './profiles';
 import { overlaps, sar, seatsTaken } from './sessions';
 
@@ -45,7 +45,7 @@ export const RULE_DEFAULTS: Record<EligibilityRuleCode, RuleDefault> = {
 };
 export const RULE_ORDER = Object.keys(ELIGIBILITY_RULES) as EligibilityRuleCode[];
 
-export async function loadRules(ctx: Ctx): Promise<EligibilityRule[]> {
+export async function loadRules(ctx: RequestContext): Promise<EligibilityRule[]> {
   const rows = new Map((await ctx.store.find('rules')).map((r) => [r.ruleCode, r]));
   return RULE_ORDER.map((code, i) => {
     const r = rows.get(code);
@@ -103,7 +103,7 @@ export interface EligibilityOptions {
 }
 
 export async function eligibility(
-  ctx: Ctx,
+  ctx: RequestContext,
   personId: number,
   sessionId: number,
   opts: EligibilityOptions = {},

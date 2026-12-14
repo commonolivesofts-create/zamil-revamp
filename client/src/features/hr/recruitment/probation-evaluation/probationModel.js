@@ -3,7 +3,7 @@
 // probation end and validation. Pure functions on YYYY-MM-DD dates (UTC). The
 // form types, their criteria and the rating scale come from the server; the
 // backend assigns the evaluation number and "prepared by".
-import { PROBATION_TEXT } from '../shared/hrRecruitmentText.js'
+import { PROBATION_TEXT } from '../shared/text/probationText.js'
 import { daysBetween, isIsoDate } from '../shared/hrFormat.js'
 
 export const PROBATION_STATUSES = Object.freeze(['DRAFT', 'SUBMITTED'])

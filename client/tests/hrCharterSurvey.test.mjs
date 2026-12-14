@@ -568,3 +568,4 @@ test('survey reports: a year picks its questionnaire and "All years" is offered 
     'year comparison offers one questionnaire',
   )
 })
+

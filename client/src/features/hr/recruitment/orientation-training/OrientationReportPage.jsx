@@ -1,7 +1,9 @@
 import { useSearchParams } from 'react-router'
 import { ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { COMMON_TEXT, INSIGHT_TEXT, ORIENTATION_TEXT as T } from '../shared/hrRecruitmentText.js'
+import { COMMON_TEXT } from '../shared/text/commonText.js'
+import { INSIGHT_TEXT } from '../shared/text/insightText.js'
+import { ORIENTATION_TEXT as T } from '../shared/text/orientationText.js'
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { HR_RECRUITMENT_ACTIONS as ACTIONS } from '../shared/hrRecruitmentActions.js'
 import { enDate, initials } from '../shared/hrFormat.js'
@@ -426,6 +428,7 @@ export default function OrientationReportPage() {
         resourceKey="hr-orientation-report"
         {...bulk}
         list={service.list}
+        counts={service.counts}
         create={CREATE}
         openLabel={R.detail.open}
         empty={R.empty}

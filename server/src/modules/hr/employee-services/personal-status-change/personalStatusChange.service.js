@@ -3,6 +3,7 @@ import {
   withConnection as defaultWithConnection,
   withTransaction as defaultWithTransaction,
 } from '../../../../database/oracle.js';
+import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { parsePermission } from '../../../access-control/authorization.service.js';
 import {
   PersonalStatusError,
@@ -25,7 +26,7 @@ const defaultRepository = createPersonalStatusRepository();
 const VIEW = parsePermission('HR.PERSONNEL_RECORD_CHANGES', 'VIEW');
 
 const notFound = () =>
-  new PersonalStatusError(404, 'NOT_FOUND', 'Personnel record change not found');
+  new PersonalStatusError(404, 'RESOURCE_NOT_FOUND', 'Personnel record change not found');
 
 const noEmployee = () =>
   new PersonalStatusError(404, 'EMP_NOT_FOUND', 'No Data Available for given Employee Number');
@@ -204,6 +205,8 @@ export const createPersonalStatusService = ({
   withTransaction = defaultWithTransaction,
   // `authorizationService.holds`; denies by default so a missing wiring never widens access.
   holds = async () => false,
+  // Reference data shared by every user (the position list).
+  lookupCache = null,
 } = {}) => {
   const read = (work) => withConnection(POOLS.LOW, work);
   const write = (work) => withTransaction(POOLS.LOW, work);
@@ -298,8 +301,13 @@ export const createPersonalStatusService = ({
   /**
    * Record-level access: the creator, an HR user (fail-closed XXZP_HR check), or a user in the
    * employee's department who holds HR.PERSONNEL_RECORD_CHANGES:VIEW. Other records are 403.
+   * `viewHeld` (that VIEW permission) is resolved by viewPermission() BEFORE the caller takes its
+   * connection: holds() needs its own pooled connection, and acquiring it while holding one (here
+   * even under a FOR UPDATE row lock) lets concurrent requests exhaust the pool and wait on each
+   * other until the queue times out.
    */
-  const authorizeRecord = async (connection, actor, facts) => {
+  const viewPermission = (actor) => holds(actor.userId, VIEW);
+  const authorizeRecord = async (connection, actor, facts, viewHeld) => {
     if (
       String(facts.CREATED_BY) === actor.userId ||
       String(facts.CREATED_BY) === String(actor.employeeNumber)
@@ -314,7 +322,7 @@ export const createPersonalStatusService = ({
         actorEmployeeNumber: actor.employeeNumber,
         subjectEmployeeNumber: facts.EMP_NO,
       })) &&
-      (await holds(actor.userId, VIEW))
+      viewHeld
     ) {
       return;
     }
@@ -322,14 +330,14 @@ export const createPersonalStatusService = ({
     throw forbidden();
   };
 
-  const lockForWrite = async (connection, actor, headerId, action) => {
+  const lockForWrite = async (connection, actor, headerId, action, viewHeld) => {
     const facts = await repository.lockRow(connection, headerId);
 
     if (!facts) {
       throw notFound();
     }
 
-    await authorizeRecord(connection, actor, facts);
+    await authorizeRecord(connection, actor, facts, viewHeld);
 
     if (String(facts.STATUS ?? '').toUpperCase() !== 'DRAFT') {
       throw notDraft(action);
@@ -373,6 +381,7 @@ export const createPersonalStatusService = ({
     async read(rawId, auth) {
       const headerId = positiveId(rawId);
       const actor = actorOf(auth);
+      const viewHeld = await viewPermission(actor);
 
       return read(async (connection) => {
         const row = await repository.read(headerId, connection);
@@ -381,7 +390,7 @@ export const createPersonalStatusService = ({
           throw notFound();
         }
 
-        await authorizeRecord(connection, actor, row);
+        await authorizeRecord(connection, actor, row, viewHeld);
 
         return mapRecord(row);
       });
@@ -392,9 +401,10 @@ export const createPersonalStatusService = ({
     async update(rawId, body, auth) {
       const headerId = positiveId(rawId);
       const actor = actorOf(auth);
+      const viewHeld = await viewPermission(actor);
 
       return write(async (connection) => {
-        const facts = await lockForWrite(connection, actor, headerId, 'updated');
+        const facts = await lockForWrite(connection, actor, headerId, 'updated', viewHeld);
 
         const employeeChanged = String(facts.EMP_NO ?? '') !== String(body?.empNo ?? '');
 
@@ -429,9 +439,10 @@ export const createPersonalStatusService = ({
     async delete(rawId, auth) {
       const headerId = positiveId(rawId);
       const actor = actorOf(auth);
+      const viewHeld = await viewPermission(actor);
 
       return write(async (connection) => {
-        await lockForWrite(connection, actor, headerId, 'deleted');
+        await lockForWrite(connection, actor, headerId, 'deleted', viewHeld);
 
         const result = await repository.delete(connection, headerId);
 
@@ -471,10 +482,26 @@ export const createPersonalStatusService = ({
     },
 
     // EMPLOYEE DATALIST
-    employees: (search) => read((connection) => repository.employees(connection, search)),
+    // The form loads the whole list once (no term; the same for every caller) and narrows it
+    // locally; only that unfiltered list is cached, a typed term is always read fresh.
+    // A typed term (not used by the form) is a typeahead: two characters at least, 50 matches.
+    employees: async (search) =>
+      String(search ?? '').trim()
+        ? String(search).trim().length < 2
+          ? []
+          : read((connection) => repository.employees(connection, search))
+        : [
+            ...(await cachedLookup(lookupCache, 'personal-status:employees', () =>
+              read((connection) => repository.employees(connection, search)),
+            )),
+          ],
 
     // POSITION DATALIST
-    positions: () => read((connection) => repository.positions(connection)),
+    positions: async () => [
+      ...(await cachedLookup(lookupCache, 'personal-status:positions', () =>
+        read((connection) => repository.positions(connection)),
+      )),
+    ],
 
     // EMPLOYEE AUTO-FILL
     async autoFill(rawEmpNo) {

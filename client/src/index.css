@@ -7,6 +7,37 @@ body {
   min-height: 100vh;
 }
 
+/* Print: never let application-shell / root ancestors impose a full-viewport
+   (or flex) minimum height, otherwise every short document gains a trailing
+   blank page. Reset globally so all HR print covers benefit regardless of
+   which document stylesheet owns the per-cover rules. */
+@media print {
+  html,
+  body,
+  #root,
+  #app-main,
+  #app-main > main,
+  #main-content,
+  .zrv-main-route-content,
+  body[data-app-shell='true'],
+  #app-main[data-app-shell='true'],
+  #app-main > main[data-app-shell='true'],
+  #main-content[data-app-shell='true'],
+  .zrv-main-route-content[data-app-shell='true'] {
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    flex: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    overflow: visible !important;
+  }
+  body {
+    background: #fff !important;
+  }
+}
+
 /* Native controls have intrinsic minimum widths (notably dates and files).
    Let them fit the existing form grids and flex rows at every viewport size. */
 :is(.zrv-hr, .zrv-admin, .zrv-auth-page, .zrv-dialog) :is(input, select, textarea) {

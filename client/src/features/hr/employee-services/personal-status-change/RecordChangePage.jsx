@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import usePermissions from '@/features/access/usePermissions.js'
 import { recordFeedback } from '@/components/feedback/actionFeedback.js'
@@ -9,6 +9,8 @@ import { reviewCompletion, reviewField } from '@/features/hr/recruitment/shared/
 import { useRecruitmentForm } from '@/features/hr/recruitment/shared/useRecruitmentForm.js'
 import { RecruitmentLoader } from '@/features/hr/recruitment/shared/components/RecruitmentLoader.jsx'
 import { NewFormDialog } from '@/features/hr/recruitment/shared/components/RecruitmentDialogs.jsx'
+import RecordChangePrintSheet from './RecordChangePrintSheet.jsx'
+import '@/styles/hr-record-change-print.css'
 import {
   Orbit,
   Pill,
@@ -35,7 +37,8 @@ import { ES_PATHS } from '../shared/employeeServicesPaths.js'
 import { hijriDate } from '../shared/esFormat.js'
 import { Counter } from '../shared/EmployeeServicesParts.jsx'
 import { INCOMPLETE_STEP, lockedStepsOf, problemsInStep } from '../shared/stepGating.js'
-import { NO_IDENTIFY, useEmployeeServicesUser } from '../shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../shared/noIdentify.js'
+import { useEmployeeServicesUser } from '../shared/useEmployeeServicesUser.js'
 import {
   AMOUNT_MAX_LENGTH,
   FREE_TEXT_KEYS,
@@ -132,6 +135,35 @@ function messageOf({ field, code }) {
   return T.errors[field][code]
 }
 
+const normalizeOrg = (value) =>
+  String(value ?? '')
+    .toLocaleLowerCase()
+    .replace(/\b(department|section)\b/g, '')
+    .replace(/[^a-z0-9]/g, '')
+
+// The positions offered for the employee: those mapped to the employee's department and section
+// (when the lookups carry that mapping), unique by code, plus the current position if missing.
+function recordChangePositionOptions(
+  positions,
+  { departmentName, sectionName, positionCode, positionName },
+) {
+  const hasPositionMappings = positions.some((item) => item.departmentName && item.sectionName)
+  let mappedPositions = positions
+  if (hasPositionMappings) {
+    const department = normalizeOrg(departmentName)
+    const section = normalizeOrg(sectionName)
+    mappedPositions = positions.filter(
+      (item) =>
+        normalizeOrg(item.departmentName) === department &&
+        normalizeOrg(item.sectionName) === section,
+    )
+  }
+  const positionOptions = [...new Map(mappedPositions.map((item) => [item.code, item])).values()]
+  if (positionCode && positionName && !positionOptions.some((item) => item.code === positionCode))
+    positionOptions.push({ code: positionCode, name: positionName })
+  return positionOptions
+}
+
 function RecordChangeEditor({ lookups, record }) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -171,33 +203,31 @@ function RecordChangeEditor({ lookups, record }) {
     ? { ...employee.current, familyStatusCode: form.currentFamilyStatus ?? '' }
     : null
   const revised = form.revised
-  const normalizeOrg = (value) =>
-    String(value ?? '')
-      .toLocaleLowerCase()
-      .replace(/\b(department|section)\b/g, '')
-      .replace(/[^a-z0-9]/g, '')
-  const hasPositionMappings = lookups.positions.some(
-    (item) => item.departmentName && item.sectionName,
+  // The position list depends only on the lookups, the employee's organisation and the current
+  // position, so it is not rebuilt (four regex normalisations per position) on every keystroke.
+  const employeeDepartment = employee?.departmentName
+  const employeeSection = employee?.sectionName
+  // `current` is employee.current plus the family status, so its position is the snapshot's.
+  const currentPositionCode = employee?.current?.positionCode
+  const currentPositionName = employee?.current?.positionName
+  const positionOptions = useMemo(
+    () =>
+      recordChangePositionOptions(lookups.positions, {
+        departmentName: employeeDepartment,
+        sectionName: employeeSection,
+        positionCode: currentPositionCode,
+        positionName: currentPositionName,
+      }),
+    [
+      lookups.positions,
+      employeeDepartment,
+      employeeSection,
+      currentPositionCode,
+      currentPositionName,
+    ],
   )
-  const mappedPositions = hasPositionMappings
-    ? lookups.positions.filter(
-        (item) =>
-          normalizeOrg(item.departmentName) === normalizeOrg(employee?.departmentName) &&
-          normalizeOrg(item.sectionName) === normalizeOrg(employee?.sectionName),
-      )
-    : lookups.positions
-  const positionOptions = [...new Map(mappedPositions.map((item) => [item.code, item])).values()]
-  const currentPosition = { code: current?.positionCode, name: current?.positionName }
-  if (
-    currentPosition.code &&
-    currentPosition.name &&
-    !positionOptions.some((item) => item.code === currentPosition.code)
-  )
-    positionOptions.push(currentPosition)
   const options = { ...lookups, positions: positionOptions }
   const locked = isRecordChangeLocked(saved?.status) || !canSave
-  const formStatus = saved?.status ?? 'NEW'
-  const isDraft = formStatus === 'DRAFT'
   const errors = { ...editor.fieldErrors, ...localErrors }
   const types = changeTypes(current, revised)
   const changed = changedKeys(current, revised)
@@ -334,7 +364,7 @@ function RecordChangeEditor({ lookups, record }) {
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
 
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: Boolean(saved) && !editor.pending },
     {
       icon: 'layers',
       label: T.tools.requests,
@@ -624,21 +654,6 @@ function RecordChangeEditor({ lookups, record }) {
                 v: <Pill tone={statusTone}>{C.status[status] ?? status}</Pill>,
               },
             ]}
-          />
-        }
-        banner={
-          <PrintSheet
-            employee={employee}
-            current={current}
-            revised={revised}
-            form={form}
-            saved={saved}
-            status={status}
-            hijri={hijri}
-            approvals={approvals}
-            shown={shown}
-            totalNow={totalNow}
-            totalRevised={totalRevised}
           />
         }
         steps={T.steps.map(([name], index) => [
@@ -979,132 +994,21 @@ function RecordChangeEditor({ lookups, record }) {
           onClose={() => setDialog(null)}
         />
       )}
-    </>
-  )
-}
-
-// The legacy printout (window.print of form.php): the whole form on one page, whichever step is
-// open. Hidden on screen.
-function PrintSheet({
-  employee,
-  current,
-  revised,
-  form,
-  saved,
-  status,
-  hijri,
-  approvals,
-  shown,
-  totalNow,
-  totalRevised,
-}) {
-  const P = T.print
-  const keys = ['positionCode', ...PAY_KEYS, 'gradeCode', 'levelCode', 'familyStatusCode']
-  const value = (key, values) =>
-    values ? (PAY_KEYS.includes(key) ? C.sr(values[key]) : shown(key, values)) : ''
-  return (
-    <section className="zrv-hr-es-print" aria-hidden="true">
-      <header>
-        <h2>
-          <span lang="ar" dir="rtl">
-            {T.formTitleAr}
-          </span>
-          <span>{P.title}</span>
-        </h2>
-        <span>
-          {P.status}: {C.status[status] ?? status}
-        </span>
-      </header>
-      <table>
-        <tbody>
-          <tr>
-            <th>{P.date}</th>
-            <td>{enDate(form.requestDate)}</td>
-            <th>{P.ref}</th>
-            <td>{saved?.requestNumber || C.generated}</td>
-            <td lang="ar" dir="rtl">
-              {hijri}
-            </td>
-            <th lang="ar" dir="rtl">
-              التاريخ
-            </th>
-          </tr>
-          <tr>
-            <th>{P.effective}</th>
-            <td colSpan={5}>{form.effectiveDate ? enDate(form.effectiveDate) : ''}</td>
-          </tr>
-          <tr>
-            <th>{P.empNo}</th>
-            <td>{employee?.employeeNumber ?? ''}</td>
-            <th>{P.name}</th>
-            <td>{employee?.name ?? ''}</td>
-            <th>{P.nationality}</th>
-            <td>{employee?.nationality ?? ''}</td>
-          </tr>
-          <tr>
-            <th>{P.section}</th>
-            <td>{employee?.sectionName ?? ''}</td>
-            <th>{P.department}</th>
-            <td>{employee?.departmentName ?? ''}</td>
-            <th>{P.startDate}</th>
-            <td>{employee?.startDate ? enDate(employee.startDate) : ''}</td>
-          </tr>
-        </tbody>
-      </table>
-      <table>
-        <thead>
-          <tr>
-            <th>{P.item}</th>
-            <th>{P.current}</th>
-            <th>{P.revised}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {keys.map((key) => (
-            <tr key={key}>
-              <th>
-                {T.items[key][0]}{' '}
-                <span lang="ar" dir="rtl">
-                  {T.items[key][1]}
-                </span>
-              </th>
-              <td>{value(key, current)}</td>
-              <td>{value(key, revised)}</td>
-            </tr>
-          ))}
-          <tr>
-            <th>{P.total}</th>
-            <td>{current ? C.money(totalNow) : ''}</td>
-            <td>{revised ? C.money(totalRevised) : ''}</td>
-          </tr>
-        </tbody>
-      </table>
-      <table>
-        <tbody>
-          <tr>
-            <th>{P.remarks}</th>
-            <td>{form.remarks}</td>
-          </tr>
-          <tr>
-            <th>{P.views}</th>
-            <td>{form.views}</td>
-          </tr>
-        </tbody>
-      </table>
-      <div className="zrv-hr-es-print__signs">
-        {approvals.map((item) => (
-          <p key={item.key}>
-            <b>
-              {item.role} : {item.name}
-            </b>
-            <span className={`zrv-hr-is-${item.state.toLowerCase()}`}>
-              {item.state === 'DRAFT'
-                ? ''
-                : `${C.approval[item.state] ?? item.state} ${item.date ?? ''}`}
-            </span>
-          </p>
-        ))}
+      <div className="zrv-hr-pcr-print-cover" aria-hidden="true">
+        <RecordChangePrintSheet
+          employee={employee}
+          current={current}
+          revised={revised}
+          form={form}
+          saved={saved}
+          status={status}
+          hijri={hijri}
+          approvals={approvals}
+          shown={shown}
+          totalNow={totalNow}
+          totalRevised={totalRevised}
+        />
       </div>
-    </section>
+    </>
   )
 }

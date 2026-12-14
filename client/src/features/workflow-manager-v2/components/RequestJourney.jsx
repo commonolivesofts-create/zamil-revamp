@@ -26,6 +26,8 @@ const END = {
   APPROVED: ['good', 'circle-check'],
   REJECTED: ['bad', 'circle-x'],
   CANCELLED: ['neutral', 'circle-slash'],
+  WITHDRAWN: ['neutral', 'circle-slash'],
+  SUPERSEDED: ['neutral', 'rotate-ccw'],
   RETURNED: ['warn', 'undo-2'],
   IN_PROCESS: ['pending', 'flag'],
 }

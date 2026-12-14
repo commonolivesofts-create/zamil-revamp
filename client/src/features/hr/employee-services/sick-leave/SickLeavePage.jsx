@@ -21,12 +21,13 @@ import {
 } from '@/features/hr/recruitment/shared/components/RecruitmentInputs.jsx'
 import { EmployeePicker } from '@/features/hr/recruitment/shared/components/EmployeePicker.jsx'
 import { RecruitmentShell } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
-import { EMPLOYEE_SERVICES_BREADCRUMB, ES_COMMON_TEXT as C } from '../shared/hrEmployeeServicesText.js'
+import { EMPLOYEE_SERVICES_BREADCRUMB, ES_COMMON_TEXT as C } from '../shared/esCommonText.js'
 import { FORM_PATHS } from '../shared/employeeServicesPaths.js'
 import { isEditable } from '../shared/formRecords.js'
-import { NO_IDENTIFY} from '../shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../shared/noIdentify.js'
 import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
+import '@/styles/hr-sick-leave-print.css'
 import { SICK_LEAVE_TYPE } from './sickLeaveContract.js'
 import {
   BACK_DAYS,
@@ -41,6 +42,7 @@ import {
 import { sickLeaveDemo, sickLeaveService } from './sickLeaveService.js'
 import PreviewLanguageSwitch from '../shared/PreviewLanguageSwitch.jsx'
 import SickLeavePreview from './SickLeavePreview.jsx'
+import SickLeavePrintSheet from './SickLeavePrintSheet.jsx'
 
 const TITLE = 'Sick Leave Request'
 const SECTIONS = ['Dates', 'Certificate', 'Comments']
@@ -70,14 +72,17 @@ export default function SickLeavePage() {
       loadLookups={async (signal) => {
         if (sickLeaveDemo) return { halfDays: true }
         // Employee choices are required to use the form, so don't render the
-        // editor until this request has succeeded.
+        // editor until this request has succeeded. The two reads are independent,
+        // so they run together.
+        const capabilities = sickLeaveService.capabilities({ signal }).then(
+          (value) => ({ value }),
+          (error) => ({ error }),
+        )
         await sickLeaveService.preloadEmployees({ signal })
-        try {
-          return await sickLeaveService.capabilities({ signal })
-        } catch (error) {
-          if (signal?.aborted || isGlobalDataLoadFailure(error)) throw error
-          return { halfDays: false }
-        }
+        const { value, error } = await capabilities
+        if (!error) return value
+        if (signal?.aborted || isGlobalDataLoadFailure(error)) throw error
+        return { halfDays: false }
       }}
     >
       {({ record, editorKey, lookups }) => (
@@ -318,10 +323,9 @@ function SickLeaveEditor({ initial, halfDaysSupported }) {
   }
 
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
-  const isDraft = Boolean(record && record.status === 'DRAFT')
 
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft && !editor.pending },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: Boolean(record) && !editor.pending },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(FORM_PATHS.sickLeaveReport) },
     {
       icon: 'file-plus',
@@ -620,6 +624,16 @@ function SickLeaveEditor({ initial, halfDaysSupported }) {
           onClose={() => setDialog(null)}
         />
       )}
+      <div className="zrv-hr-sl-print-cover" aria-hidden="true">
+        <SickLeavePrintSheet
+          form={form}
+          record={record}
+          days={days}
+          single={Boolean(single)}
+          files={files}
+          language={language}
+        />
+      </div>
     </>
   )
 }

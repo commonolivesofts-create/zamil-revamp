@@ -3619,6 +3619,9 @@ paths:
                                 DIRECT_APPLICATION,
                                 EMPLOYEE_REFERRAL,
                                 JOB_BOARD,
+                                LINKEDIN,
+                                BAYT,
+                                NAUKRIGULF,
                                 RECRUITMENT_AGENCY,
                                 WALK_IN,
                                 CAMPUS_JOB_FAIR,
@@ -3700,6 +3703,9 @@ paths:
                 DIRECT_APPLICATION,
                 EMPLOYEE_REFERRAL,
                 JOB_BOARD,
+                LINKEDIN,
+                BAYT,
+                NAUKRIGULF,
                 RECRUITMENT_AGENCY,
                 WALK_IN,
                 CAMPUS_JOB_FAIR,
@@ -12303,6 +12309,67 @@ paths:
         '503':
           $ref: '#/components/responses/WorkflowDictionaryTimeout'
   # >>> wf2:paths
+  /api/v1/workflow-v2/hubs/training-requests:
+    post:
+      operationId: submitTrainingRequestToWf2
+      tags: [Workflow Manager V2]
+      summary: Submit a TrainingHub request to Workflow Manager V2
+      description: >-
+        Creates the TrainingHub request and its Workflow Manager V2 approval record in the same
+        Oracle transaction. Requires an authenticated Zamil employee session and the session CSRF
+        token. The TrainingHub frontend origin must be explicitly configured in AUTH_ALLOWED_ORIGINS.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [personId, sessionId, reason]
+              properties:
+                personId:
+                  type: integer
+                  minimum: 1
+                sessionId:
+                  type: integer
+                  minimum: 1
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+      responses:
+        '201':
+          description: Training request created and queued for Workflow Manager V2 approval.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [requestId]
+                        properties:
+                          requestId:
+                            type: integer
+                            minimum: 1
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/WorkflowNotFound'
+        '409':
+          description: Training Request approval is not live or the request conflicts with current business state.
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/record-workflow:
     get:
       operationId: getWf2RecordWorkflow
@@ -15498,7 +15565,7 @@ paths:
       tags:
         - Workflow Manager V2
       summary: Workflow e-mails
-      description: 'E-mails written with each step (one per recipient), newest first. PENDING: waiting to be sent; FAILED: delivery failed (retry); SENT; CANCELLED. Requires `WORKFLOW_MANAGER_V2.RECOVERY:MANAGE`.'
+      description: 'E-mails written with each step (one per recipient), newest first. PENDING: waiting to be sent; SENDING: being sent now (an attempt cut off for 10 minutes is queued again); FAILED: delivery failed (retry); SENT; CANCELLED. Requires `WORKFLOW_MANAGER_V2.RECOVERY:MANAGE`.'
       security:
         - sessionCookie: []
       parameters:
@@ -15509,6 +15576,7 @@ paths:
           schema:
             enum:
               - PENDING
+              - SENDING
               - SENT
               - FAILED
               - CANCELLED
@@ -15849,6 +15917,8 @@ paths:
               - APPROVED
               - REJECTED
               - CANCELLED
+              - WITHDRAWN
+              - SUPERSEDED
         - name: formId
           in: query
           schema:
@@ -15985,6 +16055,8 @@ paths:
               - APPROVED
               - REJECTED
               - CANCELLED
+              - WITHDRAWN
+              - SUPERSEDED
         - name: formId
           in: query
           schema:
@@ -16357,6 +16429,74 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/global:
+    get:
+      operationId: wf2GetGlobalTemplates
+      tags:
+        - Workflow Manager V2
+      summary: Global email templates summary
+      description: Active global template assignments across all 12 workflow events and coverage across active workflows. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW`.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Global template coverage summary
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/global-standard:
+    post:
+      operationId: wf2ApplyGlobalStandard
+      tags:
+        - Workflow Manager V2
+      summary: Apply unified global email format to all forms
+      description: Ensures standardized Zamil Corporate Design System global templates exist for all workflow events and pushes them to all active and draft workflows right away. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.TEMPLATES:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                resetOverrides:
+                  type: boolean
+                overwriteCustom:
+                  type: boolean
+      responses:
+        '200':
+          description: Global email standard applied
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/templates/preview-draft:
     post:
       operationId: wf2PreviewTemplateDraft
@@ -16418,6 +16558,50 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/workflow-v2/templates/{templateId}/apply-global:
+    post:
+      operationId: wf2ApplyGlobalTemplate
+      tags:
+        - Workflow Manager V2
+      summary: Set one published template as global for all forms
+      description: Marks the active published template as global for its workflow event and updates all non-retired workflows right away. Requires `WORKFLOW_MANAGER_V2.TEMPLATES:VIEW` and `WORKFLOW_MANAGER_V2.TEMPLATES:UPDATE` and the `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/Wf2TemplateId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                resetOverrides:
+                  type: boolean
+      responses:
+        '200':
+          description: Template applied globally
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/templates/{templateId}:
@@ -19856,6 +20040,8 @@ components:
             - APPROVED
             - REJECTED
             - CANCELLED
+            - WITHDRAWN
+            - SUPERSEDED
         reference:
           type:
             - string
@@ -19992,7 +20178,17 @@ components:
           description: The signed-in administrator may reassign any open task of this request.
         canCancel:
           type: boolean
-          description: The signed-in user may cancel this request.
+          description: >-
+            The signed-in user may stop this request (POST /requests/{instanceId}/cancel).
+        cancelAs:
+          type: string
+          enum:
+            - WITHDRAW
+            - CANCEL
+          description: >-
+            What stopping it does for this user: the requester or submitter withdraws their own
+            request (status WITHDRAWN); an administrator cancels someone else's (CANCELLED). In
+            both cases the form returns to Draft and can be submitted again as a new round.
         rowVersion:
           type: integer
         rfis:
@@ -20134,12 +20330,13 @@ components:
             - 'null'
           pattern: ^[1-9][0-9]{0,18}$
         eventCode:
-          enum:
-            - TASK_ASSIGNED
-            - APPROVED
-            - REJECTED
-            - RETURNED
-            - CANCELLED
+          type: string
+          maxLength: 24
+          pattern: '^[A-Z][A-Z0-9_]{0,23}$'
+          description: >-
+            Stable notification event code. Known values include TASK_ASSIGNED, APPROVED, REJECTED,
+            RETURNED, CANCELLED, ACTIVITY_ASSIGNED and ACTIVITIES_DONE. Consumers should display
+            unrecognized well-formed codes as generic workflow updates.
         createdAt:
           type: string
           format: date-time
@@ -20180,6 +20377,7 @@ components:
         status:
           enum:
             - PENDING
+            - SENDING
             - SENT
             - FAILED
             - CANCELLED
@@ -23294,6 +23492,9 @@ components:
               DIRECT_APPLICATION,
               EMPLOYEE_REFERRAL,
               JOB_BOARD,
+              LINKEDIN,
+              BAYT,
+              NAUKRIGULF,
               RECRUITMENT_AGENCY,
               WALK_IN,
               CAMPUS_JOB_FAIR,

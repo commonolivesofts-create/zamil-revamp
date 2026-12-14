@@ -85,9 +85,11 @@ export function installOrientationTrainings(
     async findTableName(_connection, headerId) {
       return flagFor(headerId)?.tableName ?? null;
     },
-    async findHeader(_connection, table, headerId) {
+    async findHeader(_connection, table, headerId, { forUpdate = false } = {}) {
       const variant = table.tableName === 'SHARED' ? 'Y' : 'N';
       const header = headerFor(variant, headerId);
+      // A test may change the row here to simulate another request committing in between.
+      if (header && forUpdate) store.beforeHeaderLock?.(header);
       return header
         ? { ...copy(header), rawStatus: header.status, status: statusLabel(header.status) }
         : null;
@@ -116,6 +118,8 @@ export function installOrientationTrainings(
       const variant = table.tableName === 'SHARED' ? 'Y' : 'N';
       const header = headerFor(variant, input.headerId);
       if (!header) return false;
+      // Mirrors the status predicate of the UPDATE.
+      if (['Inprocess', 'Approved'].includes(statusLabel(header.status))) return false;
       Object.assign(header, input, { status: 'Draft' });
       if (store.failures.orientation.updateHeader) throw new Error('injected update failure');
       return true;
@@ -132,7 +136,7 @@ export function installOrientationTrainings(
       const variant = table.tableName === 'SHARED' ? 'Y' : 'N';
       const previous = state().headers[variant].length;
       state().headers[variant] = state().headers[variant].filter(
-        (item) => item.headerId !== headerId,
+        (item) => !(item.headerId === headerId && statusLabel(item.status) === 'Draft'),
       );
       if (store.failures.orientation.deleteHeader)
         throw new Error('injected header delete failure');
@@ -223,6 +227,25 @@ export function installOrientationTrainings(
     async findHeadUsers() {
       return [];
     },
+    async findActiveUserIdByEmployeeNumber(_connection, empNo) {
+      return (
+        store.state.users.find(
+          (user) => String(user.employeeNumber) === String(empNo) && user.status !== 'DISABLED',
+        )?.userId ?? null
+      );
+    },
+    async findEmployeeEmail(_connection, empNo) {
+      return (
+        store.state.orientationEmails?.[empNo] ??
+        store.state.users.find((user) => String(user.employeeNumber) === String(empNo))?.email ??
+        null
+      );
+    },
+    async findUserEmail(_connection, userId) {
+      const user = store.state.users.find((item) => String(item.userId) === String(userId));
+      if (!user) return null;
+      return user.email ?? store.state.orientationEmails?.[user.employeeNumber] ?? null;
+    },
     async lockScheduleHeader(_connection, headerId) {
       return Boolean(headerFor('N', headerId));
     },
@@ -242,13 +265,48 @@ export function installOrientationTrainings(
         (item) => item.headerId === headerId && item.lineId === lineId,
       );
       if (!line) return null;
-      return { ...copy(line), headerStatus: headerFor('N', headerId)?.status };
+      const header = headerFor('N', headerId);
+      return {
+        ...copy(line),
+        activity: line.department,
+        empNo: header?.empNo ?? null,
+        empname: header?.empname ?? null,
+        reference: header?.reference ?? null,
+        createdBy: header?.createdBy ?? null,
+        headerStatus: header?.status,
+      };
     },
     async setActivityOutcome(_connection, { headerId, lineId, outcome, remarks, actedBy }) {
       const line = state().lines.N.find(
         (item) => item.headerId === headerId && item.lineId === lineId,
       );
       Object.assign(line, { activityStatus: outcome, activityRemarks: remarks, actedBy });
+      return true;
+    },
+    async rescheduleActivity(
+      _connection,
+      { headerId, lineId, fromDate, toDate, orientationDays: days, remarks, actedBy },
+    ) {
+      const line = state().lines.N.find(
+        (item) => item.headerId === headerId && item.lineId === lineId,
+      );
+      Object.assign(line, { fromDate, toDate, orientationDays: days, remarks, actedBy });
+      return true;
+    },
+    async delegateActivity(
+      _connection,
+      { headerId, lineId, trainerEmpNo, trainerName, remarks, actedBy },
+    ) {
+      const line = state().lines.N.find(
+        (item) => item.headerId === headerId && item.lineId === lineId,
+      );
+      Object.assign(line, {
+        departmentHeadEmpNo: trainerEmpNo,
+        headEmpNo: trainerEmpNo,
+        departmentHead: trainerName,
+        remarks,
+        actedBy,
+      });
       return true;
     },
     async activityProgress(_connection, headerId) {

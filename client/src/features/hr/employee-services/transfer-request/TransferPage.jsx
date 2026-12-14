@@ -35,10 +35,12 @@ import {
 } from '../shared/hrEmployeeServicesText.js'
 import { hrEmployeeServices } from '../shared/hrEmployeeServicesService.js'
 import { ES_PATHS } from '../shared/employeeServicesPaths.js'
-import { NO_IDENTIFY, useEmployeeServicesUser } from '../shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../shared/noIdentify.js'
+import { useEmployeeServicesUser } from '../shared/useEmployeeServicesUser.js'
 import { warmEmployeeList } from '../shared/employeeList.js'
 import { lockedStepsOf, problemsInStep } from '../shared/stepGating.js'
 import '@/styles/hr-employee-services.css'
+import '@/styles/hr-transfer-print.css'
 import {
   TRANSFER_ROUTE,
   blankTransfer,
@@ -50,6 +52,7 @@ import {
   withDestinationJob,
   withTransferEmployee,
 } from './transferModel.js'
+import TransferPrintSheet from './TransferPrintSheet.jsx'
 
 const BASE = ES_PATHS.transfer
 const service = hrEmployeeServices.transfers
@@ -118,7 +121,6 @@ function TransferEditor({ lookups, record, user }) {
   const locked = isTransferLocked(saved?.status) || !canWrite
   const moves = transferMoves(employee, form.to)
   const status = saved?.status ?? 'DRAFT'
-  const isDraft = Boolean(saved && saved.status === 'DRAFT')
   const today = businessToday()
   const days = form.effectiveDate ? daysBetween(today, form.effectiveDate) : null
   const requester = saved?.requestedBy ?? {
@@ -318,7 +320,7 @@ function TransferEditor({ lookups, record, user }) {
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
 
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft && !editor.pending },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: Boolean(saved) && !editor.pending },
     { icon: 'chart-column', label: T.tools.report, onClick: () => leave(ES_PATHS.transferReport) },
     { icon: 'file-plus', label: T.tools.newTransfer, onClick: () => leave(BASE) },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },
@@ -932,6 +934,36 @@ function TransferEditor({ lookups, record, user }) {
           onClose={() => setDialog(null)}
         />
       )}
+      <div className="zrv-hr-trf-print-cover" aria-hidden="true">
+        <TransferPrintSheet
+          employeeName={employee?.name}
+          employeeNumber={employee?.employeeNumber}
+          jobTitle={currentOf.jobTitleCode}
+          requestNo={saved?.transferNumber}
+          statusLabel={C.status[status] || status}
+          requestDate={form.requestDate}
+          effectiveDate={form.effectiveDate}
+          current={{
+            jobTitle: currentOf.jobTitleCode,
+            section: currentOf.sectionCode,
+            department: currentOf.departmentCode,
+          }}
+          target={{
+            jobTitle: targetOf.jobTitleCode,
+            section: targetOf.sectionCode,
+            department: targetOf.departmentCode,
+          }}
+          moveLabels={moves.map((key) => T.card.move[key])}
+          company={nameIn(lookups.companies, form.companyCode)}
+          bloodType={form.bloodType}
+          director={director ?? {}}
+          salaryChange={form.salaryChange}
+          budgetedSalary={form.budgetedSalary}
+          requester={requester}
+          approvals={approvals}
+          office={officeItems}
+        />
+      </div>
     </>
   )
 }

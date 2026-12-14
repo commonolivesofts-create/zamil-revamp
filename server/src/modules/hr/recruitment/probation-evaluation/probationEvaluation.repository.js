@@ -110,12 +110,13 @@ export async function listLines(connection, headerId) {
 }
 
 /** Ownership, status and evaluated employee of one evaluation, for record-level access checks. */
-export async function findAccessFacts(connection, headerId) {
+/** `forUpdate` locks the header so a write sees the status a concurrent submit committed. */
+export async function findAccessFacts(connection, headerId, { forUpdate = false } = {}) {
   const [row] = await rows(
     connection,
     `SELECT CREATED_BY, REQUEST_STATUS, EMP_NUMBER
        FROM XXZP.XXZP_PAF_PROBATION_HEADER
-      WHERE HEADER_ID = :headerId`,
+      WHERE HEADER_ID = :headerId${forUpdate ? ' FOR UPDATE' : ''}`,
     { headerId },
     { CREATED_BY: ID },
   );
@@ -158,7 +159,10 @@ export async function isSameDepartment(connection, { actorEmployeeNumber, subjec
   return result.length > 0;
 }
 
-/** The legacy edit save: the total and both comments; every other column keeps its value. */
+/**
+ * The legacy edit save: the total and both comments; every other column keeps its value. Only an
+ * editable (Draft/Rejected) evaluation is written: the status is part of the statement.
+ */
 export async function updateHeader(connection, header) {
   const result = await connection.execute(
     `UPDATE XXZP.XXZP_PAF_PROBATION_HEADER
@@ -167,7 +171,8 @@ export async function updateHeader(connection, header) {
             APPROVED_BY_CMNT = NVL(:approvedComment, '-'),
             UPDATED_AT = SYSDATE,
             UPDATED_BY = :updatedBy
-      WHERE HEADER_ID = :headerId`,
+      WHERE HEADER_ID = :headerId
+        AND UPPER(REQUEST_STATUS) IN ('DRAFT', 'REJECTED')`,
     commentBinds(header),
   );
   return result.rowsAffected === 1;
@@ -201,7 +206,8 @@ export async function deleteEvaluation(connection, headerId) {
     { headerId },
   );
   const result = await connection.execute(
-    `DELETE FROM XXZP.XXZP_PAF_PROBATION_HEADER WHERE HEADER_ID = :headerId`,
+    `DELETE FROM XXZP.XXZP_PAF_PROBATION_HEADER
+      WHERE HEADER_ID = :headerId AND REQUEST_STATUS = 'DRAFT'`,
     { headerId },
   );
   return result.rowsAffected === 1;

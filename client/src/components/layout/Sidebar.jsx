@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { NavLink, useLocation } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
@@ -297,7 +297,7 @@ function isMobileViewport() {
 // -----------------------------------------------------
 // Main Sidebar
 // -----------------------------------------------------
-export default function Sidebar({ mobileOpen, onMobileClose }) {
+function Sidebar({ mobileOpen, onMobileClose }) {
   const [isMobile, setIsMobile] = useState(isMobileViewport)
 
   // Update mobile state only when the media query changes.
@@ -330,12 +330,15 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
   // number. This also supports new requests after clearing.
   const processedReveal = useRef(null)
 
-  // Authorized navigation remains the source of truth.
-  const sections = authorizedNavigation(access)
+  // Authorized navigation remains the source of truth. Memoized on the permission context, so
+  // the list keeps its identity between renders (the reveal effect depends on it).
+  const sections = useMemo(() => authorizedNavigation(access), [access])
 
-  const demoSections = templateDemosAvailable(status)
-    ? orvexaNavigation.filter((section) => section.items?.length)
-    : []
+  const demosAvailable = templateDemosAvailable(status)
+  const demoSections = useMemo(
+    () => (demosAvailable ? orvexaNavigation.filter((section) => section.items?.length) : []),
+    [demosAvailable],
+  )
 
   const currentRoute = findAppRoute(pathname)
 
@@ -353,9 +356,34 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
   // Existing flyout state.
   const [flyoutState, setFlyoutState] = useState(null)
   const flyoutAnchor = useRef(null)
-  const [hoverOpen, setHoverOpen] = useState(false)
-  const [pointerDismissed, setPointerDismissed] = useState(false)
+  // Hover state only toggles two classes on the sidebar element. It lives in refs and is written
+  // to the DOM directly, so moving the mouse over the rail does not re-render the navigation.
+  const sidebarRef = useRef(null)
+  const hoverOpen = useRef(false)
+  const pointerDismissed = useRef(false)
   const hoverCloseTimer = useRef(null)
+  const applyHoverClasses = useCallback(() => {
+    const node = sidebarRef.current
+    if (!node) return
+    node.classList.toggle('is-hover-open', hoverOpen.current)
+    node.classList.toggle('is-pointer-dismissed', pointerDismissed.current)
+  }, [])
+  const setHoverOpen = useCallback(
+    (value) => {
+      hoverOpen.current = value
+      applyHoverClasses()
+    },
+    [applyHoverClasses],
+  )
+  const setPointerDismissed = useCallback(
+    (value) => {
+      pointerDismissed.current = value
+      applyHoverClasses()
+    },
+    [applyHoverClasses],
+  )
+  // A re-render rewrites className (when it changes); put the hover classes back each time.
+  useLayoutEffect(applyHoverClasses)
 
   const flyout =
     flyoutState && flyoutState.pathname === pathname && (!isMobile || mobileOpen)
@@ -404,7 +432,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
         })
       }
     },
-    [clearNavigationReveal],
+    [clearNavigationReveal, setHoverOpen],
   )
 
   useEffect(
@@ -614,10 +642,11 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
 
       {/* Existing sidebar */}
       <aside
+        ref={sidebarRef}
         id="sidebar"
         className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r transition-[width,transform] duration-300 lg:translate-x-0 ${
           mobileOpen ? 'mobile-open' : ''
-        }${hoverOpen ? ' is-hover-open' : ''}${pointerDismissed ? ' is-pointer-dismissed' : ''}${flyoutItems.length ? ' has-flyout' : ''}`}
+        }${flyoutItems.length ? ' has-flyout' : ''}`}
         aria-label="Primary navigation"
         onPointerEnter={(event) => {
           if (event.pointerType === 'mouse') {
@@ -869,3 +898,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
     </>
   )
 }
+
+// Memoized: AdminLayout state that the navigation does not use (command palette, customizer,
+// notices) no longer re-renders it.
+export default memo(Sidebar)

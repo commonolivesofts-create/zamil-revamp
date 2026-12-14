@@ -1,6 +1,6 @@
 // Relative imports keep this module loadable by the Node-native tests.
 import { apiConfig } from '../../config/apiConfig.js'
-import { emitApiActivity, emitApiUnavailable, emitApiUnauthorized } from './apiEvents.js'
+import { emitApiActivity, emitApiUnavailable, emitApiUnauthorized, clearGlobalApiUnavailable } from './apiEvents.js'
 import { csrfStore as defaultCsrfStore } from './csrfStore.js'
 import { toast } from '../../components/feedback/toastStore.js'
 
@@ -397,6 +397,7 @@ export function createApiClient({
       }
       const result = await parseSuccess(response, responseType)
       if (notifyUnauthorized) emitApiActivity()
+      clearGlobalApiUnavailable()
       return result
     } catch (error) {
       if (error instanceof ApiError) throw error

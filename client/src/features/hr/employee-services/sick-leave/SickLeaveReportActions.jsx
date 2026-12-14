@@ -6,8 +6,9 @@ import { FORM_PATHS } from '../shared/employeeServicesPaths.js'
 import { isEditable } from '../shared/formRecords.js'
 import { sickLeaveFormFromRecord } from './sickLeaveModel.js'
 import { sickLeaveService } from './sickLeaveService.js'
-import SickLeavePreview from './SickLeavePreview.jsx'
-import { usePrintSickLeave } from './printSickLeave.js'
+import '@/styles/hr-sick-leave-print.css'
+import SickLeavePrintSheet from './SickLeavePrintSheet.jsx'
+import { useDownloadSickLeave } from './printSickLeave.js'
 
 const RESOURCE = 'HR.SICK_LEAVE'
 const singleOf = (form) => Boolean(form.fromDate && form.fromDate === form.toDate)
@@ -22,8 +23,12 @@ export function SickLeaveReportActions({ row, language = 'bi', previewRecord = n
   const status = previewRecord?.status ?? row.status
   const canWrite = permissions.can(`${RESOURCE}:UPDATE`)
 
-  const printer = usePrintSickLeave()
-  const { printing, printError } = printer
+  // The Download action pulls the real attachment files, so it is given the
+  // authorized per-file loader; Print stays a browser dialog of the request.
+  const printer = useDownloadSickLeave((file) =>
+    sickLeaveService.downloadAttachment(row.leaveId, file.attachmentId),
+  )
+  const { printing, printError, downloading } = printer
 
   const printRequest = async (event) => {
     event.stopPropagation()
@@ -42,6 +47,18 @@ export function SickLeaveReportActions({ row, language = 'bi', previewRecord = n
     }
   }
 
+  const downloadRequest = async (event) => {
+    event.stopPropagation()
+    if (downloading || printing) return
+    printer.setPrintError('')
+    try {
+      const record = previewRecord ?? (await sickLeaveService.getById(row.leaveId))
+      await printer.downloadRequest(record)
+    } catch {
+      printer.setPrintError('Could not load this request for download. Try again.')
+    }
+  }
+
   return (
     <div className="zrv-ir-sick-leave-actions">
       {canWrite && isEditable(status) && (
@@ -57,6 +74,18 @@ export function SickLeaveReportActions({ row, language = 'bi', previewRecord = n
         </Link>
       )}
       {permissions.can(`${RESOURCE}:VIEW`) && (
+        <Link
+          className="zrv-ir-btn"
+          to={`/${FORM_PATHS.sickLeave}/${encodeURIComponent(row.leaveId)}`}
+          onClick={(event) => event.stopPropagation()}
+          aria-label={`View sick leave request ${reference}`}
+          title={`View sick leave request ${reference}`}
+        >
+          <OrvexaIcon name="eye" size={15} />
+          <span>View</span>
+        </Link>
+      )}
+      {permissions.can(`${RESOURCE}:VIEW`) && (
         <button
           type="button"
           className="zrv-ir-btn zrv-ir-btn--primary zrv-ir-sick-leave-print-btn"
@@ -69,6 +98,19 @@ export function SickLeaveReportActions({ row, language = 'bi', previewRecord = n
           <span>{printing ? 'Preparing' : 'Print'}</span>
         </button>
       )}
+      {permissions.can(`${RESOURCE}:VIEW`) && (
+        <button
+          type="button"
+          className="zrv-ir-btn"
+          onClick={downloadRequest}
+          disabled={downloading || printing}
+          aria-label={`${downloading ? 'Preparing' : 'Download'} sick leave request ${reference} as PDF`}
+          title={`${downloading ? 'Preparing' : 'Download'} sick leave request ${reference} as PDF`}
+        >
+          <OrvexaIcon name="download" size={15} />
+          <span>{downloading ? 'Preparing' : 'Download'}</span>
+        </button>
+      )}
       {printError && (
         <span className="zrv-ir-sick-leave-print-error" role="status">
           {printError}
@@ -76,19 +118,15 @@ export function SickLeaveReportActions({ row, language = 'bi', previewRecord = n
       )}
       {printer.printRecord &&
         createPortal(
-          <div className="zrv-hr zrv-hr--sick-leave zrv-ir-sick-leave-print" aria-hidden="true">
-            <div className="zrv-hr-body">
-              <div className="zrv-hr-side">
-                <SickLeavePreview
-                  form={sickLeaveFormFromRecord(printer.printRecord)}
-                  record={printer.printRecord}
-                  days={printer.printRecord.days}
-                  single={singleOf(sickLeaveFormFromRecord(printer.printRecord))}
-                  files={printer.printRecord.attachments}
-                  language={language}
-                />
-              </div>
-            </div>
+          <div className="zrv-hr-sl-print-cover">
+            <SickLeavePrintSheet
+              form={sickLeaveFormFromRecord(printer.printRecord)}
+              record={printer.printRecord}
+              days={printer.printRecord.days}
+              single={singleOf(sickLeaveFormFromRecord(printer.printRecord))}
+              files={printer.printRecord.attachments}
+              language={language}
+            />
           </div>,
           document.body,
         )}

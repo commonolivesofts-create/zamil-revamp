@@ -1,5 +1,18 @@
 import { sendPaginated, sendSuccess } from '../../../../shared/responses/apiResponse.js';
 
+const MIME_BY_EXT = {
+  pdf: 'application/pdf',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  txt: 'text/plain',
+};
+const mimeType = (fileName) => {
+  const ext = String(fileName).split('.').pop()?.toLowerCase();
+  return MIME_BY_EXT[ext] || 'application/octet-stream';
+};
+
 /** HTTP adapter for the Personal Requisition Form; rules live in requisition.service.js. */
 export function createRequisitionController({ requisitionService }) {
   return {
@@ -65,6 +78,23 @@ export function createRequisitionController({ requisitionService }) {
         ),
       );
     },
+    async downloadAttachment(req, res, next) {
+      try {
+        const result = await requisitionService.downloadAttachment(
+          req.auth,
+          req.params.requisitionId,
+          req.params.attachmentId,
+        );
+        res
+          .attachment(result.fileName)
+          .type(mimeType(result.fileName))
+          .set('X-Content-Type-Options', 'nosniff')
+          .set('Cache-Control', 'private, no-store')
+          .send(result.buffer);
+      } catch (error) {
+        next(error);
+      }
+    },
 
     // --- Lookups (README §8) --------------------------------------------------------------------
 
@@ -87,7 +117,7 @@ export function createRequisitionController({ requisitionService }) {
       sendSuccess(res, await requisitionService.replacementFor(req.auth, req.query.search));
     },
     async budget(req, res) {
-      sendSuccess(res, await requisitionService.budget(req.query.fullName));
+      sendSuccess(res, await requisitionService.budget(req.auth, req.query.fullName));
     },
     async filterOptions(req, res) {
       sendSuccess(res, await requisitionService.filterOptions(req.auth));

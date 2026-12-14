@@ -1,6 +1,8 @@
 import { Link } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import { COMMON_TEXT, INSIGHT_TEXT, INTERVIEW_TEXT as T } from '../shared/hrRecruitmentText.js'
+import { COMMON_TEXT } from '../shared/text/commonText.js'
+import { INSIGHT_TEXT } from '../shared/text/insightText.js'
+import { INTERVIEW_TEXT as T } from '../shared/text/interviewText.js'
 import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { HR_RECRUITMENT_ACTIONS as ACTIONS } from '../shared/hrRecruitmentActions.js'
 import { enDate } from '../shared/hrFormat.js'
@@ -283,6 +285,7 @@ export default function InterviewReportPage() {
         denseTable
         {...bulk}
         list={service.list}
+        counts={service.counts}
         create={{ permission: ACTIONS.INTERVIEW_CREATE, path: BASE, label: R.newAssessment }}
         openLabel={R.detail.open}
         empty={R.empty}

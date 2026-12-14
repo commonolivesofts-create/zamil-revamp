@@ -182,6 +182,29 @@ describe('withConnection', () => {
       { statusCode: 503 },
     );
   });
+
+  it("bounds each call by the pool's call timeout and restores the connection's own", async () => {
+    for (const [name, expected] of [
+      ['LOW', 30000],
+      ['HIGH', 120000],
+    ]) {
+      const pool = registerPool(name);
+      pool.connection.callTimeout = 5;
+      let during;
+      await withConnection(name, async (connection) => {
+        during = connection.callTimeout;
+      });
+      assert.equal(during, expected, `${name} default`);
+      assert.equal(pool.connection.callTimeout, 5, 'restored before release');
+
+      await assert.rejects(
+        withConnection(name, async () => {
+          throw new Error('NJS-123: call timeout exceeded');
+        }),
+      );
+      assert.equal(pool.connection.callTimeout, 5, 'restored after a failure too');
+    }
+  });
 });
 
 describe('withTransaction', () => {

@@ -38,6 +38,12 @@ export default function DelegationsView({ admin }) {
   const direction = !admin && params.get('direction') === 'TO_ME' ? 'TO_ME' : 'FROM_ME'
   const search = admin ? (params.get('search') ?? '') : ''
   const [searchText, setSearchText] = useState(search)
+  const [syncedSearch, setSyncedSearch] = useState(search)
+  // Browser back/forward changes the URL without remounting this page; follow it.
+  if (syncedSearch !== search) {
+    setSyncedSearch(search)
+    setSearchText(search)
+  }
   const query = { page, pageSize: PAGE_SIZE, phase, direction, search }
   const rules = useResource(`wf2-delegations:${admin}:${JSON.stringify(query)}`, (signal) => wf2Service.listDelegations(admin, query, { signal }))
   const options = useResource(`wf2-delegation-options:${admin}`, (signal) => wf2Service.delegationOptions(admin, { signal }))

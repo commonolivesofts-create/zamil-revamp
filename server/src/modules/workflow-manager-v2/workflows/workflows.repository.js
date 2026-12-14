@@ -1,5 +1,6 @@
 import oracledb from 'oracledb';
 import { flag, idOut, iso, rows, userName, UTC_NOW, yn } from '../forms/forms.repository.js';
+import { sha256 } from '../mapping/mapping.service.js';
 
 /*
  * XX_ZRV_WF2_WORKFLOWS, XX_ZRV_WF2_WORKFLOW_VERSIONS and XX_ZRV_WF2_BINDINGS. Only DRAFT versions
@@ -367,6 +368,88 @@ export async function deleteVersion(connection, versionId, { rowVersion }) {
     { versionId },
   );
   return result.rowsAffected === 1;
+}
+
+/** Email selections on active workflows (prefer PUBLISHED, falling back to latest open version). */
+export async function listActiveWorkflowEmails(connection) {
+  const result = await rows(
+    connection,
+    `SELECT v.workflow_id, v.workflow_version_id, v.lifecycle_state, v.version_no, v.config_json
+       FROM xx_zrv_wf2_workflow_versions v
+       JOIN xx_zrv_wf2_workflows w ON w.workflow_id = v.workflow_id
+      WHERE w.is_active = 'Y' AND v.lifecycle_state <> 'RETIRED'
+      ORDER BY v.workflow_id,
+        CASE v.lifecycle_state WHEN 'PUBLISHED' THEN 0 ELSE 1 END,
+        v.version_no DESC`,
+    {},
+    { WORKFLOW_ID: ID, WORKFLOW_VERSION_ID: ID, CONFIG_JSON: CLOB },
+  );
+  const byWorkflow = new Map();
+  for (const row of result) {
+    if (!byWorkflow.has(row.WORKFLOW_ID)) {
+      const cfg = JSON.parse(row.CONFIG_JSON);
+      byWorkflow.set(row.WORKFLOW_ID, {
+        workflowId: row.WORKFLOW_ID,
+        workflowVersionId: row.WORKFLOW_VERSION_ID,
+        emails: cfg.emails ?? {},
+        emailOverrides: Array.isArray(cfg.emailOverrides) ? cfg.emailOverrides : [],
+      });
+    }
+  }
+  return [...byWorkflow.values()];
+}
+
+/** Applies global template assignments across all non-retired workflow versions right away. */
+export async function applyGlobalEmails(
+  connection,
+  { eventTemplates, resetOverrides = true, actorUserId },
+) {
+  const result = await rows(
+    connection,
+    `SELECT v.workflow_id, v.workflow_version_id, v.config_json
+       FROM xx_zrv_wf2_workflow_versions v
+      WHERE v.lifecycle_state <> 'RETIRED'`,
+    {},
+    { WORKFLOW_ID: ID, WORKFLOW_VERSION_ID: ID, CONFIG_JSON: CLOB },
+  );
+  const touchedWorkflows = new Set();
+  let updatedVersions = 0;
+  const entries = Object.entries(eventTemplates ?? {});
+  if (!entries.length) return { updatedVersions: 0, updatedWorkflows: 0 };
+
+  for (const row of result) {
+    const cfg = JSON.parse(row.CONFIG_JSON);
+    const existingOverrides = Array.isArray(cfg.emailOverrides) ? cfg.emailOverrides : [];
+    const nextOverrides = resetOverrides
+      ? existingOverrides.filter((event) => !Object.hasOwn(eventTemplates, event))
+      : existingOverrides;
+    const nextEmails = { ...(cfg.emails ?? {}) };
+    let changed = nextOverrides.length !== existingOverrides.length;
+    for (const [eventCode, templateCode] of entries) {
+      if (!nextOverrides.includes(eventCode) && nextEmails[eventCode] !== templateCode) {
+        nextEmails[eventCode] = templateCode;
+        changed = true;
+      }
+    }
+    if (!changed && Object.prototype.hasOwnProperty.call(cfg, 'emailOverrides')) continue;
+    const nextConfig = { ...cfg, emails: nextEmails, emailOverrides: nextOverrides };
+    const serialized = JSON.stringify(nextConfig);
+    await connection.execute(
+      `UPDATE xx_zrv_wf2_workflow_versions
+          SET config_json = :config, config_sha256 = :sha256,
+              updated_at = ${UTC_NOW}, updated_by = :actorUserId, row_version = row_version + 1
+        WHERE workflow_version_id = :versionId`,
+      {
+        config: CLOB_IN(serialized),
+        sha256: sha256(nextConfig),
+        actorUserId,
+        versionId: row.WORKFLOW_VERSION_ID,
+      },
+    );
+    updatedVersions += 1;
+    touchedWorkflows.add(row.WORKFLOW_ID);
+  }
+  return { updatedVersions, updatedWorkflows: touchedWorkflows.size };
 }
 
 // --- bindings ---------------------------------------------------------------------------------------

@@ -1,0 +1,13 @@
+const j = await (await fetch('http://127.0.0.1:9333/json/list')).json();
+const p = j.find(t => t.type === 'page');
+const ws = new WebSocket(p.webSocketDebuggerUrl);
+await new Promise(r => ws.onopen = r);
+let id = 0; const pend = new Map();
+ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } if (m.method==='Runtime.exceptionThrown') console.log('EXC', m.params.exceptionDetails.exception?.description?.slice(0,300)); };
+const send = (method, params = {}) => new Promise(res => { const i = ++id; pend.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
+await send('Runtime.enable'); await send('Page.enable');
+await send('Page.navigate', { url: `http://localhost:8791/pagination-audit.html?doc=warningportal&scenario=normal&lang=en&t=${Date.now()}` });
+await new Promise(r => setTimeout(r, 3500));
+const r = await send('Runtime.evaluate', { expression: `JSON.stringify({href:location.href,htmlLen:document.documentElement.outerHTML.length,root:!!document.getElementById('root'),rootLen:document.getElementById('root')?.innerHTML.length,audit:!!window.__AUDIT__})`, returnByValue: true });
+console.log(r.result.result.value);
+ws.close(); process.exit(0);

@@ -134,16 +134,31 @@ export default defineConfig((context) =>
           '@': fileURLToPath(new URL('./src', import.meta.url)),
         },
       },
+      // Keep third-party license banners (/*! … @license … */) in minified chunks: the
+      // bundled Lucide icon subset carries Lucide's ISC notice this way.
+      build: {
+        rolldownOptions: { output: { comments: { legal: true } } },
+      },
       server: {
         port: DEV_PORT,
         strictPort: true,
         proxy: apiProxy,
+        headers: {
+          'X-Content-Type-Options': 'nosniff',
+          'X-Frame-Options': 'SAMEORIGIN',
+          'Referrer-Policy': 'strict-origin-when-cross-origin',
+        },
       },
       // `npm run preview` serves the production build with the same same-origin API.
       preview: {
         port: DEV_PORT,
         strictPort: true,
         proxy: apiProxy,
+        headers: {
+          'X-Content-Type-Options': 'nosniff',
+          'X-Frame-Options': 'SAMEORIGIN',
+          'Referrer-Policy': 'strict-origin-when-cross-origin',
+        },
       },
     },
     context,

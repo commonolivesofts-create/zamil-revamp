@@ -4,8 +4,9 @@
 import { ApiError, apiClient } from '../../../../services/api/apiClient.js'
 import { createListReadLimit } from '../../../../services/api/listReadLimit.js'
 import { hrRecruitmentConfig } from './hrRecruitmentConfig.js'
-import { createDemoClient } from './demo/demoClient.js'
+import { createLazyClient } from '../../../../services/api/lazyClient.js'
 import { postCounts } from '../../../../services/api/listCounts.js'
+import { readAllPages } from '../../../../services/api/readAllPages.js'
 import {
   ID_PATTERN,
   readInterview,
@@ -17,7 +18,7 @@ import {
 } from './hrRecruitmentContract.js'
 import { COMP_KEYS, SPEC_KEYS } from '../interview-assessment/interviewModel.js'
 import { BENEFIT_KEYS } from '../employment-offer/offerModel.js'
-import { INTERVIEW_TEXT } from './hrRecruitmentText.js'
+import { INTERVIEW_TEXT } from './text/interviewText.js'
 
 export const HR_BASE = '/hr/recruitment'
 export const HR_REPORTS_BASE = '/hr/reports'
@@ -348,7 +349,9 @@ function backendInterviewPayload(body) {
   }
   const result = {
     candidateName: String(body.candidateName ?? '').trim(),
-    candidateEmail: String(body.candidateEmail ?? '').trim().toLowerCase(),
+    candidateEmail: String(body.candidateEmail ?? '')
+      .trim()
+      .toLowerCase(),
     candidateSource: String(body.candidateSource ?? ''),
     requisitionNo: String(body.requisitionNumber ?? '').trim(),
     positionName: String(body.positionTitle ?? '').trim(),
@@ -459,9 +462,7 @@ const backendOfferStatus = (value) =>
     sent: 'SENT',
     accepted: 'ACCEPTED',
     completed: 'COMPLETED',
-  })[
-    String(value).trim().toLowerCase()
-  ] ?? 'INCOMPLETE'
+  })[String(value).trim().toLowerCase()] ?? 'INCOMPLETE'
 const offerText = (value) => (value == null || value === '-' ? '' : String(value))
 
 function offerRecord(data) {
@@ -925,7 +926,13 @@ export function createInterviewService({ client }) {
     interviewRecord((await client.get(`${INTERVIEWS_BASE}/${segment(id)}`, { signal })).data)
   return Object.freeze({
     async getLookups({ signal } = {}) {
-      const keys = ['nationalities', 'requisitions', 'employees', 'payrollUnits', 'candidateSources']
+      const keys = [
+        'nationalities',
+        'requisitions',
+        'employees',
+        'payrollUnits',
+        'candidateSources',
+      ]
       const results = await Promise.allSettled([
         client.get(`${INTERVIEWS_BASE}/lookups/nationalities`, { signal }),
         client.get(`${INTERVIEWS_BASE}/lookups/requisitions`, { signal }),
@@ -1053,9 +1060,29 @@ export function createInterviewService({ client }) {
   })
 }
 
-export function createOfferService({ client }) {
+// Titles, business units and allowance values change rarely, so an open of the offer form
+// reuses the last answer for this long instead of sending 8 of its 10 lookup requests again.
+// The candidate lists are always fresh: who has been offered changes as HR works.
+const OFFER_STATIC_LOOKUP_TTL_MS = 10 * 60 * 1000
+
+export function createOfferService({ client, now = () => Date.now() }) {
   const getById = async (id, { signal, retryRead } = {}) =>
     offerRecord((await client.get(`${OFFERS_BASE}/${segment(id)}`, { signal, retryRead })).data)
+  // Shared across opens, so not tied to one page's signal; a failure is forgotten at once.
+  const staticLookups = new Map()
+  const staticLookup = (path, params) => {
+    const key = `${path}?${JSON.stringify(params ?? {})}`
+    const cached = staticLookups.get(key)
+    if (cached && now() - cached.at < OFFER_STATIC_LOOKUP_TTL_MS) return cached.request
+    const request = client
+      .get(`${OFFERS_BASE}/lookups/${path}`, params ? { params } : {})
+      .catch((error) => {
+        if (staticLookups.get(key)?.request === request) staticLookups.delete(key)
+        throw error
+      })
+    staticLookups.set(key, { at: now(), request })
+    return request
+  }
   return Object.freeze({
     async getLookups({ signal } = {}) {
       const allowanceEntries = Object.entries(OFFER_ALLOWANCE_TYPES)
@@ -1072,14 +1099,9 @@ export function createOfferService({ client }) {
           params: { excludeOffered: true },
           signal,
         }),
-        client.get(`${OFFERS_BASE}/lookups/titles`, { signal }),
-        client.get(`${OFFERS_BASE}/lookups/business-units`, { signal }),
-        ...allowanceEntries.map(([, type]) =>
-          client.get(`${OFFERS_BASE}/lookups/allowances`, {
-            params: { type },
-            signal,
-          }),
-        ),
+        staticLookup('titles'),
+        staticLookup('business-units'),
+        ...allowanceEntries.map(([, type]) => staticLookup('allowances', { type })),
       ]
       const results = await Promise.allSettled(requests)
       if (signal?.aborted)
@@ -1130,7 +1152,11 @@ export function createOfferService({ client }) {
       )
       const eligibleInterviewNos = new Set(
         (Array.isArray(data[1]) ? data[1] : [])
-          .map((item) => String(item?.intNo ?? '').trim().toLowerCase())
+          .map((item) =>
+            String(item?.intNo ?? '')
+              .trim()
+              .toLowerCase(),
+          )
           .filter(Boolean),
       )
       const existingOfferInterviewNos = Object.freeze(
@@ -1221,7 +1247,8 @@ export function createOfferService({ client }) {
               {
                 en: String(row.en ?? ''),
                 ar: String(row.ar ?? ''),
-                autoArabic: typeof row.autoArabic === 'boolean' ? row.autoArabic : Boolean(row.linked),
+                autoArabic:
+                  typeof row.autoArabic === 'boolean' ? row.autoArabic : Boolean(row.linked),
               },
             ]
           }),
@@ -1266,7 +1293,9 @@ export function createOfferService({ client }) {
       return (await client.post(`${OFFERS_BASE}/${segment(id)}/send`, body)).data
     },
     async getSentVersion(id, versionNo) {
-      const { data } = await client.get(`${OFFERS_BASE}/${segment(id)}/versions/${segment(versionNo)}`)
+      const { data } = await client.get(
+        `${OFFERS_BASE}/${segment(id)}/versions/${segment(versionNo)}`,
+      )
       return offerRecord({ ...data.snapshot, offerNumber: data.offerNumber })
     },
     // New-hire journey (HR only): eligibility, the matching EBS employees and the linked
@@ -1609,6 +1638,31 @@ export function createOrientationService({ client }) {
       const result = await client.put(
         `${ORIENTATION_BASE}/${segment(headerId)}/lines/${segment(lineId)}/outcome`,
         { outcome, remarks },
+      )
+      return result.data
+    },
+    async rescheduleActivity(headerId, lineId, { fromDate, toDate = '', remarks = '' }) {
+      const result = await client.put(
+        `${ORIENTATION_BASE}/${segment(headerId)}/lines/${segment(lineId)}/reschedule`,
+        { fromDate, toDate, remarks },
+      )
+      return result.data
+    },
+    async activityTrainers({ signal } = {}) {
+      const result = await client.get(`${ORIENTATION_BASE}/activities/trainers`, { signal })
+      return Array.isArray(result.data)
+        ? result.data.map((item) =>
+            Object.freeze({
+              empNo: String(item.empNo),
+              fullName: String(item.fullName),
+            }),
+          )
+        : []
+    },
+    async delegateActivity(headerId, lineId, { trainerEmpNo, remarks = '' }) {
+      const result = await client.put(
+        `${ORIENTATION_BASE}/${segment(headerId)}/lines/${segment(lineId)}/delegate`,
+        { trainerEmpNo, remarks },
       )
       return result.data
     },
@@ -2067,25 +2121,30 @@ export function createReportService({ client }) {
       const { data } = await client.get(`${PERIODWISE_BASE}/lookups/departments`, { signal })
       return readReportDepartments(data)
     },
-    // Every row of the filtered set (CSV export and printing), page by page.
+    // Every row of the filtered set (CSV export and printing); pages after the first are read a
+    // few at a time.
     async allRows(filters, { signal } = {}) {
-      const rows = []
-      for (let page = 1; page <= EXPORT_MAX_PAGES; page += 1) {
-        const result = await periodwiseEmployees(
-          { ...filters, page, pageSize: EXPORT_PAGE_SIZE },
-          { signal },
-        )
-        rows.push(...result.rows)
-        if (!result.pagination.hasNextPage) return Object.freeze(rows)
-      }
-      throw new ApiError('The report is too large to export at once; narrow the filters.', {
-        code: 'REPORT_TOO_LARGE',
-      })
+      const rows = await readAllPages(
+        (page) => periodwiseEmployees({ ...filters, page, pageSize: EXPORT_PAGE_SIZE }, { signal }),
+        {
+          itemsOf: (result) => result.rows,
+          maxPages: EXPORT_MAX_PAGES,
+          tooLarge: () =>
+            new ApiError('The report is too large to export at once; narrow the filters.', {
+              code: 'REPORT_TOO_LARGE',
+            }),
+        },
+      )
+      return Object.freeze(rows)
     },
   })
 }
 
 // The one switch between demo data and the real API.
+// Demo adapter: loaded only when demo mode is on (a separate chunk), see lazyClient.js.
+const createDemoClient = () =>
+  createLazyClient(() => import('./demo/demoClient.js').then((mod) => mod.createDemoClient()))
+
 export function selectClient({ demo, api = apiClient, createDemo = createDemoClient } = {}) {
   return demo ? createDemo() : api
 }

@@ -42,8 +42,11 @@ export async function buildOfferLetterPdf(source) {
     const pageHeight = pdf.internal.pageSize.getHeight()
     const imageHeight = (canvas.height * pageWidth) / canvas.width
     const image = canvas.toDataURL('image/jpeg', 0.92)
-    // A letter taller than one page continues on the next page.
-    for (let offset = 0; offset < imageHeight; offset += pageHeight) {
+    // A letter taller than one page continues on the next page. The epsilon
+    // guard stops a floating-point remainder from emitting a trailing page
+    // that is blank apart from a sliver of the previous content.
+    const epsilon = 0.5
+    for (let offset = 0; offset < imageHeight - epsilon; offset += pageHeight) {
       if (offset > 0) pdf.addPage()
       pdf.addImage(image, 'JPEG', 0, -offset, pageWidth, imageHeight)
     }

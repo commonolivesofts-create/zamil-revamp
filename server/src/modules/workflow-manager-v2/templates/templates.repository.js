@@ -252,6 +252,68 @@ export async function findPublishedByCode(connection, templateCode) {
     : null;
 }
 
+/** Active published templates ordered newest-published first (used for global resolution). */
+export async function findPublishedTemplates(connection) {
+  const result = await rows(
+    connection,
+    `SELECT ${VERSION_COLUMNS}, v.config_json, t.template_code, t.template_name, t.event_code, t.is_active
+       FROM xx_zrv_wf2_templates t
+       JOIN xx_zrv_wf2_template_versions v ON v.template_id = t.template_id AND v.lifecycle_state = 'PUBLISHED'
+      WHERE t.is_active = 'Y'
+      ORDER BY v.published_at DESC NULLS LAST, v.version_no DESC`,
+    {},
+    VERSION_FETCH,
+  );
+  return result.map((row) => ({
+    ...mapVersion(row),
+    templateCode: row.TEMPLATE_CODE,
+    templateName: row.TEMPLATE_NAME,
+    eventCode: row.EVENT_CODE,
+    isActive: flag(row.IS_ACTIVE),
+    config: JSON.parse(row.CONFIG_JSON),
+  }));
+}
+
+/** Global active published template for one workflow event (config.isGlobal === true), or null. */
+export async function findGlobalByEvent(connection, eventCode) {
+  const result = await rows(
+    connection,
+    `SELECT ${VERSION_COLUMNS}, v.config_json, t.template_code, t.template_name, t.event_code, t.is_active
+       FROM xx_zrv_wf2_templates t
+       JOIN xx_zrv_wf2_template_versions v ON v.template_id = t.template_id AND v.lifecycle_state = 'PUBLISHED'
+      WHERE t.is_active = 'Y' AND t.event_code = :eventCode
+      ORDER BY v.published_at DESC NULLS LAST, v.version_no DESC`,
+    { eventCode },
+    VERSION_FETCH,
+  );
+  for (const row of result) {
+    const config = JSON.parse(row.CONFIG_JSON);
+    if (config?.isGlobal === true) {
+      return {
+        ...mapVersion(row),
+        templateCode: row.TEMPLATE_CODE,
+        templateName: row.TEMPLATE_NAME,
+        eventCode: row.EVENT_CODE,
+        isActive: flag(row.IS_ACTIVE),
+        config,
+      };
+    }
+  }
+  return null;
+}
+
+/** Map eventCode → active published global template (config.isGlobal === true). */
+export async function findGlobalPublishedByEvents(connection) {
+  const items = await findPublishedTemplates(connection);
+  const map = new Map();
+  for (const item of items) {
+    if (item.config?.isGlobal === true && !map.has(item.eventCode)) {
+      map.set(item.eventCode, item);
+    }
+  }
+  return map;
+}
+
 /**
  * The published version of each template code, in one round trip (a submission pins every e-mail
  * of its workflow): Map code → { templateVersionId, isActive }. Codes without one are absent.
@@ -330,4 +392,25 @@ export async function userEmail(connection, userId) {
     { userId },
   );
   return row?.EMAIL ?? null;
+}
+
+/** Map userId → e-mail address of several accounts in one round trip (same rule as userEmail). */
+export async function userEmails(connection, userIds) {
+  const ids = [...new Set(userIds.map(String))];
+  const found = new Map();
+  for (let start = 0; start < ids.length; start += 500) {
+    const chunk = ids.slice(start, start + 500);
+    const binds = Object.fromEntries(chunk.map((id, i) => [`u${i}`, id]));
+    const result = await rows(
+      connection,
+      `SELECT u.user_id, MAX(e.email_address) AS email FROM xx_zrv_users u
+         JOIN xx_digi_emp_master e ON e.employee_number = u.employee_number
+        WHERE u.user_id IN (${chunk.map((_, i) => `:u${i}`).join(', ')})
+        GROUP BY u.user_id`,
+      binds,
+      { USER_ID: ID },
+    );
+    for (const row of result) if (row.EMAIL) found.set(String(row.USER_ID), row.EMAIL);
+  }
+  return found;
 }

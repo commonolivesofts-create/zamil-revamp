@@ -2,8 +2,10 @@ import { formHandlerRegistry } from '../../../workflow-manager-v2/integration/fo
 import { parsePermission } from '../../../access-control/authorization.service.js';
 import * as defaultRepository from './probationEvaluation.repository.js';
 
-// The guide's suggested code; the Oracle TEST catalog could not be verified.
-export const PROBATION_FORM_CODE = 'PROBATION_EVALUATION';
+// Matches the registered Workflow V2 form code (xx_zrv_wf2_forms) and the
+// HR.PROBATION_EVALUATIONS permission. The plural form is also what every other
+// HR form uses (INTERVIEW_ASSESSMENTS, ORIENTATION_TRAININGS, ...).
+export const PROBATION_FORM_CODE = 'PROBATION_EVALUATIONS';
 
 const PROBATION_VIEW = parsePermission('HR.PROBATION_EVALUATIONS', 'VIEW');
 
@@ -35,7 +37,8 @@ export function createProbationEvaluationWorkflowHandler({
 
     async canView(connection, { userId, recordKey }) {
       const headerId = headerIdOf(recordKey);
-      if (!headerId || !(await holds(userId, PROBATION_VIEW))) return false;
+      // On the engine's connection (see authorizationService.holds: never a second one).
+      if (!headerId || !(await holds(userId, PROBATION_VIEW, { connection }))) return false;
       const facts = await repository.findAccessFacts(connection, headerId);
       if (!facts) return false;
 
@@ -66,6 +69,7 @@ export function createProbationEvaluationWorkflowHandler({
         REJECTED: 'REJECTED',
         RETURNED: 'DRAFT',
         CANCELLED: 'DRAFT',
+        WITHDRAWN: 'DRAFT',
       }[status];
       if (!stored) throw new Error(`Probation Evaluation does not support the status ${status}.`);
       const updated = await repository.setWorkflowStatus(connection, headerIdOf(recordKey), stored);

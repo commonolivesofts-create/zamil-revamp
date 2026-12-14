@@ -167,6 +167,11 @@ export const designSchema = Joi.object({
   emails: Joi.object()
     .pattern(Joi.string().valid(...TEMPLATE_EVENTS), code(80))
     .default({}),
+  // Events explicitly overridden by this workflow rather than using the Global Email standard.
+  emailOverrides: Joi.array()
+    .items(Joi.string().valid(...TEMPLATE_EVENTS))
+    .max(20)
+    .default([]),
 });
 
 const bindingSchema = Joi.object({

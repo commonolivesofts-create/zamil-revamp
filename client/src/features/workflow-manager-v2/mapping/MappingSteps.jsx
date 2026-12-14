@@ -25,6 +25,9 @@ import ObjectPicker from './ObjectPicker.jsx'
 import { ColumnSelect, KeyColumns, TypeBadge } from './ColumnParts.jsx'
 import { columnsOf } from './useSourceDetails.js'
 
+// Stable filter for ColumnSelect (an inline function would defeat its memoized list).
+const isTextColumn = (column) => column.type === 'STRING'
+
 // The six steps of the guided form-mapping editor. Each step edits the plain mapping config
 // (`config` / `onChange(next)`); `details` holds the dictionary description of every source.
 
@@ -767,7 +770,7 @@ export function StatusStep({ config, onChange, details, readOnly }) {
             columns={columns}
             value={config.status.column}
             disabled={readOnly}
-            filter={(c) => c.type === 'STRING'}
+            filter={isTextColumn}
             onChange={(column) => onChange({ ...config, status: { ...config.status, column } })}
           />
         </div>

@@ -300,10 +300,14 @@ export function createMfaService({
           if (!(await authRepository.recordMfaStep(connection, { userId, step }))) {
             throw new CompletionAborted('REPLAY');
           }
-          await sessionRepository.revokeSession(connection, {
+          // Consuming the challenge is what makes completion single-use: a concurrent verify of the
+          // same challenge (a code for the next step passes the replay guard) waits on this row and
+          // then finds it already revoked, so only one session is issued.
+          const consumed = await sessionRepository.revokeSession(connection, {
             sessionId: challenge.sessionId,
             actorUserId: userId,
           });
+          if (!consumed) throw new CompletionAborted('CHALLENGE_CONSUMED');
         }
 
         const result = await issueSessionInTransaction(connection, sessionDeps, {

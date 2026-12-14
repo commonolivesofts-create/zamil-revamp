@@ -1,19 +1,35 @@
 import { LetterReportActions } from '../../employee-services/shared/LetterReportActions.jsx'
 import { LetterReportPreview } from '../../employee-services/shared/LetterReportPreview.jsx'
 import { BUSINESS_VISA_PATHS as PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
+
 import { NATIONALITIES } from './nationalities.js'
-import { RESOURCE, blankRequest, businessVisaService as service } from './businessVisaService.js'
+import {
+  RESOURCE,
+  blankRequest,
+  businessVisaService as service,
+} from './businessVisaService.js'
+
 import BusinessVisaRequestPreview from './BusinessVisaRequestPreview.jsx'
-// The report is a lazily loaded route, so the request paper styles load here.
+import BusinessVisaRequestPrintSheet from './BusinessVisaRequestPrintSheet.jsx'
+
 import '@/styles/hr-business-visa.css'
+import '@/styles/hr-business-visa-print.css'
 
 const EMPTY = blankRequest('')
-const nationality = (value) => NATIONALITIES.find((item) => item.value === value)?.label ?? value
 
-// The saved request is a flat record; the form is the same keys as a blank one.
+const nationality = (value) =>
+  NATIONALITIES.find((item) => item.value === value)?.label ?? value
+
+// Convert the saved request into the form structure.
 const formOf = (record) =>
-  Object.fromEntries(Object.keys(EMPTY).map((key) => [key, record[key] ?? EMPTY[key]]))
+  Object.fromEntries(
+    Object.keys(EMPTY).map((key) => [
+      key,
+      record[key] ?? EMPTY[key],
+    ]),
+  )
 
+// Standard on-screen preview.
 function Paper({ record, language }) {
   return (
     <BusinessVisaRequestPreview
@@ -27,8 +43,22 @@ function Paper({ record, language }) {
   )
 }
 
-// Approval decisions on business visa requests are made in the Workflow
-// Manager worklist once the form's workflow is live, not in this drawer.
+// Dedicated print/PDF document.
+function PrintPaper({ record, language }) {
+  return (
+    <div className="zrv-hr-bv-print-cover">
+      <BusinessVisaRequestPrintSheet
+        form={formOf(record)}
+        record={record}
+        divisionName={record.divisionName}
+        nationality={nationality(record.nationality)}
+        attachments={record.documents}
+        language={language}
+      />
+    </div>
+  )
+}
+
 export function BusinessVisaReportPreview({ row, onClose }) {
   return (
     <LetterReportPreview
@@ -39,8 +69,15 @@ export function BusinessVisaReportPreview({ row, onClose }) {
       loading="Loading the business visa request…"
       failed="The business visa request could not be loaded."
       moduleClass="zrv-hr--business-visa"
-      load={(signal) => service.getById(row.requestId, { signal })}
-      paper={(record, language) => <Paper record={record} language={language} />}
+      load={(signal) =>
+        service.getById(row.requestId, { signal })
+      }
+      paper={(record, language) => (
+        <Paper
+          record={record}
+          language={language}
+        />
+      )}
       actions={({ record, language }) => (
         <LetterReportActions
           row={row}
@@ -50,7 +87,12 @@ export function BusinessVisaReportPreview({ row, onClose }) {
           viewPermission={`${RESOURCE}:VIEW`}
           canEdit={(saved) => saved?.editable === true}
           loadRecord={() => service.getById(row.requestId)}
-          paper={(saved, previewLanguage) => <Paper record={saved} language={previewLanguage} />}
+          paper={(saved, previewLanguage) => (
+            <PrintPaper
+              record={saved}
+              language={previewLanguage}
+            />
+          )}
           moduleClass="zrv-hr--business-visa"
           printNoun="business visa request"
           language={language}

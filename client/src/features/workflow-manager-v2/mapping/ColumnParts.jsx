@@ -20,7 +20,11 @@ export function TypeBadge({ type, dataType }) {
  * Searchable column picker (same props as the former <select>): the button shows the chosen
  * column; the panel lists columns with name, type and key marker and filters as you type.
  */
-export function ColumnSelect({ id, label, columns, value, onChange, disabled, filter = () => true, placeholder = 'Choose a column', keyColumns = [] }) {
+// Module-level defaults keep the same identity on every render, so `allowed` stays memoized.
+const ANY_COLUMN = () => true
+const NO_KEY_COLUMNS = []
+
+export function ColumnSelect({ id, label, columns, value, onChange, disabled, filter = ANY_COLUMN, placeholder = 'Choose a column', keyColumns = NO_KEY_COLUMNS }) {
   const autoId = useId()
   const buttonId = id ?? autoId
   const [open, setOpen] = useState(false)

@@ -114,7 +114,11 @@ describe('Business visa request repository SQL', () => {
     await repo.requester(c, '100');
     assertExactBinds(c.statements);
     const reqNo = c.statements.find(({ sql }) => sql.includes('SET REQ_NO'));
-    assert.match(reqNo.sql, /:division \|\| ' - ' \|\| LPAD\(:id, 4, '0'\)/);
+    // Padded to at least 4 digits, never truncated: LPAD(:id, 4) would cut ids >= 10000.
+    assert.match(
+      reqNo.sql,
+      /:division \|\| ' - ' \|\| LPAD\(:id, GREATEST\(4, LENGTH\(:id\)\), '0'\)/,
+    );
     assert.match(
       c.statements.find(({ sql }) => sql.includes('INSERT INTO XXZP.XX_BUS_VISA_HEADER')).sql,
       /'DRAFT'/,
@@ -127,6 +131,7 @@ function fakes({ status = 'DRAFT' } = {}) {
   const header = {
     HEADER_ID: 7,
     STATUS: status,
+    CREATED_BY: '100',
     REQ_NO: 'X - 0007',
     DIVISION: '300000003618177',
     VISA_TYPE_SINGLE: 'Single',
@@ -169,7 +174,7 @@ function fakes({ status = 'DRAFT' } = {}) {
 
 describe('Business visa request service', () => {
   const actor = { userId: 11, employeeNumber: '100' };
-  const file = { originalname: 'passport copy.pdf', buffer: Buffer.from('x') };
+  const file = { originalname: 'passport copy.pdf', buffer: Buffer.from('%PDF-1.4\n') };
 
   it('creates a draft with the requester resolved by the server', async () => {
     const { service, calls } = fakes();
@@ -180,41 +185,56 @@ describe('Business visa request service', () => {
 
   it('maps a row to the API shape with the division name', async () => {
     const { service } = fakes();
-    const item = await service.get('7');
+    const item = await service.get(actor, '7');
     assert.equal(item.divisionName, 'IPP');
     assert.equal(item.visaSingle, true);
     assert.equal(item.editable, true);
-    await assert.rejects(() => service.get('8'), { statusCode: 404 });
+    await assert.rejects(() => service.get(actor, '8'), { statusCode: 404 });
+  });
+
+  it('denies cross-user access to another employee request unless HR', async () => {
+    const { service } = fakes();
+    const stranger = { userId: 22, employeeNumber: '200' };
+    await assert.rejects(() => service.get(stranger, '7'), { statusCode: 403, code: 'FORBIDDEN' });
+    await assert.rejects(() => service.update(stranger, '7', BODY), { statusCode: 403 });
+    await assert.rejects(() => service.remove(stranger, '7'), { statusCode: 403 });
+    await assert.rejects(() => service.addDocument(stranger, '7', file, ''), { statusCode: 403 });
+    await assert.rejects(() => service.removeDocument(stranger, '7', '4'), { statusCode: 403 });
   });
 
   it('in-process and approved requests are read-only', async () => {
     for (const status of ['INPROCESS', 'APPROVED']) {
       const { service, storage } = fakes({ status });
       await assert.rejects(() => service.update(actor, '7', BODY), { statusCode: 409 });
-      await assert.rejects(() => service.addDocument('7', file, ''), { statusCode: 409 });
-      await assert.rejects(() => service.removeDocument('7', '4'), { statusCode: 409 });
+      await assert.rejects(() => service.addDocument(actor, '7', file, ''), { statusCode: 409 });
+      await assert.rejects(() => service.removeDocument(actor, '7', '4'), { statusCode: 409 });
+      await assert.rejects(() => service.remove(actor, '7'), { statusCode: 409 });
       assert.deepEqual(storage.saved, []);
+      assert.deepEqual(storage.removed, []);
     }
     const { service, calls } = fakes({ status: 'REJECTED' });
     assert.deepEqual(await service.update(actor, '7', BODY), { id: '7' });
     assert.equal(calls.find(([name]) => name === 'updateHeader')[2].updatedBy, '100');
   });
 
-  it('documents: legacy types only, safe names, default name, file removed with its row', async () => {
+  it('documents: allowlisted types and magic bytes only, safe names, default name, file removed with its row', async () => {
     const { service, calls, storage } = fakes();
-    await assert.rejects(
-      () => service.addDocument('7', { originalname: 'x.exe', buffer: Buffer.from('x') }, ''),
-      {
+    for (const badFile of [
+      { originalname: 'x.exe', buffer: Buffer.from('MZ') },
+      { originalname: 'x.xml', buffer: Buffer.from('<root/>') },
+      { originalname: 'spoof.pdf', buffer: Buffer.from('<script>alert(1)</script>') },
+    ]) {
+      await assert.rejects(() => service.addDocument(actor, '7', badFile, ''), {
         statusCode: 400,
-      },
-    );
-    assert.deepEqual(await service.addDocument('7', file, ''), {
+      });
+    }
+    assert.deepEqual(await service.addDocument(actor, '7', file, ''), {
       lineId: '4',
       name: 'Document - 1',
       fileName: 'passport_copy.pdf',
     });
     assert.deepEqual(storage.saved, ['4']);
-    await service.removeDocument('7', '4');
+    await service.removeDocument(actor, '7', '4');
     assert.deepEqual(storage.removed, ['4']);
     assert.ok(calls.some(([name]) => name === 'insertDocument'));
   });
@@ -224,7 +244,7 @@ describe('Business visa request service', () => {
     storage.save = async () => {
       throw new Error('disk full');
     };
-    await assert.rejects(() => service.addDocument('7', file, 'Passport'), /disk full/);
+    await assert.rejects(() => service.addDocument(actor, '7', file, 'Passport'), /disk full/);
     assert.deepEqual(storage.removed, ['4']);
   });
 
@@ -262,7 +282,7 @@ describe('Business visa request service', () => {
       withConnection: (_pool, work) => work({}),
       withTransaction: (_pool, work) => work({}),
     });
-    assert.deepEqual(await withDocument.remove('7'), { id: '7' });
+    assert.deepEqual(await withDocument.remove(actor, '7'), { id: '7' });
     assert.deepEqual(
       calls.filter(([name]) => name === 'deleteDocuments' || name === 'deleteHeader'),
       [
@@ -273,8 +293,42 @@ describe('Business visa request service', () => {
     assert.deepEqual(storage.removed, ['4']);
   });
 
+  it('removes stored files only after the delete commits, and keeps them when it fails', async () => {
+    const { repository, storage } = fakes();
+    const events = [];
+    const committing = (fail) => async (_pool, work) => {
+      const result = await work({});
+      if (fail) throw new Error('commit failed');
+      events.push('commit');
+      return result;
+    };
+    const tracked = { ...storage, remove: async (f) => events.push(`remove ${f.attachmentId}`) };
+    const withDocuments = (withTransaction) =>
+      createBusinessVisaRequestService({
+        repository: {
+          ...repository,
+          documents: async () => [{ LINE_ID: 4, DOC_FILE_NAME: 'p.pdf' }],
+        },
+        storage: tracked,
+        withConnection: (_pool, work) => work({}),
+        withTransaction,
+      });
+
+    await withDocuments(committing(false)).remove(actor, '7');
+    await withDocuments(committing(false)).removeDocument(actor, '7', '4');
+    assert.deepEqual(events, ['commit', 'remove 4', 'commit', 'remove 4']);
+
+    events.length = 0;
+    await assert.rejects(() => withDocuments(committing(true)).remove(actor, '7'), /commit failed/);
+    await assert.rejects(
+      () => withDocuments(committing(true)).removeDocument(actor, '7', '4'),
+      /commit failed/,
+    );
+    assert.deepEqual(events, [], 'no file is removed when the rows come back');
+  });
+
   it('answers 404 when deleting a request that does not exist', async () => {
     const { service } = fakes();
-    await assert.rejects(() => service.remove('8'), { statusCode: 404 });
+    await assert.rejects(() => service.remove(actor, '8'), { statusCode: 404 });
   });
 });

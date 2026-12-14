@@ -7,6 +7,7 @@ import { useResource } from '@/features/security-administration/useAdminData.js'
 import { businessToday, enDate } from '@/features/hr/recruitment/shared/hrFormat.js'
 import { useRecruitmentForm } from '@/features/hr/recruitment/shared/useRecruitmentForm.js'
 import { NewFormDialog } from '@/features/hr/recruitment/shared/components/RecruitmentDialogs.jsx'
+import RewardPrintSheet from './RewardPrintSheet.jsx'
 import { RecruitmentLoader } from '@/features/hr/recruitment/shared/components/RecruitmentLoader.jsx'
 import {
   ChoiceCards,
@@ -20,14 +21,15 @@ import {
   StepHead,
   Tilt,
 } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
-import { ES_COMMON_TEXT as C } from '../../employee-services/shared/hrEmployeeServicesText.js'
+import { ES_COMMON_TEXT as C } from '../../employee-services/shared/esCommonText.js'
 import { FORM_PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
 import { STATUS_TEXT, isEditable } from '../../employee-services/shared/formRecords.js'
-import { NO_IDENTIFY } from '../../employee-services/shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../../employee-services/shared/noIdentify.js'
 import { RatingChips } from '../../employee-services/shared/FormParts.jsx'
 import { errorsInStep, lockedStepsOf } from '../../employee-services/shared/stepGating.js'
 import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
+import '@/styles/hr-reward-print.css'
 import {
   DEPARTMENT_TEXT,
   LINE_REMARK_MAX,
@@ -43,12 +45,13 @@ import { rewardDemo, rewardService } from './rewardService.js'
 
 const TITLE = 'Employee Reward Nomination'
 const STEPS = ['Nominee', 'Ratings', 'Recommend']
+const MONTH_NAME_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
 const monthName = (iso) =>
-  monthOf(iso)
-    ? new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-        new Date(`${iso}T00:00:00Z`),
-      )
-    : ''
+  monthOf(iso) ? MONTH_NAME_FORMAT.format(new Date(`${iso}T00:00:00Z`)) : ''
 
 export default function RewardPage() {
   return (
@@ -126,8 +129,6 @@ function RewardEditor({ requestor, initial }) {
       : null
 
   const status = record?.status ?? null
-  const formStatus = status
-  const isDraft = formStatus === 'DRAFT'
   const canWrite = permissions.can(
     record ? 'HR.EMPLOYEE_OF_THE_MONTH:UPDATE' : 'HR.EMPLOYEE_OF_THE_MONTH:CREATE',
   )
@@ -201,7 +202,7 @@ function RewardEditor({ requestor, initial }) {
 
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: Boolean(record) && !editor.pending },
     {
       icon: 'chart-column',
       label: 'View report',
@@ -584,6 +585,15 @@ function RewardEditor({ requestor, initial }) {
           onClose={() => setDialog(null)}
         />
       )}
+      <div className="zrv-hr-rwd-print-cover" aria-hidden="true">
+        <RewardPrintSheet
+          form={form}
+          record={record ?? initial}
+          requestor={requestor}
+          criteria={criteriaList}
+          scale={scale}
+        />
+      </div>
     </>
   )
 }

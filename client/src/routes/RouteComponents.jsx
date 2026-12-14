@@ -1,10 +1,15 @@
-import { lazy } from 'react'
+import { lazy as reactLazy } from 'react'
 import { Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
 import { findAppRoute } from '@/config/appNavigation.js'
 import { orvexaDemoRoutes } from '@/config/orvexaRoutes.js'
 import { templateDemosAvailable } from '@/config/authRouting.js'
 import useAuth from '@/features/auth/useAuth.js'
+
+// A lazy page that can also start its chunk download ahead of rendering
+// (`Page.preload()`); App.jsx uses it to fetch the current URL's page while the
+// session is still being restored. import() is cached, so a repeat call is free.
+const lazy = (load) => Object.assign(reactLazy(load), { preload: load })
 
 // React components live outside router.jsx so that Fast Refresh can safely
 // distinguish component exports from the router configuration export.

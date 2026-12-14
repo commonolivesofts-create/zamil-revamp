@@ -1,5 +1,18 @@
 import { sendSuccess } from '../../../../shared/responses/apiResponse.js';
 
+const MIME_BY_EXT = {
+  pdf: 'application/pdf',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  txt: 'text/plain',
+};
+const mimeType = (fileName) => {
+  const ext = String(fileName).split('.').pop()?.toLowerCase();
+  return MIME_BY_EXT[ext] || 'application/octet-stream';
+};
+
 function wrap(handler, statusCode = 200) {
   return async (req, res, next) => {
     try {
@@ -28,6 +41,25 @@ export function createSickLeaveController(service) {
     removeAttachment: wrap((req) =>
       service.removeAttachment(req.auth, req.params.headerId, req.params.attachmentId),
     ),
+
+    downloadAttachment: async (req, res, next) => {
+      try {
+        const result = await service.downloadAttachment(
+          req.auth,
+          req.params.headerId,
+          req.params.attachmentId,
+        );
+        const mime = mimeType(result.fileName);
+        res
+          .attachment(result.fileName)
+          .type(mime)
+          .set('X-Content-Type-Options', 'nosniff')
+          .set('Cache-Control', 'private, no-store')
+          .send(result.buffer);
+      } catch (error) {
+        next(error);
+      }
+    },
 
     employees: wrap((req) => service.employees(req.auth, req.query)),
 

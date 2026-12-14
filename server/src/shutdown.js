@@ -13,18 +13,34 @@ function closeServer(server) {
   });
 }
 
+/** Waits for tracked background work, including work that starts while waiting. */
+async function drain(backgroundTasks) {
+  while (backgroundTasks?.size) await Promise.allSettled([...backgroundTasks]);
+}
+
 /**
- * Stops the HTTP server, then releases resources such as the Oracle pools, within a
- * bounded deadline. Resolves with the process exit code.
+ * Stops the HTTP server, lets tracked background work finish (it may still need the database),
+ * then releases resources such as the Oracle pools, all within one bounded deadline. Resolves
+ * with the process exit code.
  */
-export async function shutdownGracefully({ server, closeResources, timeoutMs }) {
+export async function shutdownGracefully({
+  server,
+  closeResources,
+  timeoutMs,
+  backgroundTasks = null,
+}) {
   let timer;
   const deadline = new Promise((resolve) => {
     timer = setTimeout(() => resolve('timeout'), timeoutMs);
   });
 
   try {
-    const outcome = await Promise.race([closeServer(server).then(closeResources), deadline]);
+    const outcome = await Promise.race([
+      closeServer(server)
+        .then(() => drain(backgroundTasks))
+        .then(closeResources),
+      deadline,
+    ]);
 
     if (outcome === 'timeout') {
       logger.error({ timeoutMs }, 'Shutdown deadline exceeded; forcing exit');

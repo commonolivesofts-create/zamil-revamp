@@ -18,22 +18,6 @@
   margin-top: 6px;
 }
 
-/* Print the letter itself (the preview), not the form. */
-@media print {
-  .zrv-hr--tourist-visa .zrv-hr-form-header,
-  .zrv-hr--tourist-visa .zrv-hr-stage {
-    display: none !important;
-  }
-  .zrv-hr--tourist-visa .zrv-hr-body {
-    display: block;
-  }
-  .zrv-hr--tourist-visa .zrv-hr-side {
-    display: block;
-    width: 100%;
-  }
-  .zrv-hr--tourist-visa .zrv-hr-esf-paper {
-    padding: 0;
-    border: 0;
-    box-shadow: none;
-  }
-}
+/* The old preview-aside print rules printed the on-screen paper at screen
+   width; the redesigned one-page-A4 print sheet lives in
+   hr-tourist-visa-print.css and supersedes them. */

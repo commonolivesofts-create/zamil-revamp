@@ -21,6 +21,12 @@ if (config.auth.adminMfaRequired === false) {
     'WARNING: Administrator MFA requirement is disabled for this environment.',
   );
 }
+if ((config.env === 'production' || config.env === 'uat') && config.http.trustProxyHops === 0) {
+  logger.warn(
+    { nodeEnv: config.env, trustProxyHops: config.http.trustProxyHops },
+    'TRUST_PROXY_HOPS is 0; if deployed behind a reverse proxy, client IPs and rate limits will share the proxy IP.',
+  );
+}
 
 // Invalid wallet or pool configuration is fatal. An unreachable database is not:
 // the process stays live and /health/ready reports 503 until Oracle becomes available.
@@ -34,7 +40,12 @@ try {
 // Listen as soon as the pools exist. The readiness probe below only logs; awaiting it first kept
 // the port closed for several seconds after every (watch-mode) start, during which the dev proxy
 // answered 502 to session checks and sign-ins.
-const server = createApp().listen(config.port, config.http.host, (error) => {
+// Background work started by requests (anonymous self-service recovery) is tracked here so a
+// graceful shutdown can let it finish before the database pools close.
+const backgroundTasks = new Set();
+
+const app = createApp(config, { api: { backgroundTasks } });
+const server = app.listen(config.port, config.http.host, (error) => {
   if (error) {
     logger.fatal({ err: error }, 'HTTP server failed to start');
     process.exit(1);
@@ -59,6 +70,7 @@ async function shutdown(signal) {
   process.exit(
     await shutdownGracefully({
       server,
+      backgroundTasks,
       closeResources: closeDatabase,
       timeoutMs: config.shutdownTimeoutMs,
     }),

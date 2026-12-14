@@ -140,22 +140,7 @@
   }
 }
 
-/* Print the letter itself (the preview), not the form. */
-@media print {
-  .zrv-hr--warning-letter .zrv-hr-form-header,
-  .zrv-hr--warning-letter .zrv-hr-stage {
-    display: none !important;
-  }
-  .zrv-hr--warning-letter .zrv-hr-body {
-    display: block;
-  }
-  .zrv-hr--warning-letter .zrv-hr-side {
-    display: block;
-    width: 100%;
-  }
-  .zrv-hr--warning-letter .zrv-hr-esf-paper {
-    padding: 0;
-    border: 0;
-    box-shadow: none;
-  }
-}
+/* Print output (the approved one-page Warning Letter sheet) lives in
+   hr-warning-letter-print.css; the old preview-printing block that printed
+   this aside preview at screen width (and overflowed to a second page) was
+   removed. Screen styles above are unchanged. */

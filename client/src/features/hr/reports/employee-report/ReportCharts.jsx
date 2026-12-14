@@ -1,4 +1,4 @@
-import { REPORT_TEXT as T } from '../../recruitment/shared/hrRecruitmentText.js'
+import { REPORT_TEXT as T } from '../../recruitment/shared/text/reportText.js'
 
 // Horizontal bars; with `onPick` each bar toggles a table filter (aria-pressed).
 // `data`: [key, label, count].

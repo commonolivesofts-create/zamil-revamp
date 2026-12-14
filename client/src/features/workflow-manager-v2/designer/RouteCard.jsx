@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { MODE_LABELS, describeApprover, describeCondition } from '../wf2DesignModel.js'
 import { issueTone, issuesAt, useAllIssues } from './designIssues.js'
@@ -21,7 +21,7 @@ const howMany = (level) =>
  * The approval route as a vertical timeline: Submitted → each level (gradient by who approves,
  * ringed when a check points at it) → Approved. Clicking a level opens the Approvers step.
  */
-export default function RouteCard({ config, designMode, roles = [], onOpen }) {
+function RouteCard({ config, designMode, roles = [], onOpen }) {
   const [picked, setPicked] = useState(0)
   const findings = useAllIssues()
   const advanced = designMode === 'ADVANCED' && config.routes.length > 1
@@ -125,3 +125,6 @@ export default function RouteCard({ config, designMode, roles = [], onOpen }) {
     </div>
   )
 }
+
+// Re-renders only when the design or the roles change, not on every designer render.
+export default memo(RouteCard)

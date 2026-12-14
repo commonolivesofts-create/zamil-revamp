@@ -17,12 +17,13 @@ import {
   RecruitmentShell,
   Tilt,
 } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
-import { EMPLOYEE_SERVICES_BREADCRUMB, ES_COMMON_TEXT as C } from '../shared/hrEmployeeServicesText.js'
+import { EMPLOYEE_SERVICES_BREADCRUMB, ES_COMMON_TEXT as C } from '../shared/esCommonText.js'
 import { FORM_PATHS } from '../shared/employeeServicesPaths.js'
 import { STATUS_TEXT, isEditable } from '../shared/formRecords.js'
-import { NO_IDENTIFY } from '../shared/useEmployeeServicesUser.js'
+import { NO_IDENTIFY } from '../shared/noIdentify.js'
 import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
+import '@/styles/hr-idea-print.css'
 import {
   IDEA_MAX,
   IDEA_MIN,
@@ -35,6 +36,7 @@ import {
 } from './ideaModel.js'
 import { warmEmployeeList } from '../shared/employeeList.js'
 import { ideaDemo, ideaService } from './ideaService.js'
+import IdeaPrintSheet from './IdeaPrintSheet.jsx'
 
 const TITLE = 'Share an Idea'
 // One compact page, as Sick Leave: the tabs scroll to each anchored section.
@@ -162,7 +164,6 @@ function IdeaEditor({ lookups, initial }) {
   const employeeRequest = useRef(0)
   const canWrite = permissions.can(record ? 'HR.IDEAS:UPDATE' : 'HR.IDEAS:CREATE')
   const locked = Boolean(record && !isEditable(record.status)) || !canWrite
-  const isDraft = Boolean(record && record.status === 'DRAFT')
   const progress = ideaProgress(form)
   const level = progress.done / progress.total
   const status = record?.status ?? null
@@ -238,7 +239,7 @@ function IdeaEditor({ lookups, initial }) {
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft && !editor.pending },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: Boolean(record) && !editor.pending },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(FORM_PATHS.ideaReport) },
     {
       icon: 'file-plus',
@@ -558,6 +559,9 @@ function IdeaEditor({ lookups, initial }) {
           onClose={() => setDialog(null)}
         />
       )}
+      <div className="zrv-hr-idea-print-cover" aria-hidden="true">
+        <IdeaPrintSheet form={form} record={record} lookups={lookups} />
+      </div>
     </>
   )
 }

@@ -54,3 +54,16 @@ coverage/
 # ==========================================
 *.log
 CLAUDE.md
+
+# Chrome/CDP verification profiles (browser cache, session data — never commit)
+.chrome-pagination-profile/
+client/.chrome-pagination-profile/
+
+# Generated browser captures and PDF verification exports; keep source and harness scripts only.
+client/.body.html
+client/.dom.html
+client/.page.png
+client/.idea-verify/
+client/.pagination-verify/**/*.pdf
+client/.pagination-verify/**/*.png
+freebuff-chat-*.md

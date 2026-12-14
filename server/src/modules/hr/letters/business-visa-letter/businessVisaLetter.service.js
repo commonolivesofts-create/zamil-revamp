@@ -4,6 +4,7 @@ import {
   withTransaction as defaultWithTransaction,
 } from '../../../../database/oracle.js';
 
+import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { riyadhTodayIso } from '../../../../shared/utils/date.js';
 import { resolveHrActorId } from '../../shared/hrActor.js';
@@ -78,6 +79,8 @@ export function createVisitingVisaService({
   repository = defaultRepo,
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
+  // Shared reference-lookup cache (only the unfiltered employee datalist uses it).
+  lookupCache = null,
 } = {}) {
   const read = (callback) => withConnection(POOLS.LOW, callback);
 
@@ -219,7 +222,15 @@ export function createVisitingVisaService({
 
     // GET /lookups/employees (the legacy datalist: all current employees, or
     // the number / name search once the requester types).
-    employees: (query = {}) => read((connection) => repository.employees(connection, query.q)),
+    // The unfiltered list is the same for every caller, so it is cached; a search is not.
+    employees: async (query = {}) =>
+      String(query.q ?? '').trim()
+        ? read((connection) => repository.employees(connection, query.q))
+        : [
+            ...(await cachedLookup(lookupCache, 'business-visa-letter:employees', () =>
+              read((connection) => repository.employees(connection, query.q)),
+            )),
+          ],
 
     // GET /lookups/employee/:employeeNumber
     employee: (employeeNumber) =>

@@ -801,7 +801,21 @@ test('fictional demo data: every demo person follows the "Sample …" pattern; n
   const sources = await Promise.all(
     [
       `${FEATURE}shared/demo/demoData.js`,
-      `${FEATURE}shared/hrRecruitmentText.js`,
+      // The screen text, split per screen.
+      ...[
+        'common',
+        'flow',
+        'report',
+        'periodwise',
+        'probation',
+        'picker',
+        'orientation',
+        'requisition',
+        'interview',
+        'offer',
+        'insight',
+        'dashboard',
+      ].map((name) => `${FEATURE}shared/text/${name}Text.js`),
       `${FEATURE}orientation-training/orientationModel.js`,
       `${FEATURE}probation-evaluation/probationModel.js`,
     ].map(read),
@@ -1216,7 +1230,7 @@ test('probation page connects to backend supported fields', async () => {
     /role="radiogroup"\s+aria-labelledby=\{`\$\{id\}-label`\}\s+aria-required="true"/,
   )
   assert.match(inputs, /<input\s+type="radio"\s+name=\{name\}/)
-  const text = await read(`${FEATURE}shared/hrRecruitmentText.js`)
+  const text = await read(`${FEATURE}shared/text/probationText.js`)
   assert.match(text, /officialEn: ["']Performance Appraisal Form \(PAF\) for Probation Period["']/)
   assert.match(text, /officialAr:/)
 })

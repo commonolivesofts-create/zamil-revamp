@@ -10,17 +10,17 @@ export async function findProfileImageVersion(connection, userId) {
   return result.rows[0]?.VERSION ?? null;
 }
 
+// Images are at most 5 MB (profileImage.service), so the BLOB is fetched inline as a Buffer in
+// the query's own round trip instead of being streamed back in small LOB chunks.
 export async function findProfileImage(connection, userId) {
   const result = await connection.execute(
     `SELECT image_blob, mime_type FROM xx_zrv_user_profile_images WHERE user_id = :userId`,
     { userId },
-    { outFormat: oracledb.OUT_FORMAT_OBJECT },
+    { outFormat: oracledb.OUT_FORMAT_OBJECT, fetchInfo: { IMAGE_BLOB: { type: oracledb.BUFFER } } },
   );
   const row = result.rows[0];
   if (!row) return null;
-  const chunks = [];
-  for await (const chunk of row.IMAGE_BLOB) chunks.push(Buffer.from(chunk));
-  return { data: Buffer.concat(chunks), mimeType: row.MIME_TYPE };
+  return { data: row.IMAGE_BLOB ?? Buffer.alloc(0), mimeType: row.MIME_TYPE };
 }
 
 export async function saveProfileImage(connection, { userId, data, mimeType }) {
