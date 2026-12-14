@@ -306,8 +306,7 @@ function Sheet({ form: f, record, employee, approver, text, ar }) {
       <header style={{ padding: '20px 0', background: '#FFFFFF' }}>
         <div className="zrv-hr-tv-print__brandrow" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
           <div className="zrv-hr-tv-print__brand" style={{ display: 'flex', alignItems: 'center' }}>
-            <span className="zrv-hr-tv-print__brand-main" style={{ fontWeight: 600, color: '#087A50', fontSize: '1.25rem' }}>{text.brandMain}</span>
-            <span className="zrv-hr-tv-print__brand-sub" style={{ fontWeight: 600, color: '#064E35', fontSize: '1.25rem', marginLeft: '12px' }}>DIGITALIZATION</span>
+            <img className="zrv-hr-tv-print__brand-img" src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" />
           </div>
           <div className="zrv-hr-tv-print__org" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             {PEOPLE_ICON}
@@ -387,7 +386,7 @@ function Sheet({ form: f, record, employee, approver, text, ar }) {
       </section>
 
       <section className="zrv-hr-tv-print__salary" aria-label={text.salary} style={{ marginBottom: '24px', borderTop: '1px solid #CDEBDD', borderBottom: '1px solid #CDEBDD', padding: '12px 0' }}>
-        <span className="zrv-hr-tv-print__salary-tag" style={{ display: 'flex', alignItems: 'center', color: '#087A50', fontSize: '0.875rem', fontWeight: 500, marginBottom: '8px' }}>
+        <span className="zrv-hr-tv-print__salary-tag" style={{ display: 'flex', alignItems: 'center', color: '#FFFFFF', fontSize: '0.875rem', fontWeight: 500, marginBottom: '8px' }}>
           {COINS_ICON}
           <span>{text.salary}</span>
         </span>
@@ -413,7 +412,6 @@ function Sheet({ form: f, record, employee, approver, text, ar }) {
         {FOOTER_WAVE}
         <div className="zrv-hr-tv-print__footer-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#202B26', fontSize: '0.875rem' }}>
           <span>ZAMIL DIGITALIZATION / HUMAN RESOURCES</span>
-          <span style={{ color: '#087A50' }}>Page 01 / 01</span>
         </div>
       </footer>
     </article>
@@ -434,7 +432,7 @@ export default function TouristVisaPrintSheet({
 }) {
   const shared = { form, record, employee, approver }
   return (
-    <div className="zrv-hr-tv-print" style={{ background: '#FFFFFF', minHeight: '1123px' }}>
+    <div className="zrv-hr-tv-print" style={{ background: '#FFFFFF' }}>
       {language !== 'ar' && <Sheet {...shared} text={TEXT.en} ar={false} />}
       {language !== 'en' && <Sheet {...shared} text={TEXT.ar} ar />}
     </div>

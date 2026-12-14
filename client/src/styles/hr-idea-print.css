@@ -50,6 +50,7 @@
   width: 30pt;
   height: auto;
 }
+.zrv-hr-idea-print__brand-img { display:block; height:34px; width:auto; }
 .zrv-hr-idea-print__brand-main {
   display: block;
   font-size: 11pt;
@@ -413,13 +414,15 @@
   letter-spacing: 0.06em;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
-.zrv-hr-idea-print__page-no::after {
-  content: '01 / 01';
-}
 
 @page idea-request {
   size: A4 portrait;
   margin: 8mm;
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    font-size: 8.5pt;
+    color: #6b7280;
+  }
 }
 
 @media print {
@@ -455,17 +458,45 @@
   .zrv-hr-idea-print-cover * {
     visibility: visible !important;
   }
+  /* The named page must be on the document root: assigning it only to the
+     sheet makes the html/body fragment a separate page context and prints an
+     extra blank page (same correction as Personnel Requisition). */
+  html:has(.zrv-hr-idea-print-cover),
+  body:has(.zrv-hr-idea-print-cover) {
+    page: idea-request !important;
+
+    display: block !important;
+    position: static !important;
+
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    overflow: visible !important;
+    background: #fff !important;
+
+    break-before: auto !important;
+    break-after: auto !important;
+  }
   .zrv-hr-idea-print-cover .zrv-hr-idea-print {
     display: block !important;
     width: 100% !important;
     max-width: none !important;
+    height: auto !important;
     min-height: 0 !important;
+    max-height: none !important;
     margin: 0 !important;
     padding: 0 !important;
     border: 0 !important;
     box-shadow: none !important;
     overflow: visible !important;
-    page: idea-request;
+    page: inherit !important;
+    break-before: auto !important;
+    break-after: auto !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }

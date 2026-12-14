@@ -7639,9 +7639,13 @@
 
 /* print: only the form (Requisition, Interview) or only the letter (Offer) */
 @media print {
-  body:has(.zrv-hr) * {
-    visibility: hidden;
-  }
+ body:has(.zrv-hr):not(
+  :has(.zrv-hr--requisition.zrv-hr--print-cover)
+):not(
+  :has(.zrv-hr--offer)
+) * {
+  visibility: hidden;
+}
   body:has(.zrv-hr) #app-main {
     padding: 0 !important;
   }
@@ -7649,11 +7653,70 @@
   .zrv-hr:not(.zrv-hr--offer) * {
     visibility: visible;
   }
+
+  /* Note: non-printable application elements are left in place and only
+     hidden, never removed with a broad display:none. Several HR documents
+     (Requisition, Orientation, Probation, Interview) mount their print sheet
+     in a .zrv-hr--print-cover that is a sibling of the .zrv-hr screen shell,
+     so a selector keyed on .zrv-hr would hide the document itself. */
+
+  /* Reset application ancestors without affecting document content: the app
+     shell sets viewport-based min-heights and padding on body, #app-main and
+     the route wrapper, which add an empty page after the document. */
+ html:has(.zrv-hr:not(.zrv-hr--offer)):not(
+  :has(.zrv-hr--requisition.zrv-hr--print-cover)
+),
+body:has(.zrv-hr:not(.zrv-hr--offer)):not(
+  :has(.zrv-hr--requisition.zrv-hr--print-cover)
+),
+body:has(.zrv-hr:not(.zrv-hr--offer)):not(
+  :has(.zrv-hr--requisition.zrv-hr--print-cover)
+) *:has(.zrv-hr:not(.zrv-hr--offer)) {
+    display: block !important;
+    position: static !important;
+
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    overflow: visible !important;
+    transform: none !important;
+    contain: none !important;
+
+    box-sizing: border-box !important;
+    box-shadow: none !important;
+  }
+
+  /* Keep the printable HR document in normal document flow. */
   .zrv-hr:not(.zrv-hr--offer) {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
+    position: static !important;
+
+    top: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+
+    width: 100% !important;
+    max-width: 100% !important;
+
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    margin: 0 !important;
+
+    overflow: visible !important;
+    box-sizing: border-box !important;
+
+    break-after: auto !important;
+    page-break-after: auto !important;
   }
   .zrv-hr:not(.zrv-hr--offer)
     :is(
@@ -7674,10 +7737,10 @@
   .zrv-hr-side {
     position: static;
   }
-  .zrv-hr--offer .zrv-hr-paper,
-  .zrv-hr--offer .zrv-hr-paper * {
-    visibility: visible;
-  }
+ .zrv-hr--offer .zrv-hr-paper,
+.zrv-hr--offer .zrv-hr-paper * {
+  visibility: visible !important;
+}
   .zrv-hr--report
     :is(.zrv-hr-rp-setup, .zrv-hr-rp-charts, .zrv-hr-rp-tbar, .zrv-hr-rp-chips, .zrv-hr-rp-drawer) {
     display: none !important;
@@ -7963,6 +8026,7 @@
   margin: 6pt 0 8pt;
 }
 
+.zrv-hr-req-print__brand-img { display:block; height:34px; width:auto; }
 .zrv-hr-req-print__brand-main {
   font-size: 9pt;
   font-weight: 800;
@@ -8224,31 +8288,67 @@
     ):not(.zrv-hr--requisition.zrv-hr--print-cover *) {
     display: none !important;
   }
-  body:has(.zrv-hr--requisition.zrv-hr--print-cover) {
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #fff !important;
-  }
-  .zrv-hr--requisition.zrv-hr--print-cover,
-  .zrv-hr--requisition.zrv-hr--print-cover * {
-    visibility: visible !important;
-  }
+  html:has(.zrv-hr--requisition.zrv-hr--print-cover),
+body:has(.zrv-hr--requisition.zrv-hr--print-cover) {
+  page: requisition !important;
+
+  display: block !important;
+  position: static !important;
+
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+
+  margin: 0 !important;
+  padding: 0 !important;
+
+  overflow: visible !important;
+  background: #fff !important;
+
+  break-before: auto !important;
+  break-after: auto !important;
+}
+  .zrv-hr--requisition.zrv-hr--print-cover {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  break-after: auto !important;
+  page-break-after: auto !important;
+}
+
+.zrv-hr--requisition.zrv-hr--print-cover * {
+  visibility: visible !important;
+}
 
   .zrv-hr--requisition.zrv-hr--print-cover .zrv-hr-req-print {
-    display: block !important;
-    width: 100% !important;
-    max-width: none !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    border-top: 3pt solid #28634f !important;
-    box-shadow: none !important;
-    overflow: visible !important;
-    page: requisition;
-    break-inside: auto;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+
+  margin: 0 !important;
+  padding: 0 !important;
+
+  border-top: 3pt solid #28634f !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+
+  page: inherit !important;
+
+  break-before: auto !important;
+  break-after: auto !important;
+  break-inside: auto !important;
+
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
 
   .zrv-hr-req-print,
   .zrv-hr-req-print * {
@@ -8288,6 +8388,7 @@
   margin: 6pt 0 8pt;
 }
 
+.zrv-hr-ori-print__brand-img { display:block; height:34px; width:auto; }
 .zrv-hr-ori-print__brand-main {
   font-size: 9pt;
   font-weight: 800;
@@ -8627,11 +8728,28 @@
     ):not(.zrv-hr--orientation.zrv-hr--print-cover *) {
     display: none !important;
   }
-  body:has(.zrv-hr--orientation.zrv-hr--print-cover) {
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #fff !important;
-  }
+html:has(.zrv-hr--orientation.zrv-hr--print-cover),
+html:has(.zrv-hr--orientation.zrv-hr--print-cover),
+body:has(.zrv-hr--orientation.zrv-hr--print-cover) {
+  page: orientation !important;
+
+  display: block !important;
+  position: static !important;
+
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+
+  margin: 0 !important;
+  padding: 0 !important;
+
+  overflow: visible !important;
+  background: #fff !important;
+
+  break-before: auto !important;
+  break-after: auto !important;
+}
   .zrv-hr--orientation.zrv-hr--print-cover,
   .zrv-hr--orientation.zrv-hr--print-cover * {
     visibility: visible !important;
@@ -8647,8 +8765,14 @@
     border-top: 3pt solid #28634f !important;
     box-shadow: none !important;
     overflow: visible !important;
-    page: orientation;
-    break-inside: auto;
+    page: inherit !important;
+
+height: auto !important;
+max-height: none !important;
+
+break-before: auto !important;
+break-after: auto !important;
+break-inside: auto !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
@@ -8660,274 +8784,438 @@
   }
 }
 
-/* Probation evaluation print styles (print-only cover: hidden on screen) */
+/* Probation evaluation print styles — Premium Executive Edition
+   (print-only cover: hidden on screen; scoped to the probation cover). */
 .zrv-hr--probation.zrv-hr--print-cover {
   display: none;
 }
 
 .zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print {
-  --zrv-hr-ink: #1F4E3D;
-  --zrv-hr-ink-text: #1F4E3D;
-  --zrv-hr-fine: #647A71;
-  --zrv-hr-soft: #F5F9F7;
-  --zrv-hr-glass: #FFFFFF;
+  --pb-green: #145C46;
+  --pb-dark: #103F32;
+  --pb-mint: #EAF5EF;
+  --pb-mint-row: #F2F8F5;
+  --pb-text: #24332D;
+  --pb-muted: #64766D;
+  --pb-border: #D5E5DD;
   width: 100%;
   max-width: 210mm;
   margin: 0 auto;
-  padding: 8mm 10mm;
+  padding: 3mm 4mm;
   box-sizing: border-box;
   font-family: Arial, Tahoma, sans-serif;
-  color: var(--zrv-hr-ink);
+  color: var(--pb-text);
+  background: #fff;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
 
-/* Header */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print *,
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print *::before,
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print *::after {
+  box-sizing: border-box;
+}
+
+/* Corporate header */
 .zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 132px minmax(0, 1fr);
-  align-items: end;
-  gap: 10px;
-  padding-bottom: 8px;
-  margin-bottom: 10px;
-  border-bottom: 1px solid var(--zrv-hr-fine);
-}
-
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__brand {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 3px;
+  border-bottom: 2px solid var(--pb-green);
 }
 
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__brand-main {
-  color: var(--zrv-hr-ink);
-  font: 700 13px/1.25 Georgia, 'Times New Roman', serif;
-}
-
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__brand-sub {
-  color: #6a7d74;
-  font: 600 8.5px/1.2 Arial, Tahoma, sans-serif;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__brand-img {
+  display: block;
+  height: 30px;
+  width: auto;
 }
 
 .zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__org {
-  color: var(--zrv-hr-ink);
-  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0px;
+  text-align: right;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__org-main {
+  color: var(--pb-dark);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
-/* Title */
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__title {
-  text-align: center;
-  margin: 8px 0;
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__org-sub {
+  color: var(--pb-muted);
+  font-size: 7px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__title h1 {
-  color: var(--zrv-hr-ink);
-  font: 700 28px/1.1 Georgia, 'Times New Roman', serif;
+/* Title row */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__title-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 3px 0 4px;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__title {
+  margin: 0;
+  color: var(--pb-dark);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.12;
   letter-spacing: -0.01em;
 }
 
 .zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__title-sub {
-  color: #647A71;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   display: block;
-  margin-top: 4px;
-}
-
-/* Score indicator: constrain the gauge SVG so it cannot push the sheet
-   past one page. */
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__score-indicator {
-  display: flex;
-  justify-content: center;
-  margin: 6px 0 2px;
-}
-
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-gauge-svg {
-  width: 150px;
-  height: 150px;
-  max-width: 100%;
-}
-
-/* Section headings */
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__section-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--zrv-hr-fine);
-}
-
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__section-num {
-  color: var(--zrv-hr-accent);
-  font: 700 11px/1 Arial, Tahoma, sans-serif;
-  text-transform: uppercase;
-  min-width: 16px;
-}
-
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__section-sub {
-  color: #647A71;
-  font-size: 10px;
+  margin-top: 2px;
+  color: var(--pb-muted);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
-/* Employee grid */
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__employee-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px 16px;
-  margin: 8px 0;
-}
-
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__grid-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px 0;
-}
-
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__grid-cell {
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__ref {
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  white-space: nowrap;
 }
 
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__grid-cell small {
-  color: #647A71;
-  font-size: 9px;
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__ref small {
+  color: var(--pb-muted);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__ref b {
+  color: var(--pb-green);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* Sections */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__section {
   margin-bottom: 4px;
 }
 
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__grid-cell b {
-  color: var(--zrv-hr-ink);
-  font-size: 11px;
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__section-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  margin-bottom: 4px;
+  background: var(--pb-green);
+  color: #fff;
 }
 
-/* Table */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__section-head--light {
+  background: var(--pb-mint);
+  color: var(--pb-dark);
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__section-num {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  opacity: 0.75;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__section-head h3 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__section-sub {
+  margin-left: auto;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+/* Employee profile with integrated score */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__profile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 168px;
+  border: 1px solid var(--pb-border);
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__profile-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__profile-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px 5px;
+  border-right: 1px solid var(--pb-border);
+  border-bottom: 1px solid var(--pb-border);
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__profile-cell:nth-child(3n) {
+  border-right: 0;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__profile-cell:nth-child(n + 7) {
+  border-bottom: 0;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__profile-cell small {
+  color: var(--pb-muted);
+  font-size: 7px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__profile-cell b {
+  color: var(--pb-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 5px;
+  background: var(--pb-mint);
+  text-align: center;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__score-value {
+  color: var(--pb-green);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__score-value small {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pb-muted);
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__score-result {
+  color: var(--pb-dark);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Performance assessment table */
 .zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__table {
   width: 100%;
-  border-collapse: separate;
+  border-collapse: collapse;
   border-spacing: 0;
-  margin: 16px 0;
-  font-size: 11px;
+  font-size: 11.5px;
+  line-height: 1.3;
 }
 
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__table thead {
-  background: var(--zrv-hr-soft);
-  color: var(--zrv-hr-accent);
-}
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__col-no { width: 34px; }
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__col-rating { width: 118px; }
 
 .zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__table th {
-  padding: 6px 8px;
-  border: 1px solid var(--zrv-hr-fine);
-  text-transform: uppercase;
+  padding: 5px 8px;
+  background: var(--pb-green);
+  border: 1px solid var(--pb-green);
+  color: #fff;
+  font-size: 10.5px;
   font-weight: 700;
-  font-size: 9px;
-}
-
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__table tbody tr {
-  border-bottom: 1px solid var(--zrv-hr-fine);
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
 }
 
 .zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__table td {
-  padding: 6px 8px;
-  border: 1px solid var(--zrv-hr-fine);
+  padding: 2px 8px;
+  border: 1px solid var(--pb-border);
+  color: var(--pb-text);
   vertical-align: middle;
 }
 
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__table td:first-child {
-  color: var(--zrv-hr-accent);
-  font-weight: 600;
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__table tbody tr:nth-child(even) {
+  background: var(--pb-mint-row);
 }
 
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__table td:last-child {
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__table tbody tr {
+  break-inside: avoid;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__cell-no {
+  color: var(--pb-muted);
+  font-weight: 600;
+  text-align: center;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__cell-criteria {
+  overflow-wrap: break-word;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__cell-rating {
+  color: var(--pb-dark);
+  font-weight: 700;
   text-align: right;
-  color: var(--zrv-hr-accent);
-  font-weight: 600;
+  white-space: nowrap;
 }
 
-/* Sign-off row (Prepared & Agreed by / Approved by) */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__table tfoot td {
+  padding: 5px 8px;
+  background: var(--pb-mint);
+  border: 1px solid var(--pb-border);
+  border-top: 2px solid var(--pb-green);
+  break-inside: avoid;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__footer-cell small {
+  display: block;
+  color: var(--pb-muted);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__footer-cell b {
+  color: var(--pb-dark);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__footer-cell:last-child {
+  text-align: right;
+}
+
+/* Empty state */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__empty-state {
+  padding: 18px 12px;
+  border: 1px solid var(--pb-border);
+  color: var(--pb-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__empty-state p {
+  margin: 3px 0 0;
+  font-size: 10px;
+}
+
+/* Evaluation notes */
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__notes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--pb-border);
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__note-cell {
+  min-width: 0;
+  padding: 5px 8px;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__note-cell:first-child {
+  border-right: 1px solid var(--pb-border);
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__note-cell small {
+  color: var(--pb-muted);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__note-cell p {
+  margin: 3px 0 0;
+  color: var(--pb-text);
+  font-size: 11.5px;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+/* Review & approval */
 .zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__signoff {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 16px;
-  margin-top: 10px;
+  border: 1px solid var(--pb-border);
 }
 
 .zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__signoff-cell {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 5px 8px;
+}
+
+.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__signoff-cell:first-child {
+  border-right: 1px solid var(--pb-border);
 }
 
 .zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__signoff-cell small {
-  color: #647A71;
-  font-size: 9px;
+  color: var(--pb-muted);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  margin-bottom: 4px;
 }
 
 .zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__signoff-cell b {
-  color: var(--zrv-hr-ink);
-  font-size: 11px;
+  color: var(--pb-text);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: break-word;
 }
 
-/* Footer */
+/* Footer (page number comes from the @page counter only) */
 .zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__footer {
-  margin-top: 14px;
-  padding-top: 20px;
-  border-top: 1px solid var(--zrv-hr-fine);
   display: flex;
   justify-content: space-between;
-  font-size: 10px;
-  color: #647A71;
+  margin-top: 4px;
+  padding-top: 3px;
+  border-top: 1.5px solid var(--pb-green);
+  color: var(--pb-muted);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__footer-left {
-  color: var(--zrv-hr-ink);
-}
-
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__footer-right {
-  color: #647A71;
-}
-
-/* Dividers */
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__divider {
-  height: 1px;
-  background: var(--zrv-hr-fine);
-  margin: 10px 0;
-}
-
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__divider-small {
-  height: 0.5px;
-  background: var(--zrv-hr-fine);
-  margin: 10px 0;
-}
-
-/* Empty state */
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print__empty-state {
-  text-align: center;
-  color: #647A71;
-  padding: 40px 20px;
-  font-size: 11px;
-}
-
-/* Badge */
-.zrv-hr--probation.zrv-hr--print-cover .zrv-hr-print-badge {
-  display: inline-block;
-  padding: 4px 8px;
-  background: #E7F1EB;
-  color: var(--zrv-hr-accent);
-  border-radius: 12px;
-  font-size: 10px;
-  text-transform: uppercase;
-  margin-left: 10px;
+  color: var(--pb-green);
 }
 
 @page probation-evaluation {
   size: A4 portrait;
-  margin: 8mm;
+  margin: 5mm;
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    font-size: 8pt;
+    color: #6b7280;
+  }
 }
 
 /* Ensure only the probation print sheet appears. Scoped to the print cover
@@ -8966,24 +9254,48 @@
   .zrv-hr--probation.zrv-hr--print-cover * {
     visibility: visible !important;
   }
+  /* The named page belongs on the document root: assigning it only to the
+     sheet turns the html/body fragment into its own page context and prints an
+     extra blank page (same correction as Personnel Requisition). */
+  html:has(.zrv-hr--probation.zrv-hr--print-cover),
+  body:has(.zrv-hr--probation.zrv-hr--print-cover) {
+    page: probation-evaluation !important;
+
+    display: block !important;
+    position: static !important;
+
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    overflow: visible !important;
+    background: #fff !important;
+
+    break-before: auto !important;
+    break-after: auto !important;
+  }
   .zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-print {
     display: block !important;
     width: 100% !important;
     max-width: none !important;
+    height: auto !important;
     min-height: 0 !important;
+    max-height: none !important;
     margin: 0 !important;
     padding: 0 !important;
-    border-top: 3pt solid #154b3b !important;
+    border-top: 3pt solid #145C46 !important;
     box-shadow: none !important;
     overflow: visible !important;
-    page: probation-evaluation;
+    page: inherit !important;
+    break-before: auto !important;
+    break-after: auto !important;
     break-inside: auto;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
-  }
-  .zrv-hr--probation.zrv-hr--print-cover .zrv-hr-probation-gauge-svg {
-    width: 150px !important;
-    height: 150px !important;
   }
   .zrv-hr-probation-print,
   .zrv-hr-probation-print * {
@@ -9027,6 +9339,7 @@
   padding: 4pt 0 6pt;
   overflow: hidden;
 }
+.zrv-hr-int-print__brand-img { display:block; height:34px; width:auto; }
 .zrv-hr-int-print__brand-main {
   font-size: 10pt;
   font-weight: 800;
@@ -9059,7 +9372,7 @@
   top: 0;
   right: 0;
   width: 90pt;
-  height: 40pt;
+  height: 14pt;
   pointer-events: none;
 }
 .zrv-hr-int-print__wave svg {
@@ -9071,7 +9384,7 @@
   display: flex;
   align-items: center;
   gap: 8pt;
-  margin: 4pt 0 8pt;
+  margin: 3pt 0 6pt;
 }
 .zrv-hr-int-print__title-bar {
   width: 4pt;
@@ -9093,7 +9406,16 @@
 }
 
 .zrv-hr-int-print__section {
-  margin-bottom: 6pt;
+  margin-bottom: 5pt;
+  break-inside: auto;
+}
+.zrv-hr-int-print__section-head {
+  break-after: avoid;
+}
+.zrv-hr-int-print__table thead {
+  display: table-header-group;
+}
+.zrv-hr-int-print__table tbody tr {
   break-inside: avoid;
 }
 .zrv-hr-int-print__section--half {
@@ -9188,7 +9510,7 @@
   -webkit-print-color-adjust: exact;
 }
 .zrv-hr-int-print__table td {
-  padding: 2pt 4pt;
+  padding: 1.6pt 4pt;
   border: 0.5pt solid var(--ip-border);
   vertical-align: top;
 }
@@ -9340,6 +9662,11 @@
 @page interview {
   size: A4 portrait;
   margin: 8mm;
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    font-size: 8.5pt;
+    color: #6b7280;
+  }
 }
 
 @media print {
@@ -9390,5 +9717,68 @@
   .zrv-hr-int-print *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+/* ==========================================================
+   PROBATION EVALUATION — SINGLE PAGE PRINT OPTIMIZATION
+   ========================================================== */
+
+@media print {
+  .zrv-hr--probation.zrv-hr--print-cover
+    .zrv-hr-probation-print__section {
+    margin-bottom: 2px !important;
+  }
+
+  .zrv-hr--probation.zrv-hr--print-cover
+    .zrv-hr-probation-print__section-head {
+    padding: 3px 6px !important;
+    margin-bottom: 2px !important;
+  }
+
+  .zrv-hr--probation.zrv-hr--print-cover
+    .zrv-hr-probation-print__profile-cell {
+    padding: 2px 5px !important;
+    gap: 1px !important;
+  }
+
+  .zrv-hr--probation.zrv-hr--print-cover
+    .zrv-hr-probation-print__table th {
+    padding: 3px 8px !important;
+  }
+
+  .zrv-hr--probation.zrv-hr--print-cover
+    .zrv-hr-probation-print__table td {
+    padding: 1px 8px !important;
+  }
+
+  .zrv-hr--probation.zrv-hr--print-cover
+    .zrv-hr-probation-print__table tfoot td {
+    padding: 3px 8px !important;
+  }
+
+  .zrv-hr--probation.zrv-hr--print-cover
+    .zrv-hr-probation-print__note-cell {
+    padding: 3px 8px !important;
+  }
+
+  .zrv-hr--probation.zrv-hr--print-cover
+    .zrv-hr-probation-print__note-cell p {
+    margin-top: 2px !important;
+  }
+
+  .zrv-hr--probation.zrv-hr--print-cover
+    .zrv-hr-probation-print__signoff-cell {
+    padding: 3px 8px !important;
+    gap: 1px !important;
+  }
+
+  .zrv-hr--probation.zrv-hr--print-cover
+    .zrv-hr-probation-print__footer {
+    margin-top: 2px !important;
+    padding-top: 2px !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    break-before: auto !important;
+    break-after: auto !important;
   }
 }

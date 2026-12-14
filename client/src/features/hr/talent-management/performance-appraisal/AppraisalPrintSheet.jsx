@@ -94,10 +94,9 @@ export default function AppraisalPrintSheet({
     <article className="zrv-hr-apr-print" dir={arabic ? 'rtl' : 'ltr'} aria-hidden="true">
       <header className="zrv-hr-apr-print__masthead">
         <div className="zrv-hr-apr-print__brand">
-          <span className="zrv-hr-apr-print__brand-main">ZAMIL PLASTIC</span>
-          <span className="zrv-hr-apr-print__brand-sub">DIGITALIZATION</span>
+          <img className="zrv-hr-apr-print__brand-img" src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" />
         </div>
-        <div className="zrv-hr-apr-print__org">{T.title.toUpperCase()}</div>
+        <div className="zrv-hr-apr-print__org">HR / Performance / Performance Appraisal</div>
       </header>
 
       <div className="zrv-hr-apr-print__title-row">
@@ -314,7 +313,6 @@ export default function AppraisalPrintSheet({
 
       <footer className="zrv-hr-apr-print__footer">
         <span>ZAMIL DIGITALIZATION / HUMAN RESOURCES</span>
-        <span>01 / 01</span>
       </footer>
     </article>
   )

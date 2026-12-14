@@ -1,114 +1,880 @@
 /* Performance Appraisal print sheet.
    Scoped to .zrv-hr-apr-print-cover so it never affects other documents. */
-.zrv-hr-apr-print-cover { display: none; }
-.zrv-hr-apr-print, .zrv-hr-apr-print * { box-sizing: border-box; }
+
+.zrv-hr-apr-print-cover {
+  display: none;
+}
+
+.zrv-hr-apr-print,
+.zrv-hr-apr-print * {
+  box-sizing: border-box;
+}
 
 .zrv-hr-apr-print-cover .zrv-hr-apr-print {
-  --apr-forest: #154B3B; --apr-emerald: #28634F; --apr-muted: #507966;
-  --apr-sage: #A8BFB2; --apr-soft: #E7F1EB; --apr-ink: #173b2f; --apr-line: #c9d9d1;
-  width: 100%; max-width: 190mm; margin: 0 auto; padding: 0 0 2mm;
-  background: #FFFFFF; color: var(--apr-ink);
+  --apr-forest: #154B3B;
+  --apr-emerald: #28634F;
+  --apr-muted: #507966;
+  --apr-sage: #A8BFB2;
+  --apr-soft: #E7F1EB;
+  --apr-ink: #173b2f;
+  --apr-line: #c9d9d1;
+
+  width: 100%;
+  max-width: 190mm;
+  margin: 0 auto;
+  padding: 0 0 2mm;
+
+  background: #FFFFFF;
+  color: var(--apr-ink);
+
   font: 7.9pt/1.18 Arial, Tahoma, sans-serif;
+
   border-top: 3pt solid var(--apr-emerald);
-  print-color-adjust: exact; -webkit-print-color-adjust: exact;
+
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
-.zrv-hr-apr-print p, .zrv-hr-apr-print h1, .zrv-hr-apr-print h3, .zrv-hr-apr-print ol { margin: 0; }
 
-/* Masthead + title */
-.zrv-hr-apr-print__masthead { display:flex; justify-content:space-between; align-items:flex-start; padding: 1.5mm 2mm 1.5mm; }
-.zrv-hr-apr-print__brand { display:flex; flex-direction:column; }
-.zrv-hr-apr-print__brand-main { font: 700 9pt/1.2 Georgia, serif; letter-spacing:.06em; color:var(--apr-forest); }
-.zrv-hr-apr-print__brand-sub { font-size:6.5pt; letter-spacing:.28em; color:var(--apr-muted); margin-top:1.5pt; }
-.zrv-hr-apr-print__org { font-size:8pt; font-weight:700; letter-spacing:.08em; color:var(--apr-forest); }
-.zrv-hr-apr-print__title-row { display:flex; justify-content:space-between; align-items:center; padding:0 2mm 2mm; border-bottom:1pt solid var(--apr-emerald); }
-.zrv-hr-apr-print__title-row h1 { font: 700 16pt/1.05 Georgia, serif; color:var(--apr-forest); }
-.zrv-hr-apr-print__badge { padding:2pt 10pt; border-radius:999pt; background:var(--apr-forest); color:#fff; font-size:9pt; font-weight:700; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+.zrv-hr-apr-print p,
+.zrv-hr-apr-print h1,
+.zrv-hr-apr-print h3,
+.zrv-hr-apr-print ol {
+  margin: 0;
+}
 
-/* Sections */
-.zrv-hr-apr-print__section { margin-top:2mm; }
-.zrv-hr-apr-print__section-head { display:flex; align-items:center; gap:6pt; }
-.zrv-hr-apr-print__section-num { display:inline-grid; place-items:center; width:16pt; height:13pt; border-radius:6pt; background:var(--apr-forest); color:#fff; font-size:8pt; font-weight:700; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
-.zrv-hr-apr-print__section-head h3 { font-size:10.5pt; font-weight:700; color:var(--apr-forest); }
-.zrv-hr-apr-print__section-head::after { content:''; flex:1; height:1pt; background:var(--apr-emerald); margin-left:2pt; }
-.zrv-hr-apr-print__section-note { font-size:8.5pt; font-weight:700; color:var(--apr-muted); margin-left:auto; }
+/* =========================================================
+   Masthead and Corporate Branding
+   ========================================================= */
 
-/* RTL: mirror the section head line and note position */
-.zrv-hr-apr-print[dir='rtl'] .zrv-hr-apr-print__section-head::after { margin-left:0; margin-right:2pt; }
-.zrv-hr-apr-print[dir='rtl'] .zrv-hr-apr-print__section-note { margin-left:0; margin-right:auto; }
-.zrv-hr-apr-print[dir='rtl'] .zrv-hr-apr-print__masthead { flex-direction:row-reverse; }
-.zrv-hr-apr-print[dir='rtl'] .zrv-hr-apr-print__title-row { flex-direction:row-reverse; }
+.zrv-hr-apr-print__masthead {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
 
-/* Employee details grid */
-.zrv-hr-apr-print__grid { display:grid; grid-template-columns:repeat(4,1fr); gap:2.5pt 10pt; margin-top:3pt; }
-.zrv-hr-apr-print__field small { display:block; font-size:6.8pt; letter-spacing:.1em; text-transform:uppercase; color:var(--apr-muted); font-weight:700; }
-.zrv-hr-apr-print__field b { display:block; margin-top:1pt; font-size:8.6pt; color:var(--apr-ink); overflow-wrap:anywhere; }
+  justify-content: space-between;
+  align-items: center;
 
-/* Tables */
-.zrv-hr-apr-print__table { width:100%; border-collapse:collapse; margin-top:3pt; font-size:7.6pt; }
-.zrv-hr-apr-print__table th { background:var(--apr-forest); color:#fff; text-align:left; padding:1.2pt 4pt; font-size:7.1pt; letter-spacing:.04em; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
-.zrv-hr-apr-print[dir='rtl'] .zrv-hr-apr-print__table th { text-align:right; }
-.zrv-hr-apr-print__table td { padding:0.85pt 4pt; border-bottom:1pt solid #dfe8e3; vertical-align:top; overflow-wrap:anywhere; }
-.zrv-hr-apr-print__table tbody tr:nth-child(even) td { background:#F6FAF8; }
-.zrv-hr-apr-print__col-n { width:8mm; text-align:center !important; }
-.zrv-hr-apr-print__col-score { width:20mm; text-align:center !important; }
-.zrv-hr-apr-print__cell-label { font-weight:700; color:var(--apr-forest); }
-.zrv-hr-apr-print__cell-score { text-align:center; font-weight:700; color:var(--apr-emerald); white-space:nowrap; }
-.zrv-hr-apr-print__cell-expl { color:#2f463d; }
-.zrv-hr-apr-print__cell-mine { font-weight:700; color:var(--apr-forest); background:var(--apr-soft) !important; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
-.zrv-hr-apr-print__dist td, .zrv-hr-apr-print__dist th { text-align:center; }
-.zrv-hr-apr-print__dist td:first-child, .zrv-hr-apr-print__dist th:first-child { text-align:left; }
-.zrv-hr-apr-print[dir='rtl'] .zrv-hr-apr-print__dist td:first-child, .zrv-hr-apr-print[dir='rtl'] .zrv-hr-apr-print__dist th:first-child { text-align:right; }
+  gap: 8px;
 
-/* Result band */
-.zrv-hr-apr-print__result { display:grid; grid-template-columns:1fr 1fr 2.2fr; gap:0; margin-top:3pt; border:1pt solid var(--apr-line); border-radius:6pt; overflow:hidden; }
-.zrv-hr-apr-print__result-cell { padding:2.5pt 6pt; background:#fff; }
-.zrv-hr-apr-print__result-cell + .zrv-hr-apr-print__result-cell { border-left:1pt solid var(--apr-line); }
-.zrv-hr-apr-print[dir='rtl'] .zrv-hr-apr-print__result-cell + .zrv-hr-apr-print__result-cell { border-left:0; border-right:1pt solid var(--apr-line); }
-.zrv-hr-apr-print__result-cell small { display:block; font-size:6.8pt; letter-spacing:.12em; text-transform:uppercase; color:var(--apr-muted); font-weight:700; }
-.zrv-hr-apr-print__result-cell b { display:block; margin-top:1pt; font-size:13pt; color:var(--apr-forest); }
-.zrv-hr-apr-print__result-cell b em { font-style:normal; font-size:9pt; color:var(--apr-muted); }
-.zrv-hr-apr-print__result-cell span { display:block; margin-top:1pt; font-size:8pt; color:var(--apr-muted); }
-.zrv-hr-apr-print__result-grade { background:var(--apr-soft); print-color-adjust:exact; -webkit-print-color-adjust:exact; }
-.zrv-hr-apr-print__result-grade b { font-size:16pt; }
-.zrv-hr-apr-print__result-desc-title { font-size:10.5pt !important; }
-.zrv-hr-apr-print__result-desc p { margin-top:2pt; font-size:7.8pt; line-height:1.35; color:#2f463d; }
+  width: 100%;
+  min-width: 0;
 
-/* Goals / training + remarks */
-.zrv-hr-apr-print__text-block { margin-top:2pt; }
-.zrv-hr-apr-print__text-block small { display:block; font-size:6.8pt; letter-spacing:.12em; text-transform:uppercase; color:var(--apr-muted); font-weight:700; }
-.zrv-hr-apr-print__text-block p { margin-top:1.5pt; font-size:8.2pt; line-height:1.35; color:var(--apr-ink); white-space:pre-wrap; overflow-wrap:anywhere; }
-.zrv-hr-apr-print__list { margin:2pt 0 0; padding-left:12pt; }
-.zrv-hr-apr-print[dir='rtl'] .zrv-hr-apr-print__list { padding-left:0; padding-right:12pt; }
-.zrv-hr-apr-print__list li { font-size:8.2pt; line-height:1.35; color:var(--apr-ink); overflow-wrap:anywhere; }
-.zrv-hr-apr-print__ack { margin-top:3pt; font-size:8.2pt; line-height:1.35; color:#2f463d; }
-.zrv-hr-apr-print__remarks { display:grid; grid-template-columns:1fr 1fr; gap:14pt; }
+  padding: 1.5mm 2mm;
+}
 
-/* Signatures */
-.zrv-hr-apr-print__signs { display:grid; grid-template-columns:1fr 1fr; gap:26pt; margin-top:3mm; padding:0 8pt; }
-.zrv-hr-apr-print__sign { text-align:center; }
-.zrv-hr-apr-print__sign-space { height:7mm; display:flex; align-items:flex-end; justify-content:center; }
-.zrv-hr-apr-print__sign-img { max-height:7mm; max-width:44mm; object-fit:contain; }
-.zrv-hr-apr-print__sign-empty { font-size:8pt; color:var(--apr-sage); font-style:italic; }
-.zrv-hr-apr-print__sign-line { border-top:1.2pt solid var(--apr-emerald); margin-bottom:4pt; }
-.zrv-hr-apr-print__sign b { display:block; font-size:10pt; color:var(--apr-forest); overflow-wrap:anywhere; }
-.zrv-hr-apr-print__sign small { display:block; margin-top:1pt; font-size:8pt; color:var(--apr-muted); }
+.zrv-hr-apr-print__brand {
+  display: flex;
+  flex-direction: column;
 
-/* Footer */
-.zrv-hr-apr-print__footer { display:flex; justify-content:space-between; margin-top:2mm; padding-top:2.5pt; border-top:1pt solid var(--apr-emerald); font-size:7.5pt; letter-spacing:.06em; color:var(--apr-muted); }
+  flex-shrink: 0;
+}
 
-@page performance-appraisal { size: A4 portrait; margin: 6mm; }
+.zrv-hr-apr-print__brand-img {
+  display: block;
+
+  height: 34px;
+  width: auto;
+}
+
+.zrv-hr-apr-print__brand-main {
+  font: 700 9pt/1.2 Georgia, serif;
+
+  letter-spacing: 0.06em;
+
+  color: var(--apr-forest);
+}
+
+.zrv-hr-apr-print__brand-sub {
+  font-size: 6.5pt;
+  letter-spacing: 0.28em;
+
+  color: var(--apr-muted);
+
+  margin-top: 1.5pt;
+}
+
+/* Keep the complete HR breadcrumb on one line. */
+
+.zrv-hr-apr-print__org {
+  display: block;
+
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-shrink: 0;
+
+  font-size: 8pt;
+  font-weight: 700;
+  line-height: 1.2;
+
+  letter-spacing: 0.02em;
+
+  color: var(--apr-forest);
+
+  text-align: end;
+
+  white-space: nowrap !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+  overflow: hidden;
+}
+
+/* =========================================================
+   Document Title and Status
+   ========================================================= */
+
+.zrv-hr-apr-print__title-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+
+  justify-content: space-between;
+  align-items: center;
+
+  gap: 8px;
+
+  width: 100%;
+  min-width: 0;
+
+  padding: 0 2mm 2mm;
+
+  border-bottom: 1pt solid var(--apr-emerald);
+}
+
+.zrv-hr-apr-print__title-row h1 {
+  flex: 1 1 auto;
+
+  min-width: 0;
+
+  font: 700 16pt/1.05 Georgia, serif;
+
+  color: var(--apr-forest);
+
+  white-space: nowrap !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+}
+
+.zrv-hr-apr-print__badge {
+  flex-shrink: 0;
+
+  white-space: nowrap;
+
+  padding: 2pt 10pt;
+
+  border-radius: 999pt;
+
+  background: var(--apr-forest);
+  color: #fff;
+
+  font-size: 9pt;
+  font-weight: 700;
+
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+/* =========================================================
+   Sections
+   ========================================================= */
+
+.zrv-hr-apr-print__section {
+  margin-top: 2mm;
+}
+
+.zrv-hr-apr-print__section-head {
+  display: flex;
+  align-items: center;
+
+  gap: 6pt;
+}
+
+.zrv-hr-apr-print__section-num {
+  display: inline-grid;
+  place-items: center;
+
+  width: 16pt;
+  height: 13pt;
+
+  border-radius: 6pt;
+
+  background: var(--apr-forest);
+  color: #fff;
+
+  font-size: 8pt;
+  font-weight: 700;
+
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.zrv-hr-apr-print__section-head h3 {
+  font-size: 10.5pt;
+  font-weight: 700;
+
+  color: var(--apr-forest);
+}
+
+.zrv-hr-apr-print__section-head::after {
+  content: '';
+
+  flex: 1;
+
+  height: 1pt;
+
+  background: var(--apr-emerald);
+
+  margin-left: 2pt;
+}
+
+.zrv-hr-apr-print__section-note {
+  font-size: 8.5pt;
+  font-weight: 700;
+
+  color: var(--apr-muted);
+
+  margin-left: auto;
+}
+
+/* =========================================================
+   RTL and Arabic Alignment
+   ========================================================= */
+
+.zrv-hr-apr-print[dir='rtl']
+  .zrv-hr-apr-print__section-head::after {
+  margin-left: 0;
+  margin-right: 2pt;
+}
+
+.zrv-hr-apr-print[dir='rtl']
+  .zrv-hr-apr-print__section-note {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+.zrv-hr-apr-print[dir='rtl']
+  .zrv-hr-apr-print__masthead {
+  flex-direction: row-reverse;
+}
+
+.zrv-hr-apr-print[dir='rtl']
+  .zrv-hr-apr-print__title-row {
+  flex-direction: row-reverse;
+}
+
+/* =========================================================
+   Employee Details Grid
+   ========================================================= */
+
+.zrv-hr-apr-print__grid {
+  display: grid;
+
+  grid-template-columns: repeat(4, 1fr);
+
+  gap: 2.5pt 10pt;
+
+  margin-top: 3pt;
+}
+
+.zrv-hr-apr-print__field small {
+  display: block;
+
+  font-size: 6.8pt;
+  letter-spacing: 0.1em;
+
+  text-transform: uppercase;
+
+  color: var(--apr-muted);
+
+  font-weight: 700;
+}
+
+.zrv-hr-apr-print__field b {
+  display: block;
+
+  margin-top: 1pt;
+
+  font-size: 8.6pt;
+
+  color: var(--apr-ink);
+
+  overflow-wrap: anywhere;
+}
+
+/* =========================================================
+   Evaluation Tables
+   ========================================================= */
+
+.zrv-hr-apr-print__table {
+  width: 100%;
+
+  border-collapse: collapse;
+
+  margin-top: 3pt;
+
+  font-size: 7.6pt;
+}
+
+.zrv-hr-apr-print__table th {
+  background: var(--apr-forest);
+  color: #fff;
+
+  text-align: left;
+
+  padding: 1.2pt 4pt;
+
+  font-size: 7.1pt;
+  letter-spacing: 0.04em;
+
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.zrv-hr-apr-print[dir='rtl']
+  .zrv-hr-apr-print__table th {
+  text-align: right;
+}
+
+.zrv-hr-apr-print__table td {
+  padding: 0.85pt 4pt;
+
+  border-bottom: 1pt solid #dfe8e3;
+
+  vertical-align: top;
+
+  overflow-wrap: anywhere;
+}
+
+.zrv-hr-apr-print__table tbody tr:nth-child(even) td {
+  background: #F6FAF8;
+}
+
+.zrv-hr-apr-print__col-n {
+  width: 8mm;
+
+  text-align: center !important;
+}
+
+.zrv-hr-apr-print__col-score {
+  width: 20mm;
+
+  text-align: center !important;
+}
+
+.zrv-hr-apr-print__cell-label {
+  font-weight: 700;
+
+  color: var(--apr-forest);
+}
+
+.zrv-hr-apr-print__cell-score {
+  text-align: center;
+
+  font-weight: 700;
+
+  color: var(--apr-emerald);
+
+  white-space: nowrap;
+}
+
+.zrv-hr-apr-print__cell-expl {
+  color: #2f463d;
+}
+
+.zrv-hr-apr-print__cell-mine {
+  font-weight: 700;
+
+  color: var(--apr-forest);
+
+  background: var(--apr-soft) !important;
+
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.zrv-hr-apr-print__dist td,
+.zrv-hr-apr-print__dist th {
+  text-align: center;
+}
+
+.zrv-hr-apr-print__dist td:first-child,
+.zrv-hr-apr-print__dist th:first-child {
+  text-align: left;
+}
+
+.zrv-hr-apr-print[dir='rtl']
+  .zrv-hr-apr-print__dist td:first-child,
+.zrv-hr-apr-print[dir='rtl']
+  .zrv-hr-apr-print__dist th:first-child {
+  text-align: right;
+}
+
+/* =========================================================
+   Evaluation Result Band
+   ========================================================= */
+
+.zrv-hr-apr-print__result {
+  display: grid;
+
+  grid-template-columns: 1fr 1fr 2.2fr;
+
+  gap: 0;
+
+  margin-top: 3pt;
+
+  border: 1pt solid var(--apr-line);
+  border-radius: 6pt;
+
+  overflow: hidden;
+}
+
+.zrv-hr-apr-print__result-cell {
+  padding: 2.5pt 6pt;
+
+  background: #fff;
+}
+
+.zrv-hr-apr-print__result-cell
+  + .zrv-hr-apr-print__result-cell {
+  border-left: 1pt solid var(--apr-line);
+}
+
+.zrv-hr-apr-print[dir='rtl']
+  .zrv-hr-apr-print__result-cell
+  + .zrv-hr-apr-print__result-cell {
+  border-left: 0;
+  border-right: 1pt solid var(--apr-line);
+}
+
+.zrv-hr-apr-print__result-cell small {
+  display: block;
+
+  font-size: 6.8pt;
+  letter-spacing: 0.12em;
+
+  text-transform: uppercase;
+
+  color: var(--apr-muted);
+
+  font-weight: 700;
+}
+
+.zrv-hr-apr-print__result-cell b {
+  display: block;
+
+  margin-top: 1pt;
+
+  font-size: 13pt;
+
+  color: var(--apr-forest);
+}
+
+.zrv-hr-apr-print__result-cell b em {
+  font-style: normal;
+
+  font-size: 9pt;
+
+  color: var(--apr-muted);
+}
+
+.zrv-hr-apr-print__result-cell span {
+  display: block;
+
+  margin-top: 1pt;
+
+  font-size: 8pt;
+
+  color: var(--apr-muted);
+}
+
+.zrv-hr-apr-print__result-grade {
+  background: var(--apr-soft);
+
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.zrv-hr-apr-print__result-grade b {
+  font-size: 16pt;
+}
+
+.zrv-hr-apr-print__result-desc-title {
+  font-size: 10.5pt !important;
+}
+
+.zrv-hr-apr-print__result-desc p {
+  margin-top: 2pt;
+
+  font-size: 7.8pt;
+  line-height: 1.35;
+
+  color: #2f463d;
+}
+
+/* =========================================================
+   Goals, Training and Remarks
+   ========================================================= */
+
+.zrv-hr-apr-print__text-block {
+  margin-top: 2pt;
+}
+
+.zrv-hr-apr-print__text-block small {
+  display: block;
+
+  font-size: 6.8pt;
+  letter-spacing: 0.12em;
+
+  text-transform: uppercase;
+
+  color: var(--apr-muted);
+
+  font-weight: 700;
+}
+
+.zrv-hr-apr-print__text-block p {
+  margin-top: 1.5pt;
+
+  font-size: 8.2pt;
+  line-height: 1.35;
+
+  color: var(--apr-ink);
+
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.zrv-hr-apr-print__list {
+  margin: 2pt 0 0;
+
+  padding-left: 12pt;
+}
+
+.zrv-hr-apr-print[dir='rtl']
+  .zrv-hr-apr-print__list {
+  padding-left: 0;
+  padding-right: 12pt;
+}
+
+.zrv-hr-apr-print__list li {
+  font-size: 8.2pt;
+  line-height: 1.35;
+
+  color: var(--apr-ink);
+
+  overflow-wrap: anywhere;
+}
+
+.zrv-hr-apr-print__ack {
+  margin-top: 3pt;
+
+  font-size: 8.2pt;
+  line-height: 1.35;
+
+  color: #2f463d;
+}
+
+.zrv-hr-apr-print__remarks {
+  display: grid;
+
+  grid-template-columns: 1fr 1fr;
+
+  gap: 14pt;
+}
+
+/* =========================================================
+   Signatures and Approvals
+   ========================================================= */
+
+.zrv-hr-apr-print__signs {
+  display: grid;
+
+  grid-template-columns: 1fr 1fr;
+
+  gap: 26pt;
+
+  margin-top: 3mm;
+
+  padding: 0 8pt;
+}
+
+.zrv-hr-apr-print__sign {
+  text-align: center;
+}
+
+.zrv-hr-apr-print__sign-space {
+  height: 7mm;
+
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.zrv-hr-apr-print__sign-img {
+  max-height: 7mm;
+  max-width: 44mm;
+
+  object-fit: contain;
+}
+
+.zrv-hr-apr-print__sign-empty {
+  font-size: 8pt;
+
+  color: var(--apr-sage);
+
+  font-style: italic;
+}
+
+.zrv-hr-apr-print__sign-line {
+  border-top: 1.2pt solid var(--apr-emerald);
+
+  margin-bottom: 4pt;
+}
+
+.zrv-hr-apr-print__sign b {
+  display: block;
+
+  font-size: 10pt;
+
+  color: var(--apr-forest);
+
+  overflow-wrap: anywhere;
+}
+
+.zrv-hr-apr-print__sign small {
+  display: block;
+
+  margin-top: 1pt;
+
+  font-size: 8pt;
+
+  color: var(--apr-muted);
+}
+
+/* =========================================================
+   Document Footer
+   ========================================================= */
+
+.zrv-hr-apr-print__footer {
+  display: flex;
+
+  justify-content: space-between;
+
+  margin-top: 2mm;
+  padding-top: 2.5pt;
+
+  border-top: 1pt solid var(--apr-emerald);
+
+  font-size: 7.5pt;
+  letter-spacing: 0.06em;
+
+  color: var(--apr-muted);
+}
+
+/* =========================================================
+   A4 Page Configuration
+   ========================================================= */
+
+@page performance-appraisal {
+  size: A4 portrait;
+
+  margin: 6mm;
+
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+
+    font-size: 8.5pt;
+
+    color: #6b7280;
+  }
+}
+
+/* =========================================================
+   Print Isolation and Page Layout
+   ========================================================= */
 
 @media print {
   body:has(.zrv-hr-apr-print-cover),
-  body:has(.zrv-hr-apr-print-cover) *:has(.zrv-hr-apr-print-cover),
+  body:has(.zrv-hr-apr-print-cover)
+    *:has(.zrv-hr-apr-print-cover),
   .zrv-hr-apr-print-cover {
-    display: block !important; position: static !important; width: auto !important; min-width:0 !important; max-width:none !important; min-height:0 !important; height:auto !important; margin:0 !important; padding:0 !important; overflow:visible !important; transform:none !important; contain:none !important; background:#fff !important;
+    display: block !important;
+    position: static !important;
+
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+
+    min-height: 0 !important;
+    height: auto !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    overflow: visible !important;
+    transform: none !important;
+    contain: none !important;
+
+    background: #fff !important;
   }
-  body:has(.zrv-hr-apr-print-cover) *:not(:has(.zrv-hr-apr-print-cover)):not(.zrv-hr-apr-print-cover):not(.zrv-hr-apr-print-cover *) { display:none !important; }
-  body:has(.zrv-hr-apr-print-cover) { margin:0 !important; padding:0 !important; background:#fff !important; }
-  .zrv-hr-apr-print-cover, .zrv-hr-apr-print-cover * { visibility: visible !important; }
-  .zrv-hr-apr-print__result, .zrv-hr-apr-print__signs { break-inside: avoid; }
-  .zrv-hr-apr-print__table, .zrv-hr-apr-print__section { break-inside: auto; }
-  .zrv-hr-apr-print__table tr { break-inside: avoid; }
-  .zrv-hr-apr-print-cover .zrv-hr-apr-print { display:block !important; width:100% !important; max-width:none !important; min-height:0 !important; margin:0 !important; padding:0 !important; border-top:3pt solid #28634F !important; box-shadow:none !important; overflow:visible !important; page: performance-appraisal; break-inside:auto; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+
+  body:has(.zrv-hr-apr-print-cover)
+    *:not(:has(.zrv-hr-apr-print-cover)):not(
+      .zrv-hr-apr-print-cover
+    ):not(.zrv-hr-apr-print-cover *) {
+    display: none !important;
+  }
+
+  body:has(.zrv-hr-apr-print-cover) {
+    margin: 0 !important;
+    padding: 0 !important;
+
+    background: #fff !important;
+  }
+
+  .zrv-hr-apr-print-cover,
+  .zrv-hr-apr-print-cover * {
+    visibility: visible !important;
+  }
+
+  .zrv-hr-apr-print__result,
+  .zrv-hr-apr-print__signs {
+    break-inside: avoid;
+  }
+
+  .zrv-hr-apr-print__table,
+  .zrv-hr-apr-print__section {
+    break-inside: auto;
+  }
+
+  .zrv-hr-apr-print__table tr {
+    break-inside: avoid;
+  }
+
+  /* Assign the named page to the document root to prevent
+     an additional blank page. */
+
+  html:has(.zrv-hr-apr-print-cover),
+  body:has(.zrv-hr-apr-print-cover) {
+    page: performance-appraisal !important;
+
+    display: block !important;
+    position: static !important;
+
+    width: auto !important;
+    height: auto !important;
+
+    min-height: 0 !important;
+    max-height: none !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    overflow: visible !important;
+
+    background: #fff !important;
+
+    break-before: auto !important;
+    break-after: auto !important;
+  }
+
+  .zrv-hr-apr-print-cover .zrv-hr-apr-print {
+    display: block !important;
+
+    width: 100% !important;
+    max-width: none !important;
+
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    border-top: 3pt solid #28634F !important;
+
+    box-shadow: none !important;
+
+    overflow: visible !important;
+
+    page: inherit !important;
+
+    break-before: auto !important;
+    break-after: auto !important;
+    break-inside: auto;
+
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* =======================================================
+     Performance Appraisal — Single-Line Heading Correction
+     ======================================================= */
+
+  .zrv-hr-apr-print-cover
+    .zrv-hr-apr-print__masthead {
+    display: flex !important;
+
+    flex-wrap: nowrap !important;
+
+    justify-content: space-between !important;
+    align-items: center !important;
+
+    gap: 8px !important;
+
+    width: 100% !important;
+  }
+
+  .zrv-hr-apr-print-cover
+    .zrv-hr-apr-print__brand {
+    flex-shrink: 0 !important;
+  }
+
+  .zrv-hr-apr-print-cover
+    .zrv-hr-apr-print__org {
+    display: block !important;
+
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+
+    font-size: 8pt !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+
+    letter-spacing: 0.02em !important;
+
+    text-align: end !important;
+
+    white-space: nowrap !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
+    overflow: hidden !important;
+  }
+
+  .zrv-hr-apr-print-cover
+    .zrv-hr-apr-print__title-row {
+    display: flex !important;
+
+    flex-wrap: nowrap !important;
+
+    justify-content: space-between !important;
+    align-items: center !important;
+
+    gap: 8px !important;
+  }
+
+  .zrv-hr-apr-print-cover
+    .zrv-hr-apr-print__title-row h1 {
+    font-size: 16pt !important;
+
+    white-space: nowrap !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
+  }
+
+  .zrv-hr-apr-print-cover
+    .zrv-hr-apr-print__badge {
+    flex-shrink: 0 !important;
+
+    white-space: nowrap !important;
+  }
 }

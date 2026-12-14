@@ -365,8 +365,7 @@ function Sheet({ form: f, record, employee, warningNo, text, mode }) {
       <header style={{ padding: '20px 0', background: '#FFFFFF' }}>
         <div className="zrv-hr-wl-print__brandrow" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
           <div className="zrv-hr-wl-print__brand" style={{ display: 'flex', alignItems: 'center' }}>
-            <span className="zrv-hr-wl-print__brand-main" style={{ fontWeight: 600, color: '#087A50', fontSize: '1.25rem' }}>{text.brandMain}</span>
-            <span className="zrv-hr-tv-print__brand-sub" style={{ fontWeight: 600, color: '#064E35', fontSize: '1.25rem', marginLeft: '12px' }}>DIGITALIZATION</span>
+            <img className="zrv-hr-wl-print__brand-img" src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" />
           </div>
           <div className="zrv-hr-wl-print__org" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             {PEOPLE_ICON}
@@ -394,7 +393,10 @@ function Sheet({ form: f, record, employee, warningNo, text, mode }) {
 
       <section style={{ marginBottom: '24px' }}>
         <SectionHead>{text.employeeInfo}</SectionHead>
-        <div className="zrv-hr-wl-print__employee" style={{ display: 'flex', alignItems: 'center', marginBottom: '20px' }}>
+        {/* Layout comes from hr-warning-letter-print.css (avatar + two
+            equal value columns). Inline flex used to shrink the first column
+            to a few pixels, which wrapped employee numbers one digit per line. */}
+        <div className="zrv-hr-wl-print__employee">
           <span className="zrv-hr-wl-print__avatar" aria-hidden="true" style={{ width: '40px', height: '40px', flexShrink: 0 }}>
             {signIcon(
               <>,
@@ -403,11 +405,11 @@ function Sheet({ form: f, record, employee, warningNo, text, mode }) {
               </>,
             )}
           </span>
-          <dl className="zrv-hr-wl-print__rows" style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '16px 24px', margin: '0' }}>
+          <dl className="zrv-hr-wl-print__rows">
             <Row label={text.name} value={v(employee?.name)} />
             <Row label={text.employeeNo} value={v(employee?.employeeNo)} />
           </dl>
-          <dl className="zrv-hr-wl-print__rows zrv-hr-wl-print__rows--end" style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '16px 24px', margin: '0' }}>
+          <dl className="zrv-hr-wl-print__rows zrv-hr-wl-print__rows--end">
             <Row label={text.position} value={v(employee?.position)} />
             <Row label={text.division} value={v(employee?.division)} />
           </dl>
@@ -548,9 +550,10 @@ function Sheet({ form: f, record, employee, warningNo, text, mode }) {
 
       <footer className="zrv-hr-wl-print__footer" style={{ padding: '20px 0', borderTop: '2px solid #087A50', marginTop: '24px' }}>
         {FOOTER_WAVE}
-        <div className="zrv-hr-wl-print__footer-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#202B26', fontSize: '0.875rem' }}>
+        {/* White brand text sits inside the wave's solid band; the inline dark
+            color made it unreadable where it overlapped the band. */}
+        <div className="zrv-hr-wl-print__footer-row">
           <span>ZAMIL DIGITALIZATION / HUMAN RESOURCES</span>
-          <span style={{ color: '#087A50' }}>Page 01 / 01</span>
         </div>
       </footer>
     </article>
@@ -574,7 +577,7 @@ export default function WarningLetterPrintSheet({
   const mode = language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'bi'
   const text = mode === 'ar' ? TEXT.ar : TEXT.en
   return (
-    <div className="zrv-hr-wl-print" style={{ background: '#FFFFFF', minHeight: '1200px' }}>
+    <div className="zrv-hr-wl-print" style={{ background: '#FFFFFF' }}>
       <Sheet form={form} record={record} employee={employee} warningNo={warningNo} text={text} mode={mode} />
     </div>
   )

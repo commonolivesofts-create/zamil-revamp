@@ -189,9 +189,11 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
     if (!savedRecord?.offerId || !printRequested) return undefined
     let cancelled = false
     printOfferLetter(
-      document.querySelector('.zrv-hr--offer .zrv-offer-letter'),
-      () => cancelled,
-    ).then((printed) => {
+  document.querySelector(
+    '.zrv-hr--offer .zrv-offer-letter--print-source'
+  ),
+  () => cancelled,
+).then((printed) => {
       if (!printed || cancelled) return
       setSearchParams(
         (current) => {
@@ -605,7 +607,12 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
     {
       icon: 'printer',
       label: COMMON_TEXT.print,
-      onClick: () => printOfferLetter(document.querySelector('.zrv-hr--offer .zrv-offer-letter')),
+      onClick: () =>
+  printOfferLetter(
+    document.querySelector(
+      '.zrv-hr--offer .zrv-offer-letter--print-source'
+    ),
+  ),
       visible: Boolean(record) && !editor.pending,
     },
     { icon: 'chart-column', label: COMMON_TEXT.report, onClick: () => leave(`${BASE}/report`) },

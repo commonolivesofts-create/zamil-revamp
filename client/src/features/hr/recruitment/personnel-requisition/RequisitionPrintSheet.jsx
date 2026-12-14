@@ -74,8 +74,7 @@ export default function RequisitionPrintSheet({
     <section className="zrv-hr-req-print" aria-hidden="true">
       <header className="zrv-hr-req-print__header">
         <div className="zrv-hr-req-print__brand">
-          <div className="zrv-hr-req-print__brand-main">ZAMIL PLASTIC</div>
-          <div className="zrv-hr-req-print__brand-sub">DIGITALIZATION</div>
+          <img className="zrv-hr-req-print__brand-img" src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" />
         </div>
         <div className="zrv-hr-req-print__org">HUMAN RESOURCES / RECRUITMENT</div>
       </header>

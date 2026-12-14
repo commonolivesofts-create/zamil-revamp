@@ -31,6 +31,10 @@
        global rule, hence !important here (same guard as Sick Leave). */
     visibility: visible !important;
   }
+  /* The named page must also be on html: with only body assigned, the root
+     fragment is a separate page context and prints an extra blank page (same
+     correction as Personnel Requisition). */
+  html:has(.zrv-hr-sv-print-cover),
   body:has(.zrv-hr-sv-print-cover),
   body:has(.zrv-hr-sv-print-cover) *:has(.zrv-hr-sv-print-cover),
   .zrv-hr-sv-print-cover {
@@ -127,6 +131,7 @@
   flex-direction: column;
   gap: 1px;
 }
+.zrv-hr-sv-print__brand-img { display:block; height:34px; width:auto; }
 .zrv-hr-sv-print__brand-main {
   display: block;
   font-size: 15px;

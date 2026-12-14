@@ -333,11 +333,7 @@ export default function IdeaPrintSheet({ form, record, lookups }) {
     <article className="zrv-hr-idea-print" aria-hidden="true">
       <header className="zrv-hr-idea-print__masthead">
         <div className="zrv-hr-idea-print__brand">
-          {BrandMark}
-          <div>
-            <span className="zrv-hr-idea-print__brand-main">ZAMIL PLASTIC</span>
-            <span className="zrv-hr-idea-print__brand-sub">DIGITALIZATION</span>
-          </div>
+          <img className="zrv-hr-idea-print__brand-img" src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" />
         </div>
         <div className="zrv-hr-idea-print__org">
           {PeopleIcon}

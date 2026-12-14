@@ -289,8 +289,7 @@ function Sheet({ form: f, record, divisionName, nationality, attachments, text, 
       <header>
         <div className="zrv-hr-bv-print__brandrow">
           <div className="zrv-hr-bv-print__brand">
-            <span className="zrv-hr-bv-print__brand-main">{text.brandMain}</span>
-            <span className="zrv-hr-bv-print__brand-sub">{text.brandSub}</span>
+            <img className="zrv-hr-bv-print__brand-img" src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" />
           </div>
           <div className="zrv-hr-bv-print__org">
             {PEOPLE_ICON}
@@ -387,7 +386,7 @@ function Sheet({ form: f, record, divisionName, nationality, attachments, text, 
         {FOOTER_WAVE}
         <div className="zrv-hr-bv-print__footer-row">
           <span>{text.brandMain} / HUMAN RESOURCES</span>
-          <span>{text.status}: {status} · {text.page} 01 / 01</span>
+          <span>{text.status}: {status}</span>
         </div>
       </footer>
     </article>

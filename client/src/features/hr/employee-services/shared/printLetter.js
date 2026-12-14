@@ -1,79 +1,179 @@
 import { useCallback, useEffect, useState } from 'react'
 
-const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()))
 const PRINT_TARGET = '.zrv-ir-letter-print'
+const MAX_TARGET_ATTEMPTS = 60
 
-// The hidden print target is rendered from React state, so it may appear a
-// frame or two after the Print button updates it. Wait briefly instead of
-// querying it once.
-async function waitForTarget(isCancelled) {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
+// Wait for the next browser rendering frame.
+const nextFrame = () =>
+  new Promise((resolve) => {
+    requestAnimationFrame(() => resolve())
+  })
+
+// Wait for React to mount the dedicated print target.
+async function waitForTarget(isCancelled = () => false) {
+  for (
+    let attempt = 0;
+    attempt < MAX_TARGET_ATTEMPTS;
+    attempt += 1
+  ) {
+    if (isCancelled()) {
+      return null
+    }
+
     const target = document.querySelector(PRINT_TARGET)
-    if (target) return target
-    if (isCancelled()) return null
+
+    if (
+      target &&
+      target.isConnected &&
+      target.childElementCount > 0
+    ) {
+      return target
+    }
+
     await nextFrame()
   }
+
   return null
 }
 
-// Waits for the paper and its images before opening the browser print dialog,
-// exactly as the employment offer letter and the sick leave drawer do.
-export async function printLetterTarget(target, isCancelled = () => false) {
-  if (!target) return false
+// Wait for document fonts, images and browser rendering.
+export async function printLetterTarget(
+  target,
+  isCancelled = () => false,
+) {
+  if (
+    !target ||
+    !target.isConnected ||
+    isCancelled()
+  ) {
+    return false
+  }
 
+  // Ensure that document fonts and images are ready.
   await Promise.all([
-    document.fonts?.ready,
-    ...Array.from(target.querySelectorAll('img'), (image) =>
-      image.decode ? image.decode().catch(() => {}) : Promise.resolve(),
+    document.fonts?.ready ?? Promise.resolve(),
+
+    ...Array.from(
+      target.querySelectorAll('img'),
+      (image) => {
+        if (typeof image.decode === 'function') {
+          return image.decode().catch(() => {})
+        }
+
+        return Promise.resolve()
+      },
     ),
   ])
+
+  // Allow the browser to complete layout and rendering.
   await nextFrame()
   await nextFrame()
-  if (isCancelled()) return false
+
+  // Ensure that the print target still exists.
+  if (
+    isCancelled() ||
+    !target.isConnected ||
+    target.childElementCount === 0
+  ) {
+    return false
+  }
+
+  // Open the browser print dialog.
   window.print()
+
   return true
 }
 
-// Shared state lets a report's Print button render the saved letter in a hidden
-// print target before opening the browser print dialog.
+// Shared print state for saved HR letters and reports.
 export function usePrintLetter() {
   const [printRecord, setPrintRecord] = useState(null)
   const [printing, setPrinting] = useState(false)
   const [printError, setPrintError] = useState('')
 
+  // Remove the temporary print document after printing
+  // or closing the browser print dialog.
   useEffect(() => {
-    if (!printRecord) return undefined
+    if (!printRecord) {
+      return undefined
+    }
+
     const finish = () => {
       setPrintRecord(null)
       setPrinting(false)
     }
-    window.addEventListener('afterprint', finish, { once: true })
-    return () => window.removeEventListener('afterprint', finish)
+
+    window.addEventListener(
+      'afterprint',
+      finish,
+      { once: true },
+    )
+
+    return () => {
+      window.removeEventListener(
+        'afterprint',
+        finish,
+      )
+    }
   }, [printRecord])
 
+  // Prepare the saved record for printing.
   const updateRecord = useCallback((record) => {
     setPrintError('')
     setPrinting(true)
     setPrintRecord(record)
   }, [])
 
+  // Clean up an unsuccessful print attempt.
+  const resetPrint = useCallback(() => {
+    setPrintRecord(null)
+    setPrinting(false)
+  }, [])
+
+  // Prepare, render and print the saved document.
   const printLetter = useCallback(
     async (record) => {
-      if (record) updateRecord(record)
+      if (record) {
+        updateRecord(record)
+      }
+
       setPrintError('')
       setPrinting(true)
-      // Allow the caller to commit the hidden print target before querying it.
-      await nextFrame()
-      const target = await waitForTarget()
-      if (!target) {
-        setPrinting(false)
+
+      try {
+        // Give React time to mount the print portal.
+        await nextFrame()
+        await nextFrame()
+
+        const target = await waitForTarget()
+
+        if (!target) {
+          resetPrint()
+
+          return false
+        }
+
+        // Prepare the printable document and open the dialog.
+        const printed = await printLetterTarget(target)
+
+        if (!printed) {
+          resetPrint()
+
+          return false
+        }
+
+        return true
+      } catch (error) {
+        console.error(
+          '[HR Print] Unable to print the document:',
+          error,
+        )
+
+        resetPrint()
+
         return false
       }
-      const printed = await printLetterTarget(target)
-      if (!printed) setPrinting(false)
-      return printed
     },
-    [updateRecord],
+    [updateRecord, resetPrint],
   )
 
   return {

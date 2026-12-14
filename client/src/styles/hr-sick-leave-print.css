@@ -10,6 +10,11 @@
 @page sick-leave-request {
   size: A4 portrait;
   margin: 8mm;
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    font-size: 8.5pt;
+    color: #6b7280;
+  }
 }
 @media print {
   body:has(.zrv-hr-sl-print-cover),
@@ -22,6 +27,10 @@
        global rule, hence !important here. */
     visibility: visible !important;
   }
+  /* The named page must also be on html: with only body assigned, the root
+     fragment is a separate page context and prints an extra blank page (same
+     correction as Personnel Requisition). */
+  html:has(.zrv-hr-sl-print-cover),
   body:has(.zrv-hr-sl-print-cover),
   body:has(.zrv-hr-sl-print-cover) *:has(.zrv-hr-sl-print-cover),
   .zrv-hr-sl-print-cover {
@@ -100,6 +109,7 @@
   flex-direction: column;
   gap: 1px;
 }
+.zrv-hr-sl-print__brand-img { display:block; height:34px; width:auto; }
 .zrv-hr-sl-print__brand-main {
   display: block;
   font-size: 15px;
@@ -753,11 +763,14 @@
     margin-top: 8px;
   }
   .zrv-hr-sl-print__footer-wave {
-    height: 20px;
+    height: 24px;
   }
+  /* Keep the white footer text inside the wave's solid band instead of
+     straddling its light top edge (that read as clipped text). */
   .zrv-hr-sl-print__footer-row {
-    margin-top: -15px;
-    font-size: 10.5px;
+    margin-top: -12px;
+    font-size: 10px;
+    line-height: 1.2;
     padding: 0 10px;
   }
 }

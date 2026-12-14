@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()))
 
 export async function printOfferLetter(letter, isCancelled = () => false) {
-  if (!letter) return false
+  if (!letter || !letter.isConnected) return false
 
   await Promise.all([
     document.fonts?.ready,
@@ -11,11 +11,38 @@ export async function printOfferLetter(letter, isCancelled = () => false) {
       image.decode ? image.decode().catch(() => {}) : Promise.resolve(),
     ),
   ])
+
   await nextFrame()
   await nextFrame()
-  if (isCancelled()) return false
-  window.print()
-  return true
+
+  if (isCancelled() || !letter.isConnected) return false
+
+  const cleanup = () => {
+    document.body.classList.remove('zrv-printing-employment-offer')
+    letter.classList.remove('zrv-active-offer-print')
+    window.removeEventListener('afterprint', cleanup)
+  }
+
+  document.body.classList.add('zrv-printing-employment-offer')
+  letter.classList.add('zrv-active-offer-print')
+
+  window.addEventListener('afterprint', cleanup, { once: true })
+
+  try {
+    await nextFrame()
+    await nextFrame()
+
+    if (isCancelled() || !letter.isConnected) {
+      cleanup()
+      return false
+    }
+
+    window.print()
+    return true
+  } catch (error) {
+    cleanup()
+    throw error
+  }
 }
 
 // Shared state lets report buttons and the dedicated print route render a

@@ -33,8 +33,7 @@ export default function OrientationPrintSheet({ employee, record, form, status, 
     <section className="zrv-hr-ori-print" aria-hidden="true">
       <header className="zrv-hr-ori-print__header">
         <div className="zrv-hr-ori-print__brand">
-          <div className="zrv-hr-ori-print__brand-main">ZAMIL PLASTIC</div>
-          <div className="zrv-hr-ori-print__brand-sub">DIGITALIZATION</div>
+          <img className="zrv-hr-ori-print__brand-img" src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" />
         </div>
         <div className="zrv-hr-ori-print__org">HUMAN RESOURCES / RECRUITMENT</div>
       </header>

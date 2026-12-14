@@ -23,6 +23,7 @@ import '@/styles/hr-employee-services-forms.css'
 import { warmEmployeeList } from '../../employee-services/shared/employeeList.js'
 import { NO_IDENTIFY } from '../../employee-services/shared/noIdentify.js'
 import '@/styles/hr-business-visa-letter.css'
+import '@/styles/hr-business-visa-letter-print.css'
 import {
   RESOURCE,
   STATUSES,
@@ -33,6 +34,7 @@ import {
 } from './businessVisaLetterService.js'
 import PreviewLanguageSwitch from '../../employee-services/shared/PreviewLanguageSwitch.jsx'
 import BusinessVisaLetterPreview from './BusinessVisaLetterPreview.jsx'
+import BusinessVisaLetterPrintSheet from './BusinessVisaLetterPrintSheet.jsx'
 
 // The Business Visa Letter: an employee's business visit visa letter to an
 // embassy, entered once and read back as the English and Arabic letter. A short
@@ -429,6 +431,9 @@ function LetterEditor({ lookups, initial }) {
           </div>
         </section>
       </RecruitmentShell>
+      <div className="zrv-hr-vvl-print-cover" aria-hidden="true">
+        <BusinessVisaLetterPrintSheet form={form} language={language} lookups={lookups} />
+      </div>
       {dialog?.path && (
         <NewFormDialog
           onConfirm={() => {

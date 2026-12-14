@@ -52,6 +52,7 @@
   padding: 5pt 4pt 5pt;
   border-bottom: 1pt solid var(--pcr-emerald);
 }
+.zrv-hr-pcr-print__brand-img { display:block; height:34px; width:auto; }
 .zrv-hr-pcr-print__brand-main {
   display: block;
   font: 700 10pt/1.1 Georgia, serif;
@@ -242,7 +243,10 @@
   display: block;
   margin-top: 0.5pt;
   font-size: 7pt;
-  color: #d1e6db;
+  /* Hijri date under the effective date: was #d1e6db, practically invisible
+     on the light card. Uses the sheet's readable muted green instead. */
+  color: var(--pcr-muted);
+  font-weight: 600;
 }
 
 /* Sections */
@@ -674,17 +678,45 @@
   .zrv-hr-pcr-print-cover * {
     visibility: visible !important;
   }
+  /* The named page must be on the document root (html/body), not only on the
+     sheet: otherwise the root fragment is a separate page context and prints
+     an extra blank page (same correction as Personnel Requisition). */
+  html:has(.zrv-hr-pcr-print-cover),
+  body:has(.zrv-hr-pcr-print-cover) {
+    page: personal-status-change !important;
+
+    display: block !important;
+    position: static !important;
+
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    overflow: visible !important;
+    background: #fff !important;
+
+    break-before: auto !important;
+    break-after: auto !important;
+  }
   .zrv-hr-pcr-print-cover .zrv-hr-pcr-print {
     display: block !important;
     width: 100% !important;
     max-width: none !important;
+    height: auto !important;
     min-height: 0 !important;
+    max-height: none !important;
     margin: 0 !important;
     padding: 0 !important;
     border-top: 3pt solid #28634f !important;
     box-shadow: none !important;
     overflow: visible !important;
-    page: personal-status-change;
+    page: inherit !important;
+    break-before: auto !important;
+    break-after: auto !important;
     break-inside: auto;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;

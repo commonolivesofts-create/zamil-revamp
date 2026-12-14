@@ -730,7 +730,12 @@ test('sick leave report: a row opens the saved request like the employment offer
     '../src/features/hr/employee-services/sick-leave/SickLeaveReportActions.jsx',
   )
   assert.match(actions, /to=\{path\}/, 'Edit opens the request form')
-  assert.match(actions, /usePrintSickLeave/)
+  assert.match(actions, /usePrintSickLeave|useDownloadSickLeave/)
+  assert.match(
+    actions,
+    /sickLeaveService\s*\.\s*downloadAttachment\(row\.leaveId/,
+    'Download pulls the real attachment files through the authorized loader',
+  )
   assert.doesNotMatch(actions, /approval workflow is pending setup|>Approve<|>Reject</)
   assert.match(
     actions,
@@ -743,6 +748,8 @@ test('sick leave report: a row opens the saved request like the employment offer
   assert.match(print, /PRINT_TARGET = '\.zrv-hr-sl-print'/)
   assert.match(print, /window\.print\(\)/)
   assert.match(print, /afterprint/)
+  assert.match(print, /downloadSickLeaveRequest/, 'Download merges the request with its attachments')
+  assert.match(print, /attachmentErrors/, 'attachment failures throw instead of shipping an error page')
 
   // The print cover is a body portal outside .zrv-hr, so the recruitment
   // print rule (body:has(.zrv-hr) * hidden, only .zrv-hr re-shown) would

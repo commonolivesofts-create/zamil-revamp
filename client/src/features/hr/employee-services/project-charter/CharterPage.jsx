@@ -35,6 +35,8 @@ import {
   validateCharter,
 } from './charterModel.js'
 import { charterService } from './charterService.js'
+import CharterPrintSheet from './CharterPrintSheet.jsx'
+import '@/styles/hr-project-charter-print.css'
 
 // The legacy form: pmform_codebase/views/charter (Charter controller), document ZPI.IMS.FM.13.REV.0.
 const TITLE = 'Project Charter'
@@ -530,6 +532,14 @@ function CharterEditor({ lookups, initial }) {
           </>
         )}
       </RecruitmentShell>
+      <div className="zrv-hr-pc-print-cover" aria-hidden="true">
+        <CharterPrintSheet
+          form={form}
+          record={record}
+          progress={progress}
+          charterDate={record?.creationDate || businessToday()}
+        />
+      </div>
       {dialog?.path && (
         <NewFormDialog
           onConfirm={() => {

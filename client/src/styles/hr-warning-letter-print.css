@@ -42,6 +42,11 @@
        hence !important here (same guard as Sick Leave). */
     visibility: visible !important;
   }
+  /* The named page must also be on html: with only body assigned, the root
+     fragment is a separate page context and prints an extra blank page (same
+     correction as Personnel Requisition). */
+  html:has(.zrv-hr-wl-print-cover),
+  html:has(.zrv-ir-letter-print),
   body:has(.zrv-hr-wl-print-cover),
   body:has(.zrv-hr-wl-print-cover) *:has(.zrv-hr-wl-print-cover),
   body:has(.zrv-ir-letter-print),
@@ -157,6 +162,7 @@
   flex-direction: column;
   gap: 1px;
 }
+.zrv-hr-wl-print__brand-img { display:block; height:34px; width:auto; }
 .zrv-hr-wl-print__brand-main {
   display: block;
   font-size: 15px;
@@ -355,7 +361,8 @@
   font-size: 12.5px;
   font-weight: 600;
   color: var(--zrv-wl-ink);
-  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 [dir='rtl'] .zrv-hr-wl-print__row dd {
   font-size: 13px;
@@ -574,6 +581,128 @@
     width: 17px;
     height: 17px;
   }
+  /* The warning letter carries a lot of real content (bilingual notice,
+     reasons, letters, acknowledgements). These values reclaim the vertical
+     space that pure decoration (header padding, section gaps, oversized
+     signature boxes) was consuming, so normal content stays on one page. */
+  /* The sheet's spacing is inline-styled, so print-only compaction of this
+     one document has to win with !important. */
+  .zrv-hr-wl-print__sheet header {
+    padding: 6px 0 !important;
+  }
+  .zrv-hr-wl-print__brandrow {
+    margin-bottom: 8px !important;
+  }
+  .zrv-hr-wl-print__titleblock {
+    margin-bottom: 8px !important;
+  }
+  .zrv-hr-wl-print__title {
+    margin-bottom: 6px !important;
+  }
+  .zrv-hr-wl-print__title h1 {
+    font-size: 22px !important;
+  }
+  .zrv-hr-wl-print__title-ar {
+    margin: 4px 0 !important;
+  }
+  .zrv-hr-wl-print__illustration {
+    flex-basis: 84px !important;
+    width: 84px !important;
+  }
+  .zrv-hr-wl-print__meta {
+    margin-bottom: 5px !important;
+    padding: 4px 12px !important;
+  }
+  .zrv-hr-wl-print__signs {
+    gap: 8px !important;
+  }
+  .zrv-hr-wl-print__sign-box .zrv-hr-wl-print__sign-row:last-child {
+    margin-bottom: 0 !important;
+  }
+  .zrv-hr-wl-print__section-head {
+    margin: 5px 0 4px !important;
+    padding-bottom: 3px !important;
+  }
+  .zrv-hr-wl-print__section-title {
+    font-size: 12.5px !important;
+  }
+  .zrv-hr-wl-print__body {
+    padding: 4px 10px 5px !important;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .zrv-hr-wl-print__notice {
+    padding: 6px 10px !important;
+    margin-top: 4px !important;
+  }
+  .zrv-hr-wl-print__sheet section {
+    margin-bottom: 8px !important;
+  }
+  .zrv-hr-wl-print__grid.zrv-hr-wl-print__signs {
+    margin: 10px 0 0 !important;
+    gap: 10px;
+  }
+  .zrv-hr-wl-print__sign-box {
+    padding: 5px 10px 3px !important;
+  }
+  .zrv-hr-wl-print__footer {
+    margin-top: 6px !important;
+    padding: 6px 0 !important;
+  }
+  .zrv-hr-wl-print__reasons {
+    gap: 0;
+  }
+  .zrv-hr-wl-print__reasons li {
+    line-height: 1.22;
+  }
+  .zrv-hr-wl-print__avatar {
+    width: 36px;
+    height: 36px;
+  }
+  .zrv-hr-wl-print__row {
+    padding: 2px 0;
+  }
+  .zrv-hr-wl-print__sign-row {
+    padding: 2px 0 !important;
+    margin-bottom: 1px !important;
+  }
+  .zrv-hr-wl-print__sign-icon {
+    width: 15px;
+    height: 15px;
+  }
+  .zrv-hr-wl-print__sign-line {
+    height: 0.92em;
+  }
+  .zrv-hr-wl-print__notice {
+    font-size: 10.5px;
+  }
+  .zrv-hr-wl-print__sheet {
+    padding-top: 4px;
+  }
+  .zrv-hr-wl-print__sign-line {
+    min-width: 56px;
+  }
+  .zrv-hr-wl-print__reasons li {
+    margin: 1px 0 !important;
+    line-height: 1.25;
+  }
+  .zrv-hr-wl-print__reasons li > span,
+  .zrv-hr-wl-print__reasons li small {
+    font-size: 11px !important;
+  }
+  .zrv-hr-wl-print__check {
+    width: 12px !important;
+    height: 12px !important;
+    margin-right: 6px !important;
+  }
+  .zrv-hr-wl-print__grid {
+    margin-top: 8px !important;
+    margin-bottom: 8px !important;
+  }
+  .zrv-hr-wl-print__reasons li,
+  .zrv-hr-wl-print__body {
+    line-height: 1.45;
+  }
   .zrv-hr-wl-print__employee {
     padding: 8px 12px 7px;
     gap: 4px 16px;
@@ -635,11 +764,13 @@
     margin-top: 10px;
   }
   .zrv-hr-wl-print__footer-wave {
-    height: 22px;
+    height: 24px;
   }
   .zrv-hr-wl-print__footer-row {
-    margin-top: -17px;
+    margin-top: -12px;
     font-size: 8.5px;
+    line-height: 1.2;
     padding: 0 10px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   }
 }

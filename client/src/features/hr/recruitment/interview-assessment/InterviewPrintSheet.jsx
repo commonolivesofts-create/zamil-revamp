@@ -124,8 +124,7 @@ export default function InterviewPrintSheet({
       {/* Header */}
       <header className="zrv-hr-int-print__header">
         <div className="zrv-hr-int-print__brand">
-          <div className="zrv-hr-int-print__brand-main">ZAMIL PLASTIC®</div>
-          <div className="zrv-hr-int-print__brand-sub">DIGITALIZATION</div>
+          <img className="zrv-hr-int-print__brand-img" src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" />
         </div>
         <div className="zrv-hr-int-print__header-sep" />
         <div className="zrv-hr-int-print__org">
@@ -378,7 +377,6 @@ export default function InterviewPrintSheet({
         <span className="zrv-hr-int-print__footer-line" />
         <div className="zrv-hr-int-print__footer-row">
           <span>ZAMIL DIGITALIZATION / HUMAN RESOURCES</span>
-          <span className="zrv-hr-int-print__page-no">Page 01 / 01</span>
         </div>
       </footer>
     </section>

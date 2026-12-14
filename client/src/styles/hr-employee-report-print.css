@@ -37,6 +37,10 @@
        without this it prints blank (same guard as the verified letters). */
     visibility: visible !important;
   }
+  /* The named page must also be on html: with only body assigned, the root
+     fragment is a separate page context and prints an extra blank page (same
+     correction as Personnel Requisition). */
+  html:has(.zrv-hr-er-print-cover),
   body:has(.zrv-hr-er-print-cover),
   body:has(.zrv-hr-er-print-cover) *:has(.zrv-hr-er-print-cover),
   body .zrv-hr-er-print-cover {
@@ -118,6 +122,7 @@
   gap: 7px;
   color: var(--zrv-er-forest);
 }
+.zrv-hr-er-print__brand-img { display:block; height:34px; width:auto; }
 .zrv-hr-er-print__brand-l b,
 .zrv-hr-er-print__brand-r b {
   display: block;

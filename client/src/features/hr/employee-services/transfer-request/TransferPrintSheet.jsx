@@ -186,8 +186,7 @@ export default function TransferPrintSheet({
       <header>
         <div className="zrv-hr-trf-print__brandrow">
           <div className="zrv-hr-trf-print__brand">
-            <span className="zrv-hr-trf-print__brand-main">ZAMIL PLASTIC</span>
-            <span className="zrv-hr-trf-print__brand-sub">DIGITALIZATION</span>
+            <img className="zrv-hr-trf-print__brand-img" src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" />
           </div>
           <div className="zrv-hr-trf-print__org">HUMAN RESOURCES / EMPLOYEE SERVICES</div>
         </div>
@@ -356,7 +355,6 @@ export default function TransferPrintSheet({
 
       <footer className="zrv-hr-trf-print__footer">
         <span>ZAMIL DIGITALIZATION / HUMAN RESOURCES</span>
-        <span>01 / 01</span>
       </footer>
     </article>
   )

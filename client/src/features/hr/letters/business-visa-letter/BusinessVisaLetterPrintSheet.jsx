@@ -16,7 +16,7 @@
 //   Body text                   #202B26
 //   Page background             #FFFFFF
 
-import { enDate, arDate } from '@/features/hr/recruitment/shared/hrFormat.js'
+import { enDate, arDate as formatArDate } from '@/features/hr/recruitment/shared/hrFormat.js'
 
 const EMERALD = '#087A50'
 const DARK_GREEN = '#063C29'
@@ -35,7 +35,7 @@ const AR_MONTHS = Object.freeze([
 ])
 
 const arDate = (value, ar) => {
-  const rendered = ar ? arDate(value) : enDate(value)
+  const rendered = ar ? formatArDate(value) : enDate(value)
   return rendered || '…'
 }
 
@@ -54,7 +54,7 @@ const v = (value) => {
 
 // Date renderer: English enDate or Arabic arDate.
 const dateText = (value, ar) => {
-  const rendered = ar ? arDate(value) : enDate(value)
+  const rendered = ar ? formatArDate(value) : enDate(value)
   return rendered || '…'
 }
 
@@ -99,7 +99,7 @@ const CAL_ICON = (
   >
     <rect x="3.5" y="5" width="17" height="16" rx="2.5" fill="#087A50" />
     <path d="M3.5 10h17M8 2.8V7M16 2.8V7" stroke="#087A50" strokeWidth="1.8" />
-  </g>
+  </svg>
 )
 
 // Approved document meta icon: green document with lines.
@@ -279,6 +279,7 @@ const LetterRow = ({ label, value, ltr, ar }) => (
 
 // Build the English letter sheet (top half of single A4 page).
 function EnglishSheet({ form, lookups }) {
+  const f = form
   const name = form.employee_name
   const division = lookups?.divisions?.find((item) => item.value === form.division_id)?.label ?? ''
   const amount = money(form.monthly_salary)
@@ -299,7 +300,7 @@ function EnglishSheet({ form, lookups }) {
       }}
     >
       {/* ============ HEADER ============ */}
-      <header style={{ background: PAGE_BG, padding: '24px 0' }}>
+      <header style={{ background: PAGE_BG, padding: '10px 0' }}>
         {/* Decorative header wave */}
         {HEADER_WAVE}
 
@@ -310,31 +311,11 @@ function EnglishSheet({ form, lookups }) {
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'flex-start',
-              marginBottom: '24px',
+              marginBottom: '8px',
             }}
           >
-            {/* Left: ZAMIL PLASTIC / DIGITALIZATION */}
-            <div>
-              <span
-                style={{
-                  fontWeight: 600,
-                  color: EMERALD,
-                  fontSize: '1.25rem',
-                }}
-              >
-                ZAMIL PLASTIC
-              </span>
-              <span
-                style={{
-                  fontWeight: 600,
-                  color: DECORATIVE_GREEN,
-                  fontSize: '1.25rem',
-                  marginLeft: '12px',
-                }}
-              >
-                DIGITALIZATION
-              </span>
-            </div>
+            {/* Left: company logo */}
+            <img src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" style={{ height: '34px', width: 'auto', display: 'block' }} />
 
             {/* Right: HUMAN RESOURCES / RECRUITMENT */}
             <div
@@ -372,7 +353,7 @@ function EnglishSheet({ form, lookups }) {
           <div
             style={{
               width: '4px',
-              height: '80px',
+              height: '28px',
               background: DARK_GREEN,
               margin: '0 auto 24px',
             }}
@@ -613,8 +594,8 @@ function EnglishSheet({ form, lookups }) {
           {/* Authorized Signatory and Company Stamp */}
           <div
             style={{
-              margin: '24px 0 0',
-              paddingTop: '24px',
+              margin: '12px 0 0',
+              paddingTop: '12px',
               borderTop: '1px solid ' + LIGHT_MINT,
               display: 'flex',
               justifyContent: 'space-between',
@@ -678,6 +659,7 @@ function EnglishSheet({ form, lookups }) {
 
 // Build the Arabic letter sheet (bottom half of single A4 page).
 function ArabicSheet({ form, lookups }) {
+  const f = form
   const name = form.employee_name
   const division = lookups?.divisions?.find((item) => item.value === form.division_id)?.label ?? ''
   const requestFor = lookups?.requestFor?.find((item) => item.value === form.request_for)
@@ -698,7 +680,7 @@ function ArabicSheet({ form, lookups }) {
       }}
     >
       {/* ============ ARABIC HEADER ============ */}
-      <header style={{ background: PAGE_BG, padding: '24px 0' }}>
+      <header style={{ background: PAGE_BG, padding: '10px 0' }}>
         {/* Decorative header wave */}
         {HEADER_WAVE}
 
@@ -709,31 +691,11 @@ function ArabicSheet({ form, lookups }) {
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'flex-start',
-              marginBottom: '24px',
+              marginBottom: '8px',
             }}
           >
-            {/* Left: زامل للبلاستيك / DIGITALIZATION */}
-            <div>
-              <span
-                style={{
-                  fontWeight: 600,
-                  color: EMERALD,
-                  fontSize: '1.25rem',
-                }}
-              >
-                زامل للبلاستيك
-              </span>
-              <span
-                style={{
-                  fontWeight: 600,
-                  color: DECORATIVE_GREEN,
-                  fontSize: '1.25rem',
-                  marginLeft: '12px',
-                }}
-              >
-                DIGITALIZATION
-              </span>
-            </div>
+            {/* Left: company logo */}
+            <img src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" style={{ height: '34px', width: 'auto', display: 'block' }} />
 
             {/* Right: موارد بشرية /Recruitment (Arabic) */}
             <div
@@ -771,7 +733,7 @@ function ArabicSheet({ form, lookups }) {
           <div
             style={{
               width: '4px',
-              height: '80px',
+              height: '28px',
               background: DARK_GREEN,
               margin: '0 auto 24px',
             }}
@@ -814,13 +776,13 @@ function ArabicSheet({ form, lookups }) {
               textAlign: 'right',
             }}
           >
-            سعادة القنصل العام، المحترم،،<
+            سعادة القنصل العام، المحترم،،
             <br />
-            {v(f.embassy_ar)}، المحترم、、<
+            {v(f.embassy_ar)}، المحترم、、
             <br />
-            الرياض - المملكة العربية السعودية<
+            الرياض - المملكة العربية السعودية
             <br />
-            بعد التحية、、<
+            بعد التحية、、
           </p>
 
           {/* Subject banner (Arabic) */}
@@ -1032,8 +994,8 @@ function ArabicSheet({ form, lookups }) {
           {/* Authorized Signatory and Company Stamp (Arabic) */}
           <div
             style={{
-              margin: '24px 0 0',
-              paddingTop: '24px',
+              margin: '12px 0 0',
+              paddingTop: '12px',
               borderTop: '1px solid ' + LIGHT_MINT,
               display: 'flex',
               justifyContent: 'flex-end',

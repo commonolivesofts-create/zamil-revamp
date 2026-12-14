@@ -173,11 +173,13 @@ export async function buildMergedPdf({ mainElement, attachments = [], scale = 2 
         const pageHeight = pdf.internal.pageSize.getHeight()
         const imageHeight = (canvas.height * pageWidth) / canvas.width
         const image = canvas.toDataURL('image/jpeg', 0.92)
+        // Slice the tall capture into A4 pages. The epsilon guard stops a
+        // floating-point remainder from emitting a page that is blank apart
+        // from a sliver of the previous content (the classic trailing page).
+        const epsilon = 0.5
         let offset = 0
-        let first = true
-        while (offset < imageHeight) {
-          if (!first) pdf.addPage()
-          first = false
+        while (offset < imageHeight - epsilon) {
+          if (offset > 0) pdf.addPage()
           pdf.addImage(image, 'JPEG', 0, -offset, pageWidth, imageHeight)
           offset += pageHeight
         }
@@ -187,27 +189,31 @@ export async function buildMergedPdf({ mainElement, attachments = [], scale = 2 
     }
   }
 
+  // Attachments are resolved BEFORE anything is generated: a failed retrieval
+  // must reach the user as an error with a retry, never as an error page glued
+  // into the middle of an official document.
   const errors = []
+  const resolved = []
   for (const attachment of attachments) {
-    let pages
     try {
-      pages = await attachmentToPages(attachment)
+      resolved.push(...(await attachmentToPages(attachment)))
     } catch (error) {
-      errors.push(`${attachment?.fileName || 'attachment'}: ${error.message}`)
-      continue
-    }
-    for (const page of pages) {
-      pdf.addPage()
-      addImagePage(pdf, page)
+      errors.push({
+        fileName: attachment?.fileName || 'attachment',
+        message: error?.message || 'Could not retrieve',
+      })
     }
   }
 
   if (errors.length) {
-    // Surface failures on a final page rather than silently skipping.
+    const error = new Error('Some attachments could not be included.')
+    error.attachmentErrors = errors
+    throw error
+  }
+
+  for (const page of resolved) {
     pdf.addPage()
-    pdf.setFontSize(12)
-    pdf.text('Some attachments could not be included:', 10, 20)
-    errors.forEach((msg, i) => pdf.text(`- ${msg}`, 10, 30 + i * 8))
+    addImagePage(pdf, page)
   }
 
   return pdf.output('blob')

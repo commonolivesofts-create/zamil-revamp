@@ -1,5 +1,5 @@
 /* The legacy bilingual letter structure with restrained company colours. */
-.zrv-hr--offer .zrv-hr-side .zrv-offer-letter--print-source {
+.zrv-hr--offer .zrv-offer-letter--print-source {
   display: none;
 }
 .zrv-hr--offer article.zrv-offer-letter,
@@ -587,8 +587,13 @@
     display: none !important;
   }
   /* Remove app layout containers so their spacing cannot add blank PDF pages. */
-  body:has(.zrv-hr--offer),
-  body:has(.zrv-hr--offer) *:has(.zrv-hr--offer),
+  /* Scope page assignment to when the offer cover exists, using html:has() and body:has().
+     This prevents assigning the named page globally, which would create an extra blank page
+     because html/body form their own page context outside the print cover. */
+  html:has(.zrv-hr--offer),
+  body:has(.zrv-hr--offer) {
+    page: employment-offer !important;
+  }
   .zrv-hr--offer,
   .zrv-hr--offer .zrv-hr-body,
   .zrv-hr--offer .zrv-hr-side {
@@ -603,7 +608,9 @@
     transform: none !important;
     contain: none !important;
     background: #fff !important;
-    page: employment-offer;
+    visibility: visible !important;
+    opacity: 1 !important;
+    page: employment-offer !important;
   }
   body:has(.zrv-hr--offer) *:not(:has(.zrv-hr--offer)):not(.zrv-hr--offer):not(.zrv-hr--offer *),
   .zrv-hr--offer > :not(.zrv-hr-body),
@@ -623,13 +630,21 @@
     border-radius: 0;
     background: #fff;
     box-shadow: none;
-    page: employment-offer;
+    page: employment-offer !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
-  .zrv-hr--offer .zrv-offer-letter--print-source {
-    display: flex !important;
-  }
+ .zrv-hr--offer .zrv-offer-letter--print-source {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+.zrv-hr--offer .zrv-offer-letter,
+.zrv-hr--offer .zrv-offer-letter * {
+  visibility: visible !important;
+  opacity: 1 !important;
+}
   body:has(.zrv-hr--offer) *:has(.zrv-hr--offer) {
     border: 0 !important;
     border-radius: 0 !important;
@@ -646,5 +661,118 @@
   .zrv-offer-letter__comments,
   .zrv-offer-letter__signatures {
     break-inside: avoid;
+  }
+}
+/* =========================================================
+   Employment Offer — Active print target isolation
+   ========================================================= */
+
+@media print {
+
+  html:has(body.zrv-printing-employment-offer),
+  body.zrv-printing-employment-offer {
+    page: employment-offer !important;
+
+    display: block !important;
+    position: static !important;
+
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  /* Remove elements outside the active letter hierarchy. */
+  body.zrv-printing-employment-offer
+    *:not(.zrv-active-offer-print)
+    :not(.zrv-active-offer-print *) {
+    /* Isolation is handled by the rule below. */
+  }
+
+  body.zrv-printing-employment-offer
+    *:not(.zrv-active-offer-print):not(.zrv-active-offer-print *):not(:has(.zrv-active-offer-print)) {
+    display: none !important;
+  }
+
+  /* Preserve and reset every required parent container. */
+  body.zrv-printing-employment-offer
+    *:has(.zrv-active-offer-print) {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+
+    position: static !important;
+
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    overflow: visible !important;
+    transform: none !important;
+    contain: none !important;
+
+    border: 0 !important;
+    box-shadow: none !important;
+
+    page: employment-offer !important;
+
+    break-before: auto !important;
+    break-after: auto !important;
+  }
+
+  /* Restore the actual Employment Offer document. */
+  body.zrv-printing-employment-offer
+    article.zrv-active-offer-print {
+    display: flex !important;
+    flex-direction: column !important;
+
+    visibility: visible !important;
+    opacity: 1 !important;
+
+    position: static !important;
+
+    width: 100% !important;
+    max-width: 100% !important;
+
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    overflow: visible !important;
+
+    border: 0 !important;
+    box-shadow: none !important;
+
+    box-sizing: border-box !important;
+
+    page: employment-offer !important;
+
+    break-before: auto !important;
+    break-after: auto !important;
+    break-inside: auto !important;
+
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  body.zrv-printing-employment-offer
+    .zrv-active-offer-print * {
+    visibility: visible !important;
   }
 }

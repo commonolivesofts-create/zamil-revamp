@@ -98,14 +98,7 @@ export default function EmployeeReportPrintSheet({
     <div className="zrv-hr-er-print">
       <header className="zrv-hr-er-print__brand">
         <div className="zrv-hr-er-print__brand-l">
-          <span className="zrv-hr-er-print__logo" aria-hidden="true">
-            <i />
-            <i />
-          </span>
-          <span>
-            <b>ZAMIL PLASTIC</b>
-            <small>DIGITALIZATION</small>
-          </span>
+          <img className="zrv-hr-er-print__brand-img" src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" />
         </div>
         <div className="zrv-hr-er-print__brand-r">
           <span className="zrv-hr-er-print__brand-icon">

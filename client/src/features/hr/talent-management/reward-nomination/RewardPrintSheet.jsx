@@ -143,8 +143,7 @@ export default function RewardPrintSheet({ form, record, requestor, criteria = [
     <article className="zrv-hr-rwd-print" aria-hidden="true">
       <header className="zrv-hr-rwd-print__masthead">
         <div className="zrv-hr-rwd-print__brand">
-          <span className="zrv-hr-rwd-print__brand-main">ZAMIL PLASTIC</span>
-          <span className="zrv-hr-rwd-print__brand-sub">Digitalization</span>
+          <img className="zrv-hr-rwd-print__brand-img" src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" />
         </div>
         <div className="zrv-hr-rwd-print__org">HUMAN RESOURCES / RECOGNITION</div>
       </header>
@@ -301,7 +300,6 @@ export default function RewardPrintSheet({ form, record, requestor, criteria = [
 
       <footer className="zrv-hr-rwd-print__footer">
         <span>ZAMIL DIGITALIZATION / HUMAN RESOURCES</span>
-        <span>01 / 01</span>
       </footer>
     </article>
   )

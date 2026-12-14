@@ -8,7 +8,7 @@ import { sickLeaveFormFromRecord } from './sickLeaveModel.js'
 import { sickLeaveService } from './sickLeaveService.js'
 import '@/styles/hr-sick-leave-print.css'
 import SickLeavePrintSheet from './SickLeavePrintSheet.jsx'
-import { usePrintSickLeave } from './printSickLeave.js'
+import { useDownloadSickLeave } from './printSickLeave.js'
 
 const RESOURCE = 'HR.SICK_LEAVE'
 const singleOf = (form) => Boolean(form.fromDate && form.fromDate === form.toDate)
@@ -23,8 +23,12 @@ export function SickLeaveReportActions({ row, language = 'bi', previewRecord = n
   const status = previewRecord?.status ?? row.status
   const canWrite = permissions.can(`${RESOURCE}:UPDATE`)
 
-  const printer = usePrintSickLeave()
-  const { printing, printError } = printer
+  // The Download action pulls the real attachment files, so it is given the
+  // authorized per-file loader; Print stays a browser dialog of the request.
+  const printer = useDownloadSickLeave((file) =>
+    sickLeaveService.downloadAttachment(row.leaveId, file.attachmentId),
+  )
+  const { printing, printError, downloading } = printer
 
   const printRequest = async (event) => {
     event.stopPropagation()
@@ -40,6 +44,18 @@ export function SickLeaveReportActions({ row, language = 'bi', previewRecord = n
     } catch {
       printer.setPrinting(false)
       printer.setPrintError('Could not load this request for printing. Try again.')
+    }
+  }
+
+  const downloadRequest = async (event) => {
+    event.stopPropagation()
+    if (downloading || printing) return
+    printer.setPrintError('')
+    try {
+      const record = previewRecord ?? (await sickLeaveService.getById(row.leaveId))
+      await printer.downloadRequest(record)
+    } catch {
+      printer.setPrintError('Could not load this request for download. Try again.')
     }
   }
 
@@ -80,6 +96,19 @@ export function SickLeaveReportActions({ row, language = 'bi', previewRecord = n
         >
           <OrvexaIcon name="printer" size={15} />
           <span>{printing ? 'Preparing' : 'Print'}</span>
+        </button>
+      )}
+      {permissions.can(`${RESOURCE}:VIEW`) && (
+        <button
+          type="button"
+          className="zrv-ir-btn"
+          onClick={downloadRequest}
+          disabled={downloading || printing}
+          aria-label={`${downloading ? 'Preparing' : 'Download'} sick leave request ${reference} as PDF`}
+          title={`${downloading ? 'Preparing' : 'Download'} sick leave request ${reference} as PDF`}
+        >
+          <OrvexaIcon name="download" size={15} />
+          <span>{downloading ? 'Preparing' : 'Download'}</span>
         </button>
       )}
       {printError && (

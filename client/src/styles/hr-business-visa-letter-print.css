@@ -1,19 +1,21 @@
-/* Visit Visa Request Letter print sheet (approved design) — print only.
-   Scoped to .zrv-hr-vvl-print so it never affects other documents. The
-   cover is a portal rendered only while printing (display:none on screen);
-   the @media print isolation replaces the whole application surface with
-   this document alone, keyed off the cover class (same verified pattern
-   as Sick Leave / Employee Clearance / Project Charter / Employee Survey
-   Report / Salary Certificate). This supersedes the old preview-printing
-   rules in hr-business-visa-letter.css, which printed the on-screen
-   preview aside — that output is excluded now. White background,
-   emerald/mint scheme per the approved reference; no gold or navy. */
-.zrv-hr-vvl-print-cover {
-  display: none !important;
+/* =========================================================
+   Business Visa Letter — Approved Print Design
+   ========================================================= */
+
+@media screen {
+  .zrv-hr-vvl-print-cover {
+    display: none !important;
+  }
 }
+
+/* =========================================================
+   A4 Page Configuration
+   ========================================================= */
+
 @page visit-visa-letter {
   size: A4 portrait;
   margin: 8mm;
+
   @bottom-center {
     content: counter(page) ' / ' counter(pages);
     font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
@@ -23,55 +25,152 @@
     color: #507966;
   }
 }
+
+/* =========================================================
+   Print Isolation
+   ========================================================= */
+
 @media print {
-  body:has(.zrv-hr-vvl-print-cover),
-  body:has(.zrv-hr-vvl-print-cover) *:has(.zrv-hr-vvl-print-cover),
-  .zrv-hr-vvl-print-cover,
-  .zrv-hr-vvl-print-cover * {
-    /* hr-recruitment.css hides everything under body:has(.zrv-hr) and only
-       re-shows .zrv-hr descendants; this cover is a body portal outside
-       .zrv-hr, so without this it prints blank. Visibility must beat that
-       global rule, hence !important here (same guard as Sick Leave). */
-    visibility: visible !important;
-  }
-  body:has(.zrv-hr-vvl-print-cover),
-  body:has(.zrv-hr-vvl-print-cover) *:has(.zrv-hr-vvl-print-cover),
-  .zrv-hr-vvl-print-cover {
+  html:has(.zrv-hr-vvl-print-cover),
+  body:has(.zrv-hr-vvl-print-cover) {
+    page: visit-visa-letter !important;
+
     display: block !important;
     position: static !important;
+
     width: auto !important;
-    min-height: 0 !important;
     height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
     margin: 0 !important;
     padding: 0 !important;
+
+    overflow: visible !important;
+    background: #fff !important;
+
+    visibility: visible !important;
+    opacity: 1 !important;
+
+    break-before: auto !important;
+    break-after: auto !important;
+  }
+
+  /* Hide elements outside the printable document. */
+  body:has(.zrv-hr-vvl-print-cover)
+    *:not(:has(.zrv-hr-vvl-print-cover)):not(.zrv-hr-vvl-print-cover):not(.zrv-hr-vvl-print-cover *) {
+    display: none !important;
+  }
+
+  /* Preserve all required parent containers. */
+  body:has(.zrv-hr-vvl-print-cover)
+    *:has(.zrv-hr-vvl-print-cover) {
+    display: block !important;
+    position: static !important;
+
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
     overflow: visible !important;
     transform: none !important;
     contain: none !important;
-    background: #fff !important;
-    page: visit-visa-letter;
-  }
-  body:has(.zrv-hr-vvl-print-cover)
-    *:not(:has(.zrv-hr-vvl-print-cover)):not(.zrv-hr-vvl-print-cover):not(
-      .zrv-hr-vvl-print-cover *
-    ) {
-    display: none !important;
-  }
-  body:has(.zrv-hr-vvl-print-cover) *:has(.zrv-hr-vvl-print-cover) {
+
+    visibility: visible !important;
+    opacity: 1 !important;
+
     border: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
     outline: 0 !important;
+
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+
+    background: #fff !important;
+
+    page: visit-visa-letter !important;
+
+    break-before: auto !important;
+    break-after: auto !important;
   }
-  /* No screen animations in print output. */
-  .zrv-hr-vvl-print *,
-  .zrv-hr-vvl-print *::before,
-  .zrv-hr-vvl-print *::after {
+
+  /* Restore the dedicated print cover. */
+  body:has(.zrv-hr-vvl-print-cover)
+    .zrv-hr-vvl-print-cover {
+    display: block !important;
+    position: static !important;
+
+    visibility: visible !important;
+    opacity: 1 !important;
+
+    width: 100% !important;
+    max-width: none !important;
+
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    overflow: visible !important;
+
+    transform: none !important;
+    contain: none !important;
+
+    background: #fff !important;
+    box-sizing: border-box !important;
+
+    page: visit-visa-letter !important;
+
+    break-before: auto !important;
+    break-after: auto !important;
+    break-inside: auto !important;
+  }
+
+  /* Restore the actual printable letter. */
+  .zrv-hr-vvl-print-cover .zrv-hr-vvl-print {
+    display: block !important;
+    position: static !important;
+
+    visibility: visible !important;
+    opacity: 1 !important;
+
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+
+    margin: 0 !important;
+    overflow: visible !important;
+
+    page: visit-visa-letter !important;
+
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  /* Prevent screen animations from affecting print output. */
+  .zrv-hr-vvl-print-cover *,
+  .zrv-hr-vvl-print-cover *::before,
+  .zrv-hr-vvl-print-cover *::after {
+    visibility: visible !important;
     animation: none !important;
     transition: none !important;
   }
 }
+
+/* =========================================================
+   Document Theme
+   ========================================================= */
+
 .zrv-hr-vvl-print {
   --zrv-vvl-emerald: #28634f;
   --zrv-vvl-green: #3d8b6d;
@@ -81,380 +180,753 @@
   --zrv-vvl-sage: #a8bfb2;
   --zrv-vvl-mint: #e7f1eb;
   --zrv-vvl-line: #d9e6dd;
+
   background: #fff;
   color: var(--zrv-vvl-ink);
+
   font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }
+
 .zrv-hr-vvl-print *,
 .zrv-hr-vvl-print *::before,
 .zrv-hr-vvl-print *::after {
   box-sizing: border-box;
 }
+
+/* =========================================================
+   Document Sheet
+   ========================================================= */
+
 .zrv-hr-vvl-print__sheet {
   position: relative;
   max-width: 820px;
+
   margin: 0 auto;
   padding: 18px 22px 6px;
+
   border-top: 4px solid var(--zrv-vvl-emerald);
   border-radius: 0 0 18px 18px;
-  background: linear-gradient(180deg, #f4faf6, #fff 240px);
+
+  background: linear-gradient(
+    180deg,
+    #f4faf6,
+    #fff 240px
+  );
 }
+
 .zrv-hr-vvl-print__sheet + .zrv-hr-vvl-print__sheet {
   margin-top: 18px;
 }
+
 .zrv-hr-vvl-print__sheet[dir='rtl'] {
   font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
 }
+
 .zrv-hr-vvl-print p,
 .zrv-hr-vvl-print h1 {
   margin: 0;
 }
+
+/* =========================================================
+   Corporate Branding
+   ========================================================= */
+
 .zrv-hr-vvl-print__brandrow {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
 }
+
 .zrv-hr-vvl-print__brand {
   display: flex;
   flex-direction: column;
   gap: 1px;
 }
+
 .zrv-hr-vvl-print__brand-main {
   display: block;
+
   font-size: 15px;
   font-weight: 800;
   letter-spacing: 0.14em;
+
   color: var(--zrv-vvl-ink);
 }
+
 .zrv-hr-vvl-print__brand-sub {
   display: block;
+
   font-size: 8.5px;
   font-weight: 700;
   letter-spacing: 0.42em;
+
   color: var(--zrv-vvl-muted);
 }
+
+/* =========================================================
+   Organization Information
+   ========================================================= */
+
 .zrv-hr-vvl-print__org {
   display: flex;
   align-items: center;
   gap: 7px;
+
   text-align: end;
 }
+
 .zrv-hr-vvl-print__org-icon {
   width: 30px;
   height: 30px;
   flex: none;
 }
+
 .zrv-hr-vvl-print__org-main {
   display: block;
+
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.1em;
+
   color: var(--zrv-vvl-emerald);
 }
+
 .zrv-hr-vvl-print__org-sub {
   display: block;
+
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.34em;
+
   color: var(--zrv-vvl-muted);
 }
+
+/* =========================================================
+   Document Title
+   ========================================================= */
+
 .zrv-hr-vvl-print__titleblock {
   display: flex;
   align-items: center;
   justify-content: space-between;
+
   gap: 14px;
   margin-top: 10px;
 }
+
 .zrv-hr-vvl-print__title {
   border-inline-start: 5px solid var(--zrv-vvl-emerald);
   padding-inline-start: 12px;
 }
+
 .zrv-hr-vvl-print__title h1 {
   font-size: 30px;
   font-weight: 800;
   line-height: 1.15;
+
   color: var(--zrv-vvl-deep);
 }
+
 .zrv-hr-vvl-print__illustration {
   flex: 0 0 310px;
   width: 310px;
   height: auto;
 }
-/* document information strip */
+
+/* =========================================================
+   Document Information Strip
+   ========================================================= */
+
 .zrv-hr-vvl-print__meta {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
+
   gap: 6px 22px;
+
   margin-top: 12px;
   padding: 9px 16px;
+
   border-radius: 12px;
-  background: linear-gradient(90deg, var(--zrv-vvl-mint), #f4faf6);
+
+  background: linear-gradient(
+    90deg,
+    var(--zrv-vvl-mint),
+    #f4faf6
+  );
+
   break-inside: avoid;
 }
+
 [dir='rtl'] .zrv-hr-vvl-print__meta {
-  background: linear-gradient(270deg, var(--zrv-vvl-mint), #f4faf6);
+  background: linear-gradient(
+    270deg,
+    var(--zrv-vvl-mint),
+    #f4faf6
+  );
 }
+
 .zrv-hr-vvl-print__meta-item {
   display: flex;
   align-items: center;
+
   gap: 7px;
   min-width: 0;
 }
+
 .zrv-hr-vvl-print__meta-icon {
   width: 20px;
   height: 20px;
   flex: none;
 }
+
 .zrv-hr-vvl-print__meta-item small {
   display: block;
+
   font-size: 9.5px;
   font-weight: 600;
   letter-spacing: 0.05em;
+
   color: var(--zrv-vvl-muted);
 }
+
 .zrv-hr-vvl-print__meta-item b {
   display: block;
+
   font-size: 12.5px;
   font-weight: 700;
+
   color: var(--zrv-vvl-deep);
+
   overflow-wrap: anywhere;
 }
-/* letter body */
+
+/* =========================================================
+   Letter Body
+   ========================================================= */
+
 .zrv-hr-vvl-print__body {
   margin-top: 14px;
+
   font-size: 13.5px;
   line-height: 1.55;
 }
-.zrv-hr-vvl-print__sheet[dir='rtl'] .zrv-hr-vvl-print__body {
+
+.zrv-hr-vvl-print__sheet[dir='rtl']
+  .zrv-hr-vvl-print__body {
   font-size: 14px;
   line-height: 1.75;
 }
+
 .zrv-hr-vvl-print__body p {
   margin: 0 0 10px;
 }
-.zrv-hr-vvl-print__body p:has(+ .zrv-hr-vvl-print__salary-block),
-.zrv-hr-vvl-print__body p:has(+ .zrv-hr-vvl-print__subject) {
+
+.zrv-hr-vvl-print__body
+  p:has(+ .zrv-hr-vvl-print__salary-block),
+.zrv-hr-vvl-print__body
+  p:has(+ .zrv-hr-vvl-print__subject) {
   margin-bottom: 12px;
 }
+
+/* =========================================================
+   Subject Section
+   ========================================================= */
+
 .zrv-hr-vvl-print__subject {
   display: flex;
   align-items: center;
+
   gap: 9px;
+
   margin: 12px 0 14px;
   padding: 9px 14px;
+
   border-radius: 12px;
-  background: linear-gradient(90deg, var(--zrv-vvl-mint), #f4faf6);
+
+  background: linear-gradient(
+    90deg,
+    var(--zrv-vvl-mint),
+    #f4faf6
+  );
+
   color: var(--zrv-vvl-deep);
   font-weight: 700;
+
   break-inside: avoid;
 }
+
 [dir='rtl'] .zrv-hr-vvl-print__subject {
-  background: linear-gradient(270deg, var(--zrv-vvl-mint), #f4faf6);
+  background: linear-gradient(
+    270deg,
+    var(--zrv-vvl-mint),
+    #f4faf6
+  );
 }
+
 .zrv-hr-vvl-print__head-icon {
   width: 20px;
   height: 20px;
   flex: none;
 }
+
 .zrv-hr-vvl-print__close {
   font-weight: 700;
   text-decoration: underline;
 }
-/* salary table: the single authorized monthly-salary total, in the
-   approved styling (no components are stored or disclosed). */
+
+/* =========================================================
+   Salary Information
+   Only the authorized monthly salary total is displayed.
+   ========================================================= */
+
 .zrv-hr-vvl-print__salary-block {
   margin: 4px 0 12px;
+
   break-inside: avoid;
 }
+
 .zrv-hr-vvl-print__salary-title {
   display: flex;
   align-items: center;
+
   gap: 8px;
   padding: 4px 0;
+
   color: var(--zrv-vvl-deep);
+
   font-size: 13px;
   font-weight: 700;
+
   break-after: avoid;
 }
+
 .zrv-hr-vvl-print__salary {
   width: 100%;
   border-collapse: collapse;
+
   font-size: 13px;
 }
+
 .zrv-hr-vvl-print__salary th,
 .zrv-hr-vvl-print__salary td {
   padding: 8px 14px;
 }
+
 .zrv-hr-vvl-print__salary tbody th {
   font-weight: 600;
   color: var(--zrv-vvl-ink);
+
   text-align: start;
+
   border-top: 1px solid var(--zrv-vvl-line);
 }
+
 .zrv-hr-vvl-print__salary td {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+
   text-align: end;
+
   border-top: 1px solid var(--zrv-vvl-line);
 }
+
 .zrv-hr-vvl-print__salary tfoot th,
 .zrv-hr-vvl-print__salary tfoot td {
   background: var(--zrv-vvl-mint);
+
   border-top: 2px solid var(--zrv-vvl-sage);
+
   font-size: 14px;
   font-weight: 800;
+
   color: var(--zrv-vvl-deep);
+
   text-align: start;
 }
+
 .zrv-hr-vvl-print__salary tfoot td {
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
-/* signatures */
+
+/* =========================================================
+   Signatures
+   ========================================================= */
+
 .zrv-hr-vvl-print__signatures {
   display: grid;
   grid-template-columns: 1fr 1fr;
+
   gap: 28px;
   margin-top: 34px;
+
   text-align: center;
+
   color: var(--zrv-vvl-muted);
   font-size: 12px;
+
   break-inside: avoid;
 }
+
 .zrv-hr-vvl-print__sign-line {
   display: block;
+
   height: 34px;
   margin-bottom: 6px;
+
   border-top: 1px solid var(--zrv-vvl-sage);
 }
-/* footer */
+
+/* =========================================================
+   Document Footer
+   ========================================================= */
+
 .zrv-hr-vvl-print__footer {
   position: relative;
+
   margin-top: 16px;
+
   break-inside: avoid;
 }
+
 .zrv-hr-vvl-print__footer-wave {
   display: block;
+
   width: 100%;
   height: 28px;
 }
+
 .zrv-hr-vvl-print__footer-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+
   gap: 12px;
+
   margin-top: -21px;
   padding: 0 12px;
+
   color: #fff;
+
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.14em;
 }
+
+/* =========================================================
+   Compact A4 Print Formatting
+   ========================================================= */
+
 @media print {
+  .zrv-hr-vvl-print__header-wave {
+    display: block;
+
+    width: 100%;
+    height: 56px;
+  }
+
   .zrv-hr-vvl-print__sheet {
     padding: 10px 4px 2px;
+
     border-top-width: 3px;
     border-radius: 0;
   }
-  .zrv-hr-vvl-print__sheet + .zrv-hr-vvl-print__sheet {
+
+  .zrv-hr-vvl-print__sheet
+    + .zrv-hr-vvl-print__sheet {
     margin-top: 10px;
   }
+
   .zrv-hr-vvl-print__brand-main {
     font-size: 13px;
   }
+
   .zrv-hr-vvl-print__brand-sub {
     font-size: 7.5px;
   }
+
   .zrv-hr-vvl-print__org-icon {
     width: 24px;
     height: 24px;
   }
+
   .zrv-hr-vvl-print__org-main {
     font-size: 10.5px;
   }
+
   .zrv-hr-vvl-print__org-sub {
     font-size: 7px;
   }
+
   .zrv-hr-vvl-print__titleblock {
     margin-top: 7px;
     gap: 10px;
   }
+
   .zrv-hr-vvl-print__title h1 {
     font-size: 25px;
   }
+
   .zrv-hr-vvl-print__illustration {
     flex-basis: 250px;
     width: 250px;
   }
+
   .zrv-hr-vvl-print__meta {
     margin-top: 9px;
     padding: 7px 13px;
+
     gap: 5px 18px;
   }
+
   .zrv-hr-vvl-print__meta-icon {
     width: 18px;
     height: 18px;
   }
+
   .zrv-hr-vvl-print__meta-item small {
     font-size: 9px;
   }
+
   .zrv-hr-vvl-print__meta-item b {
     font-size: 11.5px;
   }
+
   .zrv-hr-vvl-print__body {
     margin-top: 11px;
+
     font-size: 12.5px;
     line-height: 1.5;
   }
-  .zrv-hr-vvl-print__sheet[dir='rtl'] .zrv-hr-vvl-print__body {
+
+  .zrv-hr-vvl-print__sheet[dir='rtl']
+    .zrv-hr-vvl-print__body {
     font-size: 13px;
     line-height: 1.65;
   }
+
   .zrv-hr-vvl-print__body p {
     margin-bottom: 8px;
   }
+
   .zrv-hr-vvl-print__subject {
     margin: 9px 0 11px;
     padding: 7px 12px;
   }
+
   .zrv-hr-vvl-print__salary-block {
     margin: 3px 0 9px;
   }
+
   .zrv-hr-vvl-print__salary-title {
     padding: 3px 0;
     font-size: 12px;
   }
+
   .zrv-hr-vvl-print__salary {
     font-size: 12px;
   }
+
   .zrv-hr-vvl-print__salary th,
   .zrv-hr-vvl-print__salary td {
     padding: 6px 12px;
   }
+
   .zrv-hr-vvl-print__salary tfoot th,
   .zrv-hr-vvl-print__salary tfoot td {
     font-size: 13px;
   }
+
   .zrv-hr-vvl-print__signatures {
     margin-top: 26px;
     font-size: 11px;
   }
+
   .zrv-hr-vvl-print__sign-line {
     height: 26px;
   }
+
   .zrv-hr-vvl-print__footer {
     margin-top: 12px;
   }
+
   .zrv-hr-vvl-print__footer-wave {
     height: 22px;
   }
+
   .zrv-hr-vvl-print__footer-row {
     margin-top: -17px;
+
     font-size: 8.5px;
     padding: 0 10px;
+  }
+}
+/* =========================================================
+   BUSINESS VISA LETTER REPORT — PRINT PORTAL CORRECTION
+   Scoped exclusively to the Business Visa Letter Report.
+   ========================================================= */
+
+@media print {
+  /* Restore the report print portal and its parent layout. */
+
+  body > .zrv-ir-letter-print.zrv-hr--business-visa-letter:has(
+    .zrv-hr-vvl-print-cover
+  ),
+  .zrv-ir-letter-print.zrv-hr--business-visa-letter
+    .zrv-hr-body:has(.zrv-hr-vvl-print-cover),
+  .zrv-ir-letter-print.zrv-hr--business-visa-letter
+    .zrv-hr-side:has(.zrv-hr-vvl-print-cover) {
+    display: block !important;
+    position: static !important;
+
+    inset: auto !important;
+    float: none !important;
+
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    visibility: visible !important;
+    opacity: 1 !important;
+
+    overflow: visible !important;
+
+    transform: none !important;
+    translate: none !important;
+    scale: none !important;
+
+    contain: none !important;
+    content-visibility: visible !important;
+
+    clip: auto !important;
+    clip-path: none !important;
+
+    filter: none !important;
+    backdrop-filter: none !important;
+
+    border: 0 !important;
+    box-shadow: none !important;
+
+    background: #fff !important;
+
+    page: visit-visa-letter !important;
+
+    break-before: auto !important;
+    break-after: auto !important;
+    break-inside: auto !important;
+
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* Restore the report-specific print cover. */
+
+  .zrv-ir-letter-print.zrv-hr--business-visa-letter
+    .zrv-hr-vvl-print-cover {
+    display: block !important;
+    position: static !important;
+
+    width: 100% !important;
+    max-width: none !important;
+
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    visibility: visible !important;
+    opacity: 1 !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    overflow: visible !important;
+
+    transform: none !important;
+    contain: none !important;
+    content-visibility: visible !important;
+
+    clip: auto !important;
+    clip-path: none !important;
+
+    page: visit-visa-letter !important;
+
+    break-before: auto !important;
+    break-after: auto !important;
+  }
+
+  /* Restore the actual document root. */
+
+  .zrv-ir-letter-print.zrv-hr--business-visa-letter
+    .zrv-hr-vvl-print-cover
+    .zrv-hr-vvl-print {
+    display: block !important;
+    position: static !important;
+
+    width: 100% !important;
+    max-width: none !important;
+
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    visibility: visible !important;
+    opacity: 1 !important;
+
+    overflow: visible !important;
+
+    transform: none !important;
+    contain: none !important;
+    content-visibility: visible !important;
+
+    page: visit-visa-letter !important;
+
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  /* Restore English and Arabic document sections. */
+
+  .zrv-ir-letter-print.zrv-hr--business-visa-letter
+    .zrv-hr-vvl-print__sheet {
+    display: block !important;
+
+    visibility: visible !important;
+    opacity: 1 !important;
+
+    width: 100% !important;
+    max-width: none !important;
+
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    overflow: visible !important;
+
+    content-visibility: visible !important;
+
+    break-inside: auto !important;
+  }
+
+  /* Restore printable content without changing its layout. */
+
+  .zrv-ir-letter-print.zrv-hr--business-visa-letter
+    .zrv-hr-vvl-print-cover * {
+    visibility: visible !important;
+    content-visibility: visible !important;
+
+    animation: none !important;
+    transition: none !important;
   }
 }

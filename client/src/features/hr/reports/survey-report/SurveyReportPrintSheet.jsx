@@ -271,8 +271,7 @@ export default function SurveyReportPrintSheet({
       <header>
         <div className="zrv-hr-sv-print__brandrow">
           <div className="zrv-hr-sv-print__brand">
-            <span className="zrv-hr-sv-print__brand-main">ZAMIL PLASTIC</span>
-            <span className="zrv-hr-sv-print__brand-sub">DIGITALIZATION</span>
+            <img className="zrv-hr-sv-print__brand-img" src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" />
           </div>
           <div className="zrv-hr-sv-print__org">
             {PEOPLE_ICON}

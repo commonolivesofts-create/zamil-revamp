@@ -28,6 +28,7 @@
   padding: 3pt 0 6pt; border-top: 2pt solid var(--rwd-dark);
 }
 .zrv-hr-rwd-print__brand { display: flex; flex-direction: column; }
+.zrv-hr-rwd-print__brand-img { display:block; height:34px; width:auto; }
 .zrv-hr-rwd-print__brand-main {
   font: 700 11pt/1.1 Georgia, 'Times New Roman', serif;
   letter-spacing: .03em; color: var(--rwd-forest);
@@ -240,7 +241,15 @@
   color: var(--rwd-muted);
 }
 
-@page reward-nomination { size: A4 portrait; margin: 10mm 12mm; }
+@page reward-nomination {
+  size: A4 portrait;
+  margin: 10mm 12mm;
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    font-size: 8.5pt;
+    color: #6b7280;
+  }
+}
 
 @media print {
   body:has(.zrv-hr-rwd-print-cover),
@@ -254,10 +263,36 @@
   .zrv-hr-rwd-print__section, .zrv-hr-rwd-print__quote-box { break-inside: auto; }
   .zrv-hr-rwd-print__lines li, .zrv-hr-rwd-print__ribbon,
   .zrv-hr-rwd-print__signatures, .zrv-hr-rwd-print__banner { break-inside: avoid; }
+  /* The named page must be on the document root: assigning it only to the
+     sheet makes the html/body fragment a separate page context and prints an
+     extra blank page (same correction as Personnel Requisition). */
+  html:has(.zrv-hr-rwd-print-cover),
+  body:has(.zrv-hr-rwd-print-cover) {
+    page: reward-nomination !important;
+
+    display: block !important;
+    position: static !important;
+
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    overflow: visible !important;
+    background: #fff !important;
+
+    break-before: auto !important;
+    break-after: auto !important;
+  }
   .zrv-hr-rwd-print-cover .zrv-hr-rwd-print {
-    display:block !important; width:100% !important; max-width:none !important; min-height:0 !important;
+    display:block !important; width:100% !important; max-width:none !important;
+    height:auto !important; min-height:0 !important; max-height:none !important;
     margin:0 !important; padding:0 !important; box-shadow:none !important; overflow:visible !important;
-    page: reward-nomination; break-inside:auto;
+    page: inherit !important;
+    break-before:auto !important; break-after:auto !important; break-inside:auto;
     print-color-adjust:exact; -webkit-print-color-adjust:exact;
   }
 }

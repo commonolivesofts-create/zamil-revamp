@@ -246,8 +246,7 @@ export default function RecordChangePrintSheet({
     <article className="zrv-hr-pcr-print" aria-hidden="true">
       <header className="zrv-hr-pcr-print__masthead">
         <div className="zrv-hr-pcr-print__brand">
-          <span className="zrv-hr-pcr-print__brand-main">ZAMIL PLASTIC</span>
-          <span className="zrv-hr-pcr-print__brand-sub">DIGITALIZATION</span>
+          <img className="zrv-hr-pcr-print__brand-img" src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" />
         </div>
         <div className="zrv-hr-pcr-print__org">
           <small>Human Resources</small>

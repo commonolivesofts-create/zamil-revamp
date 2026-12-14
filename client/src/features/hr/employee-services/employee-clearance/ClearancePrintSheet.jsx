@@ -207,8 +207,7 @@ export default function ClearancePrintSheet({ form, record = null, receiverLabel
       <header>
         <div className="zrv-hr-ecl-print__brandrow">
           <div className="zrv-hr-ecl-print__brand">
-            <span className="zrv-hr-ecl-print__brand-main">ZAMIL PLASTIC</span>
-            <span className="zrv-hr-ecl-print__brand-sub">DIGITALIZATION</span>
+            <img className="zrv-hr-ecl-print__brand-img" src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" />
           </div>
           <div className="zrv-hr-ecl-print__org">
             {PEOPLE_ICON}
@@ -380,7 +379,6 @@ export default function ClearancePrintSheet({ form, record = null, receiverLabel
         {FOOTER_WAVE}
         <div className="zrv-hr-ecl-print__footer-row">
           <span>ZAMIL DIGITALIZATION / HUMAN RESOURCES</span>
-          <span>01 / 01</span>
         </div>
       </footer>
     </article>

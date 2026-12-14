@@ -1397,6 +1397,10 @@
   .zrv-ir-letter-print {
     display: block !important;
   }
+  /* The named page must also be on html: with only body assigned, the root
+     fragment is a separate page context and prints an extra blank page (same
+     correction as Personnel Requisition). */
+  html:has(.zrv-ir-letter-print),
   body:has(.zrv-ir-letter-print),
   body:has(.zrv-ir-letter-print) *:has(.zrv-ir-letter-print),
   .zrv-ir-letter-print,

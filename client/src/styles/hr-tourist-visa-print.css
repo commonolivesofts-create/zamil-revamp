@@ -14,6 +14,12 @@
 .zrv-hr-tv-print-cover {
   display: none !important;
 }
+@media print {
+  .zrv-hr-tv-print__sheet[dir='rtl'] {
+    break-before: page;
+  }
+}
+@media print {
 @page tourist-visa-letter {
   size: A4 portrait;
   margin: 8mm;
@@ -41,6 +47,11 @@
        hence !important here (same guard as Sick Leave). */
     visibility: visible !important;
   }
+  /* The named page must also be on html: with only body assigned, the root
+     fragment is a separate page context and prints an extra blank page (same
+     correction as Personnel Requisition). */
+  html:has(.zrv-hr-tv-print-cover),
+  html:has(.zrv-ir-letter-print),
   body:has(.zrv-hr-tv-print-cover),
   body:has(.zrv-hr-tv-print-cover) *:has(.zrv-hr-tv-print-cover),
   body:has(.zrv-ir-letter-print),
@@ -156,6 +167,7 @@
   flex-direction: column;
   gap: 1px;
 }
+.zrv-hr-tv-print__brand-img { display:block; height:34px; width:auto; }
 .zrv-hr-tv-print__brand-main {
   display: block;
   font-size: 15px;
@@ -510,6 +522,49 @@
   .zrv-hr-tv-print__brand-sub {
     font-size: 7.5px;
   }
+  /* The sheet's vertical rhythm is inline-styled, so print-only compaction
+     for this document has to win with !important. Nothing is hidden or
+     clipped: this only reclaims decorative padding and section gaps so the
+     English letter's closing and approval stay on its own page. */
+  .zrv-hr-tv-print__sheet header {
+    padding: 6px 0 !important;
+  }
+  .zrv-hr-tv-print__brandrow {
+    margin-bottom: 8px !important;
+  }
+  .zrv-hr-tv-print__titleblock {
+    margin-bottom: 8px !important;
+  }
+  .zrv-hr-tv-print__title {
+    margin-bottom: 4px !important;
+  }
+  .zrv-hr-tv-print__meta {
+    margin-bottom: 6px !important;
+    padding: 4px 12px !important;
+  }
+  .zrv-hr-tv-print__recipient {
+    margin-bottom: 6px !important;
+    margin-top: 4px !important;
+  }
+  .zrv-hr-tv-print__sheet section {
+    margin-bottom: 6px !important;
+  }
+  .zrv-hr-tv-print__salary {
+    padding: 5px 0 !important;
+    margin-bottom: 6px !important;
+  }
+  .zrv-hr-tv-print__sheet footer {
+    margin-top: 6px !important;
+    padding: 4px 0 !important;
+  }
+  .zrv-hr-tv-print__section-head {
+    margin: 4px 0 3px !important;
+    padding-bottom: 3px !important;
+  }
+  .zrv-hr-tv-print__illustration {
+    flex-basis: 150px !important;
+    width: 150px !important;
+  }
   .zrv-hr-tv-print__org-icon {
     width: 24px;
     height: 24px;
@@ -532,8 +587,8 @@
     font-size: 11px;
   }
   .zrv-hr-tv-print__illustration {
-    flex-basis: 250px;
-    width: 250px;
+    flex-basis: 190px;
+    width: 190px;
   }
   .zrv-hr-tv-print__meta {
     margin-top: 9px;

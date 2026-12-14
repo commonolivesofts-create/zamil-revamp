@@ -305,8 +305,7 @@ export default function CharterPrintSheet({ form, record = null, progress = null
       <header>
         <div className="zrv-hr-pc-print__brandrow">
           <div className="zrv-hr-pc-print__brand">
-            <span className="zrv-hr-pc-print__brand-main">ZAMIL PLASTIC</span>
-            <span className="zrv-hr-pc-print__brand-sub">DIGITALIZATION</span>
+            <img className="zrv-hr-pc-print__brand-img" src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" />
           </div>
           <div className="zrv-hr-pc-print__org">
             {PEOPLE_ICON}

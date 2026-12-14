@@ -10,6 +10,11 @@
 @page employee-clearance {
   size: A4 portrait;
   margin: 6mm;
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    font-size: 8.5pt;
+    color: #6b7280;
+  }
 }
 @media print {
   body:has(.zrv-hr-ecl-print-cover),
@@ -22,6 +27,10 @@
        global rule, hence !important here. */
     visibility: visible !important;
   }
+  /* The named page must also be on html: with only body assigned, the root
+     fragment is a separate page context and prints an extra blank page (same
+     correction as Personnel Requisition). */
+  html:has(.zrv-hr-ecl-print-cover),
   body:has(.zrv-hr-ecl-print-cover),
   body:has(.zrv-hr-ecl-print-cover) *:has(.zrv-hr-ecl-print-cover),
   .zrv-hr-ecl-print-cover {
@@ -90,6 +99,7 @@
   flex-direction: column;
   gap: 1px;
 }
+.zrv-hr-ecl-print__brand-img { display:block; height:34px; width:auto; }
 .zrv-hr-ecl-print__brand-main {
   display: block;
   font-size: 15px;

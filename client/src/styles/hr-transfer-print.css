@@ -17,6 +17,7 @@
 
 /* Header */
 .zrv-hr-trf-print__brandrow { display: flex; justify-content: space-between; align-items: flex-start; padding: 4pt 2pt 0; }
+.zrv-hr-trf-print__brand-img { display:block; height:34px; width:auto; }
 .zrv-hr-trf-print__brand-main { display: block; font: 700 11pt/1.2 Arial, sans-serif; letter-spacing: .05em; color: #1c2420; }
 .zrv-hr-trf-print__brand-sub { display: block; font-size: 7pt; letter-spacing: .3em; color: var(--trf-muted); margin-top: 1pt; }
 .zrv-hr-trf-print__org { font-size: 8pt; font-weight: 700; letter-spacing: .08em; color: #3c4a44; padding-top: 2pt; }
@@ -115,7 +116,15 @@
 /* Footer */
 .zrv-hr-trf-print__footer { display: flex; justify-content: space-between; margin-top: 6pt; padding-top: 4pt; border-top: 1pt solid var(--trf-emerald); font-size: 8pt; letter-spacing: .06em; color: var(--trf-muted); }
 
-@page transfer-request { size: A4 portrait; margin: 8mm; }
+@page transfer-request {
+  size: A4 portrait;
+  margin: 8mm;
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    font-size: 8.5pt;
+    color: #6b7280;
+  }
+}
 
 @media print {
   body:has(.zrv-hr-trf-print-cover),
@@ -128,5 +137,29 @@
   .zrv-hr-trf-print-cover, .zrv-hr-trf-print-cover * { visibility: visible !important; }
   .zrv-hr-trf-print__section, .zrv-hr-trf-print__justify { break-inside: auto; }
   .zrv-hr-trf-print__ribbon, .zrv-hr-trf-print__move, .zrv-hr-trf-print__approval-block { break-inside: avoid; }
-  .zrv-hr-trf-print-cover .zrv-hr-trf-print { display:block !important; width:100% !important; max-width:none !important; min-height:0 !important; margin:0 !important; padding:0 !important; border-top:3pt solid #154B3B !important; box-shadow:none !important; overflow:visible !important; page: transfer-request; break-inside:auto; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+  /* The named page must be on the document root: assigning it only to the
+     sheet makes the html/body fragment a separate page context and prints an
+     extra blank page (same correction as Personnel Requisition). */
+  html:has(.zrv-hr-trf-print-cover),
+  body:has(.zrv-hr-trf-print-cover) {
+    page: transfer-request !important;
+
+    display: block !important;
+    position: static !important;
+
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    overflow: visible !important;
+    background: #fff !important;
+
+    break-before: auto !important;
+    break-after: auto !important;
+  }
+  .zrv-hr-trf-print-cover .zrv-hr-trf-print { display:block !important; width:100% !important; max-width:none !important; height:auto !important; min-height:0 !important; max-height:none !important; margin:0 !important; padding:0 !important; border-top:3pt solid #154B3B !important; box-shadow:none !important; overflow:visible !important; page: inherit !important; break-before:auto !important; break-after:auto !important; break-inside:auto; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
 }

@@ -226,8 +226,7 @@ function Sheet({ form: f, record, employee, approver, lang, text, ar }) {
       <header>
         <div className="zrv-hr-sc-print__brandrow">
           <div className="zrv-hr-sc-print__brand">
-            <span className="zrv-hr-sc-print__brand-main">{text.brandMain}</span>
-            <span className="zrv-hr-sc-print__brand-sub">{text.brandSub}</span>
+            <img className="zrv-hr-sc-print__brand-img" src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" />
           </div>
           <div className="zrv-hr-sc-print__org">
             {PEOPLE_ICON}
@@ -351,7 +350,6 @@ function Sheet({ form: f, record, employee, approver, lang, text, ar }) {
         {FOOTER_WAVE}
         <div className="zrv-hr-sc-print__footer-row">
           <span>{text.brandMain} / HUMAN RESOURCES</span>
-          <span>Page 01 / 01</span>
         </div>
       </footer>
     </article>
