@@ -1,5 +1,5 @@
 /* The legacy bilingual letter structure with restrained company colours. */
-.zrv-hr--offer .zrv-offer-letter--print-source {
+.zrv-hr--offer .zrv-hr-side .zrv-offer-letter--print-source {
   display: none;
 }
 .zrv-hr--offer article.zrv-offer-letter,
@@ -634,7 +634,7 @@
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
- .zrv-hr--offer .zrv-offer-letter--print-source {
+.zrv-hr--offer .zrv-offer-letter--print-source {
   display: flex !important;
   visibility: visible !important;
   opacity: 1 !important;

@@ -162,12 +162,7 @@ export function usePrintLetter() {
         }
 
         return true
-      } catch (error) {
-        console.error(
-          '[HR Print] Unable to print the document:',
-          error,
-        )
-
+      } catch {
         resetPrint()
 
         return false
