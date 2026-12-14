@@ -12309,6 +12309,67 @@ paths:
         '503':
           $ref: '#/components/responses/WorkflowDictionaryTimeout'
   # >>> wf2:paths
+  /api/v1/workflow-v2/hubs/training-requests:
+    post:
+      operationId: submitTrainingRequestToWf2
+      tags: [Workflow Manager V2]
+      summary: Submit a TrainingHub request to Workflow Manager V2
+      description: >-
+        Creates the TrainingHub request and its Workflow Manager V2 approval record in the same
+        Oracle transaction. Requires an authenticated Zamil employee session and the session CSRF
+        token. The TrainingHub frontend origin must be explicitly configured in AUTH_ALLOWED_ORIGINS.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [personId, sessionId, reason]
+              properties:
+                personId:
+                  type: integer
+                  minimum: 1
+                sessionId:
+                  type: integer
+                  minimum: 1
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+      responses:
+        '201':
+          description: Training request created and queued for Workflow Manager V2 approval.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [requestId]
+                        properties:
+                          requestId:
+                            type: integer
+                            minimum: 1
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/WorkflowNotFound'
+        '409':
+          description: Training Request approval is not live or the request conflicts with current business state.
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/record-workflow:
     get:
       operationId: getWf2RecordWorkflow

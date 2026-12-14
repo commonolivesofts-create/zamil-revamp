@@ -14,8 +14,9 @@ export interface Ctx {
   log: Logger;
   actor: number | null;
 }
-export const nowIso = (ctx: Ctx) => ctx.clock().toISOString();
-export const today = (ctx: Ctx) => riyadhDate(ctx.clock());
+export type RequestContext = Pick<Ctx, 'store' | 'clock' | 'actor'>;
+export const nowIso = (ctx: Pick<Ctx, 'clock'>) => ctx.clock().toISOString();
+export const today = (ctx: Pick<Ctx, 'clock'>) => riyadhDate(ctx.clock());
 
 /* ----------------------------- Directory (cached) ----------------------------- */
 
@@ -49,7 +50,7 @@ export function invalidateDirectory(ctx: Ctx) {
   cache.delete(ctx.store);
 }
 
-export function directory(ctx: Ctx): Promise<Directory> {
+export function directory(ctx: Pick<Ctx, 'store'>): Promise<Directory> {
   const hit = cache.get(ctx.store);
   const now = Date.now();
   if (hit && now - hit.at < TTL_MS) return hit.dir;
@@ -60,13 +61,11 @@ export function directory(ctx: Ctx): Promise<Directory> {
 }
 
 async function loadDirectory(store: Store): Promise<Directory> {
-  const [emps, ext, jobs, roles, positions] = await Promise.all([
-    store.find('employees'),
-    store.find('employeeExt'),
-    store.find('positionJobs'),
-    store.find('userRoles'),
-    store.find('positions'),
-  ]);
+  const emps = await store.find('employees');
+  const ext = await store.find('employeeExt');
+  const jobs = await store.find('positionJobs');
+  const roles = await store.find('userRoles');
+  const positions = await store.find('positions');
   const extMap = new Map(ext.map((e) => [e.personId, e.positionId]));
   const jobMap = new Map(jobs.map((j) => [j.jobName.toLowerCase(), j.positionId]));
   const roleMap = new Map<number, RoleCode[]>();
@@ -135,7 +134,7 @@ export const settingFlag = (s: Record<SettingKey, string>, k: SettingKey) => s[k
 /* ----------------------------- Audit & notifications ----------------------------- */
 
 export async function audit(
-  ctx: Ctx,
+  ctx: RequestContext,
   action: string,
   entityType: string,
   entityRef: string,
@@ -151,7 +150,7 @@ export async function audit(
   });
 }
 
-export async function notify(ctx: Ctx, personId: number | null | undefined, message: string, link: string) {
+export async function notify(ctx: RequestContext, personId: number | null | undefined, message: string, link: string) {
   if (!personId || personId === ctx.actor) return;
   await ctx.store.insert('notifications', {
     personId,

@@ -50,9 +50,12 @@ export function createSickLeaveController(service) {
           req.params.attachmentId,
         );
         const mime = mimeType(result.fileName);
-        res.set('Content-Type', mime);
-        res.set('Content-Disposition', `inline; filename="${result.fileName}"`);
-        res.send(result.buffer);
+        res
+          .attachment(result.fileName)
+          .type(mime)
+          .set('X-Content-Type-Options', 'nosniff')
+          .set('Cache-Control', 'private, no-store')
+          .send(result.buffer);
       } catch (error) {
         next(error);
       }

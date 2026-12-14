@@ -9,6 +9,7 @@ import {
   type TrainingRequest,
 } from '@traininghub/shared';
 import type { R } from '../db/tables';
+import { OracleStore } from '../db/oracle';
 import { daysBetween } from '../lib/dates';
 import { AppError, forbidden, invalid, notFound, validation } from '../lib/errors';
 import {
@@ -24,6 +25,7 @@ import {
   today,
   type Ctx,
   type Directory,
+  type RequestContext,
 } from './ctx';
 import { eligibility } from './eligibility';
 import { personRef } from './profiles';
@@ -38,9 +40,25 @@ function canRequestFor(dir: Directory, actor: number, personId: number) {
   return actor === personId || hasRole(dir, actor, 'HR_ADMIN') || teamOf(dir, actor).includes(personId);
 }
 
-export async function submitRequest(
-  ctx: Ctx,
-  input: { personId: number; sessionId: number; reason: string },
+type RequestInput = { personId: number; sessionId: number; reason: string };
+
+export async function submitRequest(ctx: Ctx, input: RequestInput) {
+  const id = await createTrainingRequest(ctx, input, async (requestId, dir, session) => {
+    if (ctx.store instanceof OracleStore && (await ctx.store.trainingRequestV2IsLive(true))) {
+      throw invalid('Submit this training request through Workflow Manager V2.');
+    }
+    for (const s of await buildChain(ctx, dir, input.personId, session))
+      await ctx.store.insert('approvalSteps', { ...s, requestId });
+    await advance(ctx, requestId);
+  });
+  return getRequest(ctx, id);
+}
+
+/** Saves the business record and starts the selected engine inside the same transaction. */
+export async function createTrainingRequest(
+  ctx: RequestContext,
+  input: RequestInput,
+  startApproval: (requestId: number, dir: Directory, session: R<'sessions'>) => Promise<void>,
 ) {
   const dir = await directory(ctx);
   const actor = ctx.actor!;
@@ -54,7 +72,7 @@ export async function submitRequest(
     });
   const session = (await ctx.store.one('sessions', { id: input.sessionId }))!;
   const at = nowIso(ctx);
-  const req = await ctx.store.tx(async () => {
+  return ctx.store.tx(async () => {
     const r = await ctx.store.insert('requests', {
       personId: input.personId,
       sessionId: input.sessionId,
@@ -67,8 +85,6 @@ export async function submitRequest(
     });
     const no = requestNo(r.id, at);
     await ctx.store.update('requests', { id: r.id }, { requestNo: no });
-    for (const s of await buildChain(ctx, dir, input.personId, session))
-      await ctx.store.insert('approvalSteps', { ...s, requestId: r.id });
     await audit(
       ctx,
       actor === input.personId ? 'Submitted request' : `Nominated ${nameOf(dir, input.personId)}`,
@@ -82,22 +98,21 @@ export async function submitRequest(
         `${nameOf(dir, actor)} nominated you for ${session.title}`,
         `/requests/${r.id}`,
       );
-    await advance(ctx, r.id);
-    return r;
+    await startApproval(r.id, dir, session);
+    return r.id;
   });
-  return getRequest(ctx, req.id);
 }
 
 /** Activates the next waiting step, or finalises the request when none is left. */
 async function advance(ctx: Ctx, requestId: number) {
-  const dir = await directory(ctx);
   const r = (await ctx.store.one('requests', { id: requestId }))!;
   const session = (await ctx.store.one('sessions', { id: r.sessionId }))!;
   const steps = await ctx.store.find('approvalSteps', { requestId }, { orderBy: ['stepNo'] });
   const next = steps.find((s) => s.statusCode === 'WAITING');
-  const at = nowIso(ctx);
-  const who = nameOf(dir, r.personId);
   if (next) {
+    const dir = await directory(ctx);
+    const at = nowIso(ctx);
+    const who = nameOf(dir, r.personId);
     let approver = next.approverPersonId;
     let delegatedFrom: number | null = null;
     if (approver) {
@@ -120,6 +135,13 @@ async function advance(ctx: Ctx, requestId: number) {
         if (id !== r.personId) await notify(ctx, id, text, `/approvals`);
     return;
   }
+  await finalizeApprovedRequest(ctx, r, session);
+}
+
+/** Applies the Training Hub outcome after the approval engine has finished, in its transaction. */
+export async function finalizeApprovedRequest(ctx: RequestContext, r: R<'requests'>, session: R<'sessions'>) {
+  const requestId = r.id;
+  const at = nowIso(ctx);
   const taken = seatsTaken(session, await ctx.store.find('requests', { sessionId: session.id }));
   const full = taken >= session.capacity;
   await ctx.store.update(
@@ -141,13 +163,15 @@ async function advance(ctx: Ctx, requestId: number) {
       : `Approved: ${session.title} — your seat is confirmed`,
     `/requests/${requestId}`,
   );
-  if (r.createdBy !== r.personId)
+  if (r.createdBy !== r.personId) {
+    const who = nameOf(await directory(ctx), r.personId);
     await notify(
       ctx,
       r.createdBy,
       `${who} is ${full ? 'waitlisted' : 'confirmed'} for ${session.title}`,
       `/requests/${requestId}`,
     );
+  }
 }
 
 /** Can `actor` decide this pending step? Assigned person, their delegate, or a holder of the step's role. */
@@ -291,6 +315,9 @@ export async function withdraw(ctx: Ctx, id: number, comment: string) {
   if (![r.personId, r.createdBy].includes(actor) && !hasRole(dir, actor, 'HR_ADMIN')) throw forbidden();
   if (!ACTIVE_STATUSES.includes(r.statusCode as RequestStatus))
     throw invalid('Only open requests can be withdrawn');
+  if (r.statusCode === 'PENDING' && r.currentStepNo === null) {
+    throw invalid('Withdraw this request in Workflow Manager V2.');
+  }
   const session = (await ctx.store.one('sessions', { id: r.sessionId }))!;
   if (session.startDate <= today(ctx))
     throw invalid('The session has started — ask the trainer to mark attendance instead');
@@ -391,6 +418,7 @@ async function toRequests(
       steps: mine.map((x) => toStep(dir, x)),
       canWithdraw:
         actor != null &&
+        !(r.statusCode === 'PENDING' && r.currentStepNo === null) &&
         ACTIVE_STATUSES.includes(r.statusCode as RequestStatus) &&
         s.startDate > t &&
         (actor === r.personId || actor === r.createdBy || hasRole(dir, actor, 'HR_ADMIN')),
@@ -428,21 +456,24 @@ function toStep(dir: Directory, s: R<'approvalSteps'>): ApprovalStep {
 export async function getRequest(ctx: Ctx, id: number): Promise<TrainingRequest> {
   const r = await ctx.store.one('requests', { id });
   if (!r) throw notFound('Request');
-  const dir = await directory(ctx);
-  const actor = ctx.actor;
-  if (actor != null) {
-    const steps = await ctx.store.find('approvalSteps', { requestId: id });
-    const s = await ctx.store.one('sessions', { id: r.sessionId });
-    const involved =
-      [r.personId, r.createdBy, s?.trainerPersonId].includes(actor) ||
-      steps.some((x) =>
-        [x.approverPersonId, x.actedBy, x.originalPersonId, x.delegatedFrom].includes(actor),
-      ) ||
-      teamOf(dir, actor).includes(r.personId) ||
-      hasRole(dir, actor, 'HR_ADMIN', 'HR_LEAD', 'FINANCE');
-    if (!involved) throw forbidden();
-  }
+  if (!(await canViewRequest(ctx, r))) throw forbidden();
   return (await toRequests(ctx, [r], true))[0]!;
+}
+
+export async function canViewRequest(ctx: RequestContext, r: R<'requests'>) {
+  const actor = ctx.actor;
+  if (actor == null) return true;
+  const dir = await directory(ctx);
+  const steps = await ctx.store.find('approvalSteps', { requestId: r.id });
+  const s = await ctx.store.one('sessions', { id: r.sessionId });
+  return (
+    [r.personId, r.createdBy, s?.trainerPersonId].includes(actor) ||
+    steps.some((x) =>
+      [x.approverPersonId, x.actedBy, x.originalPersonId, x.delegatedFrom].includes(actor),
+    ) ||
+    teamOf(dir, actor).includes(r.personId) ||
+    hasRole(dir, actor, 'HR_ADMIN', 'HR_LEAD', 'FINANCE')
+  );
 }
 
 export async function listRequests(ctx: Ctx, scope: 'mine' | 'team' | 'all', personId?: number) {

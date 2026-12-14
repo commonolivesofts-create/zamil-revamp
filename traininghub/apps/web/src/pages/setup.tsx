@@ -40,6 +40,7 @@ import {
   Toggle,
 } from '../components/ui';
 import { DelegationPanel } from './approvals';
+import { zamilUrl } from '../lib/zamil-login';
 
 type Tab = 'rules' | 'workflow' | 'delegations' | 'people' | 'settings' | 'integration';
 
@@ -233,7 +234,10 @@ const toInput = (s: WorkflowStep): WorkflowStepInput => ({
 });
 
 function Workflow() {
-  const wf = useGet<{ steps: WorkflowStep[]; warnings: string[] }>(['workflow'], '/setup/workflow');
+  const wf = useGet<{ steps: WorkflowStep[]; warnings: string[]; managedInV2: boolean }>(
+    ['workflow'],
+    '/setup/workflow',
+  );
   const [steps, setSteps] = useState<WorkflowStepInput[] | null>(null);
   const [err, setErr] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -247,6 +251,18 @@ function Workflow() {
   });
   if (!wf.data || !steps)
     return wf.error ? <Alert tone="bad">{wf.error.message}</Alert> : <SetupLoading rows={4} />;
+  if (wf.data.managedInV2) {
+    return (
+      <Card>
+        <CardHead title="Training request approval route" sub="Manage new request routing in Workflow Manager V2." />
+        <div className="p-4">
+          <a className="font-semibold text-accent underline" href={zamilUrl('/workflow-manager-v2/workflows').href}>
+            Open Workflow Manager V2
+          </a>
+        </div>
+      </Card>
+    );
+  }
   const dirty = JSON.stringify(steps) !== JSON.stringify(wf.data.steps.map(toInput));
   const set = (i: number, p: Partial<WorkflowStepInput>) =>
     setSteps(steps.map((s, j) => (j === i ? { ...s, ...p } : s)));
