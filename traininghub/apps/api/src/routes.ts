@@ -52,10 +52,13 @@ import { AppError, forbidden } from './lib/errors';
 import { body, intParam, q } from './lib/http';
 import { DEMO_PERSONAS } from './seed/seed';
 import type { Services } from './services';
+import { OracleStore } from './db/oracle';
 
 export function apiRouter(svc: Services): Router {
   const r = Router();
   const ctx = (req: Request) => req.ctx;
+  const trainingRequestV2IsLive = () =>
+    svc.store instanceof OracleStore ? svc.store.trainingRequestV2IsLive() : Promise.resolve(false);
   const requireHr = async (req: Request) => {
     if (!hasRole(await directory(req.ctx), req.personId!, 'HR_ADMIN'))
       throw forbidden('HR administrators only');
@@ -286,6 +289,9 @@ export function apiRouter(svc: Services): Router {
   r.post('/requests', async (req, res) => {
     res.status(201).json(await requests.submitRequest(ctx(req), body(requestCreateInput, req)));
   });
+  r.get('/requests/approval-mode', async (_req, res) => {
+    res.json({ managedInV2: await trainingRequestV2IsLive() });
+  });
   r.get('/requests', async (req, res) => {
     const scope = (q(req, 'scope') || 'mine') as 'mine' | 'team' | 'all';
     if (!['mine', 'team', 'all'].includes(scope)) throw new AppError('VALIDATION', 'Bad scope');
@@ -507,9 +513,17 @@ export function apiRouter(svc: Services): Router {
     res.json({ definitions: SETTINGS, values: await loadSettings(ctx(req)) });
   });
   r.get('/setup/workflow', async (req, res) => {
-    res.json({ steps: await getWorkflow(ctx(req)), warnings: await workflowWarnings(ctx(req)) });
+    const managedInV2 = await trainingRequestV2IsLive();
+    res.json({
+      managedInV2,
+      steps: managedInV2 ? [] : await getWorkflow(ctx(req)),
+      warnings: managedInV2 ? [] : await workflowWarnings(ctx(req)),
+    });
   });
   r.put('/setup/workflow', async (req, res) => {
+    if (await trainingRequestV2IsLive()) {
+      throw new AppError('INVALID_STATE', 'Edit this approval route in Workflow Manager V2.');
+    }
     await saveWorkflow(ctx(req), body(workflowInput, req).steps);
     res.json({ steps: await getWorkflow(ctx(req)), warnings: await workflowWarnings(ctx(req)) });
   });

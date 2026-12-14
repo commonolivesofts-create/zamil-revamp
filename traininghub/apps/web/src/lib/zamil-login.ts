@@ -1,8 +1,5 @@
-/** Send signed-out users to the parent Zamil application. */
-export function redirectToZamilLogin() {
-  // Prevent JSDOM tests from attempting a browser navigation.
-  if (import.meta.env.MODE === 'test') return;
-
+/** Resolve the parent application on both the shared host and local launcher. */
+export function zamilUrl(path: string) {
   const configuredUrl = import.meta.env.VITE_ZAMIL_LOGIN_URL?.trim();
   const destination = configuredUrl
     ? new URL(configuredUrl, window.location.origin)
@@ -13,5 +10,11 @@ export function redirectToZamilLogin() {
     destination.port = '7382';
   }
 
-  window.location.replace(destination.toString());
+  return path === '/login' ? destination : new URL(path, destination);
+}
+
+/** Send signed-out users to the parent Zamil application. */
+export function redirectToZamilLogin() {
+  if (import.meta.env.MODE === 'test') return;
+  window.location.replace(zamilUrl('/login').toString());
 }

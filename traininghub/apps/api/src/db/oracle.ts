@@ -64,15 +64,22 @@ export class OracleStore implements Store {
   private readonly als = new AsyncLocalStorage<oracledb.Connection>();
 
   constructor(
-    private readonly settings: OracleSettings,
+    private readonly settings: OracleSettings | null,
     private readonly prefix: string,
   ) {}
+
+  /** Uses a connection whose transaction belongs to the caller. */
+  static onConnection<T>(connection: oracledb.Connection, work: (store: OracleStore) => Promise<T>) {
+    const store = new OracleStore(null, 'TH_');
+    return store.als.run(connection, () => work(store));
+  }
 
   private tableName(k: TableKey) {
     return this.prefix + T[k].name;
   }
 
   async getPool(): Promise<oracledb.Pool> {
+    if (!this.settings) throw new Error('A borrowed Oracle connection must stay in its transaction.');
     this.pool ??= await oracledb.createPool({
       ...connectAttrs(this.settings),
       poolMin: this.settings.poolMin,
@@ -99,6 +106,22 @@ export class OracleStore implements Store {
       if (e.errorNum === 1)
         throw new UniqueViolation(sql.match(/(?:INTO|UPDATE|MERGE INTO)\s+(\w+)/)?.[1] ?? '?', []);
       throw err;
+    }
+  }
+
+  async trainingRequestV2IsLive(lock = false): Promise<boolean> {
+    if (this.prefix !== 'TH_') return false;
+    try {
+      const result = await this.exec<{ IS_ACTIVE: string; RUNTIME_ENABLED: string }>(
+        `SELECT is_active, runtime_enabled FROM xx_zrv_wf2_forms
+          WHERE form_code = :formCode ${lock ? 'FOR UPDATE WAIT 5' : ''}`,
+        { formCode: 'TRAINING_REQUEST' },
+      );
+      return result.rows?.some((row) => row.IS_ACTIVE === 'Y' && row.RUNTIME_ENABLED === 'Y') ?? false;
+    } catch (error) {
+      // A standalone hub installation can predate the Workflow Manager schema.
+      if ((error as { errorNum?: number }).errorNum === 942) return false;
+      throw error;
     }
   }
 

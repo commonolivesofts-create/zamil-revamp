@@ -189,7 +189,10 @@ describe('eligibility is configurable (correction 2)', () => {
 });
 
 describe('workflow: Direct manager → HR Lead, editable (correction 3)', () => {
-  it('routes a request to the manager then to any HR Lead, and the waitlist / seat logic applies', async () => {
+  it.each([
+    { full: false, outcome: 'APPROVED' },
+    { full: true, outcome: 'WAITLISTED' },
+  ])('routes through the manager and HR Lead, then marks the request $outcome', async ({ full, outcome }) => {
     const karthik = await as(2381);
     const sid = await sessionId('Power BI for Finance & IT');
     const wf = (await (await as(1190)).get('/setup/workflow')).body;
@@ -222,8 +225,13 @@ describe('workflow: Direct manager → HR Lead, editable (correction 3)', () => 
     // Either HR Lead (Reem or Noura) can act.
     const inbox = (await reem.get('/approvals')).body.waiting.map((r: { id: number }) => r.id);
     expect(inbox).toContain(req.id);
+    if (full) {
+      const session = (await svc.store.one('sessions', { id: sid }))!;
+      await svc.store.update('sessions', { id: sid }, { externalSeats: session.capacity });
+    }
     const a2 = await reem.post(`/requests/${req.id}/decision`, { action: 'approve' });
-    expect(a2.body.status).toBe('APPROVED');
+    expect(a2.status).toBe(200);
+    expect(a2.body.status).toBe(outcome);
   });
 
   it('applies an edited workflow to new requests (finance step above a cost)', async () => {

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { Eligibility, Session } from '@traininghub/shared';
 import { cn } from '../lib/cn';
-import { api } from '../lib/api';
+import { submitTrainingRequest } from '../lib/training-request-approval';
 import { hasRole, useAction, useGet, useLookups, useMe } from '../lib/data';
 import { fmtDate, todayIso } from '../lib/format';
 import { EligibilityList, PersonPicker, SeatBar, SessionMeta, SessionTags } from '../components/domain';
@@ -52,15 +52,11 @@ export default function NewRequest() {
           : '';
   const submit = useAction(
     (value: { reason: string }) =>
-      api.post<{
-        id: number;
-        requestNo: string;
-        steps: { approverName: string | null; status: string; label: string }[];
-      }>('/requests', { personId: who, sessionId: chosen!.id, reason: value.reason.trim() }),
+      submitTrainingRequest({ personId: who, sessionId: chosen!.id, reason: value.reason.trim() }),
     {
       success: (result) => {
         const pending = result.steps.find((item) => item.status === 'PENDING');
-        return `${result.requestNo} submitted${pending ? ` · waiting for ${pending.approverName ?? pending.label}` : ''}`;
+        return `${result.requestNo ?? 'Training request'} submitted${pending ? ` · waiting for ${pending.approverName ?? pending.label}` : ''}`;
       },
       invalidate: [['catalog'], ['requests'], ['sessions']],
       onSuccess: (result) => navigate(`/requests/${result.id}`),

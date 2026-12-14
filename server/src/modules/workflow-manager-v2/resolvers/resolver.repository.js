@@ -14,6 +14,7 @@ const PERSON = `e.employee_number, e.full_name, e.email_address, e.job_title, e.
        (SELECT MAX(u.user_id) FROM xx_zrv_users u
          WHERE u.employee_number = e.employee_number AND u.account_status = 'ACTIVE') AS user_id`;
 const FETCH = { USER_ID: ID };
+export const TRAINING_HR_LEAD_ROLE = 'TRAINING_HUB_HR_LEAD';
 
 const mapPerson = (row) => ({
   employeeNumber: row.EMPLOYEE_NUMBER,
@@ -73,6 +74,9 @@ export async function employeesByPersonId(connection, personId) {
 
 /** Active application users holding an active role (role members with an employee record). */
 export async function roleMembers(connection, roleCode) {
+  if (roleCode === TRAINING_HR_LEAD_ROLE) {
+    return (await trainingHrLeads(connection)) ?? [];
+  }
   const result = await rows(
     connection,
     `SELECT ${PERSON} FROM xx_digi_emp_master e
@@ -88,6 +92,29 @@ export async function roleMembers(connection, roleCode) {
     FETCH,
   );
   return result.map(mapPerson);
+}
+
+/** The hub's HR leads who can take action with their own current Zamil account. */
+export async function trainingHrLeads(connection) {
+  try {
+    const result = await rows(
+      connection,
+      `SELECT ${PERSON} FROM xx_digi_emp_master e
+        WHERE e.current_emp_flag = 'Y'
+          AND EXISTS (
+            SELECT 1 FROM th_user_roles r
+              JOIN th_employees t ON t.person_id = r.person_id AND t.active_flag = 'Y'
+              JOIN xx_zrv_users u ON u.employee_number = t.person_number AND u.account_status = 'ACTIVE'
+             WHERE r.role_code = 'HR_LEAD' AND t.person_number = e.employee_number)
+        ORDER BY e.full_name`,
+      {},
+      FETCH,
+    );
+    return result.map(mapPerson);
+  } catch (error) {
+    if (error.errorNum === 942) return null;
+    throw error;
+  }
 }
 
 /**

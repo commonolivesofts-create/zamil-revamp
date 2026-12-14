@@ -2,7 +2,7 @@
 import type { PersonSkills, PositionSkill, Requirement, SkillLevelRow } from '@traininghub/shared';
 import type { R } from '../db/tables';
 import { forbidden, notFound } from '../lib/errors';
-import { audit, directory, hasRole, nameOf, notify, nowIso, teamOf, type Ctx, type Directory } from './ctx';
+import { audit, directory, hasRole, nameOf, notify, nowIso, teamOf, type Ctx, type Directory, type RequestContext } from './ctx';
 
 export const toPositionSkill = (r: R<'positionSkills'> | R<'positionSkillsApproved'>): PositionSkill => ({
   skillId: r.skillId,
@@ -13,7 +13,7 @@ export const toPositionSkill = (r: R<'positionSkills'> | R<'positionSkillsApprov
 
 /** The approved profile while one exists; the draft for a position that was never approved. */
 export async function effectiveProfile(
-  ctx: Ctx,
+  ctx: RequestContext,
   position: R<'positions'>,
 ): Promise<Map<number, PositionSkill>> {
   const rows =
@@ -26,7 +26,7 @@ export async function effectiveProfile(
   return new Map(rows.map((r) => [r.skillId, toPositionSkill(r)]));
 }
 
-export async function levelsOf(ctx: Ctx, personId: number): Promise<Map<number, R<'employeeSkills'>>> {
+export async function levelsOf(ctx: RequestContext, personId: number): Promise<Map<number, R<'employeeSkills'>>> {
   const rows = await ctx.store.find('employeeSkills', { personId });
   return new Map(rows.map((r) => [r.skillId, r]));
 }
