@@ -1,0 +1,11 @@
+const j = await (await fetch('http://127.0.0.1:9333/json/list')).json();
+const p = j.find(t => t.type === 'page');
+const ws = new WebSocket(p.webSocketDebuggerUrl);
+await new Promise(r => ws.onopen = r);
+let id = 0; const pend = new Map();
+ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } };
+const send = (method, params = {}) => new Promise(res => { const i = ++id; pend.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
+await send('Runtime.enable');
+const r = await send('Runtime.evaluate', { expression: `(()=>{const set=new Set();document.querySelectorAll('[class]').forEach(e=>String(e.className).split(/\s+/).forEach(c=>{if(c.includes('wl')||c.includes('warn'))set.add(c)}));return JSON.stringify({media:matchMedia('print').matches,root:document.getElementById('root')?.innerHTML.length,bodyH:document.body.scrollHeight,classes:[...set].slice(0,20)})})()`, returnByValue: true });
+console.log(r.result.result.value);
+ws.close(); process.exit(0);

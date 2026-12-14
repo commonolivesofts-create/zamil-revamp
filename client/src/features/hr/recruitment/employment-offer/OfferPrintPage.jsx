@@ -50,7 +50,11 @@ export default function OfferPrintPage() {
         <div className="zrv-hr-body">
           <div className="zrv-hr-side">
             {printRecord ? (
-              <OfferLetter form={offerFormFromRecord(printRecord)} language="bi" />
+             <OfferLetter
+  form={offerFormFromRecord(printRecord)}
+  language="bi"
+  printSource
+/>
             ) : (
               <p className="zrv-admin-state">Preparing the print booklet…</p>
             )}

@@ -3,6 +3,8 @@
 // sidebar entry. Mocked: a recording client; no network, no Oracle.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { authorizedNavigation, resolveNavigationEntries } from '../src/config/appNavigation.js'
 import { registry } from '../src/config/registry/index.js'
 import {

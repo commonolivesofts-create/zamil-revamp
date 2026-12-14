@@ -499,6 +499,7 @@ test('parity: legacy toolbar actions with explicit Save draft, Save changes and 
   assert.match(source, /label: 'Report'/)
   assert.match(source, /label: 'New evaluation'/)
   assert.match(source, /label: 'Print', onClick: \(\) => window\.print\(\)/)
+  assert.match(source, /window\.print\(\)/)
 })
 
 test('parity: probation submits for approval through the shared Workflow Manager V2 block', async () => {

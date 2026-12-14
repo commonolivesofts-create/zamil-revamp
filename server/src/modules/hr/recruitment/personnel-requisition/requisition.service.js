@@ -639,6 +639,20 @@ export function createRequisitionService({
       return { requisitionId, attachmentId, deleted: true };
     },
 
+    async downloadAttachment(actor, requisitionId, attachmentId) {
+      await loadForActor(actor, requisitionId);
+      const attachment = await read((connection) =>
+        repository.findAttachment(connection, { requisitionId, attachmentId }),
+      );
+      if (!attachment) throw new AppError(404, 'NOT_FOUND', 'Attachment not found');
+      const buffer = await storage.read(attachment);
+      return {
+        attachmentId: attachment.attachmentId,
+        fileName: attachment.fileName,
+        buffer,
+      };
+    },
+
     // --- Lookups (README §8) --------------------------------------------------------------------
 
     async jobTitles({ departmentId, sectionId } = {}) {

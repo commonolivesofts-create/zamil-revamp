@@ -513,5 +513,33 @@ export function createSickLeaveService({
 
       return data;
     },
+
+    // DOWNLOAD AN ATTACHMENT (returns the stored file bytes).
+    async downloadAttachment(actor, id, attachmentId) {
+      return read(async (connection) => {
+        const header = await repository.header(connection, id);
+
+        if (!header) throw missing();
+
+        await permitted(connection, actor, header);
+
+        const file = await repository.attachment(connection, id, attachmentId);
+
+        if (!file) {
+          throw new AppError(404, 'NOT_FOUND', 'Attachment not found');
+        }
+
+        const buffer = await storage.read({
+          attachmentId,
+          fileName: file.FILE_NAME,
+        });
+
+        return {
+          attachmentId: Number(attachmentId),
+          fileName: file.FILE_NAME,
+          buffer,
+        };
+      });
+    },
   };
 }

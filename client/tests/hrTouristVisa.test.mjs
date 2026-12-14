@@ -46,6 +46,11 @@ const ROW = {
 }
 const APPROVERS = [{ name: 'Approver', position: 'Manager' }]
 
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const at = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
+
 test('readers map the letter and refuse an unexpected one', () => {
   const letter = readLetter(ROW)
   assert.equal(letter.letterId, UUID)

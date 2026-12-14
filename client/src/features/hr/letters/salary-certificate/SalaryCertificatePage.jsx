@@ -23,6 +23,7 @@ import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
 import { NO_IDENTIFY } from '../../employee-services/shared/noIdentify.js'
 import '@/styles/hr-salary-certificate.css'
+import '@/styles/hr-salary-certificate-print.css'
 import {
   LANGUAGES,
   TO_MAX,
@@ -30,6 +31,7 @@ import {
   validateCertificate,
 } from './salaryCertificateService.js'
 import SalaryCertificatePreview from './SalaryCertificatePreview.jsx'
+import SalaryCertificatePrintSheet from './SalaryCertificatePrintSheet.jsx'
 import { SALARY_ROWS } from './salaryCertificateRows.js'
 
 // The legacy forms Salary_cert (English) and Salary_cert_arabic (Arabic) as one
@@ -106,7 +108,6 @@ function CertificateEditor({ initial }) {
   const lang = LANGUAGES[form.language]
   const canWrite = allowed(form.language, record ? 'UPDATE' : 'CREATE')
   const locked = Boolean(record && record.status !== 'DRAFT') || !canWrite
-  const isDraft = !record || record.status === 'DRAFT'
   const approvers = useResource(`hr-salary-cert-approvers:${form.language}`, (signal) =>
     service.approvers(form.language, { signal }),
   )
@@ -224,7 +225,7 @@ function CertificateEditor({ initial }) {
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: Boolean(record) && !editor.pending },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(PATHS.report) },
     { icon: 'file-plus', label: 'New certificate', onClick: () => leave(PATHS.form) },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },
@@ -503,6 +504,15 @@ function CertificateEditor({ initial }) {
           onClose={() => setDialog(null)}
         />
       )}
+      <div className="zrv-hr-sc-print-cover" aria-hidden="true">
+        <SalaryCertificatePrintSheet
+          form={form}
+          record={record}
+          lang={lang}
+          employee={employee}
+          approver={approver}
+        />
+      </div>
     </>
   )
 }

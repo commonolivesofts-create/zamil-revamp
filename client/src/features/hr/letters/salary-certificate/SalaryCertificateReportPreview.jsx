@@ -1,14 +1,20 @@
 import { LetterReportActions } from '../../employee-services/shared/LetterReportActions.jsx'
 import { LetterReportPreview } from '../../employee-services/shared/LetterReportPreview.jsx'
 import { SALARY_CERTIFICATE_PATHS as PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
-import { LANGUAGES, salaryCertificateService as service } from './salaryCertificateService.js'
-import SalaryCertificatePreview from './SalaryCertificatePreview.jsx'
-// The report is a lazily loaded route, so the certificate paper styles load here.
-import '@/styles/hr-salary-certificate.css'
 
-// A saved certificate reads in its own language (the Arabic API stores Arabic
-// names and titles), so this drawer has no language switch: it prints exactly
-// as it was stored.
+import {
+  LANGUAGES,
+  salaryCertificateService as service,
+} from './salaryCertificateService.js'
+
+import SalaryCertificatePreview from './SalaryCertificatePreview.jsx'
+import SalaryCertificatePrintSheet from './SalaryCertificatePrintSheet.jsx'
+
+import '@/styles/hr-salary-certificate.css'
+import '@/styles/hr-salary-certificate-print.css'
+
+// A saved certificate uses its original stored language.
+// Preserve the employee names, titles and certificate details.
 const formOf = (record) => ({
   language: record.language,
   employee: record.employee,
@@ -17,21 +23,45 @@ const formOf = (record) => ({
   approvalName: record.approvalName,
 })
 
+// Standard on-screen preview.
 function Paper({ record }) {
-  const form = formOf(record)
   return (
     <SalaryCertificatePreview
-      form={form}
+      form={formOf(record)}
       record={record}
       lang={LANGUAGES[record.language]}
       employee={record.employee}
-      approver={{ position: record.approvalPosition }}
+      approver={{
+        position: record.approvalPosition,
+      }}
     />
   )
 }
 
-export function SalaryCertificateReportPreview({ row, onClose }) {
+// Dedicated print/PDF document.
+function PrintPaper({ record }) {
+  return (
+    <div className="zrv-hr-sc-print-cover">
+      <SalaryCertificatePrintSheet
+        form={formOf(record)}
+        record={record}
+        lang={LANGUAGES[record.language]}
+        employee={record.employee}
+        approver={{
+          position: record.approvalPosition,
+        }}
+      />
+    </div>
+  )
+}
+
+// Salary Certificate report preview.
+export function SalaryCertificateReportPreview({
+  row,
+  onClose,
+}) {
   const language = LANGUAGES[row.language]
+
   return (
     <LetterReportPreview
       row={row}
@@ -42,8 +72,12 @@ export function SalaryCertificateReportPreview({ row, onClose }) {
       failed="The salary certificate could not be loaded."
       languageSwitch={false}
       moduleClass="zrv-hr--salary-certificate"
-      load={(signal) => service.getById(row.certificateId, { signal })}
-      paper={(record) => <Paper record={record} />}
+      load={(signal) =>
+        service.getById(row.certificateId, { signal })
+      }
+      paper={(record) => (
+        <Paper record={record} />
+      )}
       actions={({ record, language: previewLanguage }) => (
         <LetterReportActions
           row={row}
@@ -52,8 +86,12 @@ export function SalaryCertificateReportPreview({ row, onClose }) {
           editPermission={`${language.permission}:UPDATE`}
           viewPermission={`${language.permission}:VIEW`}
           canEdit={(saved) => saved?.status === 'DRAFT'}
-          loadRecord={() => service.getById(row.certificateId)}
-          paper={(saved) => <Paper record={saved} />}
+          loadRecord={() =>
+            service.getById(row.certificateId)
+          }
+          paper={(saved) => (
+            <PrintPaper record={saved} />
+          )}
           moduleClass="zrv-hr--salary-certificate"
           printNoun="salary certificate"
           language={previewLanguage}

@@ -54,3 +54,7 @@ coverage/
 # ==========================================
 *.log
 CLAUDE.md
+
+# Chrome/CDP verification profiles (browser cache, session data — never commit)
+.chrome-pagination-profile/
+client/.chrome-pagination-profile/

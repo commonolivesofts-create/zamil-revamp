@@ -3,8 +3,10 @@ import { LetterReportPreview } from '../../employee-services/shared/LetterReport
 import { TOURIST_VISA_PATHS as PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
 import { RESOURCE, letterFormOf, touristVisaService as service } from './touristVisaService.js'
 import TouristVisaPreview from './TouristVisaPreview.jsx'
+import TouristVisaPrintSheet from './TouristVisaPrintSheet.jsx'
 // The report is a lazily loaded route, so the letter paper styles load here.
 import '@/styles/hr-tourist-visa.css'
+import '@/styles/hr-tourist-visa-print.css'
 
 function Paper({ record, language }) {
   return (
@@ -40,7 +42,15 @@ export function TouristVisaReportPreview({ row, onClose }) {
           editPermission={`${RESOURCE}:UPDATE`}
           viewPermission={`${RESOURCE}:VIEW`}
           loadRecord={() => service.getById(row.letterId)}
-          paper={(saved, previewLanguage) => <Paper record={saved} language={previewLanguage} />}
+          paper={(saved, previewLanguage) => (
+            <TouristVisaPrintSheet
+              form={letterFormOf(saved)}
+              record={saved}
+              employee={saved.employee}
+              approver={{ position: saved.positionName }}
+              language={previewLanguage}
+            />
+          )}
           moduleClass="zrv-hr--tourist-visa"
           printNoun="tourist visa letter"
           language={language}

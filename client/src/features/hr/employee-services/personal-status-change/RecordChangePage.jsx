@@ -9,6 +9,8 @@ import { reviewCompletion, reviewField } from '@/features/hr/recruitment/shared/
 import { useRecruitmentForm } from '@/features/hr/recruitment/shared/useRecruitmentForm.js'
 import { RecruitmentLoader } from '@/features/hr/recruitment/shared/components/RecruitmentLoader.jsx'
 import { NewFormDialog } from '@/features/hr/recruitment/shared/components/RecruitmentDialogs.jsx'
+import RecordChangePrintSheet from './RecordChangePrintSheet.jsx'
+import '@/styles/hr-record-change-print.css'
 import {
   Orbit,
   Pill,
@@ -226,8 +228,6 @@ function RecordChangeEditor({ lookups, record }) {
   )
   const options = { ...lookups, positions: positionOptions }
   const locked = isRecordChangeLocked(saved?.status) || !canSave
-  const formStatus = saved?.status ?? 'NEW'
-  const isDraft = formStatus === 'DRAFT'
   const errors = { ...editor.fieldErrors, ...localErrors }
   const types = changeTypes(current, revised)
   const changed = changedKeys(current, revised)
@@ -364,7 +364,7 @@ function RecordChangeEditor({ lookups, record }) {
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
 
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: Boolean(saved) && !editor.pending },
     {
       icon: 'layers',
       label: T.tools.requests,
@@ -654,21 +654,6 @@ function RecordChangeEditor({ lookups, record }) {
                 v: <Pill tone={statusTone}>{C.status[status] ?? status}</Pill>,
               },
             ]}
-          />
-        }
-        banner={
-          <PrintSheet
-            employee={employee}
-            current={current}
-            revised={revised}
-            form={form}
-            saved={saved}
-            status={status}
-            hijri={hijri}
-            approvals={approvals}
-            shown={shown}
-            totalNow={totalNow}
-            totalRevised={totalRevised}
           />
         }
         steps={T.steps.map(([name], index) => [
@@ -1009,132 +994,21 @@ function RecordChangeEditor({ lookups, record }) {
           onClose={() => setDialog(null)}
         />
       )}
-    </>
-  )
-}
-
-// The legacy printout (window.print of form.php): the whole form on one page, whichever step is
-// open. Hidden on screen.
-function PrintSheet({
-  employee,
-  current,
-  revised,
-  form,
-  saved,
-  status,
-  hijri,
-  approvals,
-  shown,
-  totalNow,
-  totalRevised,
-}) {
-  const P = T.print
-  const keys = ['positionCode', ...PAY_KEYS, 'gradeCode', 'levelCode', 'familyStatusCode']
-  const value = (key, values) =>
-    values ? (PAY_KEYS.includes(key) ? C.sr(values[key]) : shown(key, values)) : ''
-  return (
-    <section className="zrv-hr-es-print" aria-hidden="true">
-      <header>
-        <h2>
-          <span lang="ar" dir="rtl">
-            {T.formTitleAr}
-          </span>
-          <span>{P.title}</span>
-        </h2>
-        <span>
-          {P.status}: {C.status[status] ?? status}
-        </span>
-      </header>
-      <table>
-        <tbody>
-          <tr>
-            <th>{P.date}</th>
-            <td>{enDate(form.requestDate)}</td>
-            <th>{P.ref}</th>
-            <td>{saved?.requestNumber || C.generated}</td>
-            <td lang="ar" dir="rtl">
-              {hijri}
-            </td>
-            <th lang="ar" dir="rtl">
-              التاريخ
-            </th>
-          </tr>
-          <tr>
-            <th>{P.effective}</th>
-            <td colSpan={5}>{form.effectiveDate ? enDate(form.effectiveDate) : ''}</td>
-          </tr>
-          <tr>
-            <th>{P.empNo}</th>
-            <td>{employee?.employeeNumber ?? ''}</td>
-            <th>{P.name}</th>
-            <td>{employee?.name ?? ''}</td>
-            <th>{P.nationality}</th>
-            <td>{employee?.nationality ?? ''}</td>
-          </tr>
-          <tr>
-            <th>{P.section}</th>
-            <td>{employee?.sectionName ?? ''}</td>
-            <th>{P.department}</th>
-            <td>{employee?.departmentName ?? ''}</td>
-            <th>{P.startDate}</th>
-            <td>{employee?.startDate ? enDate(employee.startDate) : ''}</td>
-          </tr>
-        </tbody>
-      </table>
-      <table>
-        <thead>
-          <tr>
-            <th>{P.item}</th>
-            <th>{P.current}</th>
-            <th>{P.revised}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {keys.map((key) => (
-            <tr key={key}>
-              <th>
-                {T.items[key][0]}{' '}
-                <span lang="ar" dir="rtl">
-                  {T.items[key][1]}
-                </span>
-              </th>
-              <td>{value(key, current)}</td>
-              <td>{value(key, revised)}</td>
-            </tr>
-          ))}
-          <tr>
-            <th>{P.total}</th>
-            <td>{current ? C.money(totalNow) : ''}</td>
-            <td>{revised ? C.money(totalRevised) : ''}</td>
-          </tr>
-        </tbody>
-      </table>
-      <table>
-        <tbody>
-          <tr>
-            <th>{P.remarks}</th>
-            <td>{form.remarks}</td>
-          </tr>
-          <tr>
-            <th>{P.views}</th>
-            <td>{form.views}</td>
-          </tr>
-        </tbody>
-      </table>
-      <div className="zrv-hr-es-print__signs">
-        {approvals.map((item) => (
-          <p key={item.key}>
-            <b>
-              {item.role} : {item.name}
-            </b>
-            <span className={`zrv-hr-is-${item.state.toLowerCase()}`}>
-              {item.state === 'DRAFT'
-                ? ''
-                : `${C.approval[item.state] ?? item.state} ${item.date ?? ''}`}
-            </span>
-          </p>
-        ))}
+      <div className="zrv-hr-pcr-print-cover" aria-hidden="true">
+        <RecordChangePrintSheet
+          employee={employee}
+          current={current}
+          revised={revised}
+          form={form}
+          saved={saved}
+          status={status}
+          hijri={hijri}
+          approvals={approvals}
+          shown={shown}
+          totalNow={totalNow}
+          totalRevised={totalRevised}
+        />
       </div>
-    </section>
+    </>
   )
 }

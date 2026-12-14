@@ -100,22 +100,7 @@
   line-height: 1.5;
 }
 
-/* Print the certificate itself (the preview), not the form. */
-@media print {
-  .zrv-hr--salary-certificate .zrv-hr-form-header,
-  .zrv-hr--salary-certificate .zrv-hr-stage {
-    display: none !important;
-  }
-  .zrv-hr--salary-certificate .zrv-hr-body {
-    display: block;
-  }
-  .zrv-hr--salary-certificate .zrv-hr-side {
-    display: block;
-    width: 100%;
-  }
-  .zrv-hr--salary-certificate .zrv-hr-esf-paper {
-    padding: 0;
-    border: 0;
-    box-shadow: none;
-  }
-}
+/* Printing is handled by the print-only certificate sheet
+   (hr-salary-certificate-print.css, rendered through a portal while
+   printing). The old rules that printed this on-screen preview aside are
+   removed so no duplicate layout can appear. */

@@ -1,0 +1,776 @@
+/* Warning Letter print sheet (approved design) — print only.
+   Scoped to .zrv-hr-wl-print so it never affects other documents. The
+   cover is a portal rendered only while printing (display:none on screen);
+   the @media print isolation replaces the whole application surface with
+   this document alone, keyed off the cover class (same verified pattern
+   as Sick Leave / Employee Clearance / Project Charter / Employee Survey
+   Report / Salary Certificate / Visit Visa Request Letter / Business Visa
+   Request / Tourist Visa Letter). The report drawer prints through the
+   shared .zrv-ir-letter-print target, so that target is isolated on the
+   same @page here. This supersedes the old preview-printing rules in
+   hr-warning-letter.css, which printed the on-screen preview aside (and
+   overflowed to a second page) — that output is excluded now. White
+   background, emerald/mint scheme with restrained red for the warning
+   elements only (notice box, warning icons, check boxes). */
+.zrv-hr-wl-print-cover {
+  display: none !important;
+}
+@page warning-letter {
+  size: A4 portrait;
+  margin: 8mm;
+  @bottom-center {
+    content: counter(page) ' / ' counter(pages);
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+    font-size: 8pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #507966;
+  }
+}
+@media print {
+  body:has(.zrv-hr-wl-print-cover),
+  body:has(.zrv-hr-wl-print-cover) *:has(.zrv-hr-wl-print-cover),
+  body:has(.zrv-ir-letter-print),
+  body:has(.zrv-ir-letter-print) *:has(.zrv-ir-letter-print),
+  .zrv-hr-wl-print-cover,
+  .zrv-hr-wl-print-cover *,
+  .zrv-ir-letter-print,
+  .zrv-ir-letter-print * {
+    /* hr-recruitment.css hides everything under body:has(.zrv-hr) and only
+       re-shows .zrv-hr descendants; these covers sit outside .zrv-hr, so
+       without this they print blank. Visibility must beat that global rule,
+       hence !important here (same guard as Sick Leave). */
+    visibility: visible !important;
+  }
+  /* The named page must also be on html: with only body assigned, the root
+     fragment is a separate page context and prints an extra blank page (same
+     correction as Personnel Requisition). */
+  html:has(.zrv-hr-wl-print-cover),
+  html:has(.zrv-ir-letter-print),
+  body:has(.zrv-hr-wl-print-cover),
+  body:has(.zrv-hr-wl-print-cover) *:has(.zrv-hr-wl-print-cover),
+  body:has(.zrv-ir-letter-print),
+  body:has(.zrv-ir-letter-print) *:has(.zrv-ir-letter-print),
+  .zrv-hr-wl-print-cover {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    contain: none !important;
+    background: #fff !important;
+    page: warning-letter;
+  }
+  .zrv-ir-letter-print .zrv-hr-body,
+  .zrv-ir-letter-print .zrv-hr-side {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    contain: none !important;
+    background: #fff !important;
+    page: warning-letter;
+  }
+  body:has(.zrv-hr-wl-print-cover)
+    *:not(:has(.zrv-hr-wl-print-cover)):not(.zrv-hr-wl-print-cover):not(
+      .zrv-hr-wl-print-cover *
+    ),
+  body:has(.zrv-ir-letter-print)
+    *:not(:has(.zrv-ir-letter-print)):not(.zrv-ir-letter-print):not(.zrv-ir-letter-print *) {
+    display: none !important;
+  }
+  body:has(.zrv-hr-wl-print-cover) *:has(.zrv-hr-wl-print-cover),
+  body:has(.zrv-ir-letter-print) *:has(.zrv-ir-letter-print) {
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    outline: 0 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  /* No screen animations in print generally. */
+  .zrv-hr-wl-print *,
+  .zrv-hr-wl-print *::before,
+  .zrv-hr-wl-print *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.zrv-hr-wl-print {
+  --zrv-wl-emerald: #28634f;
+  --zrv-wl-green: #3d8b6d;
+  --zrv-wl-deep: #154b3b;
+  --zrv-wl-ink: #22332c;
+  --zrv-wl-muted: #5d7a6c;
+  --zrv-wl-sage: #a8bfb2;
+  --zrv-wl-mint: #e7f1eb;
+  --zrv-wl-line: #d9e6dd;
+  --zrv-wl-red: #c0392b;
+  --zrv-wl-red-soft: #fdeeec;
+  --zrv-wl-gold: #c9a227;
+  background: #fff;
+  color: var(--zrv-wl-ink);
+  font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.zrv-hr-wl-print *,
+.zrv-hr-wl-print *::before,
+.zrv-hr-wl-print *::after {
+  box-sizing: border-box;
+}
+.zrv-hr-wl-print__sheet {
+  position: relative;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 18px 22px 6px;
+  border-top: 4px solid var(--zrv-wl-emerald);
+  border-radius: 0 0 18px 18px;
+  background: linear-gradient(180deg, #f4faf6, #fff 240px);
+}
+.zrv-hr-wl-print__sheet[dir='rtl'] {
+  font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
+}
+.zrv-hr-wl-print p,
+.zrv-hr-wl-print h1,
+.zrv-hr-wl-print h2 {
+  margin: 0;
+}
+.zrv-hr-wl-print dl {
+  margin: 0;
+}
+.zrv-hr-wl-print dd {
+  margin: 0;
+}
+.zrv-hr-wl-print__brandrow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.zrv-hr-wl-print__brand {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.zrv-hr-wl-print__brand-img { display:block; height:34px; width:auto; }
+.zrv-hr-wl-print__brand-main {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--zrv-wl-ink);
+}
+.zrv-hr-wl-print__brand-sub {
+  display: block;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.42em;
+  color: var(--zrv-wl-muted);
+}
+.zrv-hr-wl-print__org {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: end;
+}
+.zrv-hr-wl-print__org-icon {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.zrv-hr-wl-print__org-main {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--zrv-wl-emerald);
+}
+.zrv-hr-wl-print__org-sub {
+  display: block;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  color: var(--zrv-wl-muted);
+}
+.zrv-hr-wl-print__titleblock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 10px;
+}
+.zrv-hr-wl-print__title {
+  border-inline-start: 5px solid var(--zrv-wl-emerald);
+  padding-inline-start: 12px;
+}
+.zrv-hr-wl-print__title h1 {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--zrv-wl-deep);
+}
+.zrv-hr-wl-print__title-ar {
+  margin-top: 3px;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--zrv-wl-deep);
+}
+.zrv-hr-wl-print__subtitle {
+  margin-top: 4px;
+  max-width: 330px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--zrv-wl-muted);
+}
+.zrv-hr-wl-print__illustration {
+  flex: 0 0 310px;
+  width: 310px;
+  height: auto;
+}
+/* metadata bar: reference, date, warning number and status */
+.zrv-hr-wl-print__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px 26px;
+  margin-top: 12px;
+  padding: 9px 16px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--zrv-wl-mint), #f4faf6);
+  break-inside: avoid;
+}
+[dir='rtl'] .zrv-hr-wl-print__meta {
+  background: linear-gradient(270deg, var(--zrv-wl-mint), #f4faf6);
+}
+.zrv-hr-wl-print__meta-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.zrv-hr-wl-print__meta-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.zrv-hr-wl-print__meta-item small {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--zrv-wl-muted);
+}
+.zrv-hr-wl-print__meta-item b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--zrv-wl-deep);
+  overflow-wrap: anywhere;
+}
+.zrv-hr-wl-print__status-badge {
+  display: inline-block;
+  margin-top: 1px;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--zrv-wl-mint);
+  color: var(--zrv-wl-deep);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+/* plain section headings and rows */
+.zrv-hr-wl-print__section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 2px;
+  color: var(--zrv-wl-emerald);
+  break-after: avoid;
+}
+.zrv-hr-wl-print__section-head h2 {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.zrv-hr-wl-print__head-icon {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+/* employee information */
+.zrv-hr-wl-print__employee {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 6px 20px;
+  align-items: start;
+  padding: 10px 14px 9px;
+}
+.zrv-hr-wl-print__avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--zrv-wl-mint);
+  color: var(--zrv-wl-muted);
+}
+.zrv-hr-wl-print__avatar svg {
+  width: 30px;
+  height: 30px;
+}
+.zrv-hr-wl-print__avatar svg g {
+  stroke: var(--zrv-wl-muted);
+}
+.zrv-hr-wl-print__employee .zrv-hr-wl-print__rows--end {
+  padding-inline-start: 20px;
+  border-inline-start: 1px solid var(--zrv-wl-line);
+}
+.zrv-hr-wl-print__row {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  gap: 10px;
+  padding: 5px 0;
+  border-top: 1px solid var(--zrv-wl-line);
+  align-items: baseline;
+}
+.zrv-hr-wl-print__row:first-child {
+  border-top: 0;
+}
+.zrv-hr-wl-print__row dt {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--zrv-wl-muted);
+}
+.zrv-hr-wl-print__colon {
+  color: var(--zrv-wl-muted);
+}
+.zrv-hr-wl-print__row dd {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--zrv-wl-ink);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+[dir='rtl'] .zrv-hr-wl-print__row dd {
+  font-size: 13px;
+}
+/* warning notice */
+.zrv-hr-wl-print__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid #f3cbc5;
+  border-inline-start: 5px solid var(--zrv-wl-red);
+  border-radius: 10px;
+  background: var(--zrv-wl-red-soft);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #5a2a24;
+  break-inside: avoid;
+}
+.zrv-hr-wl-print__notice-icon {
+  width: 25px;
+  height: 25px;
+  flex: none;
+  margin-top: 1px;
+}
+.zrv-hr-wl-print__notice p + p {
+  margin-top: 4px;
+}
+/* reasons, action, others and letters bodies */
+.zrv-hr-wl-print__body {
+  padding: 9px 14px 10px;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.zrv-hr-wl-print__body small {
+  color: var(--zrv-wl-muted);
+}
+[dir='rtl'] .zrv-hr-wl-print__body {
+  font-size: 13px;
+}
+.zrv-hr-wl-print__reasons {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-hr-wl-print__reasons li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 3px 9px;
+  align-items: baseline;
+  font-weight: 600;
+  color: var(--zrv-wl-ink);
+}
+.zrv-hr-wl-print__reasons li small {
+  font-weight: 500;
+}
+.zrv-hr-wl-print__check {
+  width: 14px;
+  height: 14px;
+  border: 1.8px solid var(--zrv-wl-red);
+  border-radius: 3px;
+  background: #fff;
+  align-self: center;
+}
+.zrv-hr-wl-print__reason-ar {
+  text-align: end;
+}
+.zrv-hr-wl-print__other {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--zrv-wl-line);
+}
+.zrv-hr-wl-print__other p {
+  overflow-wrap: anywhere;
+}
+.zrv-hr-wl-print__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 12px;
+  align-items: start;
+}
+/* signature and acknowledgement boxes */
+.zrv-hr-wl-print__sign-box {
+  padding: 11px 14px 8px;
+  border: 1px solid var(--zrv-wl-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 18px -16px rgba(40, 99, 79, 0.35);
+  break-inside: avoid;
+}
+.zrv-hr-wl-print__sign-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+}
+.zrv-hr-wl-print__sign-row + .zrv-hr-wl-print__sign-row {
+  border-top: 1px solid var(--zrv-wl-line);
+}
+.zrv-hr-wl-print__sign-icon {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.zrv-hr-wl-print__sign-label {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--zrv-wl-deep);
+}
+.zrv-hr-wl-print__sign-label small {
+  font-weight: 600;
+  color: var(--zrv-wl-muted);
+}
+.zrv-hr-wl-print__sign-line {
+  flex: 1 1 auto;
+  min-width: 70px;
+  border-bottom: 1.5px solid var(--zrv-wl-sage);
+  align-self: flex-end;
+  height: 1.05em;
+}
+/* footer */
+.zrv-hr-wl-print__footer {
+  position: relative;
+  margin-top: 14px;
+  break-inside: avoid;
+}
+.zrv-hr-wl-print__footer-wave {
+  display: block;
+  width: 100%;
+  height: 28px;
+}
+.zrv-hr-wl-print__footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: -21px;
+  padding: 0 12px;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+@media print {
+  .zrv-hr-wl-print__sheet {
+    padding: 10px 4px 2px;
+    border-top-width: 3px;
+    border-radius: 0;
+  }
+  .zrv-hr-wl-print__brand-main {
+    font-size: 13px;
+  }
+  .zrv-hr-wl-print__brand-sub {
+    font-size: 7.5px;
+  }
+  .zrv-hr-wl-print__org-icon {
+    width: 24px;
+    height: 24px;
+  }
+  .zrv-hr-wl-print__org-main {
+    font-size: 10.5px;
+  }
+  .zrv-hr-wl-print__org-sub {
+    font-size: 7px;
+  }
+  .zrv-hr-wl-print__titleblock {
+    margin-top: 7px;
+    gap: 10px;
+  }
+  .zrv-hr-wl-print__title h1 {
+    font-size: 26px;
+  }
+  .zrv-hr-wl-print__title-ar {
+    margin-top: 2px;
+    font-size: 19px;
+  }
+  .zrv-hr-wl-print__subtitle {
+    margin-top: 3px;
+    font-size: 11px;
+  }
+  .zrv-hr-wl-print__illustration {
+    flex-basis: 250px;
+    width: 250px;
+  }
+  .zrv-hr-wl-print__meta {
+    margin-top: 9px;
+    padding: 7px 13px;
+    gap: 5px 18px;
+  }
+  .zrv-hr-wl-print__meta-icon {
+    width: 18px;
+    height: 18px;
+  }
+  .zrv-hr-wl-print__meta-item small {
+    font-size: 9px;
+  }
+  .zrv-hr-wl-print__meta-item b {
+    font-size: 11.5px;
+  }
+  .zrv-hr-wl-print__status-badge {
+    font-size: 10px;
+    padding: 1px 8px;
+  }
+  .zrv-hr-wl-print__section-head {
+    margin-top: 9px;
+  }
+  .zrv-hr-wl-print__section-head h2 {
+    font-size: 12.5px;
+  }
+  .zrv-hr-wl-print__head-icon {
+    width: 17px;
+    height: 17px;
+  }
+  /* The warning letter carries a lot of real content (bilingual notice,
+     reasons, letters, acknowledgements). These values reclaim the vertical
+     space that pure decoration (header padding, section gaps, oversized
+     signature boxes) was consuming, so normal content stays on one page. */
+  /* The sheet's spacing is inline-styled, so print-only compaction of this
+     one document has to win with !important. */
+  .zrv-hr-wl-print__sheet header {
+    padding: 6px 0 !important;
+  }
+  .zrv-hr-wl-print__brandrow {
+    margin-bottom: 8px !important;
+  }
+  .zrv-hr-wl-print__titleblock {
+    margin-bottom: 8px !important;
+  }
+  .zrv-hr-wl-print__title {
+    margin-bottom: 6px !important;
+  }
+  .zrv-hr-wl-print__title h1 {
+    font-size: 22px !important;
+  }
+  .zrv-hr-wl-print__title-ar {
+    margin: 4px 0 !important;
+  }
+  .zrv-hr-wl-print__illustration {
+    flex-basis: 84px !important;
+    width: 84px !important;
+  }
+  .zrv-hr-wl-print__meta {
+    margin-bottom: 5px !important;
+    padding: 4px 12px !important;
+  }
+  .zrv-hr-wl-print__signs {
+    gap: 8px !important;
+  }
+  .zrv-hr-wl-print__sign-box .zrv-hr-wl-print__sign-row:last-child {
+    margin-bottom: 0 !important;
+  }
+  .zrv-hr-wl-print__section-head {
+    margin: 5px 0 4px !important;
+    padding-bottom: 3px !important;
+  }
+  .zrv-hr-wl-print__section-title {
+    font-size: 12.5px !important;
+  }
+  .zrv-hr-wl-print__body {
+    padding: 4px 10px 5px !important;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .zrv-hr-wl-print__notice {
+    padding: 6px 10px !important;
+    margin-top: 4px !important;
+  }
+  .zrv-hr-wl-print__sheet section {
+    margin-bottom: 8px !important;
+  }
+  .zrv-hr-wl-print__grid.zrv-hr-wl-print__signs {
+    margin: 10px 0 0 !important;
+    gap: 10px;
+  }
+  .zrv-hr-wl-print__sign-box {
+    padding: 5px 10px 3px !important;
+  }
+  .zrv-hr-wl-print__footer {
+    margin-top: 6px !important;
+    padding: 6px 0 !important;
+  }
+  .zrv-hr-wl-print__reasons {
+    gap: 0;
+  }
+  .zrv-hr-wl-print__reasons li {
+    line-height: 1.22;
+  }
+  .zrv-hr-wl-print__avatar {
+    width: 36px;
+    height: 36px;
+  }
+  .zrv-hr-wl-print__row {
+    padding: 2px 0;
+  }
+  .zrv-hr-wl-print__sign-row {
+    padding: 2px 0 !important;
+    margin-bottom: 1px !important;
+  }
+  .zrv-hr-wl-print__sign-icon {
+    width: 15px;
+    height: 15px;
+  }
+  .zrv-hr-wl-print__sign-line {
+    height: 0.92em;
+  }
+  .zrv-hr-wl-print__notice {
+    font-size: 10.5px;
+  }
+  .zrv-hr-wl-print__sheet {
+    padding-top: 4px;
+  }
+  .zrv-hr-wl-print__sign-line {
+    min-width: 56px;
+  }
+  .zrv-hr-wl-print__reasons li {
+    margin: 1px 0 !important;
+    line-height: 1.25;
+  }
+  .zrv-hr-wl-print__reasons li > span,
+  .zrv-hr-wl-print__reasons li small {
+    font-size: 11px !important;
+  }
+  .zrv-hr-wl-print__check {
+    width: 12px !important;
+    height: 12px !important;
+    margin-right: 6px !important;
+  }
+  .zrv-hr-wl-print__grid {
+    margin-top: 8px !important;
+    margin-bottom: 8px !important;
+  }
+  .zrv-hr-wl-print__reasons li,
+  .zrv-hr-wl-print__body {
+    line-height: 1.45;
+  }
+  .zrv-hr-wl-print__employee {
+    padding: 8px 12px 7px;
+    gap: 4px 16px;
+  }
+  .zrv-hr-wl-print__avatar {
+    width: 44px;
+    height: 44px;
+  }
+  .zrv-hr-wl-print__avatar svg {
+    width: 25px;
+    height: 25px;
+  }
+  .zrv-hr-wl-print__employee .zrv-hr-wl-print__rows--end {
+    padding-inline-start: 16px;
+  }
+  .zrv-hr-wl-print__row {
+    grid-template-columns: 104px minmax(0, 1fr);
+    padding: 4px 0;
+  }
+  .zrv-hr-wl-print__row dt {
+    font-size: 10.5px;
+  }
+  .zrv-hr-wl-print__row dd {
+    font-size: 11.5px;
+  }
+  .zrv-hr-wl-print__notice {
+    margin-top: 9px;
+    padding: 8px 12px;
+    font-size: 11.5px;
+  }
+  .zrv-hr-wl-print__notice-icon {
+    width: 21px;
+    height: 21px;
+  }
+  .zrv-hr-wl-print__body {
+    padding: 7px 12px 8px;
+    font-size: 11.5px;
+  }
+  [dir='rtl'] .zrv-hr-wl-print__body {
+    font-size: 12px;
+  }
+  .zrv-hr-wl-print__reasons {
+    gap: 5px;
+  }
+  .zrv-hr-wl-print__grid {
+    margin-top: 9px;
+    gap: 10px;
+  }
+  .zrv-hr-wl-print__sign-box {
+    padding: 8px 12px 5px;
+  }
+  .zrv-hr-wl-print__sign-row {
+    padding: 7px 0;
+  }
+  .zrv-hr-wl-print__sign-label {
+    font-size: 11px;
+  }
+  .zrv-hr-wl-print__footer {
+    margin-top: 10px;
+  }
+  .zrv-hr-wl-print__footer-wave {
+    height: 24px;
+  }
+  .zrv-hr-wl-print__footer-row {
+    margin-top: -12px;
+    font-size: 8.5px;
+    line-height: 1.2;
+    padding: 0 10px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+}

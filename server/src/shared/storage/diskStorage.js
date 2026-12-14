@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 /*
@@ -31,6 +31,9 @@ export function createDiskStorage({ dir = ATTACHMENTS_DIR } = {}) {
     },
     async remove({ attachmentId, fileName }) {
       await rm(fileOf({ attachmentId, fileName }), { force: true });
+    },
+    async read({ attachmentId, fileName }) {
+      return readFile(fileOf({ attachmentId, fileName }));
     },
     /** Puts the bytes on disk under a temporary name; a file multer already wrote is kept as is. */
     async stage({ buffer, path: source }) {

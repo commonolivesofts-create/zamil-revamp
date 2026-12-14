@@ -7,6 +7,7 @@ import { useResource } from '@/features/security-administration/useAdminData.js'
 import { businessToday, enDate } from '@/features/hr/recruitment/shared/hrFormat.js'
 import { useRecruitmentForm } from '@/features/hr/recruitment/shared/useRecruitmentForm.js'
 import { NewFormDialog } from '@/features/hr/recruitment/shared/components/RecruitmentDialogs.jsx'
+import RewardPrintSheet from './RewardPrintSheet.jsx'
 import { RecruitmentLoader } from '@/features/hr/recruitment/shared/components/RecruitmentLoader.jsx'
 import {
   ChoiceCards,
@@ -28,6 +29,7 @@ import { RatingChips } from '../../employee-services/shared/FormParts.jsx'
 import { errorsInStep, lockedStepsOf } from '../../employee-services/shared/stepGating.js'
 import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
+import '@/styles/hr-reward-print.css'
 import {
   DEPARTMENT_TEXT,
   LINE_REMARK_MAX,
@@ -127,8 +129,6 @@ function RewardEditor({ requestor, initial }) {
       : null
 
   const status = record?.status ?? null
-  const formStatus = status
-  const isDraft = formStatus === 'DRAFT'
   const canWrite = permissions.can(
     record ? 'HR.EMPLOYEE_OF_THE_MONTH:UPDATE' : 'HR.EMPLOYEE_OF_THE_MONTH:CREATE',
   )
@@ -202,7 +202,7 @@ function RewardEditor({ requestor, initial }) {
 
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: Boolean(record) && !editor.pending },
     {
       icon: 'chart-column',
       label: 'View report',
@@ -585,6 +585,15 @@ function RewardEditor({ requestor, initial }) {
           onClose={() => setDialog(null)}
         />
       )}
+      <div className="zrv-hr-rwd-print-cover" aria-hidden="true">
+        <RewardPrintSheet
+          form={form}
+          record={record ?? initial}
+          requestor={requestor}
+          criteria={criteriaList}
+          scale={scale}
+        />
+      </div>
     </>
   )
 }

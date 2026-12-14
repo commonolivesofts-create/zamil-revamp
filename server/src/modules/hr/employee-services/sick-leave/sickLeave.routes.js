@@ -141,6 +141,16 @@ export function createSickLeaveRouter({ service, authenticate, authorize, auditS
     ctl.upload,
   );
 
+  // Download attachment.
+  r.get(
+    '/:headerId/attachments/:attachmentId',
+    ...read({
+      params: attachmentParams,
+      query: empty,
+    }),
+    ctl.downloadAttachment,
+  );
+
   // Delete attachment.
   r.delete(
     '/:headerId/attachments/:attachmentId',

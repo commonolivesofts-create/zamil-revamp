@@ -1,0 +1,20 @@
+// Print-media element box probe (untracked local artifact).
+const j = await (await fetch('http://127.0.0.1:9333/json/list')).json();
+const p = j.find(t => t.type === 'page' && t.url.includes('pagination-audit')) || j.find(t => t.type === 'page');
+const ws = new WebSocket(p.webSocketDebuggerUrl);
+await new Promise(r => ws.onopen = r);
+let id = 0; const pend = new Map();
+ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } };
+const send = (method, params = {}) => new Promise(res => { const i = ++id; pend.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
+await send('Page.enable'); await send('Network.enable'); await send('Network.setCacheDisabled', { cacheDisabled: true });
+const [spec, selector] = process.argv.slice(2);
+await send('Page.navigate', { url: `http://localhost:8791/pagination-audit.html?${spec}&t=${Date.now()}` });
+await new Promise(r => setTimeout(r, 2500));
+await send('Emulation.setEmulatedMedia', { media: 'print' });
+await new Promise(r => setTimeout(r, 600));
+const expr = `(()=>{const out=[];document.querySelectorAll(${JSON.stringify(selector)}).forEach(el=>{const r=el.getBoundingClientRect();const cs=getComputedStyle(el);
+out.push({cls:(el.className||'').toString().slice(0,60),top:Math.round(r.top),bottom:Math.round(r.bottom),h:Math.round(r.height),w:Math.round(r.width),font:cs.fontSize,mt:cs.marginTop,pad:cs.padding,display:cs.display});});return JSON.stringify({docH:document.documentElement.scrollHeight,out})})()`;
+const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true });
+console.log(JSON.parse(r.result.result.value).out.map(o => JSON.stringify(o)).join('\n'));
+console.log('docH', JSON.parse(r.result.result.value).docH);
+ws.close(); process.exit(0);
