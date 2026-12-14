@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { ApiError } from './lib/api';
 import { useMe } from './lib/data';
@@ -32,21 +32,14 @@ export function App() {
     ?.backgroundLocation;
   const me = useMe();
 
-  const wasSignedIn = useRef(false);
+  const unauthorized = me.isError && me.error instanceof ApiError && me.error.status === 401;
   useEffect(() => {
-    if (me.data) wasSignedIn.current = true;
-  }, [me.data]);
+    if (unauthorized) redirectToZamilLogin();
+  }, [unauthorized]);
 
-  const sessionExpired =
-    wasSignedIn.current && me.isError && me.error instanceof ApiError && me.error.status === 401;
-  useEffect(() => {
-    if (sessionExpired) redirectToZamilLogin();
-  }, [sessionExpired]);
-
-  if (sessionExpired) return <StartupLoading />;
+  if (unauthorized) return <StartupLoading />;
   if (me.isPending) return <StartupLoading />;
   if (me.error) {
-    if (me.error instanceof ApiError && me.error.status === 401) return <LoginPage />;
     return <LoginPage notice={me.error.message} />;
   }
   if (me.data.mustChangePassword) return <ChangePasswordPage forced />;
