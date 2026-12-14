@@ -33,9 +33,12 @@ export function createBusinessVisaRequestController(service) {
     downloadDocument: async (req, res, next) => {
       try {
         const result = await service.downloadDocument(req.auth, req.params.id, req.params.lineId);
-        res.set('Content-Type', mimeType(result.fileName));
-        res.set('Content-Disposition', `inline; filename="${result.fileName}"`);
-        res.send(result.buffer);
+        res
+          .attachment(result.fileName)
+          .type(mimeType(result.fileName))
+          .set('X-Content-Type-Options', 'nosniff')
+          .set('Cache-Control', 'private, no-store')
+          .send(result.buffer);
       } catch (error) {
         next(error);
       }
