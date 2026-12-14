@@ -3,9 +3,11 @@ import { pathToFileURL } from 'node:url';
 import { Router } from 'express';
 import { POOLS } from '../../../database/oracle.js';
 import { createRequireCsrfToken } from '../../../middleware/csrf.js';
+import { validate } from '../../../middleware/validate.js';
 import { AppError } from '../../../shared/errors/AppError.js';
 import { sendSuccess } from '../../../shared/responses/apiResponse.js';
 import { formHandlerRegistry } from './formHandlers.js';
+import { emptyQuerySchema, trainingRequestBodySchema } from './trainingHub.validation.js';
 
 export const TRAINING_REQUEST_FORM = 'TRAINING_REQUEST';
 
@@ -81,41 +83,47 @@ export function createTrainingRequestWorkflowRouter({
   const router = Router();
   const requireCsrfToken = createRequireCsrfToken({ auditService });
 
-  router.post('/', authenticate, requireCsrfToken, async (req, res) => {
-    const actor = req.auth;
-    let submitted;
-    const requestId = await db.withTransaction(POOLS.LOW, async (connection) => {
-      if (!(await runtime.isLive(connection, TRAINING_REQUEST_FORM))) {
-        throw new AppError(
-          409,
-          'APPROVAL_NOT_LIVE',
-          'Training Request approval is not live in V2.',
-        );
-      }
-      const hub = await load();
-      const employeeNumber = await employeeNumberOf(connection, actor.userId);
-      try {
-        return await hub.submitV2TrainingRequest(
-          connection,
-          employeeNumber,
-          req.body,
-          async (id) => {
-            submitted = await runtime.submit(connection, {
-              formCode: TRAINING_REQUEST_FORM,
-              recordKey: keyOf(id),
-              actorUserId: actor.userId,
-            });
-          },
-        );
-      } catch (error) {
-        if ([400, 403, 404, 409].includes(error.httpStatus)) {
-          throw new AppError(error.httpStatus, error.code, error.message, error.details);
+  router.post(
+    '/',
+    authenticate,
+    requireCsrfToken,
+    validate({ query: emptyQuerySchema, body: trainingRequestBodySchema }),
+    async (req, res) => {
+      const actor = req.auth;
+      let submitted;
+      const requestId = await db.withTransaction(POOLS.LOW, async (connection) => {
+        if (!(await runtime.isLive(connection, TRAINING_REQUEST_FORM))) {
+          throw new AppError(
+            409,
+            'APPROVAL_NOT_LIVE',
+            'Training Request approval is not live in V2.',
+          );
         }
-        throw error;
-      }
-    });
-    await runtime.sendQueued(submitted);
-    sendSuccess(res, { requestId }, 201);
-  });
+        const hub = await load();
+        const employeeNumber = await employeeNumberOf(connection, actor.userId);
+        try {
+          return await hub.submitV2TrainingRequest(
+            connection,
+            employeeNumber,
+            req.body,
+            async (id) => {
+              submitted = await runtime.submit(connection, {
+                formCode: TRAINING_REQUEST_FORM,
+                recordKey: keyOf(id),
+                actorUserId: actor.userId,
+              });
+            },
+          );
+        } catch (error) {
+          if ([400, 403, 404, 409].includes(error.httpStatus)) {
+            throw new AppError(error.httpStatus, error.code, error.message, error.details);
+          }
+          throw error;
+        }
+      });
+      await runtime.sendQueued(submitted);
+      sendSuccess(res, { requestId }, 201);
+    },
+  );
   return router;
 }

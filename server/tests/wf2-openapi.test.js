@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { loadOpenApiSpec } from '../src/routes/docs.routes.js';
+import { createTrainingRequestWorkflowRouter } from '../src/modules/workflow-manager-v2/integration/trainingHub.js';
 import { createWf2Router } from '../src/modules/workflow-manager-v2/wf2.routes.js';
 
 const BASE = '/api/v1/workflow-v2';
@@ -19,7 +20,14 @@ function servedRoutes() {
     authorize: () => noop,
     auditService: { recordIndependently: async () => {} },
   });
-  return router.stack
+  const trainingHubRouter = createTrainingRequestWorkflowRouter({
+    db: {},
+    runtime: {},
+    authenticate: noop,
+    auditService: { recordIndependently: async () => {} },
+    load: async () => ({}),
+  });
+  const v2Routes = router.stack
     .filter((layer) => layer.route)
     .flatMap((layer) =>
       Object.keys(layer.route.methods).map((method) => [
@@ -27,6 +35,12 @@ function servedRoutes() {
         BASE + layer.route.path.replace(/:([A-Za-z]+)/g, '{$1}'),
       ]),
     );
+  const hubRoutes = trainingHubRouter.stack
+    .filter((layer) => layer.route)
+    .flatMap((layer) =>
+      Object.keys(layer.route.methods).map((method) => [method, `${BASE}/hubs/training-requests`]),
+    );
+  return [...v2Routes, ...hubRoutes];
 }
 
 describe('workflow manager V2 OpenAPI contract', () => {
@@ -47,6 +61,12 @@ describe('workflow manager V2 OpenAPI contract', () => {
         assert.match(operation.description, /form's own resource/, `${path} permission`);
       } else if (path.startsWith(`${BASE}/notifications`)) {
         assert.match(operation.description, /signed-in user/, `${path} user scope`);
+      } else if (path.startsWith(`${BASE}/hubs/`)) {
+        assert.match(
+          operation.description,
+          /authenticated Zamil employee session/,
+          `${path} session`,
+        );
       } else {
         assert.match(
           operation.description,

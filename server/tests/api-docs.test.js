@@ -47,6 +47,23 @@ describe('API documentation', () => {
     assert.equal(components.securitySchemes.sessionCookie.name, config.auth.cookie.name);
   });
 
+  it('documents TrainingHub V2 submission with session security and CSRF', () => {
+    const operation = loadOpenApiSpec().paths['/api/v1/workflow-v2/hubs/training-requests']?.post;
+
+    assert.ok(operation, 'POST /api/v1/workflow-v2/hubs/training-requests is documented');
+    assert.ok(operation.security?.length, 'session security is required');
+    assert.ok(
+      operation.parameters?.some(
+        (parameter) => parameter.$ref === '#/components/parameters/CsrfToken',
+      ),
+      'the session CSRF token is required',
+    );
+    assert.ok(operation.requestBody?.required, 'the request body is required');
+    assert.ok(operation.responses['201'], 'created response is documented');
+    assert.ok(operation.responses['401'], 'unauthenticated response is documented');
+    assert.ok(operation.responses['403'], 'CSRF/access denial response is documented');
+  });
+
   it('documents every user-administration route with session security and CSRF on changes', () => {
     const { paths } = loadOpenApiSpec();
     const base = '/api/v1/users';
