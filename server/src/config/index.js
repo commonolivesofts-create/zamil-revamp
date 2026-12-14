@@ -165,8 +165,11 @@ const envSchema = Joi.object({
   // How often an active session's LAST_ACTIVITY_AT is persisted; bounds idle-timeout precision.
   AUTH_SESSION_TOUCH_INTERVAL_S: Joi.number().integer().min(0).max(300).default(60),
   // Per-client-IP login attempt limit (in-process; complements the per-account lockout).
-  AUTH_LOGIN_RATE_LIMIT_MAX: Joi.number().integer().min(1).default(60),
+  AUTH_LOGIN_RATE_LIMIT_MAX: Joi.number().integer().min(1).default(20),
   AUTH_LOGIN_RATE_LIMIT_WINDOW_S: Joi.number().integer().min(1).default(60),
+  // Per-client-IP anonymous recovery / password-token attempt limit.
+  AUTH_RECOVERY_RATE_LIMIT_MAX: Joi.number().integer().min(1).default(10),
+  AUTH_RECOVERY_RATE_LIMIT_WINDOW_S: Joi.number().integer().min(1).default(300),
   // Anonymous self-service recovery requests processed at once / waiting; more are dropped.
   AUTH_RECOVERY_MAX_CONCURRENT: Joi.number().integer().min(1).max(20).default(2),
   AUTH_RECOVERY_MAX_QUEUED: Joi.number().integer().min(0).max(1000).default(20),
@@ -466,6 +469,10 @@ export function loadConfig(env) {
       loginRateLimit: Object.freeze({
         max: value.AUTH_LOGIN_RATE_LIMIT_MAX,
         windowMs: value.AUTH_LOGIN_RATE_LIMIT_WINDOW_S * 1000,
+      }),
+      recoveryRateLimit: Object.freeze({
+        max: value.AUTH_RECOVERY_RATE_LIMIT_MAX,
+        windowMs: value.AUTH_RECOVERY_RATE_LIMIT_WINDOW_S * 1000,
       }),
       recoveryConcurrency: Object.freeze({
         maxRunning: value.AUTH_RECOVERY_MAX_CONCURRENT,

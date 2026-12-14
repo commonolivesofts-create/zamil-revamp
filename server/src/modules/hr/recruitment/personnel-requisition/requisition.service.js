@@ -12,6 +12,7 @@ import {
   promoteUploads,
   stageUploads,
 } from '../../../../shared/storage/stagedUploads.js';
+import { validateUploadFile } from '../../../../shared/storage/uploadValidation.js';
 import { toLegacyDate as formatLegacyDate } from '../../../../shared/utils/date.js';
 import * as defaultRepository from './requisition.repository.js';
 import { recordRecruitmentChange } from '../../shared/recruitmentAudit.js';
@@ -421,7 +422,7 @@ export function createRequisitionService({
     },
 
     async create(actor, body, files) {
-      const uploaded = normalizeFiles(files);
+      const uploaded = await normalizeFiles(files);
       rejectFormStatus(body);
 
       const { requisitionId } = await withUploads(uploaded, (attach) =>
@@ -491,7 +492,7 @@ export function createRequisitionService({
       const { header } = await loadForActor(actor, requisitionId);
       assertUpdatable(header);
       rejectFormStatus(body);
-      const uploaded = normalizeFiles(files);
+      const uploaded = await normalizeFiles(files);
 
       await withUploads(uploaded, (attach) =>
         withTransaction(POOLS.LOW, async (connection) => {
@@ -603,7 +604,7 @@ export function createRequisitionService({
 
     async uploadAttachments(actor, requisitionId, files) {
       await loadForActor(actor, requisitionId);
-      const uploaded = normalizeFiles(files);
+      const uploaded = await normalizeFiles(files);
       if (uploaded.length === 0) {
         throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [
           { field: 'files', message: 'At least one file is required' },
@@ -795,17 +796,19 @@ function likePattern(term) {
   return searchPattern(term, { emptyValue: null });
 }
 
-/** Validates multer uploads against the §9 extension allowlist and normalises the list. */
-function normalizeFiles(files) {
+/** Validates multer uploads against the §9 extension allowlist and magic-byte signatures. */
+async function normalizeFiles(files) {
   const list = Array.isArray(files) ? files : [];
-  // No html/xml: a stored page could be served back as active content (stored XSS).
-  const allowed = /\.(jpg|jpeg|png|gif|txt|doc|docx|pdf|xls|xlsx|csv|ppt|pptx|odt)$/i;
   for (const file of list) {
-    if (!file.originalname || !allowed.test(file.originalname)) {
+    const check = await validateUploadFile(file);
+    if (!check.ok) {
       throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [
         {
           field: 'files',
-          message: `Unsupported file extension: ${String(file.originalname ?? '').slice(0, 100)}`,
+          message:
+            check.reason === 'SIGNATURE'
+              ? `File content does not match its extension: ${String(file?.originalname ?? '').slice(0, 100)}`
+              : `Unsupported file extension: ${String(file?.originalname ?? '').slice(0, 100)}`,
         },
       ]);
     }

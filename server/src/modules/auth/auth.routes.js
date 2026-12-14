@@ -43,8 +43,10 @@ export function createAuthRouter({
   });
   const loginRateLimit = createRateLimiter(authConfig.loginRateLimit);
   const mfaRateLimit = createRateLimiter(authConfig.loginRateLimit);
-  // Anonymous recovery endpoints share their own per-client limit (same approved 60/min policy).
-  const recoveryRateLimit = createRateLimiter(authConfig.loginRateLimit);
+  // Anonymous recovery endpoints use a stricter per-client limit than login.
+  const recoveryRateLimit = createRateLimiter(
+    authConfig.recoveryRateLimit ?? authConfig.loginRateLimit,
+  );
   const recovery = createRecoveryController({ recoveryService, cookieConfig: authConfig.cookie });
   const requireCsrfToken = createRequireCsrfToken({ auditService });
   const imageUpload = multer({
@@ -104,14 +106,14 @@ export function createAuthRouter({
   ];
   router.post(
     '/mfa/replacement',
-    validate({ query: emptyQuerySchema, body: emptyBodySchema }),
     ...replacementGuards,
+    validate({ query: emptyQuerySchema, body: emptyBodySchema }),
     controller.startMfaReplacement,
   );
   router.post(
     '/mfa/replacement/confirm',
-    validate({ query: emptyQuerySchema, body: mfaCodeSchema }),
     ...replacementGuards,
+    validate({ query: emptyQuerySchema, body: mfaCodeSchema }),
     controller.confirmMfaReplacement,
   );
   // Recovery (docs/07 §4–§5). Tokens arrive only in request bodies; responses never contain them.
@@ -148,9 +150,9 @@ export function createAuthRouter({
   router.post(
     '/password/change',
     recoveryRateLimit,
-    validate({ query: emptyQuerySchema, body: passwordChangeSchema }),
     authenticate,
     requireCsrfToken,
+    validate({ query: emptyQuerySchema, body: passwordChangeSchema }),
     recovery.changePassword,
   );
   router.get('/me', authenticate, validate({ query: emptyQuerySchema }), controller.getCurrentUser);
@@ -181,10 +183,16 @@ export function createAuthRouter({
       res.status(204).end();
     },
   );
-  router.delete('/me/profile-image', authenticate, requireCsrfToken, async (req, res) => {
-    await profileImageService.remove(req.auth.userId);
-    res.status(204).end();
-  });
+  router.delete(
+    '/me/profile-image',
+    authenticate,
+    requireCsrfToken,
+    validate({ query: emptyQuerySchema }),
+    async (req, res) => {
+      await profileImageService.remove(req.auth.userId);
+      res.status(204).end();
+    },
+  );
   router.get('/csrf', authenticate, validate({ query: emptyQuerySchema }), controller.getCsrfToken);
   router.post(
     '/session/keepalive',
@@ -195,9 +203,9 @@ export function createAuthRouter({
   );
   router.post(
     '/logout',
-    validate({ query: emptyQuerySchema }),
     authenticate,
     requireCsrfToken,
+    validate({ query: emptyQuerySchema, body: emptyBodySchema }),
     controller.logout,
   );
 

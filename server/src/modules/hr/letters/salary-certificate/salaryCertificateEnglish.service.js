@@ -10,6 +10,7 @@ import { AppError } from '../../../../shared/errors/AppError.js';
 import { utcTodayIso } from '../../../../shared/utils/date.js';
 import { escapeHtml } from '../../../../shared/utils/html.js';
 import { resolveHrActorId } from '../../shared/hrActor.js';
+import { assertRecordAccess } from '../letterOwnership.js';
 import {
   assertDraftCertificate,
   calculateSalaryBreakdown,
@@ -71,17 +72,21 @@ export function createSalaryCertificateEnglishService({
   repository = defaultRepository,
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
+  hrCheck = async () => false,
 } = {}) {
-  const read = (id) =>
-    withConnection(POOLS.LOW, async (connection) => {
+  const read = async (id, auth) => {
+    const isHr = Boolean(auth && (await hrCheck(auth)));
+    return withConnection(POOLS.LOW, async (connection) => {
       const record = await repository.read(connection, id);
 
       if (!record) {
         throw createAppError(404, 'RESOURCE_NOT_FOUND', 'Salary certificate not found');
       }
 
+      assertRecordAccess(auth, [record.CREATED_BY, record.EMPLOYEE_NO], isHr);
       return view(record);
     });
+  };
 
   const prepare = async (connection, body) => {
     const employeeNo = body.employeeNo;
@@ -140,12 +145,16 @@ export function createSalaryCertificateEnglishService({
   return {
     read,
 
-    list: (q) =>
-      withConnection(POOLS.LOW, async (connection) => {
+    list: async (q, auth) => {
+      const isHr = Boolean(auth && (await hrCheck(auth)));
+      if (!isHr && !auth?.employeeNumber) {
+        return { items: [], page: q.page, pageSize: q.pageSize, total: 0 };
+      }
+      const scopedEmployeeNo = isHr ? q.employeeNo || undefined : auth.employeeNumber;
+      return withConnection(POOLS.LOW, async (connection) => {
         const { items, total } = await repository.list(connection, {
           ...q,
-
-          employeeNo: q.employeeNo ? q.employeeNo : undefined,
+          employeeNo: scopedEmployeeNo,
         });
 
         return {
@@ -155,7 +164,8 @@ export function createSalaryCertificateEnglishService({
           pageSize: q.pageSize,
           total,
         };
-      }),
+      });
+    },
 
     create: (body, auth) =>
       withTransaction(POOLS.LOW, async (connection) => {
@@ -177,9 +187,13 @@ export function createSalaryCertificateEnglishService({
         };
       }),
 
-    update: (id, body, auth) =>
-      withTransaction(POOLS.LOW, async (connection) => {
+    update: async (id, body, auth) => {
+      const isHr = Boolean(auth && (await hrCheck(auth)));
+      return withTransaction(POOLS.LOW, async (connection) => {
         const existing = await repository.read(connection, id, true);
+        if (existing) {
+          assertRecordAccess(auth, [existing.CREATED_BY, existing.EMPLOYEE_NO], isHr);
+        }
         assertDraftCertificate(existing, 'Only DRAFT certificates may be modified');
 
         const data = await prepare(connection, body);
@@ -191,11 +205,16 @@ export function createSalaryCertificateEnglishService({
         }
 
         return { id };
-      }),
+      });
+    },
 
-    remove: (id) =>
-      withTransaction(POOLS.LOW, async (connection) => {
+    remove: async (id, auth) => {
+      const isHr = Boolean(auth && (await hrCheck(auth)));
+      return withTransaction(POOLS.LOW, async (connection) => {
         const existing = await repository.read(connection, id, true);
+        if (existing) {
+          assertRecordAccess(auth, [existing.CREATED_BY, existing.EMPLOYEE_NO], isHr);
+        }
         assertDraftCertificate(existing, 'Only DRAFT certificates may be deleted');
 
         const result = await repository.delete(connection, id);
@@ -208,7 +227,8 @@ export function createSalaryCertificateEnglishService({
           id,
           deleted: true,
         };
-      }),
+      });
+    },
 
     employee: (empNo) =>
       withConnection(POOLS.LOW, async (connection) => {
@@ -260,8 +280,8 @@ export function createSalaryCertificateEnglishService({
         })),
       ),
 
-    print: async (id) => {
-      const r = await read(id);
+    print: async (id, auth) => {
+      const r = await read(id, auth);
 
       const cell = (label, val) => `<tr><th>${safe(label)}</th><td>${safe(val)}</td></tr>`;
 

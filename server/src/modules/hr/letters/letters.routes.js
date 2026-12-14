@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { parsePermission } from '../../access-control/authorization.service.js';
 import { createVisitingVisaRouter } from './business-visa-letter/businessVisaLetter.routes.js';
 import { createVisitingVisaService } from './business-visa-letter/businessVisaLetter.service.js';
 import { createBusinessVisaRequestRouter } from './business-visa-request/businessVisaRequest.routes.js';
@@ -15,7 +16,15 @@ import { ATTACHMENTS_DIR, createDiskStorage } from '../../../shared/storage/disk
 
 /** Compose HR letter features under their existing API paths. */
 export function registerHrLetterRoutes(router, deps, shared) {
-  const { db, authenticate, authorize, auditService } = shared;
+  const { db, authenticate, authorize, auditService, authorizationService, appConfig } = shared;
+  const hrCheck =
+    deps.hrLettersHrCheck ??
+    (async (actor) => {
+      const key = appConfig?.sickLeave?.hrResourceKey;
+      if (!key || !authorizationService) return false;
+      const permission = parsePermission(key, appConfig?.sickLeave?.hrAction ?? 'VIEW');
+      return authorizationService.holds(actor.userId, permission);
+    });
 
   router.use(
     '/salary-certificates-ar',
@@ -26,6 +35,7 @@ export function registerHrLetterRoutes(router, deps, shared) {
           withConnection: db.withConnection,
           withTransaction: db.withTransaction,
           repository: deps.salaryCertificateRepository,
+          hrCheck,
         }),
       authenticate,
       authorize,
@@ -58,6 +68,7 @@ export function registerHrLetterRoutes(router, deps, shared) {
             deps.businessVisaRequestStorage ??
             createDiskStorage({ dir: path.join(ATTACHMENTS_DIR, 'business-visa-requests') }),
           lookupCache: shared.lookupCache,
+          hrCheck,
         }),
       authenticate,
       authorize,
@@ -74,6 +85,7 @@ export function registerHrLetterRoutes(router, deps, shared) {
           withConnection: db.withConnection,
           withTransaction: db.withTransaction,
           lookupCache: shared.lookupCache,
+          hrCheck,
         }),
       authorize,
       authenticate,
@@ -89,6 +101,7 @@ export function registerHrLetterRoutes(router, deps, shared) {
           withConnection: db.withConnection,
           withTransaction: db.withTransaction,
           repository: deps.salaryCertificateEnglishRepository,
+          hrCheck,
         }),
       authenticate,
       authorize,
@@ -98,7 +111,7 @@ export function registerHrLetterRoutes(router, deps, shared) {
   router.use(
     '/hr/warning-letters',
     createWarningLetterRoutes({
-      service: createWarningLetterService(),
+      service: createWarningLetterService({ hrCheck }),
       authenticate,
       authorize,
       auditService,

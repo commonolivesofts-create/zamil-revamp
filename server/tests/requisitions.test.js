@@ -428,7 +428,7 @@ describe('requisition API', () => {
 
       let tooMany = upload('post', '/', staff);
       for (let index = 1; index <= 11; index += 1) {
-        tooMany = tooMany.attach('files', Buffer.from('x'), `file${index}.pdf`);
+        tooMany = tooMany.attach('files', Buffer.from('%PDF-1.4\n'), `file${index}.pdf`);
       }
       assert.equal((await asForm(tooMany)).status, 400);
       assert.equal(f.store.state.requisitionForm.headers.length, 0);
@@ -437,8 +437,8 @@ describe('requisition API', () => {
     it('rolls the header back when a physical file write fails mid-transaction', async () => {
       f.store.requisitionStorage.failures.save = 2; // first file lands, second fails
       const res = await asForm(upload('post', '/', staff))
-        .attach('files', Buffer.from('one'), 'one.pdf')
-        .attach('files', Buffer.from('two'), 'two.pdf');
+        .attach('files', Buffer.from('%PDF-1.4 one'), 'one.pdf')
+        .attach('files', Buffer.from('%PDF-1.4 two'), 'two.pdf');
       assert.equal(res.status, 500);
       assert.equal(f.store.state.requisitionForm.headers.length, 0); // rolled back
       assert.equal(f.store.state.requisitionForm.attachments.length, 0);
@@ -816,7 +816,7 @@ describe('requisition API', () => {
         ...PUT_BODY,
         jobId: '11',
         jobName: 'Forklift Operator',
-      }).attach('files', Buffer.from('x'), 'extra.pdf');
+      }).attach('files', Buffer.from('%PDF-1.4\n'), 'extra.pdf');
       assert.equal(res.status, 200, JSON.stringify(res.body));
       const { body } = await get(`/${id}`, hr);
       assert.equal(body.data.jobName, 'Forklift Operator');
@@ -829,7 +829,7 @@ describe('requisition API', () => {
       const failed = await asForm(upload('put', `/${id}`), {
         ...PUT_BODY,
         jobName: 'Machine Operator',
-      }).attach('files', Buffer.from('x'), 'never.pdf');
+      }).attach('files', Buffer.from('%PDF-1.4\n'), 'never.pdf');
       assert.equal(failed.status, 500);
       const after = await get(`/${id}`, hr);
       assert.equal(after.body.data.jobName, 'Forklift Operator'); // rolled back
@@ -904,14 +904,14 @@ describe('requisition API', () => {
       // Staff has VIEW/CREATE but not MANAGE_ATTACHMENTS → default deny.
       const denied = await upload('post', `/${id}/attachments`, staff).attach(
         'files',
-        Buffer.from('x'),
+        Buffer.from('%PDF-1.4\n'),
         'cv.pdf',
       );
       assertForbidden(denied, 'NO_GRANT');
 
       const created = await upload('post', `/${id}/attachments`, hr).attach(
         'files',
-        Buffer.from('x'),
+        Buffer.from('%PDF-1.4\n'),
         'cv.pdf',
       );
       assert.equal(created.status, 201, JSON.stringify(created.body));
@@ -940,7 +940,7 @@ describe('requisition API', () => {
         (
           await upload('post', '/999999/attachments', staff).attach(
             'files',
-            Buffer.from('x'),
+            Buffer.from('%PDF-1.4\n'),
             'a.pdf',
           )
         ).status,
@@ -951,7 +951,7 @@ describe('requisition API', () => {
         (
           await upload('post', `/${foreign}/attachments`, staff).attach(
             'files',
-            Buffer.from('x'),
+            Buffer.from('%PDF-1.4\n'),
             'a.pdf',
           )
         ).status,
