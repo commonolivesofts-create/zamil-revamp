@@ -1,0 +1,16 @@
+const PORT=9333
+const targetsRes=await fetch(`http://127.0.0.1:${PORT}/json/list`)
+const targets=await targetsRes.json()
+let page=targets.find(t=>t.type==='page'&&t.url.includes('8792'))||targets.find(t=>t.type==='page')
+if(!page) throw new Error('no page target')
+const ws=new WebSocket(page.webSocketDebuggerUrl)
+await new Promise((res,rej)=>{ws.onopen=res;ws.onerror=rej})
+let id=0; const pending=new Map()
+ws.onmessage=(e)=>{const m=JSON.parse(e.data); if(m.id&&pending.has(m.id)){pending.get(m.id)(m); pending.delete(m.id)}}
+const send=(method,params={})=>new Promise(r=>{const i=++id; pending.set(i,r); ws.send(JSON.stringify({id:i,method,params}))})
+await send('Page.enable'); await send('Runtime.enable')
+await send('Page.navigate',{url:'http://127.0.0.1:8792/'})
+await new Promise(r=>setTimeout(r,4000))
+const info=await send('Runtime.evaluate',{expression:`(()=>({url:location.href,title:document.title,text:document.body.innerText.slice(0,600),hasRoot:!!document.getElementById('root'),rootLen:document.getElementById('root')?.innerHTML.length||0}))()`,returnByValue:true})
+console.log('APPSTATE',JSON.stringify(info.result?.result?.value||{}))
+ws.close(); process.exit(0)
