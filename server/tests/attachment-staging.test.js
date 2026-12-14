@@ -72,7 +72,7 @@ function timeline({ failStageAt = 0, failCommit = false } = {}) {
   return { events, storage, withConnection, withTransaction, held: () => held };
 }
 
-const file = (name) => ({ originalname: name, buffer: Buffer.from('content'), size: 7 });
+const file = (name) => ({ originalname: name, buffer: Buffer.from('%PDF-1.4\n'), size: 9 });
 
 describe('disk storage staging', () => {
   it('stages outside the final name, promotes by rename, and discards', async () => {

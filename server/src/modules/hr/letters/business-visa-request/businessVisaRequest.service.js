@@ -8,6 +8,8 @@ import {
 import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { logger } from '../../../../shared/logger/index.js';
+import { validateUploadFile } from '../../../../shared/storage/uploadValidation.js';
+import { actorIdentifiers, assertRecordAccess } from '../letterOwnership.js';
 
 import * as repo from './businessVisaRequest.repository.js';
 import { CHECKS, DATE_COLUMNS, TEXT_COLUMNS } from './businessVisaRequest.repository.js';
@@ -19,24 +21,6 @@ const locked = (status) =>
 const invalidFile = (message) =>
   new AppError(400, 'VALIDATION_ERROR', 'Validation failed', [{ field: 'file', message }]);
 
-// Legacy upload allowed_types.
-const EXTENSIONS = new Set([
-  'jpg',
-  'jpeg',
-  'png',
-  'gif',
-  'txt',
-  'doc',
-  'docx',
-  'pdf',
-  'xls',
-  'xlsx',
-  'csv',
-  'ppt',
-  'pptx',
-  'odt',
-  'xml',
-]);
 const safeName = (name) => name.replace(/[^A-Za-z0-9._-]/g, '_');
 
 // Drafts and rejected requests can be changed; in-process and approved ones are read-only.
@@ -78,6 +62,8 @@ export function createBusinessVisaRequestService({
   storage,
   // The department list, shared by every user.
   lookupCache = null,
+  // Optional HR-wide visibility override; when false, callers access only their own requests.
+  hrCheck = async () => false,
 } = {}) {
   const read = (work) => withConnection(POOLS.LOW, work);
   const write = (work) => withTransaction(POOLS.LOW, work);
@@ -87,9 +73,10 @@ export function createBusinessVisaRequestService({
       connection ? repository.departments(connection) : read((c) => repository.departments(c)),
     );
 
-  async function editableHeader(connection, id) {
+  async function editableHeader(connection, id, actor, isHr) {
     const row = await repository.header(connection, id, { lock: true });
     if (!row) throw missing();
+    assertRecordAccess(actor, [row.CREATED_BY], isHr);
     if (!editable(row)) throw locked(status(row));
     return row;
   }
@@ -124,17 +111,21 @@ export function createBusinessVisaRequestService({
       return { divisions: DIVISIONS, departments: [...(await departments(null))] };
     },
 
-    async list(query) {
+    async list(actor, query) {
+      const isHr = Boolean(actor && (await hrCheck(actor)));
+      const filters = isHr ? query : { ...query, createdByCandidates: actorIdentifiers(actor) };
       return read(async (connection) => {
-        const { total, items } = await repository.list(connection, query);
+        const { total, items } = await repository.list(connection, filters);
         return { items: items.map(toRequest), page: query.page, pageSize: query.pageSize, total };
       });
     },
 
-    async get(id) {
+    async get(actor, id) {
+      const isHr = Boolean(actor && (await hrCheck(actor)));
       return read(async (connection) => {
         const row = await repository.header(connection, id);
         if (!row) throw missing();
+        assertRecordAccess(actor, [row.CREATED_BY], isHr);
         const documents = await repository.documents(connection, id);
         return { ...toRequest(row), editable: editable(row), documents: documents.map(toDocument) };
       });
@@ -162,8 +153,9 @@ export function createBusinessVisaRequestService({
     },
 
     async update(actor, id, body) {
+      const isHr = Boolean(actor && (await hrCheck(actor)));
       return write(async (connection) => {
-        await editableHeader(connection, id);
+        await editableHeader(connection, id, actor, isHr);
         await assertDepartment(connection, body.dept);
         await repository.updateHeader(connection, id, body, {
           updatedBy: actor.employeeNumber ?? actor.userId,
@@ -175,9 +167,10 @@ export function createBusinessVisaRequestService({
     // Only an editable (Draft/Rejected) request can be deleted, under the same row lock as edits.
     // Stored files are removed only after the delete has committed: removing them inside the
     // transaction lost them for good whenever the commit then failed and the rows came back.
-    async remove(id) {
+    async remove(actor, id) {
+      const isHr = Boolean(actor && (await hrCheck(actor)));
       const documents = await write(async (connection) => {
-        await editableHeader(connection, id);
+        await editableHeader(connection, id, actor, isHr);
         const rows = await repository.documents(connection, id);
         await repository.deleteDocuments(connection, id);
         await repository.deleteHeader(connection, id);
@@ -195,15 +188,19 @@ export function createBusinessVisaRequestService({
     },
 
     // One document per call (legacy title + attach rows); unnamed ones get "Document - n".
-    async addDocument(id, file, name) {
-      if (!file?.buffer?.length) throw invalidFile('Choose a file to attach');
-      const extension = file.originalname?.split('.').pop()?.toLowerCase();
-      if (!EXTENSIONS.has(extension)) throw invalidFile('This file type is not allowed');
+    async addDocument(actor, id, file, name) {
+      const check = await validateUploadFile(file);
+      if (!check.ok) {
+        throw invalidFile(
+          check.reason === 'EMPTY' ? 'Choose a file to attach' : 'This file type is not allowed',
+        );
+      }
+      const isHr = Boolean(actor && (await hrCheck(actor)));
       const fileName = safeName(file.originalname);
       let saved = null;
       try {
         return await write(async (connection) => {
-          await editableHeader(connection, id);
+          await editableHeader(connection, id, actor, isHr);
           const count = (await repository.documents(connection, id)).length;
           const docName = name || `Document - ${count + 1}`;
           const lineId = await repository.insertDocument(connection, {
@@ -231,9 +228,10 @@ export function createBusinessVisaRequestService({
       }
     },
 
-    async removeDocument(id, lineId) {
+    async removeDocument(actor, id, lineId) {
+      const isHr = Boolean(actor && (await hrCheck(actor)));
       const row = await write(async (connection) => {
-        await editableHeader(connection, id);
+        await editableHeader(connection, id, actor, isHr);
         const document = await repository.document(connection, id, lineId);
         if (!document || !(await repository.deleteDocument(connection, id, lineId))) {
           throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Document not found');

@@ -87,7 +87,8 @@ describe('configuration', () => {
     assert.deepEqual(auth.allowedOrigins, []);
     assert.deepEqual(auth.argon2, { memoryKiB: 19456, passes: 2, parallelism: 1 });
     assert.equal(auth.sessionTouchIntervalMs, 60000);
-    assert.deepEqual(auth.loginRateLimit, { max: 60, windowMs: 60000 });
+    assert.deepEqual(auth.loginRateLimit, { max: 20, windowMs: 60000 });
+    assert.deepEqual(auth.recoveryRateLimit, { max: 10, windowMs: 300000 });
   });
 
   it('refuses insecure session cookies outside development and test', () => {

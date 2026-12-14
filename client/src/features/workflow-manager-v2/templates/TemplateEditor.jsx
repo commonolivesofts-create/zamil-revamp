@@ -435,12 +435,10 @@ export default function TemplateEditor({
     Object.fromEntries(FIELD_ITEMS.map(([key]) => [`field.${key}`, SAMPLES[`field.${key}`]])),
   )
   const [live, setLive] = useState({ pending: true, email: null, error: null })
-  const [frameHeight, setFrameHeight] = useState(360)
   const [sendState, setSendState] = useState(null)
 
   const liveSeq = useRef(0)
   const liveRequest = useRef(null)
-  const frameRef = useRef(null)
   const subjectRef = useRef(null)
   const bodyRef = useRef(null)
   const mappingSectionRef = useRef(null)
@@ -1627,21 +1625,11 @@ export default function TemplateEditor({
                 }`}
               >
                 <iframe
-                  ref={frameRef}
                   title="Live email preview"
-                  sandbox="allow-same-origin"
-                  scrolling="no"
+                  sandbox=""
                   srcDoc={displayedEmail.html}
                   className="zrv-wf2-email__frame zrv-wf2-email__frame--live"
-                  style={{ height: frameHeight }}
-                  onLoad={() => {
-                    const doc = frameRef.current?.contentDocument
-                    const height = Math.max(
-                      doc?.body?.scrollHeight ?? 0,
-                      doc?.documentElement?.scrollHeight ?? 0,
-                    )
-                    if (height) setFrameHeight(Math.max(400, height + 24))
-                  }}
+                  style={{ height: 520 }}
                 />
               </div>
             </div>
@@ -1797,7 +1785,7 @@ export default function TemplateEditor({
             >
               <iframe
                 title="Full corporate email preview"
-                sandbox="allow-same-origin"
+                sandbox=""
                 srcDoc={displayedEmail.html}
                 className="zrv-wf2-tplmodal__frame"
               />

@@ -13,6 +13,7 @@ import {
   promoteUploads,
   stageUploads,
 } from '../../../../shared/storage/stagedUploads.js';
+import { validateUploadFile } from '../../../../shared/storage/uploadValidation.js';
 import * as repo from './sickLeave.repository.js';
 import { SICK_LEAVE_TYPE } from './sickLeave.validation.js';
 
@@ -80,25 +81,7 @@ export function calculateDays({ fromDate, toDate, fromDayType, toDayType }) {
 
 const allowed = new Set(['Draft', 'REJECTED']);
 
-const validFiles = (files) => {
-  const extensions = new Set([
-    'jpg',
-    'jpeg',
-    'png',
-    'gif',
-    'txt',
-    'doc',
-    'docx',
-    'pdf',
-    'xls',
-    'xlsx',
-    'csv',
-    'ppt',
-    'pptx',
-    'odt',
-  ]);
-  // No html/xml: a stored page could be served back as active content (stored XSS).
-
+const validFiles = async (files) => {
   if (!files?.length) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', [
       {
@@ -109,10 +92,8 @@ const validFiles = (files) => {
   }
 
   for (const f of files) {
-    const ext = f.originalname?.split('.').pop()?.toLowerCase();
-
-    // Uploads arrive as temporary files (multer disk storage, `size`) or as buffers.
-    if (!extensions.has(ext) || !(f.size ?? f.buffer?.length)) {
+    const check = await validateUploadFile(f);
+    if (!check.ok) {
       throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', [
         {
           field: 'files',
@@ -271,7 +252,7 @@ export function createSickLeaveService({
 
     // CREATE SICK LEAVE
     async create(actor, body, files) {
-      validFiles(files);
+      await validFiles(files);
 
       return withUploads(files, (staged, pending) =>
         write(async (connection) => {
@@ -469,7 +450,7 @@ export function createSickLeaveService({
 
     // UPLOAD ATTACHMENTS
     async upload(actor, id, files) {
-      validFiles(files);
+      await validFiles(files);
       const hr = await hrCheck(actor);
 
       return withUploads(files, (staged, pending) =>
