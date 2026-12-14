@@ -16,6 +16,7 @@
   "dependencies": {
     "html2canvas-pro": "2.6.4",
     "jspdf": "^4.2.1",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router": "^8.4.0",

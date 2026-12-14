@@ -1,4 +1,7 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
+import { announceFeedback } from '@/components/feedback/actionFeedback.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { COMMON_TEXT } from '../../recruitment/shared/text/commonText.js'
 import { REPORT_TEXT as T } from '../../recruitment/shared/text/reportText.js'
@@ -10,6 +13,9 @@ import { Pill } from '../../recruitment/shared/components/RecruitmentShell.jsx'
 import { InsightReport } from '../../recruitment/shared/components/InsightReport.jsx'
 import { Card, Hero, Hint, Rank, Twin } from '../../recruitment/shared/components/InsightCards.jsx'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
+import { loadAllRows } from '../../recruitment/shared/reportExport.js'
+import EmployeeReportPrintSheet from './EmployeeReportPrintSheet.jsx'
+import '@/styles/hr-employee-report-print.css'
 
 const service = hrRecruitmentServices.employeeReport
 const I = T.insight
@@ -245,6 +251,23 @@ function startGroups(today) {
   ]
 }
 
+const SORT_LABELS = Object.freeze({
+  employee_number: C.number,
+  employee_name: C.name,
+  start_date: C.start,
+  end_date: C.end,
+  status: C.status,
+  con_number: C.contractor,
+})
+const omitFrom = (query, keys) =>
+  Object.fromEntries(Object.entries(query).filter(([key]) => !keys.includes(key)))
+
+// Counts of list queries (page size 1, the total only), as the screen cards do.
+const countOf = (filters) =>
+  list({ page: 1, limit: 1, sortBy: 'employee_number', sortDir: 'asc', ...filters }).then(
+    (result) => result.pagination.total,
+  )
+
 const summary = (row) => ({
   heading: row.name,
   pill: statusPill(row),
@@ -272,6 +295,89 @@ const summary = (row) => ({
 // Employee report (contractor employees): filtered, sorted and paged by the
 // server; a row opens its details in the summary drawer.
 export default function EmployeeReportPage() {
+  const [printData, setPrintData] = useState(null)
+  const printingRef = useRef(false)
+  useEffect(() => {
+    if (!printData) return undefined
+    let cancelled = false
+    const release = () => window.addEventListener('afterprint', onAfterPrint, { once: true })
+    const onAfterPrint = () => {
+      printingRef.current = false
+      setPrintData(null)
+    }
+    Promise.resolve(document.fonts?.ready)
+      .then(() => {
+        if (!cancelled) window.setTimeout(() => window.print(), 60)
+      })
+      .finally(release)
+    return () => {
+      cancelled = true
+      window.removeEventListener('afterprint', onAfterPrint)
+    }
+  }, [printData])
+  const handlePrint = async ({ query: q, sort: s }) => {
+    if (printingRef.current) return
+    printingRef.current = true
+    try {
+      const today = businessToday()
+      const omit = (keys) => omitFrom(q, keys)
+      const [rows, dept, con, workforceBase] = await Promise.all([
+        loadAllRows(list, { ...q, sortBy: s.key, sortDir: s.order }),
+        topOf(realOptions(lookups.data?.departments ?? []), 'department', {
+          query: q,
+          omit,
+          count: countOf,
+        }),
+        topOf(realOptions(lookups.data?.contractors ?? []), 'contractorNumber', {
+          query: q,
+          omit,
+          count: countOf,
+        }),
+        omitFrom(q, ['status']),
+      ])
+      const [total, activeCount, inactive, breakdownCounts] = await Promise.all([
+        countOf(workforceBase),
+        countOf({ ...workforceBase, status: 'Active' }),
+        countOf({ ...workforceBase, status: 'Inactive' }),
+        Promise.all(
+          startGroups(today)[0].items.map((item) =>
+            countOf({ ...omitFrom(q, Object.keys(item.patch)), ...item.patch }),
+          ),
+        ),
+      ])
+      const contractorLabel = (value) =>
+        (lookups.data?.contractors ?? []).find((item) => item.value === value)?.label || value
+      const filtersMeta = [
+        ...(q.status ? [{ label: C.status, value: q.status }] : []),
+        ...(q.department ? [{ label: C.department, value: q.department }] : []),
+        ...(q.contractorNumber
+          ? [{ label: C.contractor, value: contractorLabel(q.contractorNumber) }]
+          : []),
+        { label: I.filters.from, value: enDate(q.dateFrom || SINCE) },
+        { label: I.filters.to, value: enDate(q.dateTo || today) },
+      ]
+      setPrintData({
+        headcount: { total, active: activeCount, inactive },
+        departments: dept.items.map((item) => ({ key: item.value, label: item.label, count: item.count })),
+        departmentsMore: dept.more,
+        contractors: con.items.map((item) => ({ key: item.value, label: item.label, count: item.count })),
+        contractorsMore: con.more,
+        breakdownItems: startGroups(today)[0].items.map((item, index) => ({
+          key: item.key,
+          label: item.label,
+          count: breakdownCounts[index],
+        })),
+        rows,
+        sortLabel: SORT_LABELS[s.key] || s.key,
+        sortOrder: s.order === 'desc' ? 'Descending' : 'Ascending',
+        filtersMeta,
+        generatedOn: today,
+      })
+    } catch (error) {
+      printingRef.current = false
+      announceFeedback({ kind: 'error', title: 'Print', message: error?.message || 'The report could not be prepared for printing.' })
+    }
+  }
   const lookups = useResource('hr-contractor-employee-lookups', (signal) =>
     service.getLookups({ signal }),
   )
@@ -302,12 +408,20 @@ export default function EmployeeReportPage() {
         `${row.employeeNumber}:${row.name}:${row.contractorNumber}:${row.startDate}`
       }
       requiredDataFailure={requiredDataFailure}
+      onPrint={handlePrint}
       onRetryRequiredData={lookups.reload}
     />
   )
+  const printPortal = printData
+    ? createPortal(
+        <div className="zrv-hr-er-print-cover">
+          <EmployeeReportPrintSheet {...printData} />
+        </div>,
+        document.body,
+      )
+    : null
 
-  if (requiredDataFailure) return reportPage
-
+  if (requiredDataFailure) return <>{reportPage}{printPortal}</>
   return (
     <ResourceState
       resource={lookups}
@@ -315,7 +429,12 @@ export default function EmployeeReportPage() {
       empty="Employee report filters are unavailable."
       isEmpty={() => false}
     >
-      {() => reportPage}
+      {() => (
+        <>
+          {reportPage}
+          {printPortal}
+        </>
+      )}
     </ResourceState>
   )
 }

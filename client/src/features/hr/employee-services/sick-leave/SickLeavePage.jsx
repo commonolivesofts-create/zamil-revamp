@@ -27,6 +27,7 @@ import { isEditable } from '../shared/formRecords.js'
 import { NO_IDENTIFY } from '../shared/noIdentify.js'
 import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
+import '@/styles/hr-sick-leave-print.css'
 import { SICK_LEAVE_TYPE } from './sickLeaveContract.js'
 import {
   BACK_DAYS,
@@ -41,6 +42,7 @@ import {
 import { sickLeaveDemo, sickLeaveService } from './sickLeaveService.js'
 import PreviewLanguageSwitch from '../shared/PreviewLanguageSwitch.jsx'
 import SickLeavePreview from './SickLeavePreview.jsx'
+import SickLeavePrintSheet from './SickLeavePrintSheet.jsx'
 
 const TITLE = 'Sick Leave Request'
 const SECTIONS = ['Dates', 'Certificate', 'Comments']
@@ -321,10 +323,9 @@ function SickLeaveEditor({ initial, halfDaysSupported }) {
   }
 
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
-  const isDraft = Boolean(record && record.status === 'DRAFT')
 
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft && !editor.pending },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: Boolean(record) && !editor.pending },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(FORM_PATHS.sickLeaveReport) },
     {
       icon: 'file-plus',
@@ -623,6 +624,16 @@ function SickLeaveEditor({ initial, halfDaysSupported }) {
           onClose={() => setDialog(null)}
         />
       )}
+      <div className="zrv-hr-sl-print-cover" aria-hidden="true">
+        <SickLeavePrintSheet
+          form={form}
+          record={record}
+          days={days}
+          single={Boolean(single)}
+          files={files}
+          language={language}
+        />
+      </div>
     </>
   )
 }

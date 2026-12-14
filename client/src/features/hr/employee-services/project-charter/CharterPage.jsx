@@ -35,6 +35,8 @@ import {
   validateCharter,
 } from './charterModel.js'
 import { charterService } from './charterService.js'
+import CharterPrintSheet from './CharterPrintSheet.jsx'
+import '@/styles/hr-project-charter-print.css'
 
 // The legacy form: pmform_codebase/views/charter (Charter controller), document ZPI.IMS.FM.13.REV.0.
 const TITLE = 'Project Charter'
@@ -105,7 +107,6 @@ function CharterEditor({ lookups, initial }) {
   const isNew = !record
   const canWrite = permissions.can(`${PERMISSION}:${isNew ? 'CREATE' : 'UPDATE'}`)
   const locked = Boolean(record && !isCharterEditable(record.status)) || !canWrite
-  const isDraft = Boolean(record && record.status === 'Pending')
   const progress = scheduleProgress(form.milestones)
 
   const clear = (...keys) =>
@@ -190,7 +191,7 @@ function CharterEditor({ lookups, initial }) {
   }
   const leave = (path) => (editor.dirty && !locked ? setDialog({ path }) : navigate(path))
   const tools = [
-    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: isDraft && !editor.pending },
+    { icon: 'printer', label: C.print, onClick: () => window.print(), visible: Boolean(record) && !editor.pending },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(CHARTER_PATHS.report) },
     { icon: 'file-plus', label: 'New charter', onClick: () => leave(CHARTER_PATHS.form) },
     { icon: 'house', label: C.home, onClick: () => leave('/dashboard') },
@@ -530,6 +531,14 @@ function CharterEditor({ lookups, initial }) {
           </>
         )}
       </RecruitmentShell>
+      <div className="zrv-hr-pc-print-cover" aria-hidden="true">
+        <CharterPrintSheet
+          form={form}
+          record={record}
+          progress={progress}
+          charterDate={record?.creationDate || businessToday()}
+        />
+      </div>
       {dialog?.path && (
         <NewFormDialog
           onConfirm={() => {

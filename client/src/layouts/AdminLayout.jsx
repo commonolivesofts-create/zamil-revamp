@@ -215,6 +215,23 @@ export default function AdminLayout() {
     }
   }, [location.pathname, location.search])
 
+  // Returning from a browser print/PDF preview (or any background tab) must not
+  // leave a stale global connection-error state mounted.
+  useEffect(() => {
+    const clearOnReturn = () => {
+      if (document.visibilityState === 'visible') clearApiUnavailable()
+    }
+    const clearOnFocus = () => clearApiUnavailable()
+    document.addEventListener('visibilitychange', clearOnReturn)
+    window.addEventListener('focus', clearOnFocus)
+    window.addEventListener('pageshow', clearOnFocus)
+    return () => {
+      document.removeEventListener('visibilitychange', clearOnReturn)
+      window.removeEventListener('focus', clearOnFocus)
+      window.removeEventListener('pageshow', clearOnFocus)
+    }
+  }, [])
+
   // -------------------------------------------------------
   // Existing mobile sidebar focus management
   // -------------------------------------------------------

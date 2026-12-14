@@ -378,7 +378,7 @@ test('employment offer live preview keeps the branch layout and three signature 
   )
   assert.match(
     styles,
-    /\.zrv-hr--offer \.zrv-offer-letter--print-source\s*\{\s*display:\s*flex !important;\s*\}/,
+    /\.zrv-hr--offer \.zrv-offer-letter--print-source\s*\{\s*display:\s*flex !important;\s*visibility:\s*visible !important;\s*opacity:\s*1 !important;\s*\}/,
   )
 })
 

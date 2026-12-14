@@ -228,6 +228,26 @@ export function createBusinessVisaRequestService({
       }
     },
 
+    async downloadDocument(actor, id, lineId) {
+      const isHr = Boolean(actor && (await hrCheck(actor)));
+      return read(async (connection) => {
+        const header = await repository.header(connection, id);
+        if (!header) throw missing();
+        assertRecordAccess(actor, [header.CREATED_BY], isHr);
+        const row = await repository.document(connection, id, lineId);
+        if (!row) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Document not found');
+        const buffer = await storage.read({
+          attachmentId: String(row.LINE_ID),
+          fileName: row.DOC_FILE_NAME ?? '',
+        });
+        return {
+          lineId: String(lineId),
+          fileName: row.DOC_FILE_NAME ?? '',
+          buffer,
+        };
+      });
+    },
+
     async removeDocument(actor, id, lineId) {
       const isHr = Boolean(actor && (await hrCheck(actor)));
       const row = await write(async (connection) => {

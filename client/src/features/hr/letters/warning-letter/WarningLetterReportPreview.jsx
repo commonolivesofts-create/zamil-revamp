@@ -3,8 +3,10 @@ import { LetterReportPreview } from '../../employee-services/shared/LetterReport
 import { WARNING_LETTER_PATHS as PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
 import { RESOURCE, letterFormOf, warningLetterService as service } from './warningLetterService.js'
 import WarningLetterPreview from './WarningLetterPreview.jsx'
+import WarningLetterPrintSheet from './WarningLetterPrintSheet.jsx'
 // The report is a lazily loaded route, so the letter paper styles load here.
 import '@/styles/hr-warning-letter.css'
+import '@/styles/hr-warning-letter-print.css'
 
 function Paper({ record, language }) {
   return (
@@ -40,7 +42,15 @@ export function WarningLetterReportPreview({ row, onClose }) {
           editPermission={`${RESOURCE}:UPDATE`}
           viewPermission={`${RESOURCE}:VIEW`}
           loadRecord={() => service.getById(row.letterId)}
-          paper={(saved, previewLanguage) => <Paper record={saved} language={previewLanguage} />}
+          paper={(saved, previewLanguage) => (
+            <WarningLetterPrintSheet
+              form={letterFormOf(saved)}
+              record={saved}
+              employee={saved.employee}
+              warningNo={saved.warningNo}
+              language={previewLanguage}
+            />
+          )}
           moduleClass="zrv-hr--warning-letter"
           printNoun="warning letter"
           language={language}

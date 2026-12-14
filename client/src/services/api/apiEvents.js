@@ -86,6 +86,15 @@ export function clearApiUnavailable(resourceKey) {
   notifyUnavailableListeners()
 }
 
+// Clears only the non-resource (full-screen) unavailable state. A successful
+// request proves connectivity, so a stale full-screen connection error must not
+// survive it even if the user never clicked Retry.
+export function clearGlobalApiUnavailable() {
+  if (globalUnavailableError === null) return
+  globalUnavailableError = null
+  notifyUnavailableListeners()
+}
+
 export function subscribeApiRetry(listener) {
   retryListeners.add(listener)
   return () => retryListeners.delete(listener)

@@ -422,6 +422,7 @@ test('source: live API only, no browser storage, routed, permission-gated writes
   const files = await readdir(dir)
   assert.deepEqual(files.sort(), [
     'ClearancePage.jsx',
+    'ClearancePrintSheet.jsx',
     'ClearanceReportPage.jsx',
     'clearanceContract.js',
     'clearanceModel.js',
@@ -451,6 +452,7 @@ test('source: live API only, no browser storage, routed, permission-gated writes
     /disabled=\{!saved\}/,
     'the tabs and signatures stay disabled until the first save',
   )
+  assert.match(page, /onClick: \(\) => window\.print\(\)/, 'the Print tool prints through the browser')
   const router = await read('../src/app/router.jsx')
   for (const path of [
     'hr/talent-management/clearance',

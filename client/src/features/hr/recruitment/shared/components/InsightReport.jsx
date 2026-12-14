@@ -234,6 +234,9 @@ export function InsightReport({
   demo = false,
   tools = null,
   printLabel = T.print,
+  // Optional redesigned print: receives the current { query, sort } snapshot
+  // instead of printing the screen; without it Print keeps window.print().
+  onPrint = null,
   onRefresh,
   validate,
   exportable = true,
@@ -555,7 +558,7 @@ export function InsightReport({
             className="zrv-ir-btn zrv-ir-btn--utility"
             aria-label={printLabel}
             title={printLabel}
-            onClick={() => window.print()}
+            onClick={() => (onPrint ? onPrint({ query, sort }) : window.print())}
           >
             <OrvexaIcon name="printer" size={16} />
             <span className="zrv-ir-btn__label">{printLabel}</span>

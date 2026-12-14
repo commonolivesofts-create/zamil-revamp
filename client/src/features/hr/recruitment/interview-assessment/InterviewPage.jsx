@@ -13,6 +13,7 @@ import { hrRecruitmentServices } from '../shared/hrRecruitmentService.js'
 import { businessToday, daysBetween, enDate, formatAmount, initials } from '../shared/hrFormat.js'
 import { useRecruitmentForm } from '../shared/useRecruitmentForm.js'
 import { useRecruitmentSteps } from '../shared/useRecruitmentSteps.js'
+import InterviewPrintSheet from './InterviewPrintSheet.jsx'
 import { reviewCompletion, reviewField } from '../shared/recruitmentSteps.js'
 import { RecruitmentLoader } from '../shared/components/RecruitmentLoader.jsx'
 import { NewFormDialog } from '../shared/components/RecruitmentDialogs.jsx'
@@ -132,8 +133,6 @@ function InterviewEditor({
       ['INCOMPLETE', 'REJECTED'].includes(record.status),
   )
   const locked = isInterviewLocked(record?.status) || !canSave
-  const formStatus = record?.status ?? 'INCOMPLETE'
-  const isDraft = formStatus === 'DRAFT'
 
   // The backend lookup is restricted to approved requisitions.
   const linkedRequisition = lookups.requisitions.find(
@@ -438,7 +437,7 @@ function InterviewEditor({
           },
         ]
       : []),
-    { icon: 'printer', label: COMMON_TEXT.print, onClick: () => window.print(), visible: isDraft },
+    { icon: 'printer', label: COMMON_TEXT.print, onClick: () => window.print(), visible: Boolean(record) && !editor.pending },
     { icon: 'chart-column', label: COMMON_TEXT.report, onClick: () => leave(`${BASE}/report`) },
     { icon: 'file-plus', label: T.report.newAssessment, onClick: () => leave(BASE) },
     { icon: 'house', label: COMMON_TEXT.home, onClick: () => navigate('/dashboard') },
@@ -996,6 +995,22 @@ function InterviewEditor({
           </>
         )}
       </RecruitmentShell>
+
+      <div className="zrv-hr--interview zrv-hr--print-cover" aria-hidden="true">
+        <InterviewPrintSheet
+          form={form}
+          record={record}
+          statusLabel={T.status[status] || status}
+          position={position}
+          divisionName={nameOf(lookups.divisions, form.divisionCode)}
+          interviewTypeName={nameOf(lookups.interviewTypes, form.interviewTypeCode)}
+          candidateSourceName={nameOf(lookups.candidateSources, form.candidateSource)}
+          maritalStatusName={nameOf(lookups.maritalStatuses, form.maritalStatusCode)}
+          certificateName={nameOf(lookups.certificates, form.certificateCode)}
+          certificateCheckedName={nameOf(lookups.certificateChecks, form.certificateCheckedCode)}
+          interviewers={form.interviewers}
+        />
+      </div>
 
       {dialog === 'delete' && (
         <ConfirmDialog
