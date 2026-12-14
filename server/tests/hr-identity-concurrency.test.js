@@ -112,8 +112,8 @@ describe('HR identity IDs under concurrent creates', () => {
       reasonOfReq: 'Addition',
     };
     const files = [
-      { originalname: 'a.pdf', buffer: Buffer.from('a') },
-      { originalname: 'b.pdf', buffer: Buffer.from('b') },
+      { originalname: 'a.pdf', buffer: Buffer.from('%PDF-1.4 a') },
+      { originalname: 'b.pdf', buffer: Buffer.from('%PDF-1.4 b') },
     ];
     const results = await Promise.all(
       Array.from({ length: PARALLEL }, () => service.create({ userId: '1' }, body, files)),
