@@ -107,7 +107,6 @@ function CharterEditor({ lookups, initial }) {
   const isNew = !record
   const canWrite = permissions.can(`${PERMISSION}:${isNew ? 'CREATE' : 'UPDATE'}`)
   const locked = Boolean(record && !isCharterEditable(record.status)) || !canWrite
-  const isDraft = Boolean(record && record.status === 'Pending')
   const progress = scheduleProgress(form.milestones)
 
   const clear = (...keys) =>

@@ -228,8 +228,6 @@ function RecordChangeEditor({ lookups, record }) {
   )
   const options = { ...lookups, positions: positionOptions }
   const locked = isRecordChangeLocked(saved?.status) || !canSave
-  const formStatus = saved?.status ?? 'NEW'
-  const isDraft = formStatus === 'DRAFT'
   const errors = { ...editor.fieldErrors, ...localErrors }
   const types = changeTypes(current, revised)
   const changed = changedKeys(current, revised)

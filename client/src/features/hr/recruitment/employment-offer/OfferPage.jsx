@@ -152,8 +152,6 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
   )
   const locked = isOfferLocked(record?.status) || !canSave
   const status = record?.status ?? 'INCOMPLETE'
-  const formStatus = status
-  const isDraft = formStatus === 'DRAFT'
   const { parts, monthly, yearly } = monthlyPackage(form.benefits)
   const stepErrors = offerStepErrors(form)
   Object.entries(editor.fieldErrors).forEach(([key, message]) => {

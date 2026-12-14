@@ -133,8 +133,6 @@ function InterviewEditor({
       ['INCOMPLETE', 'REJECTED'].includes(record.status),
   )
   const locked = isInterviewLocked(record?.status) || !canSave
-  const formStatus = record?.status ?? 'INCOMPLETE'
-  const isDraft = formStatus === 'DRAFT'
 
   // The backend lookup is restricted to approved requisitions.
   const linkedRequisition = lookups.requisitions.find(

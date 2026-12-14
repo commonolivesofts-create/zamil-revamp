@@ -214,7 +214,7 @@ const Field = ({ label, value, ltr }) => (
   </div>
 )
 
-function Sheet({ form: f, record, employee, approver, lang, text, ar }) {
+function Sheet({ form: f, record, employee, approver, text, ar }) {
   const position =
     approver?.position ||
     (f.approvalName === record?.approvalName ? record?.approvalPosition : '')

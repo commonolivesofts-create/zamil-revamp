@@ -284,7 +284,7 @@ const Row = ({ label, value }) => (
 )
 
 // One signature row: icon, label and the blank line to sign on.
-const SignRow = ({ iconNode, label, labelAr, mode }) => (
+const SignRow = ({ iconNode, label }) => (
   <div className="zrv-hr-wl-print__sign-row" style={{ display: 'flex', alignItems: 'center', marginBottom: '8px' }}>
     {iconNode}
     <span className="zrv-hr-wl-print__sign-label" style={{ fontWeight: 500, color: '#087A50', fontSize: '0.875rem' }}>
@@ -294,28 +294,6 @@ const SignRow = ({ iconNode, label, labelAr, mode }) => (
   </div>
 )
 
-// Official policy statement banner.
-const PolicyBanner = ({ mode }) => (
-  <div
-    style={{
-      margin: '16px 0',
-      padding: '12px 16px',
-      background: '#FFF8F0',
-      borderLeft: '4px solid #C0392B',
-      borderRadius: '4px 0 0 4px',
-      color: '#202B26',
-      fontSize: '0.875rem',
-      lineHeight: '1.5',
-    }}
-  >
-    {mode !== 'ar' && <p>{POLICY_EN}</p>}
-    {mode !== 'en' && (
-      <p lang="ar" dir="rtl" style={{ margin: '0' }}>
-        {POLICY_AR}
-      </p>
-    )}
-  </div>
-)
 
 // A stored text in the sheet's language mode, as the preview's Line reads
 // it; an empty action/others box keeps the reference's honest dash.

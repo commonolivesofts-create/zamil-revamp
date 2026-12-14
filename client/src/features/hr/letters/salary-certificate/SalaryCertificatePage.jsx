@@ -108,7 +108,6 @@ function CertificateEditor({ initial }) {
   const lang = LANGUAGES[form.language]
   const canWrite = allowed(form.language, record ? 'UPDATE' : 'CREATE')
   const locked = Boolean(record && record.status !== 'DRAFT') || !canWrite
-  const isDraft = !record || record.status === 'DRAFT'
   const approvers = useResource(`hr-salary-cert-approvers:${form.language}`, (signal) =>
     service.approvers(form.language, { signal }),
   )

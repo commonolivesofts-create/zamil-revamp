@@ -33,13 +33,6 @@ const Gear = ({ cx, cy, r, fill }) => (
   </g>
 )
 
-const BrandMark = (
-  <svg viewBox="0 0 46 30" className="zrv-hr-idea-print__mark" aria-hidden="true">
-    <path d="M1 29 L12 1 L19 1 L8 29 Z" fill="#1F7A4D" />
-    <path d="M13 29 L24 1 L31 1 L20 29 Z" fill="#2E9B63" />
-    <path d="M25 29 L36 1 L43 1 L32 29 Z" fill="#5DBB86" />
-  </svg>
-)
 
 const PeopleIcon = (
   <svg viewBox="0 0 32 32" className="zrv-hr-idea-print__people" aria-hidden="true">

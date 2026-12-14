@@ -8,8 +8,6 @@ const np = (value) => {
   return text === '' ? 'Not provided' : text
 }
 
-const nameOf = (value) => (value && String(value).trim() ? String(value).trim() : 'Not provided')
-
 export default function InterviewPrintSheet({
   form,
   record,

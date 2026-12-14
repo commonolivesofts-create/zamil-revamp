@@ -7,7 +7,9 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 export default defineConfig([
   // Vendor scripts are copied unchanged from the purchased Orvexa template.
   // They are not React application source and must not be linted as ESM.
-  globalIgnores(['dist', 'scripts/vendor/**']),
+  // The pagination audit harness is a dev-only print test page (no export, so
+  // it cannot satisfy the react-refresh rule); it is not application source.
+  globalIgnores(['dist', 'scripts/vendor/**', 'src/features/hr/pagination-audit/**']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [

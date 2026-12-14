@@ -25,19 +25,6 @@ const DECORATIVE_GREEN = '#72C99A'
 const BODY_TEXT = '#202B26'
 const PAGE_BG = '#FFFFFF'
 const MINT_BG = '#D5EDE0'
-const STATUS_BG = '#AFE5B8'
-const Sage = '#B8DCC9'
-
-// Arabic months for date formatting.
-const AR_MONTHS = Object.freeze([
-  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
-])
-
-const arDate = (value, ar) => {
-  const rendered = ar ? formatArDate(value) : enDate(value)
-  return rendered || '…'
-}
 
 const money = (value) => {
   if (value === null || value === undefined || String(value).trim() === '') return ''
@@ -58,88 +45,15 @@ const dateText = (value, ar) => {
   return rendered || '…'
 }
 
-// SVG icon helper.
-const iconProps = {
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-  'aria-hidden': true,
-}
-const icon = (cls, children) => (
-  <svg {...iconProps} className={cls}>
-    {children}
-  </svg>
-)
-
 // Approved Emerald Green Edition organisation icon: circular green badge.
-const PEOPLE_ICON = (
-  <svg
-    viewBox="0 0 24 24"
-    className="zrv-hr-vvl-print__org-icon"
-    aria-hidden="true"
-    style={{ color: '#087A50' }}
-  >
-    <circle cx="9" cy="8" r="3.2" fill="#087A50" />
-    <path
-      d="M3.5 20c1-3.6 3-5.2 5.5-5.2s4.5 1.6 5.5 5.2M16 5.5a3.2 3.2 0 0 1 0 5.8M17.5 14.9c1.7.7 2.7 2.3 3.2 5.1"
-      stroke="#087A50"
-      strokeWidth="1.8"
-    />
-  </svg>
-)
 
 // Approved head/meta icon: green rectangle with rounded corners.
-const CAL_ICON = (
-  <svg
-    viewBox="0 0 24 24"
-    className="zrv-hr-vvl-print__meta-icon"
-    aria-hidden="true"
-    style={{ color: '#087A50' }}
-  >
-    <rect x="3.5" y="5" width="17" height="16" rx="2.5" fill="#087A50" />
-    <path d="M3.5 10h17M8 2.8V7M16 2.8V7" stroke="#087A50" strokeWidth="1.8" />
-  </svg>
-)
 
 // Approved document meta icon: green document with lines.
-const DOC_ICON = (
-  <svg
-    viewBox="0 0 24 24"
-    className="zrv-hr-vvl-print__meta-icon"
-    aria-hidden="true"
-    style={{ color: '#087A50' }}
-  >
-    <path d="M6 3h8l4 4v14H6z" fill="#087A50" />
-    <path d="M14 3v4h4M9 12h6M9 16h6" fill="#087A50" />
-  </svg>
-)
 
 // Approved divider meta icon: green building silhouette.
-const DIV_ICON = (
-  <svg
-    viewBox="0 0 24 24"
-    className="zrv-hr-vvl-print__meta-icon"
-    aria-hidden="true"
-    style={{ color: '#087A50' }}
-  >
-    <path d="M4 21V5a2 2 0 0 1 2-2h9l5 4v14" fill="#087A50" />
-    <path d="M4 21h16M15 3v4h5M8 8h4M8 12h4M8 16h4" fill="#087A50" />
-  </svg>
-)
 
 // Approved status icon: green circle with check mark.
-const STATUS_ICON = (
-  <svg
-    viewBox="0 0 24 24"
-    className="zrv-hr-vvl-print__meta-icon"
-    aria-hidden="true"
-    style={{ color: '#087A50' }}
-  >
-    <circle cx="12" cy="12" r="8.5" fill="#087A50" />
-    <path d="M8.5 12.5l2.5 2.5 4.5-5" stroke="#087A50" strokeWidth="1.8" />
-  </svg>
-)
 
 // Approved plane icon: white aircraft silhouette (header).
 const PLANE_ICON = (
@@ -182,106 +96,21 @@ const HEADER_WAVE = (
 )
 
 // Approved decorative footer wave: dual-layer emerald green.
-const FOOTER_WAVE = (
-  <svg
-    viewBox="0 0 600 44"
-    preserveAspectRatio="none"
-    className="zrv-hr-vvl-print__footer-wave"
-    aria-hidden="true"
-    style={{ color: '#087A50' }}
-  >
-    <path d="M0 26C120 6 260 40 400 20S560 8 600 16v28H0z" fill={EMERALD} opacity="0.45" />
-    <path d="M0 34C140 16 300 44 440 26S580 16 600 22v22H0z" fill={EMERALD} opacity="0.9" />
-  </svg>
-)
 
 // Emerald green diagonal accent for footer.
-const DIAGONAL_ACCENT = (
-  <svg viewBox="0 0 20 20" className="zrv-hr-vvl-print__diagonal-accent" aria-hidden="true" style={{ color: '#087A50' }}>
-    <path d="M0 4l20 20M20 0l-20 20" stroke={EMERALD} strokeWidth="1.5" opacity="0.5" />
-  </svg>
-)
 
 // Section head with light mint background and decorative green top line.
-const SectionHead = ({ iconNode, children, ar }) => (
-  <header
-    style={{
-      background: LIGHT_MINT,
-      borderBottom: '2px solid ' + DECORATIVE_GREEN,
-      color: EMERALD,
-      padding: '8px 12px',
-      fontWeight: 600,
-      fontSize: '0.875rem',
-      letterSpacing: '0.03em',
-      margin: '0 0 12px',
-      breakAfter: 'avoid',
-      display: 'flex',
-      alignItems: 'center',
-      gap: '6px',
-    }}
-  >
-    {iconNode}
-    <span style={{ fontWeight: 600, color: EMERALD, fontSize: '0.875rem' }}>{children}</span>
-  </header>
-)
 
 // Meta item: icon + label + value.
-const MetaItem = ({ iconNode, label, value, ltr }) => (
-  <span style={{ color: BODY_TEXT, fontSize: '0.8125rem' }}>
-    {iconNode}
-    <span>
-      <small style={{ color: '#5A5A5A', fontSize: '0.75rem' }}>{label}</small>
-      <b dir={ltr ? 'ltr' : undefined} style={{ color: DARK_GREEN, fontWeight: 600, fontSize: '0.875rem' }}>
-        {value || '…'}
-      </b>
-    </span>
-  </span>
-)
 
 // Thin vertical separator between meta items.
-const MetaSeparator = ({ ar }) => (
-  <span
-    style={{
-      width: '1px',
-      height: '1.2em',
-      background: Sage,
-      margin: '0 6px',
-      display: 'inline-block',
-    }}
-  />
-)
 
 // Letter row: label-value pair with dark green label and body text value.
-const LetterRow = ({ label, value, ltr, ar }) => (
-  <p
-    style={{
-      margin: '4px 0',
-      color: BODY_TEXT,
-      fontSize: '0.875rem',
-      lineHeight: '1.5',
-      direction: ar ? 'rtl' : 'ltr',
-      ...(ltr ? {} : { textAlign: ar ? 'right' : 'left' }),
-    }}
-  >
-    <span
-      style={{
-        color: DARK_GREEN,
-        fontWeight: 500,
-        marginRight: '8px',
-        fontSize: '0.875rem',
-      }}
-    >
-      {label}:
-    </span>
-    <span style={{ color: BODY_TEXT, fontSize: '0.875rem' }}>{value || '…'}</span>
-  </p>
-)
 
 // Build the English letter sheet (top half of single A4 page).
 function EnglishSheet({ form, lookups }) {
   const f = form
   const name = form.employee_name
-  const division = lookups?.divisions?.find((item) => item.value === form.division_id)?.label ?? ''
   const amount = money(form.monthly_salary)
   const salary = amount ? `SR ${amount}` : 'SR …'
   const requestFor = lookups?.requestFor?.find((item) => item.value === form.request_for)
@@ -661,7 +490,6 @@ function EnglishSheet({ form, lookups }) {
 function ArabicSheet({ form, lookups }) {
   const f = form
   const name = form.employee_name
-  const division = lookups?.divisions?.find((item) => item.value === form.division_id)?.label ?? ''
   const requestFor = lookups?.requestFor?.find((item) => item.value === form.request_for)
   const amount = money(form.monthly_salary)
   const salary = amount ? `${amount} ريال` : '… ريال'

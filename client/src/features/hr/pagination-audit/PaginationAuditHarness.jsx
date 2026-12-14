@@ -320,14 +320,14 @@ const erRows = Array.from({ length: long ? 46 : 14 }, (_, i) => ({
 }))
 
 // ---------- Survey Report (real resolved props) ----------
-const surveyScore = (responses, wa) => ({ hasData: responses > 0, score: { weightedScore: 3.9, weightedPercent: 78, responses, stronglyAgree: 30, agree: 48, disagree: 15, stronglyDisagree: 7 } })
+const surveyScore = (responses) => ({ hasData: responses > 0, score: { weightedScore: 3.9, weightedPercent: 78, responses, stronglyAgree: 30, agree: 48, disagree: 15, stronglyDisagree: 7 } })
 const surveySections = Array.from({ length: long ? 10 : 6 }, (_, i) => ({
   key: `s${i}`, en: `Section ${i + 1}: Workplace quality and service experience`, weight: 10,
   score: { weightedPercent: 80 - i * 3 },
 }))
 const segRow = (label, a, b, c, d) => ({ label, values: [a, b, c, d] })
 const surveyResult = {
-  ...surveyScore(42, 78),
+  ...surveyScore(42),
   charts: {
     age: { chart: { rows: [segRow('18-25', 30, 45, 15, 10), segRow('26-35', 25, 50, 20, 5)] } },
     job: { chart: { rows: [segRow('Staff', 30, 45, 15, 10)] } },
