@@ -847,16 +847,15 @@
   transform: none;
 }
 .zrv-password-form__actions .btn-primary {
-  background: var(--mint-text);
-  border-color: var(--mint-text);
-  color: #fff;
+  background: var(--btn-primary-bg, var(--primary));
+  border-color: transparent;
 }
 .zrv-password-form__actions .zrv-password-submit-label {
-  color: #fff !important;
+  color: inherit;
 }
 .zrv-password-form__actions .btn-primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--mint-text) 88%, var(--text));
-  border-color: color-mix(in srgb, var(--mint-text) 88%, var(--text));
+  background: var(--btn-primary-bg-hover, var(--primary-2));
+  border-color: transparent;
   box-shadow: none;
   transform: none;
 }
@@ -1443,17 +1442,17 @@
   line-height: 1.55;
 }
 .zrv-authenticator-replace-card > .btn-primary {
-  min-height: 44px;
-  gap: 8px;
-  padding-inline: 15px;
-  border-radius: 11px;
-  background: var(--mint-text);
-  border-color: var(--mint-text);
+  min-height: 38px;
+  gap: 7px;
+  padding-inline: 14px;
+  border-radius: 10px;
+  background: var(--btn-primary-bg, var(--primary));
+  border-color: transparent;
   white-space: nowrap;
-  box-shadow: 0 8px 18px color-mix(in srgb, var(--mint-text) 17%, transparent);
+  box-shadow: none;
 }
 .zrv-authenticator-replace-card__label {
-  color: #fff !important;
+  color: inherit;
 }
 .zrv-authenticator-replace-card--setup {
   grid-template-columns: minmax(0, 1fr);
@@ -2170,8 +2169,8 @@
 
 /* Compact password form using the HR requisition card and control language. */
 .zrv-hr--password-page {
-  width: min(100%, 1440px);
-  max-width: 1440px;
+  width: 100%;
+  max-width: none;
   gap: 12px;
 }
 .zrv-account-global-error {
@@ -2187,16 +2186,16 @@
 .zrv-password-layout {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: stretch;
-  gap: 9px;
+  align-items: start;
+  gap: 12px;
 }
 .zrv-hr--password-page .zrv-password-form-card {
   min-width: 0;
-  padding: 9px 11px;
+  padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: var(--ui-panel-radius, 18px);
+  border-radius: var(--ui-panel-radius, 16px);
   background: var(--surface-solid);
-  box-shadow: var(--zrv-hr-shadow);
+  box-shadow: none;
 }
 .zrv-hr--password-page .zrv-password-form-card::before {
   display: none;
@@ -2204,7 +2203,7 @@
 .zrv-password-form {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-areas: none;
-  gap: 5px 8px;
+  gap: 10px 12px;
 }
 .zrv-password-form-card .zrv-hr-panel__head {
   margin-bottom: 8px;
@@ -2242,14 +2241,15 @@
   display: block;
   width: 100%;
   min-width: 0;
-  height: 40px;
-  min-height: 40px;
+  height: 36px;
+  min-height: 36px;
   box-sizing: border-box;
-  padding: 0 44px 0 13px;
+  padding: 0 40px 0 11px;
   border-color: var(--line-strong);
-  border-radius: var(--ui-inner-radius, 12px);
+  border-radius: 10px;
   background: var(--surface-solid);
-  font-size: 13px;
+  color: var(--text);
+  font-size: 12.5px;
   box-shadow: none;
 }
 .zrv-hr--password-page .zrv-password-input .ux-input.zrv-hr-input:focus {
@@ -2260,11 +2260,11 @@
   position: absolute;
   z-index: 2;
   top: 50%;
-  right: 5px;
+  right: 4px;
   display: grid;
-  width: 34px;
-  min-width: 34px;
-  height: 34px;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
   flex: none;
   place-items: center;
   padding: 0;
@@ -2273,7 +2273,7 @@
 .zrv-password-side {
   display: grid;
   align-content: start;
-  gap: 6px;
+  gap: 10px;
   min-width: 0;
 }
 .zrv-password-side > .zrv-security-scene {
@@ -2283,55 +2283,45 @@
   overflow: hidden;
   margin: 0;
   border: 1px solid var(--line);
-  border-radius: var(--ui-panel-radius, 18px);
+  border-radius: var(--ui-panel-radius, 16px);
   background: var(--surface-solid);
-  box-shadow: var(--zrv-hr-shadow);
+  box-shadow: none;
 }
 .zrv-password-form__actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-top: 0;
-  padding-top: 5px;
+  padding-top: 8px;
 }
 .zrv-hr--password-page .zrv-password-form__actions .btn-primary,
 .zrv-hr--password-page .zrv-password-form__actions .btn-secondary {
   width: 100%;
   min-width: 0;
-  min-height: 40px;
-  padding-inline: 8px;
-  font-size: 11px;
-}
-.zrv-hr--password-page .zrv-password-form__actions .btn-primary {
-  border: 1px solid color-mix(in srgb, #075d3b 28%, white);
-  background: #eff8f1;
-  color: #075d3b !important;
+  min-height: 36px;
+  padding-inline: 12px;
+  border-radius: 10px;
+  font-size: 12px;
   box-shadow: none;
 }
+.zrv-hr--password-page .zrv-password-form__actions .btn-primary {
+  background: var(--btn-primary-bg, var(--primary));
+  border-color: transparent;
+}
 .zrv-hr--password-page .zrv-password-form__actions .zrv-password-submit-label {
-  color: #075d3b !important;
-  -webkit-text-fill-color: #075d3b !important;
+  color: inherit;
 }
 .zrv-hr--password-page .zrv-password-form__actions .btn-primary:disabled {
-  opacity: 1;
-  background: #eff8f1;
-  color: #075d3b !important;
+  opacity: 0.55;
   cursor: not-allowed;
 }
-.zrv-hr--password-page
-  .zrv-password-form__actions
-  .btn-primary:disabled
-  .zrv-password-submit-label {
-  color: #075d3b !important;
-  -webkit-text-fill-color: #075d3b !important;
-}
 .zrv-hr--password-page .zrv-password-form__actions .btn-primary:hover:not(:disabled) {
-  background: #e2f2e7;
-  box-shadow: 0 4px 12px rgb(7 93 59 / 12%);
+  background: var(--btn-primary-bg-hover, var(--primary-2));
+  box-shadow: none;
 }
 .zrv-hr--password-page .zrv-password-form__actions :is(.btn-primary, .btn-secondary):focus-visible,
 .zrv-hr--password-page .zrv-password-toggle:focus-visible {
-  outline: 3px solid color-mix(in srgb, #075d3b 48%, white);
+  outline: 2px solid var(--primary-text);
   outline-offset: 2px;
 }
 .zrv-password-expiry {
@@ -2689,15 +2679,15 @@
 .zrv-auth-page.zrv-account-panel--authenticator {
   display: flex;
   box-sizing: border-box;
-  flex: 0 1 1440px;
+  flex: 1 1 auto;
   flex-direction: column;
-  align-self: center;
+  align-self: stretch;
   align-items: stretch;
-  width: min(100%, 1440px);
+  width: 100%;
   min-width: 0;
-  max-width: 1440px;
-  margin: 0 auto;
-  gap: 14px;
+  max-width: none;
+  margin: 0;
+  gap: 12px;
   overflow: visible;
   border: 0;
   border-radius: 0;
@@ -2717,8 +2707,8 @@
   position: static;
   flex: none;
   margin-left: auto;
-  padding: 6px 9px;
-  font-size: 10px;
+  padding: 5px 10px;
+  font-size: 11px;
   white-space: nowrap;
 }
 .zrv-account-panel--authenticator .zrv-authenticator-page-layout {
@@ -2726,7 +2716,7 @@
   width: 100%;
   min-width: 0;
   align-items: stretch;
-  gap: 18px;
+  gap: 12px;
   grid-template-rows: auto;
   grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.8fr);
 }
@@ -2744,19 +2734,22 @@
   grid-column: 1;
   grid-row: 1;
   align-self: stretch;
-}
-.zrv-account-panel--authenticator .zrv-authenticator-page-main .zrv-account-layout__main {
-  padding: 18px;
+  padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface-solid);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--text) 5%, transparent);
+  box-shadow: none;
 }
-.zrv-account-panel--authenticator .zrv-authenticator-page-layout > .zrv-authenticator-aside {
+.zrv-account-panel--authenticator .zrv-account-layout--authenticator > .zrv-authenticator-aside {
   grid-column: 2;
   grid-row: 1;
   align-self: stretch;
   margin-top: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-solid);
+  box-shadow: none;
 }
 @media (max-width: 900px) {
   .zrv-account-panel--authenticator .zrv-authenticator-page-layout {

@@ -17,6 +17,7 @@ export function registerRecruitmentRoutes(router, deps, shared, countsCache) {
 
   const employmentOfferService = createEmploymentOfferService({
     countsCache,
+    lookupCache: shared.lookupCache,
     auditService,
     repository: deps.employmentOfferRepository,
     withConnection: db.withConnection,
@@ -27,6 +28,7 @@ export function registerRecruitmentRoutes(router, deps, shared, countsCache) {
   });
   const interviewAssessmentService = createInterviewAssessmentService({
     countsCache,
+    lookupCache: shared.lookupCache,
     workflowRuntime: wf2Runtime,
     repository: deps.interviewAssessmentRepository,
     withConnection: db.withConnection,
@@ -34,7 +36,9 @@ export function registerRecruitmentRoutes(router, deps, shared, countsCache) {
   });
   const orientationTrainingService = createOrientationTrainingService({
     countsCache,
+    lookupCache: shared.lookupCache,
     workflowRuntime: wf2Runtime,
+    delivery: shared.delivery,
     repository: deps.orientationTrainingRepository,
     withConnection: db.withConnection,
     withTransaction: db.withTransaction,
@@ -53,6 +57,7 @@ export function registerRecruitmentRoutes(router, deps, shared, countsCache) {
   const requisitionService = createRequisitionService({
     workflowRuntime: wf2Runtime,
     countsCache,
+    lookupCache: shared.lookupCache,
     auditService,
     repository: deps.requisitionRepository,
     storage: deps.requisitionStorage ?? createDiskStorage(),

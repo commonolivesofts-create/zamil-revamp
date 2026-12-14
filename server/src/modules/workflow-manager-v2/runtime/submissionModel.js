@@ -86,9 +86,13 @@ export function noWorkflowMessage(bindings, { eventCode, scopeValue, at }) {
  */
 export function nextCycle(cycles, eventCode) {
   const running = cycles.find((c) => c.status === 'IN_PROCESS' || c.status === 'RETURNED');
+  const nextNo = Math.max(0, ...cycles.map((c) => c.cycleNo ?? 0)) + 1;
   if (running) {
-    // Returned for correction: submitting again continues the same cycle (a new round of levels).
-    if (running.status === 'RETURNED') return { resume: running };
+    // Returned for correction: submitting the corrected record closes that round (SUPERSEDED)
+    // and starts a new one from level 1, so the edited content is read again and its approvers
+    // are resolved again; every level approves the corrected version.
+    if (running.status === 'RETURNED')
+      return { supersede: running, cycleNo: nextNo, previousInstanceId: running.instanceId };
     if (running.status === 'IN_PROCESS' && running.eventCode === eventCode)
       return { existing: running };
     return {
@@ -119,39 +123,6 @@ export function nextCycle(cycles, eventCode) {
     };
   }
   return { cycleNo: (last?.cycleNo ?? 0) + 1, previousInstanceId: last?.instanceId ?? null };
-}
-
-/**
- * The new round of levels when a returned request is submitted again: the returned level starts
- * again (next iteration) and every later level waits again; levels skipped at submission stay
- * skipped. Earlier, approved levels are kept as they are.
- * @param {object[]} stages all stage rows of the cycle (every iteration)
- * @param {number} fromStageNo the level that returned the request
- * @param {object[]} snapshotLevels the hierarchy resolved at submission
- */
-export function resumePlan(stages, fromStageNo, snapshotLevels) {
-  const latest = new Map();
-  for (const s of stages) {
-    const current = latest.get(s.stageNo);
-    if (!current || s.iterationNo > current.iterationNo) latest.set(s.stageNo, s);
-  }
-  return [...latest.values()]
-    .filter((s) => s.stageNo >= fromStageNo)
-    .sort((a, b) => a.stageNo - b.stageNo)
-    .map((s) => ({
-      stageNo: s.stageNo,
-      iterationNo: s.iterationNo + 1,
-      levelId: s.levelId,
-      levelName: s.levelName,
-      mode: s.mode,
-      quorum: s.quorum ?? null,
-      status:
-        s.stageNo === fromStageNo
-          ? 'ACTIVE'
-          : snapshotLevels[s.stageNo - 1]?.skipped
-            ? 'SKIPPED'
-            : 'PENDING',
-    }));
 }
 
 /** Blocking problems of a resolved hierarchy (skipped levels and FYI never block). */

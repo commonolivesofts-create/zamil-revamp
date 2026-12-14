@@ -4,6 +4,10 @@ import multer from 'multer';
 import { createRequireCsrfToken } from '../../../../middleware/csrf.js';
 import { validate } from '../../../../middleware/validate.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
+import {
+  incomingDiskStorage,
+  removeLeftoverUploads,
+} from '../../../../shared/storage/stagedUploads.js';
 
 import { createSickLeaveController } from './sickLeave.controller.js';
 
@@ -32,18 +36,23 @@ export function createSickLeaveRouter({ service, authenticate, authorize, auditS
     auditService,
   });
 
+  // Uploads stream to temporary files (not process memory: up to 10 x 10 MB per request); the
+  // service stages and finalises them around its transaction.
   const upload = multer({
-    storage: multer.memoryStorage(),
+    storage: incomingDiskStorage(),
     limits: {
       fileSize: 10 * 1024 * 1024,
       files: 10,
     },
   }).array('files', 10);
 
-  const files = (req, res, next) =>
+  const files = (req, res, next) => {
+    // Temporary upload files nobody took over are deleted once the response is done.
+    removeLeftoverUploads(req, res, () => {});
     upload(req, res, (e) =>
       e ? next(new AppError(400, 'VALIDATION_ERROR', 'Invalid attachment upload')) : next(),
     );
+  };
 
   const read = (schema) => [authenticate, protect(authorize, 'VIEW'), validate(schema)];
 

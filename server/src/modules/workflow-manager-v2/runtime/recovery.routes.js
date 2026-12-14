@@ -14,7 +14,7 @@ import {
  * reminders and escalations on demand, and closing runtime problems.
  */
 export const outboxQuerySchema = Joi.object({
-  status: Joi.string().valid('PENDING', 'SENT', 'FAILED', 'CANCELLED').optional(),
+  status: Joi.string().valid('PENDING', 'SENDING', 'SENT', 'FAILED', 'CANCELLED').optional(),
   page,
   pageSize,
 });

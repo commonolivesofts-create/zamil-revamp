@@ -349,7 +349,9 @@ function backendInterviewPayload(body) {
   }
   const result = {
     candidateName: String(body.candidateName ?? '').trim(),
-    candidateEmail: String(body.candidateEmail ?? '').trim().toLowerCase(),
+    candidateEmail: String(body.candidateEmail ?? '')
+      .trim()
+      .toLowerCase(),
     candidateSource: String(body.candidateSource ?? ''),
     requisitionNo: String(body.requisitionNumber ?? '').trim(),
     positionName: String(body.positionTitle ?? '').trim(),
@@ -460,9 +462,7 @@ const backendOfferStatus = (value) =>
     sent: 'SENT',
     accepted: 'ACCEPTED',
     completed: 'COMPLETED',
-  })[
-    String(value).trim().toLowerCase()
-  ] ?? 'INCOMPLETE'
+  })[String(value).trim().toLowerCase()] ?? 'INCOMPLETE'
 const offerText = (value) => (value == null || value === '-' ? '' : String(value))
 
 function offerRecord(data) {
@@ -926,7 +926,13 @@ export function createInterviewService({ client }) {
     interviewRecord((await client.get(`${INTERVIEWS_BASE}/${segment(id)}`, { signal })).data)
   return Object.freeze({
     async getLookups({ signal } = {}) {
-      const keys = ['nationalities', 'requisitions', 'employees', 'payrollUnits', 'candidateSources']
+      const keys = [
+        'nationalities',
+        'requisitions',
+        'employees',
+        'payrollUnits',
+        'candidateSources',
+      ]
       const results = await Promise.allSettled([
         client.get(`${INTERVIEWS_BASE}/lookups/nationalities`, { signal }),
         client.get(`${INTERVIEWS_BASE}/lookups/requisitions`, { signal }),
@@ -1146,7 +1152,11 @@ export function createOfferService({ client, now = () => Date.now() }) {
       )
       const eligibleInterviewNos = new Set(
         (Array.isArray(data[1]) ? data[1] : [])
-          .map((item) => String(item?.intNo ?? '').trim().toLowerCase())
+          .map((item) =>
+            String(item?.intNo ?? '')
+              .trim()
+              .toLowerCase(),
+          )
           .filter(Boolean),
       )
       const existingOfferInterviewNos = Object.freeze(
@@ -1237,7 +1247,8 @@ export function createOfferService({ client, now = () => Date.now() }) {
               {
                 en: String(row.en ?? ''),
                 ar: String(row.ar ?? ''),
-                autoArabic: typeof row.autoArabic === 'boolean' ? row.autoArabic : Boolean(row.linked),
+                autoArabic:
+                  typeof row.autoArabic === 'boolean' ? row.autoArabic : Boolean(row.linked),
               },
             ]
           }),
@@ -1282,7 +1293,9 @@ export function createOfferService({ client, now = () => Date.now() }) {
       return (await client.post(`${OFFERS_BASE}/${segment(id)}/send`, body)).data
     },
     async getSentVersion(id, versionNo) {
-      const { data } = await client.get(`${OFFERS_BASE}/${segment(id)}/versions/${segment(versionNo)}`)
+      const { data } = await client.get(
+        `${OFFERS_BASE}/${segment(id)}/versions/${segment(versionNo)}`,
+      )
       return offerRecord({ ...data.snapshot, offerNumber: data.offerNumber })
     },
     // New-hire journey (HR only): eligibility, the matching EBS employees and the linked
@@ -1625,6 +1638,31 @@ export function createOrientationService({ client }) {
       const result = await client.put(
         `${ORIENTATION_BASE}/${segment(headerId)}/lines/${segment(lineId)}/outcome`,
         { outcome, remarks },
+      )
+      return result.data
+    },
+    async rescheduleActivity(headerId, lineId, { fromDate, toDate = '', remarks = '' }) {
+      const result = await client.put(
+        `${ORIENTATION_BASE}/${segment(headerId)}/lines/${segment(lineId)}/reschedule`,
+        { fromDate, toDate, remarks },
+      )
+      return result.data
+    },
+    async activityTrainers({ signal } = {}) {
+      const result = await client.get(`${ORIENTATION_BASE}/activities/trainers`, { signal })
+      return Array.isArray(result.data)
+        ? result.data.map((item) =>
+            Object.freeze({
+              empNo: String(item.empNo),
+              fullName: String(item.fullName),
+            }),
+          )
+        : []
+    },
+    async delegateActivity(headerId, lineId, { trainerEmpNo, remarks = '' }) {
+      const result = await client.put(
+        `${ORIENTATION_BASE}/${segment(headerId)}/lines/${segment(lineId)}/delegate`,
+        { trainerEmpNo, remarks },
       )
       return result.data
     },
@@ -2087,8 +2125,7 @@ export function createReportService({ client }) {
     // few at a time.
     async allRows(filters, { signal } = {}) {
       const rows = await readAllPages(
-        (page) =>
-          periodwiseEmployees({ ...filters, page, pageSize: EXPORT_PAGE_SIZE }, { signal }),
+        (page) => periodwiseEmployees({ ...filters, page, pageSize: EXPORT_PAGE_SIZE }, { signal }),
         {
           itemsOf: (result) => result.rows,
           maxPages: EXPORT_MAX_PAGES,

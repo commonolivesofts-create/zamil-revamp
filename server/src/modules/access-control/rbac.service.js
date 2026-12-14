@@ -99,6 +99,63 @@ export function createRbacService({
     }
   }
 
+  /** A refusal found by the re-check inside the write transaction (see recheck()). */
+  class Recheck extends Error {
+    constructor(reasonCode, details = null) {
+      super(reasonCode);
+      this.reasonCode = reasonCode;
+      this.details = details;
+    }
+  }
+
+  /**
+   * Re-checks, inside the write transaction and under row locks, what the pre-checks read on
+   * other connections: another administrator may have granted the role a new permission, made
+   * the target privileged, or revoked the actor's own permission in between. Locking the role
+   * (and the target user) serialises this change with concurrent grants and assignments.
+   * `roleGrants` re-reads the role's active grants (assigning a role passes on all of them).
+   */
+  async function recheck(
+    c,
+    actor,
+    { roleId = null, userId = null, permissions = [], roleGrants = false },
+  ) {
+    if (roleId) await repository.lockRole(c, roleId);
+    if (userId) {
+      await repository.lockUser(c, userId);
+      const target = await repository.findUser(c, userId);
+      if (!target) throw notFound('user');
+      const isProtected =
+        isZaid(target) || target.isPrivilegedRoleMember || target.hasSecurityAdministration;
+      if (isProtected && !isZaid(actor)) throw new Recheck('PROTECTED_ACCOUNT');
+    }
+    if (isZaid(actor)) return;
+    const toCheck = roleGrants
+      ? [...permissions, ...(await repository.listActiveRoleGrantKeys(c, roleId))]
+      : permissions;
+    for (const permission of toCheck) {
+      const details = { permission: permissionLabel(permission) };
+      if (isSecurityModule(permission.moduleCode)) {
+        throw new Recheck('SUPER_ADMINISTRATOR_ONLY', details);
+      }
+      if (!(await authorizationService.holds(actor.userId, permission, { connection: c }))) {
+        throw new Recheck('PRIVILEGE_ESCALATION_FORBIDDEN', details);
+      }
+    }
+  }
+
+  /** change() whose re-check refusals are audited and answered like the pre-check refusals. */
+  async function checkedChange(actor, context, denial, work, uniqueMessage) {
+    try {
+      return await change(actor, context, work, uniqueMessage);
+    } catch (error) {
+      if (error instanceof Recheck) {
+        await refuse(actor, error.reasonCode, context, { ...denial, details: error.details });
+      }
+      throw error;
+    }
+  }
+
   async function loadRole(roleId) {
     const role = await read((c) => repository.findRole(c, roleId));
     if (!role) throw notFound('role');
@@ -377,9 +434,11 @@ export function createRbacService({
       if (!permission.chainActive) throw inactive('permission');
       // Security permissions on a non-protected role would create privileged users outside the
       // administrator hierarchy: Zaid only (assertMayGrant).
-      await assertMayGrant(actor, permission, context, { target: { type: 'ROLE', id: roleId } });
+      const roleDenial = { target: { type: 'ROLE', id: roleId } };
+      await assertMayGrant(actor, permission, context, roleDenial);
 
-      const changed = await change(actor, context, async (c) => {
+      const changed = await checkedChange(actor, context, roleDenial, async (c) => {
+        await recheck(c, actor, { roleId, permissions: [permission] });
         const granted = await repository.grantRolePermission(c, {
           roleId,
           permissionId,
@@ -452,7 +511,8 @@ export function createRbacService({
         await assertMayGrant(actor, permission, context, denial);
       }
 
-      await change(actor, context, async (c) => {
+      await checkedChange(actor, context, denial, async (c) => {
+        await recheck(c, actor, { roleId, userId: target.userId, roleGrants: true });
         await repository.assignUserRole(c, {
           userId: target.userId,
           roleId,
@@ -480,7 +540,8 @@ export function createRbacService({
       }
       const target = await loadTarget(actor, userId, context);
 
-      const changed = await change(actor, context, async (c) => {
+      const changed = await checkedChange(actor, context, denial, async (c) => {
+        await recheck(c, actor, { userId: target.userId });
         const removed = await repository.unassignUserRole(c, {
           userId: target.userId,
           roleId,
@@ -524,7 +585,11 @@ export function createRbacService({
       }
       if (effect === 'ALLOW') await assertMayGrant(actor, permission, context, denial);
 
-      await change(actor, context, async (c) => {
+      await checkedChange(actor, context, denial, async (c) => {
+        await recheck(c, actor, {
+          userId: target.userId,
+          permissions: effect === 'ALLOW' ? [permission] : [],
+        });
         await repository.setOverride(c, {
           userId: target.userId,
           permissionId,
@@ -565,7 +630,11 @@ export function createRbacService({
       );
       if (current?.effect === 'DENY') await assertMayGrant(actor, permission, context, denial);
 
-      const changed = await change(actor, context, async (c) => {
+      const changed = await checkedChange(actor, context, denial, async (c) => {
+        await recheck(c, actor, {
+          userId: target.userId,
+          permissions: current?.effect === 'DENY' ? [permission] : [],
+        });
         const revoked = await repository.revokeOverride(c, {
           userId: target.userId,
           permissionId,

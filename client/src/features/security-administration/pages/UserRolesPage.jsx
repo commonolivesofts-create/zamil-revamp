@@ -1,7 +1,5 @@
 import { useCallback, useState } from 'react'
-import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-
-import { AdminPage } from '../components/AdminUi.jsx'
+import { AdminPage, SecurityStatCard } from '../components/AdminUi.jsx'
 import UserDirectory from '../components/UserDirectory.jsx'
 
 import { useResource } from '../useAdminData.js'
@@ -11,30 +9,24 @@ import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
 import '@/styles/security-user-roles.css'
 import { loadAllAccountTotals } from '../accountTotals.js'
 
-// ======================================================
-// USER ROLES — SUMMARY CARD CONFIGURATION
-// ======================================================
-
-// Statistics are loaded from the existing User Accounts API.
-
-const SUMMARY_CARDS = [
+const SUMMARY_CARDS = Object.freeze([
   {
     id: 'total',
     label: 'Total accounts',
     icon: 'users-round',
-    tone: 'green',
+    tone: 'good',
   },
   {
     id: 'active',
     label: 'Active accounts',
     icon: 'circle-check',
-    tone: 'green',
+    tone: 'good',
   },
   {
     id: 'enrolled',
     label: 'Authenticator enrolled',
     icon: 'shield-check',
-    tone: 'green',
+    tone: 'good',
   },
   {
     id: 'locked',
@@ -42,13 +34,7 @@ const SUMMARY_CARDS = [
     icon: 'lock-keyhole',
     tone: 'amber',
   },
-]
-
-// ======================================================
-// READ TOTAL COUNTS FROM API
-// ======================================================
-
-// Do not use items.length because results may be paginated.
+])
 
 function readTotal(result) {
   const total = result?.pagination?.total
@@ -60,19 +46,8 @@ function readTotal(result) {
   return total
 }
 
-// ======================================================
-// LOAD ACCOUNT STATISTICS
-// ======================================================
-
-// Fetch only one record per API request.
-// Total counts come from pagination metadata.
-
 // Shared with the Users and Permission overrides pages (accountTotals.js).
 const loadRoleStatistics = () => loadAllAccountTotals(readTotal)
-
-// ======================================================
-// CALCULATE PERCENTAGES
-// ======================================================
 
 function calculatePercentage(value, total) {
   if (!total || !Number.isFinite(value)) {
@@ -80,53 +55,6 @@ function calculatePercentage(value, total) {
   }
 
   return `${((value / total) * 100).toFixed(1)}%`
-}
-
-// ======================================================
-// ACCOUNT SUMMARY CARD
-// ======================================================
-
-function RoleSummaryCard({ label, icon, value, percentage, tone, loading }) {
-  return (
-    <article className={`zrv-user-role-stat zrv-user-role-stat--${tone}`} aria-label={label}>
-      <div className="zrv-user-role-stat__content">
-        {/* Card icon */}
-
-        <span className="zrv-user-role-stat__icon" aria-hidden="true">
-          <OrvexaIcon name={icon} />
-        </span>
-
-        {/* Card information */}
-
-        <div className="zrv-user-role-stat__details">
-          <h2 className="zrv-user-role-stat__label">{label}</h2>
-
-          <div className="zrv-user-role-stat__values">
-            <strong className="zrv-user-role-stat__number">{loading ? '—' : value}</strong>
-
-            {!loading && percentage !== null && (
-              <span className="zrv-user-role-stat__percentage">{percentage}</span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Decorative bottom wave */}
-
-      <svg
-        className="zrv-user-role-stat__art"
-        viewBox="0 0 180 54"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path
-          d="M0 48 L35 45 L65 40 L98 43 L128 25 L150 32 L180 10 L180 54 L0 54 Z"
-          fill="currentColor"
-        />
-      </svg>
-    </article>
-  )
 }
 
 // ======================================================
@@ -176,41 +104,41 @@ export default function UserRolesPage() {
 
         <div hidden={pageDataFailure}>
           <section className="zrv-user-roles-summary" aria-label="Account statistics">
-          <div className="zrv-user-roles-summary__grid">
-            {SUMMARY_CARDS.map((card) => {
-              const value = summaryValues[card.id]
+            <div className="zrv-admin-stats zrv-user-roles-summary__grid">
+              {SUMMARY_CARDS.map((card) => {
+                const value = summaryValues[card.id]
 
-              const percentage =
-                card.id === 'total' ? null : calculatePercentage(value, summaryValues.total)
+                const percentage =
+                  card.id === 'total' ? null : calculatePercentage(value, summaryValues.total)
 
-              return (
-                <RoleSummaryCard
-                  key={card.id}
-                  label={card.label}
-                  icon={card.icon}
-                  tone={card.tone}
-                  value={value}
-                  percentage={percentage}
-                  loading={loading || !data}
-                />
-              )
-            })}
-          </div>
-
-          {/* Statistics error */}
-
-          {statistics.status === 'error' && !globalStatisticsFailure ? (
-            <div className="zrv-user-roles-summary__error" role="alert">
-              <span>Account statistics could not be loaded.</span>
-
-              <button type="button" className="btn-secondary" onClick={statistics.reload}>
-                Retry
-              </button>
+                return (
+                  <SecurityStatCard
+                    key={card.id}
+                    label={card.label}
+                    icon={card.icon}
+                    tone={card.tone}
+                    value={value}
+                    percentage={percentage}
+                    loading={loading || !data}
+                  />
+                )
+              })}
             </div>
-          ) : null}
+
+            {/* Statistics error */}
+
+            {statistics.status === 'error' && !globalStatisticsFailure ? (
+              <div className="zrv-user-roles-summary__error" role="alert">
+                <span>Account statistics could not be loaded.</span>
+
+                <button type="button" className="btn-secondary" onClick={statistics.reload}>
+                  Retry
+                </button>
+              </div>
+            ) : null}
           </section>
 
-        {/* ======================================
+          {/* ======================================
             EXISTING EMPLOYEE DIRECTORY
            ====================================== */}
 

@@ -1,4 +1,4 @@
-/* Shared table spacing for Security Administration data tables. */
+/* Shared table spacing for Security Administration data tables (compact HR alignment). */
 .zrv-admin .zrv-security-table-scroll {
   width: 100%;
   min-width: 0;
@@ -7,7 +7,7 @@
 
 .zrv-admin .zrv-security-table-scroll .zrv-horizontal-table__viewport {
   border: 1px solid var(--line);
-  border-radius: 15px;
+  border-radius: 12px;
   background: var(--surface-solid);
 }
 
@@ -20,13 +20,13 @@
 }
 
 .zrv-admin .zrv-security-table:not(.zrv-report-table) thead th {
-  padding: 12px 14px !important;
+  padding: 8px 11px !important;
   border-bottom: 1px solid var(--line);
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--surface-2) 92%, var(--surface-solid));
   color: var(--muted);
-  font-size: 10.5px !important;
+  font-size: 11px !important;
   font-weight: 700;
-  line-height: 1.35 !important;
+  line-height: 1.3 !important;
   text-align: left;
   vertical-align: middle;
   white-space: nowrap;
@@ -39,12 +39,12 @@
 
 .zrv-admin .zrv-security-table:not(.zrv-report-table) tbody td,
 .zrv-admin .zrv-security-table:not(.zrv-report-table) tbody th {
-  padding: 13px 14px !important;
+  padding: 7px 11px !important;
   border-bottom: 1px solid var(--line);
   background: transparent;
   color: inherit;
   font-size: 12px !important;
-  line-height: 1.4 !important;
+  line-height: 1.35 !important;
   text-align: left;
   vertical-align: middle;
 }
@@ -55,7 +55,7 @@
 
 .zrv-admin .zrv-security-table:not(.zrv-report-table) tbody tr:hover,
 .zrv-admin .zrv-security-table:not(.zrv-report-table) tbody tr:hover > * {
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--primary) 6%, var(--surface-solid));
 }
 
 .zrv-admin .zrv-security-table:not(.zrv-report-table) td b,
@@ -73,6 +73,6 @@
   .zrv-admin .zrv-security-table:not(.zrv-report-table) thead th,
   .zrv-admin .zrv-security-table:not(.zrv-report-table) tbody td,
   .zrv-admin .zrv-security-table:not(.zrv-report-table) tbody th {
-    padding: 11px 12px !important;
+    padding: 7px 9px !important;
   }
 }

@@ -8,7 +8,7 @@ import { id, optionalMultiline, page, pageSize, rowVersion, search } from '../wf
  */
 const filters = {
   status: Joi.string()
-    .valid('IN_PROCESS', 'RETURNED', 'APPROVED', 'REJECTED', 'CANCELLED')
+    .valid('IN_PROCESS', 'RETURNED', 'APPROVED', 'REJECTED', 'CANCELLED', 'WITHDRAWN', 'SUPERSEDED')
     .optional(),
   formId: id.optional(),
   overdue: Joi.boolean().default(false),

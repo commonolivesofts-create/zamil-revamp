@@ -440,6 +440,9 @@ describe('interview assessment API', () => {
       evaluation: { status: 'Hold', interviewedBy: 'Omar Nasser' },
     };
 
+    // Only an Incomplete (or Rejected) assessment is editable: one in approval or approved is
+    // refused with 409 (see 'record scope and status guards' below), and STATUS itself is never
+    // written by an update.
     it('replaces the header and rewrites all sections; STATUS is untouched', async () => {
       f.store.seedAssessment({ headerId: '900' });
       const res = await send('put', '/900', hr, UPDATED);
@@ -547,6 +550,61 @@ describe('interview assessment API', () => {
       const repo = f.store.interviewAssessmentRepository;
       assert.ok(await repo.findHeader({}, '913'), 'the header must survive the failed transaction');
       assert.ok(await repo.findPersonalSpec({}, '913'), 'the section rows must survive as well');
+    });
+  });
+
+  describe('record scope and status guards', () => {
+    const UPDATE = { ...BODY, candidateName: 'Changed Name' };
+    const nameOf = async (headerId) =>
+      (await f.store.interviewAssessmentRepository.findHeader({}, headerId))?.candidateName;
+
+    it("answers 404 when a non-HR user reads, updates or deletes someone else's assessment", async () => {
+      // Grant update/delete so the refusal comes from the record scope, not the permission.
+      f.rbac.override(f.staffUser, f.permissions.UPDATE, 'ALLOW');
+      f.rbac.override(f.staffUser, f.permissions.DELETE, 'ALLOW');
+      f.store.seedAssessment({ headerId: '950', createdBy: f.hrUser.employeeNumber });
+
+      for (const res of [
+        await get('/950', staff),
+        await send('put', '/950', staff, UPDATE),
+        await send('delete', '/950', staff),
+      ]) {
+        assert.equal(res.status, 404, JSON.stringify(res.body));
+        assert.equal(res.body.error.code, 'RESOURCE_NOT_FOUND');
+        assert.equal(res.body.error.message, 'Interview assessment not found');
+      }
+      assert.equal(await nameOf('950'), 'Test Candidate', 'the record is unchanged');
+    });
+
+    it('lets the creator and HR users reach the assessment', async () => {
+      f.rbac.override(f.staffUser, f.permissions.UPDATE, 'ALLOW');
+      f.store.seedAssessment({ headerId: '951', createdBy: f.staffUser.employeeNumber });
+      assert.equal((await get('/951', staff)).status, 200);
+      assert.equal((await send('put', '/951', staff, UPDATE)).status, 200);
+      assert.equal(await nameOf('951'), 'Changed Name');
+      assert.equal((await get('/951', hr)).status, 200);
+      assert.equal((await send('delete', '/951', hr)).status, 200);
+    });
+
+    it('refuses to update an assessment in approval or approved', async () => {
+      for (const [headerId, status] of [
+        ['952', 'Inprocess'],
+        ['953', 'Approved'],
+      ]) {
+        f.store.seedAssessment({ headerId, status });
+        const res = await send('put', `/${headerId}`, hr, UPDATE);
+        assert.equal(res.status, 409, JSON.stringify(res.body));
+        assert.equal(res.body.error.code, 'CANNOT_UPDATE_STATUS');
+        assert.equal(await nameOf(headerId), 'Test Candidate', 'the record is unchanged');
+      }
+    });
+
+    it('refuses to delete an assessment in approval', async () => {
+      f.store.seedAssessment({ headerId: '954', status: 'Inprocess' });
+      const res = await send('delete', '/954', hr);
+      assert.equal(res.status, 409, JSON.stringify(res.body));
+      assert.equal(res.body.error.code, 'CANNOT_DELETE_STATUS');
+      assert.ok(await f.store.interviewAssessmentRepository.findEvaluation({}, '954'));
     });
   });
 

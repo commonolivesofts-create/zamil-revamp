@@ -1106,13 +1106,15 @@ const NOTIFICATIONS_ROUTE = {
   implemented: true,
   nav: false,
 }
-// Common page (session only): department heads sign off orientation activities.
+// Department heads view and manage assigned orientation activities under HR.ORIENTATION_ACTIVITIES.
 const ORIENTATION_ACTIVITIES_ROUTE = {
   id: 'hr-orientation-activities',
   path: '/hr/recruitment/orientation/activities',
   label: 'Orientation activities',
   icon: 'clipboard-check',
   section: 'workspace',
+  permission: 'HR.ORIENTATION_ACTIVITIES:VIEW',
+  requiresMfa: false,
   implemented: false,
   enabledBy: HR_SWITCH,
 }
@@ -1427,6 +1429,7 @@ test('Security Administration equals the complete backend catalogue: 8 resources
     [REQ, ['VIEW', 'CREATE', 'UPDATE', 'DELETE', 'MANAGE_ATTACHMENTS']],
     [INTERVIEW, ['VIEW', 'CREATE', 'UPDATE', 'DELETE']],
     [OFFER, ['VIEW', 'CREATE', 'UPDATE', 'DELETE']],
+    ['HR.ORIENTATION_ACTIVITIES', ['VIEW', 'COMPLETE', 'SCHEDULE', 'ASSIGN']],
   ]) {
     assert.deepEqual(
       registry.permissions

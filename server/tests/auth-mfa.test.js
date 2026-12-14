@@ -479,6 +479,23 @@ describe('MFA (Phase 02)', () => {
       assert.equal(failure.reasonCode, 'MFA_CODE_REPLAYED');
     });
 
+    it('issues one session when the same challenge is verified twice at once with consecutive codes', async () => {
+      // A code for the previous step and one for the current step both pass the replay guard when
+      // the older one is recorded first; consuming the challenge must still make it single-use.
+      const challenge = await challengeFor();
+      store.holdReads('findMfaCredential', 2);
+
+      const results = await Promise.all([
+        mfaPost('verify', challenge, { code: codeAt(secret, -1) }),
+        mfaPost('verify', challenge, { code: codeAt(secret) }),
+      ]);
+
+      assert.deepEqual(results.map((res) => res.status).sort(), [200, 401]);
+      assert.equal(store.state.sessions.filter((session) => session.mfaVerifiedAt).length, 1);
+      assert.equal(store.auditEvents('LOGIN_SUCCESS').length, 1);
+      assert.equal(store.auditEvents('LOGIN_FAILED').at(-1).reasonCode, 'CHALLENGE_CONSUMED');
+    });
+
     it('fails closed when the account is locked while the challenge is open', async () => {
       const challenge = await challengeFor();
       store.user(zaid.user.userId).lockedUntil = new Date(store.now().getTime() + 15 * MINUTE_MS);

@@ -260,6 +260,29 @@ export async function findStatus(connection, headerId, lock = false) {
   return r?.STATUS ?? null;
 }
 
+/**
+ * The facts that decide access to one appraisal and whether it may change: its status, creator
+ * and appraised employee. `lock` takes the row lock (SELECT ... FOR UPDATE) so the status cannot
+ * change between the check and the write in the same transaction.
+ */
+export async function findAccessFacts(connection, headerId, { lock = false } = {}) {
+  const [r] = await rows(
+    connection,
+    `SELECT STATUS, CREATED_BY, EMPLOYEE_NUMBER
+       FROM XXZP.XXZPI_HR_PA_HEADER_TAB
+      WHERE HEADER_ID = :headerId${lock ? ' FOR UPDATE' : ''}`,
+    { headerId },
+    { CREATED_BY: ID, EMPLOYEE_NUMBER: ID },
+  );
+  return r
+    ? { status: r.STATUS ?? null, createdBy: r.CREATED_BY, employeeNumber: r.EMPLOYEE_NUMBER }
+    : null;
+}
+
+// Workflow-owned statuses: an appraisal in approval or approved is read-only. The UPDATE/DELETE
+// statements repeat this as a second guard behind the service's locked status check.
+const EDITABLE = `NVL(UPPER(STATUS), '-') NOT IN ('INPROCESS', 'APPROVED')`;
+
 export async function findHeaderIdByUuid(connection, uuid) {
   const [r] = await rows(
     connection,
@@ -327,7 +350,7 @@ export async function updateHeader(connection, x) {
     `UPDATE XXZP.XXZPI_HR_PA_HEADER_TAB
     SET TOTAL_RATINGS = :rating, FINAL_RATING_TOTAL = :rating, ATTRIBUTE9 = :description,
         ATTRIBUTE10 = :grade, EMP_REMARKS = :employeeRemarks, APP_REMARKS = :appraiserRemarks
-    WHERE HEADER_ID = :headerId`,
+    WHERE HEADER_ID = :headerId AND ${EDITABLE}`,
     x,
   );
   return r.rowsAffected === 1;
@@ -369,7 +392,7 @@ export async function deleteAppraisal(connection, headerId) {
   for (const table of ['XXZPI_HR_PA_RATING_TAB', 'XXZPI_HR_PA_DEV_TAB', 'XXZPI_HR_PA_PLANNING_TAB'])
     await connection.execute(`DELETE FROM XXZP.${table} WHERE HEADER_ID = :headerId`, { headerId });
   const r = await connection.execute(
-    `DELETE FROM XXZP.XXZPI_HR_PA_HEADER_TAB WHERE HEADER_ID = :headerId`,
+    `DELETE FROM XXZP.XXZPI_HR_PA_HEADER_TAB WHERE HEADER_ID = :headerId AND ${EDITABLE}`,
     { headerId },
   );
   return r.rowsAffected === 1;

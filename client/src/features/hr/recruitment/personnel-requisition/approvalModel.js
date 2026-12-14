@@ -6,6 +6,8 @@ export const APPROVAL_STATUS = Object.freeze({
   APPROVED: { label: 'Approved', tone: 'ok' },
   REJECTED: { label: 'Rejected', tone: 'bad' },
   CANCELLED: { label: 'Cancelled', tone: 'bad' },
+  WITHDRAWN: { label: 'Withdrawn by requester', tone: 'warn' },
+  SUPERSEDED: { label: 'Resubmitted as a new round', tone: 'warn' },
 })
 
 /** History entries people care about (system bookkeeping such as STATUS_APPLIED is hidden). */
@@ -13,6 +15,7 @@ export const APPROVAL_ACTION_LABELS = Object.freeze({
   SUBMITTED: 'Submitted',
   RESUBMITTED: 'Resubmitted after rejection',
   RESUBMITTED_AFTER_CORRECTION: 'Resubmitted after correction',
+  RESUBMITTED_AS_NEW_ROUND: 'Resubmitted after correction (approval restarted)',
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
   RETURNED: 'Returned for correction',
@@ -25,6 +28,7 @@ export const APPROVAL_ACTION_LABELS = Object.freeze({
   RFI_WITHDRAWN: 'Information request withdrawn',
   STAGE_SKIPPED: 'Level skipped',
   REQUEST_CANCELLED: 'Cancelled',
+  REQUEST_WITHDRAWN: 'Withdrawn by requester',
 })
 
 /** The visible history, newest first. */

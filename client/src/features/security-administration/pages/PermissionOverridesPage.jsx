@@ -1,9 +1,7 @@
 import { useCallback, useState } from 'react'
 import '@/styles/security-permission-overrides.css'
 
-import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-
-import { AdminPage } from '../components/AdminUi.jsx'
+import { AdminPage, SecurityStatCard } from '../components/AdminUi.jsx'
 import UserDirectory from '../components/UserDirectory.jsx'
 
 import { useResource } from '../useAdminData.js'
@@ -11,36 +9,32 @@ import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
 import { loadAllAccountTotals } from '../accountTotals.js'
 
-// Existing account API filters are reused.
-// All statistics represent system-wide account counts
-// when the server provides pagination totals.
-
-const SUMMARY_CARDS = [
+const SUMMARY_CARDS = Object.freeze([
   {
     id: 'total',
     title: 'Total Accounts',
     icon: 'users-round',
-    color: 'green',
+    tone: 'good',
   },
   {
     id: 'active',
     title: 'Active Accounts',
     icon: 'circle-check',
-    color: 'green',
+    tone: 'good',
   },
   {
     id: 'enrolled',
     title: 'Authenticator Enrolled',
     icon: 'shield-check',
-    color: 'green',
+    tone: 'good',
   },
   {
     id: 'locked',
     title: 'Locked Accounts',
     icon: 'lock-keyhole',
-    color: 'amber',
+    tone: 'amber',
   },
-]
+])
 
 function readCount(result) {
   const raw = result?.pagination?.total
@@ -64,43 +58,6 @@ function percentage(value, total) {
   }
 
   return `${((value / total) * 100).toFixed(1)}%`
-}
-
-function SummaryCard({ title, icon, value, percentageValue, color }) {
-  return (
-    <article className={`zrv-po-stat zrv-po-stat--${color}`}>
-      <div className="zrv-po-stat__content">
-        <span className="zrv-po-stat__icon" aria-hidden="true">
-          <OrvexaIcon name={icon} />
-        </span>
-
-        <div className="zrv-po-stat__details">
-          <h2 className="zrv-po-stat__title">{title}</h2>
-
-          <div className="zrv-po-stat__values">
-            <strong className="zrv-po-stat__number">{value}</strong>
-
-            {percentageValue !== null && (
-              <span className="zrv-po-stat__percentage">{percentageValue}</span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <svg
-        className="zrv-po-stat__wave"
-        viewBox="0 0 180 54"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path
-          d="M0 48 L35 45 L65 40 L98 43 L128 25 L150 32 L180 10 L180 54 L0 54 Z"
-          fill="currentColor"
-        />
-      </svg>
-    </article>
-  )
 }
 
 export default function PermissionOverridesPage() {
@@ -138,40 +95,40 @@ export default function PermissionOverridesPage() {
 
         <div hidden={pageDataFailure}>
           <section className="zrv-po-summary" aria-label="Account statistics">
-            <div className="zrv-po-summary__grid">
-            {SUMMARY_CARDS.map((card) => {
-              const value = values[card.id]
+            <div className="zrv-admin-stats zrv-po-summary__grid">
+              {SUMMARY_CARDS.map((card) => {
+                const value = values[card.id]
 
-              const percentageValue =
-                card.id === 'total' || value === null || values.total === null
-                  ? null
-                  : percentage(value, values.total)
+                const percentageValue =
+                  card.id === 'total' || value === null || values.total === null
+                    ? null
+                    : percentage(value, values.total)
 
-              return (
-                <SummaryCard
-                  key={card.id}
-                  title={card.title}
-                  icon={card.icon}
-                  color={card.color}
-                  value={value === null ? '—' : value.toLocaleString()}
-                  percentageValue={percentageValue}
-                />
-              )
-            })}
+                return (
+                  <SecurityStatCard
+                    key={card.id}
+                    label={card.title}
+                    icon={card.icon}
+                    tone={card.tone}
+                    value={value === null ? '—' : value.toLocaleString()}
+                    percentage={percentageValue}
+                  />
+                )
+              })}
             </div>
 
-          {statistics.status === 'error' && !globalStatisticsFailure ? (
-            <div className="zrv-po-summary__error" role="alert">
-              <span>Account statistics could not be loaded.</span>
+            {statistics.status === 'error' && !globalStatisticsFailure ? (
+              <div className="zrv-po-summary__error" role="alert">
+                <span>Account statistics could not be loaded.</span>
 
-              <button type="button" className="btn-secondary" onClick={statistics.reload}>
-                Retry
-              </button>
-            </div>
-          ) : null}
+                <button type="button" className="btn-secondary" onClick={statistics.reload}>
+                  Retry
+                </button>
+              </div>
+            ) : null}
           </section>
 
-        {/* EXISTING USER DIRECTORY */}
+          {/* EXISTING USER DIRECTORY */}
 
           <section className="zrv-po-directory" aria-label="Manage account permission overrides">
             <UserDirectory

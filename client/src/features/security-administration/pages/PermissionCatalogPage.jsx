@@ -28,6 +28,7 @@ import {
   ConfirmDialog,
   Feedback,
   ResourceState,
+  SecurityStatCard,
 } from '../components/AdminUi.jsx'
 
 import CatalogFormDialog from '../components/CatalogFormDialog.jsx'
@@ -38,61 +39,32 @@ const ENTITY_LABELS = Object.freeze({
   permission: 'action',
 })
 
-const SUMMARY_CARDS = [
+const SUMMARY_CARDS = Object.freeze([
   {
     id: 'permissions',
     title: 'Total Permissions',
     icon: 'key-round',
-    color: 'green',
+    tone: 'good',
   },
   {
     id: 'modules',
     title: 'Total Modules',
     icon: 'boxes',
-    color: 'green',
+    tone: 'good',
   },
   {
     id: 'active',
     title: 'Active Permissions',
     icon: 'shield-check',
-    color: 'green',
+    tone: 'good',
   },
   {
     id: 'inactive',
     title: 'Inactive Permissions',
     icon: 'shield-alert',
-    color: 'amber',
+    tone: 'amber',
   },
-]
-
-function CatalogSummaryCard({ title, icon, value, color = 'green' }) {
-  return (
-    <article className={`zrv-pc-stat zrv-pc-stat--${color}`}>
-      <div className="zrv-pc-stat__icon">
-        <OrvexaIcon name={icon} />
-      </div>
-
-      <div className="zrv-pc-stat__body">
-        <span className="zrv-pc-stat__title">{title}</span>
-
-        <strong className="zrv-pc-stat__number">{value}</strong>
-      </div>
-
-      <svg
-        className="zrv-pc-stat__wave"
-        viewBox="0 0 180 54"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path
-          d="M0 48 L35 45 L65 40 L98 43 L128 25 L150 32 L180 10 L180 54 L0 54 Z"
-          fill="currentColor"
-        />
-      </svg>
-    </article>
-  )
-}
+])
 
 function getCatalogStatistics(data) {
   if (!Array.isArray(data)) {
@@ -260,350 +232,360 @@ export default function PermissionCatalogPage() {
         )}
 
         <div hidden={globalCatalogFailure}>
-        {/* FOUR SUMMARY CARDS */}
+          {/* FOUR SUMMARY CARDS */}
 
-        <section className="zrv-pc-summary" aria-label="Permission catalog statistics">
-          {SUMMARY_CARDS.map((card) => (
-            <CatalogSummaryCard
-              key={card.id}
-              title={card.title}
-              icon={card.icon}
-              color={card.color}
-              value={statistics ? statistics[card.id] : '—'}
-            />
-          ))}
-        </section>
+          <section
+            className="zrv-admin-stats zrv-pc-summary"
+            aria-label="Permission catalog statistics"
+          >
+            {SUMMARY_CARDS.map((card) => (
+              <SecurityStatCard
+                key={card.id}
+                label={card.title}
+                icon={card.icon}
+                tone={card.tone}
+                value={statistics ? statistics[card.id] : '—'}
+              />
+            ))}
+          </section>
 
-        {/* CATALOG CONTENT */}
+          {/* CATALOG CONTENT */}
 
-        <section className="zrv-pc-panel">
-          <div className="zrv-pc-panel__head">
-            <div className="zrv-pc-panel__heading">
-              <OrvexaIcon name="shield-check" />
+          <section className="zrv-pc-panel">
+            <div className="zrv-pc-panel__head">
+              <div className="zrv-pc-panel__heading">
+                <OrvexaIcon name="shield-check" />
 
-              <h2>Permission Catalog</h2>
+                <h2>Permission Catalog</h2>
+              </div>
+
+              <span className="zrv-pc-module-count">
+                {statistics ? `${statistics.modules} Modules` : 'Loading...'}
+              </span>
             </div>
 
-            <span className="zrv-pc-module-count">
-              {statistics ? `${statistics.modules} Modules` : 'Loading...'}
-            </span>
-          </div>
+            {/* SEARCH AND FILTER TOOLBAR */}
 
-          {/* SEARCH AND FILTER TOOLBAR */}
+            <div className="zrv-pc-toolbar" role="search" aria-label="Filter the catalog">
+              <label className="zrv-pc-search" htmlFor="catalog-search">
+                <OrvexaIcon name="search" />
 
-          <div className="zrv-pc-toolbar" role="search" aria-label="Filter the catalog">
-            <label className="zrv-pc-search" htmlFor="catalog-search">
-              <OrvexaIcon name="search" />
+                <input
+                  {...fieldProps('catalog-search', {
+                    hint: true,
+                  })}
+                  id="catalog-search"
+                  type="search"
+                  value={search}
+                  maxLength={100}
+                  placeholder="Search module, resource or action..."
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </label>
 
-              <input
-                {...fieldProps('catalog-search', {
-                  hint: true,
-                })}
-                id="catalog-search"
-                type="search"
-                value={search}
-                maxLength={100}
-                placeholder="Search module, resource or action..."
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </label>
+              <label className="zrv-pc-status-filter">
+                <OrvexaIcon name="filter" />
 
-            <label className="zrv-pc-status-filter">
-              <OrvexaIcon name="filter" />
+                <span className="sr-only">Module status</span>
 
-              <span className="sr-only">Module status</span>
+                <select
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                >
+                  <option value="all">All Module Statuses</option>
 
-              <select
-                value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value)}
-              >
-                <option value="all">All Module Statuses</option>
+                  <option value="active">Active Modules</option>
 
-                <option value="active">Active Modules</option>
+                  <option value="inactive">Inactive Modules</option>
+                </select>
+              </label>
 
-                <option value="inactive">Inactive Modules</option>
-              </select>
-            </label>
+              <label className="zrv-pc-inactive-check">
+                <input
+                  type="checkbox"
+                  checked={includeInactive}
+                  onChange={(event) => setIncludeInactive(event.target.checked)}
+                />
+                Include inactive entries
+              </label>
+            </div>
 
-            <label className="zrv-pc-inactive-check">
-              <input
-                type="checkbox"
-                checked={includeInactive}
-                onChange={(event) => setIncludeInactive(event.target.checked)}
-              />
-              Include inactive entries
-            </label>
-          </div>
+            {/* LIVE CATALOG */}
 
-          {/* LIVE CATALOG */}
+            <ResourceState
+              resource={catalog}
+              label="permission catalog"
+              empty="The permission catalog is empty."
+              loadingVariant="list"
+            >
+              {() => (
+                <>
+                  <div className="zrv-pc-results-info">
+                    <span>
+                      {statistics?.permissions ?? 0} permissions in {statistics?.modules ?? 0}{' '}
+                      modules
+                    </span>
 
-          <ResourceState
-            resource={catalog}
-            label="permission catalog"
-            empty="The permission catalog is empty."
-            loadingVariant="list"
-          >
-            {() => (
-              <>
-                <div className="zrv-pc-results-info">
-                  <span>
-                    {statistics?.permissions ?? 0} permissions in {statistics?.modules ?? 0} modules
-                  </span>
-
-                  {(search || statusFilter !== 'all' || !includeInactive) && (
-                    <span>{modules.length} matching modules</span>
-                  )}
-                </div>
-
-                {incomplete && (
-                  <p className="zrv-admin-state" role="alert">
-                    The catalogue reached the server's display limit, so some entries may not be
-                    shown. Adding actions is unavailable until the complete catalogue can be loaded.
-                  </p>
-                )}
-
-                {!modules.length && (
-                  <div className="zrv-pc-empty">
-                    <OrvexaIcon name="search-x" />
-
-                    <p>No catalog entry matches your search or filters.</p>
+                    {(search || statusFilter !== 'all' || !includeInactive) && (
+                      <span>{modules.length} matching modules</span>
+                    )}
                   </div>
-                )}
 
-                <div className="zrv-pc-modules">
-                  {modules.map((module) => {
-                    const moduleLabel = module.moduleName || module.moduleCode
+                  {incomplete && (
+                    <p className="zrv-admin-state" role="alert">
+                      The catalogue reached the server's display limit, so some entries may not be
+                      shown. Adding actions is unavailable until the complete catalogue can be
+                      loaded.
+                    </p>
+                  )}
 
-                    const isExpanded = expandedModules[module.moduleId] ?? true
+                  {!modules.length && (
+                    <div className="zrv-pc-empty">
+                      <OrvexaIcon name="search-x" />
 
-                    const protectedModule = module.moduleCode === SECURITY_MODULE_CODE
+                      <p>No catalog entry matches your search or filters.</p>
+                    </div>
+                  )}
 
-                    return (
-                      <section
-                        key={module.moduleId}
-                        className="zrv-pc-module"
-                        aria-label={`${moduleLabel} (${module.moduleCode})`}
-                      >
-                        {/* MODULE HEADER */}
+                  <div className="zrv-pc-modules">
+                    {modules.map((module) => {
+                      const moduleLabel = module.moduleName || module.moduleCode
 
-                        <div className="zrv-pc-module__head">
-                          <button
-                            type="button"
-                            className="zrv-pc-module__toggle"
-                            aria-expanded={isExpanded}
-                            onClick={() => toggleModuleExpanded(module.moduleId)}
-                          >
-                            <OrvexaIcon name={isExpanded ? 'chevron-down' : 'chevron-right'} />
+                      const isExpanded = expandedModules[module.moduleId] ?? true
 
-                            <span className="zrv-pc-module__icon">
-                              <OrvexaIcon name="boxes" />
+                      const protectedModule = module.moduleCode === SECURITY_MODULE_CODE
+
+                      return (
+                        <section
+                          key={module.moduleId}
+                          className="zrv-pc-module"
+                          aria-label={`${moduleLabel} (${module.moduleCode})`}
+                        >
+                          {/* MODULE HEADER */}
+
+                          <div className="zrv-pc-module__head">
+                            <button
+                              type="button"
+                              className="zrv-pc-module__toggle"
+                              aria-expanded={isExpanded}
+                              onClick={() => toggleModuleExpanded(module.moduleId)}
+                            >
+                              <OrvexaIcon name={isExpanded ? 'chevron-down' : 'chevron-right'} />
+
+                              <span className="zrv-pc-module__icon">
+                                <OrvexaIcon name="boxes" />
+                              </span>
+
+                              <span className="zrv-pc-module__title">
+                                <strong>{moduleLabel}</strong>
+
+                                <code>{module.moduleCode}</code>
+                              </span>
+                            </button>
+
+                            <ActiveBadge active={module.isActive} />
+
+                            <span className="zrv-pc-module__count">
+                              {module.resources.length} Resources
                             </span>
 
-                            <span className="zrv-pc-module__title">
-                              <strong>{moduleLabel}</strong>
+                            <div className="zrv-pc-actions">
+                              {manage && (
+                                <button
+                                  type="button"
+                                  className="zrv-pc-text-action"
+                                  onClick={() =>
+                                    open({
+                                      type: 'create',
+                                      kind: 'resource',
+                                      parent: {
+                                        id: module.moduleId,
+                                        label: module.moduleCode,
+                                      },
+                                    })
+                                  }
+                                >
+                                  <OrvexaIcon name="plus" />
+                                  Add Resource
+                                </button>
+                              )}
 
-                              <code>{module.moduleCode}</code>
-                            </span>
-                          </button>
-
-                          <ActiveBadge active={module.isActive} />
-
-                          <span className="zrv-pc-module__count">
-                            {module.resources.length} Resources
-                          </span>
-
-                          <div className="zrv-pc-actions">
-                            {manage && (
-                              <button
-                                type="button"
-                                className="zrv-pc-text-action"
-                                onClick={() =>
-                                  open({
-                                    type: 'create',
-                                    kind: 'resource',
-                                    parent: {
-                                      id: module.moduleId,
-                                      label: module.moduleCode,
-                                    },
-                                  })
-                                }
-                              >
-                                <OrvexaIcon name="plus" />
-                                Add Resource
-                              </button>
-                            )}
-
-                            {toggle(
-                              'module',
-                              {
-                                id: module.moduleId,
-                                isActive: module.isActive,
-                                label: module.moduleCode,
-                              },
-                              module.moduleCode,
-                            )}
-                          </div>
-                        </div>
-
-                        {/* MODULE CONTENT */}
-
-                        {isExpanded && (
-                          <div className="zrv-pc-module__body">
-                            {protectedModule && manage && (
-                              <p className="zrv-pc-protected">
-                                <OrvexaIcon name="shield-alert" />
-                                Security administration entries are protected and cannot be
-                                activated or deactivated.
-                              </p>
-                            )}
-
-                            {!module.resources.length && (
-                              <p className="zrv-pc-empty-resource">No resources available.</p>
-                            )}
-
-                            <div className="zrv-pc-resources">
-                              {module.resources.map((resource) => {
-                                const resourceLabel = resource.resourceName || resource.resourceCode
-
-                                const resourceExpanded =
-                                  expandedResources[resource.resourceId] ?? true
-
-                                return (
-                                  <section className="zrv-pc-resource" key={resource.resourceId}>
-                                    {/* RESOURCE HEADER */}
-
-                                    <div className="zrv-pc-resource__head">
-                                      <button
-                                        type="button"
-                                        className="zrv-pc-resource__toggle"
-                                        aria-expanded={resourceExpanded}
-                                        onClick={() => toggleResourceExpanded(resource.resourceId)}
-                                      >
-                                        <OrvexaIcon
-                                          name={resourceExpanded ? 'chevron-down' : 'chevron-right'}
-                                        />
-
-                                        <span>
-                                          <strong>{resourceLabel}</strong>
-
-                                          <code>{resource.resourceCode}</code>
-                                        </span>
-                                      </button>
-
-                                      <ActiveBadge active={resource.isActive} />
-
-                                      <div className="zrv-pc-actions">
-                                        {manage && (
-                                          <button
-                                            type="button"
-                                            className="zrv-pc-text-action"
-                                            onClick={() =>
-                                              open({
-                                                type: 'create',
-                                                kind: 'permission',
-                                                parent: {
-                                                  id: resource.resourceId,
-                                                  label: `${module.moduleCode}.${resource.resourceCode}`,
-                                                  resourceName: resourceLabel,
-                                                  existing: existingActions(resource),
-                                                  codeOwned: isCodeOwnedResource(
-                                                    module.moduleCode,
-                                                    resource.resourceCode,
-                                                  ),
-                                                  catalogIncomplete: incomplete,
-                                                  exampleDescription: defaultActionDescription(
-                                                    'VIEW',
-                                                    resourceLabel,
-                                                  ),
-                                                },
-                                              })
-                                            }
-                                          >
-                                            <OrvexaIcon name="plus" />
-                                            Add Actions
-                                          </button>
-                                        )}
-
-                                        {toggle(
-                                          'resource',
-                                          {
-                                            id: resource.resourceId,
-                                            isActive: resource.isActive,
-                                            label: `${module.moduleCode}.${resource.resourceCode}`,
-                                          },
-                                          module.moduleCode,
-                                        )}
-                                      </div>
-                                    </div>
-
-                                    {/* RESOURCE PERMISSIONS */}
-
-                                    {resourceExpanded && resource.permissions.length > 0 && (
-                                      <HorizontalTableScroll className="zrv-security-table-scroll zrv-pc-table-wrap">
-                                        <table className="zrv-pc-table zrv-security-table">
-                                          <thead>
-                                            <tr>
-                                              <th scope="col">Action</th>
-
-                                              <th scope="col">Description</th>
-
-                                              <th scope="col">Status</th>
-
-                                              <th scope="col">Manage</th>
-                                            </tr>
-                                          </thead>
-
-                                          <tbody>
-                                            {resource.permissions.map((permission) => (
-                                              <tr
-                                                key={permission.permissionId}
-                                                className={
-                                                  !permission.isActive ? 'is-inactive' : ''
-                                                }
-                                              >
-                                                <td>
-                                                  <code className="zrv-pc-action-code">
-                                                    {permission.actionCode}
-                                                  </code>
-                                                </td>
-
-                                                <td>{permission.description || '—'}</td>
-
-                                                <td>
-                                                  <ActiveBadge active={permission.isActive} />
-                                                </td>
-
-                                                <td>
-                                                  {toggle(
-                                                    'permission',
-                                                    {
-                                                      id: permission.permissionId,
-                                                      isActive: permission.isActive,
-                                                      label: `${module.moduleCode}.${resource.resourceCode}:${permission.actionCode}`,
-                                                    },
-                                                    module.moduleCode,
-                                                  )}
-                                                </td>
-                                              </tr>
-                                            ))}
-                                          </tbody>
-                                        </table>
-                                      </HorizontalTableScroll>
-                                    )}
-                                  </section>
-                                )
-                              })}
+                              {toggle(
+                                'module',
+                                {
+                                  id: module.moduleId,
+                                  isActive: module.isActive,
+                                  label: module.moduleCode,
+                                },
+                                module.moduleCode,
+                              )}
                             </div>
                           </div>
-                        )}
-                      </section>
-                    )
-                  })}
-                </div>
-              </>
-            )}
-          </ResourceState>
-        </section>
+
+                          {/* MODULE CONTENT */}
+
+                          {isExpanded && (
+                            <div className="zrv-pc-module__body">
+                              {protectedModule && manage && (
+                                <p className="zrv-pc-protected">
+                                  <OrvexaIcon name="shield-alert" />
+                                  Security administration entries are protected and cannot be
+                                  activated or deactivated.
+                                </p>
+                              )}
+
+                              {!module.resources.length && (
+                                <p className="zrv-pc-empty-resource">No resources available.</p>
+                              )}
+
+                              <div className="zrv-pc-resources">
+                                {module.resources.map((resource) => {
+                                  const resourceLabel =
+                                    resource.resourceName || resource.resourceCode
+
+                                  const resourceExpanded =
+                                    expandedResources[resource.resourceId] ?? true
+
+                                  return (
+                                    <section className="zrv-pc-resource" key={resource.resourceId}>
+                                      {/* RESOURCE HEADER */}
+
+                                      <div className="zrv-pc-resource__head">
+                                        <button
+                                          type="button"
+                                          className="zrv-pc-resource__toggle"
+                                          aria-expanded={resourceExpanded}
+                                          onClick={() =>
+                                            toggleResourceExpanded(resource.resourceId)
+                                          }
+                                        >
+                                          <OrvexaIcon
+                                            name={
+                                              resourceExpanded ? 'chevron-down' : 'chevron-right'
+                                            }
+                                          />
+
+                                          <span>
+                                            <strong>{resourceLabel}</strong>
+
+                                            <code>{resource.resourceCode}</code>
+                                          </span>
+                                        </button>
+
+                                        <ActiveBadge active={resource.isActive} />
+
+                                        <div className="zrv-pc-actions">
+                                          {manage && (
+                                            <button
+                                              type="button"
+                                              className="zrv-pc-text-action"
+                                              onClick={() =>
+                                                open({
+                                                  type: 'create',
+                                                  kind: 'permission',
+                                                  parent: {
+                                                    id: resource.resourceId,
+                                                    label: `${module.moduleCode}.${resource.resourceCode}`,
+                                                    resourceName: resourceLabel,
+                                                    existing: existingActions(resource),
+                                                    codeOwned: isCodeOwnedResource(
+                                                      module.moduleCode,
+                                                      resource.resourceCode,
+                                                    ),
+                                                    catalogIncomplete: incomplete,
+                                                    exampleDescription: defaultActionDescription(
+                                                      'VIEW',
+                                                      resourceLabel,
+                                                    ),
+                                                  },
+                                                })
+                                              }
+                                            >
+                                              <OrvexaIcon name="plus" />
+                                              Add Actions
+                                            </button>
+                                          )}
+
+                                          {toggle(
+                                            'resource',
+                                            {
+                                              id: resource.resourceId,
+                                              isActive: resource.isActive,
+                                              label: `${module.moduleCode}.${resource.resourceCode}`,
+                                            },
+                                            module.moduleCode,
+                                          )}
+                                        </div>
+                                      </div>
+
+                                      {/* RESOURCE PERMISSIONS */}
+
+                                      {resourceExpanded && resource.permissions.length > 0 && (
+                                        <HorizontalTableScroll className="zrv-security-table-scroll zrv-pc-table-wrap">
+                                          <table className="zrv-pc-table zrv-security-table">
+                                            <thead>
+                                              <tr>
+                                                <th scope="col">Action</th>
+
+                                                <th scope="col">Description</th>
+
+                                                <th scope="col">Status</th>
+
+                                                <th scope="col">Manage</th>
+                                              </tr>
+                                            </thead>
+
+                                            <tbody>
+                                              {resource.permissions.map((permission) => (
+                                                <tr
+                                                  key={permission.permissionId}
+                                                  className={
+                                                    !permission.isActive ? 'is-inactive' : ''
+                                                  }
+                                                >
+                                                  <td>
+                                                    <code className="zrv-pc-action-code">
+                                                      {permission.actionCode}
+                                                    </code>
+                                                  </td>
+
+                                                  <td>{permission.description || '—'}</td>
+
+                                                  <td>
+                                                    <ActiveBadge active={permission.isActive} />
+                                                  </td>
+
+                                                  <td>
+                                                    {toggle(
+                                                      'permission',
+                                                      {
+                                                        id: permission.permissionId,
+                                                        isActive: permission.isActive,
+                                                        label: `${module.moduleCode}.${resource.resourceCode}:${permission.actionCode}`,
+                                                      },
+                                                      module.moduleCode,
+                                                    )}
+                                                  </td>
+                                                </tr>
+                                              ))}
+                                            </tbody>
+                                          </table>
+                                        </HorizontalTableScroll>
+                                      )}
+                                    </section>
+                                  )
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </section>
+                      )
+                    })}
+                  </div>
+                </>
+              )}
+            </ResourceState>
+          </section>
         </div>
         {globalCatalogFailure && (
           <div className="zrv-global-error-slot zrv-global-error-slot--card">

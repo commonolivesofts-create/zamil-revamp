@@ -4,6 +4,7 @@ import { POOLS, withConnection, withTransaction } from '../../../../database/ora
 
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { resolveHrActorId } from '../../shared/hrActor.js';
+import { assertRecordAccess } from '../letterOwnership.js';
 
 import { repository as defaultRepository } from './warningLetter.repository.js';
 
@@ -122,23 +123,27 @@ export function createWarningLetterService({
   repository = defaultRepository,
   withConnection: connectionRunner = withConnection,
   withTransaction: transactionRunner = withTransaction,
+  hrCheck = async () => false,
 } = {}) {
-  const read = async (id) =>
-    connectionRunner(POOLS.LOW, async (connection) => {
+  const read = async (id, auth) => {
+    const isHr = Boolean(auth && (await hrCheck(auth)));
+    return connectionRunner(POOLS.LOW, async (connection) => {
       const row = await repository.read(connection, id);
 
       if (!row) {
-        throw fail(404, 'NOT_FOUND', 'Warning letter not found');
+        throw fail(404, 'RESOURCE_NOT_FOUND', 'Warning letter not found');
       }
 
+      assertRecordAccess(auth, [row.created_by, row.emp_no], isHr);
       return row;
     });
+  };
 
   return {
     read,
 
-    print: async (id) => ({
-      ...(await read(id)),
+    print: async (id, auth) => ({
+      ...(await read(id, auth)),
       labels: bilingual,
     }),
 
@@ -159,8 +164,14 @@ export function createWarningLetterService({
         };
       }),
 
-    list: async (query) =>
-      connectionRunner(POOLS.LOW, (connection) => repository.list(connection, query)),
+    list: async (query, auth) => {
+      const isHr = Boolean(auth && (await hrCheck(auth)));
+      if (!isHr && !auth?.employeeNumber) {
+        return { items: [], page: query.page, pageSize: query.pageSize, total: 0 };
+      }
+      const scopedQuery = isHr ? query : { ...query, emp_no: auth.employeeNumber };
+      return connectionRunner(POOLS.LOW, (connection) => repository.list(connection, scopedQuery));
+    },
 
     create: async (body, auth) => {
       const currentActor = check(auth);
@@ -210,13 +221,16 @@ export function createWarningLetterService({
 
     update: async (id, body, auth) => {
       const currentActor = check(auth);
+      const isHr = Boolean(auth && (await hrCheck(auth)));
 
       return transactionRunner(POOLS.LOW, async (connection) => {
         const before = await repository.read(connection, id);
 
         if (!before) {
-          throw fail(404, 'NOT_FOUND', 'Warning letter not found');
+          throw fail(404, 'RESOURCE_NOT_FOUND', 'Warning letter not found');
         }
+
+        assertRecordAccess(auth, [before.created_by, before.emp_no], isHr);
 
         const payload = validation(() =>
           normalizeBody(
@@ -234,17 +248,25 @@ export function createWarningLetterService({
       });
     },
 
-    remove: async (id) =>
-      transactionRunner(POOLS.LOW, async (connection) => {
+    remove: async (id, auth) => {
+      const isHr = Boolean(auth && (await hrCheck(auth)));
+      return transactionRunner(POOLS.LOW, async (connection) => {
+        const before = await repository.read(connection, id);
+        if (!before) {
+          throw fail(404, 'RESOURCE_NOT_FOUND', 'Warning letter not found');
+        }
+        assertRecordAccess(auth, [before.created_by, before.emp_no], isHr);
+
         const result = await repository.remove(connection, id);
 
         if (!result.rowsAffected) {
-          throw fail(404, 'NOT_FOUND', 'Warning letter not found');
+          throw fail(404, 'RESOURCE_NOT_FOUND', 'Warning letter not found');
         }
 
         return {
           id: Number(id),
         };
-      }),
+      });
+    },
   };
 }

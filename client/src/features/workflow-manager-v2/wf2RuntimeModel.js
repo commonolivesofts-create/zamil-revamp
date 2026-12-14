@@ -7,6 +7,8 @@ export const REQUEST_STATUS_LABELS = Object.freeze({
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
   CANCELLED: 'Cancelled',
+  WITHDRAWN: 'Withdrawn by requester',
+  SUPERSEDED: 'Resubmitted as a new round',
 })
 export const REQUEST_STATUS_TONES = Object.freeze({
   IN_PROCESS: 'warn',
@@ -14,6 +16,8 @@ export const REQUEST_STATUS_TONES = Object.freeze({
   APPROVED: 'good',
   REJECTED: 'bad',
   CANCELLED: 'neutral',
+  WITHDRAWN: 'neutral',
+  SUPERSEDED: 'neutral',
 })
 export const STAGE_STATUS_LABELS = Object.freeze({
   PENDING: 'Waiting',
@@ -69,6 +73,7 @@ const FORM_STATUS = {
   REJECTED: 'rejected',
   RETURNED: 'returned',
   CANCELLED: 'cancelled',
+  WITHDRAWN: 'back to draft (withdrawn)',
 }
 
 /** One history entry as a sentence ("Approved by Mahmood User"). */
@@ -112,8 +117,12 @@ export function describeAction(action) {
       return `Request for information withdrawn${by}`
     case 'RESUBMITTED_AFTER_CORRECTION':
       return `Corrected and submitted again${by}${level ? ` — continues at${level.replace(' —', '')}` : ''}`
+    case 'RESUBMITTED_AS_NEW_ROUND':
+      return `Corrected and submitted again${by} — approval starts again from the first level`
     case 'REQUEST_CANCELLED':
       return `Request cancelled${by}${action.detail?.byAdministrator ? ' (administrator)' : ''}`
+    case 'REQUEST_WITHDRAWN':
+      return `Request withdrawn${by}`
     case 'TASK_REMINDED':
       return `Reminder sent to ${action.toName ?? 'the approver'}`
     case 'TASK_ESCALATED':
@@ -158,8 +167,8 @@ export function csvBlob(csv) {
 const ACTION_TONES = {
   good: ['APPROVED', 'STAGE_APPROVED', 'REQUEST_APPROVED', 'RFI_ANSWERED'],
   bad: ['REJECTED', 'STAGE_REJECTED', 'REQUEST_REJECTED', 'REQUEST_CANCELLED', 'TASK_ESCALATED'],
-  warn: ['RETURNED', 'REQUEST_RETURNED', 'RFI_REQUESTED', 'TASK_REMINDED'],
-  accent: ['SUBMITTED', 'RESUBMITTED', 'RESUBMITTED_AFTER_CORRECTION'],
+  warn: ['RETURNED', 'REQUEST_RETURNED', 'RFI_REQUESTED', 'TASK_REMINDED', 'REQUEST_WITHDRAWN'],
+  accent: ['SUBMITTED', 'RESUBMITTED', 'RESUBMITTED_AFTER_CORRECTION', 'RESUBMITTED_AS_NEW_ROUND'],
 }
 
 /** Colour of a history entry on the timeline: good, bad, warn, accent or neutral. */

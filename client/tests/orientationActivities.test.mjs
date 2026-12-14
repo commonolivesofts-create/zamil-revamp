@@ -74,3 +74,35 @@ test('orientation activity workboard supports narrow screens, reduced motion and
   assert.match(styles, /var\(--surface-solid\)/)
   assert.match(styles, /var\(--danger-text\)/)
 })
+
+test('orientation activities support postpone and reschedule controls with future-date checks', () => {
+  assert.match(page, /service\.rescheduleActivity\(item\.headerId, item\.lineId, \{/)
+  assert.match(page, /Postpone \/ Reschedule/)
+  assert.match(page, /Save new date/)
+  assert.match(page, /min=\{today\}/)
+  assert.match(page, /New date must be today or a future date\./)
+  assert.match(page, /To date must be on or after From date\./)
+  assert.match(styles, /\.zrv-oa-button--reschedule/)
+  assert.match(styles, /\.zrv-oa-reschedule__dates/)
+})
+
+test('orientation activities support trainer delegation with shared searchable lookup', () => {
+  assert.match(page, /<SearchableLookup/)
+  assert.doesNotMatch(page, /<select/)
+  assert.doesNotMatch(page, /Filter trainers/)
+  assert.match(page, /service\.activityTrainers\(\)/)
+  assert.match(page, /service\.delegateActivity\(item\.headerId, item\.lineId, \{/)
+  assert.match(page, /Delegate trainer/)
+  assert.match(page, /Delegate activity/)
+  assert.match(page, /Choose another trainer to delegate this activity to\./)
+  assert.match(styles, /\.zrv-oa-card__secondary-actions/)
+  assert.match(styles, /\.zrv-oa-delegate__picker/)
+})
+
+test('orientation activities enforces permissions from Security Administration without a Permissions tab', () => {
+  assert.match(page, /usePermissions\(\)/)
+  assert.match(page, /HR_RECRUITMENT_ACTIONS\.ORIENTATION_ACTIVITY_COMPLETE/)
+  assert.match(page, /HR_RECRUITMENT_ACTIONS\.ORIENTATION_ACTIVITY_SCHEDULE/)
+  assert.match(page, /HR_RECRUITMENT_ACTIONS\.ORIENTATION_ACTIVITY_ASSIGN/)
+  assert.doesNotMatch(page, /PERMISSIONS/)
+})

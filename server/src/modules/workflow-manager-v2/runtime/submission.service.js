@@ -20,7 +20,7 @@ import { selectRoute } from '../workflows/workflowModel.js';
 import * as defaultRepository from './runtime.repository.js';
 import * as defaultDelegations from '../delegations/delegations.repository.js';
 import { assignTasks } from './assignment.js';
-import { activation } from './decisionModel.js';
+import { createHistoryWriter } from './historyWriter.js';
 import { createMailer, notifyLevelStarted, requesterPeople } from './mail.js';
 import { createNotificationsService } from './notifications.service.js';
 import { createUnconfiguredDelivery } from '../../notifications/delivery.js';
@@ -31,7 +31,6 @@ import {
   effectiveBindings,
   noWorkflowMessage,
   nextCycle,
-  resumePlan,
   scopeValueOf,
   snapshotOf,
   stagePlan,
@@ -65,6 +64,8 @@ export function createSubmissionService({
   delegations = defaultDelegations,
   delivery = createUnconfiguredDelivery(),
   linkBase = null,
+  // Published template versions read once per process (publishedCache.js); null reads each time.
+  publishedCache = null,
   resolver = createResolverEngine(),
   handlers = formHandlerRegistry,
   // Forms without their own handler run on the generic connection (their mapped status column).
@@ -91,6 +92,7 @@ export function createSubmissionService({
     logger,
     clock,
     background: emailsInBackground,
+    publishedCache,
   });
   const notifications = createNotificationsService({ repository, withConnection, logger, clock });
   const record =
@@ -107,18 +109,32 @@ export function createSubmissionService({
       }
     });
 
-  /** Throws a refusal and records it as an exception administrators can act on. */
+  /**
+   * Throws a refusal and records it as an exception administrators can act on. The record is a
+   * separate transaction (it must survive the caller's rollback), so it is started but NOT
+   * awaited: submit() runs on the caller's connection, often inside its transaction, and waiting
+   * for a second pooled connection while holding that one lets concurrent submissions exhaust the
+   * pool and wait on each other until the queue times out. Started now, it gets a connection at
+   * the latest once the caller's transaction ends; record() logs its own failures.
+   */
   async function refuse(context, code, message, detail) {
-    await record({
-      formId: context.formId,
-      eventCode: context.eventCode,
-      keyJson: context.keyJson ?? null,
-      keyHash: context.keyHash ?? null,
-      errorCode: code,
-      message,
-      detail,
-      createdBy: context.actorUserId,
-    });
+    // Not awaited (it needs its own connection, which must not be taken while the caller's
+    // transaction holds one); any failure is caught here, because an unhandled rejection would
+    // stop the server.
+    Promise.resolve()
+      .then(() =>
+        record({
+          formId: context.formId,
+          eventCode: context.eventCode,
+          keyJson: context.keyJson ?? null,
+          keyHash: context.keyHash ?? null,
+          errorCode: code,
+          message,
+          detail,
+          createdBy: context.actorUserId,
+        }),
+      )
+      .catch((error) => logger.error({ err: error, code }, 'Workflow V2 exception not recorded'));
     logger.warn({ formId: context.formId, code }, 'Workflow V2 submission refused');
     throw cannotStart(
       code,
@@ -175,8 +191,6 @@ export function createSubmissionService({
         alreadySubmitted: true,
       };
     if (plan.refusal) throw new AppError(409, plan.refusal.code, plan.refusal.message);
-    if (plan.resume)
-      return resume(c, { running: plan.resume, form, handler, actorUserId, at, context });
 
     const assembled = await assembleRecord(
       (spec) => dictionary.fetchRows(c, spec),
@@ -227,7 +241,9 @@ export function createSubmissionService({
     // Email templates may use mapped header fields directly; workflow fields remain canonical
     // for approval rules whenever both contracts contain the same key.
     const values = { ...mappedValues, ...workflowValues };
-    const requesterIssues = await resolver.normalizeRequester(c, values, config.fields);
+    // One submission reads each employee once, however many levels name them.
+    const people = typeof resolver.memoized === 'function' ? resolver.memoized() : resolver;
+    const requesterIssues = await people.normalizeRequester(c, values, config.fields);
     if (requesterIssues.length) {
       return refuse(
         context,
@@ -251,7 +267,7 @@ export function createSubmissionService({
       });
 
     const ctx = { values, fields: config.fields, requesterNormalized: true };
-    const levels = await resolver.resolveRoute(c, route, ctx);
+    const levels = await people.resolveRoute(c, route, ctx);
     const blocking = blockingIssues(levels);
     if (blocking.length) {
       return refuse(
@@ -265,7 +281,7 @@ export function createSubmissionService({
       );
     }
     const requester = requesterField
-      ? ((await resolver.resolvePeople(c, [{ type: 'REQUESTER' }], ctx)).people[0] ?? null)
+      ? ((await people.resolvePeople(c, [{ type: 'REQUESTER' }], ctx)).people[0] ?? null)
       : null;
 
     // Template versions are resolved cleanly: unless overridden per form, active Global templates
@@ -305,6 +321,11 @@ export function createSubmissionService({
         : Object.values(key.key).join(' / ')
     ).slice(0, 200);
     const stagesPlan = stagePlan(route.levels, levels, at);
+
+    // Close the returned round only now, after every check passed and just before the new round
+    // is inserted, in the same transaction: a refused submission leaves it returned as it was.
+    if (plan.supersede)
+      await supersede(c, plan.supersede, { actorUserId, at, nextCycleNo: plan.cycleNo });
 
     let instanceId;
     try {
@@ -350,8 +371,9 @@ export function createSubmissionService({
       throw error;
     }
 
-    const history = (action) =>
-      repository.insertAction(c, { instanceId, at: at.toISOString(), ...action });
+    // History rows are written together (one round trip) before the e-mails read them.
+    const log = createHistoryWriter(c, repository);
+    const history = (action) => log.add({ instanceId, at: at.toISOString(), ...action });
     await history({
       actionCode: eventCode === 'RESUBMIT' ? 'RESUBMITTED' : 'SUBMITTED',
       actorUserId,
@@ -419,6 +441,7 @@ export function createSubmissionService({
       );
     }
     await history({ actionCode: 'STATUS_APPLIED', actorUserId, detail: { status: 'IN_PROCESS' } });
+    await log.flush();
 
     // E-mails are queued in this (the form's) transaction; the form sends them after its commit.
     const request = await repository.findRequest(c, instanceId);
@@ -455,134 +478,41 @@ export function createSubmissionService({
       cycleNo: plan.cycleNo,
       status: 'IN_PROCESS',
       alreadySubmitted: false,
+      // Submitted again after a return: a new round from level 1 replaced the returned one.
+      resumed: Boolean(plan.supersede),
       firstStageNo: stagesPlan.firstActive,
       queuedEmails,
     };
   }
 
   /**
-   * A request returned for correction is submitted again (E6): the same cycle continues. The level
-   * that returned it starts a new round with the people resolved at submission, every later level
-   * waits again, earlier approvals stand. The form's status goes back to IN_PROCESS through its
-   * handler; e-mails are queued like at submission.
+   * Closes a round that was returned for correction (E6) when the corrected record is submitted
+   * again: the round ends as SUPERSEDED (anything still open in it is closed) and is linked to the
+   * new round as its previous cycle.
    */
-  async function resume(c, { running, form, handler, actorUserId, at, context }) {
+  async function supersede(c, running, { actorUserId, at, nextCycleNo }) {
     const stamp = at.toISOString();
     const instance = await repository.findRequest(c, running.instanceId, { forUpdate: true });
-    if (instance.status !== 'RETURNED') {
+    if (instance?.status !== 'RETURNED') {
       throw new AppError(409, 'ALREADY_IN_APPROVAL', 'This record is already in approval.');
     }
-    const stages = await repository.listStages(c, instance.instanceId);
-    const fromStageNo = instance.currentStageNo ?? 1;
-    const version = await workflows.findVersion(c, instance.workflowVersionId);
-    const levels = version.config.routes.find((r) => r.id === instance.routeId)?.levels ?? [];
-    const history = (action) =>
-      repository.insertAction(c, { instanceId: instance.instanceId, at: stamp, ...action });
-    await history({
-      actionCode: 'RESUBMITTED_AFTER_CORRECTION',
-      actorUserId,
-      detail: { level: stages.find((x) => x.stageNo === fromStageNo)?.levelName ?? null },
-    });
-    let activated = null;
-    for (const stage of resumePlan(stages, fromStageNo, instance.snapshot.levels ?? [])) {
-      const active = stage.status === 'ACTIVE';
-      const stageId = await repository.insertStage(c, {
-        instanceId: instance.instanceId,
-        ...stage,
-        activatedAt: active ? stamp : null,
-        completedAt: stage.status === 'SKIPPED' ? stamp : null,
-      });
-      if (!active) continue;
-      await history({ stageId, actionCode: 'STAGE_ACTIVATED', detail: { level: stage.levelName } });
-      const design = levels.find((l) => l.id === stage.levelId) ?? levels[stage.stageNo - 1];
-      const plan = activation(design, instance.snapshot.levels[stage.stageNo - 1], at);
-      const created = await assignTasks(c, {
-        repository,
-        delegations,
-        history,
-        instanceId: instance.instanceId,
-        stageId,
-        tasks: plan.tasks,
-        formId: form.formId,
-        workflowId: instance.snapshot.versions?.workflowId ?? null,
-        at,
-      });
-      for (const fyi of plan.fyi) {
-        await repository.insertFyi(c, {
-          instanceId: instance.instanceId,
-          stageId,
-          ...fyi,
-          at: stamp,
-        });
-        await history({
-          stageId,
-          actionCode: 'FYI_ADDED',
-          toUserId: fyi.userId,
-          detail: { employeeNumber: fyi.employeeNumber },
-        });
-      }
-      activated = { stage: { stageId, levelName: stage.levelName }, tasks: created, fyi: plan.fyi };
-    }
+    await repository.closeOpenTasks(c, { instanceId: instance.instanceId, at: stamp });
+    await repository.cancelPendingStages(c, instance.instanceId, stamp);
+    await repository.cancelOpenRfis(c, instance.instanceId);
     await repository.updateRequest(c, instance.instanceId, {
-      status: 'IN_PROCESS',
-      currentStageNo: fromStageNo,
+      status: 'SUPERSEDED',
+      currentStageNo: instance.currentStageNo,
+      completedAt: stamp,
     });
-    try {
-      await handler.applyStatus(c, {
-        recordKey: instance.recordKey,
-        status: 'IN_PROCESS',
-        actorUserId,
-        cycleNo: instance.cycleNo,
-      });
-    } catch (error) {
-      logger.error({ err: error, formCode: form.formCode }, 'Workflow V2 form status not applied');
-      return refuse(
-        { ...context, instanceId: instance.instanceId },
-        'STATUS_NOT_APPLIED',
-        'The form could not be set to "in approval"; nothing was submitted.',
-      );
-    }
-    await history({ actionCode: 'STATUS_APPLIED', actorUserId, detail: { status: 'IN_PROCESS' } });
-    const request = await repository.findRequest(c, instance.instanceId);
-    const round = Math.max(...stages.map((x) => x.iterationNo)) + 1;
-    const queuedEmails = [
-      ...(await mailer.enqueue(c, {
-        instance: request,
-        event: 'SUBMITTED',
-        key: `request:${instance.instanceId}:SUBMITTED:${round}`,
-        people: { REQUESTER: requesterPeople(request), ACTOR: [{ userId: actorUserId }] },
-      })),
-      ...(activated
-        ? await notifyLevelStarted(c, mailer, {
-            instance: request,
-            ...activated,
-            accounts: delegations,
-          })
-        : []),
-    ];
-    if (activated) {
-      await notifications.levelStarted(c, {
-        instance: request,
-        stage: activated.stage,
-        tasks: activated.tasks,
-      });
-    }
-    logger.info(
-      { event: 'WF2_RESUMED', instanceId: instance.instanceId },
-      'Workflow V2 request resubmitted after correction',
-    );
-    return {
+    await repository.insertAction(c, {
       instanceId: instance.instanceId,
-      cycleNo: instance.cycleNo,
-      status: 'IN_PROCESS',
-      alreadySubmitted: false,
-      resumed: true,
-      firstStageNo: fromStageNo,
-      queuedEmails,
-    };
+      at: stamp,
+      actionCode: 'RESUBMITTED_AS_NEW_ROUND',
+      actorUserId,
+      detail: { nextCycleNo },
+    });
   }
 
-  /** Every cycle of a record: stages, tasks and history, for the form's own timeline view. */
   async function timeline(c, { formCode, recordKey }) {
     const form = await forms.findFormByCode(c, formCode);
     if (!form) throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Form not found');

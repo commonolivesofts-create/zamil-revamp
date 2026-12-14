@@ -114,31 +114,36 @@ export default function RolesPage() {
 
   const action = useAdminAction()
 
-  const items = roles.data?.items ?? []
+  const items = useMemo(() => roles.data?.items ?? [], [roles.data?.items])
 
   // Automatically select the first role when the
   // user has not selected a specific role.
   const effectiveSelectedId = selectedId ?? items[0]?.roleId
 
-  const selected = items.find((role) => role.roleId === effectiveSelectedId) ?? null
+  const selected = useMemo(
+    () => items.find((role) => role.roleId === effectiveSelectedId) ?? null,
+    [items, effectiveSelectedId],
+  )
 
   // Search and status filter for the loaded page.
-  const visibleRoles = items.filter((role) => {
+  const visibleRoles = useMemo(() => {
     const term = roleSearch.trim().toLowerCase()
 
-    const matchesText =
-      !term ||
-      [role.roleName, role.roleCode].some((value) =>
-        String(value ?? '')
-          .toLowerCase()
-          .includes(term),
-      )
+    return items.filter((role) => {
+      const matchesText =
+        !term ||
+        [role.roleName, role.roleCode].some((value) =>
+          String(value ?? '')
+            .toLowerCase()
+            .includes(term),
+        )
 
-    const matchesStatus =
-      statusFilter === 'all' || (statusFilter === 'active' ? role.isActive : !role.isActive)
+      const matchesStatus =
+        statusFilter === 'all' || (statusFilter === 'active' ? role.isActive : !role.isActive)
 
-    return matchesText && matchesStatus
-  })
+      return matchesText && matchesStatus
+    })
+  }, [items, roleSearch, statusFilter])
 
   const showGrants = can(SECURITY_ACTIONS.ROLE_PERMISSIONS_VIEW)
 
@@ -208,349 +213,349 @@ export default function RolesPage() {
             </div>
           </div>
         ) : (
-        <div className="zrv-admin-split zrv-roles-layout">
-          {/* LEFT PANEL - ALL ROLES */}
+          <div className="zrv-admin-split zrv-roles-layout">
+            {/* LEFT PANEL - ALL ROLES */}
 
-          <Panel title="All Roles" className="zrv-roles-list-panel">
-            <div className="zrv-roles-filters">
-              <label className="zrv-roles-search">
-                <OrvexaIcon name="search" />
+            <Panel title="All Roles" className="zrv-roles-list-panel">
+              <div className="zrv-roles-filters">
+                <label className="zrv-roles-search">
+                  <OrvexaIcon name="search" />
 
-                <span className="sr-only">Search roles on this page</span>
+                  <span className="sr-only">Search roles on this page</span>
 
-                <input
-                  type="search"
-                  placeholder="Search roles..."
-                  value={roleSearch}
-                  onChange={(event) => setRoleSearch(event.target.value)}
-                />
-              </label>
+                  <input
+                    type="search"
+                    placeholder="Search roles..."
+                    value={roleSearch}
+                    onChange={(event) => setRoleSearch(event.target.value)}
+                  />
+                </label>
 
-              <label className="zrv-roles-status-filter">
-                <OrvexaIcon name="filter" />
+                <label className="zrv-roles-status-filter">
+                  <OrvexaIcon name="filter" />
 
-                <span className="sr-only">Filter role status</span>
+                  <span className="sr-only">Filter role status</span>
 
-                <select
-                  value={statusFilter}
-                  onChange={(event) => setStatusFilter(event.target.value)}
-                >
-                  <option value="all">All Status</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </label>
-            </div>
-
-            <ResourceState
-              resource={roles}
-              label="roles"
-              empty="No roles are defined."
-              loadingVariant="list"
-            >
-              {({ pagination }) => (
-                <>
-                  <div
-                    className="zrv-roles-list"
-                    role="list"
-                    aria-busy={roles.refreshing || undefined}
+                  <select
+                    value={statusFilter}
+                    onChange={(event) => setStatusFilter(event.target.value)}
                   >
-                    {visibleRoles.length === 0 && (
-                      <p className="zrv-admin-state">
-                        No roles match the current filters on this page.
-                      </p>
+                    <option value="all">All Status</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </select>
+                </label>
+              </div>
+
+              <ResourceState
+                resource={roles}
+                label="roles"
+                empty="No roles are defined."
+                loadingVariant="list"
+              >
+                {({ pagination }) => (
+                  <>
+                    <div
+                      className="zrv-roles-list"
+                      role="list"
+                      aria-busy={roles.refreshing || undefined}
+                    >
+                      {visibleRoles.length === 0 && (
+                        <p className="zrv-admin-state">
+                          No roles match the current filters on this page.
+                        </p>
+                      )}
+
+                      {visibleRoles.map((role) => (
+                        <div className="zrv-roles-list-item" role="listitem" key={role.roleId}>
+                          <button
+                            type="button"
+                            className={`zrv-roles-item-button${
+                              role.roleId === effectiveSelectedId ? ' is-selected' : ''
+                            }`}
+                            onClick={() => {
+                              setSelectedId(role.roleId)
+                              setPermissionSearch('')
+                              setExpandedModules({})
+                            }}
+                            aria-pressed={role.roleId === effectiveSelectedId}
+                          >
+                            <span className="zrv-roles-item-copy">
+                              <strong>{role.roleName || role.roleCode}</strong>
+
+                              <small>{role.roleCode}</small>
+                            </span>
+
+                            <ActiveBadge active={role.isActive} />
+
+                            <OrvexaIcon name="chevron-right" className="zrv-roles-item-chevron" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="zrv-roles-list-footer">
+                      <span>
+                        Showing {visibleRoles.length} of {items.length} roles on this page
+                      </span>
+
+                      <Pagination
+                        pagination={pagination}
+                        onPage={(next) => {
+                          setSelectedId(null)
+                          setPermissionSearch('')
+                          setExpandedModules({})
+                          setPage(next)
+                        }}
+                        disabled={roles.refreshing}
+                        label="Role pages"
+                      />
+                    </div>
+                  </>
+                )}
+              </ResourceState>
+            </Panel>
+
+            {/* RIGHT PANEL - ROLE DETAILS */}
+
+            <Panel
+              className="zrv-roles-detail-panel"
+              title="Role Details"
+              actions={
+                selected && (
+                  <>
+                    {can(SECURITY_ACTIONS.ROLES_UPDATE) && (
+                      <button
+                        type="button"
+                        className="btn-secondary zrv-roles-edit"
+                        onClick={() => open({ type: 'edit' })}
+                      >
+                        <OrvexaIcon name="pencil" />
+                        Edit
+                      </button>
                     )}
 
-                    {visibleRoles.map((role) => (
-                      <div className="zrv-roles-list-item" role="listitem" key={role.roleId}>
-                        <button
-                          type="button"
-                          className={`zrv-roles-item-button${
-                            role.roleId === effectiveSelectedId ? ' is-selected' : ''
-                          }`}
-                          onClick={() => {
-                            setSelectedId(role.roleId)
-                            setPermissionSearch('')
-                            setExpandedModules({})
-                          }}
-                          aria-pressed={role.roleId === effectiveSelectedId}
-                        >
-                          <span className="zrv-roles-item-copy">
-                            <strong>{role.roleName || role.roleCode}</strong>
+                    {can(SECURITY_ACTIONS.ROLES_UPDATE) && !selected.isActive && (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => open({ type: 'activate' })}
+                      >
+                        Activate
+                      </button>
+                    )}
 
-                            <small>{role.roleCode}</small>
-                          </span>
-
-                          <ActiveBadge active={role.isActive} />
-
-                          <OrvexaIcon name="chevron-right" className="zrv-roles-item-chevron" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="zrv-roles-list-footer">
-                    <span>
-                      Showing {visibleRoles.length} of {items.length} roles on this page
-                    </span>
-
-                    <Pagination
-                      pagination={pagination}
-                      onPage={(next) => {
-                        setSelectedId(null)
-                        setPermissionSearch('')
-                        setExpandedModules({})
-                        setPage(next)
-                      }}
-                      disabled={roles.refreshing}
-                      label="Role pages"
-                    />
-                  </div>
-                </>
-              )}
-            </ResourceState>
-          </Panel>
-
-          {/* RIGHT PANEL - ROLE DETAILS */}
-
-          <Panel
-            className="zrv-roles-detail-panel"
-            title="Role Details"
-            actions={
-              selected && (
+                    {can(SECURITY_ACTIONS.ROLES_DEACTIVATE) && selected.isActive && (
+                      <button
+                        type="button"
+                        className="btn-secondary zrv-admin-danger-outline"
+                        onClick={() => open({ type: 'deactivate' })}
+                      >
+                        <OrvexaIcon name="pause-circle" />
+                        Deactivate
+                      </button>
+                    )}
+                  </>
+                )
+              }
+            >
+              {!selected ? (
+                <p className="zrv-admin-state">Select a role to see its details.</p>
+              ) : (
                 <>
-                  {can(SECURITY_ACTIONS.ROLES_UPDATE) && (
-                    <button
-                      type="button"
-                      className="btn-secondary zrv-roles-edit"
-                      onClick={() => open({ type: 'edit' })}
-                    >
-                      <OrvexaIcon name="pencil" />
-                      Edit
-                    </button>
-                  )}
+                  {/* ROLE INFORMATION */}
 
-                  {can(SECURITY_ACTIONS.ROLES_UPDATE) && !selected.isActive && (
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={() => open({ type: 'activate' })}
-                    >
-                      Activate
-                    </button>
-                  )}
+                  <div className="zrv-roles-info">
+                    <div className="zrv-roles-info-column">
+                      <div className="zrv-roles-info-field">
+                        <span>Role Name</span>
+                        <strong>{selected.roleName || selected.roleCode}</strong>
+                      </div>
 
-                  {can(SECURITY_ACTIONS.ROLES_DEACTIVATE) && selected.isActive && (
-                    <button
-                      type="button"
-                      className="btn-secondary zrv-admin-danger-outline"
-                      onClick={() => open({ type: 'deactivate' })}
-                    >
-                      <OrvexaIcon name="pause-circle" />
-                      Deactivate
-                    </button>
-                  )}
-                </>
-              )
-            }
-          >
-            {!selected ? (
-              <p className="zrv-admin-state">Select a role to see its details.</p>
-            ) : (
-              <>
-                {/* ROLE INFORMATION */}
+                      <div className="zrv-roles-info-field">
+                        <span>Role Code</span>
+                        <strong>{selected.roleCode}</strong>
+                      </div>
 
-                <div className="zrv-roles-info">
-                  <div className="zrv-roles-info-column">
-                    <div className="zrv-roles-info-field">
-                      <span>Role Name</span>
-                      <strong>{selected.roleName || selected.roleCode}</strong>
-                    </div>
-
-                    <div className="zrv-roles-info-field">
-                      <span>Role Code</span>
-                      <strong>{selected.roleCode}</strong>
-                    </div>
-
-                    <div className="zrv-roles-info-field">
-                      <span>Status</span>
-                      <ActiveBadge active={selected.isActive} />
-                    </div>
-                  </div>
-
-                  <div className="zrv-roles-info-column">
-                    <div className="zrv-roles-info-field">
-                      <span>Description</span>
-                      <strong>{selected.description || '—'}</strong>
-                    </div>
-
-                    <div className="zrv-roles-info-field">
-                      <span>Created Date</span>
-                      <strong>{formatInstant(selected.createdAt)}</strong>
-                    </div>
-
-                    <div className="zrv-roles-info-field">
-                      <span>Updated Date</span>
-                      <strong>
-                        {selected.updatedAt ? formatInstant(selected.updatedAt) : '—'}
-                      </strong>
-                    </div>
-                  </div>
-                </div>
-
-                {/* GRANTED PERMISSIONS */}
-
-                {showGrants && (
-                  <section className="zrv-roles-permissions" aria-label="Granted permissions">
-                    <div className="zrv-roles-permissions-header">
-                      <h3>
-                        <OrvexaIcon name="wrench" />
-                        Granted Permissions
-                      </h3>
-
-                      <div className="zrv-roles-permissions-actions">
-                        <label className="zrv-roles-search">
-                          <OrvexaIcon name="search" />
-
-                          <span className="sr-only">Search granted permissions</span>
-
-                          <input
-                            type="search"
-                            placeholder="Search permissions..."
-                            value={permissionSearch}
-                            onChange={(event) => setPermissionSearch(event.target.value)}
-                          />
-                        </label>
-
-                        {manageGrants && (
-                          <Link
-                            className="zrv-roles-manage"
-                            to={`/security/role-permissions?role=${selected.roleId}`}
-                          >
-                            <OrvexaIcon name="settings" />
-                            Manage Permissions
-                          </Link>
-                        )}
+                      <div className="zrv-roles-info-field">
+                        <span>Status</span>
+                        <ActiveBadge active={selected.isActive} />
                       </div>
                     </div>
 
-                    <ResourceState
-                      resource={grants}
-                      label="role permissions"
-                      loadingVariant="list"
-                      empty="This role holds no permissions."
-                      isEmpty={(data) => !data.some((grant) => grant.isActive)}
-                    >
-                      {(data) => {
-                        const term = deferredPermissionSearch.trim().toLowerCase()
+                    <div className="zrv-roles-info-column">
+                      <div className="zrv-roles-info-field">
+                        <span>Description</span>
+                        <strong>{selected.description || '—'}</strong>
+                      </div>
 
-                        const groups = (groupedGrants ?? groupPermissions(data))
-                          .map((module) => ({
-                            ...module,
-                            rows: module.rows.filter(
-                              (row) =>
-                                !term ||
-                                [
-                                  module.label,
-                                  module.code,
-                                  row.label,
-                                  row.code,
-                                  ...row.actions,
-                                ].some((part) => String(part).toLowerCase().includes(term)),
-                            ),
-                          }))
-                          .filter((module) => module.rows.length)
+                      <div className="zrv-roles-info-field">
+                        <span>Created Date</span>
+                        <strong>{formatInstant(selected.createdAt)}</strong>
+                      </div>
 
-                        return groups.length ? (
-                          <div className="zrv-roles-permission-groups">
-                            {groups.map((module, index) => {
-                              const expanded = expandedModules[module.code] ?? index === 0
+                      <div className="zrv-roles-info-field">
+                        <span>Updated Date</span>
+                        <strong>
+                          {selected.updatedAt ? formatInstant(selected.updatedAt) : '—'}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
 
-                              return (
-                                <section className="zrv-roles-permission-group" key={module.code}>
-                                  <button
-                                    type="button"
-                                    className="zrv-roles-permission-toggle"
-                                    aria-expanded={expanded}
-                                    onClick={() =>
-                                      setExpandedModules((previous) => ({
-                                        ...previous,
-                                        [module.code]: !expanded,
-                                      }))
-                                    }
-                                  >
-                                    <OrvexaIcon
-                                      name="chevron-down"
-                                      className={expanded ? 'is-expanded' : ''}
-                                    />
+                  {/* GRANTED PERMISSIONS */}
 
-                                    <strong>{module.label}</strong>
+                  {showGrants && (
+                    <section className="zrv-roles-permissions" aria-label="Granted permissions">
+                      <div className="zrv-roles-permissions-header">
+                        <h3>
+                          <OrvexaIcon name="wrench" />
+                          Granted Permissions
+                        </h3>
 
-                                    <span className="zrv-roles-permission-count">
-                                      {module.count} Permissions
-                                    </span>
+                        <div className="zrv-roles-permissions-actions">
+                          <label className="zrv-roles-search">
+                            <OrvexaIcon name="search" />
 
-                                    <OrvexaIcon
-                                      name="chevron-down"
-                                      className={`zrv-roles-toggle-end${
-                                        expanded ? ' is-expanded' : ''
-                                      }`}
-                                    />
-                                  </button>
+                            <span className="sr-only">Search granted permissions</span>
 
-                                  {expanded && (
-                                    <HorizontalTableScroll className="zrv-security-table-scroll zrv-roles-permission-table-wrap">
-                                      <table className="zrv-roles-permission-table zrv-security-table">
-                                        <thead>
-                                          <tr>
-                                            <th scope="col">Resource</th>
+                            <input
+                              type="search"
+                              placeholder="Search permissions..."
+                              value={permissionSearch}
+                              onChange={(event) => setPermissionSearch(event.target.value)}
+                            />
+                          </label>
 
-                                            {module.actionCodes.map((code) => (
-                                              <th scope="col" key={code}>
-                                                {humanize(code)}
-                                              </th>
-                                            ))}
-                                          </tr>
-                                        </thead>
+                          {manageGrants && (
+                            <Link
+                              className="btn-primary zrv-roles-manage"
+                              to={`/security/role-permissions?role=${selected.roleId}`}
+                            >
+                              <OrvexaIcon name="settings" />
+                              Manage Permissions
+                            </Link>
+                          )}
+                        </div>
+                      </div>
 
-                                        <tbody>
-                                          {module.rows.map((row) => (
-                                            <tr key={row.code}>
-                                              <th scope="row">{row.label}</th>
+                      <ResourceState
+                        resource={grants}
+                        label="role permissions"
+                        loadingVariant="list"
+                        empty="This role holds no permissions."
+                        isEmpty={(data) => !data.some((grant) => grant.isActive)}
+                      >
+                        {(data) => {
+                          const term = deferredPermissionSearch.trim().toLowerCase()
+
+                          const groups = (groupedGrants ?? groupPermissions(data))
+                            .map((module) => ({
+                              ...module,
+                              rows: module.rows.filter(
+                                (row) =>
+                                  !term ||
+                                  [
+                                    module.label,
+                                    module.code,
+                                    row.label,
+                                    row.code,
+                                    ...row.actions,
+                                  ].some((part) => String(part).toLowerCase().includes(term)),
+                              ),
+                            }))
+                            .filter((module) => module.rows.length)
+
+                          return groups.length ? (
+                            <div className="zrv-roles-permission-groups">
+                              {groups.map((module, index) => {
+                                const expanded = expandedModules[module.code] ?? index === 0
+
+                                return (
+                                  <section className="zrv-roles-permission-group" key={module.code}>
+                                    <button
+                                      type="button"
+                                      className="zrv-roles-permission-toggle"
+                                      aria-expanded={expanded}
+                                      onClick={() =>
+                                        setExpandedModules((previous) => ({
+                                          ...previous,
+                                          [module.code]: !expanded,
+                                        }))
+                                      }
+                                    >
+                                      <OrvexaIcon
+                                        name="chevron-down"
+                                        className={expanded ? 'is-expanded' : ''}
+                                      />
+
+                                      <strong>{module.label}</strong>
+
+                                      <span className="zrv-roles-permission-count">
+                                        {module.count} Permissions
+                                      </span>
+
+                                      <OrvexaIcon
+                                        name="chevron-down"
+                                        className={`zrv-roles-toggle-end${
+                                          expanded ? ' is-expanded' : ''
+                                        }`}
+                                      />
+                                    </button>
+
+                                    {expanded && (
+                                      <HorizontalTableScroll className="zrv-security-table-scroll zrv-roles-permission-table-wrap">
+                                        <table className="zrv-roles-permission-table zrv-security-table">
+                                          <thead>
+                                            <tr>
+                                              <th scope="col">Resource</th>
 
                                               {module.actionCodes.map((code) => (
-                                                <td key={code}>
-                                                  {row.actions.has(code) ? (
-                                                    <OrvexaIcon
-                                                      name="check-square"
-                                                      className="zrv-roles-granted"
-                                                    />
-                                                  ) : (
-                                                    <span aria-label="Not granted">—</span>
-                                                  )}
-                                                </td>
+                                                <th scope="col" key={code}>
+                                                  {humanize(code)}
+                                                </th>
                                               ))}
                                             </tr>
-                                          ))}
-                                        </tbody>
-                                      </table>
-                                    </HorizontalTableScroll>
-                                  )}
-                                </section>
-                              )
-                            })}
-                          </div>
-                        ) : (
-                          <p className="zrv-admin-state">No permissions match your search.</p>
-                        )
-                      }}
-                    </ResourceState>
-                  </section>
-                )}
-              </>
-            )}
-          </Panel>
-        </div>
+                                          </thead>
+
+                                          <tbody>
+                                            {module.rows.map((row) => (
+                                              <tr key={row.code}>
+                                                <th scope="row">{row.label}</th>
+
+                                                {module.actionCodes.map((code) => (
+                                                  <td key={code}>
+                                                    {row.actions.has(code) ? (
+                                                      <OrvexaIcon
+                                                        name="check-square"
+                                                        className="zrv-roles-granted"
+                                                      />
+                                                    ) : (
+                                                      <span aria-label="Not granted">—</span>
+                                                    )}
+                                                  </td>
+                                                ))}
+                                              </tr>
+                                            ))}
+                                          </tbody>
+                                        </table>
+                                      </HorizontalTableScroll>
+                                    )}
+                                  </section>
+                                )
+                              })}
+                            </div>
+                          ) : (
+                            <p className="zrv-admin-state">No permissions match your search.</p>
+                          )
+                        }}
+                      </ResourceState>
+                    </section>
+                  )}
+                </>
+              )}
+            </Panel>
+          </div>
         )}
 
         {/* EXISTING CREATE ROLE DIALOG */}

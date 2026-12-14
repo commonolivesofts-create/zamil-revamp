@@ -40,12 +40,14 @@ export function prepareWorkflowIntegration(appConfig, deps, shared) {
     registerOrientationTrainingWorkflow({
       runtime: wf2Runtime,
       repository: deps.orientationTrainingRepository,
-      holds: (userId, permission) => authorizationService.holds(userId, permission),
+      holds: (userId, permission, options) =>
+        authorizationService.holds(userId, permission, options),
     });
     registerProbationEvaluationWorkflow({
       runtime: wf2Runtime,
       repository: deps.probationEvaluationRepository,
-      holds: (userId, permission) => authorizationService.holds(userId, permission),
+      holds: (userId, permission, options) =>
+        authorizationService.holds(userId, permission, options),
     });
   }
 
@@ -59,7 +61,8 @@ export function prepareWorkflowIntegration(appConfig, deps, shared) {
           repository: deps.workflowManagerRepository,
           withConnection: db.withConnection,
           withTransaction: db.withTransaction,
-          holds: (userId, permission) => authorizationService.holds(userId, permission),
+          holds: (userId, permission, options) =>
+            authorizationService.holds(userId, permission, options),
         }),
         sourceMappingService: createSourceMappingService({
           repository: deps.sourceMappingRepository,
@@ -88,7 +91,8 @@ export function prepareWorkflowIntegration(appConfig, deps, shared) {
         linkBase: appConfig.links?.baseUrl ?? null,
         emailsInBackground: wf2EmailsInBackground,
         employeeDirectory,
-        holds: (userId, permission) => authorizationService.holds(userId, permission),
+        holds: (userId, permission, options) =>
+          authorizationService.holds(userId, permission, options),
         authenticate,
         authorize,
         auditService,

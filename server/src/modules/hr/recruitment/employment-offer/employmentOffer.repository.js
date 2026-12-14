@@ -160,7 +160,8 @@ export async function countAcceptedOffers(connection, requisitionNo) {
   return row.ACCEPTED_COUNT;
 }
 
-export async function findApprovedCompensation(connection, requisitionNo) {
+/** Which optional compensation columns the requisition table has (a data-dictionary read). */
+export async function compensationColumns(connection) {
   // Requisition fields roll out independently of offer forms.
   const metadata = await rows(
     connection,
@@ -168,7 +169,12 @@ export async function findApprovedCompensation(connection, requisitionNo) {
       WHERE OWNER = 'XXZP' AND TABLE_NAME = 'XXZPI_PER_REQUISITIONS_ALL'
         AND COLUMN_NAME IN ('SALARY_MIN', 'SALARY_MAX', 'HEADCOUNT') AND DATA_TYPE = 'NUMBER'`,
   );
-  const columns = new Set(metadata.map((row) => row.COLUMN_NAME));
+  return metadata.map((row) => row.COLUMN_NAME);
+}
+
+/** `known`: the column names from `compensationColumns`, when the caller already read them. */
+export async function findApprovedCompensation(connection, requisitionNo, known) {
+  const columns = new Set(known ?? (await compensationColumns(connection)));
   const hasBand = columns.has('SALARY_MIN') && columns.has('SALARY_MAX');
   const hasHeadcount = columns.has('HEADCOUNT');
   if (!hasBand && !hasHeadcount) return null;

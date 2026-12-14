@@ -152,16 +152,34 @@ export function createSessionService({
       if (!isWellFormedToken(token)) return { ok: false, reason: 'SESSION_MISSING' };
 
       const tokenHash = hashSessionToken(token);
-      const rows = await withConnection(POOLS.LOW, (connection) =>
-        repository.findSessionByTokenHash(connection, tokenHash),
-      );
+      // One connection per request: the lookup and, when due, the activity touch (which commits
+      // itself). LAST_ACTIVITY_AT is persisted at most once per interval to limit writes; the
+      // idle timeout is therefore accurate to within that interval.
+      const { rows, evaluation, touched } = await withConnection(POOLS.LOW, async (connection) => {
+        const found = await repository.findSessionByTokenHash(connection, tokenHash);
+        if (found.length === 0) return { rows: found };
+        const evaluated =
+          found.length > 1
+            ? { valid: false, reason: 'EMPLOYEE_AMBIGUOUS' }
+            : evaluateSession(found[0], mfaPolicy);
+        const [first] = found;
+        const due =
+          evaluated.valid &&
+          first.dbNow.getTime() - first.lastActivityAt.getTime() >= touchIntervalMs;
+        return {
+          rows: found,
+          evaluation: evaluated,
+          touched: due
+            ? await repository.touchSession(connection, {
+                sessionId: first.sessionId,
+                userId: first.userId,
+              })
+            : true,
+        };
+      });
       if (rows.length === 0) return { ok: false, reason: 'SESSION_NOT_FOUND' };
 
       const [row] = rows;
-      const evaluation =
-        rows.length > 1
-          ? { valid: false, reason: 'EMPLOYEE_AMBIGUOUS' }
-          : evaluateSession(row, mfaPolicy);
 
       if (!evaluation.valid) {
         if (REVOKE_ON_REJECT.has(evaluation.reason)) {
@@ -180,14 +198,7 @@ export function createSessionService({
         return { ok: false, reason: evaluation.reason };
       }
 
-      // LAST_ACTIVITY_AT is persisted at most once per interval to limit writes; the idle timeout
-      // is therefore accurate to within that interval.
-      if (row.dbNow.getTime() - row.lastActivityAt.getTime() >= touchIntervalMs) {
-        const touched = await withTransaction(POOLS.LOW, (connection) =>
-          repository.touchSession(connection, { sessionId: row.sessionId, userId: row.userId }),
-        );
-        if (!touched) return { ok: false, reason: 'SESSION_REVOKED' };
-      }
+      if (!touched) return { ok: false, reason: 'SESSION_REVOKED' };
 
       const password = evaluatePasswordExpiry(row.passwordChangedAt, row.dbNow);
 

@@ -10,13 +10,16 @@ export function createPerformanceAppraisalController({ performanceAppraisalServi
       sendPaginated(res, items, { page: req.query.page, limit: req.query.pageSize, total });
     },
     async get(req, res) {
-      sendSuccess(res, await performanceAppraisalService.get(req.params.headerId));
+      sendSuccess(res, await performanceAppraisalService.get(req.auth, req.params.headerId));
     },
     async create(req, res) {
       sendSuccess(res, await performanceAppraisalService.create(req.auth, req.body), 201);
     },
     async update(req, res) {
-      sendSuccess(res, await performanceAppraisalService.update(req.params.headerId, req.body));
+      sendSuccess(
+        res,
+        await performanceAppraisalService.update(req.auth, req.params.headerId, req.body),
+      );
     },
     async employeeRemarks(req, res) {
       sendSuccess(
@@ -29,7 +32,7 @@ export function createPerformanceAppraisalController({ performanceAppraisalServi
       );
     },
     async remove(req, res) {
-      sendSuccess(res, await performanceAppraisalService.remove(req.params.headerId));
+      sendSuccess(res, await performanceAppraisalService.remove(req.auth, req.params.headerId));
     },
     async employees(req, res) {
       sendSuccess(res, await performanceAppraisalService.employees(req.auth, req.query.year));

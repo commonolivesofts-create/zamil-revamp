@@ -4,6 +4,8 @@ import { validate } from '../../../../middleware/validate.js';
 
 import { createRequireCsrfToken } from '../../../../middleware/csrf.js';
 
+import { createRateLimiter } from '../../../../middleware/rateLimit.js';
+
 import { createSurveyReportController } from './surveyReport.controller.js';
 
 import * as validation from './surveyReport.validation.js';
@@ -14,8 +16,15 @@ export function createSurveyReportRouter({
   authorize,
   auditService,
   surveyResourceKey,
+  submitRateLimit,
 }) {
   const router = Router();
+
+  // The submission needs no session, so it is limited per client IP (as the public offer link is)
+  // to stop scripted floods from filling the response tables and skewing the results.
+  const limitSubmissions = createRateLimiter(
+    submitRateLimit ?? { max: 120, windowMs: 15 * 60 * 1000 },
+  );
 
   const controller = createSurveyReportController({
     surveyReportService,
@@ -76,6 +85,7 @@ export function createSurveyReportRouter({
   // Anonymous survey submission
   router.post(
     '/responses',
+    limitSubmissions,
     validate({
       query: validation.empty,
       body: validation.submission,

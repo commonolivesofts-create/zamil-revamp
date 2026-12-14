@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 /*
  * In-memory double of requisition.repository.js over an auth store's `state` (so transactions
  * snapshot/rollback it too). It mirrors the SQL semantics the service relies on: identity-column
@@ -141,14 +142,18 @@ export function installRequisitions(
       header.requisitionNumber = header.requisitionId;
     },
 
-    async findHeader(_c, requisitionId) {
+    async findHeader(_c, requisitionId, { forUpdate = false } = {}) {
       const h = headerOf(requisitionId);
+      // A test may change the row here to simulate a commit by another request (e.g. a submit)
+      // between the service's first check and its locked re-read.
+      if (h && forUpdate) store.beforeHeaderLock?.(h);
       return h ? toReadHeader(h) : null;
     },
 
-    async updateHeader(_c, { requisitionId, values, ticket, updatedBy }) {
+    async updateHeader(_c, { requisitionId, values, ticket, updatedBy, formEdit = false }) {
       const h = headerOf(requisitionId);
       if (!h) return false;
+      if (formEdit && ['Inprocess', 'Approved'].includes(h.requisitionStatus)) return false;
       Object.assign(h, values);
       if (ticket) {
         const today = legacyDay(store.now());
@@ -196,7 +201,9 @@ export function installRequisitions(
     async deleteHeader(_c, requisitionId) {
       const t = table();
       const before = t.headers.length;
-      t.headers = t.headers.filter((h) => h.requisitionId !== requisitionId);
+      t.headers = t.headers.filter(
+        (h) => !(h.requisitionId === requisitionId && h.requisitionStatus === 'Draft'),
+      );
       if (before === t.headers.length) return false;
       if (store.failures.requisitionDelete) throw new Error('simulated header delete failure');
       return true;
@@ -414,8 +421,15 @@ export function installRequisitions(
         .filter((e) => e.supervisorName === requestor.fullName)
         .map((e) => e.fullName);
     },
-    async findBudget(_c, fullName) {
-      const employee = store.state.empMaster.find((e) => e.fullName === fullName);
+    async findBudget(_c, fullName, { supervisorEmployeeNumber = null } = {}) {
+      const supervisor =
+        supervisorEmployeeNumber === null
+          ? null
+          : store.state.empMaster.find((e) => e.employeeNumber === supervisorEmployeeNumber);
+      if (supervisorEmployeeNumber !== null && !supervisor) return null;
+      const employee = store.state.empMaster.find(
+        (e) => e.fullName === fullName && (!supervisor || e.supervisorName === supervisor.fullName),
+      );
       return employee ? (employee.basicSalary ?? null) : null;
     },
     async listFilterOptions(_c, { scopeUserId }) {
@@ -433,19 +447,43 @@ export function installRequisitions(
     },
   };
 
-  // Physical-file double: keeps an inventory so tests can assert saves/removals and simulate
-  // a disk failure mid-transaction (the service must compensate and roll back). `failures.save`
-  // is the 1-based save number to fail at (0 = never).
+  // Physical-file double with the disk adapter's staging API: files are staged (written) before
+  // the transaction and promoted (given their final name) after it committed. `inventory` holds
+  // the promoted files; `staged` the ones still waiting; `events` records stage/promote/discard in
+  // order. `failures.save` is the 1-based file write (stage) to fail at (0 = never): a disk
+  // failure then happens before any row is written, so nothing is saved.
   const saved = [];
+  const staged = new Map();
+  const events = [];
   let saveCount = 0;
+  let stageSeq = 0;
   const storage = {
     inventory: saved,
+    staged,
+    events,
     failures: { save: 0 },
-    async save({ attachmentId, fileName, buffer }) {
+    async stage({ buffer, path }) {
       saveCount += 1;
       if (storage.failures.save && saveCount >= storage.failures.save) {
         throw new Error('simulated storage failure');
       }
+      const size = buffer ? buffer.length : (await readFile(path)).length;
+      stageSeq += 1;
+      const handle = { id: stageSeq, size };
+      staged.set(handle.id, handle);
+      events.push(`stage ${handle.id}`);
+      return handle;
+    },
+    async promote(handle, { attachmentId, fileName }) {
+      staged.delete(handle.id);
+      saved.push({ attachmentId, fileName, size: handle.size });
+      events.push(`promote ${attachmentId}`);
+    },
+    async discard(handle) {
+      staged.delete(handle.id);
+      events.push(`discard ${handle.id}`);
+    },
+    async save({ attachmentId, fileName, buffer }) {
       saved.push({ attachmentId, fileName, size: buffer.length });
     },
     async remove({ attachmentId, fileName }) {
@@ -453,6 +491,7 @@ export function installRequisitions(
         (f) => f.attachmentId === attachmentId && f.fileName === fileName,
       );
       if (index >= 0) saved.splice(index, 1);
+      events.push(`remove ${attachmentId}`);
     },
   };
 

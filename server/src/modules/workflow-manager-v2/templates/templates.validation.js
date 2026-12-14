@@ -16,7 +16,8 @@ import { CONTEXT_RECIPIENTS, TEMPLATE_EVENTS } from './templateModel.js';
 
 /* Request schemas for V2 email templates. */
 const TEXT_LINE = /^[^\p{Cc}]*$/u;
-const MULTILINE = /^[^\p{Cc}]*(?:[\t\r\n]+[^\p{Cc}]*)*$/u;
+// Linear-time; see NO_CONTROL_EXCEPT_LINES in ../wf2.validation.js.
+const MULTILINE = /^(?:[^\p{Cc}]|[\t\r\n])*$/u;
 
 const templateDesignSchema = Joi.object({
   theme: Joi.string()
