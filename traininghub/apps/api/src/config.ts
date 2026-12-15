@@ -212,7 +212,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       .filter(Boolean),
     jobsEnabled: e.JOBS_ENABLED && e.NODE_ENV !== 'test',
     auth: {
-      quickLogin: e.DEV_QUICK_LOGIN,
+      // Quick login lists employee identities, so it is limited to the localhost profile.
+      quickLogin: e.APP_ENV !== 'test' && e.DEV_QUICK_LOGIN,
       initialPassword: e.INITIAL_PASSWORD,
       bcryptCost: e.BCRYPT_COST,
       zamil: {

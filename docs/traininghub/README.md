@@ -52,7 +52,8 @@ session too and redirects to the Zamil `/login` page. Local development redirect
 if production apps use different origins, set `VITE_ZAMIL_LOGIN_URL` to the full parent login URL.
 Without an active Zamil session, person-number + password sign-in remains available.
 HR issues one-time passwords (Setup → Employees → Reset password), or set `INITIAL_PASSWORD` for a
-pilot (must be changed at first sign-in). Keep `DEV_QUICK_LOGIN=true` only on test. By default,
+pilot (must be changed at first sign-in). Quick login is for localhost development; `APP_ENV=test`
+disables it because the API is reachable from the LAN. By default,
 SSO checks Zamil at `http://127.0.0.1:7381/api/v1` in both development and `APP_ENV=test`. Set
 `ZAMIL_AUTH_API_BASE_URL` if needed, and
 keep `ZAMIL_AUTH_SESSION_COOKIE_NAME`, `ZAMIL_AUTH_COOKIE_SECURE` and
