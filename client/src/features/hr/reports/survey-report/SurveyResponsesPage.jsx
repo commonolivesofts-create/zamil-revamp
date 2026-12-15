@@ -11,6 +11,7 @@ import {
   Hint,
 } from '@/features/hr/recruitment/shared/components/InsightCards.jsx'
 import { SURVEY_PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
+import { SurveyResponseDetails } from './SurveyResponseDetails.jsx'
 import {
   DEMOGRAPHICS,
   surveyService,
@@ -150,6 +151,8 @@ export default function SurveyResponsesPage() {
       defaultSort={{ key: '', order: '' }}
       numberOf={(row) => row.responseId}
       rowKey={(row) => row.responseId}
+      resizableDrawer
+      renderDetail={(row) => <SurveyResponseDetails row={row} />}
       tools={
         <>
           <Link className="zrv-ir-btn" to={SURVEY_PATHS.form}>
@@ -171,6 +174,7 @@ export default function SurveyResponsesPage() {
       }
       summary={(row) => ({
         heading: `Response ${row.responseId}`,
+        eyebrow: 'Survey response',
         facts: [
           ['Age', row.ageBand],
           ['Job level', row.jobLevel],

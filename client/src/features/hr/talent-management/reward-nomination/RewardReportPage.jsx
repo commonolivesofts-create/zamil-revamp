@@ -1,4 +1,4 @@
-import { enDate } from '@/features/hr/recruitment/shared/hrFormat.js'
+import { enDate, initials } from '@/features/hr/recruitment/shared/hrFormat.js'
 import { monthRanges } from '@/features/hr/recruitment/shared/insightDates.js'
 import { Pill } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import { InsightReport } from '@/features/hr/recruitment/shared/components/InsightReport.jsx'
@@ -12,9 +12,14 @@ import {
 } from '@/features/hr/recruitment/shared/components/InsightCards.jsx'
 import { ES_COMMON_TEXT as C } from '../../employee-services/shared/esCommonText.js'
 import { FORM_PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
-import { RECORD_STATUSES, STATUS_TEXT, STATUS_TONE } from '../../employee-services/shared/formRecords.js'
+import {
+  RECORD_STATUSES,
+  STATUS_TEXT,
+  STATUS_TONE,
+} from '../../employee-services/shared/formRecords.js'
 import { DEPARTMENT_TEXT } from './rewardModel.js'
 import { rewardDemo, rewardService } from './rewardService.js'
+import { RewardDetails } from './RewardDetails.jsx'
 
 const RATING_TEXT = Object.freeze({
   A: 'At Standard',
@@ -247,8 +252,15 @@ export default function RewardReportPage() {
       numberOf={(row) => row.requestNo}
       rowKey={(row) => row.nominationId}
       pathOf={(row) => `${FORM_PATHS.reward}/${row.nominationId}`}
+      resizableDrawer
+      renderDetail={(row) => <RewardDetails row={row} />}
       summary={(row) => ({
         heading: row.employeeName,
+        eyebrow: 'Reward nomination',
+        avatar: initials(row.employeeName),
+        meta: row.requestNo
+          ? `${row.requestNo}${DEPARTMENT_TEXT[row.department]?.name ? ` · ${DEPARTMENT_TEXT[row.department].name}` : ''}`
+          : null,
         pill: statusPill(row),
         facts: [
           ['Employee number', row.employeeNumber],

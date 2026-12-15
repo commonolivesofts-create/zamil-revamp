@@ -26,6 +26,7 @@ import {
   ModuleTabs,
   Panel,
 } from './RecruitmentPanels.jsx'
+import RecruitmentDashboardSkeleton from './RecruitmentDashboardSkeleton.jsx'
 import {
   DEFAULT_PERIOD,
   MAX_BATCH,
@@ -162,50 +163,63 @@ export default function RecruitmentDashboardPage() {
 
   // Load the headline figures first. These are the numbers users need at a
   // glance; the fuller breakdowns and historical charts can continue after.
-  const headline = useResource(key('headline', allowed.length > 0), async () => {
-    const [open, interviews, passed, offers, technicalParts] = await Promise.all([
-      can.requisitions
-        ? count('requisitions', { requisitionStatus: 'Approved', ticketStatus: 'Open' })
-        : undefined,
-      can.interviews ? inPeriod('interviews') : undefined,
-      can.interviews ? inPeriod('interviews', { evaluationStatus: 'Passed' }) : undefined,
-      can.offers ? inPeriod('offers') : undefined,
-      can.probations
-        ? Promise.all(TECHNICAL_FORMS.map((formType) => inPeriod('probations', { formType })))
-        : undefined,
-    ])
-    return {
-      open,
-      interviews,
-      passed,
-      offers,
-      technical: technicalParts?.reduce((sum, value) => sum + value, 0),
-    }
-  })
-
-  const kpis = useResource(key('kpis', allowed.length > 0), () =>
-    counts(
-      allowed.map((module) => module.key),
-      async (source) => {
-        const [current, before] = await Promise.all([
-          inPeriod(source),
-          previous ? count(source, within({}, previous)) : null,
-        ])
-        return { current, before }
-      },
-    ),
+  const keep = { keepPreviousData: true }
+  const headline = useResource(
+    key('headline', allowed.length > 0),
+    async () => {
+      const [open, interviews, passed, offers, technicalParts] = await Promise.all([
+        can.requisitions
+          ? count('requisitions', { requisitionStatus: 'Approved', ticketStatus: 'Open' })
+          : undefined,
+        can.interviews ? inPeriod('interviews') : undefined,
+        can.interviews ? inPeriod('interviews', { evaluationStatus: 'Passed' }) : undefined,
+        can.offers ? inPeriod('offers') : undefined,
+        can.probations
+          ? Promise.all(TECHNICAL_FORMS.map((formType) => inPeriod('probations', { formType })))
+          : undefined,
+      ])
+      return {
+        open,
+        interviews,
+        passed,
+        offers,
+        technical: technicalParts?.reduce((sum, value) => sum + value, 0),
+      }
+    },
+    keep,
   )
-  const funnel = useResource(key('funnel', allowed.length > 0), async () => {
-    const [requisitions, interviews, passed, offers, orientations, confirmed] = await Promise.all([
-      can.requisitions ? inPeriod('requisitions') : null,
-      can.interviews ? inPeriod('interviews') : null,
-      can.interviews ? inPeriod('interviews', { evaluationStatus: 'Passed' }) : null,
-      can.offers ? inPeriod('offers') : null,
-      can.orientations ? inPeriod('orientations') : null,
-      can.probations ? inPeriod('probations', { requestStatus: 'APPROVED' }) : null,
-    ])
-    return { requisitions, interviews, passed, offers, orientations, confirmed }
-  })
+
+  const kpis = useResource(
+    key('kpis', allowed.length > 0),
+    () =>
+      counts(
+        allowed.map((module) => module.key),
+        async (source) => {
+          const [current, before] = await Promise.all([
+            inPeriod(source),
+            previous ? count(source, within({}, previous)) : null,
+          ])
+          return { current, before }
+        },
+      ),
+    keep,
+  )
+  const funnel = useResource(
+    key('funnel', allowed.length > 0),
+    async () => {
+      const [requisitions, interviews, passed, offers, orientations, confirmed] =
+        await Promise.all([
+          can.requisitions ? inPeriod('requisitions') : null,
+          can.interviews ? inPeriod('interviews') : null,
+          can.interviews ? inPeriod('interviews', { evaluationStatus: 'Passed' }) : null,
+          can.offers ? inPeriod('offers') : null,
+          can.orientations ? inPeriod('orientations') : null,
+          can.probations ? inPeriod('probations', { requestStatus: 'APPROVED' }) : null,
+        ])
+      return { requisitions, interviews, passed, offers, orientations, confirmed }
+    },
+    keep,
+  )
   // Keep these resources per module. A single slow count used to hold every
   // journey stage and performance tile behind one all-or-nothing Promise.all.
   // The count memo still shares identical queries with the headline, funnel
@@ -224,18 +238,27 @@ export default function RecruitmentDashboardPage() {
       ])
       return { open, approved, rejected, replacement, addition, raised, filled }
     },
+    keep,
   )
-  const interviewMetrics = useResource(key('metrics:interviews', can.interviews), async () => {
-    const [interviews, passed, hold, failed, online] = await Promise.all([
-      inPeriod('interviews'),
-      ...OUTCOMES.map((value) => inPeriod('interviews', { evaluationStatus: value })),
-      inPeriod('interviews', { interviewType: 'Online' }),
-    ])
-    return { interviews, passed, hold, failed, online }
-  })
-  const offerMetrics = useResource(key('metrics:offers', can.offers), async () => ({
-    offers: await inPeriod('offers'),
-  }))
+  const interviewMetrics = useResource(
+    key('metrics:interviews', can.interviews),
+    async () => {
+      const [interviews, passed, hold, failed, online] = await Promise.all([
+        inPeriod('interviews'),
+        ...OUTCOMES.map((value) => inPeriod('interviews', { evaluationStatus: value })),
+        inPeriod('interviews', { interviewType: 'Online' }),
+      ])
+      return { interviews, passed, hold, failed, online }
+    },
+    keep,
+  )
+  const offerMetrics = useResource(
+    key('metrics:offers', can.offers),
+    async () => ({
+      offers: await inPeriod('offers'),
+    }),
+    keep,
+  )
   const orientationMetrics = useResource(
     key('metrics:orientations', can.orientations),
     async () => {
@@ -247,25 +270,29 @@ export default function RecruitmentDashboardPage() {
       ])
       return { orientations, onboarded, plant, orientingNow }
     },
+    keep,
   )
-  const probationMetrics = useResource(key('metrics:probations', can.probations), async () => {
-    const [technicalParts, confirmed, notConfirmed, evaluations, evaluatingNow] = await Promise.all(
-      [
-        Promise.all(TECHNICAL_FORMS.map((formType) => inPeriod('probations', { formType }))),
-        inPeriod('probations', { requestStatus: 'APPROVED' }),
-        inPeriod('probations', { requestStatus: 'REJECTED' }),
-        inPeriod('probations'),
-        inPeriod('probations', { requestStatus: 'INPROCESS' }),
-      ],
-    )
-    return {
-      technical: technicalParts.reduce((sum, value) => sum + value, 0),
-      confirmed,
-      notConfirmed,
-      evaluations,
-      evaluatingNow,
-    }
-  })
+  const probationMetrics = useResource(
+    key('metrics:probations', can.probations),
+    async () => {
+      const [technicalParts, confirmed, notConfirmed, evaluations, evaluatingNow] =
+        await Promise.all([
+          Promise.all(TECHNICAL_FORMS.map((formType) => inPeriod('probations', { formType }))),
+          inPeriod('probations', { requestStatus: 'APPROVED' }),
+          inPeriod('probations', { requestStatus: 'REJECTED' }),
+          inPeriod('probations'),
+          inPeriod('probations', { requestStatus: 'INPROCESS' }),
+        ])
+      return {
+        technical: technicalParts.reduce((sum, value) => sum + value, 0),
+        confirmed,
+        notConfirmed,
+        evaluations,
+        evaluatingNow,
+      }
+    },
+    keep,
+  )
   const metricResources = [
     requisitionMetrics,
     interviewMetrics,
@@ -275,12 +302,15 @@ export default function RecruitmentDashboardPage() {
   ]
   const metricData = Object.assign({}, ...metricResources.map((resource) => resource.data ?? {}))
   const attentionItems = ATTENTION.filter(([source]) => can[source])
-  const attention = useResource(key('attention', attentionItems.length > 0, false), () =>
-    Promise.all(
-      attentionItems.map(([source, , , , query]) =>
-        count(source, typeof query === 'function' ? query(today) : query),
+  const attention = useResource(
+    key('attention', attentionItems.length > 0, false),
+    () =>
+      Promise.all(
+        attentionItems.map(([source, , , , query]) =>
+          count(source, typeof query === 'function' ? query(today) : query),
+        ),
       ),
-    ),
+    keep,
   )
   // Pace tiles use requisitions, interviews and offers. Other module histories
   // are fetched only when their chart is selected, avoiding unused monthly
@@ -290,14 +320,22 @@ export default function RecruitmentDashboardPage() {
     (module) =>
       ['requisitions', 'interviews', 'offers'].includes(module.key) || module.key === chart,
   )
-  const trend = useResource(key(`trend:${chart}`, allowed.length > 0, false), () =>
-    counts(
-      trendModules.map((module) => module.key),
-      (source) => Promise.all(months.map((month) => count(source, within({}, month)))),
-    ),
+  const trend = useResource(
+    key(`trend:${chart}`, allowed.length > 0, false),
+    () =>
+      counts(
+        trendModules.map((module) => module.key),
+        (source) => Promise.all(months.map((month) => count(source, within({}, month)))),
+      ),
+    keep,
   )
-  const busy = [headline, ...metricResources, kpis, funnel, attention].some(
-    (resource) => resource.status === 'loading',
+  const initialLoading =
+    allowed.length > 0 &&
+    [headline, ...metricResources, kpis, funnel, attention, trend].some(
+      (resource) => resource.status === 'loading',
+    )
+  const busy = [headline, ...metricResources, kpis, funnel, attention, trend].some(
+    (resource) => resource.status === 'loading' || resource.refreshing,
   )
   const refresh = () =>
     setRefreshed((current) => {
@@ -660,6 +698,10 @@ export default function RecruitmentDashboardPage() {
   ].filter(Boolean)
   const canCreate = permissions.can(ACTIONS.REQUISITION_CREATE) && opens(REQUISITION_FORM)
   const stamp = INSIGHT_TEXT.updated(clock(refreshed.at))
+
+  // First load: one dashboard-shaped skeleton, the same one the route fallback
+  // shows. Period changes and Refresh keep the current figures visible.
+  if (initialLoading) return <RecruitmentDashboardSkeleton />
 
   return (
     <div className="zrv-hr zrv-hr--recruitment-dashboard zrv-rd">

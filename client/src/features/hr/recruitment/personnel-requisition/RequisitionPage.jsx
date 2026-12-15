@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
 import { useNavigate } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import useAuth from '@/features/auth/useAuth.js'
@@ -237,7 +236,9 @@ function RequisitionEditor({
   const lookupErrors = lookups.lookupErrors ?? []
   const lookupNotice =
     lookupStatus === 'loading' ? (
-      <ContentSkeleton variant="inline" label="Preparing form options" />
+      <p className="zrv-admin-state" role="status">
+        Preparing form options…
+      </p>
     ) : blockingDataError ? (
       <div className="zrv-global-error-slot">
         <GlobalErrorScreen inline onRetry={retryFailedLookups} retryAll={false} />

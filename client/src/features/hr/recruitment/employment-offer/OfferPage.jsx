@@ -206,12 +206,7 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
       cancelled = true
     }
   }, [savedRecord?.offerId, printRequested, setSearchParams])
-  const lookupNotice =
-    lookupStatus === 'loading' ? (
-      <p className="zrv-admin-state" role="status">
-        Loading offer options…
-      </p>
-    ) : lookupGlobalError ? (
+  const lookupNotice = lookupGlobalError ? (
       <div className="zrv-global-error-slot">
         <GlobalErrorScreen inline onRetry={reloadLookups} retryAll={false} />
       </div>
