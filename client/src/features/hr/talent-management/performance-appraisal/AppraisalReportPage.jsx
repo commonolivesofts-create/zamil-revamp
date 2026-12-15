@@ -8,6 +8,7 @@ import { ConfirmDialog } from '@/features/security-administration/components/Adm
 import { monthRanges } from '@/features/hr/recruitment/shared/insightDates.js'
 import { Pill } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import { InsightReport } from '@/features/hr/recruitment/shared/components/InsightReport.jsx'
+import { AppraisalDetails } from './AppraisalDetails.jsx'
 import {
   Card,
   Columns,
@@ -17,11 +18,16 @@ import {
   Hero,
   Hint,
 } from '@/features/hr/recruitment/shared/components/InsightCards.jsx'
-import { APPRAISAL_TEXT as T, ES_COMMON_TEXT as C } from '../../employee-services/shared/hrEmployeeServicesText.js'
+import {
+  APPRAISAL_TEXT as T,
+  ES_COMMON_TEXT as C,
+} from '../../employee-services/shared/hrEmployeeServicesText.js'
 import { hrEmployeeServices } from '../../employee-services/shared/hrEmployeeServicesService.js'
 import { ES_PATHS } from '../../employee-services/shared/employeeServicesPaths.js'
 import { inRange, localList } from '../../employee-services/shared/localList.js'
 import { useEmployeeServicesUser } from '../../employee-services/shared/useEmployeeServicesUser.js'
+import { COMMON_TEXT as RC } from '@/features/hr/recruitment/shared/text/commonText.js'
+import { enDate, initials } from '@/features/hr/recruitment/shared/hrFormat.js'
 
 const R = T.report
 const O = R.overview
@@ -280,15 +286,30 @@ export default function AppraisalReportPage() {
       pathOf={(row) => `${ES_PATHS.appraisal}/${row.appraisalId}`}
       summary={(row) => ({
         heading: row.employeeName,
+        eyebrow: R.title,
+        avatar: initials(row.employeeName),
+        meta: row.appraisalNumber
+          ? `${row.appraisalNumber}${row.periodCode ? ` · ${row.periodCode}` : ''}`
+          : null,
         pill: statusPill(row),
         facts: [
           [R.columns.period, row.periodCode],
           [R.columns.rating, rating(row)],
           [R.columns.grade, row.grade],
+          ['Appraisal no.', row.appraisalNumber],
+          ['Status', C.status[row.status] ?? row.status],
+          [
+            'Created',
+            row.updatedAt ? enDate(String(row.updatedAt).slice(0, 10)) || RC.dash : RC.dash,
+          ],
         ],
       })}
+      resizableDrawer
       renderDetail={(row, { onClose, onChanged }) => (
-        <AppraisalReportActions row={row} onClose={onClose} onChanged={onChanged} />
+        <>
+          <AppraisalDetails row={row} />
+          <AppraisalReportActions row={row} onClose={onClose} onChanged={onChanged} />
+        </>
       )}
     />
   )
