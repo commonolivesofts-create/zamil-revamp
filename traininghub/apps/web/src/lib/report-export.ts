@@ -10,7 +10,11 @@ const escapeHtml = (value: unknown) =>
 
 /** Export the full filtered result set, independent of the currently visible page. */
 export function downloadCsv<T>(rows: T[], columns: ExportColumn<T>[], fileName: string) {
-  const quote = (value: unknown) => `"${plainText(value).replace(/"/g, '""')}"`;
+  const quote = (value: unknown) => {
+    const text = plainText(value);
+    const safe = /^[=+\-@\t\r\n]/.test(text) ? `'${text}` : text;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
   const csv = [
     columns.map((column) => quote(column.label)).join(','),
     ...rows.map((row) => columns.map((column) => quote(column.value(row))).join(',')),
