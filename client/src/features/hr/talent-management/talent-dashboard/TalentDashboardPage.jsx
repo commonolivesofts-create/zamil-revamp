@@ -43,6 +43,7 @@ import {
   Value,
 } from './TalentWidgets.jsx'
 import { AREAS, TARGETS, buildScorecard, talentIndex } from './talentKpis.js'
+import TalentDashboardSkeleton from './TalentDashboardSkeleton.jsx'
 import '@/styles/hr-talent-dashboard.css'
 
 const APPRAISAL_FORM = '/hr/performance/appraisal'
@@ -114,6 +115,7 @@ export default function TalentDashboardPage() {
   const usesHub = can.matrix || can.catalog || can.team
   const anything = Object.values(can).some(Boolean)
 
+  const keep = { keepPreviousData: true }
   const key = (name, enabled = true) =>
     enabled ? `hr-td:${name}:${year}:${today}:${refreshed.round}` : null
   const range = yearRange(year, today)
@@ -125,49 +127,59 @@ export default function TalentDashboardPage() {
     date_to: window.to,
   })
 
-  const appraisals = useResource(key('appraisals', can.appraisals), async () => {
-    const [total, before, inApproval, approved, rejected, gradeCounts] = await Promise.all([
-      count('appraisals', { year }),
-      count('appraisals', { year: year - 1 }),
-      count('appraisals', { year, status: 'INPROCESS' }),
-      count('appraisals', { year, status: 'APPROVED' }),
-      count('appraisals', { year, status: 'REJECTED' }),
-      Promise.all(GRADES.map((grade) => count('appraisals', { year, grade }))),
-    ])
-    return {
-      total,
-      before,
-      inApproval,
-      approved,
-      rejected,
-      grades: Object.fromEntries(GRADES.map((grade, index) => [grade, gradeCounts[index]])),
-    }
-  })
+  const appraisals = useResource(
+    key('appraisals', can.appraisals),
+    async () => {
+      const [total, before, inApproval, approved, rejected, gradeCounts] = await Promise.all([
+        count('appraisals', { year }),
+        count('appraisals', { year: year - 1 }),
+        count('appraisals', { year, status: 'INPROCESS' }),
+        count('appraisals', { year, status: 'APPROVED' }),
+        count('appraisals', { year, status: 'REJECTED' }),
+        Promise.all(GRADES.map((grade) => count('appraisals', { year, grade }))),
+      ])
+      return {
+        total,
+        before,
+        inApproval,
+        approved,
+        rejected,
+        grades: Object.fromEntries(GRADES.map((grade, index) => [grade, gradeCounts[index]])),
+      }
+    },
+    keep,
+  )
   const windowAt = refreshed.at.getTime()
   const hubCacheKey = `hub:${today}:${Number(can.catalog)}:${Number(can.matrix)}:${Number(can.team)}`
 
   // The appraiser's team is known for the current year only.
-  const team = useResource(key('team-stats', can.appraisals && isCurrent), () =>
-    cachedTalentLoad('team-stats', windowAt, () => hrEmployeeServices.appraisals.teamStats()),
+  const team = useResource(
+    key('team-stats', can.appraisals && isCurrent),
+    () => cachedTalentLoad('team-stats', windowAt, () => hrEmployeeServices.appraisals.teamStats()),
+    keep,
   )
-  const rewards = useResource(key('rewards', can.rewards), async () => {
-    const [total, before, statusCounts, production] = await Promise.all([
-      count('rewards', inYear()),
-      count('rewards', inYear({}, previous)),
-      Promise.all(REWARD_STATUSES.map((status) => count('rewards', inYear({ status })))),
-      count('rewards', inYear({ department: 'production' })),
-    ])
-    return {
-      total,
-      before,
-      production,
-      status: Object.fromEntries(
-        REWARD_STATUSES.map((status, index) => [status, statusCounts[index]]),
-      ),
-    }
-  })
+  const rewards = useResource(
+    key('rewards', can.rewards),
+    async () => {
+      const [total, before, statusCounts, production] = await Promise.all([
+        count('rewards', inYear()),
+        count('rewards', inYear({}, previous)),
+        Promise.all(REWARD_STATUSES.map((status) => count('rewards', inYear({ status })))),
+        count('rewards', inYear({ department: 'production' })),
+      ])
+      return {
+        total,
+        before,
+        production,
+        status: Object.fromEntries(
+          REWARD_STATUSES.map((status, index) => [status, statusCounts[index]]),
+        ),
+      }
+    },
+    keep,
+  )
   // TrainingHub shows its current state (not a year); one load for its three areas.
-  const hub = useResource(key('hub', usesHub), () =>
+  const loadHub = () =>
     cachedTalentLoad(hubCacheKey, windowAt, async () => {
       const me = await trainingHub.connect()
       const [catalog, matrix, people] = await Promise.all([
@@ -181,23 +193,30 @@ export default function TalentDashboardPage() {
         matrix: matrix && summarizeMatrix(matrix),
         team: people && people.length ? summarizeTeam(people) : null,
       }
-    }),
-  )
+    })
+  const hub = useResource(key('hub', usesHub), loadHub, keep)
 
   const chartModules = [can.appraisals && 'appraisals', can.rewards && 'rewards'].filter(Boolean)
   const chart = chartModules.includes(chosenChart) ? chosenChart : chartModules[0]
   const chartYears = [...years].reverse()
   // Both series load with the other figures (same counts requests): the chart
   // shows one, and the Recognition card's sparkline always needs the months.
-  const appraisalTrend = useResource(key('trend:appraisals', can.appraisals), () =>
-    Promise.all(chartYears.map((value) => count('appraisals', { year: value }))),
+  const appraisalTrend = useResource(
+    key('trend:appraisals', can.appraisals),
+    () => Promise.all(chartYears.map((value) => count('appraisals', { year: value }))),
+    keep,
   )
-  const rewardTrend = useResource(key('trend:rewards', can.rewards), () =>
-    Promise.all(months.map((month) => count('rewards', inYear({}, month)))),
+  const rewardTrend = useResource(
+    key('trend:rewards', can.rewards),
+    () => Promise.all(months.map((month) => count('rewards', inYear({}, month)))),
+    keep,
   )
 
-  const busy = [appraisals, team, rewards, hub, appraisalTrend, rewardTrend].some(
-    (resource) => resource.status === 'loading',
+  const resources = [appraisals, team, rewards, hub, appraisalTrend, rewardTrend]
+  const initialLoading =
+    anything && resources.some((resource) => resource.status === 'loading')
+  const busy = resources.some(
+    (resource) => resource.status === 'loading' || resource.refreshing,
   )
   const refresh = () =>
     setRefreshed((current) => {
@@ -214,6 +233,8 @@ export default function TalentDashboardPage() {
       },
       { replace: true },
     )
+
+  if (initialLoading) return <TalentDashboardSkeleton />
 
   const a = appraisals.data ?? {}
   const r = rewards.data ?? {}

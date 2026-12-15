@@ -2216,6 +2216,14 @@
   font-size: 15px;
   letter-spacing: -0.01em;
 }
+.zrv-ir-updating {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
 .zrv-ir-stream > .zrv-admin-state {
   margin: 0 16px 16px;
 }

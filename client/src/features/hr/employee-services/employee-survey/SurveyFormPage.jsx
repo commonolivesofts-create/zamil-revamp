@@ -4,6 +4,7 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
 import { Feedback, ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useAdminAction, useResource } from '@/features/security-administration/useAdminData.js'
+import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
 import { RecruitmentHeader } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import { SURVEY_PATHS } from '../shared/employeeServicesPaths.js'
 import '@/styles/hr-survey-form.css'
@@ -94,9 +95,13 @@ export default function SurveyFormPage() {
     <div className="zrv-hr zrv-svy">
       <RecruitmentHeader title={TEXT.en.title} breadcrumb={BREADCRUMB} />
       <section className="zrv-svy-panel">
-        <ResourceState resource={meta} label="survey form" empty="No survey questions.">
-          {() => null}
-        </ResourceState>
+        {meta.status === 'loading' ? (
+          <ContentSkeleton variant="form" label="Loading Employee survey" pageChrome={false} />
+        ) : (
+          <ResourceState resource={meta} label="survey form" empty="No survey questions.">
+            {() => null}
+          </ResourceState>
+        )}
       </section>
     </div>
   )

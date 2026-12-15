@@ -12,6 +12,7 @@ import { ReportPager } from './ReportPager.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { COMMON_TEXT } from '../text/commonText.js'
 import { INSIGHT_TEXT as T } from '../text/insightText.js'
+import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 import { MAX_COUNT_QUERIES } from '@/services/api/listCounts.js'
@@ -284,6 +285,7 @@ export function InsightReport({
       )),
       loadedAt: new Date(),
     }),
+    { keepPreviousData: true },
   )
   const overview = useResource(
     requiredDataFailure
@@ -303,6 +305,7 @@ export function InsightReport({
         ),
       )
     },
+    { keepPreviousData: true },
   )
   const breakdown = useResource(
     !requiredDataFailure && groups.length
@@ -320,6 +323,7 @@ export function InsightReport({
         ),
       )
     },
+    { keepPreviousData: true },
   )
   const hasGlobalDataFailure = requiredDataFailure || [records, overview, breakdown].some(
     (resource) =>
@@ -328,6 +332,17 @@ export function InsightReport({
   )
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), [])
+
+  // First load of the report: show the same report-shaped skeleton the route
+  // fallback shows, so the route skeleton turns into this one without a second
+  // different skeleton. Filter, sort, page and refresh changes keep these rows.
+  if (records.status === 'loading' && !records.data && !requiredDataFailure) {
+    return (
+      <div className="zrv-route-loading">
+        <ContentSkeleton variant="table" label={`Loading ${title}`} pageChrome stats />
+      </div>
+    )
+  }
 
   const isActive = (patch) => Object.entries(patch).every(([key, value]) => query[key] === value)
   // Picks a quick filter; picking the active one again clears it (required keys stay).
@@ -705,7 +720,7 @@ export function InsightReport({
           <section
             className="zrv-ir-overview"
             aria-label={T.overview}
-            aria-busy={overview.status !== 'ready' || undefined}
+            aria-busy={overview.status !== 'ready' || overview.refreshing || undefined}
           >
             {overview.status === 'error' ? (
               <p className="zrv-ir-error zrv-ir-overview__error" role="alert">
@@ -753,6 +768,12 @@ export function InsightReport({
         <section className="zrv-ir-card zrv-ir-stream" aria-labelledby={`${id}-heading`}>
           <header className="zrv-ir-card__head">
             <h2 id={`${id}-heading`}>{heading}</h2>
+            {records.refreshing && (
+              <span className="zrv-ir-updating" role="status">
+                <OrvexaIcon name="refresh-cw" size={13} />
+                {T.updating}
+              </span>
+            )}
             {tableTools && <div className="zrv-ir-tabletools">{tableTools}</div>}
           </header>
           <ResourceState

@@ -25,7 +25,11 @@ const SPLIT_ROUTES = new Set([
 const LIST_ROUTES = new Set(['notifications', 'pending-worklist', 'hr-interview-suggestions'])
 
 // Pages whose body is a grid of records but whose id is outside the report family.
-const TABLE_ROUTES = new Set(['hr-interview-compare'])
+const TABLE_ROUTES = new Set([
+  'hr-interview-compare',
+  'hr-record-change-requests',
+  'hr-survey-categories',
+])
 
 const DETAIL_ROUTES = new Set([
   'user-account',

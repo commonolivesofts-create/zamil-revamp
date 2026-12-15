@@ -34,6 +34,8 @@ export function RecruitmentLoader({
   flow = true,
   identify = identifyDemoUser,
   breadcrumb,
+  beforeReadyKey,
+  beforeReadyLoad,
   children,
 }) {
   const params = useParams()
@@ -51,6 +53,15 @@ export function RecruitmentLoader({
   const record = useResource(id ? `hr-recruitment-${current}:${id}` : null, (signal) =>
     load(id, { signal }),
   )
+  // Optional second load that the form needs before it can open (for example
+  // the appraisal team). Its key can only be known once the options and the
+  // record are ready, so it stays idle until then; the frame below keeps the
+  // one page skeleton until it is ready too, instead of the page swapping to
+  // a second skeleton of its own.
+  const beforeReadyReady = lookups.status === 'ready' && (!id || record.status === 'ready')
+  const extraKey = beforeReadyReady ? beforeReadyKey?.(lookups.data, record.data ?? null) : null
+  const extraLoad = extraKey ? beforeReadyLoad?.(lookups.data, record.data ?? null) : null
+  const extra = useResource(extraKey ?? null, extraLoad)
   const newLabel = `New ${title}`
   const lookupFailureKey = (lookups.data?.lookupErrors ?? []).join(',')
   // Some form services return partial lookup results via Promise.allSettled.
@@ -66,8 +77,8 @@ export function RecruitmentLoader({
       ? isGlobalDataLoadFailure(lookups.error)
       : Boolean(
           lookupFailureKey &&
-            (!apiUnavailable?.resourceKey || apiUnavailable.resourceKey === lookups.resourceKey) &&
-            isGlobalDataLoadFailure(apiUnavailable?.error),
+          (!apiUnavailable?.resourceKey || apiUnavailable.resourceKey === lookups.resourceKey) &&
+          isGlobalDataLoadFailure(apiUnavailable?.error),
         )
   useEffect(() => {
     if (lookups.status !== 'ready' || !lookupGlobalError || !lookupFailureKey) return
@@ -82,7 +93,9 @@ export function RecruitmentLoader({
       resourceKey: `hr-recruitment-lookups:${current}`,
     })
   }, [apiUnavailable, current, lookupFailureKey, lookupGlobalError, lookups.status])
-  const basePath = id ? location.pathname.slice(0, location.pathname.lastIndexOf('/')) : location.pathname
+  const basePath = id
+    ? location.pathname.slice(0, location.pathname.lastIndexOf('/'))
+    : location.pathname
   const frame = (content, loading = false) => (
     <div className={`zrv-hr zrv-hr--${current}`}>
       <RecruitmentHeader title={title} subtitle={subtitle} demo={demo} breadcrumb={breadcrumb} />
@@ -90,7 +103,11 @@ export function RecruitmentLoader({
       <div className="zrv-hr-toolbar" role="toolbar" aria-label={COMMON_TEXT.toolbarLabel}>
         <div className="zrv-hr-tools">
           {[
-            { icon: 'chart-column', label: COMMON_TEXT.report, onClick: () => navigate(`${basePath}/report`) },
+            {
+              icon: 'chart-column',
+              label: COMMON_TEXT.report,
+              onClick: () => navigate(`${basePath}/report`),
+            },
             { icon: 'file-plus', label: newLabel, onClick: () => navigate(basePath) },
             { icon: 'house', label: COMMON_TEXT.home, onClick: () => navigate('/dashboard') },
           ].map((tool) => (
@@ -157,6 +174,19 @@ export function RecruitmentLoader({
       record.status === 'loading',
     )
   }
+  // Keep the one page skeleton while the optional before-ready load runs.
+  if (extraKey && extra.status !== 'ready') {
+    return frame(
+      <ResourceState
+        resource={extra}
+        label={COMMON_TEXT.loadingLookups}
+        empty={COMMON_TEXT.loadingLookups}
+      >
+        {() => null}
+      </ResourceState>,
+      extra.status === 'loading',
+    )
+  }
   return children({
     lookups: lookups.data ?? { jobs: [], departments: [], requester: '', replacements: [] },
     lookupStatus: lookups.status,
@@ -164,5 +194,6 @@ export function RecruitmentLoader({
     reloadLookups: lookups.reload,
     record: id ? record.data : null,
     editorKey: id ?? `new:${location.key}`,
+    beforeData: extra?.data ?? null,
   })
 }

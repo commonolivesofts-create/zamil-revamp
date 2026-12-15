@@ -1,5 +1,4 @@
 
-import '@/styles/hr-talent-dashboard.css'
 import '@/styles/HrDashboardSkeleton.css'
 
 function Block({ width, height, className = '' }) {
@@ -238,10 +237,8 @@ export default function TalentDashboardSkeleton() {
       aria-label="Loading talent dashboard"
       aria-busy="true"
     >
-      <div aria-hidden="true">
-        <MastheadSkeleton />
-        <LowerPanelsSkeleton />
-      </div>
+      <MastheadSkeleton />
+      <LowerPanelsSkeleton />
     </div>
   )
 }

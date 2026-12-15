@@ -17,9 +17,15 @@ import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 // Loads data for `key` (null = nothing to load). A new key or reload() aborts
 // the previous request; a late response never replaces a newer one. While the
 // same key reloads, the previous data stays visible (`refreshing`); data for a
-// different key (another user, role or filter) is never shown.
+// different key (another user, role or filter) is never shown unless the caller
+// opts in with `keepPreviousData` (reports and dashboards keep their rows while
+// a filter, sort, page or refresh loads, with `refreshing` marked true).
 // Returns { status: idle | loading | ready | error, data, error, refreshing, reload }.
-export function useResource(key, load, { preserveDataOnError = false } = {}) {
+export function useResource(
+  key,
+  load,
+  { preserveDataOnError = false, keepPreviousData = false } = {},
+) {
   const [request] = useState(createLatestRequest)
   const loadRef = useRef(load)
   const [version, setVersion] = useState(0)
@@ -86,6 +92,17 @@ export function useResource(key, load, { preserveDataOnError = false } = {}) {
       status: 'ready',
       error: null,
       refreshing: true,
+      reload,
+      resourceKey: key,
+    }
+  // Opt-in: keep the last rows/cards visible while a different query key loads.
+  if (keepPreviousData && result.status === 'ready' && result.data !== null)
+    return {
+      ...result,
+      status: 'ready',
+      error: null,
+      refreshing: true,
+      stale: true,
       reload,
       resourceKey: key,
     }
