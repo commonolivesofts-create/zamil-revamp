@@ -1,6 +1,6 @@
 import { ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { enDate } from '@/features/hr/recruitment/shared/hrFormat.js'
+import { enDate, initials } from '@/features/hr/recruitment/shared/hrFormat.js'
 import { addDays, dayWindows } from '@/features/hr/recruitment/shared/insightDates.js'
 import { Pill } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import { InsightReport } from '@/features/hr/recruitment/shared/components/InsightReport.jsx'
@@ -18,6 +18,7 @@ import { FORM_PATHS } from '../shared/employeeServicesPaths.js'
 import { STATUS_TEXT, STATUS_TONE } from '../shared/formRecords.js'
 import { formatSar } from './ideaModel.js'
 import { ideaDemo, ideaService } from './ideaService.js'
+import { IdeaDetails } from './IdeaDetails.jsx'
 
 const WEEKS = 8
 const CREATE = Object.freeze({
@@ -225,6 +226,9 @@ function insight(options) {
   ]
   const summary = (row) => ({
     heading: row.title,
+    eyebrow: 'Idea',
+    avatar: initials(row.employeeName),
+    meta: row.idNo ? `${row.idNo}${row.divisionName ? ` · ${row.divisionName}` : ''}` : null,
     pill: statusPill(row),
     facts: [
       ['Employee', `${row.employeeName} · #${row.employeeNumber}`],
@@ -272,6 +276,8 @@ export default function IdeaReportPage() {
             cards={report.cards}
             groups={report.groups}
             summary={report.summary}
+            resizableDrawer
+            renderDetail={(row) => <IdeaDetails row={row} />}
             defaultSort={{ key: '', order: '' }}
             numberOf={(row) => row.idNo}
             rowKey={(row) => row.ideaId}

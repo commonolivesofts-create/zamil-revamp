@@ -3,6 +3,7 @@
 
 export const INSIGHT_TEXT = Object.freeze({
   updated: (time) => `Updated ${time}`,
+  updating: 'Updating…',
   filter: 'Filters',
   refresh: 'Refresh',
   print: 'Print',

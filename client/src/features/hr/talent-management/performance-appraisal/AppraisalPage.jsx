@@ -79,6 +79,9 @@ const signatureOf = (value) => {
 export default function AppraisalPage() {
   useEmployeeServicesUser()
   const T = EN_TEXT
+  // The team of the first review period is part of opening the form, so it
+  // loads inside RecruitmentLoader. The loader keeps its one page skeleton
+  // until the team is ready; the form itself never draws a second one.
   return (
     <RecruitmentLoader
       current="appraisal"
@@ -90,9 +93,23 @@ export default function AppraisalPage() {
       param="appraisalId"
       load={service.getById}
       loadLookups={loadLookups}
+      beforeReadyKey={(lookups, record) => {
+        const periodCode = record?.periodCode ?? lookups.periods[0].code
+        return `hr-appraisal-team:${periodCode}`
+      }}
+      beforeReadyLoad={(lookups, record) => {
+        const periodCode = record?.periodCode ?? lookups.periods[0].code
+        return (signal) => hrEmployeeServices.performance.team(periodCode, { signal })
+      }}
     >
-      {({ lookups, record, editorKey }) => (
-        <AppraisalEditor key={editorKey} lookups={lookups} record={record} />
+      {({ lookups, record, editorKey, beforeData }) => (
+        <AppraisalForm
+          key={editorKey}
+          lookups={lookups}
+          record={record}
+          initialTeam={beforeData}
+          initialPeriod={record?.periodCode ?? lookups.periods[0].code}
+        />
       )}
     </RecruitmentLoader>
   )
@@ -112,32 +129,9 @@ function FieldSkeleton({ count }) {
   ))
 }
 
-// The team (and the appraiser) of the first review period loads before the form.
-function AppraisalEditor({ lookups, record }) {
-  const T = EN_TEXT
-  const periodCode = record?.periodCode ?? lookups.periods[0].code
-  const team = useResource(`hr-appraisal-team:${periodCode}`, loadTeam(periodCode))
-  if (team.status !== 'ready') {
-    return (
-      <div className="zrv-hr zrv-hr--appraisal zrv-hr--compact">
-        <div className="zrv-admin-panel">
-          <ResourceState resource={team} label={T.employeeStep.loadingTeam} empty={C.list.empty}>
-            {() => null}
-          </ResourceState>
-        </div>
-      </div>
-    )
-  }
-  return (
-    <AppraisalForm
-      lookups={lookups}
-      record={record}
-      initialTeam={team.data}
-      initialPeriod={periodCode}
-    />
-  )
-}
-
+// The team (and the appraiser) of the first review period loads before the form
+// opens, inside RecruitmentLoader, and arrives here as `initialTeam`. This
+// component never draws a second page skeleton for it.
 function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
   const navigate = useNavigate()
   const permissions = usePermissions()
@@ -436,7 +430,12 @@ function AppraisalForm({ lookups, record, initialTeam, initialPeriod }) {
     },
     { icon: 'save', label: T.submit, onClick: requestSubmit, disabled: locked || editor.pending },
     { icon: 'file-plus', label: T.tools.newAppraisal, onClick: () => leave(BASE) },
-    { icon: 'printer', label: T.common.print, onClick: () => window.print(), visible: Boolean(saved) && !editor.pending },
+    {
+      icon: 'printer',
+      label: T.common.print,
+      onClick: () => window.print(),
+      visible: Boolean(saved) && !editor.pending,
+    },
   ].filter((tool) => tool.visible === undefined || tool.visible)
   const doneSteps = [
     Boolean(employee),

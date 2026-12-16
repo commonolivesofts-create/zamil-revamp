@@ -133,7 +133,10 @@ test('InsightReport uses the shared responsive report layout', async () => {
 
 test('RecruitmentLoader options: flow, identify and breadcrumb keep the recruitment defaults', async () => {
   const loader = (await read(`${SHARED}RecruitmentLoader.jsx`)).replace(/\s+/g, ' ')
-  assert.match(loader, /flow = true, identify = identifyDemoUser, breadcrumb, children,/)
+  assert.match(
+    loader,
+    /flow = true, identify = identifyDemoUser, breadcrumb, beforeReadyKey, beforeReadyLoad, children,/,
+  )
   assert.match(loader, /\{flow && <FlowNav current=\{current\} \/>\}/)
   assert.match(
     loader,

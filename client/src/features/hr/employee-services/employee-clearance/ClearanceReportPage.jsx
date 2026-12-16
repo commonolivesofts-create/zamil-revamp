@@ -1,4 +1,4 @@
-import { enDate } from '@/features/hr/recruitment/shared/hrFormat.js'
+import { enDate, initials } from '@/features/hr/recruitment/shared/hrFormat.js'
 import { monthRanges } from '@/features/hr/recruitment/shared/insightDates.js'
 import { Pill } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import { InsightReport } from '@/features/hr/recruitment/shared/components/InsightReport.jsx'
@@ -15,6 +15,7 @@ import { EMPLOYEE_SERVICES_BREADCRUMB } from '../shared/esCommonText.js'
 import { CLEARANCE_PATHS } from '../shared/employeeServicesPaths.js'
 import { RECORD_STATUSES, STATUS_TEXT, STATUS_TONE } from '../shared/formRecords.js'
 import { clearanceService } from './clearanceService.js'
+import { ClearanceDetails } from './ClearanceDetails.jsx'
 
 const MONTHS = 6
 const CREATE = Object.freeze({
@@ -200,11 +201,18 @@ export default function ClearanceReportPage() {
       numberOf={(row) => row.referenceNo || row.clearanceId}
       rowKey={(row) => row.clearanceId}
       pathOf={(row) => `${CLEARANCE_PATHS.form}/${row.clearanceId}`}
+      resizableDrawer
+      renderDetail={(row) => <ClearanceDetails row={row} />}
       validate={(draft) =>
         draft.empNo && !/^\d+$/.test(draft.empNo) ? { empNo: 'Enter digits only.' } : {}
       }
       summary={(row) => ({
         heading: row.employeeName,
+        eyebrow: 'Employee clearance',
+        avatar: initials(row.employeeName),
+        meta: row.referenceNo
+          ? `${row.referenceNo}${row.department ? ` · ${row.department}` : ''}`
+          : null,
         pill: statusPill(row),
         facts: [
           ['Reference No', row.referenceNo],

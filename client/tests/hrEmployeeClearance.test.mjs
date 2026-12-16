@@ -421,6 +421,7 @@ test('source: live API only, no browser storage, routed, permission-gated writes
   const dir = new URL('../src/features/hr/employee-services/employee-clearance/', import.meta.url)
   const files = await readdir(dir)
   assert.deepEqual(files.sort(), [
+    'ClearanceDetails.jsx',
     'ClearancePage.jsx',
     'ClearancePrintSheet.jsx',
     'ClearanceReportPage.jsx',

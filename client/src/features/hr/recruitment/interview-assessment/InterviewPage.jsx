@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
 import { ConfirmDialog } from '@/features/security-administration/components/AdminUi.jsx'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
 import { deleteFeedback, recordFeedback } from '@/components/feedback/actionFeedback.js'
@@ -188,7 +187,9 @@ function InterviewEditor({
 
   const lookupNotice =
     lookupStatus === 'loading' ? (
-      <ContentSkeleton variant="inline" label="Preparing interview options" />
+      <p className="zrv-admin-state" role="status">
+        Preparing interview options…
+      </p>
     ) : lookupGlobalError ? (
       <div className="zrv-global-error-slot">
         <GlobalErrorScreen inline onRetry={reloadLookups} retryAll={false} />

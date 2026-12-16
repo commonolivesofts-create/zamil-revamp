@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import { enDate } from '@/features/hr/recruitment/shared/hrFormat.js'
+import { enDate, initials } from '@/features/hr/recruitment/shared/hrFormat.js'
+import { RecordChangeDetails } from './RecordChangeDetails.jsx'
 import { monthRanges } from '@/features/hr/recruitment/shared/insightDates.js'
 import { Pill } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import { InsightReport } from '@/features/hr/recruitment/shared/components/InsightReport.jsx'
@@ -293,6 +294,11 @@ export default function RecordChangeRequestsPage() {
       pathOf={(row) => `${RECORD_CHANGE_BASE}/${row.requestId}`}
       summary={(row) => ({
         heading: row.employeeName,
+        eyebrow: T.title,
+        avatar: initials(row.employeeName),
+        meta: row.requestNumber
+          ? `${row.requestNumber} · ${row.department || ''}`.replace(/ · $/, '')
+          : null,
         pill: statusPill(row),
         facts: [
           [L.columns.empNo, row.employeeNumber],
@@ -307,6 +313,8 @@ export default function RecordChangeRequestsPage() {
           [L.columns.pendingAt, row.pendingAt],
         ],
       })}
+      resizableDrawer
+      renderDetail={(row) => <RecordChangeDetails row={row} />}
     />
   )
 }
