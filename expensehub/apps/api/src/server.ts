@@ -1,7 +1,5 @@
 // API entry point: load .env → validate config → start Express → shut down cleanly.
 import { createApp } from './app';
-import { hashPassword } from './auth/password';
-import { DEV_PASSWORD } from './data/seed/demo-users';
 import { bootstrapLive } from './data/seed/live';
 import { ConfigError, loadConfig, loadDotEnv, type AppConfig } from './config';
 import { createDataLayer, type DataLayer } from './data';
@@ -43,17 +41,12 @@ try {
 
 const services = buildServices({ config, data, logger });
 if (config.fusion.mode === 'live') {
-  // D-50: first live start — sync people and accounts from Fusion, create users and admins.
+  // D-50: first live start — sync people and accounts from Fusion and create users.
   try {
     await bootstrapLive({
       data,
       jobs: services.jobs,
       logger,
-      // Dev convenience: everyone can sign in with DEV_PASSWORD; production uses reset links.
-      passwordHash: config.isProduction
-        ? null
-        : await hashPassword(DEV_PASSWORD, config.auth.bcryptCost),
-      adminPersonNumbers: config.fusion.bootstrapAdmins,
     });
   } catch (err) {
     logger.error({ err }, 'live bootstrap failed — check the Fusion connection');

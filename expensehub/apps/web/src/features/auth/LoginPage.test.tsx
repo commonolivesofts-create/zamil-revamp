@@ -24,7 +24,6 @@ const routes = [
 ];
 
 const devUsers = json(200, {
-  password: 'ExpenseHub2026',
   users: [
     {
       personNumber: '1009',
@@ -40,67 +39,16 @@ const devUsers = json(200, {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('LoginPage', () => {
-  it('validates before calling the API', async () => {
-    const fetchMock = mockApi({
-      'GET /api/v1/auth/me': unauthenticated,
-      'POST /api/v1/auth/sso': unauthenticated,
-      'GET /api/v1/auth/dev-users': () => devUsers,
-    });
-    renderRoutes(routes, '/login');
-    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByText('Enter your person number')).toBeInTheDocument();
-    expect(screen.getByText('Enter your password')).toBeInTheDocument();
-    expect(
-      fetchMock.mock.calls.some(
-        ([input, init]) =>
-          init?.method === 'POST' &&
-          new URL(String(input), 'http://localhost').pathname === '/api/v1/auth/login',
-      ),
-    ).toBe(false);
-  });
-
-  it('shows the API message when sign-in fails', async () => {
+  it('offers Zamil sign-in only: no password form (2026-12-16)', async () => {
     mockApi({
       'GET /api/v1/auth/me': unauthenticated,
       'POST /api/v1/auth/sso': unauthenticated,
       'GET /api/v1/auth/dev-users': () => devUsers,
-      'POST /api/v1/auth/login': () =>
-        json(401, {
-          error: { code: 'UNAUTHENTICATED', message: 'Invalid person number or password.' },
-        }),
     });
     renderRoutes(routes, '/login');
-    await userEvent.type(await screen.findByLabelText('Person number'), '1011');
-    await userEvent.type(screen.getByLabelText('Password'), 'wrong');
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Invalid person number or password.',
-    );
-  });
-
-  it('signs in with the CSRF header and goes to the page asked for', async () => {
-    const fetchMock = mockApi({
-      'GET /api/v1/auth/me': unauthenticated,
-      'POST /api/v1/auth/sso': unauthenticated,
-      'GET /api/v1/auth/dev-users': () => devUsers,
-      'POST /api/v1/auth/login': () => json(200, meFixture()),
-    });
-    renderRoutes(routes, '/login?next=%2Freports');
-    await userEvent.type(await screen.findByLabelText('Person number'), '1011');
-    await userEvent.type(screen.getByLabelText('Password'), 'ExpenseHub2026');
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByText('Reports page')).toBeInTheDocument();
-
-    const [, init] = fetchMock.mock.calls.find(
-      ([input, request]) =>
-        request?.method === 'POST' &&
-        new URL(String(input), 'http://localhost').pathname === '/api/v1/auth/login',
-    )!;
-    expect(JSON.parse(String(init!.body))).toEqual({
-      username: '1011',
-      password: 'ExpenseHub2026',
-    });
-    expect(new Headers(init!.headers).get('X-Requested-With')).toBe('ExpenseHub');
+    expect(await screen.findByRole('button', { name: 'Sign in with Zamil' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Person number')).not.toBeInTheDocument();
   });
 
   it('uses an existing Zamil session without asking for a password, in one round trip', async () => {
@@ -139,11 +87,10 @@ describe('LoginPage', () => {
       'POST /api/v1/auth/sso': unauthenticated,
       'GET /api/v1/auth/dev-users': () => devUsers,
       'POST /api/v1/auth/dev-login': () =>
-        json(200, meFixture({ capabilities: ['EMPLOYEE', 'SYS_ADMIN'] })),
+        json(200, meFixture({ permissions: ['EXPENSE_HUB.SETUP:MANAGE'] })),
     });
     renderRoutes(routes, '/login');
-    expect(await screen.findByText('ExpenseHub2026')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Yousef Al-Malki/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Yousef Al-Malki/ }));
     expect(await screen.findByText('Home page')).toBeInTheDocument();
   });
 });

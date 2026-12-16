@@ -1,12 +1,8 @@
 // D-35: 16 demo users, one per role and scenario across IPP/FPP/APP. Used by the seed and by
-// the dev quick-login picker (M2). All people are fictional.
-import type { BusinessUnit } from '@expensehub/shared';
-
-/**
- * Shared password of every demo user (D-33). Shown on the dev quick-login panel only;
- * the Oracle production schema is never seeded with demo users.
- */
-export const DEV_PASSWORD = 'ExpenseHub2026';
+// the dev quick-login picker (M2). All people are fictional. Sign-in is the Zamil session; in
+// development the quick login signs in as a demo user, whose `roles` stand in for the roles
+// granted in Security Administration.
+import type { BusinessUnit, HubRole } from '@expensehub/shared';
 
 export interface DemoUser {
   personNumber: string;
@@ -14,6 +10,8 @@ export interface DemoUser {
   businessUnit: BusinessUnit;
   /** What this user is for when testing. */
   scenario: string;
+  /** Security Administration roles this persona stands for (quick login only). */
+  roles?: HubRole[];
 }
 
 export const DEMO_USERS: DemoUser[] = [
@@ -46,18 +44,21 @@ export const DEMO_USERS: DemoUser[] = [
     persona: 'Accountant · IPP/APP',
     businessUnit: 'IPP',
     scenario: 'Audit step (OQ-03) for IPP and APP',
+    roles: ['ACCOUNTANT'],
   },
   {
     personNumber: '1006',
     persona: 'Accountant · FPP',
     businessUnit: 'FPP',
     scenario: 'Audit step for FPP; backup for IPP and APP',
+    roles: ['ACCOUNTANT'],
   },
   {
     personNumber: '1007',
     persona: 'Finance AP',
     businessUnit: 'IPP',
     scenario: 'Send to Payables, Quick Pay queue',
+    roles: ['FINANCE_AP'],
   },
   {
     personNumber: '1008',
@@ -70,6 +71,7 @@ export const DEMO_USERS: DemoUser[] = [
     persona: 'System Admin',
     businessUnit: 'IPP',
     scenario: 'Setup screens, integration monitor',
+    roles: ['ADMIN'],
   },
   {
     personNumber: '1010',

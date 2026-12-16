@@ -5,7 +5,6 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { RequireAuth, RequireNav } from './components/auth/RequireAuth';
 import { AppShell } from './components/shell/AppShell';
 import { LoginPage } from './features/auth/LoginPage';
-import { ResetPage } from './features/auth/ResetPage';
 import { NotFoundPage } from './features/errors/NotFoundPage';
 import { HomePage } from './features/home/HomePage';
 import { SetupLayout } from './features/setup/SetupLayout';
@@ -67,7 +66,6 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
-  { path: '/reset', element: <ResetPage /> },
   ...devRoutes,
   {
     element: <RequireAuth />,

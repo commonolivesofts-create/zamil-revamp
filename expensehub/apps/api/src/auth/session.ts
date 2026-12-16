@@ -5,6 +5,10 @@ import { SignJWT, jwtVerify } from 'jose';
 import type { Clock } from '../lib/dates';
 
 export const SESSION_COOKIE = 'eh_session';
+/** `ph` of a dev quick-login session (there are no local passwords). */
+export const QUICK_SESSION = 'quick';
+/** `ph` of a Zamil SSO session. */
+export const SSO_SESSION = 'sso';
 export const SESSION_ABSOLUTE_SECONDS = 8 * 60 * 60;
 export const SESSION_IDLE_SECONDS = 30 * 60;
 /** Re-issue the cookie at most once a minute. */
@@ -15,9 +19,9 @@ export interface SessionClaims {
   personId: number;
   /** Absolute expiry (epoch seconds), fixed at sign-in. */
   abs: number;
-  /** Password fingerprint (see password.ts). */
+  /** How the session was made: SSO_SESSION or QUICK_SESSION (dev). */
   ph: string;
-  /** Authenticated by the host Zamil session; local password changes do not revoke this session. */
+  /** Authenticated by the host Zamil session. */
   provider?: 'zamil';
   iat: number;
   exp: number;

@@ -4,6 +4,7 @@ import {
   parseSar,
   type ApprovalRuleDto,
   type AuditRuleDto,
+  type BuScopeDto,
   type ExpenseTypeDto,
   type Halalas,
   type RoleAssignmentDto,
@@ -12,6 +13,7 @@ import {
 import type {
   ApprovalRuleRow,
   AuditRuleRow,
+  BuScopeRow,
   EmployeeRow,
   ExpenseTypeRow,
   RoleAssignmentRow,
@@ -95,6 +97,17 @@ export function isCurrent(
   today: string,
 ): boolean {
   return row.startDate <= today && (row.endDate === null || row.endDate >= today);
+}
+
+export function buScopeDto(row: BuScopeRow, employee: EmployeeRow | undefined): BuScopeDto {
+  return {
+    scopeId: row.scopeId,
+    personId: row.personId,
+    personNumber: employee?.personNumber ?? '?',
+    fullName: employee?.fullName ?? `Person ${row.personId}`,
+    businessUnit: row.businessUnit,
+    createdAt: row.createdAt,
+  };
 }
 
 export function roleAssignmentDto(

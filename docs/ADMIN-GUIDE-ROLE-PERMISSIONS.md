@@ -81,8 +81,12 @@ Opening a hub needs one permission, granted like any other:
   **Training Hub user**, **trainer**, **finance**, **HR Lead**, **HR administrator** and **system
   administrator**. Approval steps for "HR Lead" or "Finance" go to the members of those roles, so
   assign them here (TrainingHub's Setup only shows them).
-- Inside ExpenseHub, what a user can do is still decided by the hub itself for now; those
-  permissions move to Security Administration in a later release.
+- **ExpenseHub:** sign-in is your Zamil account only (no ExpenseHub passwords). Finance claims,
+  the Finance dashboard, payables, Quick Pays, the readiness report, Setup and integrations each
+  need their own `EXPENSE_HUB.*` permission. Own claims and approving a step assigned to you need
+  only `EXPENSE_HUB.HUB:VIEW`. Ready roles: **Expense Hub user**, **accountant**, **Finance AP** and
+  **administrator**. Which business units a Finance user covers is set inside ExpenseHub (Setup →
+  Roles & scope), and so are the approval roles (HR Manager, Finance Manager, CEO, Accountant).
 
 **Before the release that turns this on**, grant the permission to the roles that use each hub
 (for example, give `ATTENDANCE.HUB:VIEW` to the role every employee holds). Otherwise, from the

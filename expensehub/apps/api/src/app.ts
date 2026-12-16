@@ -71,7 +71,15 @@ export function createApp({ config, logger, data, services, checkDataStore }: Ap
 
   const api = express.Router();
   api.use(requireAppHeader);
-  api.use(authenticate({ data, sessions: s.sessions, clock: s.clock, zamil: s.zamil }));
+  api.use(
+    authenticate({
+      data,
+      sessions: s.sessions,
+      clock: s.clock,
+      zamil: s.zamil,
+      devQuickLogin: config.auth.devQuickLogin,
+    }),
+  );
   api.use(
     healthRoutes({
       config,

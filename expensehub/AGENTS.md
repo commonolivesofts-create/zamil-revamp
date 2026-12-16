@@ -32,7 +32,7 @@ ExpenseHub is the employee expense-claim web app for Zamil Plastic Industries (I
 | `npm test` | Unit, service and API tests (fresh in-memory store per test) |
 | `npm run samples` | Write demo receipts (valid ZATCA QR PNG + PDF, invalid QR, no-QR for OCR) to `docs/samples/` |
 | `npm run e2e` | Playwright smoke tests (first time: `npx playwright install chromium` in `apps/web`) |
-| `npm run build` | Production web build; fails if dev-only code (quick-login, dev mail, demo password) leaks into it |
+| `npm run build` | Production web build; fails if dev-only code (quick-login, dev mail) leaks into it |
 | `npm run lint` · `npm run typecheck` · `npm run format` | Quality gates — must pass before a milestone closes |
 | `npm run backup` | Zip source + `storage/` to `backups/expensehub-YYYYMMDD-HHmm.zip` |
 | `npm run db:migrate` · `db:seed` · `db:reset-dev` | **M8 only** — Oracle ADW (`DATA_MODE=oracle`), schema `XXZP`, `EH_*` objects only (D-43) |
@@ -41,4 +41,4 @@ ExpenseHub is the employee expense-claim web app for Zamil Plastic Industries (I
 | `npm run docs:bip` | Rebuilds `docs/BIP-SETUP.html` from `fusion/bip/` (edit the `.sql` files, then run this) |
 
 ## Dev sign-in
-16 seeded demo users (D-35, person numbers 1001–1016) cover every role across IPP/FPP/APP; all share the dev password `ExpenseHub2026`. In development the login page has a **quick-login picker** (dev only, compiled out of production builds). It signs in as a real seeded user — it is not a role switcher. Password links and other emails appear on the dev Mail page (`/dev/mail`). Mock Fusion Payables invoices are moved through validated / paid / cancelled / voided on the dev **Fusion simulator** (`/dev/fusion`, D-36).
+16 seeded demo users (D-35, person numbers 1001–1016) cover every role across IPP/FPP/APP. Sign-in is Zamil SSO only — there are no passwords (D-59). In development the login page has a **quick-login picker** (dev only, compiled out of production builds). It signs in as a real seeded user with that user's approval roles; the persona's hub role (`roles` in `data/seed/demo-users.ts`) stands in for its Security Administration permissions — it is not a role switcher. Emails appear on the dev Mail page (`/dev/mail`). Mock Fusion Payables invoices are moved through validated / paid / cancelled / voided on the dev **Fusion simulator** (`/dev/fusion`, D-36).

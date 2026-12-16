@@ -3,16 +3,17 @@
 export const BUSINESS_UNITS = ['IPP', 'FPP', 'APP'] as const;
 export type BusinessUnit = (typeof BUSINESS_UNITS)[number];
 
-/** TRD §5. EMPLOYEE is implicit for every active employee and never stored. */
+/**
+ * TRD §5, as changed on 2026-12-16 (hub unification, Phase 2): the roles assigned in ExpenseHub
+ * are only the approval-step roles, per business unit, until Workflow Manager V2 routes the
+ * approvals. What a user may do (Finance AP, administration, ...) comes from EXPENSE_HUB
+ * permissions in Security Administration (permissions.ts). EMPLOYEE is implicit and never stored.
+ */
 export const ASSIGNABLE_ROLES = [
   'APPROVER_HR',
   'APPROVER_FIN_MGR',
   'APPROVER_CEO',
   'ACCOUNTANT',
-  'FINANCE_AP',
-  'PETTY_CASHIER',
-  'CARD_ADMIN',
-  'SYS_ADMIN',
 ] as const;
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 export type RoleCode = 'EMPLOYEE' | AssignableRole;

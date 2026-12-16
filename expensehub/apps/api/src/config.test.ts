@@ -86,8 +86,15 @@ describe('loadConfig', () => {
       FUSION_BASE_URL: 'https://pod.fa.example.oraclecloud.com',
       FUSION_USER: 'u',
       FUSION_PASSWORD: 'p',
+      ZAMIL_AUTH_API_BASE_URL: 'https://zamil.example.com/api/v1',
     });
     expect(config.auth.devQuickLogin).toBe(false);
+  });
+
+  it('requires the Zamil sign-in server in production (no local passwords)', () => {
+    expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(
+      /ZAMIL_AUTH_API_BASE_URL/,
+    );
   });
 
   it('rejects unknown modes', () => {

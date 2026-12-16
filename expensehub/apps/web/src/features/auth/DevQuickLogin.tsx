@@ -1,8 +1,8 @@
 // D-33 dev-only quick sign-in as any seeded demo user (D-35). Loaded only in dev builds and
 // only shown when the API exposes /auth/dev-users. It signs in as a real user with that
-// user's real roles — it is not a role switcher.
-import { Check, Copy, Zap } from 'lucide-react';
-import { useState } from 'react';
+// user's real approval roles; the persona's hub role stands in for Security Administration
+// grants. It is not a role switcher.
+import { Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '../../components/ui/Avatar';
 import { Card } from '../../components/ui/Card';
@@ -15,22 +15,11 @@ export default function DevQuickLogin({ onSignedIn }: { onSignedIn: () => void }
   const { t } = useTranslation();
   const users = useDevUsers();
   const devLogin = useDevLogin();
-  const [copied, setCopied] = useState(false);
 
   if (users.isError) {
     return <p className="mt-8 text-center text-xs text-muted">{t('login.devUnavailable')}</p>;
   }
   if (!users.data) return null;
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(users.data.password);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard blocked: the password is visible anyway.
-    }
-  };
 
   return (
     <Card className="mt-8 overflow-hidden" data-testid="dev-quick-login">
@@ -43,24 +32,6 @@ export default function DevQuickLogin({ onSignedIn }: { onSignedIn: () => void }
           <p className="mt-0.5 text-xs text-muted">{t('login.devHint')}</p>
         </div>
         <Tag tone="warn">{t('common.devOnly')}</Tag>
-      </div>
-      <div className="flex items-center gap-2 border-b border-border bg-surface-2/60 px-4 py-2 text-xs text-muted">
-        {t('login.devPassword')}
-        <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-ink ring-1 ring-border">
-          {users.data.password}
-        </code>
-        <button
-          type="button"
-          onClick={() => void copy()}
-          className="ms-auto inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium hover:text-ink"
-        >
-          {copied ? (
-            <Check aria-hidden className="size-3.5" />
-          ) : (
-            <Copy aria-hidden className="size-3.5" />
-          )}
-          {copied ? t('common.copied') : t('common.copy')}
-        </button>
       </div>
       <ul className="grid max-h-[26rem] gap-px overflow-y-auto bg-border sm:grid-cols-2">
         {users.data.users.map((user) => {

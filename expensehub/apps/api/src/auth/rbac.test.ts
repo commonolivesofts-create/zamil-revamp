@@ -1,10 +1,21 @@
-import { deriveCapabilities, type RoleGrant } from '@expensehub/shared';
+import {
+  PERMISSIONS,
+  deriveCapabilities,
+  type BusinessUnit,
+  type RoleGrant,
+} from '@expensehub/shared';
 import { describe, expect, it } from 'vitest';
 import { employee } from '../data/contract/builders';
 import type { AuthContext } from './context';
-import { canActOnStep, canViewReceipt, canViewReport, financeBusinessUnits, hasRole } from './rbac';
+import { can, canActOnStep, canViewReceipt, canViewReport, financeBusinessUnits } from './rbac';
 
-function auth(personId: number, roles: RoleGrant[] = [], isLineManager = false): AuthContext {
+function auth(
+  personId: number,
+  roles: RoleGrant[] = [],
+  isLineManager = false,
+  permissions: string[] = [],
+  businessUnits: BusinessUnit[] = [],
+): AuthContext {
   return {
     userId: personId,
     personId,
@@ -12,7 +23,8 @@ function auth(personId: number, roles: RoleGrant[] = [], isLineManager = false):
     roles,
     isLineManager,
     capabilities: deriveCapabilities(roles, isLineManager),
-    passwordFingerprint: 'x',
+    businessUnits,
+    permissions,
   };
 }
 
@@ -26,26 +38,24 @@ const step = (
   originalAssignee: extra.originalAssignee ?? null,
 });
 
-describe('hasRole / financeBusinessUnits', () => {
-  const accountant = auth(5, [
-    { role: 'ACCOUNTANT', businessUnit: 'IPP', isBackup: false },
-    { role: 'ACCOUNTANT', businessUnit: 'APP', isBackup: false },
-  ]);
-
-  it('matches a BU grant, and a null grant covers every BU', () => {
-    expect(hasRole(accountant, 'ACCOUNTANT', 'IPP')).toBe(true);
-    expect(hasRole(accountant, 'ACCOUNTANT', 'FPP')).toBe(false);
-    expect(hasRole(accountant, 'ACCOUNTANT')).toBe(true);
-    const ap = auth(7, [{ role: 'FINANCE_AP', businessUnit: null, isBackup: false }]);
-    expect(hasRole(ap, 'FINANCE_AP', 'FPP')).toBe(true);
-    expect(financeBusinessUnits(ap)).toEqual(['IPP', 'FPP', 'APP']);
+describe('financeBusinessUnits', () => {
+  it('is the BU scope for holders of CLAIMS:VIEW', () => {
+    const accountant = auth(5, [], false, [PERMISSIONS.CLAIMS_VIEW], ['IPP', 'APP']);
+    expect(financeBusinessUnits(accountant)).toEqual(['IPP', 'APP']);
   });
 
-  it('derives Finance BUs from FINANCE_AP / ACCOUNTANT only', () => {
-    expect(financeBusinessUnits(accountant)).toEqual(['IPP', 'APP']);
+  it('is empty without CLAIMS:VIEW, whatever the scope', () => {
     expect(
-      financeBusinessUnits(auth(9, [{ role: 'SYS_ADMIN', businessUnit: null, isBackup: false }])),
+      financeBusinessUnits(auth(9, [], false, [PERMISSIONS.SETUP_MANAGE], ['IPP', 'FPP', 'APP'])),
     ).toEqual([]);
+  });
+});
+
+describe('can', () => {
+  it('matches any one of the options', () => {
+    const user = auth(5, [], false, [PERMISSIONS.SETUP_VIEW]);
+    expect(can(user, PERMISSIONS.SETUP_MANAGE, PERMISSIONS.SETUP_VIEW)).toBe(true);
+    expect(can(user, PERMISSIONS.SETUP_MANAGE)).toBe(false);
   });
 });
 
@@ -63,7 +73,7 @@ describe('canViewReport (API §1: Own, step assignee past/current, Fin for the B
   });
 
   it('allows Finance only for their BUs', () => {
-    const fppAcct = auth(6, [{ role: 'ACCOUNTANT', businessUnit: 'FPP', isBackup: false }]);
+    const fppAcct = auth(6, [], false, [PERMISSIONS.CLAIMS_VIEW], ['FPP']);
     expect(canViewReport(fppAcct, report, noSteps)).toBe(false);
     expect(canViewReport(fppAcct, { ...report, businessUnit: 'FPP' }, noSteps)).toBe(true);
   });
@@ -72,7 +82,7 @@ describe('canViewReport (API §1: Own, step assignee past/current, Fin for the B
     expect(canViewReport(auth(12), report, [step(10)])).toBe(false);
     expect(
       canViewReport(
-        auth(9, [{ role: 'SYS_ADMIN', businessUnit: null, isBackup: false }]),
+        auth(9, [], false, [PERMISSIONS.SETUP_MANAGE], ['IPP', 'FPP', 'APP']),
         report,
         noSteps,
       ),

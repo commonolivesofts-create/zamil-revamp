@@ -2,7 +2,6 @@
 // by createApp and by tests (which inject a MockFusionClient, a clock and a no-op sleep).
 import type { Logger } from 'pino';
 import { createZamilClient, type ZamilClient, type ZamilClientOptions } from '@zamil/hub-kit/zamil';
-import { LocalAuthProvider } from './auth/provider';
 import { SessionService } from './auth/session';
 import type { AppConfig } from './config';
 import type { DataLayer } from './data/ports';
@@ -92,9 +91,8 @@ export function buildServices(deps: {
   const clock = deps.clock ?? systemClock;
 
   const sessions = new SessionService(config.session.secret, config.isProduction, clock);
-  // OQ-22 proposal: local accounts; an Entra ID provider plugs in here later.
-  const provider = new LocalAuthProvider(data, clock, config.auth.bcryptCost);
-  const auth = new AuthService({ data, provider, config, clock });
+  // Sign-in is the Zamil session (supersedes the OQ-22 local accounts, 2026-12-16).
+  const auth = new AuthService({ data, config, clock });
 
   const fusionClient =
     deps.fusionClient ??

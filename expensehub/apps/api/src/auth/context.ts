@@ -1,23 +1,31 @@
-// Who is signed in: user + HCM employee + active role grants + capabilities.
-// Loaded from the repositories on every request, so role changes apply at once.
-import { deriveCapabilities, type Capability, type RoleGrant } from '@expensehub/shared';
+// Who is signed in: user + HCM employee + approval-role grants + capabilities + business-unit
+// scope, loaded from the repositories on every request (changes apply at once), and the
+// EXPENSE_HUB permissions the session middleware adds (Security Administration).
+import {
+  ASSIGNABLE_ROLES,
+  BUSINESS_UNITS,
+  deriveCapabilities,
+  type BusinessUnit,
+  type Capability,
+  type RoleGrant,
+} from '@expensehub/shared';
 import type { EmployeeRow, IsoDate } from '../data/entities';
 import type { Repos } from '../data/ports';
-import { passwordFingerprint } from './password';
 import type { SessionTimes } from './session';
 
 export interface AuthContext {
   userId: number;
   personId: number;
   employee: EmployeeRow;
+  /** Approval-step roles held in ExpenseHub (routing only). */
   roles: RoleGrant[];
   isLineManager: boolean;
   capabilities: Capability[];
-  /** See password.ts — must match the session claim. */
-  passwordFingerprint: string;
+  /** Business units the user's Finance and setup permissions cover. */
+  businessUnits: BusinessUnit[];
   session?: SessionTimes;
-  /** Effective EXPENSE_HUB permission keys from Security Administration (Zamil sessions only). */
-  permissions?: readonly string[];
+  /** Effective EXPENSE_HUB permission keys (set by the session middleware). */
+  permissions: readonly string[];
 }
 
 declare module 'express-serve-static-core' {
@@ -27,7 +35,7 @@ declare module 'express-serve-static-core' {
   }
 }
 
-/** Active user of an active employee, or null. */
+/** Active user of an active employee, or null. Permissions start empty. */
 export async function loadAuthContext(
   repos: Repos,
   userId: number,
@@ -40,11 +48,18 @@ export async function loadAuthContext(
 
   const roles: RoleGrant[] = (await repos.roleAssignments.listByPerson(user.personId))
     .filter((a) => a.startDate <= today && (a.endDate === null || a.endDate >= today))
+    // Rows of the retired function roles (old dev data) are ignored.
+    .filter((a) => (ASSIGNABLE_ROLES as readonly string[]).includes(a.roleCode))
     .map((a) => ({ role: a.roleCode, businessUnit: a.businessUnit, isBackup: a.isBackup === 'Y' }));
 
   const isLineManager = (await repos.employees.listBySupervisor(user.personId)).some(
     (e) => e.active === 'Y',
   );
+
+  const scope = await repos.buScopes.listByPerson(user.personId);
+  const businessUnits = scope.some((s) => s.businessUnit === null)
+    ? [...BUSINESS_UNITS]
+    : BUSINESS_UNITS.filter((bu) => scope.some((s) => s.businessUnit === bu));
 
   return {
     userId: user.userId,
@@ -53,6 +68,7 @@ export async function loadAuthContext(
     roles,
     isLineManager,
     capabilities: deriveCapabilities(roles, isLineManager),
-    passwordFingerprint: passwordFingerprint(user.passwordHash),
+    businessUnits,
+    permissions: [],
   };
 }

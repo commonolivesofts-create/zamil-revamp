@@ -2,8 +2,8 @@
 
 For developers and operators of TrainingHub, ExpenseHub and the Attendance System. It covers
 Phase 1 of the hub unification plan (Security Administration decides who may open each hub) and
-Phase 2 for the Attendance System and TrainingHub (every function needs its own permission).
-Phase 2 for ExpenseHub, and Workflow Manager V2 approvals (Phase 4), come later.
+Phase 2 for all three hubs (every function needs its own permission). Workflow Manager V2
+approvals (Phase 4) come later.
 
 ## How a request is checked
 
@@ -159,10 +159,58 @@ Rollout: register the catalogue, run the migration, deploy the main server (WF2 
 resolver) and TrainingHub together. Rolling back TrainingHub needs `02-rollback.sql` only if the
 roles themselves must go; the old API still reads `TH_USER_ROLES`, which is kept.
 
-## Known gaps (closed in Phase 2 for ExpenseHub)
+## ExpenseHub function permissions (Phase 2)
 
-- Local password and quick-login sessions in ExpenseHub are not checked against central RBAC.
-- Inside ExpenseHub, functions are still guarded by the hub's own roles.
+ExpenseHub signs in only through the Zamil session: the local password sign-in, the emailed
+set/reset password links, `AUTH_PROVIDER`, `BCRYPT_COST` and `BOOTSTRAP_ADMINS` are gone
+(ExpenseHub decision D-59, superseding D-58's local fallback and part of D-50). Production refuses to start without
+`ZAMIL_AUTH_API_BASE_URL`. The development quick sign-in remains (never in production); it gives
+a demo persona the permissions of its hub role (`roles` in `data/seed/demo-users.ts`). A session
+cookie from before the change is cleared on its next request.
+
+A permission says **what** a user may do. **Which business units** it covers comes from the
+user's business-unit scope, kept in ExpenseHub (`eh_user_bu_scope`, Setup → Roles & scope), because
+Security Administration has no data-scope dimension yet. Changing a scope needs `SETUP:MANAGE`,
+nobody changes their own, and every change is in setup history.
+
+Row access stays in ExpenseHub and needs only `EXPENSE_HUB.HUB:VIEW`: an employee's own claims;
+the current and past assignees of an approval step (line manager, HR Manager, Finance Manager,
+CEO, the Accountant audit step). Approval roles are still assigned in ExpenseHub setup, because
+they route steps per business unit with backups; they no longer open Finance or admin pages.
+
+| Resource | Actions | What it allows |
+|---|---|---|
+| `HUB` | VIEW | Opening ExpenseHub and everything self-service |
+| `CLAIMS` | VIEW | Every report and receipt of the business units in scope |
+| `FINANCE_DASHBOARD` | VIEW | The Finance block on the home page (`/dashboards/finance`) |
+| `PAYABLES` | MANAGE | Send claims to Fusion Payables, retry, refresh status (business units in scope) |
+| `QUICK_PAYS` | MANAGE | The Quick Pay queue: invoice and exclude |
+| `PREREQUISITES` | VIEW | Employee readiness report for the business units in scope |
+| `SETUP` | VIEW, MANAGE | Setup screens, setup history and the integration log; MANAGE changes setup, approval roles and business-unit scope |
+| `INTEGRATIONS` | VIEW, RUN | Interface status; RUN starts a sync job |
+
+- A refusal is 403 `FORBIDDEN` with `details.reason = 'MISSING_PERMISSION'` and `details.required`,
+  and is logged. The web app hides menu items and buttons from `me.permissions`; `/auth/me` also
+  returns `businessUnits`.
+- Code: keys and `ROLE_PERMISSIONS` in `expensehub/packages/shared/src/permissions.ts` (a test
+  keeps them in step with `client/src/config/registry/modules/expenseHub.module.js`); guards are
+  `requirePermission` and `can` in `expensehub/apps/api/src/auth/rbac.ts`.
+- While `ZAMIL_HUB_ACCESS_ENFORCED=false`, function permissions are not checked either.
+- Interface failure emails (`SYNC_FAILED`) go to everyone with a business-unit scope.
+
+**Roles** (`server/database-changes/20261216_expensehub_roles/`, after rbac-register):
+
+| Role | Grants |
+|---|---|
+| `EXPENSE_HUB_USER` | HUB:VIEW |
+| `EXPENSE_HUB_ACCOUNTANT` | HUB, CLAIMS, FINANCE_DASHBOARD, PREREQUISITES, INTEGRATIONS:VIEW (5) |
+| `EXPENSE_HUB_FINANCE_AP` | As Accountant, plus PAYABLES and QUICK_PAYS (7) |
+| `EXPENSE_HUB_ADMIN` | HUB, PREREQUISITES, SETUP:VIEW and MANAGE, INTEGRATIONS:VIEW and RUN (6) |
+
+The administrator does not see claims and Finance does not change setup. ExpenseHub still keeps
+its data in memory (D-33), so there are no assignments to copy: assign the roles in Security
+Administration, then give each Finance user a business-unit scope in ExpenseHub. Existing local
+dev data needs `npm run data:reset` to get the demo scopes.
 
 ## Serving production builds
 
