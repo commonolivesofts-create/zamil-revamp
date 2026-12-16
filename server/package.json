@@ -12,6 +12,8 @@
     "start": "node --env-file-if-exists=.env src/server.js",
     "dev": "node scripts/dev-server.mjs",
     "db:status": "node --env-file-if-exists=.env scripts/db-status.js",
+    "db:baseline": "node --env-file-if-exists=.env scripts/db-baseline.js",
+    "db:baseline:compare": "node --env-file-if-exists=.env scripts/db-baseline.js compare",
     "db:verify-auth": "node --env-file-if-exists=.env scripts/verify-auth-sql.js",
     "db:bootstrap-test": "node --env-file-if-exists=.env scripts/bootstrap-test-rbac.js",
     "db:rbac-register": "node --env-file-if-exists=.env scripts/rbac-register.js",

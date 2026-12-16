@@ -11,6 +11,8 @@ How backend work is verified. Commands run in `server/`.
 | `npm run lint` / `npm run lint:fix` | ESLint | No |
 | `npm run format` / `npm run format:check` | Prettier | No |
 | `npm run db:status` | Standalone LOW/HIGH connectivity diagnostic with its own short-lived pools | Read-only |
+| `npm run db:baseline` | Captures row counts and highest identifiers for the tables the live HR checks touch; refuses anything but TEST | Read-only |
+| `npm run db:baseline:compare -- <file>` | Captures again and compares with a saved baseline; exits 1 on a difference | Read-only |
 | `npm run db:verify-auth` | Executes the authentication SQL read-only against the configured database | Read-only |
 | `npm run db:rbac-post-check`, `db:users-check`, `db:setup-check`, `db:phase06-check` | Read-only post/pre-checks for specific controlled TEST runs | Read-only |
 | `npm run auth:password-reminders` | Counts accounts due for password-expiry reminders; sends nothing | Read-only |
@@ -84,6 +86,9 @@ Security regression suites to keep green: `rbac-authorization.test.js`,
 
 Report these separately, with the exact commands, counts and dates. A repository change that has
 only been tested with doubles must say so explicitly ("SQL not executed against Oracle").
+
+Live TEST runs also need a restore point and a before/after baseline. The procedure and evidence
+template are in [TEST-BACKUP-AND-RESTORE.md](../testing/TEST-BACKUP-AND-RESTORE.md).
 
 ## 5. Rules
 
