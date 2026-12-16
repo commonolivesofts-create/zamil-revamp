@@ -2,6 +2,7 @@
 // definitions: dates travel as 'YYYY-MM-DD', timestamps as UTC ISO strings, flags as 'Y'/'N'.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import oracledb from 'oracledb';
+import { ZAMIL_ROLE_CODE } from '@traininghub/shared';
 import type { AppConfig } from '../config';
 import { T, toSnake, type Col, type R, type TableKey } from './tables';
 import { UniqueViolation, type FindOptions, type Store, type Where } from './store';
@@ -113,6 +114,40 @@ export class OracleStore implements Store {
       if (e.errorNum === 1)
         throw new UniqueViolation(sql.match(/(?:INTO|UPDATE|MERGE INTO)\s+(\w+)/)?.[1] ?? '?', []);
       throw err;
+    }
+  }
+
+  /**
+   * TrainingHub role members, read from Security Administration (the Zamil roles that stand for
+   * the hub roles; the same membership Workflow Manager V2 resolves). Returns null where the Zamil
+   * schema is absent (standalone installation), so the caller falls back to the local table.
+   */
+  async zamilRoleMembers(): Promise<{ personId: number; roleCode: string }[] | null> {
+    const codes = Object.entries(ZAMIL_ROLE_CODE);
+    const binds: Binds = {};
+    const cases = codes
+      .map(([hub, zamil], i) => {
+        binds[`z${i}`] = zamil;
+        binds[`h${i}`] = hub;
+        return `WHEN :z${i} THEN :h${i}`;
+      })
+      .join(' ');
+    const list = codes.map((_, i) => `:z${i}`).join(', ');
+    try {
+      const result = await this.exec<{ PERSON_ID: number; ROLE_CODE: string }>(
+        `SELECT DISTINCT t.person_id, CASE r.role_code ${cases} END AS role_code
+           FROM ${this.tableName('employees')} t
+           JOIN xx_zrv_users u ON u.employee_number = t.person_number AND u.account_status = 'ACTIVE'
+           JOIN xx_zrv_user_roles ur ON ur.user_id = u.user_id AND ur.is_active = 1
+                AND (ur.expires_at IS NULL OR ur.expires_at > SYSTIMESTAMP)
+           JOIN xx_zrv_roles r ON r.role_id = ur.role_id AND r.is_active = 1
+          WHERE r.role_code IN (${list})`,
+        binds,
+      );
+      return (result.rows ?? []).map((r) => ({ personId: Number(r.PERSON_ID), roleCode: r.ROLE_CODE }));
+    } catch (error) {
+      if ((error as { errorNum?: number }).errorNum === 942) return null;
+      throw error;
     }
   }
 

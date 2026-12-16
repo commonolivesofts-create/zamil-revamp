@@ -1,9 +1,11 @@
 // TrainingHub (traininghub/, a separate app on the same sign-in). Security Administration decides
 // who may open it: the hub's backend reads the caller's TRAINING_HUB permissions from
 // GET /api/v1/access-control/me/hub-context (packages/hub-kit) and refuses everyone without
-// TRAINING_HUB.HUB:VIEW. Register with
-// `npm run db:rbac-register -- --target=TEST --module=TRAINING_HUB`; per-function resources are
-// added in Phase 2 of the hub unification plan (docs/server/rbac-hubs.md).
+// TRAINING_HUB.HUB:VIEW. Each function below needs its own permission; self-service (own requests,
+// skills and exams), line managers (their team, HCM hierarchy), approval-step participants and a
+// session's trainer need HUB:VIEW alone. Keep in step with
+// traininghub/packages/shared/src/permissions.ts (a test checks). Register with
+// `npm run db:rbac-register -- --target=TEST --module=TRAINING_HUB` (docs/server/rbac-hubs.md).
 import { defineModule } from '../defineModule.js'
 
 const hub = (entry) => ({
@@ -57,6 +59,69 @@ export default defineModule({
           order: 510,
         }),
       ],
+    },
+    {
+      code: 'DIRECTORY',
+      name: 'Employee directory',
+      description: 'Every active employee with position, manager and job (Setup → Employees).',
+      actions: ['VIEW'],
+    },
+    {
+      code: 'SETUP',
+      name: 'Setup',
+      description:
+        'Skills library, settings, eligibility rules, approval workflow, job mapping and employee positions. MANAGE changes them.',
+      actions: ['VIEW', 'MANAGE'],
+    },
+    {
+      code: 'SESSIONS',
+      name: 'Training sessions',
+      description: 'Schedule, edit and cancel sessions, and run any session as its trainer.',
+      actions: ['MANAGE'],
+    },
+    {
+      code: 'POSITIONS',
+      name: 'Job skill matrix',
+      description:
+        "MANAGE creates, edits and deletes any position's skill profile (owners edit their own). APPROVE approves or returns submitted profiles.",
+      actions: ['MANAGE', 'APPROVE'],
+    },
+    {
+      code: 'REQUESTS',
+      name: 'Training requests',
+      description: 'VIEW sees every request. MANAGE raises and withdraws requests for anyone.',
+      actions: ['VIEW', 'MANAGE'],
+    },
+    {
+      code: 'SKILLS',
+      name: 'Employee skills',
+      description:
+        "VIEW sees anyone's skills and the company-wide gap pages. UPDATE assesses anyone (managers assess their team without it).",
+      actions: ['VIEW', 'UPDATE'],
+    },
+    {
+      code: 'REPORTS',
+      name: 'Reports',
+      description: 'Company-wide training reports. EXPORT downloads the requests file.',
+      actions: ['VIEW', 'EXPORT'],
+    },
+    {
+      code: 'DELEGATIONS',
+      name: 'Delegations',
+      description: 'Create, see and end approval delegations on behalf of others.',
+      actions: ['MANAGE'],
+    },
+    {
+      code: 'AUDIT',
+      name: 'Audit log',
+      description: 'The Training Hub audit log.',
+      actions: ['VIEW'],
+    },
+    {
+      code: 'INTEGRATION',
+      name: 'Fusion integration',
+      description: 'Employee sync status. RUN starts a sync.',
+      actions: ['VIEW', 'RUN'],
     },
   ],
 })

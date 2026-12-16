@@ -1,10 +1,11 @@
 import type { Logger } from 'pino';
-import type { RoleCode, SettingKey } from '@traininghub/shared';
-import { SETTINGS } from '@traininghub/shared';
+import type { Permission, RoleCode, SettingKey } from '@traininghub/shared';
+import { MISSING_PERMISSION, SETTINGS, hasAny } from '@traininghub/shared';
 import type { AppConfig } from '../config';
 import type { Store } from '../db/store';
 import type { R } from '../db/tables';
 import { riyadhDate, type Clock } from '../lib/dates';
+import { AppError } from '../lib/errors';
 
 /** Everything a service needs. One per HTTP request (actor set) or per job (actor null). */
 export interface Ctx {
@@ -13,8 +14,13 @@ export interface Ctx {
   clock: Clock;
   log: Logger;
   actor: number | null;
+  /**
+   * The actor's TRAINING_HUB permissions from Security Administration (set by the session
+   * middleware). Jobs run without an actor and without permissions.
+   */
+  permissions?: readonly string[];
 }
-export type RequestContext = Pick<Ctx, 'store' | 'clock' | 'actor'>;
+export type RequestContext = Pick<Ctx, 'store' | 'clock' | 'actor' | 'permissions'>;
 export const nowIso = (ctx: Pick<Ctx, 'clock'>) => ctx.clock().toISOString();
 export const today = (ctx: Pick<Ctx, 'clock'>) => riyadhDate(ctx.clock());
 
@@ -112,13 +118,25 @@ function refreshInBackground(store: Store, stale: CacheEntry) {
   );
 }
 
+/**
+ * Who holds each TrainingHub role, for routing approval steps. With Oracle the roles live in
+ * Security Administration (Zamil roles TRAINING_HUB_*); the local table is the memory-mode and
+ * standalone fallback.
+ */
+async function roleMembers(store: Store): Promise<{ personId: number; roleCode: string }[]> {
+  const zamil = store as Store & {
+    zamilRoleMembers?: () => Promise<{ personId: number; roleCode: string }[] | null>;
+  };
+  return (await zamil.zamilRoleMembers?.()) ?? store.find('userRoles');
+}
+
 async function loadDirectory(store: Store): Promise<Directory> {
   // Independent full-table reads: run them together (each takes its own pooled connection).
   const [emps, ext, jobs, roles, positions] = await Promise.all([
     store.find('employees'),
     store.find('employeeExt'),
     store.find('positionJobs'),
-    store.find('userRoles'),
+    roleMembers(store),
     store.find('positions'),
   ]);
   const extMap = new Map(ext.map((e) => [e.personId, e.positionId]));
@@ -157,11 +175,27 @@ async function loadDirectory(store: Store): Promise<Directory> {
   return { people, byNumber, reports, positions: new Map(positions.map((p) => [p.id, p])), roleHolders };
 }
 
+/** True when the actor holds at least one of the permissions (deny by default). */
+export const can = (ctx: Pick<Ctx, 'permissions'>, ...keys: Permission[]) => hasAny(ctx.permissions, keys);
+
+/** Throws 403 MISSING_PERMISSION unless the actor holds one of the permissions. */
+export function requireCan(ctx: Pick<Ctx, 'permissions' | 'log'>, ...keys: Permission[]) {
+  if (can(ctx, ...keys)) return;
+  ctx.log.warn({ required: keys }, 'permission refused');
+  throw new AppError('FORBIDDEN', "You don't have access to this", {
+    reason: MISSING_PERMISSION,
+    required: keys,
+  });
+}
+
+/**
+ * Role membership: used only to route approval steps and notifications to a role's members.
+ * It never grants access; access comes from permissions.
+ */
 export function hasRole(dir: Directory, personId: number, ...roles: RoleCode[]): boolean {
   const p = dir.people.get(personId);
   return !!p && (p.roles.includes('SYS_ADMIN') || roles.some((r) => p.roles.includes(r)));
 }
-export const isHrAdmin = (dir: Directory, id: number) => hasRole(dir, id, 'HR_ADMIN');
 
 /** Direct and second-level reports (active only). */
 export function teamOf(dir: Directory, managerId: number): number[] {

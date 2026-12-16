@@ -46,12 +46,11 @@ const envSchema = z
     FUSION_SYNC_HOUR: z.coerce.number().int().min(0).max(23).default(2),
     /** Refuse a sync that would deactivate more than this share of active employees. */
     FUSION_SYNC_MAX_DROP: z.coerce.number().min(0).max(1).default(0.2),
-    BOOTSTRAP_ADMINS: z.string().default(''),
     JOBS_ENABLED: z.stringbool().default(true),
 
     AUTH_PROVIDER: z.enum(['local']).default('local'),
     DEV_QUICK_LOGIN: z.stringbool().default(true),
-    /** SSO calls the host API server-side; omitted in production to keep local sign-in available. */
+    /** SSO calls the host API server-side. Required in production: TrainingHub signs in only through Zamil. */
     ZAMIL_AUTH_API_BASE_URL: z.url().optional(),
     ZAMIL_AUTH_SESSION_COOKIE_NAME: z
       .string()
@@ -69,9 +68,6 @@ const envSchema = z
       .transform((v) => v === 'true'),
     /** The Zamil app's login URL; its origin is the page's extra connect-src (Workflow Manager V2 calls). */
     VITE_ZAMIL_LOGIN_URL: z.string().optional(),
-    /** First-login password for local accounts created on sync (must be changed at first sign-in). */
-    INITIAL_PASSWORD: z.string().min(8).optional(),
-    BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
   })
   .superRefine((env, ctx) => {
     const need = (keys: (keyof typeof env)[], when: string) => {
@@ -94,6 +90,7 @@ const envSchema = z
         ctx.addIssue({ code: 'custom', path: ['DATA_MODE'], message: 'must be oracle in production' });
       if (env.DEV_QUICK_LOGIN)
         ctx.addIssue({ code: 'custom', path: ['DEV_QUICK_LOGIN'], message: 'must be false in production' });
+      need(['ZAMIL_AUTH_API_BASE_URL'], 'NODE_ENV=production (sign-in is Zamil SSO only)');
       if (env.ZAMIL_AUTH_API_BASE_URL && new URL(env.ZAMIL_AUTH_API_BASE_URL).protocol !== 'https:') {
         ctx.addIssue({
           code: 'custom',
@@ -156,12 +153,9 @@ export interface AppConfig {
   };
   /** Extra fetch origins the built web page may call (its CSP connect-src). */
   webConnectSrc: string[];
-  bootstrapAdmins: string[];
   jobsEnabled: boolean;
   auth: {
     quickLogin: boolean;
-    initialPassword?: string;
-    bcryptCost: number;
     zamil: {
       apiBaseUrl?: string;
       sessionCookieName: string;
@@ -223,14 +217,9 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       maxDrop: e.FUSION_SYNC_MAX_DROP,
     },
     webConnectSrc: [originOf(e.VITE_ZAMIL_LOGIN_URL)].filter((o): o is string => Boolean(o)),
-    bootstrapAdmins: e.BOOTSTRAP_ADMINS.split(',')
-      .map((s) => s.trim())
-      .filter(Boolean),
     jobsEnabled: e.JOBS_ENABLED && e.NODE_ENV !== 'test',
     auth: {
       quickLogin: e.DEV_QUICK_LOGIN,
-      initialPassword: e.INITIAL_PASSWORD,
-      bcryptCost: e.BCRYPT_COST,
       zamil: {
         apiBaseUrl:
           e.ZAMIL_AUTH_API_BASE_URL?.replace(/\/+$/, '') ??

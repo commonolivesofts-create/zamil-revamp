@@ -10,7 +10,6 @@ import {
   GraduationCap,
   Grid3x3,
   Inbox,
-  KeyRound,
   Layers,
   LayoutDashboard,
   ListChecks,
@@ -28,10 +27,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
-import { ROLE_LABEL, type Me } from '@traininghub/shared';
+import { PERMISSIONS, ROLE_LABEL, type Me } from '@traininghub/shared';
 import { api } from '../lib/api';
 import { cn } from '../lib/cn';
-import { hasRole, useAction, useGet } from '../lib/data';
+import { can, useAction, useGet } from '../lib/data';
 import { fmtDateTime } from '../lib/format';
 import { redirectToZamilLogin } from '../lib/zamil-login';
 import { Avatar, Badge } from './ui';
@@ -44,7 +43,9 @@ interface NavItem {
   tone?: 'warn';
 }
 export function navModel(me: Me): [string, NavItem[]][] {
-  const hr = hasRole(me, 'HR_ADMIN');
+  const P = PERMISSIONS;
+  const nominate = can(me, P.REQUESTS_MANAGE);
+  const setup = can(me, P.SETUP_VIEW, P.SETUP_MANAGE);
   const g: [string, NavItem[]][] = [
     [
       'Workspace',
@@ -57,7 +58,7 @@ export function navModel(me: Me): [string, NavItem[]][] {
     [
       'My learning',
       [
-        { to: '/new', label: me.hasTeam || hr ? 'New request / nominate' : 'New request', icon: Plus },
+        { to: '/new', label: me.hasTeam || nominate ? 'New request / nominate' : 'New request', icon: Plus },
         { to: '/requests', label: 'My requests', icon: ListChecks, count: me.counts.myOpen, tone: 'warn' },
         { to: '/skills', label: 'My skills', icon: Target },
         { to: '/assessments', label: 'Assessments', icon: GraduationCap, count: me.counts.examsOpen },
@@ -65,13 +66,13 @@ export function navModel(me: Me): [string, NavItem[]][] {
     ],
   ];
   const manage: NavItem[] = [];
-  if (me.counts.approvals || me.isManager || hasRole(me, 'HR_ADMIN', 'HR_LEAD', 'FINANCE') || me.delegatedTo)
+  if (me.counts.approvals || me.isManager || can(me, P.REQUESTS_VIEW) || me.delegatedTo)
     manage.push({ to: '/approvals', label: 'Approvals', icon: Inbox, count: me.counts.approvals });
-  if (me.hasTeam) manage.push({ to: '/team', label: 'Team skills', icon: Users });
-  if (me.canEditJsm || hasRole(me, 'HR_ADMIN', 'HR_LEAD'))
+  if (me.hasTeam || can(me, P.SKILLS_VIEW)) manage.push({ to: '/team', label: 'Team skills', icon: Users });
+  if (me.canEditJsm || can(me, P.POSITIONS_MANAGE, P.POSITIONS_APPROVE, P.SKILLS_VIEW))
     manage.push({ to: '/jsm', label: 'Job Skills Matrix', icon: Grid3x3, count: me.counts.profilesPending });
   if (manage.length) g.push(['Manage', manage]);
-  if (me.isTrainer || hr)
+  if (me.isTrainer || can(me, P.SESSIONS_MANAGE))
     g.push([
       'Trainer',
       [
@@ -80,15 +81,13 @@ export function navModel(me: Me): [string, NavItem[]][] {
       ],
     ]);
   const admin: NavItem[] = [];
-  if (hr)
-    admin.push(
-      { to: '/sessions', label: 'Sessions & schedule', icon: Layers },
-      { to: '/setup', label: 'Setup', icon: Settings2 },
-    );
-  if (hr || hasRole(me, 'HR_LEAD', 'FINANCE') || me.hasTeam)
+  if (can(me, P.SESSIONS_MANAGE)) admin.push({ to: '/sessions', label: 'Sessions & schedule', icon: Layers });
+  if (setup || can(me, P.DIRECTORY_VIEW, P.INTEGRATION_VIEW, P.INTEGRATION_RUN))
+    admin.push({ to: '/setup', label: 'Setup', icon: Settings2 });
+  if (can(me, P.REPORTS_VIEW) || me.hasTeam)
     admin.push({ to: '/reports', label: 'Reports', icon: BarChart3 });
-  if (hr) admin.push({ to: '/audit', label: 'Audit log', icon: FileClock });
-  if (admin.length) g.push([hr ? 'Administration' : 'Insight', admin]);
+  if (can(me, P.AUDIT_VIEW)) admin.push({ to: '/audit', label: 'Audit log', icon: FileClock });
+  if (admin.length) g.push([setup ? 'Administration' : 'Insight', admin]);
   return g;
 }
 
@@ -382,13 +381,6 @@ function TopBar({ me, onMenu, open }: { me: Me; onMenu: () => void; open: boolea
                   </div>
                 )}
               </div>
-              <NavLink
-                to="/password"
-                onClick={() => setMenu(null)}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] hover:bg-hover"
-              >
-                <KeyRound className="size-4 text-muted" /> Change password
-              </NavLink>
               <button
                 onClick={logout}
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] hover:bg-hover"

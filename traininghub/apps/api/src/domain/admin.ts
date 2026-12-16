@@ -1,35 +1,22 @@
-// Setup: skills library, settings, delegations, roles, employees and local accounts.
-import { randomBytes } from 'node:crypto';
+// Setup: skills library, settings, delegations and the employee directory. Roles and sign-in are
+// managed in Security Administration (Zamil RBAC); this hub only shows who holds which role.
 import {
+  PERMISSIONS,
   SETTINGS,
   type CategoryInput,
   type Delegation,
   type DelegationInput,
   type EmployeeRow,
-  type RoleCode,
   type SettingKey,
   type SkillInput,
 } from '@traininghub/shared';
 import { UniqueViolation } from '../db/store';
 import { forbidden, invalid, notFound, validation } from '../lib/errors';
-import { hashPassword } from '../auth/password';
-import {
-  audit,
-  directory,
-  hasRole,
-  invalidateDirectory,
-  nameOf,
-  notify,
-  nowIso,
-  settings,
-  today,
-  type Ctx,
-} from './ctx';
+import { audit, can, directory, nameOf, notify, nowIso, requireCan, settings, today, type Ctx } from './ctx';
 
-async function requireRole(ctx: Ctx, ...roles: RoleCode[]) {
-  const dir = await directory(ctx);
-  if (!hasRole(dir, ctx.actor!, ...roles)) throw forbidden();
-  return dir;
+async function requireSetup(ctx: Ctx) {
+  requireCan(ctx, PERMISSIONS.SETUP_MANAGE);
+  return directory(ctx);
 }
 
 /* ----------------------------- Skills library ----------------------------- */
@@ -59,7 +46,7 @@ export async function library(ctx: Ctx) {
 }
 
 export async function saveCategory(ctx: Ctx, input: CategoryInput, id?: number) {
-  await requireRole(ctx, 'HR_ADMIN');
+  await requireSetup(ctx);
   try {
     if (id) {
       if (!(await ctx.store.update('categories', { id }, input))) throw notFound('Category');
@@ -72,14 +59,14 @@ export async function saveCategory(ctx: Ctx, input: CategoryInput, id?: number) 
 }
 
 export async function deleteCategory(ctx: Ctx, id: number) {
-  await requireRole(ctx, 'HR_ADMIN');
+  await requireSetup(ctx);
   if (await ctx.store.count('skills', { categoryId: id }))
     throw invalid('Move or delete the skills in this category first');
   await ctx.store.remove('categories', { id });
 }
 
 export async function saveSkill(ctx: Ctx, input: SkillInput, id?: number) {
-  await requireRole(ctx, 'HR_ADMIN');
+  await requireSetup(ctx);
   if (!(await ctx.store.one('categories', { id: input.categoryId })))
     throw validation('Choose a category', { categoryId: 'Required' });
   const row = {
@@ -110,7 +97,7 @@ export async function saveSkill(ctx: Ctx, input: SkillInput, id?: number) {
 }
 
 export async function deleteSkill(ctx: Ctx, id: number) {
-  await requireRole(ctx, 'HR_ADMIN');
+  await requireSetup(ctx);
   const s = await ctx.store.one('skills', { id });
   if (!s) throw notFound('Skill');
   const used =
@@ -126,7 +113,7 @@ export async function deleteSkill(ctx: Ctx, id: number) {
 /* ----------------------------- Settings ----------------------------- */
 
 export async function saveSettings(ctx: Ctx, values: Record<string, string>) {
-  await requireRole(ctx, 'HR_ADMIN');
+  await requireSetup(ctx);
   const fields: Record<string, string> = {};
   const clean: [SettingKey, string][] = [];
   for (const [k, v] of Object.entries(values)) {
@@ -160,6 +147,7 @@ export async function saveSettings(ctx: Ctx, values: Record<string, string>) {
 /* ----------------------------- Delegations ----------------------------- */
 
 export async function listDelegations(ctx: Ctx, all: boolean): Promise<Delegation[]> {
+  if (all) requireCan(ctx, PERMISSIONS.DELEGATIONS_MANAGE);
   const dir = await directory(ctx);
   const rows = (
     await ctx.store.find('delegations', { cancelledFlag: false }, { orderBy: ['-startDate'] })
@@ -181,7 +169,7 @@ export async function listDelegations(ctx: Ctx, all: boolean): Promise<Delegatio
 export async function createDelegation(ctx: Ctx, input: DelegationInput) {
   const dir = await directory(ctx);
   const from = input.fromPersonId ?? ctx.actor!;
-  if (from !== ctx.actor && !hasRole(dir, ctx.actor!, 'HR_ADMIN'))
+  if (from !== ctx.actor && !can(ctx, PERMISSIONS.DELEGATIONS_MANAGE))
     throw forbidden('You can only delegate your own approvals');
   if (from === input.toPersonId)
     throw validation('Choose someone else', { toPersonId: 'Choose someone else' });
@@ -225,7 +213,7 @@ export async function cancelDelegation(ctx: Ctx, id: number) {
   const dir = await directory(ctx);
   const d = await ctx.store.one('delegations', { id });
   if (!d) throw notFound('Delegation');
-  if (d.fromPersonId !== ctx.actor && !hasRole(dir, ctx.actor!, 'HR_ADMIN')) throw forbidden();
+  if (d.fromPersonId !== ctx.actor && !can(ctx, PERMISSIONS.DELEGATIONS_MANAGE)) throw forbidden();
   await ctx.store.update('delegations', { id }, { cancelledFlag: true });
   await audit(
     ctx,
@@ -235,11 +223,11 @@ export async function cancelDelegation(ctx: Ctx, id: number) {
   );
 }
 
-/* ----------------------------- Employees, roles, accounts ----------------------------- */
+/* ----------------------------- Employees and roles (read-only) ----------------------------- */
 
 export async function listEmployees(ctx: Ctx, q = '', includeInactive = false): Promise<EmployeeRow[]> {
+  requireCan(ctx, PERMISSIONS.DIRECTORY_VIEW);
   const dir = await directory(ctx);
-  const users = new Set((await ctx.store.find('users')).filter((u) => u.passwordHash).map((u) => u.personId));
   const needle = q.trim().toLowerCase();
   return [...dir.people.values()]
     .filter(
@@ -266,55 +254,8 @@ export async function listEmployees(ctx: Ctx, q = '', includeInactive = false): 
       managerName: nameOf(dir, p.managerId),
       positionSource: p.positionSource,
       roles: p.roles,
-      hasLogin: users.has(p.personId),
       syncedAt: p.syncedAt,
     }));
-}
-
-export async function grantRole(ctx: Ctx, personId: number, role: RoleCode) {
-  const dir = await requireRole(ctx, role === 'SYS_ADMIN' ? 'SYS_ADMIN' : 'HR_ADMIN');
-  if (!dir.people.has(personId)) throw notFound('Employee');
-  if (await ctx.store.count('userRoles', { personId, roleCode: role })) return;
-  await ctx.store.insert('userRoles', {
-    personId,
-    roleCode: role,
-    grantedBy: ctx.actor,
-    grantedAt: nowIso(ctx),
-  });
-  await audit(ctx, `Granted ${role}`, 'USER', nameOf(dir, personId) ?? String(personId));
-  invalidateDirectory(ctx);
-}
-
-export async function revokeRole(ctx: Ctx, personId: number, role: RoleCode) {
-  const dir = await requireRole(ctx, role === 'SYS_ADMIN' ? 'SYS_ADMIN' : 'HR_ADMIN');
-  if (role === 'SYS_ADMIN' && personId === ctx.actor)
-    throw invalid('You cannot remove your own administrator role');
-  if (role === 'SYS_ADMIN' && (dir.roleHolders.get('SYS_ADMIN') ?? []).length <= 1)
-    throw invalid('At least one administrator must remain');
-  await ctx.store.remove('userRoles', { personId, roleCode: role });
-  await audit(ctx, `Revoked ${role}`, 'USER', nameOf(dir, personId) ?? String(personId));
-  invalidateDirectory(ctx);
-}
-
-/** Issues a one-time password the employee must change at first sign-in. Shown once to the admin. */
-export async function resetPassword(ctx: Ctx, personId: number) {
-  const dir = await requireRole(ctx, 'HR_ADMIN');
-  const p = dir.people.get(personId);
-  if (!p) throw notFound('Employee');
-  if (!p.active) throw invalid('Employee is not active');
-  const temp = randomBytes(9).toString('base64url');
-  const hash = await hashPassword(temp, ctx.config.auth.bcryptCost);
-  await ctx.store.upsert('users', ['personId'], {
-    personId,
-    passwordHash: hash,
-    mustChangeFlag: true,
-    failedCount: 0,
-    lockedUntil: null,
-    passwordChangedAt: nowIso(ctx),
-    createdAt: nowIso(ctx),
-  });
-  await audit(ctx, 'Reset password', 'USER', p.fullName);
-  return { temporaryPassword: temp, personNumber: p.personNumber };
 }
 
 /* ----------------------------- Notifications & audit ----------------------------- */
@@ -342,7 +283,7 @@ export async function markRead(ctx: Ctx, id?: number) {
 }
 
 export async function auditLog(ctx: Ctx, q: string) {
-  const dir = await requireRole(ctx, 'HR_ADMIN');
+  const dir = await requireSetup(ctx);
   const rows = await ctx.store.find('audit', {}, { orderBy: ['-loggedAt'], limit: 500 });
   const needle = q.trim().toLowerCase();
   return rows

@@ -1,6 +1,13 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { Category, Me, RoleCode, Skill } from '@traininghub/shared';
+import {
+  hasAny,
+  type Category,
+  type Me,
+  type Permission,
+  type RoleCode,
+  type Skill,
+} from '@traininghub/shared';
 import { api, ApiError } from './api';
 
 export interface Lookups {
@@ -96,5 +103,11 @@ export function useAction<V, R = unknown>(
 export const skillMap = (l?: Lookups) => new Map((l?.skills ?? []).map((s) => [s.id, s]));
 export const catMap = (l?: Lookups) => new Map((l?.categories ?? []).map((c) => [c.id, c]));
 export const personMap = (l?: Lookups) => new Map((l?.people ?? []).map((p) => [p.personId, p]));
+/** Role membership, for labels only (e.g. "HR Lead pool"). Access is decided by `can`. */
 export const hasRole = (me: Me | undefined, ...r: RoleCode[]) =>
   !!me && (me.roles.includes('SYS_ADMIN') || r.some((x) => me.roles.includes(x)));
+/**
+ * True when the user holds at least one of the TRAINING_HUB permissions (Security Administration).
+ * Hides what the API would refuse; the API still checks every call.
+ */
+export const can = (me: Me | undefined, ...keys: Permission[]) => hasAny(me?.permissions, keys);

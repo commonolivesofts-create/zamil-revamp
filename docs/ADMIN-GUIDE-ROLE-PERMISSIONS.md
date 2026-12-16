@@ -74,8 +74,15 @@ Opening a hub needs one permission, granted like any other:
   roles exist: **Attendance user** (open the system; line managers see their own team),
   **Attendance HR** (every page and export, no changes) and **Attendance administrator**
   (everything). Users see only the menu items and buttons their permissions allow.
-- Inside TrainingHub and ExpenseHub, what a user can do is still decided by the hub itself for
-  now; those permissions move to Security Administration in a later release.
+- **TrainingHub:** sign-in is your Zamil account only (no TrainingHub passwords). Functions such
+  as Setup, scheduling sessions, approving skill profiles, seeing every request, reports and the
+  audit log each need their own `TRAINING_HUB.*` permission. Own requests, skills and exams, a
+  manager's own team and a trainer's own sessions need only `TRAINING_HUB.HUB:VIEW`. Ready roles:
+  **Training Hub user**, **trainer**, **finance**, **HR Lead**, **HR administrator** and **system
+  administrator**. Approval steps for "HR Lead" or "Finance" go to the members of those roles, so
+  assign them here (TrainingHub's Setup only shows them).
+- Inside ExpenseHub, what a user can do is still decided by the hub itself for now; those
+  permissions move to Security Administration in a later release.
 
 **Before the release that turns this on**, grant the permission to the roles that use each hub
 (for example, give `ATTENDANCE.HUB:VIEW` to the role every employee holds). Otherwise, from the

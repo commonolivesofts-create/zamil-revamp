@@ -2,8 +2,8 @@
 
 For developers and operators of TrainingHub, ExpenseHub and the Attendance System. It covers
 Phase 1 of the hub unification plan (Security Administration decides who may open each hub) and
-Phase 2 for the Attendance System (every function needs its own permission). Phase 2 for
-TrainingHub and ExpenseHub, and Workflow Manager V2 approvals (Phase 4), come later.
+Phase 2 for the Attendance System and TrainingHub (every function needs its own permission).
+Phase 2 for ExpenseHub, and Workflow Manager V2 approvals (Phase 4), come later.
 
 ## How a request is checked
 
@@ -102,12 +102,67 @@ decide only their team's leave, so `ATTENDANCE.HUB:VIEW` is enough for it.
 
 CI3 had no roles, so there are no assignments to migrate: assign users in Security Administration.
 
-## Known gaps (closed in Phase 2 for those hubs)
+## TrainingHub function permissions (Phase 2)
 
-- Local password and quick-login sessions in TrainingHub and ExpenseHub are not checked against
-  central RBAC.
-- Inside TrainingHub and ExpenseHub, functions are still guarded by the hub's own roles.
-  TrainingHub `/lookups` still returns the active employee directory to every signed-in user.
+TrainingHub signs in only through the Zamil session: the local password sign-in, change and reset
+password, `BOOTSTRAP_ADMINS`, `INITIAL_PASSWORD` and the role grant and revoke screens are gone.
+The development quick sign-in remains (never in production); it gives a persona the permissions of
+its local roles (`ROLE_PERMISSIONS`).
+
+Row access stays in TrainingHub and needs only `TRAINING_HUB.HUB:VIEW`: an employee's own
+requests, skills and exams; a line manager's team (two levels, HCM hierarchy); approval-step
+participants and delegates; a session's trainer; a position's owner.
+
+| Resource | Actions | What it allows |
+|---|---|---|
+| `HUB` | VIEW | Opening TrainingHub and everything self-service |
+| `DIRECTORY` | VIEW | Setup → Employees; full employee details in `/lookups` (without it, other employees' position, manager and job are left out) |
+| `SETUP` | VIEW, MANAGE | Eligibility rules, settings, approval workflow, job mapping (`/setup/*`, `/jobs`); MANAGE also changes the skills library, employee positions and Fusion job imports |
+| `SESSIONS` | MANAGE | Schedule, edit and cancel sessions; run any session as its trainer |
+| `POSITIONS` | MANAGE, APPROVE | MANAGE creates, edits and deletes any skill profile; APPROVE approves or returns submitted profiles (a holder's own submission is approved at once) |
+| `REQUESTS` | VIEW, MANAGE | VIEW sees every request; MANAGE raises and withdraws requests for anyone and opens anyone's catalog and eligibility |
+| `SKILLS` | VIEW, UPDATE | VIEW sees anyone's skills and the company-wide team and gap pages; UPDATE assesses anyone |
+| `REPORTS` | VIEW, EXPORT | Company-wide reports; EXPORT downloads `requests.csv` |
+| `DELEGATIONS` | MANAGE | Delegations for others, and the full list |
+| `AUDIT` | VIEW | Audit log |
+| `INTEGRATION` | VIEW, RUN | Fusion sync status; RUN starts a sync |
+
+- A refusal is 403 `FORBIDDEN` with `details.reason = 'MISSING_PERMISSION'` and `details.required`,
+  and is logged. The web app hides menu items and buttons from `me.permissions`.
+- Code: keys and `ROLE_PERMISSIONS` in `traininghub/packages/shared/src/permissions.ts` (a test
+  keeps them in step with `client/src/config/registry/modules/trainingHub.module.js`); checks are
+  `can` / `requireCan` in `traininghub/apps/api/src/domain/ctx.ts`.
+- While `ZAMIL_HUB_ACCESS_ENFORCED=false`, function permissions are not checked either.
+- **Approval routing.** A workflow step routed to a role (HR Lead, Finance, ...) goes to the
+  members of the matching Zamil role, read from Security Administration (`TRAINING_HUB_HR_LEAD`
+  and so on). Workflow Manager V2 resolves `TRAINING_HUB_HR_LEAD` the same way, as an ordinary
+  role; it no longer reads `TH_USER_ROLES`. The WF2 bridge passes the caller's TRAINING_HUB
+  permissions to the hub, so "may view" and "may withdraw" match the hub's own pages.
+
+**Roles** (`server/database-changes/20261216_traininghub_roles/`, after rbac-register):
+
+| Role | Grants |
+|---|---|
+| `TRAINING_HUB_USER` | HUB:VIEW |
+| `TRAINING_HUB_TRAINER` | HUB:VIEW (trainers run the sessions they are assigned to) |
+| `TRAINING_HUB_FINANCE` | HUB, REQUESTS:VIEW, REPORTS:VIEW and EXPORT (4) |
+| `TRAINING_HUB_HR_LEAD` | HUB, DIRECTORY, REQUESTS:VIEW, SKILLS:VIEW, REPORTS:VIEW and EXPORT (6) |
+| `TRAINING_HUB_HR_ADMIN` | All 17 |
+| `TRAINING_HUB_SYS_ADMIN` | All except POSITIONS:APPROVE (16): an administrator who is not in HR still sends profiles to HR |
+
+`01-migration.sql` copies the existing `TH_USER_ROLES` assignments to the holders' Zamil accounts
+(by person number); `00-precheck.sql` lists any holder without an active Zamil account.
+`03-optional-all-employees.sql` gives `TRAINING_HUB_USER` to every active employee account, which
+keeps today's "everyone can open TrainingHub"; run it only if HR agrees.
+
+Rollout: register the catalogue, run the migration, deploy the main server (WF2 bridge and
+resolver) and TrainingHub together. Rolling back TrainingHub needs `02-rollback.sql` only if the
+roles themselves must go; the old API still reads `TH_USER_ROLES`, which is kept.
+
+## Known gaps (closed in Phase 2 for ExpenseHub)
+
+- Local password and quick-login sessions in ExpenseHub are not checked against central RBAC.
+- Inside ExpenseHub, functions are still guarded by the hub's own roles.
 
 ## Serving production builds
 

@@ -8,10 +8,9 @@ import type {
   WorkflowStep,
   WorkflowStepInput,
 } from '@traininghub/shared';
-import { ROLE_LABEL } from '@traininghub/shared';
+import { PERMISSIONS, ROLE_LABEL } from '@traininghub/shared';
 import type { R } from '../db/tables';
-import { audit, directory, hasRole, nameOf, nowIso, type Ctx, type Directory } from './ctx';
-import { forbidden } from '../lib/errors';
+import { audit, directory, nameOf, nowIso, requireCan, type Ctx, type Directory } from './ctx';
 import { sar } from './sessions';
 
 export const DEFAULT_WORKFLOW: WorkflowStepInput[] = [
@@ -53,8 +52,7 @@ export async function getWorkflow(ctx: Ctx): Promise<WorkflowStep[]> {
 }
 
 export async function saveWorkflow(ctx: Ctx, steps: WorkflowStepInput[]) {
-  const dir = await directory(ctx);
-  if (!hasRole(dir, ctx.actor!, 'HR_ADMIN')) throw forbidden('Only HR changes the workflow');
+  requireCan(ctx, PERMISSIONS.SETUP_MANAGE);
   const at = nowIso(ctx);
   await ctx.store.tx(async () => {
     const old = await ctx.store.find('workflowSteps');

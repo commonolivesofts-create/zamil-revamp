@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { Router } from 'express';
 import { POOLS } from '../../../database/oracle.js';
+import { listEffectivePermissions } from '../../access-control/authorization.repository.js';
 import { createRequireCsrfToken } from '../../../middleware/csrf.js';
 import { validate } from '../../../middleware/validate.js';
 import { AppError } from '../../../shared/errors/AppError.js';
@@ -48,9 +49,20 @@ async function employeeNumberOf(connection, userId) {
   return String(rows[0][0]);
 }
 
+/**
+ * The user's TRAINING_HUB function permissions (Security Administration), as the hub's keys. The
+ * hub uses them where its own pages would (e.g. REQUESTS:VIEW sees every request).
+ */
+export async function hubPermissionsOf(connection, userId, list = listEffectivePermissions) {
+  return (await list(connection, userId))
+    .filter((p) => p.moduleCode === 'TRAINING_HUB')
+    .map((p) => `TRAINING_HUB.${p.resourceCode}:${p.actionCode}`);
+}
+
 export function registerTrainingRequestWorkflow({
   registry = formHandlerRegistry,
   load = loadAdapter,
+  permissionsOf = hubPermissionsOf,
 } = {}) {
   if (registry.has(TRAINING_REQUEST_FORM)) return;
   registry.register({
@@ -58,7 +70,12 @@ export function registerTrainingRequestWorkflow({
     async canView(connection, { userId, recordKey }) {
       const hub = await load();
       const employeeNumber = await employeeNumberOf(connection, userId);
-      return hub.canViewV2TrainingRequest(connection, employeeNumber, trainingRequestId(recordKey));
+      return hub.canViewV2TrainingRequest(
+        connection,
+        employeeNumber,
+        trainingRequestId(recordKey),
+        await permissionsOf(connection, userId),
+      );
     },
     async applyStatus(connection, { recordKey, status, actorUserId }) {
       const hub = await load();
@@ -68,6 +85,7 @@ export function registerTrainingRequestWorkflow({
         employeeNumber,
         trainingRequestId(recordKey),
         status,
+        await permissionsOf(connection, actorUserId),
       );
     },
   });
@@ -79,6 +97,7 @@ export function createTrainingRequestWorkflowRouter({
   authenticate,
   auditService,
   load = loadAdapter,
+  permissionsOf = hubPermissionsOf,
 }) {
   const router = Router();
   const requireCsrfToken = createRequireCsrfToken({ auditService });
@@ -113,6 +132,7 @@ export function createTrainingRequestWorkflowRouter({
                 actorUserId: actor.userId,
               });
             },
+            await permissionsOf(connection, actor.userId),
           );
         } catch (error) {
           if ([400, 403, 404, 409].includes(error.httpStatus)) {

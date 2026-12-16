@@ -4,7 +4,7 @@ import { startJobs } from './jobs';
 import { createLogger } from './lib/logger';
 import { createServices } from './services';
 import { isEmpty, seedDemo, seedMaster } from './seed/seed';
-import { bootstrapAdmins, syncEmployees } from './integrations/fusion/sync';
+import { syncEmployees } from './integrations/fusion/sync';
 import { directory } from './domain/ctx';
 
 loadEnvFile();
@@ -27,7 +27,6 @@ async function prepare() {
       await syncEmployees(svc.ctx(null), svc.employees);
     } else log.warn('ADW schema has no master data yet — run: npm run db:seed');
   }
-  await bootstrapAdmins(svc.ctx(null));
   // Warm the directory cache (and the database pool) so the first visitor does not pay for it.
   await directory(svc.ctx(null));
 }

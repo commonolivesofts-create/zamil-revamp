@@ -5,7 +5,7 @@ import { useMe } from './lib/data';
 import { redirectToZamilLogin } from './lib/zamil-login';
 import { AppShell } from './components/shell';
 import { Spinner, StartupLoading } from './components/ui';
-import { ChangePasswordPage, LoginPage } from './pages/auth';
+import { LoginPage } from './pages/auth';
 
 const loadDashboard = () => import('./pages/dashboard');
 // The dashboard is the landing page: fetch its chunk now, in parallel with the /me call.
@@ -45,7 +45,6 @@ export function App() {
   if (me.error) {
     return <LoginPage notice={me.error.message} />;
   }
-  if (me.data.mustChangePassword) return <ChangePasswordPage forced />;
   return (
     <AppShell me={me.data}>
       <Suspense fallback={<Spinner />}>
@@ -67,7 +66,6 @@ export function App() {
           <Route path="/setup" element={<Setup />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/audit" element={<Audit />} />
-          <Route path="/password" element={<ChangePasswordPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         {backgroundLocation && (

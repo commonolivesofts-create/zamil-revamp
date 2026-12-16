@@ -4,7 +4,10 @@ import { describe, it } from 'node:test';
 import request from 'supertest';
 import { POOLS } from '../src/database/oracle.js';
 import { errorHandler, notFoundHandler } from '../src/middleware/errorHandler.js';
-import { createTrainingRequestWorkflowRouter } from '../src/modules/workflow-manager-v2/integration/trainingHub.js';
+import {
+  createTrainingRequestWorkflowRouter,
+  hubPermissionsOf,
+} from '../src/modules/workflow-manager-v2/integration/trainingHub.js';
 import { deriveCsrfToken } from '../src/modules/auth/session.service.js';
 
 const sessionToken = Buffer.alloc(32, 7).toString('base64url');
@@ -60,8 +63,15 @@ function createTestApp({ live = true, failSubmit = false } = {}) {
     },
   };
   const load = async () => ({
-    async submitV2TrainingRequest(submittedConnection, employeeNumber, input, startApproval) {
+    async submitV2TrainingRequest(
+      submittedConnection,
+      employeeNumber,
+      input,
+      startApproval,
+      permissions,
+    ) {
       state.requestBody = input;
+      state.permissions = permissions;
       assert.equal(submittedConnection, connection);
       assert.equal(employeeNumber, 'E101');
       await startApproval(303);
@@ -79,6 +89,11 @@ function createTestApp({ live = true, failSubmit = false } = {}) {
     authenticate,
     auditService,
     load,
+    permissionsOf: async (permissionConnection, userId) => {
+      assert.equal(permissionConnection, connection);
+      assert.equal(userId, '7');
+      return ['TRAINING_HUB.HUB:VIEW'];
+    },
   });
   const app = express();
   app.use(express.json());
@@ -107,7 +122,20 @@ describe('TrainingHub Workflow Manager V2 bridge', () => {
     assert.equal(state.transactionRolledBack, false);
     assert.equal(state.submittedOnConnection, state.connection);
     assert.deepEqual(state.requestBody, body);
+    assert.deepEqual(state.permissions, ['TRAINING_HUB.HUB:VIEW']);
     assert.equal(state.queuedAfterCommit, true);
+  });
+
+  it("passes the caller's TRAINING_HUB permissions as the hub's keys", async () => {
+    const list = async () => [
+      { moduleCode: 'TRAINING_HUB', resourceCode: 'REQUESTS', actionCode: 'VIEW' },
+      { moduleCode: 'ATTENDANCE', resourceCode: 'HUB', actionCode: 'VIEW' },
+      { moduleCode: 'TRAINING_HUB', resourceCode: 'HUB', actionCode: 'VIEW' },
+    ];
+    assert.deepEqual(await hubPermissionsOf({}, '7', list), [
+      'TRAINING_HUB.REQUESTS:VIEW',
+      'TRAINING_HUB.HUB:VIEW',
+    ]);
   });
 
   it('rejects unknown input before opening a transaction', async () => {
