@@ -24,8 +24,6 @@ export function sessionMiddleware(deps: {
   sessions: SessionService;
   resolveZamil: ZamilResolver;
   assertHubAccess: (context: Awaited<ReturnType<ZamilResolver>>) => void;
-  /** Check function permissions (false only during the ZAMIL_HUB_ACCESS_ENFORCED=false window). */
-  enforcePermissions: boolean;
 }): RequestHandler {
   return async (req: Request, res: Response, next: NextFunction) => {
     const token: unknown = req.cookies?.[SESSION_COOKIE];
@@ -60,7 +58,6 @@ export function sessionMiddleware(deps: {
     }
 
     req.auth = claims;
-    req.permissionsEnforced = deps.enforcePermissions;
     if (deps.sessions.needsRefresh(claims)) {
       await deps.sessions.issue(res, {
         userId: claims.userId,

@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Dashboard } from '@attendance/shared';
+import { PERMISSIONS, type Dashboard, type Me } from '@attendance/shared';
+import { MeContext } from '../../app/session';
 import DashboardPage from './DashboardPage';
 
 const dashboard = (overrides: Partial<Dashboard> = {}): Dashboard => ({
@@ -68,7 +69,19 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function renderWith(data: Dashboard) {
+const ALL = Object.values(PERMISSIONS);
+const me = (permissions: string[]): Me => ({
+  userId: 1,
+  userName: 'test.user',
+  employeeNumber: '1001',
+  fullName: 'Test Employee',
+  email: null,
+  jobTitle: null,
+  department: null,
+  permissions,
+});
+
+function renderWith(data: Dashboard, permissions: string[] = ALL) {
   fetchMock.mockResolvedValueOnce(
     new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } }),
   );
@@ -76,7 +89,9 @@ function renderWith(data: Dashboard) {
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <DashboardPage />
+        <MeContext.Provider value={me(permissions)}>
+          <DashboardPage />
+        </MeContext.Provider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -115,6 +130,14 @@ describe('Dashboard', () => {
     expect(
       screen.getByRole('list', { name: 'Employee headcount by department' }),
     ).toHaveTextContent('Production');
+  });
+
+  it('links a checklist step only to a page the user may open', async () => {
+    renderWith(dashboard(), [PERMISSIONS.HUB_VIEW, PERMISSIONS.DASHBOARD_VIEW]);
+    await screen.findByRole('region', { name: 'Payroll period overview' });
+    expect(screen.getByText('Timetables assigned')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Timetables assigned/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Attendance processed/ })).toBeNull();
   });
 
   it('explains empty widgets when nothing has been processed', async () => {

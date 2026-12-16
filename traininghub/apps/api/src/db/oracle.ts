@@ -122,7 +122,7 @@ export class OracleStore implements Store {
    * the hub roles; the same membership Workflow Manager V2 resolves). Returns null where the Zamil
    * schema is absent (standalone installation), so the caller falls back to the local table.
    */
-  async zamilRoleMembers(): Promise<{ personId: number; roleCode: string }[] | null> {
+  async zamilRoleMembers(): Promise<{ personId: number; roleCode: string }[]> {
     const codes = Object.entries(ZAMIL_ROLE_CODE);
     const binds: Binds = {};
     const cases = codes
@@ -146,7 +146,10 @@ export class OracleStore implements Store {
       );
       return (result.rows ?? []).map((r) => ({ personId: Number(r.PERSON_ID), roleCode: r.ROLE_CODE }));
     } catch (error) {
-      if ((error as { errorNum?: number }).errorNum === 942) return null;
+      // Fail closed (secure defaults): in Oracle mode the roles live only in Security
+      // Administration. If its tables cannot be read, nobody holds a role (role steps wait and
+      // the start-up check warns) rather than routing approvals from the retired local table.
+      if ((error as { errorNum?: number }).errorNum === 942) return [];
       throw error;
     }
   }

@@ -144,6 +144,24 @@ describe('50 %-drop guard (INTEGRATION §2.5)', () => {
     expect(recipients.sort()).toEqual(['1005', '1006', '1007', '1009']);
     expect(mail[0]?.payload).toMatchObject({ jobName: 'sync-coa', runId: run.runId });
   });
+
+  it('does not email a leaver whose scope was left behind', async () => {
+    const { data, fusion, jobs } = await seeded();
+    await data.withTransaction(async (r) => {
+      const leaver = await r.employees.getByPersonNumber('1009');
+      await r.employees.upsert({ ...leaver!, active: 'N' });
+    });
+    fusion.override(
+      'EH_GL_SEGMENT_VALUES',
+      'SEGMENT,VALUE,DESCRIPTION,ENABLED_FLAG,START_DATE,END_DATE\n',
+    );
+    await jobs.run('sync-coa');
+    const mail = await data.read((r) => r.notifications.listRecent());
+    const recipients = await data.read(async (r) =>
+      Promise.all(mail.map(async (m) => (await r.employees.get(m.recipientId))?.personNumber)),
+    );
+    expect(recipients.sort()).toEqual(['1005', '1006', '1007']);
+  });
 });
 
 describe('contract and transport failures', () => {

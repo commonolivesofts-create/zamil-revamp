@@ -6,23 +6,15 @@ import type { Request, RequestHandler } from 'express';
 import { hasAll, hasAny, MISSING_PERMISSION, type Permission } from '@attendance/shared';
 import { AppError } from '../lib/errors';
 
-declare module 'express-serve-static-core' {
-  interface Request {
-    /**
-     * false only while ZAMIL_HUB_ACCESS_ENFORCED=false (the rollout window): function permissions
-     * are then not checked either, as before Security Administration managed the system.
-     */
-    permissionsEnforced?: boolean;
-  }
-}
-
 function guard(
   required: readonly Permission[],
   allowed: (held: readonly string[] | undefined) => boolean,
 ): RequestHandler {
   return (req: Request, _res, next) => {
     if (!req.auth) return next(new AppError('UNAUTHENTICATED', 'Sign in to continue.'));
-    if (req.permissionsEnforced === false || allowed(req.permissions)) return next();
+    // Deny by default (OWASP A01, broken access control): function permissions are always checked,
+    // also while ZAMIL_HUB_ACCESS_ENFORCED=false, which waives only the ATTENDANCE.HUB:VIEW gate.
+    if (allowed(req.permissions)) return next();
     req.log?.warn(
       { employeeNumber: req.auth.employeeNumber, required, method: req.method, path: req.path },
       'attendance permission denied',

@@ -74,13 +74,13 @@ export function invalidateDirectory(ctx: Ctx) {
   cache.delete(ctx.store);
 }
 
-export function directory(ctx: Pick<Ctx, 'store'>): Promise<Directory> {
+export function directory(ctx: Pick<Ctx, 'store'> & Partial<Pick<Ctx, 'log'>>): Promise<Directory> {
   const { store } = ctx;
   const hit = cache.get(store);
   const now = Date.now();
   if (hit && now - hit.at < TTL_MS) return hit.dir;
   if (hit?.ready && now - hit.at < MAX_STALE_MS) {
-    if (!hit.refreshing) refreshInBackground(store, hit);
+    if (!hit.refreshing) refreshInBackground(store, hit, ctx.log);
     return hit.dir;
   }
   return loadInto(store, now);
@@ -102,7 +102,7 @@ function loadInto(store: Store, now: number): Promise<Directory> {
   return dir;
 }
 
-function refreshInBackground(store: Store, stale: CacheEntry) {
+function refreshInBackground(store: Store, stale: CacheEntry, log?: Ctx['log']) {
   stale.refreshing = true;
   const generation = generationOf(store);
   loadDirectory(store).then(
@@ -111,8 +111,10 @@ function refreshInBackground(store: Store, stale: CacheEntry) {
       if (cache.get(store) !== stale || generationOf(store) !== generation) return;
       cache.set(store, { at: Date.now(), dir: Promise.resolve(dir), ready: true, refreshing: false });
     },
-    () => {
-      // Keep serving the last good copy until MAX_STALE_MS; the next read retries.
+    (error: unknown) => {
+      // Keep serving the last good copy until MAX_STALE_MS; the next read retries. Log it: a
+      // swallowed failure hides stale role holders and lets the copy expire without warning.
+      log?.warn({ err: error }, 'directory refresh failed; serving the cached copy');
       stale.refreshing = false;
     },
   );
@@ -120,8 +122,8 @@ function refreshInBackground(store: Store, stale: CacheEntry) {
 
 /**
  * Who holds each TrainingHub role, for routing approval steps. With Oracle the roles live in
- * Security Administration (Zamil roles TRAINING_HUB_*); the local table is the memory-mode and
- * standalone fallback.
+ * Security Administration (Zamil roles TRAINING_HUB_*) only; the local table is the memory-mode
+ * (development and tests) fallback.
  */
 async function roleMembers(store: Store): Promise<{ personId: number; roleCode: string }[]> {
   const zamil = store as Store & {

@@ -29,7 +29,7 @@ try {
 const logger = createLogger(config.logLevel, config.env === 'development');
 if (!config.auth.zamil.enforceHubAccess) {
   logger.warn(
-    'ZAMIL_HUB_ACCESS_ENFORCED=false: every Zamil user can open the attendance system. Grant ATTENDANCE.HUB:VIEW in Security Administration, then remove this setting.',
+    'ZAMIL_HUB_ACCESS_ENFORCED=false: every Zamil user can open the attendance system (functions still need their own permissions). Grant ATTENDANCE.HUB:VIEW in Security Administration, then remove this setting.',
   );
 }
 const db = new OracleDb({ adw: config.adw, ebs: config.ebs }, config.oracleClientLibDir);

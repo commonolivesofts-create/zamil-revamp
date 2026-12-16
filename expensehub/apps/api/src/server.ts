@@ -27,7 +27,7 @@ process.env.TZ = config.tz;
 const logger = createLogger(config);
 if (!config.auth.zamil.enforceHubAccess) {
   logger.warn(
-    'ZAMIL_HUB_ACCESS_ENFORCED=false: every Zamil user can open ExpenseHub. Grant EXPENSE_HUB.HUB:VIEW in Security Administration, then remove this setting.',
+    'ZAMIL_HUB_ACCESS_ENFORCED=false: every Zamil user can open ExpenseHub (functions still need their own permissions). Grant EXPENSE_HUB.HUB:VIEW in Security Administration, then remove this setting.',
   );
 }
 

@@ -104,5 +104,17 @@ describe('Zamil SSO and EXPENSE_HUB.HUB:VIEW', () => {
     const app = await build({ ZAMIL_HUB_ACCESS_ENFORCED: 'false' });
     const res = await request(app).post('/api/v1/auth/sso').set(H).set('Cookie', ZAMIL_COOKIE);
     expect(res.status).toBe(200);
+    // Only the hub gate is waived: functions still need their own grant.
+    const session = sessionCookie(res)!.split(';')[0]!;
+    const me = await request(app)
+      .get('/api/v1/auth/me')
+      .set(H)
+      .set('Cookie', [ZAMIL_COOKIE, session]);
+    expect(me.body.permissions).toEqual(['EXPENSE_HUB.HUB:VIEW']);
+    const jobs = await request(app)
+      .post('/api/v1/admin/jobs/sync-hcm/run')
+      .set(H)
+      .set('Cookie', [ZAMIL_COOKIE, session]);
+    expect(jobs.status).toBe(403);
   });
 });

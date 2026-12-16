@@ -32,11 +32,12 @@ export function quickPermissions(roles: readonly RoleCode[]): string[] {
 }
 
 /**
- * While ZAMIL_HUB_ACCESS_ENFORCED=false (rollout window) nothing is checked, as before Security
- * Administration managed TrainingHub; the page then shows everything, matching the API.
+ * While ZAMIL_HUB_ACCESS_ENFORCED=false (rollout window) only the hub-access gate is waived: HUB:VIEW
+ * is added and every function still needs its own grant (least privilege, OWASP A01). Granting
+ * everything here would hand setup, audit and directory access to every Zamil user.
  */
 function effective(svc: Services, permissions: readonly string[]): readonly string[] {
-  return svc.zamil.enforceHubAccess ? permissions : Object.values(PERMISSIONS);
+  return svc.zamil.enforceHubAccess ? permissions : [...new Set([PERMISSIONS.HUB_VIEW, ...permissions])];
 }
 
 function setActor(req: Request, personId: number, permissions: readonly string[], quick: boolean) {

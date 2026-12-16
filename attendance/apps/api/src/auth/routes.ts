@@ -15,7 +15,7 @@ export interface AuthRouteDeps {
   resolveZamil: ZamilResolver;
   revokeZamil: ZamilRevoker;
   assertHubAccess: (context: ZamilContext) => void;
-  /** false only while ZAMIL_HUB_ACCESS_ENFORCED=false: the API then checks no function permission. */
+  /** false only while ZAMIL_HUB_ACCESS_ENFORCED=false: the hub-access gate is waived. */
   enforcePermissions: boolean;
 }
 
@@ -23,11 +23,12 @@ export function authRoutes(deps: AuthRouteDeps): Router {
   const router = Router();
 
   /**
-   * The permissions the web app shows pages and buttons for. While function permissions are not
-   * enforced (rollout window) the API allows everything, so the page must show everything too.
+   * The permissions the web app shows pages and buttons for. During the rollout window only the
+   * hub-access gate is waived, so HUB:VIEW is added and nothing else: least privilege (OWASP A01)
+   * keeps every function behind its own grant, exactly as the API checks it.
    */
   const forUi = (held: readonly string[]) =>
-    deps.enforcePermissions ? held : Object.values(PERMISSIONS);
+    deps.enforcePermissions ? held : [...new Set([PERMISSIONS.HUB_VIEW, ...held])];
 
   /** Validates the Zamil session and hub access, then issues the attendance session. */
   async function signIn(req: Request, res: Response): Promise<Me> {

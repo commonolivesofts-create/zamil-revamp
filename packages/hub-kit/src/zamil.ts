@@ -62,6 +62,7 @@ export interface ZamilClientOptions {
   /**
    * Whether HUB:VIEW is required (default true). `false` exists only for the rollout window
    * before the hub's roles are granted in Security Administration; the hub must log a warning.
+   * It waives only HUB:VIEW: hubs must keep checking function permissions (least privilege).
    */
   enforceHubAccess?: boolean;
   /** Code for "Zamil could not be reached" (hubs without an UNAVAILABLE code use INTERNAL). */

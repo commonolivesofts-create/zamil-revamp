@@ -115,5 +115,11 @@ describe('Zamil SSO and TRAINING_HUB.HUB:VIEW', () => {
     await build({ ZAMIL_HUB_ACCESS_ENFORCED: 'false' });
     const res = await request(app).post('/api/v1/auth/sso').set(H).set('Cookie', ZAMIL_COOKIE);
     expect(res.status).toBe(200);
+    // Only the hub gate is waived: no function permission is handed out.
+    const session = cookiesOf(res)
+      .find((c) => c.startsWith('th_session='))!
+      .split(';')[0]!;
+    const me = await request(app).get('/api/v1/me').set('Cookie', [ZAMIL_COOKIE, session]);
+    expect(me.body.permissions).toEqual(['TRAINING_HUB.HUB:VIEW']);
   });
 });

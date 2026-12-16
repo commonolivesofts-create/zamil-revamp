@@ -66,9 +66,20 @@ const paramsSchema = Joi.object({
 });
 const emptyQuerySchema = Joi.object({});
 
-/** Hub errors carry an HTTP status; client errors pass through, anything else stays a 500. */
+/**
+ * Hub errors carry an HTTP status; client errors (4xx, e.g. 422 POLICY_BLOCK) pass through, anything
+ * else stays a 500 so internals are not leaked. 401 and 429 are the main server's own answers
+ * (session, rate limit), so a hub cannot fake them.
+ */
 function asClientError(error) {
-  if ([400, 403, 404, 409].includes(error?.httpStatus)) {
+  const status = error?.httpStatus;
+  if (
+    Number.isInteger(status) &&
+    status >= 400 &&
+    status < 500 &&
+    status !== 401 &&
+    status !== 429
+  ) {
     return new AppError(error.httpStatus, error.code, error.message, error.details);
   }
   return error;
@@ -109,6 +120,15 @@ export function createHubWorkflowRouter({
       const actorUserId = req.auth.userId;
       let submitted;
       const recordId = await db.withTransaction(POOLS.LOW, async (connection) => {
+        const permissions = await permissionsOf(connection, actorUserId, adapter.moduleCode);
+        // Deny by default (OWASP A01): submitting from a hub needs that hub's HUB:VIEW, the same
+        // gate the hub itself applies, so a user refused by the hub cannot create its records here.
+        // Only submit is gated; approvers act through V2 and may not hold hub access.
+        if (!permissions.includes(`${adapter.moduleCode}.HUB:VIEW`)) {
+          throw new AppError(403, 'FORBIDDEN', 'You do not have access to this hub.', {
+            reason: 'NO_HUB_ACCESS',
+          });
+        }
         if (!(await runtime.isLive(connection, adapter.formCode))) {
           throw new AppError(409, 'APPROVAL_NOT_LIVE', 'This approval is not live in V2.');
         }
@@ -116,7 +136,7 @@ export function createHubWorkflowRouter({
           return await adapter.submit(connection, {
             employeeNumber: await employeeNumberOf(connection, actorUserId),
             body: req.body,
-            permissions: await permissionsOf(connection, actorUserId, adapter.moduleCode),
+            permissions,
             startApproval: async (id) => {
               submitted = await runtime.submit(connection, {
                 formCode: adapter.formCode,

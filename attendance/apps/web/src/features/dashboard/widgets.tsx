@@ -7,6 +7,8 @@ import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { phpNumberFormat, type Dashboard } from '@attendance/shared';
 import { OrvexaIcon } from '../../components/OrvexaIcon';
+import { findNavItem, navAllowed } from '../../app/navigation';
+import { useMe } from '../../app/session';
 import { dayRate, useCountUp } from './pulse';
 
 export type Tone = 'teal' | 'indigo' | 'amber' | 'rose' | 'violet' | 'sky' | 'g3' | 'g4' | 'muted';
@@ -324,6 +326,13 @@ export interface CheckItem {
 
 /** Payroll checklist as a vertical timeline; each step links to the page that resolves it. */
 export function Checklist({ items }: { items: CheckItem[] }) {
+  const { permissions } = useMe();
+  // A step links only to a page the user may open (the API refuses the rest anyway); otherwise
+  // it is shown as plain text instead of a link that ends on "no access".
+  const canOpen = (href: string) => {
+    const page = findNavItem(href);
+    return !page || navAllowed(page, permissions);
+  };
   return (
     <ol className="zat-pulse-steps">
       {items.map((item, i) => (
@@ -335,7 +344,7 @@ export function Checklist({ items }: { items: CheckItem[] }) {
           <span className="zat-pulse-steps__mark" aria-hidden="true">
             <OrvexaIcon name={item.done ? 'check' : 'alert-triangle'} size={13} />
           </span>
-          <Link to={item.href}>
+          <StepLink to={canOpen(item.href) ? item.href : null}>
             <span>
               <b>{item.label}</b>
               <small>{item.detail}</small>
@@ -345,10 +354,18 @@ export function Checklist({ items }: { items: CheckItem[] }) {
               {item.suffix}
             </strong>
             <span className="sr-only">{item.done ? ' (done)' : ' (needs attention)'}</span>
-          </Link>
+          </StepLink>
         </li>
       ))}
     </ol>
+  );
+}
+
+function StepLink({ to, children }: { to: string | null; children: ReactNode }) {
+  return to ? (
+    <Link to={to}>{children}</Link>
+  ) : (
+    <div className="zat-pulse-steps__row">{children}</div>
   );
 }
 

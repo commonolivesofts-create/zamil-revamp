@@ -38,11 +38,14 @@ export async function hubPermissionsOf(
 /**
  * Loads a hub's Workflow Manager V2 entry: the plain-JS bundle the hub builds
  * (`npm run build:workflow` in the hub → apps/api/dist/<entry>.mjs), so the main server runs no
- * TypeScript in production. Outside production, a hub without the bundle is loaded from its
- * TypeScript source through the hub's own tsx (development convenience only).
+ * TypeScript in production. In development and test only, a hub without the bundle is loaded from
+ * its TypeScript source through the hub's own tsx (development convenience only).
  *
  * The bundle keeps the hub's npm dependencies external; they resolve from the hub's node_modules.
+ * The module is loaded once: restart the main server after redeploying a hub's bundle.
  */
+const TS_FALLBACK_ENVIRONMENTS = new Set(['development', 'test']);
+
 export function createHubEntryLoader({
   hubDir,
   entry,
@@ -58,7 +61,9 @@ export function createHubEntryLoader({
 
   async function load() {
     if (exists(bundle)) return importModule(bundle.href);
-    if (env.NODE_ENV === 'production') {
+    // Allow-list, not deny-list (secure defaults): uat and production must run the reviewed,
+    // built bundle, never compile hub TypeScript on the fly.
+    if (!TS_FALLBACK_ENVIRONMENTS.has(env.NODE_ENV)) {
       throw new Error(
         `The ${hubDir} workflow entry is not built: run "npm run build:workflow" in ${hubDir}/ before deploying.`,
       );

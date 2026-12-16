@@ -81,7 +81,12 @@ export function authRoutes({ config, data, auth, sessions, zamil }: AuthRouteDep
   // ?sso=1 (exactly) on a fresh visit also signs in from the Zamil session: one round trip.
   router.get('/auth/me', async (req, res, next) => {
     if (!req.auth && req.query.sso === '1' && Object.keys(req.query).length === 1) {
-      await zamilSignIn(req, res);
+      // Same sign-in limit as POST /auth/sso (rate-limit authentication endpoints): this path
+      // also calls Zamil and issues a session.
+      signInLimit(req, res, (error?: unknown) => {
+        if (error) return next(error);
+        zamilSignIn(req, res).catch(next);
+      });
       return;
     }
     requireAuth(req, res, (error?: unknown) => {

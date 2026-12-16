@@ -117,6 +117,22 @@ function acceptsHtml(req: WebRequest): boolean {
  * Middleware that serves the built web app, or null when there is no build (development and
  * tests, where Vite serves the page). Mount it after the API router and before the 404 handler.
  */
+/**
+ * Whether a request path names a source map. Checked on the decoded path (canonicalise before
+ * validating, OWASP input validation): the static server decodes `%6Dap` to `map`, and Windows
+ * resolves `x.map.` or `x.map::$DATA` to `x.map`, so a plain endsWith('.map') can be bypassed.
+ * A path that does not decode is treated as a map, i.e. refused.
+ */
+export function isSourceMap(requestPath: string): boolean {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(requestPath);
+  } catch {
+    return true;
+  }
+  return /\.map(?![a-z0-9])/i.test(decoded);
+}
+
 export function webAppHandlers(options: WebAppOptions): WebHandler[] | null {
   const indexFile = path.join(options.dist, 'index.html');
   if (!existsSync(indexFile)) return null;
@@ -136,7 +152,7 @@ export function webAppHandlers(options: WebAppOptions): WebHandler[] | null {
 
   const assets: WebHandler = (req, res, next) => {
     // The build keeps source maps for the error tracker; the public site does not publish them.
-    if (isApi(req.path) || req.path.toLowerCase().endsWith('.map')) return next();
+    if (isApi(req.path) || isSourceMap(req.path)) return next();
     files(req as never, res as never, next);
   };
 

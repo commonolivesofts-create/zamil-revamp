@@ -20,7 +20,12 @@ const sessionToken = Buffer.alloc(32, 7).toString('base64url');
 const csrfToken = deriveCsrfToken(sessionToken);
 const body = { personId: 101, sessionId: 202, reason: 'Required for current duties' };
 
-function createTestApp({ live = true, failSubmit = false } = {}) {
+function createTestApp({
+  live = true,
+  failSubmit = false,
+  permissions = ['TRAINING_HUB.HUB:VIEW'],
+  hubError = null,
+} = {}) {
   const state = {
     transactionStarted: 0,
     transactionCommitted: false,
@@ -78,6 +83,7 @@ function createTestApp({ live = true, failSubmit = false } = {}) {
     ) {
       state.requestBody = input;
       state.permissions = permissions;
+      if (hubError) throw hubError;
       assert.equal(submittedConnection, connection);
       assert.equal(employeeNumber, 'E101');
       await startApproval(303);
@@ -99,7 +105,7 @@ function createTestApp({ live = true, failSubmit = false } = {}) {
       assert.equal(permissionConnection, connection);
       assert.equal(userId, '7');
       assert.equal(moduleCode, 'TRAINING_HUB');
-      return ['TRAINING_HUB.HUB:VIEW'];
+      return permissions;
     },
   });
   const app = express();
@@ -181,6 +187,39 @@ describe('Hub forms on Workflow Manager V2 (TRAINING_REQUEST)', () => {
     assert.equal(state.transactionCommitted, false);
     assert.equal(state.transactionRolledBack, true);
     assert.equal(state.queuedAfterCommit, false);
+  });
+
+  it('refuses a caller without TRAINING_HUB.HUB:VIEW before anything is written', async () => {
+    const { app, state } = createTestApp({ permissions: [] });
+    const response = await request(app)
+      .post('/workflow-v2/hubs/TRAINING_REQUEST')
+      .set('X-CSRF-Token', csrfToken)
+      .send(body);
+
+    assert.equal(response.status, 403);
+    assert.equal(response.body.error.details.reason, 'NO_HUB_ACCESS');
+    assert.equal(state.requestBody, null);
+    assert.equal(state.transactionCommitted, false);
+  });
+
+  it("passes the hub's client errors through (422 policy block) but hides the rest", async () => {
+    const policy = Object.assign(new Error('Outside the request window.'), {
+      httpStatus: 422,
+      code: 'POLICY_BLOCK',
+    });
+    const blocked = await request(createTestApp({ hubError: policy }).app)
+      .post('/workflow-v2/hubs/TRAINING_REQUEST')
+      .set('X-CSRF-Token', csrfToken)
+      .send(body);
+    assert.equal(blocked.status, 422);
+    assert.equal(blocked.body.error.code, 'POLICY_BLOCK');
+
+    const faked = Object.assign(new Error('x'), { httpStatus: 401, code: 'UNAUTHENTICATED' });
+    const hidden = await request(createTestApp({ hubError: faked }).app)
+      .post('/workflow-v2/hubs/TRAINING_REQUEST')
+      .set('X-CSRF-Token', csrfToken)
+      .send(body);
+    assert.equal(hidden.status, 500);
   });
 
   it('requires the authenticated session CSRF token', async () => {
@@ -291,5 +330,20 @@ describe('hub workflow entry loader', () => {
     await assert.rejects(load, /npm run build:workflow/);
     built = true;
     assert.deepEqual(await load(), { ok: true });
+  });
+
+  it('refuses TypeScript on uat too: only development and test may compile hub sources', async () => {
+    const load = createHubEntryLoader({
+      hubDir: 'traininghub',
+      entry: 'workflow-v2',
+      source: 'apps/api/src/domain/workflow-v2.ts',
+      root,
+      env: { NODE_ENV: 'uat' },
+      exists: () => false,
+      importModule: async () => {
+        throw new Error('must not import');
+      },
+    });
+    await assert.rejects(load, /npm run build:workflow/);
   });
 });

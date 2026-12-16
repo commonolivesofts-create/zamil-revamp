@@ -83,6 +83,10 @@ describe('attendance function permissions', () => {
       expect(res.body.error.details.reason, `${method.toUpperCase()} ${path}`).toBe(
         'MISSING_PERMISSION',
       );
+      // Refused for a named function key, never for hub access alone.
+      const required: string[] = res.body.error.details.required;
+      expect(required.length, `${method.toUpperCase()} ${path}`).toBeGreaterThan(0);
+      expect(required, `${method.toUpperCase()} ${path}`).not.toContain(PERMISSIONS.HUB_VIEW);
     }
   });
 
@@ -144,15 +148,16 @@ describe('attendance function permissions', () => {
     expect(res.status).not.toBe(403);
   });
 
-  it('does not check function permissions while ZAMIL_HUB_ACCESS_ENFORCED=false', async () => {
+  it('waives only hub access while ZAMIL_HUB_ACCESS_ENFORCED=false', async () => {
     const config = testConfig();
     config.auth.zamil.enforceHubAccess = false;
     const report = fakeReport([employee(1)]);
     const app = testApp({ config, repositories: { employees: report.repository } });
-    const cookies = await signIn(app, '1001:hub');
-    await request(app).post('/api/v1/employees/list').set(H).set('Cookie', cookies).expect(200);
-    // The page shows what the API allows.
+    const cookies = await signIn(app, '1001:none');
+    await request(app).post('/api/v1/employees/list').set(H).set('Cookie', cookies).expect(403);
+    expect(report.calls.list).toHaveLength(0);
+    // The page shows what the API allows: the hub, and no function.
     const me = await request(app).get('/api/v1/auth/me').set(H).set('Cookie', cookies).expect(200);
-    expect(me.body.permissions).toContain(PERMISSIONS.DASHBOARD_VIEW);
+    expect(me.body.permissions).toEqual([PERMISSIONS.HUB_VIEW]);
   });
 });

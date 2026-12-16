@@ -18,6 +18,9 @@ import { useCurrentUser } from '../../lib/session';
 import { EmployeePicker } from './EmployeePicker';
 import { useAddBuScope, useBuScopes, useRemoveBuScope } from './hooks';
 
+/** Select value for an all-units scope (stored as businessUnit null). */
+const ALL_UNITS = '*';
+
 export function BuScopeSection({ canManage }: { canManage: boolean }) {
   const { t } = useTranslation();
   const me = useCurrentUser();
@@ -119,6 +122,8 @@ function AddDrawer({
   const [employee, setEmployee] = useState<EmployeeRef | null>(null);
   const [bu, setBu] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // An all-units scope is the widest grant, so it must be chosen, never the untouched default
+  // (secure defaults / least privilege): '' means "not chosen yet" and blocks the save.
 
   useEffect(() => {
     if (!open) return;
@@ -132,10 +137,14 @@ function AddDrawer({
       setError(t('rolesPage.searchEmployee'));
       return;
     }
+    if (!bu) {
+      setError(t('buScope.chooseUnit'));
+      return;
+    }
     try {
       await add.mutateAsync({
         personId: employee.personId,
-        businessUnit: (bu || null) as BuScopeDto['businessUnit'],
+        businessUnit: (bu === ALL_UNITS ? null : bu) as BuScopeDto['businessUnit'],
       });
       toast.success(t('buScope.addedToast'));
       onOpenChange(false);
@@ -170,7 +179,10 @@ function AddDrawer({
         <EmployeePicker employee={employee} onChange={setEmployee} />
         <Field label={t('rolesPage.businessUnit')}>
           <Select value={bu} onChange={(e) => setBu(e.target.value)}>
-            <option value="">{t('rolesPage.allUnits')}</option>
+            <option value="" disabled>
+              {t('buScope.chooseUnit')}
+            </option>
+            <option value={ALL_UNITS}>{t('rolesPage.allUnits')}</option>
             {BUSINESS_UNITS.map((unit) => (
               <option key={unit} value={unit}>
                 {unit}

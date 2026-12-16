@@ -25,11 +25,14 @@ export function quickPermissions(personNumber: string): string[] {
 }
 
 /**
- * While ZAMIL_HUB_ACCESS_ENFORCED=false (rollout window) functions are not checked either, and
- * /auth/me reports every permission so the page matches the API.
+ * While ZAMIL_HUB_ACCESS_ENFORCED=false (rollout window) only the hub-access gate is waived: HUB:VIEW
+ * is added and every function still needs its own grant (least privilege, OWASP A01). Granting
+ * everything here would open payables, setup and admin jobs to every Zamil user.
  */
 export function effectivePermissions(zamil: ZamilClient, granted: readonly string[]): string[] {
-  return zamil.enforceHubAccess ? [...granted] : Object.values(PERMISSIONS);
+  return zamil.enforceHubAccess
+    ? [...granted]
+    : [...new Set<string>([PERMISSIONS.HUB_VIEW, ...granted])];
 }
 
 export function authenticate(deps: {

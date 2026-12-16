@@ -283,7 +283,10 @@ export async function markRead(ctx: Ctx, id?: number) {
 }
 
 export async function auditLog(ctx: Ctx, q: string) {
-  const dir = await requireSetup(ctx);
+  // Least privilege (OWASP A01): the audit trail has its own key, so a setup editor does not
+  // automatically read who did what, and an auditor needs no right to change setup.
+  requireCan(ctx, PERMISSIONS.AUDIT_VIEW);
+  const dir = await directory(ctx);
   const rows = await ctx.store.find('audit', {}, { orderBy: ['-loggedAt'], limit: 500 });
   const needle = q.trim().toLowerCase();
   return rows

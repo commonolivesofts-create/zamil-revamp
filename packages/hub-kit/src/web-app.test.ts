@@ -7,6 +7,7 @@ import { after, describe, it } from 'node:test';
 import {
   cacheControlFor,
   inlineScriptHashes,
+  isSourceMap,
   originOf,
   pageCsp,
   webAppHandlers,
@@ -100,6 +101,26 @@ describe('inlineScriptHashes / pageCsp', () => {
     assert.equal(originOf('/login'), undefined);
     assert.equal(originOf(''), undefined);
     assert.equal(originOf(undefined), undefined);
+  });
+});
+
+describe('isSourceMap', () => {
+  it('sees through encoding and Windows path tricks', () => {
+    for (const p of [
+      '/assets/a.js.map',
+      '/assets/a.js.MAP',
+      '/assets/a.js.%6Dap',
+      '/assets/a.js%2Emap',
+      '/assets/a.js.map.',
+      '/assets/a.js.map::$DATA',
+      '/assets/a.js.map/',
+      '/assets/%E0%A4%A.js',
+    ]) {
+      assert.equal(isSourceMap(p), true, p);
+    }
+    for (const p of ['/assets/a.js', '/assets/sitemap.xml', '/maps/route', '/assets/a.mapper.js']) {
+      assert.equal(isSourceMap(p), false, p);
+    }
   });
 });
 

@@ -13,6 +13,7 @@ import {
   STEP_CONDITIONS,
   type EligibilityRule,
   type EmployeeRow,
+  type Permission,
   type RoleCode,
   type SettingKey,
   type SyncRun,
@@ -44,8 +45,26 @@ import { zamilUrl } from '../lib/zamil-login';
 
 type Tab = 'rules' | 'workflow' | 'delegations' | 'people' | 'settings' | 'integration';
 
+const P = PERMISSIONS;
+
+/** Each tab with the permissions its API reads need (any one of them), matching routes.ts. */
+const TABS: { value: Tab; label: string; needs: readonly Permission[] | null }[] = [
+  { value: 'rules', label: 'Eligibility rules', needs: [P.SETUP_VIEW, P.SETUP_MANAGE] },
+  { value: 'workflow', label: 'Approval workflow', needs: [P.SETUP_VIEW, P.SETUP_MANAGE] },
+  { value: 'delegations', label: 'Delegations', needs: null },
+  { value: 'people', label: 'Employees & roles', needs: [P.DIRECTORY_VIEW] },
+  { value: 'settings', label: 'Settings', needs: [P.SETUP_VIEW, P.SETUP_MANAGE] },
+  { value: 'integration', label: 'Fusion integration', needs: [P.INTEGRATION_VIEW, P.INTEGRATION_RUN] },
+];
+
 export default function Setup() {
-  const [tab, setTab] = useState<Tab>('rules');
+  const me = useMe().data;
+  // Show only the tabs the API will serve (the API stays the authority): an HR lead with
+  // DIRECTORY:VIEW only no longer opens on a tab that answers 403.
+  const tabs = TABS.filter((t) => t.needs === null || can(me, ...t.needs));
+  const [chosen, setTab] = useState<Tab | null>(null);
+  // Delegations needs no grant, so the list is never empty.
+  const tab = tabs.find((t) => t.value === chosen)?.value ?? tabs[0]!.value;
   return (
     <div className="th-setup">
       <PageHeader
@@ -58,14 +77,7 @@ export default function Setup() {
         <Tabs
           value={tab}
           onChange={setTab}
-          tabs={[
-            { value: 'rules', label: 'Eligibility rules' },
-            { value: 'workflow', label: 'Approval workflow' },
-            { value: 'delegations', label: 'Delegations' },
-            { value: 'people', label: 'Employees & roles' },
-            { value: 'settings', label: 'Settings' },
-            { value: 'integration', label: 'Fusion integration' },
-          ]}
+          tabs={tabs.map(({ value, label }) => ({ value, label }))}
         />
       </div>
       <div className={`th-setup__content th-setup__content--${tab}`}>

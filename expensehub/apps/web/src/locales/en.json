@@ -1150,6 +1150,7 @@
     "removeConfirm": "Remove {{bu}} from {{name}}’s scope? It stops applying at once.",
     "addedToast": "Scope added",
     "removedToast": "Scope removed",
-    "empty": "Nobody has a business-unit scope yet."
+    "empty": "Nobody has a business-unit scope yet.",
+    "chooseUnit": "Choose a business unit"
   }
 }

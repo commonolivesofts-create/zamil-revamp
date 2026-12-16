@@ -6,6 +6,8 @@ import { loadConfig } from './config';
 import { MemoryStore } from './db/memory';
 import { createLogger } from './lib/logger';
 import { createServices, type Services } from './services';
+import { auditLog } from './domain/admin';
+import type { Ctx } from './domain/ctx';
 import { seedDemo } from './seed/seed';
 
 const NOW = new Date('2026-11-06T06:00:00.000Z');
@@ -98,6 +100,19 @@ describe('function permissions (TRAINING_HUB, Security Administration)', () => {
     const hr = await as(1190);
     for (const url of ['/setup/employees', '/setup/settings', '/jobs', '/audit', '/integration/status'])
       expect((await hr.get(url)).status, url).toBe(200);
+  });
+
+  it('reads the audit trail with AUDIT:VIEW, not with SETUP:MANAGE', async () => {
+    const ctxWith = (permissions: string[]) =>
+      ({ store: svc.store, permissions, personId: 1190, log: { warn() {} } }) as unknown as Ctx;
+    await expect(
+      auditLog(ctxWith([PERMISSIONS.HUB_VIEW, PERMISSIONS.SETUP_MANAGE]), ''),
+    ).rejects.toMatchObject({
+      httpStatus: 403,
+    });
+    await expect(
+      auditLog(ctxWith([PERMISSIONS.HUB_VIEW, PERMISSIONS.AUDIT_VIEW]), ''),
+    ).resolves.toBeInstanceOf(Array);
   });
 
   it("limits another person's catalog and eligibility to people the caller may request for", async () => {

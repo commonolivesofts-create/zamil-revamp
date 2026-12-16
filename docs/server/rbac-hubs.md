@@ -40,7 +40,7 @@ session for a hub session in the same request. This replaces the earlier
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ZAMIL_HUB_ACCESS_ENFORCED` | `true` | `false` lets every Zamil user open the hub. Use it only during the rollout window; the API logs a warning at start-up while it is off |
+| `ZAMIL_HUB_ACCESS_ENFORCED` | `true` | `false` lets every Zamil user open the hub. Each function still needs its own permission. Use it only during the rollout window; the API logs a warning at start-up while it is off |
 | `VITE_ZAMIL_LOGIN_URL` (TrainingHub) | empty | Its origin is added to the page CSP `connect-src`, for Workflow Manager V2 calls |
 
 ## Rollout order
@@ -89,8 +89,8 @@ decide only their team's leave, so `ATTENDANCE.HUB:VIEW` is enough for it.
   `client/src/config/registry/modules/attendance.module.js`); guards in
   `attendance/apps/api/src/auth/permissions.ts`; `permissions.test.ts` checks that every
   organisation-wide route refuses a user with HUB:VIEW only.
-- While `ZAMIL_HUB_ACCESS_ENFORCED=false`, function permissions are not checked either, and
-  `/auth/me` reports every permission so the page matches the API.
+- While `ZAMIL_HUB_ACCESS_ENFORCED=false`, only HUB:VIEW is waived. Function permissions are still
+  checked, and `/auth/me` reports HUB:VIEW plus the user's real grants.
 
 **Starter roles** (`server/database-changes/20261216_attendance_roles/`, after rbac-register):
 
@@ -132,7 +132,7 @@ participants and delegates; a session's trainer; a position's owner.
 - Code: keys and `ROLE_PERMISSIONS` in `traininghub/packages/shared/src/permissions.ts` (a test
   keeps them in step with `client/src/config/registry/modules/trainingHub.module.js`); checks are
   `can` / `requireCan` in `traininghub/apps/api/src/domain/ctx.ts`.
-- While `ZAMIL_HUB_ACCESS_ENFORCED=false`, function permissions are not checked either.
+- While `ZAMIL_HUB_ACCESS_ENFORCED=false`, only HUB:VIEW is waived; function permissions are still checked.
 - **Approval routing.** A workflow step routed to a role (HR Lead, Finance, ...) goes to the
   members of the matching Zamil role, read from Security Administration (`TRAINING_HUB_HR_LEAD`
   and so on). Workflow Manager V2 resolves `TRAINING_HUB_HR_LEAD` the same way, as an ordinary
@@ -195,7 +195,7 @@ they route steps per business unit with backups; they no longer open Finance or 
 - Code: keys and `ROLE_PERMISSIONS` in `expensehub/packages/shared/src/permissions.ts` (a test
   keeps them in step with `client/src/config/registry/modules/expenseHub.module.js`); guards are
   `requirePermission` and `can` in `expensehub/apps/api/src/auth/rbac.ts`.
-- While `ZAMIL_HUB_ACCESS_ENFORCED=false`, function permissions are not checked either.
+- While `ZAMIL_HUB_ACCESS_ENFORCED=false`, only HUB:VIEW is waived; function permissions are still checked.
 - Interface failure emails (`SYNC_FAILED`) go to everyone with a business-unit scope.
 
 **Roles** (`server/database-changes/20261216_expensehub_roles/`, after rbac-register):

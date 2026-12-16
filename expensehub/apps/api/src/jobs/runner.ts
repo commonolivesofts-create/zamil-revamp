@@ -94,6 +94,9 @@ export class JobRunner {
   ) {
     const holders = await r.buScopes.list();
     for (const personId of new Set(holders.map((a) => a.personId))) {
+      // Least privilege: a scope left behind for a leaver must not keep sending them internal
+      // error details. Only active employees are told.
+      if ((await r.employees.get(personId))?.active !== 'Y') continue;
       await enqueueEmail(r, personId, 'SYNC_FAILED', {
         jobName,
         interfaces,

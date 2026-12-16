@@ -13,7 +13,7 @@ const log = createLogger(config);
 const svc = createServices(config, log);
 if (!config.auth.zamil.enforceHubAccess) {
   log.warn(
-    'ZAMIL_HUB_ACCESS_ENFORCED=false: every Zamil user can open TrainingHub. Grant TRAINING_HUB.HUB:VIEW in Security Administration, then remove this setting.',
+    'ZAMIL_HUB_ACCESS_ENFORCED=false: every Zamil user can open TrainingHub (functions still need their own permissions). Grant TRAINING_HUB.HUB:VIEW in Security Administration, then remove this setting.',
   );
 }
 
