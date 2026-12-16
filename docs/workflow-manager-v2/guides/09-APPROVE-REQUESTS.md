@@ -64,7 +64,7 @@ A task cannot be passed on while information is requested.
 ## Delegations
 
 When someone has an active delegation ([Guide 5](05-DELEGATIONS.md)), their **new** tasks go straight to the substitute:
-- **On their behalf:** the history shows *Delegated to … (standing delegation)*, and the request page shows *Carol (for Mahmood)*.
+- **On their behalf:** the history shows *Delegated to … (standing delegation)*, and the request page shows *Carol (for Manager)*.
 - **Allowed actions only:** the substitute may take only the actions the delegation allows, within the level's actions.
 - **Existing tasks stay put.** Tasks someone already had before the delegation started remain with them.
 - **Lapsed substitutes are ignored.** If the substitute cannot sign in any more, the task stays with the approver.

@@ -188,7 +188,7 @@ const IT = 'IT Department';
 export const DEMO_PEOPLE: FusionEmployee[] = [
   P(1311, 'Faisal Al-Zamil', 'Head of Operations', 'Operations', null),
   P(1804, 'Omar Al-Harbi', POS.mgr!.name, IT, 1311),
-  P(2172, 'Zaid Sayyed', POS.sup!.name, IT, 1804),
+  P(2172, 'Test Employee', POS.sup!.name, IT, 1804),
   P(2201, 'Rashid Al-Dossary', POS.sup!.name, IT, 1804),
   P(2333, 'Ahmed Siddiqui', POS.ora!.name, IT, 2172),
   P(2340, 'Lina Kurdi', POS.ora!.name, IT, 2172),

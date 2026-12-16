@@ -69,7 +69,7 @@ const EMPLOYEES = {
       USER_ID: 1,
       PERSON_ID: 501,
       EMPLOYEE_NUMBER: '2172',
-      FULL_NAME: 'SAYYED, ZAID',
+      FULL_NAME: 'TEST, EMPLOYEE',
       DIVISION: 'IPP BU',
       SUPERVISOR_ID: 502,
     },
@@ -77,7 +77,7 @@ const EMPLOYEES = {
       USER_ID: 2,
       PERSON_ID: 502,
       EMPLOYEE_NUMBER: '1190',
-      FULL_NAME: 'MAHMOOD, MOHAMMAD',
+      FULL_NAME: 'TEST, MANAGER',
       DIVISION: 'IPP BU',
       SUPERVISOR_ID: null,
     },
@@ -302,7 +302,7 @@ describe('V2 mapping model', () => {
       department: 'IT Section',
       budget: 9000,
       division: 'IPP BU',
-      supervisorName: 'MAHMOOD, MOHAMMAD',
+      supervisorName: 'TEST, MANAGER',
     });
     assert.deepEqual(record.status, { stored: 'Draft', outcome: 'DRAFT' });
     assert.deepEqual(record.issues, []);
@@ -458,7 +458,7 @@ describe('V2 mapping API (M2)', () => {
       key: { REQUISITION_ID: '105637' },
     });
     assert.equal(preview.status, 200, JSON.stringify(preview.body));
-    assert.equal(preview.body.data.values.supervisorName, 'MAHMOOD, MOHAMMAD');
+    assert.equal(preview.body.data.values.supervisorName, 'TEST, MANAGER');
     const missingKey = await f.send(
       'post',
       `/forms/${formId}/mappings/${mapping.mappingId}/preview`,

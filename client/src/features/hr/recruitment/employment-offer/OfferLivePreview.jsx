@@ -123,12 +123,12 @@ function OfferLivePreview({ form, language = 'bi', focusRow, offerId }) {
       <footer className="zrv-hr-paper__sigs" aria-label="Offer signatures">
         <div>
           <div className="zrv-hr-paper__line" aria-hidden="true" />
-          <b>Saad Al Essa</b>
+          <b>Test HR Manager</b>
           <span>HR Manager</span>
         </div>
         <div>
           <div className="zrv-hr-paper__line" aria-hidden="true" />
-          <b>Bader Alsulaim</b>
+          <b>Test General Manager</b>
           <span>General Manager</span>
         </div>
         <div>

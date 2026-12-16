@@ -63,7 +63,7 @@ const short = scenario === 'short'
 
 const employee = long
   ? {
-      employeeNumber: '3275', employeeNo: '3275', name: 'AL-MANSOURI, ABDULRAHMAN MOHAMMED SALEH AL-HARBI AND FAMILY',
+      employeeNumber: '9001', employeeNo: '9001', name: 'AL-SAMPLE, ABDULRAHMAN MOHAMMED SALEH AND FAMILY',
       jobTitle: 'Senior Mechanical Engineer', position: 'Senior Mechanical Engineer', grade: 'G7',
       companyName: 'Zamil Plastic', departmentName: 'Information Technology Infrastructure and Digital Transformation Department',
       department: 'IT Department', joinedDate: '2018-03-01', positionDate: '2021-06-15', joiningDate: '2018-03-01',
@@ -72,7 +72,7 @@ const employee = long
       basicSalary: 12000, housingAllowance: 3000, transportAllowance: 500, commAllowance: 200, carAllowance: 0, totalSalary: 15700,
     }
   : {
-      employeeNumber: '3275', employeeNo: '3275', name: 'SAYYED, ZAID', jobTitle: 'IT Engineer', position: 'IT Engineer', grade: 'G5',
+      employeeNumber: '9001', employeeNo: '9001', name: 'TEST, EMPLOYEE', jobTitle: 'IT Engineer', position: 'IT Engineer', grade: 'G5',
       companyName: 'Zamil Plastic', departmentName: 'IT Department', department: 'IT Department',
       joinedDate: '2020-01-15', positionDate: '2022-02-01', joiningDate: '2020-01-15',
       yearsInCompany: 5.9, yearsInPosition: 3.8, division: 'IPP BU', divisionName: 'IPP BU',
@@ -133,7 +133,7 @@ const bvRecord = { ...bvForm, requestNo: 'BVR-2026-0042', status: 'APPROVED', re
 
 // ---------- Letters / visa (Tourist/Warning letter-forms) ----------
 const letterEmployee = {
-  employee_number: '3275', employeeNumber: '3275', employee_no: '3275', name: employee.name,
+  employee_number: '9001', employeeNumber: '9001', employee_no: '9001', name: employee.name,
   employee_name: employee.name, employee_name_ar: 'زيد السيد',
   nationality: 'Saudi', nationality_ar: 'سعودي', position: 'IT Engineer', position_ar: 'مهندس تقنية المعلومات',
   contract: 'Permanent', contract_ar: 'دائم', salary: 11800, division: 'IPP BU', divisionName: 'IPP BU',
@@ -152,7 +152,7 @@ const wlFormLong = {
   warningLetter: true, warningComment: long ? 'Comment. '.repeat(16) : 'First warning', otherLetter: true, otherComment: '',
 }
 const wlForm = { ...wlFormLong, warDate: '2026-12-10' }
-const wlEmployee = { employeeNo: '3275', name: employee.name, division: 'IPP BU', position: 'IT Engineer' }
+const wlEmployee = { employeeNo: '9001', name: employee.name, division: 'IPP BU', position: 'IT Engineer' }
 // Business Visa Letter snake_case form (as the service returns it).
 const bvlForm = {
   employee_name: employee.name, nationality: 'Saudi', nationality_ar: 'سعودي', passport_no: 'A12345678',
@@ -174,7 +174,7 @@ const clearanceRecord = { referenceNo: 'CLR-2026-018', status: 'APPROVED', emplo
 
 // ---------- Record Change ----------
 const rcCurrent = {
-  employeeNumber: '3275', name: employee.name, jobTitleCode: 'IT Engineer', gradeCode: 'G5', levelCode: 'L3',
+  employeeNumber: '9001', name: employee.name, jobTitleCode: 'IT Engineer', gradeCode: 'G5', levelCode: 'L3',
   familyStatusCode: 'Married', companyCode: 'Zamil Plastic', departmentCode: 'IT Department', divisionCode: 'IPP BU',
   basicSalary: 9000, housingAllowance: 2250, transportAllowance: 400, commAllowance: 150, carAllowance: 0, totalSalary: 11800,
 }
@@ -188,7 +188,7 @@ const rcForm = {
 const shown = (key, values) => values?.[key]
 
 // ---------- Charter ----------
-const bxEmployee = { ...letterEmployee, employee_name: long ? 'AL-MANSOURI, ABDULRAHMAN MOHAMMED SALEH AL-HARBI AND FAMILY' : employee.name }
+const bxEmployee = { ...letterEmployee, employee_name: long ? 'AL-SAMPLE, ABDULRAHMAN MOHAMMED SALEH AND FAMILY' : employee.name }
 const charterForm = {
   idea: { ideaNum: 'SI-2026-0012', title: long ? 'Automate IT service request intake across all business units to reduce turnaround time' : 'Improve IT Service Request Process', businessUnit: 'IPP BU' },
   milestones: {
@@ -238,7 +238,7 @@ const sickRecord = { leaveId: 'SL-2026-0091', status: 'APPROVED' }
 
 // ---------- Transfer ----------
 const transferProps = {
-  employeeName: employee.name, employeeNumber: '3275', jobTitle: 'IT Engineer',
+  employeeName: employee.name, employeeNumber: '9001', jobTitle: 'IT Engineer',
   requestNo: 'TRF-2026-009', statusLabel: 'Approved', requestDate: '2026-12-05', effectiveDate: '2027-01-01',
   current: { jobTitle: 'IT Engineer', section: 'Support', department: 'IT Department', division: 'IPP BU' },
   target: { jobTitle: 'Senior IT Engineer', section: 'Infrastructure', department: 'Operations', division: 'FPP BU' },
@@ -308,7 +308,7 @@ const probationForm = {
   comment: long ? 'Strong probation performance. '.repeat(18) : '',
   comments: long ? 'Continue structured mentoring. '.repeat(18) : '',
 }
-const probationRecord = { evaluationNumber: 'PAF / 1064', status: 'APPROVED', preparedBy: 'SAYYED, ZAID' }
+const probationRecord = { evaluationNumber: 'PAF / 1064', status: 'APPROVED', preparedBy: 'TEST, EMPLOYEE' }
 const probationLookups = { probation: { formTypes: [{ code: 'TRAINEE', name: 'Trainee' }] } }
 
 // ---------- Employee Report ----------
@@ -511,11 +511,11 @@ const offerForm = (() => {
     division: 'IPP BU',
     salutation: 'Mr.',
     salutationAr: 'السيد',
-    candidateNameEn: 'SAYYED, ZAID',
+    candidateNameEn: 'TEST, EMPLOYEE',
     candidateNameAr: 'سيد، زيد',
     intNo: 'INT-2026-0011',
     reqNo: 'REQ-2026-0042',
-    applicant: 'SAYYED, ZAID',
+    applicant: 'TEST, EMPLOYEE',
     candidateEmail: 'zaid@example.com',
     comments: 'Welcome to Zamil Plastic.',
     benefits: {

@@ -116,7 +116,7 @@ describe('V2 delegation at task activation (E3)', () => {
   it('applies when a later level starts, and never moves tasks that already exist', async () => {
     const { f, ok, submit } = await setupLiveForm();
     const { instanceId } = await submit(2);
-    delegate(f, 'mahmood', 'carol'); // after the task was created: it stays with Mahmood
+    delegate(f, 'mahmood', 'carol'); // after the task was created: it stays with Manager
     delegate(f, 'bader', 'carol');
     assert.equal(f.wf2.state().tasks[0].holderUserId, f.users.mahmood.userId);
     const { myTask } = ok(await f.get(`/requests/${instanceId}`, 'mahmood'));
@@ -129,7 +129,11 @@ describe('V2 delegation at task activation (E3)', () => {
       ),
     );
     const level2 = f.wf2.state().tasks[1];
-    assert.equal(level2.holderUserId, f.users.carol.userId, 'Bader is away when level 2 starts');
+    assert.equal(
+      level2.holderUserId,
+      f.users.carol.userId,
+      'Supervisor is away when level 2 starts',
+    );
     assert.equal(level2.originalUserId, f.users.bader.userId);
   });
 
@@ -230,11 +234,11 @@ describe('V2 Forward and Reassign (E3)', () => {
     assert.equal((await reassign({}, 'recovery')).body.error.code, 'COMMENT_REQUIRED');
     f.wf2.state().rfis = [{ instanceId, status: 'OPEN' }];
     assert.equal(
-      (await reassign({ comment: 'Mahmood left' }, 'recovery')).body.error.code,
+      (await reassign({ comment: 'Manager left' }, 'recovery')).body.error.code,
       'WAITING_FOR_INFORMATION',
     );
     f.wf2.state().rfis = [];
-    ok(await reassign({ comment: 'Mahmood left the company' }, 'recovery'));
+    ok(await reassign({ comment: 'Manager left the company' }, 'recovery'));
     const action = f.wf2.state().actions.find((a) => a.actionCode === 'TASK_REASSIGNED');
     assert.equal(action.actorUserId, f.users.recovery.userId);
     assert.deepEqual(action.detail, { byAdministrator: true });

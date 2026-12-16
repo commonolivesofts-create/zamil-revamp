@@ -158,7 +158,7 @@ describe('RUN-09 / SEC-03 — open question when cancelling; FYI and asked peopl
       ),
       201,
     );
-    // Zaid is an FYI recipient, Bader is the person asked: neither holds the task.
+    // Zaid is an FYI recipient, Supervisor is the person asked: neither holds the task.
     for (const as of ['zaid', 'bader']) {
       const attempt = await f.send(
         'post',

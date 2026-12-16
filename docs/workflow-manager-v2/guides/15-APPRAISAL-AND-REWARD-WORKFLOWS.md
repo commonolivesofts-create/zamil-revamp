@@ -92,7 +92,7 @@ Configure two sequential levels, with the documented legacy exception:
 | Route | Level 1 | Level 2 |
 |---|---|---|
 | Standard requester | Direct manager of `CREATED_BY_EMP_NUM` | Legacy selected a recipient based on organizational department type. The source contains department-specific employee numbers; do not copy these as V2 constants. Configure a verified lookup list/role after HR confirms its active membership. |
-| Special requester | Legacy checks requester display name `AlSulaim, Bader` and assigns a fixed senior manager as the only step. | No second level. Do not reproduce the name-based exception; obtain HR’s V2 rule for this requester/organization before enabling it. |
+| Special requester | Legacy checks requester display name `Test, Supervisor` and assigns a fixed senior manager as the only step. | No second level. Do not reproduce the name-based exception; obtain HR’s V2 rule for this requester/organization before enabling it. |
 
 The active legacy code calls `direct_manager_from_emp_id` for the standard first approver. It passes the requester to a second-approver selector whose SQL uses hard-coded employee numbers by department type. A later special case sets one approval step. These are legacy behaviors, not safe V2 defaults. Until HR verifies the intended current approver groups and the exception, keep the route in draft and do not publish it for live submissions.
 

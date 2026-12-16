@@ -16,7 +16,7 @@ const PAYLOAD: FusionInvoicePayload = {
   InvoiceAmount: 100,
   InvoiceDate: '2026-10-24',
   BusinessUnit: 'IPP BU',
-  Supplier: 'ZAID SAYYED',
+  Supplier: 'TEST EMPLOYEE',
   SupplierNumber: '10035',
   SupplierSite: 'Main',
   InvoiceType: 'Standard',
@@ -72,7 +72,7 @@ describe('Fusion REST invoices (INT-08/09, checked against the pod)', () => {
       { rirNumber: 'EH-1' },
     ]);
     expect(body).toMatchObject({
-      Supplier: 'ZAID SAYYED',
+      Supplier: 'TEST EMPLOYEE',
       SupplierSite: 'Main',
       PaymentMethodCode: 'EFT',
     });

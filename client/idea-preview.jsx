@@ -25,11 +25,9 @@ const lookups = {
 
 const long = scenario === 'long'
 const employee = {
-  employeeId: '3275',
-  employeeNumber: '3275',
-  name: long
-    ? 'AL-MANSOURI, ABDULRAHMAN MOHAMMED SALEH AL-HARBI'
-    : 'SAYYED, ZAID',
+  employeeId: '9001',
+  employeeNumber: '9001',
+  name: long ? 'AL-SAMPLE, ABDULRAHMAN MOHAMMED SALEH' : 'TEST, EMPLOYEE',
   departmentName: long
     ? 'Information Technology Infrastructure and Digital Transformation Department'
     : 'IT Department',
@@ -73,9 +71,7 @@ const record =
         investmentValue: scenario === 'noinvest' ? 0 : 12000,
         saving: scenario === 'noinvest' ? 0 : 15000,
         feasibility:
-          scenario === 'nofinance'
-            ? null
-            : { depreciation: 2400, irr: 42.5, npv: 18000, roi: 525 },
+          scenario === 'nofinance' ? null : { depreciation: 2400, irr: 42.5, npv: 18000, roi: 525 },
         status: scenario === 'approved' ? 'APPROVED' : 'DRAFT',
         creationDate: '2026-12-09',
         attachments: [],

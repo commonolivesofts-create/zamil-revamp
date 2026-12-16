@@ -20,9 +20,9 @@ const iso = (hours) => new Date(Date.now() + hours * HOUR).toISOString();
 const delegation = (overrides) => ({
   delegationId: 'd1',
   delegatorUserId: '12',
-  delegatorName: 'MAHMOOD, MOHAMMAD',
+  delegatorName: 'TEST, MANAGER',
   delegateUserId: '13',
-  delegateName: 'AlSulaim, Bader',
+  delegateName: 'Test, Supervisor',
   scopeType: 'ALL',
   formId: null,
   workflowId: null,
@@ -38,14 +38,14 @@ describe('V2 simulation model', () => {
     {
       levelName: 'Direct supervisor',
       skipped: false,
-      approvers: [{ employeeNumber: '1653', fullName: 'MAHMOOD, MOHAMMAD', userId: '12' }],
-      fyi: [{ employeeNumber: '2172', fullName: 'SAYYED, ZAID' }],
+      approvers: [{ employeeNumber: '1653', fullName: 'TEST, MANAGER', userId: '12' }],
+      fyi: [{ employeeNumber: '2172', fullName: 'TEST, EMPLOYEE' }],
       issues: [],
     },
     {
       levelName: 'Skipped',
       skipped: true,
-      approvers: [{ employeeNumber: '1653', fullName: 'MAHMOOD, MOHAMMAD', userId: '12' }],
+      approvers: [{ employeeNumber: '1653', fullName: 'TEST, MANAGER', userId: '12' }],
       fyi: [],
       issues: [],
     },
@@ -62,7 +62,7 @@ describe('V2 simulation model', () => {
     });
     const d = levels[0].approvers[0].delegation;
     assert.equal(d.holderUserId, '13');
-    assert.equal(d.holderName, 'AlSulaim, Bader');
+    assert.equal(d.holderName, 'Test, Supervisor');
     assert.deepEqual(
       d.allowedActions,
       ['APPROVE', 'REJECT'],
@@ -70,7 +70,7 @@ describe('V2 simulation model', () => {
     );
     assert.deepEqual(levels[0].actions, ['APPROVE', 'REJECT', 'RFI']);
     assert.equal(levels[1].approvers[0].delegation, null);
-    assert.deepEqual(holdersOf(levels[0]), ['AlSulaim, Bader']);
+    assert.deepEqual(holdersOf(levels[0]), ['Test, Supervisor']);
     // A later moment outside the window, or a form rule without a known form, does not apply.
     const later = withDelegations(resolved, designs, [delegation({})], {
       workflowId: '9',
@@ -128,21 +128,21 @@ describe('V2 simulation model', () => {
 const PEOPLE = [
   {
     employeeNumber: '2172',
-    fullName: 'SAYYED, ZAID',
+    fullName: 'TEST, EMPLOYEE',
     personId: 501,
     supervisorPersonId: 502,
     userId: '11',
   },
   {
     employeeNumber: '1653',
-    fullName: 'MAHMOOD, MOHAMMAD',
+    fullName: 'TEST, MANAGER',
     personId: 502,
     supervisorPersonId: 503,
     userId: '12',
   },
   {
     employeeNumber: '2280',
-    fullName: 'AlSulaim, Bader',
+    fullName: 'Test, Supervisor',
     personId: 503,
     supervisorPersonId: null,
     userId: '13',
@@ -327,23 +327,23 @@ describe('V2 simulate endpoint (M6)', () => {
     assert.equal(sim.route.id, 'main');
     assert.equal(sim.at, at);
     const [l1, l2] = sim.levels;
-    assert.equal(l1.approvers[0].fullName, 'MAHMOOD, MOHAMMAD');
+    assert.equal(l1.approvers[0].fullName, 'TEST, MANAGER');
     assert.equal(l1.approvers[0].delegation.holderUserId, accounts['2280']);
     assert.deepEqual(l1.approvers[0].delegation.allowedActions, ['APPROVE', 'REJECT', 'FORWARD']);
     assert.equal(l1.sla.dueHours, 48);
     assert.ok(l1.sla.dueAt.endsWith('UTC'));
-    assert.equal(l1.sla.escalateTo[0].fullName, 'AlSulaim, Bader');
+    assert.equal(l1.sla.escalateTo[0].fullName, 'Test, Supervisor');
     assert.equal(l2.sla.dueAt, null, 'later levels have relative times only');
     assert.ok(l2.actions.includes('APPROVE'));
 
     const [task, missing] = sim.emails;
     assert.equal(task.event, 'TASK_ASSIGNED');
-    assert.equal(task.subject, 'Personnel Requisition 105637 for SAYYED, ZAID');
-    assert.match(task.text, /Dear AlSulaim, Bader, due .* UTC\. Requester 2172\./);
-    assert.deepEqual(task.recipients.to[0].people, ['AlSulaim, Bader']);
+    assert.equal(task.subject, 'Personnel Requisition 105637 for TEST, EMPLOYEE');
+    assert.match(task.text, /Dear Test, Supervisor, due .* UTC\. Requester 2172\./);
+    assert.deepEqual(task.recipients.to[0].people, ['Test, Supervisor']);
     assert.deepEqual(
       task.recipients.cc.map((r) => r.people),
-      [['SAYYED, ZAID'], ['AlSulaim, Bader']],
+      [['TEST, EMPLOYEE'], ['Test, Supervisor']],
     );
     assert.equal(missing.templateCode, 'MISSING_TPL');
     assert.match(missing.problem, /no published version/);
@@ -354,7 +354,7 @@ describe('V2 simulate endpoint (M6)', () => {
     const typed = ok(await f.send('post', `${base}/simulate`, { values: { requester: '2172' } }));
     assert.equal(typed.source, 'VALUES');
     assert.equal(typed.levels[0].approvers[0].delegation.holderUserId, accounts['2280']);
-    assert.equal(typed.emails[0].subject, 'Simulated request SIMULATION for SAYYED, ZAID');
+    assert.equal(typed.emails[0].subject, 'Simulated request SIMULATION for TEST, EMPLOYEE');
 
     assert.equal(
       (await f.send('post', `${base}/simulate`, { values: {}, at: '2020-01-01T00:00:00Z' })).status,

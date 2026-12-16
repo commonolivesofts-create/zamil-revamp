@@ -34,8 +34,8 @@ const simulation = (overrides = {}) => ({
       quorum: null,
       skipped: false,
       approvers: [
-        person('1653', 'MAHMOOD, MOHAMMAD', {
-          delegation: { holderUserId: '42', holderName: 'AlSulaim, Bader', chain: [{ delegationId: '5', fromName: 'MAHMOOD, MOHAMMAD', toName: 'AlSulaim, Bader' }], allowedActions: ['APPROVE', 'REJECT'] },
+        person('1653', 'TEST, MANAGER', {
+          delegation: { holderUserId: '42', holderName: 'Test, Supervisor', chain: [{ delegationId: '5', fromName: 'TEST, MANAGER', toName: 'Test, Supervisor' }], allowedActions: ['APPROVE', 'REJECT'] },
         }),
       ],
       fyi: [],
@@ -51,9 +51,9 @@ const simulation = (overrides = {}) => ({
       templateCode: 'TASK_STD',
       versionNo: 1,
       subject: 'Personnel Requisition 105637',
-      text: 'Dear AlSulaim, Bader',
-      html: '<p>Dear AlSulaim, Bader</p>',
-      recipients: { to: [{ label: 'Current approvers of the task', people: ['AlSulaim, Bader'], decidedLater: false }], cc: [], bcc: [] },
+      text: 'Dear Test, Supervisor',
+      html: '<p>Dear Test, Supervisor</p>',
+      recipients: { to: [{ label: 'Current approvers of the task', people: ['Test, Supervisor'], decidedLater: false }], cc: [], bcc: [] },
     },
     { event: 'APPROVED', templateCode: 'MISSING', problem: 'The template has no published version.' },
   ],
@@ -63,11 +63,11 @@ const simulation = (overrides = {}) => ({
 test('the simulation reader keeps delegations, actions, timings and emails', () => {
   const result = readSimulationResult(simulation())
   const approver = result.levels[0].approvers[0]
-  assert.equal(approver.delegation.holderName, 'AlSulaim, Bader')
+  assert.equal(approver.delegation.holderName, 'Test, Supervisor')
   assert.deepEqual(approver.delegation.allowedActions, ['APPROVE', 'REJECT'])
   assert.deepEqual(result.levels[0].actions, ['APPROVE', 'REJECT', 'RFI'])
   assert.equal(result.levels[0].sla.dueAt, '2026-11-28 08:00 UTC')
-  assert.equal(result.emails[0].recipients.to[0].people[0], 'AlSulaim, Bader')
+  assert.equal(result.emails[0].recipients.to[0].people[0], 'Test, Supervisor')
   assert.equal(result.emails[1].problem, 'The template has no published version.')
   assert.deepEqual(result.emails[1].recipients.to, [])
   assert.throws(() => readSimulationResult(simulation({ emails: undefined })))

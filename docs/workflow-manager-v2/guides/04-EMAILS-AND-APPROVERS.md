@@ -20,10 +20,10 @@ The result shows the chosen route and, for every level, the real people, any FYI
 
 | Level | Person | Note |
 |---|---|---|
-| Direct supervisor | MAHMOOD, MOHAMMAD (1653) | |
-| Supervisor's supervisor | AlSulaim, Bader (2280) | |
-| HR (fixed 2280) | AlSulaim, Bader (2280) | **Skipped**: same person as the level before, as in the legacy system |
-| HR manager (fixed 1190) | AL ESSA, SAAD (1190) | **Problem**: no application account, so the request would stop here |
+| Direct supervisor | TEST, MANAGER (1653) | |
+| Supervisor's supervisor | Test, Supervisor (2280) | |
+| HR (fixed 2280) | Test, Supervisor (2280) | **Skipped**: same person as the level before, as in the legacy system |
+| HR manager (fixed 1190) | TEST, APPROVER (1190) | **Problem**: no application account, so the request would stop here |
 
 ### How people are found
 

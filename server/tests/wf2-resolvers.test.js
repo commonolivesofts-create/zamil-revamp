@@ -14,14 +14,14 @@ import { setupWf2 } from './helpers/wf2Setup.js';
 const PEOPLE = [
   {
     employeeNumber: '2172',
-    fullName: 'SAYYED, ZAID',
+    fullName: 'TEST, EMPLOYEE',
     personId: 501,
     supervisorPersonId: 502,
     userId: '11',
   },
   {
     employeeNumber: '1653',
-    fullName: 'MAHMOOD, MOHAMMAD',
+    fullName: 'TEST, MANAGER',
     personId: 502,
     supervisorPersonId: 503,
     userId: '12',
@@ -30,14 +30,14 @@ const PEOPLE = [
   },
   {
     employeeNumber: '2280',
-    fullName: 'AlSulaim, Bader',
+    fullName: 'Test, Supervisor',
     personId: 503,
     supervisorPersonId: null,
     userId: '13',
   },
   {
     employeeNumber: '1190',
-    fullName: 'AL ESSA, SAAD',
+    fullName: 'TEST, APPROVER',
     personId: 504,
     supervisorPersonId: 503,
     userId: null,
@@ -273,7 +273,7 @@ describe('V2 "who would approve" preview (M4a)', () => {
     assert.equal(fromRecord.route.id, 'main');
     assert.deepEqual(
       fromRecord.levels.map((l) => l.approvers[0]?.fullName),
-      ['MAHMOOD, MOHAMMAD', 'AlSulaim, Bader', 'AlSulaim, Bader', 'AL ESSA, SAAD'],
+      ['TEST, MANAGER', 'Test, Supervisor', 'Test, Supervisor', 'TEST, APPROVER'],
     );
     assert.equal(fromRecord.levels[2].skipped, true);
 

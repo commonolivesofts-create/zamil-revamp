@@ -65,7 +65,7 @@ The setup trail shows five steps and follows you across the flow, carrying `?for
 
 | Shown | Meaning | Who fixes it |
 |---|---|---|
-| *AL ESSA, SAAD (1190) has no active application account* | The HR manager could not act; requests would stop at the last level. | Security Administration: provision the account — or change the level. |
+| *TEST, APPROVER (1190) has no active application account* | The HR manager could not act; requests would stop at the last level. | Security Administration: provision the account — or change the level. |
 | *Approver list … "DIRECT MGR" identifies no current employee* | Old lookup lists contain placeholders, not people. | Use *Supervisor chain* instead of that list, or clean the list. |
 | *Matched as text* (mapping note) | `REQUESTED_BY` is a number, employee numbers are text; they are compared as text. | Nobody — information only. |
 | *Skipped — same approver as the previous level* | 2280 is also the supervisor's supervisor for many requesters; as in the legacy system, he approves once. | Nobody — intended. |

@@ -1,7 +1,7 @@
 /*
  * A live Workflow Manager V2 form for runtime tests: published mapping and workflow, runtime
  * switched on, a fake form handler, and signed-in people who are also employees in the directory
- * (requester Zaid → supervisor Mahmood → Bader; Carol also reports to Bader).
+ * (requester → manager → supervisor; a colleague also reports to the supervisor).
  */
 import assert from 'node:assert/strict';
 import { POOLS } from '../../src/database/oracle.js';
@@ -12,7 +12,15 @@ import { setupWf2 } from './wf2Setup.js';
 
 const WORKLIST = ['WORKLIST:VIEW'];
 
-/** The legacy requisition route: direct supervisor, supervisor's supervisor, then Bader (skipped). */
+// The fixture keys are short role handles; these are the synthetic names they display as.
+const PERSON_DISPLAY_NAMES = {
+  zaid: 'Requester User',
+  mahmood: 'Manager User',
+  bader: 'Supervisor User',
+  carol: 'Colleague User',
+};
+
+/** The legacy requisition route: direct supervisor, supervisor's supervisor, then the HR approver (skipped). */
 export const legacyLevels = (numbers) => [
   { ...defaultLevel('l1', 'Direct supervisor'), fyi: [{ type: 'REQUESTER' }] },
   {
@@ -89,7 +97,7 @@ export async function setupLiveForm({
   );
   const person = (name, personId, supervisorPersonId) => ({
     employeeNumber: numbers[name],
-    fullName: `${name[0].toUpperCase()}${name.slice(1)} User`,
+    fullName: PERSON_DISPLAY_NAMES[name] ?? `${name[0].toUpperCase()}${name.slice(1)} User`,
     personId,
     supervisorPersonId,
     userId: f.users[name].userId,

@@ -12,12 +12,12 @@ import { SESSION_TOKEN, recordingFetch, success } from './helpers/http.mjs'
 const monitored = {
   instanceId: '7', formName: 'PR', formCode: 'PR', cycleNo: 1, status: 'IN_PROCESS', reference: '1', currentLevel: 'HR',
   requesterName: 'Zaid', requesterNumber: '2172', submittedAt: '2026-11-26T08:00:00.000Z', completedAt: null,
-  waitingFor: 'Mahmood', nextDueAt: '2026-11-27T08:00:00.000Z', overdue: true, waitingForInformation: false,
+  waitingFor: 'Manager', nextDueAt: '2026-11-27T08:00:00.000Z', overdue: true, waitingForInformation: false,
 }
 
 test('monitoring readers', () => {
   const r = readMonitoredRequest(monitored)
-  assert.equal(r.waitingFor, 'Mahmood')
+  assert.equal(r.waitingFor, 'Manager')
   assert.equal(r.overdue, true)
   const s = readMonitorSummary({ byStatus: { IN_PROCESS: 2 }, openTasks: 2, overdueTasks: 1, openQuestions: 0, failedEmails: 0, openProblems: 1, forms: [{ formId: '1', formName: 'PR', running: 2, total: 3 }] })
   assert.equal(s.forms[0].running, 2)
@@ -29,8 +29,8 @@ test('history sentences for corrections, cancellations, reminders and escalation
   assert.equal(describeAction({ actionCode: 'REQUEST_CANCELLED', actorName: 'Zaid' }), 'Request cancelled by Zaid')
   assert.equal(describeAction({ actionCode: 'REQUEST_CANCELLED', actorName: 'Ava', detail: { byAdministrator: true } }), 'Request cancelled by Ava (administrator)')
   assert.equal(describeAction({ actionCode: 'RESUBMITTED_AFTER_CORRECTION', actorName: 'Zaid', detail: { level: 'HR' } }), 'Corrected and submitted again by Zaid — continues at HR')
-  assert.equal(describeAction({ actionCode: 'TASK_REMINDED', toName: 'Mahmood' }), 'Reminder sent to Mahmood')
-  assert.equal(describeAction({ actionCode: 'TASK_ESCALATED', detail: { to: ['Bader'] } }), 'Escalated to Bader')
+  assert.equal(describeAction({ actionCode: 'TASK_REMINDED', toName: 'Manager' }), 'Reminder sent to Manager')
+  assert.equal(describeAction({ actionCode: 'TASK_ESCALATED', detail: { to: ['Supervisor'] } }), 'Escalated to Supervisor')
   assert.equal(describeAction({ actionCode: 'STATUS_APPLIED', detail: { status: 'CANCELLED' } }), 'The form was set to cancelled')
 })
 

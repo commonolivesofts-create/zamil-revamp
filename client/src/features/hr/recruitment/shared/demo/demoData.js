@@ -181,8 +181,8 @@ export const DEMO_LOOKUPS = Object.freeze({
       ar: 'ثلاثة أشهر مع قابلية تمديدها إلى ستة أشهر.',
     },
     signatories: [
-      { role: 'HR_MANAGER', name: 'Saad AL Essa', title: 'HR Manager' },
-      { role: 'GENERAL_MANAGER', name: 'Bader Alsulaim', title: 'General Manager' },
+      { role: 'HR_MANAGER', name: 'Test HR Manager', title: 'HR Manager' },
+      { role: 'GENERAL_MANAGER', name: 'Test General Manager', title: 'General Manager' },
     ],
   },
 })
