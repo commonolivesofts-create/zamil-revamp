@@ -1,7 +1,13 @@
 // Test harness: an app with fake repositories, a fake Zamil resolver and a fixed clock.
 import type { Express } from 'express';
 import request from 'supertest';
-import { CSRF_HEADER, CSRF_HEADER_VALUE, pageMeta, type Paged } from '@attendance/shared';
+import {
+  CSRF_HEADER,
+  CSRF_HEADER_VALUE,
+  pageMeta,
+  PERMISSIONS,
+  type Paged,
+} from '@attendance/shared';
 import { createApp, type AppDeps } from './app';
 import type { Identity, IdentityRepository } from './auth/identity';
 import type { ZamilResolver } from './auth/zamil';
@@ -137,21 +143,34 @@ export function fakeReport<F, T>(rows: T[]) {
 
 /**
  * The Zamil session is simulated by a `zr_session` cookie whose value is the employee number
- * (the real resolver validates a 43-character token against the main server). The user holds
- * ATTENDANCE.HUB:VIEW unless the value ends in `:none` (signed in to Zamil, no attendance access).
+ * (the real resolver validates a 43-character token against the main server). An optional
+ * suffix sets the ATTENDANCE permissions from Security Administration:
+ *   `1001`              every attendance permission (an administrator)
+ *   `1001:hub`          ATTENDANCE.HUB:VIEW only (Manager View and nothing else)
+ *   `1001:+KEY|KEY`     ATTENDANCE.HUB:VIEW plus the listed keys
+ *   `1001:none`         signed in to Zamil without attendance access
  */
 export const fakeZamil: ZamilResolver = async (req) => {
   const value: unknown = req.cookies?.zr_session;
   if (typeof value !== 'string' || !value)
     throw new AppError('FORBIDDEN', 'No Zamil session cookie');
   if (value === 'expired') throw new AppError('UNAUTHENTICATED', 'Sign in to Zamil first.');
-  const [emp = '', access] = value.split(':');
+  const sep = value.indexOf(':');
+  const emp = sep < 0 ? value : value.slice(0, sep);
+  const access = sep < 0 ? undefined : value.slice(sep + 1);
   return {
     personNumber: emp,
     absoluteExpiresAt: Math.floor(Date.now() / 1000) + 3600,
-    permissions: access === 'none' ? [] : ['ATTENDANCE.HUB:VIEW'],
+    permissions: fakePermissions(access),
   };
 };
+
+function fakePermissions(access: string | undefined): string[] {
+  if (access === undefined) return Object.values(PERMISSIONS);
+  if (access === 'none') return [];
+  const extra = access.startsWith('+') ? access.slice(1).split('|').filter(Boolean) : [];
+  return [PERMISSIONS.HUB_VIEW, ...extra];
+}
 
 export function testApp(deps: Partial<AppDeps> = {}): Express {
   const config = deps.config ?? testConfig();

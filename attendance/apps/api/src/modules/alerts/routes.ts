@@ -10,8 +10,9 @@ import {
   type AlertFilters,
   type AlertPage,
   type AlertRow,
+  PERMISSIONS,
 } from '@attendance/shared';
-import { requireAuth } from '../../auth/middleware';
+import { requirePermission } from '../../auth/permissions';
 import { nowDMYTime, sendCsv, type CsvExport } from '../../lib/csv';
 import type { AlertsRepository, ResolvedAlertFilters } from './repository';
 
@@ -48,7 +49,7 @@ export const ALERTS_EXPORT: CsvExport<AlertRow> = {
 export function alertRoutes(deps: { alerts: AlertsRepository }): Router {
   const router = Router();
 
-  router.post('/alerts/list', requireAuth, async (req, res) => {
+  router.post('/alerts/list', requirePermission(PERMISSIONS.ALERTS_VIEW), async (req, res) => {
     const query = alertListQuerySchema.parse(req.body ?? {});
     const filters = resolveAlertFilters(query.filters);
     const [summary, total, items] = await Promise.all([
@@ -67,10 +68,14 @@ export function alertRoutes(deps: { alerts: AlertsRepository }): Router {
     res.json(page);
   });
 
-  router.post('/alerts/export', requireAuth, async (req, res) => {
-    const query = alertExportQuerySchema.parse(req.body ?? {});
-    sendCsv(res, ALERTS_EXPORT, await deps.alerts.rows(resolveAlertFilters(query.filters), 0, 0));
-  });
+  router.post(
+    '/alerts/export',
+    requirePermission(PERMISSIONS.ALERTS_VIEW, PERMISSIONS.ALERTS_EXPORT),
+    async (req, res) => {
+      const query = alertExportQuerySchema.parse(req.body ?? {});
+      sendCsv(res, ALERTS_EXPORT, await deps.alerts.rows(resolveAlertFilters(query.filters), 0, 0));
+    },
+  );
 
   return router;
 }

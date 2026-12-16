@@ -2,7 +2,7 @@
 // POST /auth/sso (exchange the Zamil session for an attendance session), POST /auth/logout (also
 // revokes the central Zamil session). Signing in needs ATTENDANCE.HUB:VIEW.
 import { Router, type Request, type Response } from 'express';
-import type { Me } from '@attendance/shared';
+import { PERMISSIONS, type Me } from '@attendance/shared';
 import { AppError } from '../lib/errors';
 import { toMe, type IdentityRepository } from './identity';
 import { authOf } from './middleware';
@@ -15,10 +15,19 @@ export interface AuthRouteDeps {
   resolveZamil: ZamilResolver;
   revokeZamil: ZamilRevoker;
   assertHubAccess: (context: ZamilContext) => void;
+  /** false only while ZAMIL_HUB_ACCESS_ENFORCED=false: the API then checks no function permission. */
+  enforcePermissions: boolean;
 }
 
 export function authRoutes(deps: AuthRouteDeps): Router {
   const router = Router();
+
+  /**
+   * The permissions the web app shows pages and buttons for. While function permissions are not
+   * enforced (rollout window) the API allows everything, so the page must show everything too.
+   */
+  const forUi = (held: readonly string[]) =>
+    deps.enforcePermissions ? held : Object.values(PERMISSIONS);
 
   /** Validates the Zamil session and hub access, then issues the attendance session. */
   async function signIn(req: Request, res: Response): Promise<Me> {
@@ -38,7 +47,7 @@ export function authRoutes(deps: AuthRouteDeps): Router {
       userName: identity.userName,
       abs: zamil.absoluteExpiresAt,
     });
-    return toMe(identity, zamil.permissions);
+    return toMe(identity, forUi(zamil.permissions));
   }
 
   router.get('/auth/me', async (req, res) => {
@@ -54,7 +63,7 @@ export function authRoutes(deps: AuthRouteDeps): Router {
     const auth = authOf(req);
     const identity = await deps.identities.findByEmployeeNumber(auth.employeeNumber);
     if (!identity) throw new AppError('UNAUTHENTICATED', 'Your attendance profile was not found.');
-    res.json(toMe(identity, req.permissions ?? []));
+    res.json(toMe(identity, forUi(req.permissions ?? [])));
   });
 
   router.post('/auth/sso', async (req, res) => {

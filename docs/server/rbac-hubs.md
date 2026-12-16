@@ -1,8 +1,9 @@
 # Hub access through central RBAC
 
 For developers and operators of TrainingHub, ExpenseHub and the Attendance System. It covers
-Phase 1 of the hub unification plan: Security Administration decides who may open each hub.
-Per-function permissions (Phase 2) and Workflow Manager V2 approvals (Phase 4) come later.
+Phase 1 of the hub unification plan (Security Administration decides who may open each hub) and
+Phase 2 for the Attendance System (every function needs its own permission). Phase 2 for
+TrainingHub and ExpenseHub, and Workflow Manager V2 approvals (Phase 4), come later.
 
 ## How a request is checked
 
@@ -53,12 +54,60 @@ session for a hub session in the same request. This replaces the earlier
    link; that needs the grant.
 4. Remove `ZAMIL_HUB_ACCESS_ENFORCED=false`.
 
-## Known gaps (closed in Phase 2)
+## Attendance System function permissions (Phase 2)
+
+Every page except the Manager View shows organisation-wide data, so each one needs its own
+permission. The Manager View lists only the signed-in manager's team (HCM hierarchy) and lets them
+decide only their team's leave, so `ATTENDANCE.HUB:VIEW` is enough for it.
+
+| Resource | Actions | Pages and API routes |
+|---|---|---|
+| `HUB` | VIEW | Opening the system; Manager View (`/manager`, `/manager/decision`); Function & Feature |
+| `DASHBOARD` | VIEW | Dashboard (`GET /dashboard`) |
+| `LEAVE_REQUESTS` | VIEW | Leave & Requests (`/leave-requests/*`) |
+| `SHIFTS` | VIEW, MANAGE | Shifts and Sub Shifts (`/shifts/*`, `/shift-details/*`); MANAGE adds, changes and deletes |
+| `TIMETABLES` | VIEW, MANAGE | TimeTable (`/timetables/*`) |
+| `OCCASIONS` | VIEW, MANAGE | Occasion (`/occasions/*`) |
+| `DAILY_ATTENDANCE` | VIEW, EXPORT | Daily Attendance |
+| `ALERTS` | VIEW, EXPORT | Alerts & Exceptions |
+| `EMPLOYEE_DETAILS` | VIEW, EXPORT | Employee Details (`/employees/*`) |
+| `ABSENCES` | VIEW, EXPORT | Absence |
+| `ATTENDANCE_CARD` | VIEW, EXPORT, UPLOAD | Attendance Card; UPLOAD imports punch files (Attendance Interface) |
+| `TIMESHEET` | VIEW, EXPORT | Timesheet |
+| `PAYROLL_FILE` | VIEW, EXPORT, ADJUST | Payroll File; ADJUST saves adjustments |
+| `PROCESSING` | RUN | Generate Attendance (`/processing/*`) |
+| `CONTRACTORS` | VIEW, MANAGE, EXPORT | Contractors and Contractor Employees |
+| `CONTRACTOR_SUMMARY` | VIEW, EXPORT | Contractor Summary |
+
+- An export needs both VIEW and EXPORT. The shift picker (`GET /shifts/choices`) opens for any of
+  SHIFTS, TIMETABLES, OCCASIONS or TIMESHEET VIEW.
+- A refusal is 403 `FORBIDDEN` with `details.reason = 'MISSING_PERMISSION'` and
+  `details.required`, and is logged. The web app hides the pages, menu items and buttons the user
+  may not use; a page opened by URL says "No access to this page". A user without the dashboard
+  lands on the first page they may open.
+- Code: keys in `attendance/packages/shared/src/permissions.ts` (a test keeps them in step with
+  `client/src/config/registry/modules/attendance.module.js`); guards in
+  `attendance/apps/api/src/auth/permissions.ts`; `permissions.test.ts` checks that every
+  organisation-wide route refuses a user with HUB:VIEW only.
+- While `ZAMIL_HUB_ACCESS_ENFORCED=false`, function permissions are not checked either, and
+  `/auth/me` reports every permission so the page matches the API.
+
+**Starter roles** (`server/database-changes/20261216_attendance_roles/`, after rbac-register):
+
+| Role | Grants |
+|---|---|
+| `ATTENDANCE_USER` | HUB:VIEW (Manager View for line managers) |
+| `ATTENDANCE_HR` | Every VIEW and EXPORT (24 grants): all pages and exports, no changes |
+| `ATTENDANCE_ADMIN` | All 31: setup changes, processing, uploads, payroll adjustments |
+
+CI3 had no roles, so there are no assignments to migrate: assign users in Security Administration.
+
+## Known gaps (closed in Phase 2 for those hubs)
 
 - Local password and quick-login sessions in TrainingHub and ExpenseHub are not checked against
   central RBAC.
-- Inside a hub, functions are still guarded by the hub's own roles. TrainingHub `/lookups` still
-  returns the active employee directory to every signed-in user.
+- Inside TrainingHub and ExpenseHub, functions are still guarded by the hub's own roles.
+  TrainingHub `/lookups` still returns the active employee directory to every signed-in user.
 
 ## Serving production builds
 

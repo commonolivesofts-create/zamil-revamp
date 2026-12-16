@@ -2118,10 +2118,9 @@ test('every HRMS hub link requires that hub’s HUB:VIEW permission from Securit
     ATTENDANCE: 'attendance-system',
   }
   for (const [moduleCode, entryPrefix] of Object.entries(hubs)) {
-    assert.deepEqual(
-      registry.permissions.filter((p) => p.moduleCode === moduleCode).map((p) => p.key),
-      [`${moduleCode}.HUB:VIEW`],
-      `${moduleCode} registers only its access permission in Phase 1`,
+    assert.ok(
+      registry.permissions.some((p) => p.key === `${moduleCode}.HUB:VIEW`),
+      `${moduleCode} registers its access permission`,
     )
     const links = registry.entries.filter((entry) => entry.id.startsWith(entryPrefix))
     assert.ok(links.length > 0, `${moduleCode} has a navigation link`)

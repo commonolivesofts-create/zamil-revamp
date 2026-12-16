@@ -59,7 +59,7 @@ describe('single sign-on', () => {
     const res = await request(app)
       .post('/api/v1/auth/sso')
       .set(H)
-      .set('Cookie', 'zr_session=1001')
+      .set('Cookie', 'zr_session=1001:hub')
       .expect(200);
     expect(res.body).toEqual({
       userId: 501,
@@ -154,7 +154,7 @@ describe('single sign-on', () => {
     const res = await request(app)
       .get('/api/v1/auth/me?sso=1')
       .set(H)
-      .set('Cookie', 'zr_session=1001')
+      .set('Cookie', 'zr_session=1001:hub')
       .expect(200);
     expect(res.body.permissions).toEqual(['ATTENDANCE.HUB:VIEW']);
     expect(res.headers['cache-control']).toBe('no-store');

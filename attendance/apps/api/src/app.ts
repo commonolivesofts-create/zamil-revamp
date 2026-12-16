@@ -86,9 +86,12 @@ export function createApp(deps: AppDeps): Express {
   const api = express.Router();
   api.use(requireAppHeader);
   api.use(healthRoutes(db));
-  api.use(sessionMiddleware({ sessions, ...zamilAuth }));
+  api.use(
+    sessionMiddleware({ sessions, ...zamilAuth, enforcePermissions: zamil.enforceHubAccess }),
+  );
   api.use(
     authRoutes({
+      enforcePermissions: zamil.enforceHubAccess,
       sessions,
       identities: deps.identities,
       ...zamilAuth,

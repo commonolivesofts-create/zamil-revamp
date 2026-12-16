@@ -23,6 +23,11 @@ Legend: **Same** = as CI3 · **Fixed** = real CI3 bug corrected · **Design** = 
 
 > **Rule (2026-11-21):** only the design differs from CI3. Behaviour, access (no roles), defaults and
 > exports match CI3; the only exceptions are fixes for real CI3 bugs (marked **Fixed**).
+>
+> **Access changed (2026-12-16):** access no longer matches CI3. Each page and action now needs an
+> `ATTENDANCE.*` permission from Security Administration; the Manager View needs only
+> `ATTENDANCE.HUB:VIEW` (own team). Intended difference; see
+> [`docs/server/rbac-hubs.md`](../../server/rbac-hubs.md).
 
 ## 1. Endpoints
 
@@ -50,7 +55,8 @@ Legend: **Same** = as CI3 · **Fixed** = real CI3 bug corrected · **Design** = 
 
 - **Shifts:** Shift Name (links to the Sub Shifts editor, as in CI3), Start, End, Status badge, Check In, Check Out, Weekday OT Cap, Weekend OT Cap, Created At, Action. **Same.**
   - **Fixed:** a cap of `0` is shown (CI3 displayed `-`).
-- **Action column:** shown to every signed-in user, as in CI3.
+- **Action column:** shown only with `ATTENDANCE.SHIFTS:MANAGE` (CI3 showed it to every signed-in
+  user; changed 2026-12-16, Security Administration).
 
 ## 4. Validation (messages use the CI3 wording)
 

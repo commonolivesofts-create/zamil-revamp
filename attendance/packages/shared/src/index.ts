@@ -5,6 +5,7 @@ export * from './fields';
 export * from './payrollPeriod';
 export * from './format';
 export * from './auth';
+export * from './permissions';
 export * from './modules/employees';
 export * from './modules/absences';
 export * from './modules/occasions';

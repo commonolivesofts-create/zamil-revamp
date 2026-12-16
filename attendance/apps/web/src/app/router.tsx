@@ -7,6 +7,7 @@ import { PlannedPage } from '../features/planned/PlannedPage';
 import { AppShell } from '../shell/AppShell';
 import { AuthGate } from './AuthGate';
 import { ALL_NAV_ITEMS } from './navigation';
+import { PageGuard } from './PageGuard';
 
 const ShiftWeekPage = lazy(() => import('../features/setup/ShiftWeekPage'));
 const loadDashboard = () => import('../features/dashboard/DashboardPage');
@@ -58,6 +59,9 @@ const CI3_ALIASES: Record<string, string> = {
   '/function_feature': '/function-feature',
 };
 
+/** The weekly sub-shift editor belongs to the Sub Shifts page and needs its permission. */
+const SHIFT_DETAILS = ALL_NAV_ITEMS.find((item) => item.id === 'shift-details')!;
+
 export const router = createBrowserRouter([
   {
     element: (
@@ -68,10 +72,29 @@ export const router = createBrowserRouter([
     children: [
       ...ALL_NAV_ITEMS.map((item) => {
         const Page = PAGES[item.id];
-        return { path: item.path, element: Page ? <Page /> : <PlannedPage item={item} /> };
+        return {
+          path: item.path,
+          element: (
+            <PageGuard item={item}>{Page ? <Page /> : <PlannedPage item={item} />}</PageGuard>
+          ),
+        };
       }),
-      { path: '/shift-details/manage', element: <ShiftWeekPage /> },
-      { path: '/shift-details/:uuid', element: <ShiftWeekPage /> },
+      {
+        path: '/shift-details/manage',
+        element: (
+          <PageGuard item={SHIFT_DETAILS}>
+            <ShiftWeekPage />
+          </PageGuard>
+        ),
+      },
+      {
+        path: '/shift-details/:uuid',
+        element: (
+          <PageGuard item={SHIFT_DETAILS}>
+            <ShiftWeekPage />
+          </PageGuard>
+        ),
+      },
       // CI3 aliases (explicit and auto-routed controller URLs), so old bookmarks keep working.
       ...Object.entries(CI3_ALIASES).map(([path, to]) => ({
         path,

@@ -69,8 +69,13 @@ Opening a hub needs one permission, granted like any other:
 - These permissions do not need an MFA-verified session.
 - **Revoking takes up to 30 seconds.** A user who already has the hub open is signed out of it on
   their next action after that.
-- What a user can do *inside* a hub (manage sessions, run processing, and so on) is still decided
-  by the hub itself for now; those permissions move to Security Administration in a later release.
+- **Attendance System:** every page and action inside it also needs its own `ATTENDANCE.*`
+  permission (for example `ATTENDANCE.TIMESHEET:VIEW`, `ATTENDANCE.PROCESSING:RUN`). Three ready
+  roles exist: **Attendance user** (open the system; line managers see their own team),
+  **Attendance HR** (every page and export, no changes) and **Attendance administrator**
+  (everything). Users see only the menu items and buttons their permissions allow.
+- Inside TrainingHub and ExpenseHub, what a user can do is still decided by the hub itself for
+  now; those permissions move to Security Administration in a later release.
 
 **Before the release that turns this on**, grant the permission to the roles that use each hub
 (for example, give `ATTENDANCE.HUB:VIEW` to the role every employee holds). Otherwise, from the

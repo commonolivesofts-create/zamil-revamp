@@ -8,6 +8,7 @@ import {
   toIsoDate,
   type DailyAttendancePage,
   type DailyAttendanceRow,
+  PERMISSIONS,
 } from '@attendance/shared';
 import { ReportPage } from '../../components/report/ReportPage';
 import type { ReportConfig } from '../../components/report/types';
@@ -89,6 +90,7 @@ const config: ReportConfig<Filters, DailyAttendanceRow, DailyAttendancePage> = {
     },
   ],
   rowKey: (r, index) => `${r.empNo ?? ''}-${r.attDateDisplay ?? ''}-${index}`,
+  exportPermission: PERMISSIONS.DAILY_ATTENDANCE_EXPORT,
   emptyMessage: 'No attendance found for the selected dates.',
 };
 

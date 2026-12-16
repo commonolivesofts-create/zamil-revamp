@@ -1,5 +1,6 @@
 // Timetable (CI3 /timetable): employee-to-shift assignments. Editing keeps history: the edited
 // row becomes INACTIVE and a new row is saved.
+import { useCan } from '../../app/permissions';
 import { useRef, useState } from 'react';
 import {
   employeeLookupSchema,
@@ -9,6 +10,7 @@ import {
   timetablePageSchema,
   type TimetableFilters,
   type TimetableRow,
+  PERMISSIONS,
 } from '@attendance/shared';
 import { ConfirmDialog } from '../../components/form/ConfirmDialog';
 import { FormDialog } from '../../components/form/FormDialog';
@@ -63,6 +65,7 @@ export default function TimetablePage() {
   const shifts = useShiftChoices();
   const save = useSave(['timetables']);
   const [editing, setEditing] = useState<TimetableRow | 'new' | null>(null);
+  const canManage = useCan()(PERMISSIONS.TIMETABLES_MANAGE);
   const [deleting, setDeleting] = useState<TimetableRow | null>(null);
   const [lookup, setLookup] = useState<string | null>(null);
   const lookupAbort = useRef<AbortController | null>(null);
@@ -177,22 +180,26 @@ export default function TimetablePage() {
       },
       { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
       { key: 'createdAt', label: 'Created At', render: (row) => formatDateTime(row.createdAt) },
-      {
-        key: 'actions',
-        label: 'Action',
-        render: (row: TimetableRow) => (
-          <RowActions
-            label={`timetable of ${row.empName ?? row.empNo ?? ''}`}
-            onEdit={() => setEditing(row)}
-            onDelete={() => setDeleting(row)}
-          />
-        ),
-      },
+      ...(canManage
+        ? [
+            {
+              key: 'actions',
+              label: 'Action',
+              render: (row: TimetableRow) => (
+                <RowActions
+                  label={`timetable of ${row.empName ?? row.empNo ?? ''}`}
+                  onEdit={() => setEditing(row)}
+                  onDelete={() => setDeleting(row)}
+                />
+              ),
+            },
+          ]
+        : []),
     ],
     rowKey: (row) => row.uuid,
     emptyMessage: 'No timetable data available.',
     filterChips: true,
-    headerActions: (
+    headerActions: canManage ? (
       <button
         type="button"
         className="zrv-ir-btn zrv-ir-btn--primary"
@@ -204,7 +211,7 @@ export default function TimetablePage() {
         <OrvexaIcon name="plus" size={16} />
         Add Timetable
       </button>
-    ),
+    ) : undefined,
   };
 
   const isNew = editing === 'new';

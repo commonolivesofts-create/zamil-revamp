@@ -1,5 +1,6 @@
 // Contractor Employees (CI3 /contractor/employees): contractor workers in EBS with add / edit / delete,
 // filters and search. Needs the Zamil VPN or office network.
+import { useCan } from '../../app/permissions';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
@@ -14,6 +15,7 @@ import {
   type ConEmployeeFilters,
   type ConEmployeeOptions,
   type ConEmployeeRow,
+  PERMISSIONS,
 } from '@attendance/shared';
 import { ConfirmDialog } from '../../components/form/ConfirmDialog';
 import { FormDialog } from '../../components/form/FormDialog';
@@ -247,6 +249,7 @@ async function fillContractor(conNumber: string, set: (patch: Partial<Values>) =
 export default function ContractorEmployeesPage() {
   const save = useSave(['contractor-employees']);
   const [editing, setEditing] = useState<ConEmployeeRow | 'new' | null>(null);
+  const canManage = useCan()(PERMISSIONS.CONTRACTORS_MANAGE);
   const [deleting, setDeleting] = useState<ConEmployeeRow | null>(null);
   const options = useQuery({
     queryKey: [CONTRACTOR_KEYS[2]],
@@ -309,22 +312,27 @@ export default function ContractorEmployeesPage() {
       { key: 'startDate', label: 'Start Date', render: (r) => formatIsoDate(r.startDate) },
       { key: 'endDate', label: 'End Date', render: (r) => formatIsoDate(r.endDate) },
       { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> },
-      {
-        key: 'actions',
-        label: 'Action',
-        render: (r) => (
-          <RowActions
-            label={`employee ${r.employeeName ?? r.employeeNumber ?? ''}`}
-            onEdit={() => setEditing(r)}
-            onDelete={() => setDeleting(r)}
-          />
-        ),
-      },
+      ...(canManage
+        ? [
+            {
+              key: 'actions',
+              label: 'Action',
+              render: (r: ConEmployeeRow) => (
+                <RowActions
+                  label={`employee ${r.employeeName ?? r.employeeNumber ?? ''}`}
+                  onEdit={() => setEditing(r)}
+                  onDelete={() => setDeleting(r)}
+                />
+              ),
+            },
+          ]
+        : []),
     ],
     rowKey: (r) => String(r.id),
+    exportPermission: PERMISSIONS.CONTRACTORS_EXPORT,
     emptyMessage: 'No employee data available.',
     filterChips: true,
-    headerActions: (
+    headerActions: canManage ? (
       <button
         type="button"
         className="zrv-ir-btn zrv-ir-btn--primary"
@@ -333,7 +341,7 @@ export default function ContractorEmployeesPage() {
         <OrvexaIcon name="plus" size={16} />
         Add Employee
       </button>
-    ),
+    ) : undefined,
   };
 
   const isNew = editing === 'new';

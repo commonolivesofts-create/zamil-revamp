@@ -10,6 +10,7 @@ import {
   toIsoDate,
   type AlertPage,
   type AlertRow,
+  PERMISSIONS,
 } from '@attendance/shared';
 import { Badge, type Tone } from '../../components/Badge';
 import { ReportPage } from '../../components/report/ReportPage';
@@ -112,6 +113,7 @@ const config: ReportConfig<Filters, AlertRow, AlertPage> = {
   ],
   rowClassName: (r) => (r.severity.toUpperCase() === 'HIGH' ? 'zat-row-danger' : undefined),
   rowKey: (r, index) => `${r.exceptionType}-${r.empNo ?? ''}-${r.attDate ?? ''}-${index}`,
+  exportPermission: PERMISSIONS.ALERTS_EXPORT,
   emptyMessage: 'No exceptions found. Change the selected dates or filters.',
 };
 
