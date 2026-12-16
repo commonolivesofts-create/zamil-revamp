@@ -1,0 +1,18 @@
+{
+  "name": "@zamil/hub-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared Zamil sign-in and permission code for the HRMS hubs (TrainingHub, ExpenseHub, Attendance). No runtime dependencies.",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "exports": {
+    "./permissions": "./src/permissions.ts",
+    "./zamil": "./src/zamil.ts",
+    "./web-app": "./src/web-app.ts"
+  },
+  "scripts": {
+    "test": "node --test \"src/**/*.test.ts\""
+  }
+}

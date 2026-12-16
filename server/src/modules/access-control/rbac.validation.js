@@ -20,6 +20,19 @@ const futureTimestamp = Joi.date()
   .messages({ 'date.greater': '{{#label}} must be in the future' });
 
 export const emptyQuerySchema = Joi.object({});
+
+/**
+ * Module codes of the HRMS hubs (traininghub/, expensehub/, attendance/) that may ask for their
+ * own slice of the caller's permissions (packages/hub-kit). An allowlist, so a hub can never read
+ * another module's permissions, and never the security module's.
+ */
+export const HUB_MODULE_CODES = Object.freeze(['TRAINING_HUB', 'EXPENSE_HUB', 'ATTENDANCE']);
+
+export const hubContextQuerySchema = Joi.object({
+  module: Joi.string()
+    .valid(...HUB_MODULE_CODES)
+    .required(),
+});
 export const emptyBodySchema = Joi.object({});
 
 export const pageQuerySchema = Joi.object({

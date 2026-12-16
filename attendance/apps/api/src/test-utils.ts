@@ -4,7 +4,7 @@ import request from 'supertest';
 import { CSRF_HEADER, CSRF_HEADER_VALUE, pageMeta, type Paged } from '@attendance/shared';
 import { createApp, type AppDeps } from './app';
 import type { Identity, IdentityRepository } from './auth/identity';
-import type { ZamilResolver } from './auth/middleware';
+import type { ZamilResolver } from './auth/zamil';
 import { SessionService } from './auth/session';
 import type { AppConfig } from './config';
 import type { Binds, Db, ExecuteResult, Row, Tx } from './db/oracle';
@@ -28,6 +28,7 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
         sessionCookieName: 'zr_session',
         cookieSecure: false,
         cookieSameSite: 'lax',
+        enforceHubAccess: true,
       },
     },
     ...overrides,
@@ -136,13 +137,20 @@ export function fakeReport<F, T>(rows: T[]) {
 
 /**
  * The Zamil session is simulated by a `zr_session` cookie whose value is the employee number
- * (the real resolver validates a 43-character token against Zamil's /auth/me).
+ * (the real resolver validates a 43-character token against the main server). The user holds
+ * ATTENDANCE.HUB:VIEW unless the value ends in `:none` (signed in to Zamil, no attendance access).
  */
 export const fakeZamil: ZamilResolver = async (req) => {
-  const emp: unknown = req.cookies?.zr_session;
-  if (typeof emp !== 'string' || !emp) throw new AppError('FORBIDDEN', 'No Zamil session cookie');
-  if (emp === 'expired') throw new AppError('UNAUTHENTICATED', 'Sign in to Zamil first.');
-  return { personNumber: emp, absoluteExpiresAt: Math.floor(Date.now() / 1000) + 3600 };
+  const value: unknown = req.cookies?.zr_session;
+  if (typeof value !== 'string' || !value)
+    throw new AppError('FORBIDDEN', 'No Zamil session cookie');
+  if (value === 'expired') throw new AppError('UNAUTHENTICATED', 'Sign in to Zamil first.');
+  const [emp = '', access] = value.split(':');
+  return {
+    personNumber: emp,
+    absoluteExpiresAt: Math.floor(Date.now() / 1000) + 3600,
+    permissions: access === 'none' ? [] : ['ATTENDANCE.HUB:VIEW'],
+  };
 };
 
 export function testApp(deps: Partial<AppDeps> = {}): Express {

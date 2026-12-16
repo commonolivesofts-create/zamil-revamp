@@ -54,7 +54,30 @@ appears only when **all** of the following are true:
 | MFA-verified session | Security administration pages require signing in with the authenticator |
 | The session has refreshed | Each session loads its permissions at sign-in. Your own permissions refresh automatically after you change grants; **another user must reload the page (F5) or sign in again** to see the change |
 
+## Access to TrainingHub, ExpenseHub and the Attendance System
+
+Opening a hub needs one permission, granted like any other:
+
+| Hub | Permission |
+|---|---|
+| TrainingHub | `TRAINING_HUB.HUB:VIEW` |
+| ExpenseHub | `EXPENSE_HUB.HUB:VIEW` |
+| Attendance System | `ATTENDANCE.HUB:VIEW` |
+
+- Without it, the hub link does not appear in the sidebar, the command palette or the dashboard,
+  and opening the hub directly shows "No access".
+- These permissions do not need an MFA-verified session.
+- **Revoking takes up to 30 seconds.** A user who already has the hub open is signed out of it on
+  their next action after that.
+- What a user can do *inside* a hub (manage sessions, run processing, and so on) is still decided
+  by the hub itself for now; those permissions move to Security Administration in a later release.
+
+**Before the release that turns this on**, grant the permission to the roles that use each hub
+(for example, give `ATTENDANCE.HUB:VIEW` to the role every employee holds). Otherwise, from the
+release onwards, nobody sees the hub links.
+
 ## Related
 
 - Developer details: [`docs/handoffs/FEATURE-ROLE-PERMISSION-MULTISELECT.md`](handoffs/FEATURE-ROLE-PERMISSION-MULTISELECT.md)
 - Security rules: [Security essentials](SECURITY-ESSENTIALS.md)
+- Hub access, for developers and operations: [`docs/server/rbac-hubs.md`](server/rbac-hubs.md)

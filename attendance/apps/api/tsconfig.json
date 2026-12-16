@@ -1,7 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    // Shared hub code (repo-root packages/hub-kit): same alias in vitest.config.ts; tsx reads it here.
+    "allowImportingTsExtensions": true,
+    "paths": { "@zamil/hub-kit/*": ["../../../packages/hub-kit/src/*"] }
   },
   "include": ["src/**/*.ts", "vitest.config.ts"]
 }

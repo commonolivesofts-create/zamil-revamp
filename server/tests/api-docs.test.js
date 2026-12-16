@@ -102,6 +102,7 @@ describe('API documentation', () => {
     const base = '/api/v1/access-control';
     const expected = [
       ['get', '/me/permissions'],
+      ['get', '/me/hub-context'],
       ['get', '/roles'],
       ['post', '/roles'],
       ['patch', '/roles/{roleId}'],

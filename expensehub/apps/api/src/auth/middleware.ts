@@ -1,19 +1,25 @@
 // Reads the session cookie on every API request; sets req.auth for a valid session.
 // Invalid sessions are cleared and the request continues anonymously (guards return 401).
+// Zamil SSO sessions also re-check EXPENSE_HUB.HUB:VIEW (Security Administration, cached 30 s in
+// packages/hub-kit); once it is withdrawn the session ends with a 403 that says why.
 import type { RequestHandler } from 'express';
-import type { AppConfig } from '../config';
+import { NO_HUB_ACCESS } from '@zamil/hub-kit/permissions';
+import type { ZamilClient } from '@zamil/hub-kit/zamil';
 import type { DataLayer } from '../data/ports';
 import { riyadhDate, type Clock } from '../lib/dates';
 import { AppError } from '../lib/errors';
 import { loadAuthContext } from './context';
 import { SESSION_COOKIE, type SessionService } from './session';
-import { clearZamilCookie, resolveZamilIdentity } from './zamil-sso';
+
+export const isNoHubAccess = (error: unknown): boolean =>
+  error instanceof AppError &&
+  (error.details as { reason?: unknown } | undefined)?.reason === NO_HUB_ACCESS;
 
 export function authenticate(deps: {
   data: DataLayer;
   sessions: SessionService;
   clock: Clock;
-  zamil: AppConfig['auth']['zamil'];
+  zamil: ZamilClient;
 }): RequestHandler {
   return async (req, res, next) => {
     const token: unknown = req.cookies?.[SESSION_COOKIE];
@@ -42,11 +48,16 @@ export function authenticate(deps: {
     if (claims.provider === 'zamil') {
       let identity;
       try {
-        identity = await resolveZamilIdentity(req, deps.zamil);
+        identity = await deps.zamil.resolve(req);
+        deps.zamil.assertHubAccess(identity);
       } catch (error) {
         deps.sessions.clear(res);
+        if (isNoHubAccess(error)) {
+          next(error);
+          return;
+        }
         if (error instanceof AppError && error.code === 'UNAUTHENTICATED') {
-          clearZamilCookie(res, deps.zamil);
+          deps.zamil.clearCookie(res);
         }
         // Fail closed for the SSO session but let the API's normal 401 route expose local sign-in.
         next();
@@ -57,6 +68,7 @@ export function authenticate(deps: {
         next();
         return;
       }
+      auth.permissions = identity.permissions;
     }
 
     auth.session = deps.sessions.shouldRefresh(claims)

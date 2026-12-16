@@ -1,6 +1,6 @@
-// Copies the main Zamil client's design assets into apps/web/public (git-ignored), so the
-// attendance app renders with exactly the same Orvexa CSS, icons and theme bootstrap.
-// ../client stays the single source of truth; run automatically before dev and build.
+// Copies the main Zamil client's theme bootstrap and favicon into apps/web/public (git-ignored).
+// The theme CSS is imported from ../client by src/styles and the icons are a generated subset
+// (scripts/build-icon-subset.mjs), so both are bundled. Runs automatically before dev and build.
 import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,9 +10,6 @@ const clientRoot = path.resolve(root, '..', 'client');
 const target = path.join(root, 'apps', 'web', 'public');
 
 const items = [
-  ['public/orvexa/assets/css', 'orvexa/assets/css'],
-  ['src/styles/command-center-theme', 'orvexa/assets/css'],
-  ['scripts/vendor/lucide.min.js', 'orvexa/assets/vendor/lucide.min.js'],
   ['public/theme-init.js', 'theme-init.js'],
   ['public/favicon.svg', 'favicon.svg'],
 ];
@@ -22,6 +19,7 @@ if (!existsSync(path.join(clientRoot, 'public'))) {
   process.exit(1);
 }
 
+// Remove the stylesheets and Lucide bundle that earlier versions copied here.
 rmSync(path.join(target, 'orvexa'), { recursive: true, force: true });
 for (const [from, to] of items) {
   const src = path.join(clientRoot, from);
@@ -33,4 +31,4 @@ for (const [from, to] of items) {
   mkdirSync(path.dirname(dest), { recursive: true });
   cpSync(src, dest, { recursive: true });
 }
-console.log('[sync-orvexa] Copied Orvexa CSS, Lucide icons and theme-init.js from ../client.');
+console.log('[sync-orvexa] Copied theme-init.js and favicon.svg from ../client.');

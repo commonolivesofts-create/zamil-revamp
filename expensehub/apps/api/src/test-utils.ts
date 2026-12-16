@@ -55,7 +55,14 @@ export function testClock(start = '2026-10-18T06:00:00.000Z') {
 let seededHash: Promise<string> | undefined;
 
 /** App on the 16-user dev seed (DEV_PASSWORD for everyone), with a controllable mock Fusion. */
-export async function seededApp(options: { env?: NodeJS.ProcessEnv; clock?: Clock } = {}) {
+export async function seededApp(
+  options: {
+    env?: NodeJS.ProcessEnv;
+    clock?: Clock;
+    /** A hub-kit client with a fake main server (Zamil SSO tests). */
+    zamil?: Parameters<typeof buildServices>[0]['zamil'];
+  } = {},
+) {
   const config = testConfig(options.env);
   const logger = createLogger(config);
   const data = new MemoryDataLayer();
@@ -69,6 +76,7 @@ export async function seededApp(options: { env?: NodeJS.ProcessEnv; clock?: Cloc
     clock: options.clock,
     fusionClient: fusion,
     sleep: async () => {},
+    zamil: options.zamil,
   });
   const app = createApp({ config, logger, data, services });
   return { app, data, config, services, fusion };

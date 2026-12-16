@@ -103,20 +103,34 @@ describe('LoginPage', () => {
     expect(new Headers(init!.headers).get('X-Requested-With')).toBe('ExpenseHub');
   });
 
-  it('uses an existing Zamil session without asking for a password', async () => {
+  it('uses an existing Zamil session without asking for a password, in one round trip', async () => {
     const fetchMock = mockApi({
-      'GET /api/v1/auth/me': unauthenticated,
-      'POST /api/v1/auth/sso': () => json(200, meFixture()),
+      'GET /api/v1/auth/me': () => json(200, meFixture()),
     });
     renderRoutes(routes, '/reports');
     expect(await screen.findByText('Reports page')).toBeInTheDocument();
-    expect(
-      fetchMock.mock.calls.some(
-        ([input, init]) =>
-          init?.method === 'POST' &&
-          new URL(String(input), 'http://localhost').pathname === '/api/v1/auth/sso',
-      ),
-    ).toBe(true);
+    const urls = fetchMock.mock.calls.map(([input]) => {
+      const url = new URL(String(input), 'http://localhost');
+      return url.pathname + url.search;
+    });
+    expect(urls).toContain('/api/v1/auth/me?sso=1');
+    expect(urls).not.toContain('/api/v1/auth/sso');
+  });
+
+  it('shows why a Zamil user without Expense Hub access cannot sign in', async () => {
+    mockApi({
+      'GET /api/v1/auth/me': () =>
+        json(403, {
+          error: {
+            code: 'FORBIDDEN',
+            message: 'You do not have access to ExpenseHub.',
+            details: { reason: 'NO_HUB_ACCESS' },
+          },
+        }),
+      'GET /api/v1/auth/dev-users': () => devUsers,
+    });
+    renderRoutes(routes, '/reports');
+    expect(await screen.findByText(/You do not have access to ExpenseHub/)).toBeInTheDocument();
   });
 
   it('offers dev quick sign-in in dev builds (D-33)', async () => {

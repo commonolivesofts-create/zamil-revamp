@@ -60,7 +60,8 @@ function selectExpr(col: string, spec: Col): string {
 
 export class OracleStore implements Store {
   readonly kind = 'oracle' as const;
-  private pool: oracledb.Pool | undefined;
+  // The pending pool, shared by concurrent first callers (one pool, never one per caller).
+  private pool: Promise<oracledb.Pool> | undefined;
   private readonly als = new AsyncLocalStorage<oracledb.Connection>();
 
   constructor(
@@ -80,12 +81,18 @@ export class OracleStore implements Store {
 
   async getPool(): Promise<oracledb.Pool> {
     if (!this.settings) throw new Error('A borrowed Oracle connection must stay in its transaction.');
-    this.pool ??= await oracledb.createPool({
-      ...connectAttrs(this.settings),
-      poolMin: this.settings.poolMin,
-      poolMax: this.settings.poolMax,
-      poolIncrement: 1,
-    });
+    this.pool ??= oracledb
+      .createPool({
+        ...connectAttrs(this.settings),
+        poolMin: this.settings.poolMin,
+        poolMax: this.settings.poolMax,
+        // Grow two connections at a time: a page load fires several reads in parallel.
+        poolIncrement: 2,
+      })
+      .catch((error: unknown) => {
+        this.pool = undefined; // let the next caller retry
+        throw error;
+      });
     return this.pool;
   }
 
@@ -282,7 +289,8 @@ export class OracleStore implements Store {
   }
 
   async close() {
-    await this.pool?.close(10);
+    const pool = this.pool;
     this.pool = undefined;
+    await (await pool?.catch(() => undefined))?.close(10);
   }
 }

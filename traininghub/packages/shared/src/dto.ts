@@ -32,6 +32,8 @@ export interface Me {
   mustChangePassword: boolean;
   delegatedTo: { name: string; until: string } | null;
   counts: { approvals: number; myOpen: number; examsOpen: number; unread: number; profilesPending: number };
+  /** Effective TRAINING_HUB permission keys from Security Administration (empty for local sign-in). */
+  permissions: string[];
 }
 
 export interface PersonRef {

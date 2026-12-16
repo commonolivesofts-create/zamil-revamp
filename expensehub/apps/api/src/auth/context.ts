@@ -16,6 +16,8 @@ export interface AuthContext {
   /** See password.ts — must match the session claim. */
   passwordFingerprint: string;
   session?: SessionTimes;
+  /** Effective EXPENSE_HUB permission keys from Security Administration (Zamil sessions only). */
+  permissions?: readonly string[];
 }
 
 declare module 'express-serve-static-core' {

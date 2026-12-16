@@ -5,7 +5,14 @@ import { useEffect, type ReactNode } from 'react';
 import { PageState } from '../components/Feedback';
 import { errorMessage } from '../lib/api';
 import { redirectToZamilLogin } from '../lib/zamil-login';
-import { isNotLinked, ME_QUERY_KEY, MeContext, needsZamilLogin, signInWithZamil } from './session';
+import {
+  isNoHubAccess,
+  isNotLinked,
+  ME_QUERY_KEY,
+  MeContext,
+  needsZamilLogin,
+  signInWithZamil,
+} from './session';
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const me = useQuery({
@@ -22,6 +29,17 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }
   if (me.isError) {
     if (needsZamilLogin(me.error)) return <RedirectToZamil />;
+    if (isNoHubAccess(me.error)) {
+      return (
+        <PageState
+          kind="error"
+          title="No access to the Attendance System"
+          description={errorMessage(me.error)}
+          actionLabel="Try again"
+          onAction={() => void me.refetch()}
+        />
+      );
+    }
     return (
       <PageState
         kind="error"

@@ -7,7 +7,8 @@ import {
   passwordResetSchema,
   type DevUsersResponse,
 } from '@expensehub/shared';
-import { Router, type RequestHandler } from 'express';
+import { Router, type Request, type RequestHandler } from 'express';
+import type { ZamilClient } from '@zamil/hub-kit/zamil';
 import { rateLimit } from 'express-rate-limit';
 import { authOf, requireAuth } from '../../auth/rbac';
 import type { SessionService } from '../../auth/session';
@@ -15,7 +16,6 @@ import type { AppConfig } from '../../config';
 import type { DataLayer } from '../../data/ports';
 import { DEMO_USERS, DEV_PASSWORD } from '../../data/seed/demo-users';
 import { AppError } from '../../lib/errors';
-import { resolveZamilIdentity, revokeZamilSession } from '../../auth/zamil-sso';
 import type { AuthService } from './service';
 
 export interface AuthRouteDeps {
@@ -23,6 +23,7 @@ export interface AuthRouteDeps {
   data: DataLayer;
   auth: AuthService;
   sessions: SessionService;
+  zamil: ZamilClient;
 }
 
 function limiter(): RequestHandler {
@@ -36,7 +37,7 @@ function limiter(): RequestHandler {
   });
 }
 
-export function authRoutes({ config, data, auth, sessions }: AuthRouteDeps): Router {
+export function authRoutes({ config, data, auth, sessions, zamil }: AuthRouteDeps): Router {
   const router = Router();
   const signInLimit = limiter();
   const passwordLimit = limiter();
@@ -46,8 +47,9 @@ export function authRoutes({ config, data, auth, sessions }: AuthRouteDeps): Rou
     res: Parameters<RequestHandler>[1],
     userId: number,
     sessionOptions: { abs?: number; provider?: 'zamil' } = {},
+    permissions: readonly string[] = [],
   ) {
-    const ctx = await auth.context(userId);
+    const ctx = { ...(await auth.context(userId)), permissions };
     const session = await sessions.issue(res, {
       userId,
       personId: ctx.personId,
@@ -64,25 +66,42 @@ export function authRoutes({ config, data, auth, sessions }: AuthRouteDeps): Rou
     await signIn(res, verified.userId);
   });
 
-  router.post('/auth/sso', async (req, res) => {
-    const identity = await resolveZamilIdentity(req, config.auth.zamil);
+  /** Zamil SSO: validates the Zamil session and EXPENSE_HUB.HUB:VIEW, then issues the session. */
+  async function zamilSignIn(req: Request, res: Parameters<RequestHandler>[1]) {
+    res.set('Cache-Control', 'no-store');
+    const identity = await zamil.resolve(req);
+    zamil.assertHubAccess(identity);
     const verified = await auth.ssoLogin(identity.personNumber);
     req.log.info({ provider: 'zamil' }, 'signed in through host SSO');
-    await signIn(res, verified.userId, {
-      abs: identity.absoluteExpiresAt,
-      provider: 'zamil',
-    });
+    await signIn(
+      res,
+      verified.userId,
+      { abs: identity.absoluteExpiresAt, provider: 'zamil' },
+      identity.permissions,
+    );
+  }
+
+  router.post('/auth/sso', async (req, res) => {
+    await zamilSignIn(req, res);
   });
 
   router.post('/auth/logout', async (req, res) => {
-    await revokeZamilSession(req, res, config.auth.zamil);
+    await zamil.revoke(req, res);
     sessions.clear(res);
     res.json({ ok: true });
   });
 
-  router.get('/auth/me', requireAuth, (req, res) => {
-    const ctx = authOf(req);
-    res.set('Cache-Control', 'no-store').json(auth.toMe(ctx, ctx.session!));
+  // ?sso=1 (exactly) on a fresh visit also signs in from the Zamil session: one round trip.
+  router.get('/auth/me', async (req, res, next) => {
+    if (!req.auth && req.query.sso === '1' && Object.keys(req.query).length === 1) {
+      await zamilSignIn(req, res);
+      return;
+    }
+    requireAuth(req, res, (error?: unknown) => {
+      if (error) return next(error);
+      const ctx = authOf(req);
+      res.set('Cache-Control', 'no-store').json(auth.toMe(ctx, ctx.session!));
+    });
   });
 
   router.post('/auth/password/request', passwordLimit, async (req, res) => {

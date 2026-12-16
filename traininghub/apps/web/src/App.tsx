@@ -7,7 +7,10 @@ import { AppShell } from './components/shell';
 import { Spinner, StartupLoading } from './components/ui';
 import { ChangePasswordPage, LoginPage } from './pages/auth';
 
-const Dashboard = lazy(() => import('./pages/dashboard'));
+const loadDashboard = () => import('./pages/dashboard');
+// The dashboard is the landing page: fetch its chunk now, in parallel with the /me call.
+if (typeof window !== 'undefined' && window.location.pathname === '/') void loadDashboard();
+const Dashboard = lazy(loadDashboard);
 const Catalog = lazy(() => import('./pages/catalog'));
 const Calendar = lazy(() => import('./pages/calendar'));
 const NewRequest = lazy(() => import('./pages/new-request'));

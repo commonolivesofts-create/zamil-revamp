@@ -1,5 +1,7 @@
 // Express application factory. Everything is injected so tests build their own app.
 import { randomUUID } from 'node:crypto';
+import { webAppHandlers } from '@zamil/hub-kit/web-app';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
@@ -23,6 +25,7 @@ import { receiptRoutes } from './modules/receipts/routes';
 import { healthRoutes } from './modules/health/routes';
 import { refRoutes } from './modules/ref/routes';
 import { setupRoutes } from './modules/setup/routes';
+import { fromRepoRoot } from './paths';
 import { buildServices, type Services } from './services';
 
 export interface AppDeps {
@@ -62,12 +65,13 @@ export function createApp({ config, logger, data, services, checkDataStore }: Ap
   // No CORS middleware: the web app is same-origin (Vite proxy in dev), so cross-origin
   // browsers are refused by default (TRD §13 "CORS only APP_BASE_URL").
   app.use(helmet());
+  app.use(compression());
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 
   const api = express.Router();
   api.use(requireAppHeader);
-  api.use(authenticate({ data, sessions: s.sessions, clock: s.clock, zamil: config.auth.zamil }));
+  api.use(authenticate({ data, sessions: s.sessions, clock: s.clock, zamil: s.zamil }));
   api.use(
     healthRoutes({
       config,
@@ -75,7 +79,7 @@ export function createApp({ config, logger, data, services, checkDataStore }: Ap
       startedAt,
     }),
   );
-  api.use(authRoutes({ config, data, auth: s.auth, sessions: s.sessions }));
+  api.use(authRoutes({ config, data, auth: s.auth, sessions: s.sessions, zamil: s.zamil }));
   api.use(refRoutes({ data }));
   api.use(receiptRoutes({ config, data, receipts: s.receipts }));
   api.use(expenseRoutes({ data, expenses: s.expenses }));
@@ -98,6 +102,9 @@ export function createApp({ config, logger, data, services, checkDataStore }: Ap
     api.use(devRoutes({ data, config, fusionClient: s.fusionClient, jobs: s.jobs }));
   }
   app.use(API_BASE, api);
+  // In production the API also serves the built web app (packages/hub-kit/src/web-app.ts).
+  const web = webAppHandlers({ dist: fromRepoRoot('apps/web/dist'), serveStatic: express.static });
+  if (web) app.use(web);
 
   app.use(notFound);
   app.use(errorHandler);

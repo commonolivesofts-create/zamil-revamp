@@ -81,6 +81,14 @@ const envSchema = z
       .default('__Host-zr_session'),
     ZAMIL_AUTH_COOKIE_SECURE: z.stringbool().default(true),
     ZAMIL_AUTH_COOKIE_SAMESITE: z.enum(['lax', 'strict']).default('lax'),
+    /**
+     * Require EXPENSE_HUB.HUB:VIEW from Security Administration for Zamil sign-in (default true).
+     * Set false only for the rollout window before the access role is granted; logged at startup.
+     */
+    ZAMIL_HUB_ACCESS_ENFORCED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
     /** TRD §5: bcrypt cost 12. Lower only in tests. */
     BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
   })
@@ -206,6 +214,8 @@ export interface AppConfig {
       sessionCookieName: string;
       cookieSecure: boolean;
       cookieSameSite: 'lax' | 'strict';
+      /** Require EXPENSE_HUB.HUB:VIEW (packages/hub-kit). */
+      enforceHubAccess: boolean;
     };
   };
 }
@@ -295,6 +305,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
         sessionCookieName: e.ZAMIL_AUTH_SESSION_COOKIE_NAME,
         cookieSecure: e.ZAMIL_AUTH_COOKIE_SECURE,
         cookieSameSite: e.ZAMIL_AUTH_COOKIE_SAMESITE,
+        enforceHubAccess: e.ZAMIL_HUB_ACCESS_ENFORCED,
       },
     },
   };

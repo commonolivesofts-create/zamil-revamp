@@ -2,7 +2,16 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import type { AbsenceRow, EmployeeRow } from '@attendance/shared';
 import { dMY, dMYTime, oracleDate, toCsv } from './lib/csv';
-import { fakeDb, fakeIdentities, fakeReport, H, identity, signIn, testApp } from './test-utils';
+import {
+  fakeDb,
+  fakeIdentities,
+  fakeReport,
+  H,
+  identity,
+  signIn,
+  testApp,
+  testConfig,
+} from './test-utils';
 
 const employee = (n: number): EmployeeRow => ({
   userId: n,
@@ -60,6 +69,7 @@ describe('single sign-on', () => {
       email: 'test@example.com',
       jobTitle: 'Analyst',
       department: 'IT',
+      permissions: ['ATTENDANCE.HUB:VIEW'],
     });
     const cookie = (res.headers['set-cookie'] as unknown as string[]).join(';');
     expect(cookie).toMatch(/at_session=.+HttpOnly/i);
@@ -98,6 +108,69 @@ describe('single sign-on', () => {
       .get('/api/v1/auth/me')
       .set('Cookie', ['zr_session=2002', session!])
       .expect(401);
+  });
+
+  it('refuses sign-in without ATTENDANCE.HUB:VIEW from Security Administration', async () => {
+    const res = await request(testApp())
+      .post('/api/v1/auth/sso')
+      .set(H)
+      .set('Cookie', 'zr_session=1001:none')
+      .expect(403);
+    expect(res.body.error.details).toEqual({ reason: 'NO_HUB_ACCESS' });
+    expect(res.headers['set-cookie']).toBeUndefined();
+  });
+
+  it('ends the session within the cache window once access is withdrawn', async () => {
+    const app = testApp();
+    const [, session] = await signIn(app);
+    const res = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Cookie', ['zr_session=1001:none', session!])
+      .expect(403);
+    expect(res.body.error.details).toEqual({ reason: 'NO_HUB_ACCESS' });
+    expect((res.headers['set-cookie'] as unknown as string[]).join(';')).toMatch(/at_session=;/);
+    await request(app)
+      .post('/api/v1/employees/list')
+      .set(H)
+      .set('Cookie', ['zr_session=1001:none', session!])
+      .send({})
+      .expect(403);
+  });
+
+  it('lets the rollout switch admit users before the role is granted', async () => {
+    const config = testConfig();
+    const app = testApp({
+      config: { ...config, auth: { zamil: { ...config.auth.zamil, enforceHubAccess: false } } },
+    });
+    await request(app)
+      .post('/api/v1/auth/sso')
+      .set(H)
+      .set('Cookie', 'zr_session=1001:none')
+      .expect(200);
+  });
+
+  it('signs in on GET /auth/me?sso=1 in one round trip, and only with that exact flag', async () => {
+    const app = testApp();
+    const res = await request(app)
+      .get('/api/v1/auth/me?sso=1')
+      .set(H)
+      .set('Cookie', 'zr_session=1001')
+      .expect(200);
+    expect(res.body.permissions).toEqual(['ATTENDANCE.HUB:VIEW']);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect((res.headers['set-cookie'] as unknown as string[]).join(';')).toMatch(/at_session=.+/);
+    await request(app).get('/api/v1/auth/me').set(H).set('Cookie', 'zr_session=1001').expect(401);
+    await request(app)
+      .get('/api/v1/auth/me?sso=1&sso=1')
+      .set(H)
+      .set('Cookie', 'zr_session=1001')
+      .expect(401);
+    const denied = await request(app)
+      .get('/api/v1/auth/me?sso=1')
+      .set(H)
+      .set('Cookie', 'zr_session=1001:none')
+      .expect(403);
+    expect(denied.body.error.details).toEqual({ reason: 'NO_HUB_ACCESS' });
   });
 
   it('signs out of both apps', async () => {

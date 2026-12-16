@@ -43,29 +43,84 @@ export interface Directory {
   roleHolders: Map<RoleCode, number[]>;
 }
 
-const cache = new WeakMap<Store, { at: number; dir: Promise<Directory> }>();
+/**
+ * Directory cache per store. Fresh for TTL_MS; after that the last good copy is still served (up
+ * to MAX_STALE_MS) while one background refresh runs, so no request waits for the five full-table
+ * reads after a quiet minute. invalidateDirectory() (called after writes) drops the copy so the
+ * next read waits for fresh data, and its generation bump stops an older in-flight refresh from
+ * overwriting what follows the write.
+ */
+interface CacheEntry {
+  at: number;
+  dir: Promise<Directory>;
+  ready: boolean;
+  refreshing: boolean;
+}
+const cache = new WeakMap<Store, CacheEntry>();
+const generations = new WeakMap<Store, number>();
 const TTL_MS = 60_000;
+const MAX_STALE_MS = 5 * 60_000;
+
+const generationOf = (store: Store) => generations.get(store) ?? 0;
 
 export function invalidateDirectory(ctx: Ctx) {
+  generations.set(ctx.store, generationOf(ctx.store) + 1);
   cache.delete(ctx.store);
 }
 
 export function directory(ctx: Pick<Ctx, 'store'>): Promise<Directory> {
-  const hit = cache.get(ctx.store);
+  const { store } = ctx;
+  const hit = cache.get(store);
   const now = Date.now();
   if (hit && now - hit.at < TTL_MS) return hit.dir;
-  const dir = loadDirectory(ctx.store);
-  cache.set(ctx.store, { at: now, dir });
-  dir.catch(() => cache.delete(ctx.store));
+  if (hit?.ready && now - hit.at < MAX_STALE_MS) {
+    if (!hit.refreshing) refreshInBackground(store, hit);
+    return hit.dir;
+  }
+  return loadInto(store, now);
+}
+
+function loadInto(store: Store, now: number): Promise<Directory> {
+  const generation = generationOf(store);
+  const dir = loadDirectory(store);
+  const entry: CacheEntry = { at: now, dir, ready: false, refreshing: false };
+  cache.set(store, entry);
+  dir.then(
+    () => {
+      entry.ready = true;
+    },
+    () => {
+      if (cache.get(store) === entry && generationOf(store) === generation) cache.delete(store);
+    },
+  );
   return dir;
 }
 
+function refreshInBackground(store: Store, stale: CacheEntry) {
+  stale.refreshing = true;
+  const generation = generationOf(store);
+  loadDirectory(store).then(
+    (dir) => {
+      // Commit only if nothing was written (invalidated) or replaced meanwhile.
+      if (cache.get(store) !== stale || generationOf(store) !== generation) return;
+      cache.set(store, { at: Date.now(), dir: Promise.resolve(dir), ready: true, refreshing: false });
+    },
+    () => {
+      // Keep serving the last good copy until MAX_STALE_MS; the next read retries.
+      stale.refreshing = false;
+    },
+  );
+}
+
 async function loadDirectory(store: Store): Promise<Directory> {
-  const emps = await store.find('employees');
-  const ext = await store.find('employeeExt');
-  const jobs = await store.find('positionJobs');
-  const roles = await store.find('userRoles');
-  const positions = await store.find('positions');
+  // Independent full-table reads: run them together (each takes its own pooled connection).
+  const [emps, ext, jobs, roles, positions] = await Promise.all([
+    store.find('employees'),
+    store.find('employeeExt'),
+    store.find('positionJobs'),
+    store.find('userRoles'),
+    store.find('positions'),
+  ]);
   const extMap = new Map(ext.map((e) => [e.personId, e.positionId]));
   const jobMap = new Map(jobs.map((j) => [j.jobName.toLowerCase(), j.positionId]));
   const roleMap = new Map<number, RoleCode[]>();
@@ -150,7 +205,12 @@ export async function audit(
   });
 }
 
-export async function notify(ctx: RequestContext, personId: number | null | undefined, message: string, link: string) {
+export async function notify(
+  ctx: RequestContext,
+  personId: number | null | undefined,
+  message: string,
+  link: string,
+) {
   if (!personId || personId === ctx.actor) return;
   await ctx.store.insert('notifications', {
     personId,

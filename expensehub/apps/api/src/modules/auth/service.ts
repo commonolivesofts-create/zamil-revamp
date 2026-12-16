@@ -135,6 +135,7 @@ export class AuthService {
         absoluteExpiresAt: session.absoluteExpiresAt.toISOString(),
       },
       dev: { quickLogin: this.deps.config.auth.devQuickLogin },
+      permissions: [...(ctx.permissions ?? [])],
     };
   }
 }

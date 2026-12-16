@@ -79,6 +79,8 @@ export const meResponseSchema = z.object({
     absoluteExpiresAt: z.iso.datetime({ offset: true }),
   }),
   dev: z.object({ quickLogin: z.boolean() }),
+  /** Effective EXPENSE_HUB permission keys from Security Administration (empty for local sign-in). */
+  permissions: z.array(z.string()),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 

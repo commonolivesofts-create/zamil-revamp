@@ -275,6 +275,60 @@ describe('authorize middleware on RBAC routes', () => {
       ['PRODUCTION.WORK_ORDERS:VIEW'],
     );
   });
+
+  describe('hub context (packages/hub-kit)', () => {
+    const hubContext = (session, query) =>
+      request(f.app).get(`${BASE}/me/hub-context`).query(query).set('Cookie', session.cookie);
+
+    it('returns identity, session expiry and only the requested hub’s permissions', async () => {
+      const attendance = f.rbac.addModule('ATTENDANCE');
+      const hub = f.rbac.addPermission(f.rbac.addResource(attendance, 'HUB'), 'VIEW');
+      const training = f.rbac.addModule('TRAINING_HUB');
+      const trainingHub = f.rbac.addPermission(f.rbac.addResource(training, 'HUB'), 'VIEW');
+      const employee = f.rbac.addRole('HUB_EMPLOYEE');
+      f.rbac.grant(employee, hub);
+      f.rbac.grant(employee, trainingHub);
+      f.rbac.grant(employee, f.view);
+      f.rbac.assign(f.user, employee);
+
+      const session = await signIn(f.store, f.user, { mfaVerified: false });
+      const res = await hubContext(session, { module: 'ATTENDANCE' });
+      assert.equal(res.status, 200);
+      assert.equal(res.headers['cache-control'], 'no-store');
+      assert.equal(res.body.data.user.employeeNumber, '4001');
+      assert.ok(Number.isFinite(Date.parse(res.body.data.session.expiresAt)));
+      assert.deepEqual(res.body.data.permissions, ['ATTENDANCE.HUB:VIEW']);
+      assert.deepEqual(Object.keys(res.body.data.user), ['employeeNumber']);
+    });
+
+    it('returns no permissions when nothing is granted', async () => {
+      const res = await hubContext(await signIn(f.store, f.user, { mfaVerified: false }), {
+        module: 'EXPENSE_HUB',
+      });
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.body.data.permissions, []);
+    });
+
+    it('refuses modules that are not hubs, including the security module', async () => {
+      const session = await signIn(f.store, f.zaid);
+      for (const query of [
+        { module: SEC },
+        { module: 'PRODUCTION' },
+        {},
+        { module: ['ATTENDANCE', 'X'] },
+      ]) {
+        const res = await hubContext(session, query);
+        assert.equal(res.status, 400, JSON.stringify(query));
+      }
+    });
+
+    it('requires a Zamil session', async () => {
+      const res = await request(f.app)
+        .get(`${BASE}/me/hub-context`)
+        .query({ module: 'ATTENDANCE' });
+      assert.equal(res.status, 401);
+    });
+  });
 });
 
 describe('RBAC administration rules', () => {

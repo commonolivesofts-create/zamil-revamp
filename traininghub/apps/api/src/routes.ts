@@ -35,8 +35,7 @@ import {
   workflowInput,
   type EligibilityRuleCode,
 } from '@traininghub/shared';
-import { changePassword, login, resolveZamilPerson, sessionMiddleware } from './auth/auth';
-import { resolveZamilIdentity, revokeZamilSession } from './auth/zamil-sso';
+import { changePassword, login, sessionMiddleware, zamilSignIn } from './auth/auth';
 import * as admin from './domain/admin';
 import { directory, hasRole, settings as loadSettings } from './domain/ctx';
 import { eligibility, loadRules, saveRule } from './domain/eligibility';
@@ -114,17 +113,8 @@ export function apiRouter(svc: Services): Router {
   });
   r.post('/auth/sso', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const identity = await resolveZamilIdentity(req, svc.config.auth.zamil);
-    const local = await resolveZamilPerson(ctx(req), identity.personNumber);
-    await svc.sessions.issue(res, {
-      personId: local.personId,
-      ph: local.ph,
-      abs: identity.absoluteExpiresAt,
-      provider: 'zamil',
-    });
-    req.ctx.actor = local.personId;
-    req.log.info({ provider: 'zamil' }, 'signed in through host SSO');
-    res.json(await insight.me(ctx(req), false));
+    await zamilSignIn(svc, req, res);
+    res.json({ ...(await insight.me(ctx(req), false)), permissions: [...(req.permissions ?? [])] });
   });
   r.post('/auth/quick', async (req, res) => {
     if (!svc.config.auth.quickLogin || svc.config.isProduction) throw forbidden('Quick sign-in is disabled');
@@ -135,7 +125,7 @@ export function apiRouter(svc: Services): Router {
     res.json({ ok: true });
   });
   r.post('/auth/logout', async (req, res) => {
-    await revokeZamilSession(req, res, svc.config.auth.zamil);
+    await svc.zamil.revoke(req, res);
     svc.sessions.clear(res);
     res.json({ ok: true });
   });
@@ -150,7 +140,11 @@ export function apiRouter(svc: Services): Router {
     res.json({ ok: true });
   });
   r.get('/me', async (req, res) => {
-    res.json(await insight.me(ctx(req), !!req.mustChangePassword));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ...(await insight.me(ctx(req), !!req.mustChangePassword)),
+      permissions: [...(req.permissions ?? [])],
+    });
   });
   r.get('/notifications', async (req, res) => {
     res.json(await admin.myNotifications(ctx(req)));
@@ -205,7 +199,11 @@ export function apiRouter(svc: Services): Router {
     const c = ctx(req);
     const personId = Number(q(req, 'personId')) || req.personId!;
     const from = q(req, 'from') || undefined;
-    let rawSessions = await c.store.find('sessions', { statusCode: 'SCHEDULED' }, { orderBy: ['startDate', 'startTime'] });
+    let rawSessions = await c.store.find(
+      'sessions',
+      { statusCode: 'SCHEDULED' },
+      { orderBy: ['startDate', 'startTime'] },
+    );
     if (from) rawSessions = rawSessions.filter((s) => s.endDate >= from);
     if (!rawSessions.length) return res.json([]);
 

@@ -1,35 +1,29 @@
-// GET /auth/me, POST /auth/sso (exchange the Zamil session for an attendance session),
-// POST /auth/logout (also revokes the central Zamil session).
-import { Router } from 'express';
-import type { ZamilAuthConfig } from '../config';
+// GET /auth/me (?sso=1 also signs in from the Zamil session, saving the browser a round trip),
+// POST /auth/sso (exchange the Zamil session for an attendance session), POST /auth/logout (also
+// revokes the central Zamil session). Signing in needs ATTENDANCE.HUB:VIEW.
+import { Router, type Request, type Response } from 'express';
+import type { Me } from '@attendance/shared';
 import { AppError } from '../lib/errors';
 import { toMe, type IdentityRepository } from './identity';
-import { authOf, requireAuth, type ZamilResolver } from './middleware';
+import { authOf } from './middleware';
 import type { SessionService } from './session';
-import { resolveZamilIdentity, revokeZamilSession } from './zamil-sso';
+import type { ZamilContext, ZamilResolver, ZamilRevoker } from './zamil';
 
 export interface AuthRouteDeps {
   sessions: SessionService;
   identities: IdentityRepository;
-  zamil: ZamilAuthConfig;
-  resolveZamil?: ZamilResolver;
-  revokeZamil?: typeof revokeZamilSession;
+  resolveZamil: ZamilResolver;
+  revokeZamil: ZamilRevoker;
+  assertHubAccess: (context: ZamilContext) => void;
 }
 
 export function authRoutes(deps: AuthRouteDeps): Router {
   const router = Router();
-  const resolve = deps.resolveZamil ?? resolveZamilIdentity;
-  const revoke = deps.revokeZamil ?? revokeZamilSession;
 
-  router.get('/auth/me', requireAuth, async (req, res) => {
-    const auth = authOf(req);
-    const identity = await deps.identities.findByEmployeeNumber(auth.employeeNumber);
-    if (!identity) throw new AppError('UNAUTHENTICATED', 'Your attendance profile was not found.');
-    res.json(toMe(identity));
-  });
-
-  router.post('/auth/sso', async (req, res) => {
-    const zamil = await resolve(req, deps.zamil);
+  /** Validates the Zamil session and hub access, then issues the attendance session. */
+  async function signIn(req: Request, res: Response): Promise<Me> {
+    const zamil = await deps.resolveZamil(req);
+    deps.assertHubAccess(zamil);
     const identity = await deps.identities.findByEmployeeNumber(zamil.personNumber);
     if (!identity) {
       throw new AppError(
@@ -44,11 +38,32 @@ export function authRoutes(deps: AuthRouteDeps): Router {
       userName: identity.userName,
       abs: zamil.absoluteExpiresAt,
     });
-    res.json(toMe(identity));
+    return toMe(identity, zamil.permissions);
+  }
+
+  router.get('/auth/me', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!req.auth) {
+      // Only the exact flag; anything else keeps the plain "who am I" behaviour.
+      if (req.query.sso === '1' && Object.keys(req.query).length === 1) {
+        res.json(await signIn(req, res));
+        return;
+      }
+      throw new AppError('UNAUTHENTICATED', 'Sign in to continue.');
+    }
+    const auth = authOf(req);
+    const identity = await deps.identities.findByEmployeeNumber(auth.employeeNumber);
+    if (!identity) throw new AppError('UNAUTHENTICATED', 'Your attendance profile was not found.');
+    res.json(toMe(identity, req.permissions ?? []));
+  });
+
+  router.post('/auth/sso', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await signIn(req, res));
   });
 
   router.post('/auth/logout', async (req, res) => {
-    await revoke(req, res, deps.zamil);
+    await deps.revokeZamil(req, res);
     deps.sessions.clear(res);
     res.status(204).end();
   });

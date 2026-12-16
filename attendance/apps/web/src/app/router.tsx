@@ -9,6 +9,10 @@ import { AuthGate } from './AuthGate';
 import { ALL_NAV_ITEMS } from './navigation';
 
 const ShiftWeekPage = lazy(() => import('../features/setup/ShiftWeekPage'));
+const loadDashboard = () => import('../features/dashboard/DashboardPage');
+// The dashboard is the landing page: fetch its chunk now, in parallel with AuthGate's /me call,
+// instead of after sign-in resolves.
+if (typeof window !== 'undefined' && window.location.pathname === '/') void loadDashboard();
 
 const PAGES: Record<string, LazyExoticComponent<ComponentType>> = {
   'employee-details': lazy(() => import('../features/employees/EmployeeDetailsPage')),
@@ -20,7 +24,7 @@ const PAGES: Record<string, LazyExoticComponent<ComponentType>> = {
   occasion: lazy(() => import('../features/setup/OccasionsPage')),
   'attendance-card': lazy(() => import('../features/attendanceCard/AttendanceCardPage')),
   interface: lazy(() => import('../features/attendanceCard/InterfacePage')),
-  dashboard: lazy(() => import('../features/dashboard/DashboardPage')),
+  dashboard: lazy(loadDashboard),
   timesheet: lazy(() => import('../features/timesheet/TimesheetPage')),
   'payroll-file': lazy(() => import('../features/payrollFile/PayrollFilePage')),
   'alerts-exceptions': lazy(() => import('../features/alerts/AlertsPage')),

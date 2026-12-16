@@ -1,6 +1,7 @@
 // Reads and validates the environment once at start-up; refuses to start on a bad value.
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { originOf } from '@zamil/hub-kit/web-app';
 import { z } from 'zod';
 import { REPO_ROOT, fromRepoRoot } from './paths';
 
@@ -23,7 +24,7 @@ const envSchema = z
     DB_CONNECT_STRING: z.string().optional(),
     DB_WALLET_DIR: z.string().optional(),
     DB_WALLET_PASSWORD: z.string().optional(),
-    DB_POOL_MIN: z.coerce.number().int().min(0).default(1),
+    DB_POOL_MIN: z.coerce.number().int().min(0).default(2),
     DB_POOL_MAX: z.coerce.number().int().min(1).default(6),
     /** Every TrainingHub object in the shared schema starts with this prefix. */
     DB_OBJECT_PREFIX: z
@@ -58,6 +59,16 @@ const envSchema = z
       .default('__Host-zr_session'),
     ZAMIL_AUTH_COOKIE_SECURE: z.stringbool().default(true),
     ZAMIL_AUTH_COOKIE_SAMESITE: z.enum(['lax', 'strict']).default('lax'),
+    /**
+     * Require TRAINING_HUB.HUB:VIEW from Security Administration for Zamil sign-in (default true).
+     * Set false only for the rollout window before the access role is granted; logged at startup.
+     */
+    ZAMIL_HUB_ACCESS_ENFORCED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
+    /** The Zamil app's login URL; its origin is the page's extra connect-src (Workflow Manager V2 calls). */
+    VITE_ZAMIL_LOGIN_URL: z.string().optional(),
     /** First-login password for local accounts created on sync (must be changed at first sign-in). */
     INITIAL_PASSWORD: z.string().min(8).optional(),
     BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
@@ -143,6 +154,8 @@ export interface AppConfig {
     syncHour: number;
     maxDrop: number;
   };
+  /** Extra fetch origins the built web page may call (its CSP connect-src). */
+  webConnectSrc: string[];
   bootstrapAdmins: string[];
   jobsEnabled: boolean;
   auth: {
@@ -154,6 +167,8 @@ export interface AppConfig {
       sessionCookieName: string;
       cookieSecure: boolean;
       cookieSameSite: 'lax' | 'strict';
+      /** Require TRAINING_HUB.HUB:VIEW (packages/hub-kit). */
+      enforceHubAccess: boolean;
     };
   };
 }
@@ -207,6 +222,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       syncHour: e.FUSION_SYNC_HOUR,
       maxDrop: e.FUSION_SYNC_MAX_DROP,
     },
+    webConnectSrc: [originOf(e.VITE_ZAMIL_LOGIN_URL)].filter((o): o is string => Boolean(o)),
     bootstrapAdmins: e.BOOTSTRAP_ADMINS.split(',')
       .map((s) => s.trim())
       .filter(Boolean),
@@ -222,6 +238,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
         sessionCookieName: e.ZAMIL_AUTH_SESSION_COOKIE_NAME,
         cookieSecure: e.ZAMIL_AUTH_COOKIE_SECURE,
         cookieSameSite: e.ZAMIL_AUTH_COOKIE_SAMESITE,
+        enforceHubAccess: e.ZAMIL_HUB_ACCESS_ENFORCED,
       },
     },
   };

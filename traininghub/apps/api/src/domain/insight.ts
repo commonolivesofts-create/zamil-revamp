@@ -17,7 +17,8 @@ import { activeDelegation } from './workflow';
 import { countOpenAssessments } from './training';
 import { sar, sessionHours } from './sessions';
 
-export async function me(ctx: Ctx, mustChangePassword: boolean): Promise<Me> {
+/** The signed-in person; the route adds `permissions` (Security Administration, via packages/hub-kit). */
+export async function me(ctx: Ctx, mustChangePassword: boolean): Promise<Omit<Me, 'permissions'>> {
   const dir = await directory(ctx);
   const id = ctx.actor!;
   const p = dir.people.get(id)!;

@@ -10,7 +10,11 @@ import { body } from '../http';
 import type { ProcessingRepository } from './repository';
 import { runProcessing } from './service';
 
-export function processingRoutes(deps: { processing: ProcessingRepository }): Router {
+export function processingRoutes(deps: {
+  processing: ProcessingRepository;
+  /** Called after a successful run, so cached figures (the dashboard) are rebuilt. */
+  onProcessed?: () => void;
+}): Router {
   const router = Router();
 
   router.get('/processing/departments', requireAuth, async (_req, res) => {
@@ -33,6 +37,7 @@ export function processingRoutes(deps: { processing: ProcessingRepository }): Ro
       message: 'Attendance process completed.',
       summary: await runProcessing(deps.processing, request),
     };
+    deps.onProcessed?.();
     res.json(result);
   });
 

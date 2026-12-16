@@ -20,23 +20,17 @@ export function useMe() {
     queryFn: async ({ signal }): Promise<MeResponse | null> => {
       const hadSignedInUser = Boolean(queryClient.getQueryData<MeResponse>(ME_KEY));
       try {
-        return await api('/auth/me', meResponseSchema, { signal });
+        // A fresh visit signs in from the HttpOnly Zamil cookie in the same round trip
+        // (?sso=1): the API validates it server-to-server and gives ExpenseHub its own bounded
+        // session. A previously valid ExpenseHub session that has expired is not silently
+        // renewed from the still-active parent cookie: the user is handed off to Zamil login.
+        return await api(hadSignedInUser ? '/auth/me' : '/auth/me?sso=1', meResponseSchema, {
+          signal,
+        });
       } catch (err) {
-        if (err instanceof ApiError && err.code === 'UNAUTHENTICATED') {
-          // A previously valid ExpenseHub session has expired. Hand off to Zamil login instead
-          // of silently exchanging the still-active parent cookie and keeping the hub open.
-          if (hadSignedInUser) return null;
-
-          // The API validates the HttpOnly Zamil cookie server-to-server, then gives ExpenseHub
-          // its own bounded session on a fresh hub visit. Only a missing/expired Zamil session
-          // falls back to login; operational errors and missing profiles remain visible.
-          try {
-            return await api('/auth/sso', meResponseSchema, { method: 'POST', signal });
-          } catch (ssoError) {
-            if (ssoError instanceof ApiError && ssoError.code === 'UNAUTHENTICATED') return null;
-            throw ssoError;
-          }
-        }
+        // Only a missing/expired session falls back to login; operational errors, missing
+        // profiles and refused access (NO_HUB_ACCESS) remain visible.
+        if (err instanceof ApiError && err.code === 'UNAUTHENTICATED') return null;
         throw err;
       }
     },

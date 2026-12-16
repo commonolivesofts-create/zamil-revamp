@@ -27,6 +27,11 @@ function readConfig(): AppConfig {
 const config = readConfig();
 process.env.TZ = config.tz;
 const logger = createLogger(config);
+if (!config.auth.zamil.enforceHubAccess) {
+  logger.warn(
+    'ZAMIL_HUB_ACCESS_ENFORCED=false: every Zamil user can open ExpenseHub. Grant EXPENSE_HUB.HUB:VIEW in Security Administration, then remove this setting.',
+  );
+}
 
 let data: DataLayer;
 try {

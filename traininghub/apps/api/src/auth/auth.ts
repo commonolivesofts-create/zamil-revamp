@@ -1,7 +1,7 @@
 // Local sign-in by Fusion person number + password, session middleware and the dev quick login.
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
+import { NO_HUB_ACCESS } from '@zamil/hub-kit/permissions';
 import { AppError } from '../lib/errors';
-import { clearZamilCookie, resolveZamilIdentity } from './zamil-sso';
 import { directory, nowIso, type Ctx } from '../domain/ctx';
 import type { Services } from '../services';
 import { burnPasswordCheck, hashPassword, passwordFingerprint, verifyPassword } from './password';
@@ -17,8 +17,39 @@ declare module 'express-serve-static-core' {
     personId?: number;
     quick?: boolean;
     mustChangePassword?: boolean;
+    /** Effective TRAINING_HUB permission keys from Security Administration (Zamil sessions only). */
+    permissions?: readonly string[];
   }
 }
+
+const isNoHubAccess = (error: unknown): boolean =>
+  error instanceof AppError && (error.details as { reason?: unknown } | undefined)?.reason === NO_HUB_ACCESS;
+
+/**
+ * Zamil single sign-on: validates the Zamil session and TRAINING_HUB.HUB:VIEW, maps the employee
+ * to the local person and issues the TrainingHub session. Used by POST /auth/sso and GET /me?sso=1.
+ */
+export async function zamilSignIn(svc: Services, req: Request, res: Response) {
+  const zamil = await svc.zamil.resolve(req);
+  svc.zamil.assertHubAccess(zamil);
+  const local = await resolveZamilPerson(req.ctx, zamil.personNumber);
+  await svc.sessions.issue(res, {
+    personId: local.personId,
+    ph: local.ph,
+    abs: zamil.absoluteExpiresAt,
+    provider: 'zamil',
+  });
+  req.personId = local.personId;
+  req.quick = false;
+  req.mustChangePassword = false;
+  req.permissions = zamil.permissions;
+  req.ctx.actor = local.personId;
+  req.log.info({ provider: 'zamil' }, 'signed in through host SSO');
+}
+
+/** GET /me?sso=1 (exactly): sign in from the Zamil session in the same round trip. */
+const wantsInlineSso = (req: Request) =>
+  req.method === 'GET' && req.path === '/me' && req.query.sso === '1' && Object.keys(req.query).length === 1;
 
 export async function login(svc: Services, ctx: Ctx, personNumber: string, password: string) {
   const dir = await directory(ctx);
@@ -111,7 +142,15 @@ export function sessionMiddleware(svc: Services): RequestHandler {
   return async (req: Request, res: Response, next: NextFunction) => {
     const token = req.cookies?.[SESSION_COOKIE] as string | undefined;
     const claims = token ? await svc.sessions.verify(token) : null;
-    if (!claims) return next(new AppError('UNAUTHENTICATED', 'Please sign in'));
+    if (!claims) {
+      if (!wantsInlineSso(req)) return next(new AppError('UNAUTHENTICATED', 'Please sign in'));
+      try {
+        await zamilSignIn(svc, req, res);
+        return next();
+      } catch (error) {
+        return next(error);
+      }
+    }
     const dir = await directory(req.ctx);
     const person = dir.people.get(claims.personId);
     if (!person?.active) return next(new AppError('UNAUTHENTICATED', 'Your account is not active'));
@@ -121,18 +160,20 @@ export function sessionMiddleware(svc: Services): RequestHandler {
     if (zamilSso) {
       let identity;
       try {
-        identity = await resolveZamilIdentity(req, svc.config.auth.zamil);
+        identity = await svc.zamil.resolve(req);
+        svc.zamil.assertHubAccess(identity);
       } catch (error) {
         svc.sessions.clear(res);
-        if (error instanceof AppError && error.code === 'UNAUTHENTICATED') {
-          clearZamilCookie(res, svc.config.auth.zamil);
-        }
+        // Access withdrawn in Security Administration: say why (403) instead of a sign-in loop.
+        if (isNoHubAccess(error)) return next(error);
+        if (error instanceof AppError && error.code === 'UNAUTHENTICATED') svc.zamil.clearCookie(res);
         return next(new AppError('UNAUTHENTICATED', 'Please sign in'));
       }
       if (identity.personNumber !== person.personNumber) {
         svc.sessions.clear(res);
         return next(new AppError('UNAUTHENTICATED', 'Please sign in'));
       }
+      req.permissions = identity.permissions;
     }
     if (
       !zamilSso &&

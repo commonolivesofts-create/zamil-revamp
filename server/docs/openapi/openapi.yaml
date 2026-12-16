@@ -756,6 +756,69 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/access-control/me/hub-context:
+    get:
+      operationId: getHubContext
+      tags: [Access Control]
+      summary: My context for one HRMS hub
+      description: >-
+        Called server-to-server by a hub backend (TrainingHub, ExpenseHub, Attendance;
+        packages/hub-kit), which forwards the user's own session cookie. Returns the
+        employee number, the session's absolute expiry and the user's effective permission
+        keys (`MODULE.RESOURCE:ACTION`) for the requested hub module only. Requires an
+        authenticated session only; the module must be one of the hub modules.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: module
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [TRAINING_HUB, EXPENSE_HUB, ATTENDANCE]
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [user, session, permissions]
+                        properties:
+                          user:
+                            type: object
+                            required: [employeeNumber]
+                            properties:
+                              employeeNumber:
+                                type: string
+                          session:
+                            type: object
+                            required: [expiresAt]
+                            properties:
+                              expiresAt:
+                                type: string
+                                format: date-time
+                          permissions:
+                            type: array
+                            items:
+                              type: string
+                              example: ATTENDANCE.HUB:VIEW
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/access-control/roles:
     get:
       operationId: listRoles

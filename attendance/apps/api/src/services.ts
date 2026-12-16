@@ -44,6 +44,7 @@ import {
   type AttendanceImporter,
 } from './modules/attendanceCard/repository';
 import {
+  cachedDashboardRepository,
   oracleDashboardRepository,
   type DashboardRepository,
 } from './modules/dashboard/repository';
@@ -123,7 +124,7 @@ export function buildRepositories(
     timesheet: overrides.timesheet ?? timesheetRepository(db),
     payroll: overrides.payroll ?? oraclePayrollFileRepository(db),
     alerts: overrides.alerts ?? oracleAlertsRepository(db),
-    dashboard: overrides.dashboard ?? oracleDashboardRepository(db),
+    dashboard: overrides.dashboard ?? cachedDashboardRepository(oracleDashboardRepository(db)),
     daily: overrides.daily ?? dailyAttendanceRepository(db, ebs),
     leave: overrides.leave ?? oracleLeaveRequestRepository(db),
     manager: overrides.manager ?? oracleManagerRepository(db, ebs),
