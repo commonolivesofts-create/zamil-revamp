@@ -50,6 +50,14 @@ export function trainingHubProxy(target = 'http://127.0.0.1:7383') {
 // silently moving to another port, which would break those links.
 export const DEV_PORT = 7382
 
+// Framing the app in another origin is never legitimate — every in-app iframe
+// uses srcDoc with sandbox="" — so development and preview must match the
+// deployment policy in vercel.json instead of allowing same-origin framing.
+export const FRAME_DENY_HEADERS = Object.freeze({
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy': "frame-ancestors 'none'",
+})
+
 function loadServerAppEnv(mode) {
   const serverEnvDir = fileURLToPath(new URL('../server', import.meta.url))
   const serverEnv = {}
@@ -145,7 +153,7 @@ export default defineConfig((context) =>
         proxy: apiProxy,
         headers: {
           'X-Content-Type-Options': 'nosniff',
-          'X-Frame-Options': 'SAMEORIGIN',
+          ...FRAME_DENY_HEADERS,
           'Referrer-Policy': 'strict-origin-when-cross-origin',
         },
       },
@@ -156,7 +164,7 @@ export default defineConfig((context) =>
         proxy: apiProxy,
         headers: {
           'X-Content-Type-Options': 'nosniff',
-          'X-Frame-Options': 'SAMEORIGIN',
+          ...FRAME_DENY_HEADERS,
           'Referrer-Policy': 'strict-origin-when-cross-origin',
         },
       },
