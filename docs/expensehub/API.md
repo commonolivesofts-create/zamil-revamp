@@ -11,22 +11,20 @@ Version 0.1 — 17 Oct 2026 · Base path `/api/v1` · JSON · Implements PRD §5
 - Errors: `{ "error": { "code": "POLICY_BLOCK", "message": "…", "details": {} } }`.
   Codes: `VALIDATION` 400 · `UNAUTHENTICATED` 401 · `FORBIDDEN` 403 · `SOD_VIOLATION` 403 · `NOT_FOUND` 404 · `INVALID_STATE` 409 · `VERSION_CONFLICT` 409 · `POLICY_BLOCK` 422 · `PREREQUISITE_MISSING` 422 · `RATE_LIMITED` 429 · `INTERNAL` 500 (no internal detail returned) · `FUSION_ERROR` 502. Source of truth: `packages/shared/src/errors.ts`.
 - Optimistic locking: updates send `version`; mismatch → `VERSION_CONFLICT`.
-- Access column: **Own** = claimant only; **Step** = current assignee of a pending step; **Fin** = FINANCE_AP/ACCOUNTANT for that BU; **Adm** = SYS_ADMIN.
+- Access column: **Own** = claimant only; **Step** = current assignee of a pending step; **Fin** = `EXPENSE_HUB.CLAIMS:VIEW` for a BU in the user's business-unit scope; **Adm** = `EXPENSE_HUB.SETUP:VIEW` to read, `SETUP:MANAGE` to change. Other `EXPENSE_HUB.*` permissions are named per route. Permissions are granted in Security Administration (D-59, `docs/server/rbac-hubs.md`); a refusal is 403 `FORBIDDEN` with `details.reason = MISSING_PERMISSION`.
 
 ## 2. Auth
 
 | Method | Path | Access | Notes |
 |---|---|---|---|
-| POST | `/auth/login` | public | `{username, password}` → sets cookie |
+| POST | `/auth/sso` | Zamil session | checks `EXPENSE_HUB.HUB:VIEW` → sets cookie (also `GET /auth/me?sso=1`) |
 | POST | `/auth/logout` | any | |
-| GET | `/auth/me` | any | person, roles per BU, BU, prerequisites status |
-| POST | `/auth/password/request` | public | emails set/reset link (always 200) |
-| POST | `/auth/password/reset` | public | `{token, password}` — signs out every other session |
-| GET | `/auth/dev-users` | dev only (D-33) | demo users + dev password for the quick-login picker |
-| POST | `/auth/dev-login` | dev only (D-33) | `{personNumber}` → sets cookie as that seeded user |
+| GET | `/auth/me` | any | person, approval roles per BU, BU, prerequisites, `permissions`, `businessUnits` (scope) |
+| GET | `/auth/dev-users` | dev only (D-33) | demo users for the quick-login picker |
+| POST | `/auth/dev-login` | dev only (D-33) | `{personNumber}` → sets cookie as that seeded user, with its hub role's permissions |
 | GET | `/dev/mail` | dev only (D-33) | notification outbox rendered as emails |
 
-Login and password endpoints are rate-limited to 10 per minute per IP (`RATE_LIMITED` 429). Dev-only routes are not registered at all unless `DEV_QUICK_LOGIN=true` and `NODE_ENV≠production`.
+There are no password endpoints (D-59). `/auth/sso` is rate-limited to 10 per minute per IP (`RATE_LIMITED` 429). Dev-only routes are not registered at all unless `DEV_QUICK_LOGIN=true` and `NODE_ENV≠production`.
 
 ## 3. Reference data (read-only)
 
@@ -36,7 +34,7 @@ Login and password endpoints are rate-limited to 10 per minute per IP (`RATE_LIM
 | GET | `/ref/coa?segment=COST_CENTER&q=` | segment values |
 | GET | `/ref/rates?currency=USD&date=2026-10-12` | rate used for a date |
 | GET | `/ref/trips/mine` | own approved trips |
-| GET | `/ref/employees?q=` | Fin/Adm/approvers (for delegation pick) |
+| GET | `/ref/employees?q=` | Fin, `SETUP:MANAGE`, approvers (for delegation pick) |
 | GET | `/ref/options/public` | VAT rate, thresholds needed by the UI |
 
 ## 4. Expenses and receipts — FR-CAP, FR-POL
@@ -99,13 +97,13 @@ A step that is not assigned to the caller answers 404 (no probing); one already 
 
 | Method | Path | Access | Notes |
 |---|---|---|---|
-| GET | `/payables` | FINANCE_AP | READY_FOR_PAYMENT, INVOICED and paid (90 days) reports of my BUs, each with `queue` READY / INVOICED / PAID / ERROR, Fusion invoice + payment, `syncError`, `payeeReady`; plus `fusionPodUrl` |
-| POST | `/payables/send` | FINANCE_AP | `{ids[]}` → INT-08 per report; returns `{items: [{id, ok, invoiceNumber, reused, warnings} \| {id, ok:false, error}]}`; a report already invoiced returns `ok, reused` (FR-PAY-05) |
-| POST | `/payables/:reportId/retry` | FINANCE_AP | same result shape |
-| POST | `/payables/refresh-status` | FINANCE_AP | runs INT-09 now; returns the job run |
-| GET | `/quick-pays?status=` | FINANCE_AP | status `NEW` (no invoice yet), `INVOICE_REQUESTED`, `INVOICED`, `PAID`, `ERROR`, `EXCLUDED` |
-| POST | `/quick-pays/invoice` | FINANCE_AP | `{ids[]}`; numbers `QP-<BU>-<YYYY>-<6>` (OQ-19); also retries ERROR rows |
-| POST | `/quick-pays/:id/exclude` | FINANCE_AP | `{reason}` → 204 |
+| GET | `/payables` | `PAYABLES:MANAGE` | READY_FOR_PAYMENT, INVOICED and paid (90 days) reports of my BUs, each with `queue` READY / INVOICED / PAID / ERROR, Fusion invoice + payment, `syncError`, `payeeReady`; plus `fusionPodUrl` |
+| POST | `/payables/send` | `PAYABLES:MANAGE` | `{ids[]}` → INT-08 per report; returns `{items: [{id, ok, invoiceNumber, reused, warnings} \| {id, ok:false, error}]}`; a report already invoiced returns `ok, reused` (FR-PAY-05) |
+| POST | `/payables/:reportId/retry` | `PAYABLES:MANAGE` | same result shape |
+| POST | `/payables/refresh-status` | `PAYABLES:MANAGE` | runs INT-09 now; returns the job run |
+| GET | `/quick-pays?status=` | `QUICK_PAYS:MANAGE` | status `NEW` (no invoice yet), `INVOICE_REQUESTED`, `INVOICED`, `PAID`, `ERROR`, `EXCLUDED` |
+| POST | `/quick-pays/invoice` | `QUICK_PAYS:MANAGE` | `{ids[]}`; numbers `QP-<BU>-<YYYY>-<6>` (OQ-19); also retries ERROR rows |
+| POST | `/quick-pays/:id/exclude` | `QUICK_PAYS:MANAGE` | `{reason}` → 204 |
 | GET | `/quick-pays/mine` | Own | read-only |
 
 Dev only (D-36, `FUSION_MODE=mock`, quick-login on): `GET /dev/fusion` (mock invoices + the EH record behind each) · `POST /dev/fusion/invoices/:id/{validate\|pay\|cancel\|void}` (then runs INT-09) · `POST /dev/fusion/auto-advance {enabled}` · `POST /dev/fusion/fail-next {target, httpStatus}`.
@@ -122,11 +120,12 @@ Dev only (D-36, `FUSION_MODE=mock`, quick-login on): `GET /dev/fusion` (mock inv
 | GET/PATCH | `/setup/options` | Adm |
 | GET/POST/PATCH | `/setup/approval-rules[/:id]` | Adm |
 | GET/PATCH | `/setup/audit-rules` | Adm |
-| GET/POST/DELETE | `/setup/role-assignments[/:id]` | Adm |
-| GET | `/setup/prerequisites?bu=&failingOnly=true` | Adm, Fin (FR-SET-02) |
-| GET | `/admin/integrations` | Adm, Fin — last run per interface |
+| GET/POST/DELETE | `/setup/role-assignments[/:id]` | Adm — approval roles only |
+| GET/POST/DELETE | `/setup/bu-scope[/:id]` | Adm — `{personId, businessUnit \| null}`; not your own (`SOD_VIOLATION`) |
+| GET | `/setup/prerequisites?bu=&failingOnly=true` | `PREREQUISITES:VIEW`, BUs in scope (FR-SET-02) |
+| GET | `/admin/integrations` | `INTEGRATIONS:VIEW` — last run per interface; `canRun` = `INTEGRATIONS:RUN` |
 | GET | `/admin/integrations/log?interface=&status=` | Adm |
-| POST | `/admin/jobs/:jobName/run` | Adm — on-demand sync |
+| POST | `/admin/jobs/:jobName/run` | `INTEGRATIONS:RUN` — on-demand sync |
 | GET | `/admin/setup-history` | Adm |
 | POST | `/admin/migration/upload` · `/admin/migration/:batchId/commit` | Adm (FR-MIG) |
 

@@ -5,6 +5,7 @@ import {
   timesheetPageSchema,
   type TimesheetFilters,
   type TimesheetRow,
+  PERMISSIONS,
 } from '@attendance/shared';
 import { ReportPage } from '../../components/report/ReportPage';
 import type { ReportConfig } from '../../components/report/types';
@@ -110,6 +111,7 @@ export default function TimesheetPage() {
         ? 'zat-row-danger'
         : undefined,
     rowKey: (r, index) => `${r.empNo ?? ''}-${r.attDate ?? index}`,
+    exportPermission: PERMISSIONS.TIMESHEET_EXPORT,
     emptyMessage: 'No timesheet data available.',
     filterChips: true,
   };

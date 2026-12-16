@@ -3,10 +3,8 @@ import type { Logger } from 'pino';
 import type { AppConfig } from '../config';
 import { loadState } from './memory/persist';
 import { MemoryDataLayer } from './memory/store';
-import { hashPassword } from '../auth/password';
 import type { DataLayer } from './ports';
 import { seedDatabase } from './seed';
-import { DEV_PASSWORD } from './seed/demo-users';
 import { seedLiveSetup } from './seed/live';
 
 export type { DataLayer, Repos } from './ports';
@@ -26,8 +24,7 @@ export async function createDataLayer(config: AppConfig, logger: Logger): Promis
     await seedLiveSetup(data);
     logger.info({ file: config.data.file }, 'Memory store set up for live Fusion (first start)');
   } else {
-    const passwordHash = await hashPassword(DEV_PASSWORD, config.auth.bcryptCost);
-    const summary = await seedDatabase(data, { passwordHash });
+    const summary = await seedDatabase(data);
     logger.info({ file: config.data.file, ...summary }, 'Memory store seeded (first start)');
   }
   return data;

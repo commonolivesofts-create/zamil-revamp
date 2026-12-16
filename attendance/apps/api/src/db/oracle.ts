@@ -1,5 +1,5 @@
 // Oracle access for both databases: ADW (test ADW, wallet mTLS) and EBS (Phases 7-8).
-// node-oracledb thin mode, lazy pools, rows as objects keyed by UPPER-CASE column names.
+// node-oracledb thin mode, pools created on first use (server.ts warms ADW at start-up), rows as objects keyed by UPPER-CASE column names.
 // Repositories depend on the small `Db` interface so tests can substitute a fake.
 import oracledb from 'oracledb';
 import type { OraclePoolConfig } from '../config';
@@ -72,7 +72,8 @@ export class OracleDb implements Db {
         ...(!this.thick && config.walletPassword && { walletPassword: config.walletPassword }),
         poolMin: config.poolMin,
         poolMax: config.poolMax,
-        poolIncrement: 1,
+        // Grow two at a time: a burst of dashboard queries does not open connections one by one.
+        poolIncrement: Math.min(2, config.poolMax),
         stmtCacheSize: 50,
         // connectTimeout is thin only; the EBS descriptor carries CONNECT_TIMEOUT for thick mode.
         ...(config.connectTimeout && {

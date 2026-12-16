@@ -29,9 +29,10 @@ export interface Me {
   hasTeam: boolean;
   isTrainer: boolean;
   canEditJsm: boolean;
-  mustChangePassword: boolean;
   delegatedTo: { name: string; until: string } | null;
   counts: { approvals: number; myOpen: number; examsOpen: number; unread: number; profilesPending: number };
+  /** Effective TRAINING_HUB permission keys from Security Administration (the dev quick login derives them from the persona's roles). */
+  permissions: string[];
 }
 
 export interface PersonRef {
@@ -52,7 +53,6 @@ export interface EmployeeRow extends PersonRef {
   managerName: string | null;
   positionSource: 'OVERRIDE' | 'JOB' | null;
   roles: RoleCode[];
-  hasLogin: boolean;
   syncedAt: string | null;
 }
 

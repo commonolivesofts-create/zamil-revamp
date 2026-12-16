@@ -1,6 +1,7 @@
 // Training requests: submit / nominate, approval routing, decisions, withdrawal, waitlist.
 import {
   ACTIVE_STATUSES,
+  PERMISSIONS,
   type ApprovalStep,
   type ApproverType,
   type RequestStatus,
@@ -14,11 +15,12 @@ import { daysBetween } from '../lib/dates';
 import { AppError, forbidden, invalid, notFound, validation } from '../lib/errors';
 import {
   audit,
+  can,
   directory,
-  hasRole,
   nameOf,
   notify,
   nowIso,
+  requireCan,
   settingFlag,
   settings,
   teamOf,
@@ -35,9 +37,9 @@ import { actingFor, activeDelegation, buildChain } from './workflow';
 export const requestNo = (id: number, createdAt: string) =>
   `TR-${createdAt.slice(0, 4)}-${String(id).padStart(5, '0')}`;
 
-/** May the actor raise a request for `personId`? Self, managers (two levels) and HR. */
-function canRequestFor(dir: Directory, actor: number, personId: number) {
-  return actor === personId || hasRole(dir, actor, 'HR_ADMIN') || teamOf(dir, actor).includes(personId);
+/** May the actor raise a request for `personId`? Self, managers (two levels) and REQUESTS:MANAGE. */
+export function canRequestFor(ctx: Pick<Ctx, 'permissions'>, dir: Directory, actor: number, personId: number) {
+  return actor === personId || can(ctx, PERMISSIONS.REQUESTS_MANAGE) || teamOf(dir, actor).includes(personId);
 }
 
 type RequestInput = { personId: number; sessionId: number; reason: string };
@@ -62,7 +64,7 @@ export async function createTrainingRequest(
 ) {
   const dir = await directory(ctx);
   const actor = ctx.actor!;
-  if (!canRequestFor(dir, actor, input.personId))
+  if (!canRequestFor(ctx, dir, actor, input.personId))
     throw forbidden('You can request training for yourself or your team');
   const e = await eligibility(ctx, input.personId, input.sessionId);
   if (!e.ok) throw new AppError('POLICY_BLOCK', e.errors[0]!.message, { errors: e.errors });
@@ -308,11 +310,10 @@ export async function bulkApprove(ctx: Ctx, ids: number[]) {
 }
 
 export async function withdraw(ctx: Ctx, id: number, comment: string) {
-  const dir = await directory(ctx);
   const actor = ctx.actor!;
   const r = await ctx.store.one('requests', { id });
   if (!r) throw notFound('Request');
-  if (![r.personId, r.createdBy].includes(actor) && !hasRole(dir, actor, 'HR_ADMIN')) throw forbidden();
+  if (![r.personId, r.createdBy].includes(actor) && !can(ctx, PERMISSIONS.REQUESTS_MANAGE)) throw forbidden();
   if (!ACTIVE_STATUSES.includes(r.statusCode as RequestStatus))
     throw invalid('Only open requests can be withdrawn');
   if (r.statusCode === 'PENDING' && r.currentStepNo === null) {
@@ -421,7 +422,7 @@ async function toRequests(
         !(r.statusCode === 'PENDING' && r.currentStepNo === null) &&
         ACTIVE_STATUSES.includes(r.statusCode as RequestStatus) &&
         s.startDate > t &&
-        (actor === r.personId || actor === r.createdBy || hasRole(dir, actor, 'HR_ADMIN')),
+        (actor === r.personId || actor === r.createdBy || can(ctx, PERMISSIONS.REQUESTS_MANAGE)),
       canDecide,
       waitingDays: cur?.sinceAt ? daysBetween(cur.sinceAt, ctx.clock().toISOString()) : 0,
     };
@@ -472,7 +473,7 @@ export async function canViewRequest(ctx: RequestContext, r: R<'requests'>) {
       [x.approverPersonId, x.actedBy, x.originalPersonId, x.delegatedFrom].includes(actor),
     ) ||
     teamOf(dir, actor).includes(r.personId) ||
-    hasRole(dir, actor, 'HR_ADMIN', 'HR_LEAD', 'FINANCE')
+    can(ctx, PERMISSIONS.REQUESTS_VIEW)
   );
 }
 
@@ -488,7 +489,7 @@ export async function listRequests(ctx: Ctx, scope: 'mine' | 'team' | 'all', per
       ? await ctx.store.find('requests', { personId: team }, { orderBy: ['-createdAt'] })
       : [];
   } else {
-    if (!hasRole(dir, actor, 'HR_ADMIN', 'HR_LEAD', 'FINANCE')) throw forbidden();
+    requireCan(ctx, PERMISSIONS.REQUESTS_VIEW);
     rows = await ctx.store.find('requests', personId ? { personId } : {}, {
       orderBy: ['-createdAt'],
       limit: 1000,

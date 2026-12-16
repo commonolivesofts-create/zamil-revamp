@@ -16,20 +16,6 @@ const id = z.coerce.number().int().positive();
 const level = z.coerce.number().int().min(0).max(4);
 const text = (min: number, max: number) => z.string().trim().min(min).max(max);
 
-export const loginInput = z.object({
-  personNumber: text(1, 30),
-  password: z.string().min(1).max(200),
-});
-export const changePasswordInput = z.object({
-  currentPassword: z.string().min(1).max(200),
-  newPassword: z
-    .string()
-    .min(10, 'At least 10 characters')
-    .max(200)
-    .regex(/[A-Za-z]/, 'Needs a letter')
-    .regex(/\d/, 'Needs a digit'),
-});
-
 export const requestCreateInput = z.object({
   personId: id,
   sessionId: id,
@@ -199,10 +185,6 @@ export const delegationInput = z
   })
   .refine((v) => v.endDate >= v.startDate, { path: ['endDate'], message: 'Must be on or after the start' });
 
-export const roleInput = z.object({ personId: id, role: z.enum(ROLES) });
-export const resetPasswordInput = z.object({ personId: id });
-
-export type LoginInput = z.infer<typeof loginInput>;
 export type RequestCreateInput = z.infer<typeof requestCreateInput>;
 export type DecisionInput = z.infer<typeof decisionInput>;
 export type SkillInput = z.infer<typeof skillInput>;

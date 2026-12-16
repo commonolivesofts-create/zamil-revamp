@@ -1,7 +1,7 @@
 // Role-aware home (UI-UX §5.1, FR-DSH-01/02/03): the employee block for everyone, then the
 // approver and finance blocks for those who hold the roles (stacked — no role switcher). Every
 // figure is real (dashboard API); FR-SET-02 says what blocks a submit and who fixes it.
-import { hasAnyCapability, isApprover } from '@expensehub/shared';
+import { PERMISSIONS, hasAnyPermission, isApprover } from '@expensehub/shared';
 import { ArrowRight, CircleX, FileText, ShieldAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -35,7 +35,7 @@ export function HomePage() {
   const failing = me.prerequisites.checks.filter((c) => !c.ok);
   const shortcuts = visibleNav(me, devToolsEnabled(me)).filter((i) => i.id !== 'home');
   const approver = isApprover(me.capabilities);
-  const finance = hasAnyCapability(me.capabilities, ['FINANCE_AP', 'ACCOUNTANT']);
+  const finance = hasAnyPermission(me.permissions, [PERMISSIONS.FINANCE_DASHBOARD_VIEW]);
   const recent = (useMyReports().data ?? []).slice(0, 5);
 
   return (
@@ -145,7 +145,11 @@ export function HomePage() {
       </Card>
 
       {approver && <ApproverSection />}
-      {finance && <FinanceSection payables={me.capabilities.includes('FINANCE_AP')} />}
+      {finance && (
+        <FinanceSection
+          payables={hasAnyPermission(me.permissions, [PERMISSIONS.PAYABLES_MANAGE])}
+        />
+      )}
 
       <section aria-labelledby="shortcuts">
         <h2

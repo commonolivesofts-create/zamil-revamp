@@ -129,6 +129,10 @@ test('the active registry grants HR routes only through the backend form resourc
       'WORKFLOW_MANAGER',
       // Workflow Manager V2, a separate workstream (wf2.test.mjs); no HR routes.
       'WORKFLOW_MANAGER_V2',
+      // HRMS hubs: external links gated by <HUB>.HUB:VIEW (registry.test.mjs); no HR routes.
+      'TRAINING_HUB',
+      'EXPENSE_HUB',
+      'ATTENDANCE',
     ],
   )
   for (const key of Object.values(ACTIONS))

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { z } from 'zod';
-import type { Paged } from '@attendance/shared';
+import type { Paged, Permission } from '@attendance/shared';
 
 /** Filter values as sent to the API: optional strings ('' = not set). */
 export type FilterValues = Record<string, string | undefined>;
@@ -44,6 +44,8 @@ export interface ReportConfig<F extends FilterValues, T, P extends Paged<T> = Pa
   emptyMessage: string;
   /** Show the CSV export button (default true; needs a POST {endpoint}/export route). */
   exportable?: boolean;
+  /** Security Administration permission the export button needs (the API checks it too). */
+  exportPermission?: Permission;
   /** Rows per page on first load (default 10; CI3 used 30 on setup pages). */
   pageSize?: number;
   /** Cards between the filters and the table, from the list response (e.g. Alerts summary). */

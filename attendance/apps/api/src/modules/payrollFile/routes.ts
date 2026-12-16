@@ -7,8 +7,9 @@ import {
   payrollFileListQuerySchema,
   type MutationResult,
   type PayrollFileRow,
+  PERMISSIONS,
 } from '@attendance/shared';
-import { requireAuth } from '../../auth/middleware';
+import { requirePermission } from '../../auth/permissions';
 import type { CsvExport } from '../../lib/csv';
 import { body } from '../http';
 import { reportRoutes } from '../report';
@@ -34,17 +35,22 @@ export function payrollFileRoutes(deps: { payroll: PayrollFileRepository }): Rou
   router.use(
     reportRoutes({
       path: '/payroll-file',
+      permissions: { view: PERMISSIONS.PAYROLL_FILE_VIEW, export: PERMISSIONS.PAYROLL_FILE_EXPORT },
       listSchema: payrollFileListQuerySchema,
       repository: deps.payroll,
       csv: { ...PAYROLL_FILE_EXPORT, exportSchema: payrollFileExportQuerySchema },
     }),
   );
 
-  router.post('/payroll-file/adjustment', requireAuth, async (req, res) => {
-    await deps.payroll.saveAdjustment(body(payrollAdjustmentSchema, req));
-    const result: MutationResult = { message: 'Payroll adjustment saved successfully.' };
-    res.json(result);
-  });
+  router.post(
+    '/payroll-file/adjustment',
+    requirePermission(PERMISSIONS.PAYROLL_FILE_ADJUST),
+    async (req, res) => {
+      await deps.payroll.saveAdjustment(body(payrollAdjustmentSchema, req));
+      const result: MutationResult = { message: 'Payroll adjustment saved successfully.' };
+      res.json(result);
+    },
+  );
 
   return router;
 }

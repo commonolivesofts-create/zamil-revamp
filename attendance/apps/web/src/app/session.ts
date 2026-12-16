@@ -1,5 +1,7 @@
-// Single sign-on with Zamil Digitalization: GET /auth/me, and on 401 POST /auth/sso to exchange
-// the Zamil session for an attendance session. The signed-in employee is shared via MeContext.
+// Single sign-on with Zamil Digitalization in one round trip: GET /auth/me?sso=1 returns the
+// signed-in employee, exchanging the Zamil session for an attendance session when there is none
+// yet. Access needs ATTENDANCE.HUB:VIEW from Security Administration. The signed-in employee is
+// shared via MeContext.
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useState } from 'react';
 import { z } from 'zod';
@@ -9,16 +11,14 @@ import { redirectToZamilLogin } from '../lib/zamil-login';
 
 export const ME_QUERY_KEY = ['me'] as const;
 
-export async function signInWithZamil(signal: AbortSignal): Promise<Me> {
-  try {
-    return await api('/auth/me', meSchema, { signal });
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 401) {
-      return api('/auth/sso', meSchema, { method: 'POST', signal });
-    }
-    throw error;
-  }
+export function signInWithZamil(signal: AbortSignal): Promise<Me> {
+  return api('/auth/me?sso=1', meSchema, { signal });
 }
+
+/** Signed in to Zamil, but not granted the attendance system in Security Administration. */
+export const isNoHubAccess = (error: unknown) =>
+  error instanceof ApiError &&
+  (error.details as { reason?: string } | undefined)?.reason === 'NO_HUB_ACCESS';
 
 /** Signed in to Zamil, but no employee record in XX_DIGI_EMP_MASTER. */
 export const isNotLinked = (error: unknown) =>
@@ -29,7 +29,8 @@ export const isNotLinked = (error: unknown) =>
 export const needsZamilLogin = (error: unknown) =>
   error instanceof ApiError &&
   (error.status === 401 || error.status === 403) &&
-  !isNotLinked(error);
+  !isNotLinked(error) &&
+  !isNoHubAccess(error);
 
 export const MeContext = createContext<Me | null>(null);
 

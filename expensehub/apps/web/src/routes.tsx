@@ -1,31 +1,58 @@
 // UI-UX §4 routes. Every signed-in route sits in the app shell behind <RequireAuth>; role-only
 // pages also check the nav model (the API checks again on every request).
+import { lazy, type ComponentType } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { RequireAuth, RequireNav } from './components/auth/RequireAuth';
 import { AppShell } from './components/shell/AppShell';
-import { ApprovalsPage } from './features/approvals/ApprovalsPage';
-import { AuditQueuePage } from './features/audit/AuditQueuePage';
-import { AuditWorkspacePage } from './features/audit/AuditWorkspacePage';
 import { LoginPage } from './features/auth/LoginPage';
-import { ResetPage } from './features/auth/ResetPage';
 import { NotFoundPage } from './features/errors/NotFoundPage';
-import { ExpenseEntryPage } from './features/expenses/ExpenseEntryPage';
-import { ExpensesPage } from './features/expenses/ExpensesPage';
 import { HomePage } from './features/home/HomePage';
-import { IntegrationsPage } from './features/integrations/IntegrationsPage';
-import { ApprovalRulesPage } from './features/setup/ApprovalRulesPage';
-import { AuditRulesPage } from './features/setup/AuditRulesPage';
-import { ExpenseTypesPage } from './features/setup/ExpenseTypesPage';
-import { HistoryPage } from './features/setup/HistoryPage';
-import { OptionsPage } from './features/setup/OptionsPage';
-import { PayablesPage } from './features/payables/PayablesPage';
-import { QuickPaysPage } from './features/payables/QuickPaysPage';
-import { ClaimStatusPage } from './features/reports/ClaimStatusPage';
-import { ReportsPage } from './features/reports/ReportsPage';
-import { PrerequisitesPage } from './features/setup/PrerequisitesPage';
-import { RolesPage } from './features/setup/RolesPage';
 import { SetupLayout } from './features/setup/SetupLayout';
-import { StatusPage } from './features/system/StatusPage';
+
+/**
+ * Pages load on first visit, so the first screen downloads only the shell, sign-in and home page.
+ * AppShell's <Suspense> shows a skeleton while a page's chunk arrives.
+ */
+function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
+  return lazy(async () => ({ default: (await load())[name] }));
+}
+
+const ApprovalsPage = page(() => import('./features/approvals/ApprovalsPage'), 'ApprovalsPage');
+const AuditQueuePage = page(() => import('./features/audit/AuditQueuePage'), 'AuditQueuePage');
+const AuditWorkspacePage = page(
+  () => import('./features/audit/AuditWorkspacePage'),
+  'AuditWorkspacePage',
+);
+const ExpenseEntryPage = page(
+  () => import('./features/expenses/ExpenseEntryPage'),
+  'ExpenseEntryPage',
+);
+const ExpensesPage = page(() => import('./features/expenses/ExpensesPage'), 'ExpensesPage');
+const IntegrationsPage = page(
+  () => import('./features/integrations/IntegrationsPage'),
+  'IntegrationsPage',
+);
+const ApprovalRulesPage = page(
+  () => import('./features/setup/ApprovalRulesPage'),
+  'ApprovalRulesPage',
+);
+const AuditRulesPage = page(() => import('./features/setup/AuditRulesPage'), 'AuditRulesPage');
+const ExpenseTypesPage = page(
+  () => import('./features/setup/ExpenseTypesPage'),
+  'ExpenseTypesPage',
+);
+const HistoryPage = page(() => import('./features/setup/HistoryPage'), 'HistoryPage');
+const OptionsPage = page(() => import('./features/setup/OptionsPage'), 'OptionsPage');
+const PayablesPage = page(() => import('./features/payables/PayablesPage'), 'PayablesPage');
+const QuickPaysPage = page(() => import('./features/payables/QuickPaysPage'), 'QuickPaysPage');
+const ClaimStatusPage = page(() => import('./features/reports/ClaimStatusPage'), 'ClaimStatusPage');
+const ReportsPage = page(() => import('./features/reports/ReportsPage'), 'ReportsPage');
+const PrerequisitesPage = page(
+  () => import('./features/setup/PrerequisitesPage'),
+  'PrerequisitesPage',
+);
+const RolesPage = page(() => import('./features/setup/RolesPage'), 'RolesPage');
+const StatusPage = page(() => import('./features/system/StatusPage'), 'StatusPage');
 
 // D-33: the dev Mail page exists only in dev builds.
 const devRoutes: RouteObject[] = import.meta.env.DEV
@@ -39,7 +66,6 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
-  { path: '/reset', element: <ResetPage /> },
   ...devRoutes,
   {
     element: <RequireAuth />,

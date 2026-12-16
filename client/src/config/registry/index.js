@@ -12,6 +12,9 @@ import hrFormsModule from './modules/hrForms.module.js'
 import hrEmployeeServicesModule from './modules/hrEmployeeServices.module.js'
 import workflowManagerModule from './modules/workflowManager.module.js'
 import workflowManagerV2Module from './modules/workflowManagerV2.module.js'
+import trainingHubModule from './modules/trainingHub.module.js'
+import expenseHubModule from './modules/expenseHub.module.js'
+import attendanceModule from './modules/attendance.module.js'
 
 export const registeredModules = Object.freeze([
   commonModule,
@@ -20,6 +23,9 @@ export const registeredModules = Object.freeze([
   hrEmployeeServicesModule,
   workflowManagerModule,
   workflowManagerV2Module,
+  trainingHubModule,
+  expenseHubModule,
+  attendanceModule,
 ])
 
 // Validated once at import; any definition error throws here.

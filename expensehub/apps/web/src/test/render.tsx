@@ -55,6 +55,8 @@ export function meFixture(overrides: Partial<MeResponse> = {}): MeResponse {
     },
     roles: [],
     capabilities: ['EMPLOYEE'],
+    permissions: [],
+    businessUnits: [],
     prerequisites: {
       ok: true,
       checks: [

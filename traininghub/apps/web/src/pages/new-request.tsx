@@ -1,10 +1,10 @@
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Send } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import type { Eligibility, Session } from '@traininghub/shared';
+import { PERMISSIONS, type Eligibility, type Session } from '@traininghub/shared';
 import { cn } from '../lib/cn';
 import { submitTrainingRequest } from '../lib/training-request-approval';
-import { hasRole, useAction, useGet, useLookups, useMe } from '../lib/data';
+import { can, useAction, useGet, useLookups, useMe } from '../lib/data';
 import { fmtDate, todayIso } from '../lib/format';
 import { EligibilityList, PersonPicker, SeatBar, SessionMeta, SessionTags } from '../components/domain';
 import { Avatar, Button, Card, Empty, PageHeader, Segmented, Skeleton } from '../components/ui';
@@ -23,7 +23,8 @@ export default function NewRequest() {
   const navigate = useNavigate();
   const L = useLookups();
   const [params] = useSearchParams();
-  const canOthers = me.hasTeam || hasRole(me, 'HR_ADMIN');
+  const anyone = can(me, PERMISSIONS.REQUESTS_MANAGE);
+  const canOthers = me.hasTeam || anyone;
   const [step, setStep] = useState(canOthers ? 0 : 1);
   const [who, setWho] = useState<number>(me.personId);
   const [sessionId, setSessionId] = useState<number | null>(Number(params.get('session')) || null);
@@ -142,7 +143,7 @@ export default function NewRequest() {
                     </button>
                   ))}
                 </div>
-                {hasRole(me, 'HR_ADMIN') && (
+                {anyone && (
                   <div className="mt-4 max-w-md">
                     <small className="mb-1 block text-[11.5px] font-semibold text-muted">
                       HR: nominate any employee

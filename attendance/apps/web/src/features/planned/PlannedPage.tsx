@@ -3,10 +3,14 @@
 import { Link } from 'react-router';
 import { RouteNotice } from '../../components/Feedback';
 import { OrvexaIcon } from '../../components/OrvexaIcon';
-import { ALL_NAV_ITEMS, BUILT_PAGES, type NavItem } from '../../app/navigation';
+import { ALL_NAV_ITEMS, BUILT_PAGES, navAllowed, type NavItem } from '../../app/navigation';
+import { useMe } from '../../app/session';
 
 export function PlannedPage({ item }: { item: NavItem }) {
-  const available = ALL_NAV_ITEMS.filter((nav) => BUILT_PAGES.has(nav.id));
+  const { permissions } = useMe();
+  const available = ALL_NAV_ITEMS.filter(
+    (nav) => BUILT_PAGES.has(nav.id) && navAllowed(nav, permissions),
+  );
   return (
     <div className="zat-planned">
       <RouteNotice

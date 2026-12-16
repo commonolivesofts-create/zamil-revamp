@@ -1,6 +1,7 @@
 // Read-only views: dashboard tasks, matrix, team readiness, gaps and reports.
 import {
   ACTIVE_STATUSES,
+  PERMISSIONS,
   SEATED_STATUSES,
   type Me,
   type PositionSkill,
@@ -9,7 +10,7 @@ import {
 import type { R } from '../db/tables';
 import { daysBetween } from '../lib/dates';
 import { forbidden } from '../lib/errors';
-import { directory, hasRole, nameOf, settingInt, settings, teamOf, today, type Ctx } from './ctx';
+import { can, directory, nameOf, requireCan, settingInt, settings, teamOf, today, type Ctx } from './ctx';
 import { canEditAnyJsm } from './positions';
 import { personRef, readiness, toPositionSkill } from './profiles';
 import { countInbox } from './requests';
@@ -17,7 +18,8 @@ import { activeDelegation } from './workflow';
 import { countOpenAssessments } from './training';
 import { sar, sessionHours } from './sessions';
 
-export async function me(ctx: Ctx, mustChangePassword: boolean): Promise<Me> {
+/** The signed-in person; the route adds `permissions` (Security Administration, via packages/hub-kit). */
+export async function me(ctx: Ctx): Promise<Omit<Me, 'permissions'>> {
   const dir = await directory(ctx);
   const id = ctx.actor!;
   const p = dir.people.get(id)!;
@@ -45,15 +47,14 @@ export async function me(ctx: Ctx, mustChangePassword: boolean): Promise<Me> {
     isManager: (dir.reports.get(id) ?? []).length > 0,
     hasTeam: team.length > 0,
     isTrainer: trainer > 0 || p.roles.includes('TRAINER'),
-    canEditJsm: canEditAnyJsm(dir, id),
-    mustChangePassword,
+    canEditJsm: canEditAnyJsm(ctx, dir, id),
     delegatedTo: deleg ? { name: nameOf(dir, deleg.toPersonId) ?? '', until: deleg.endDate } : null,
     counts: {
       approvals,
       myOpen,
       examsOpen,
       unread,
-      profilesPending: hasRole(dir, id, 'HR_ADMIN')
+      profilesPending: can(ctx, PERMISSIONS.POSITIONS_APPROVE)
         ? [...dir.positions.values()].filter((x) => x.statusCode === 'PENDING').length
         : 0,
     },
@@ -149,7 +150,7 @@ async function peopleView(ctx: Ctx, ids: number[]) {
 export async function team(ctx: Ctx) {
   const dir = await directory(ctx);
   const ids =
-    hasRole(dir, ctx.actor!, 'HR_ADMIN') && !teamOf(dir, ctx.actor!).length
+    can(ctx, PERMISSIONS.SKILLS_VIEW) && !teamOf(dir, ctx.actor!).length
       ? [...dir.people.values()].filter((p) => p.active && p.positionId).map((p) => p.personId)
       : teamOf(dir, ctx.actor!);
   return peopleView(ctx, ids);
@@ -159,7 +160,7 @@ export async function team(ctx: Ctx) {
 export async function gaps(ctx: Ctx, positionId?: number) {
   const dir = await directory(ctx);
   const actor = ctx.actor!;
-  const allowed = hasRole(dir, actor, 'HR_ADMIN', 'HR_LEAD') || canEditAnyJsm(dir, actor);
+  const allowed = can(ctx, PERMISSIONS.SKILLS_VIEW) || canEditAnyJsm(ctx, dir, actor);
   if (!allowed && !teamOf(dir, actor).length) throw forbidden();
   const scope = allowed
     ? [...dir.people.values()].filter((p) => p.active && p.positionId)
@@ -171,7 +172,7 @@ export async function gaps(ctx: Ctx, positionId?: number) {
 export async function reports(ctx: Ctx) {
   const dir = await directory(ctx);
   const actor = ctx.actor!;
-  const hr = hasRole(dir, actor, 'HR_ADMIN', 'HR_LEAD', 'FINANCE');
+  const hr = can(ctx, PERMISSIONS.REPORTS_VIEW);
   const scope = hr ? null : new Set([...teamOf(dir, actor), actor]);
   if (!hr && scope!.size <= 1) throw forbidden();
   const [allReqs, sessions, skills] = await Promise.all([
@@ -274,8 +275,8 @@ export async function reports(ctx: Ctx) {
 }
 
 export async function requestsCsv(ctx: Ctx) {
+  requireCan(ctx, PERMISSIONS.REPORTS_EXPORT);
   const dir = await directory(ctx);
-  if (!hasRole(dir, ctx.actor!, 'HR_ADMIN', 'HR_LEAD', 'FINANCE')) throw forbidden();
   const [reqs, sessions] = await Promise.all([
     ctx.store.find('requests', {}, { orderBy: ['-createdAt'] }),
     ctx.store.find('sessions'),

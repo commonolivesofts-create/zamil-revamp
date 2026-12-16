@@ -1,5 +1,5 @@
-import { existsSync } from 'node:fs';
-import path from 'node:path';
+import { webAppHandlers } from '@zamil/hub-kit/web-app';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
@@ -15,6 +15,7 @@ export function createApp(svc: Services) {
   app.set('trust proxy', 'loopback');
   app.use(helmet({ contentSecurityPolicy: svc.config.isProduction ? undefined : false }));
   app.use(pinoHttp({ logger: svc.log, autoLogging: { ignore: (req) => req.url === '/api/v1/health' } }));
+  app.use(compression());
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use(
@@ -28,12 +29,13 @@ export function createApp(svc: Services) {
     apiRouter(svc),
   );
   app.use('/api', notFoundRoute);
-  // In production the API also serves the built web app.
-  const dist = fromRepoRoot('apps/web/dist');
-  if (existsSync(dist)) {
-    app.use(express.static(dist, { index: false, maxAge: '1h' }));
-    app.get(/^(?!\/api\/).*/, (_req, res) => res.sendFile(path.join(dist, 'index.html')));
-  }
+  // In production the API also serves the built web app (packages/hub-kit/src/web-app.ts).
+  const web = webAppHandlers({
+    dist: fromRepoRoot('apps/web/dist'),
+    serveStatic: express.static,
+    connectSrc: svc.config.webConnectSrc,
+  });
+  if (web) app.use(web);
   app.use(errorHandler);
   return app;
 }

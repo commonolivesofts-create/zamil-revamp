@@ -1,5 +1,4 @@
 import { rows } from '../forms/forms.repository.js';
-import { TRAINING_HR_LEAD_ROLE, trainingHrLeads } from '../resolvers/resolver.repository.js';
 
 /*
  * Read-only people and role directory for the workflow designer: current employees
@@ -44,20 +43,11 @@ export async function listRoles(connection) {
       WHERE r.is_active = 1
       ORDER BY r.role_name`,
   );
-  const roles = result.map((row) => ({
+  return result.map((row) => ({
     roleCode: row.ROLE_CODE,
     roleName: row.ROLE_NAME,
     memberCount: row.MEMBER_COUNT,
   }));
-  const leads = await trainingHrLeads(connection);
-  if (leads) {
-    roles.push({
-      roleCode: TRAINING_HR_LEAD_ROLE,
-      roleName: 'Training Hub HR Lead',
-      memberCount: leads.length,
-    });
-  }
-  return roles;
 }
 
 /** Lookup types of XX_DIGI_LOOKUP_VALUES that exist with at least one enabled value. */

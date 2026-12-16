@@ -2,8 +2,8 @@
 
 Auto-generated from the mounted Express application (`server/src/app.js`) and OpenAPI 3.1 specification (`server/docs/openapi/openapi.yaml`).
 
-- **Total HTTP Entry Points:** 455
-- **OpenAPI Documented:** 433
+- **Total HTTP Entry Points:** 456
+- **OpenAPI Documented:** 434
 - **Explicitly Public (Unauthenticated in OpenAPI):** 11
 - **State-Changing (POST/PUT/PATCH/DELETE):** 227
 
@@ -13,7 +13,7 @@ Auto-generated from the mounted Express application (`server/src/app.js`) and Op
 |---|---|---|
 | Zamil Web SPA | `client/` | React 19 + Vite SPA; consumes `/api/v1/*` |
 | ExpenseHub | `expensehub/` | Separate app & API surface |
-| TrainingHub | `traininghub/` | Separate origin; calls `/api/v1/auth/csrf` and `/api/v1/workflow-v2/hubs/training-requests` |
+| TrainingHub | `traininghub/` | Separate origin; calls `/api/v1/auth/csrf` and `/api/v1/workflow-v2/hubs/{formCode}` (TRAINING_REQUEST) |
 | Attendance | `attendance/`, `zamil-attendance/` | Legacy/companion attendance modules |
 
 ## Backend HTTP Entry Points
@@ -22,6 +22,7 @@ Auto-generated from the mounted Express application (`server/src/app.js`) and Op
 |---|---|---|---|---|
 | `GET` | `/api/openapi.json` | Check Router | No | No |
 | `GET` | `/api/v1/access-control/catalog` | Session | Yes | No |
+| `GET` | `/api/v1/access-control/me/hub-context` | Session | Yes | No |
 | `GET` | `/api/v1/access-control/me/permissions` | Session | Yes | No |
 | `POST` | `/api/v1/access-control/modules` | Session | Yes | Yes |
 | `PATCH` | `/api/v1/access-control/modules/{moduleId}` | Session | Yes | Yes |
@@ -381,7 +382,7 @@ Auto-generated from the mounted Express application (`server/src/app.js`) and Op
 | `POST` | `/api/v1/workflow-v2/forms/{formId}/mappings/{mappingId}/withdraw` | Session | Yes | Yes |
 | `POST` | `/api/v1/workflow-v2/forms/{formId}/runtime/disable` | Session | Yes | Yes |
 | `POST` | `/api/v1/workflow-v2/forms/{formId}/runtime/enable` | Session | Yes | Yes |
-| `POST` | `/api/v1/workflow-v2/hubs/training-requests` | Session | Yes | Yes |
+| `POST` | `/api/v1/workflow-v2/hubs/{formCode}` | Session | Yes | Yes |
 | `GET` | `/api/v1/workflow-v2/lookups/approver-list/check` | Session | Yes | No |
 | `GET` | `/api/v1/workflow-v2/lookups/employees` | Session | Yes | No |
 | `GET` | `/api/v1/workflow-v2/lookups/form-codes` | Session | Yes | No |

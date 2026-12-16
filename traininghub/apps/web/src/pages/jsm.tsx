@@ -4,6 +4,7 @@ import { Check, Copy, Download, Pencil, Plus, Replace, Search, Send, Trash2, Und
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
+  PERMISSIONS,
   REQUIREMENT_LABEL,
   type Position,
   type PositionDetail,
@@ -12,7 +13,7 @@ import {
 } from '@traininghub/shared';
 import { api } from '../lib/api';
 import { cn } from '../lib/cn';
-import { catMap, hasRole, skillMap, useAction, useGet, useLookups, useMe, type Lookups } from '../lib/data';
+import { can, catMap, skillMap, useAction, useGet, useLookups, useMe, type Lookups } from '../lib/data';
 import { fmtDateY } from '../lib/format';
 import { CAT_COLORS, PersonPicker } from '../components/domain';
 import {
@@ -47,14 +48,16 @@ type Tab = 'profiles' | 'matrix' | 'gaps' | 'library' | 'jobs';
 
 export default function Jsm() {
   const me = useMe().data!;
-  const hr = hasRole(me, 'HR_ADMIN');
+  const hr = can(me, PERMISSIONS.POSITIONS_MANAGE);
+  const approver = can(me, PERMISSIONS.POSITIONS_APPROVE);
+  const setup = can(me, PERMISSIONS.SETUP_VIEW, PERMISSIONS.SETUP_MANAGE);
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<Tab>('profiles');
   const positions = useGet<Position[]>(['positions'], '/positions');
   const owned = positions.data?.filter((p) => hr || p.ownerPersonId === me.personId) ?? [];
   const sel =
     Number(params.get('position')) ||
-    (hr && positions.data?.find((p) => p.status === 'PENDING')?.id) ||
+    (approver && positions.data?.find((p) => p.status === 'PENDING')?.id) ||
     owned.find((p) => p.id === me.positionId)?.id ||
     owned.find((p) => p.headcount > 0)?.id ||
     positions.data?.[0]?.id ||
@@ -73,10 +76,10 @@ export default function Jsm() {
           value={tab}
           onChange={setTab}
           tabs={[
-            { value: 'profiles', label: 'Position profiles', count: hr ? pending : 0 },
+            { value: 'profiles', label: 'Position profiles', count: approver ? pending : 0 },
             { value: 'matrix', label: 'Matrix' },
             { value: 'gaps', label: 'Gap analysis' },
-            ...(hr
+            ...(setup
               ? [
                   { value: 'library' as const, label: 'Skills library' },
                   { value: 'jobs' as const, label: 'Fusion job mapping' },
@@ -136,7 +139,7 @@ function Profiles({
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
-          {hasRole(me, 'HR_ADMIN') && (
+          {can(me, PERMISSIONS.POSITIONS_MANAGE) && (
             <Button onClick={() => setCreate(true)} aria-label="New position">
               <Plus className="size-4" />
             </Button>
@@ -193,7 +196,8 @@ function Profiles({
 
 function Editor({ id, positions }: { id: number; positions: Position[] }) {
   const me = useMe().data!;
-  const hr = hasRole(me, 'HR_ADMIN');
+  const hr = can(me, PERMISSIONS.POSITIONS_MANAGE);
+  const approver = can(me, PERMISSIONS.POSITIONS_APPROVE);
   const L = useLookups();
   const skills = skillMap(L.data);
   const cats = catMap(L.data);
@@ -280,10 +284,10 @@ function Editor({ id, positions }: { id: number; positions: Position[] }) {
                   onClick={() => submit.mutate(undefined)}
                   icon={<Send className="size-3.5" />}
                 >
-                  {me.roles.includes('HR_ADMIN') ? 'Approve version' : 'Submit for HR approval'}
+                  {approver ? 'Approve version' : 'Submit for HR approval'}
                 </Button>
               )}
-            {hr && p.status === 'PENDING' && (
+            {approver && p.status === 'PENDING' && (
               <Button
                 variant="primary"
                 loading={approve.isPending}
@@ -293,7 +297,7 @@ function Editor({ id, positions }: { id: number; positions: Position[] }) {
                 Approve
               </Button>
             )}
-            {hr && p.status === 'PENDING' && (
+            {approver && p.status === 'PENDING' && (
               <Button onClick={() => setModal('return')} icon={<Undo2 className="size-3.5" />}>
                 Return
               </Button>
@@ -790,7 +794,7 @@ function PositionModal({
   onSaved?: (id: number) => void;
 }) {
   const me = useMe().data!;
-  const hr = hasRole(me, 'HR_ADMIN');
+  const hr = can(me, PERMISSIONS.POSITIONS_MANAGE);
   const [v, setV] = useState({
     name: p?.name ?? '',
     grade: p?.grade ?? '',

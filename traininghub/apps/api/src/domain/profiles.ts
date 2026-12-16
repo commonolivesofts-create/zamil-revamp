@@ -1,8 +1,9 @@
 // Position skill profiles (the Job Skills Matrix) and employee skill levels.
 import type { PersonSkills, PositionSkill, Requirement, SkillLevelRow } from '@traininghub/shared';
+import { PERMISSIONS } from '@traininghub/shared';
 import type { R } from '../db/tables';
 import { forbidden, notFound } from '../lib/errors';
-import { audit, directory, hasRole, nameOf, notify, nowIso, teamOf, type Ctx, type Directory, type RequestContext } from './ctx';
+import { audit, can, directory, nameOf, notify, nowIso, teamOf, type Ctx, type Directory, type RequestContext } from './ctx';
 
 export const toPositionSkill = (r: R<'positionSkills'> | R<'positionSkillsApproved'>): PositionSkill => ({
   skillId: r.skillId,
@@ -45,20 +46,20 @@ export function readiness(
   return need ? have / need : 1;
 }
 
-/** Who may see / rate a person's skills: self (view), managers up to two levels, HR. */
-export function canAssess(dir: Directory, actor: number, personId: number): boolean {
+/** Who may see / rate a person's skills: self (view), managers up to two levels, SKILLS grants. */
+export function canAssess(ctx: Ctx, dir: Directory, actor: number, personId: number): boolean {
   if (actor === personId) return false;
-  return hasRole(dir, actor, 'HR_ADMIN') || teamOf(dir, actor).includes(personId);
+  return can(ctx, PERMISSIONS.SKILLS_UPDATE) || teamOf(dir, actor).includes(personId);
 }
-export function canViewSkills(dir: Directory, actor: number, personId: number): boolean {
-  return actor === personId || canAssess(dir, actor, personId) || hasRole(dir, actor, 'HR_LEAD');
+export function canViewSkills(ctx: Ctx, dir: Directory, actor: number, personId: number): boolean {
+  return actor === personId || canAssess(ctx, dir, actor, personId) || can(ctx, PERMISSIONS.SKILLS_VIEW);
 }
 
 export async function personSkills(ctx: Ctx, personId: number): Promise<PersonSkills> {
   const dir = await directory(ctx);
   const person = dir.people.get(personId);
   if (!person) throw notFound('Employee');
-  if (ctx.actor != null && !canViewSkills(dir, ctx.actor, personId)) throw forbidden();
+  if (ctx.actor != null && !canViewSkills(ctx, dir, ctx.actor, personId)) throw forbidden();
   const pos = person.positionId ? dir.positions.get(person.positionId) : undefined;
   const profile = pos ? await effectiveProfile(ctx, pos) : new Map<number, PositionSkill>();
   const levels = await levelsOf(ctx, personId);
@@ -151,7 +152,7 @@ export async function saveAssessment(
   note: string,
 ) {
   const dir = await directory(ctx);
-  if (!canAssess(dir, ctx.actor!, personId))
+  if (!canAssess(ctx, dir, ctx.actor!, personId))
     throw forbidden('Only managers (two levels up) and HR can assess');
   const skills = new Set((await ctx.store.find('skills')).map((s) => s.id));
   let changed = 0;

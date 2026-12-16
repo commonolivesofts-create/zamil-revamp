@@ -117,9 +117,24 @@ export interface RateRow extends MirrorCols {
 
 // ─── Setup and security (DRD §4) ────────────────────────────────────────────
 
+/**
+ * Business units a user's EXPENSE_HUB permissions cover (hub unification, 2026-12-16). The
+ * permissions come from Security Administration, which has no business-unit dimension.
+ */
+export interface BuScopeRow extends AuditCols {
+  scopeId: number;
+  personId: PersonId;
+  /** null = all business units. */
+  businessUnit: BusinessUnit | null;
+}
+
 export interface UserRow extends AuditCols {
   userId: number;
   personId: PersonId;
+  /**
+   * Unused since 2026-12-16: sign-in is the Zamil session only. The password and reset columns
+   * stay in the model until M8 drops them from EH_USERS.
+   */
   passwordHash: string | null;
   failedAttempts: number;
   lockedUntil: IsoTimestamp | null;

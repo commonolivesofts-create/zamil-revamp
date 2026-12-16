@@ -1,5 +1,6 @@
 import { requestContext } from '../../middleware/authenticate.js';
 import { sendPaginated, sendSuccess } from '../../shared/responses/apiResponse.js';
+import { permissionLabel } from './authorization.service.js';
 
 /** HTTP adapter for RBAC administration; rules live in rbac.service.js. */
 export function createRbacController({ rbacService, authorizationService }) {
@@ -15,6 +16,21 @@ export function createRbacController({ rbacService, authorizationService }) {
         // backend still decides every request.
         adminMfaRequired: authorizationService.adminMfaRequired,
         permissions: await authorizationService.effectivePermissions(req.auth.userId),
+      });
+    },
+
+    /**
+     * Server-to-server call from a hub backend (packages/hub-kit), which forwards the user's own
+     * session cookie: who is signed in, until when, and their effective permission keys for that
+     * hub's module only. Replaces the hubs' separate /auth/me call.
+     */
+    async getHubContext(req, res) {
+      const { module } = req.query;
+      const effective = await authorizationService.effectivePermissions(req.auth.userId);
+      sendSuccess(res, {
+        user: { employeeNumber: req.auth.employeeNumber },
+        session: { expiresAt: req.auth.expiresAt },
+        permissions: effective.filter((p) => p.moduleCode === module).map(permissionLabel),
       });
     },
 

@@ -20,7 +20,7 @@ const envSchema = z
     ADW_CONNECT_STRING: z.string().min(1).default('zpadwtest_tp'),
     ADW_WALLET_DIR: z.string().min(1),
     ADW_WALLET_PASSWORD: z.string().optional(),
-    ADW_POOL_MIN: z.coerce.number().int().min(0).default(0),
+    ADW_POOL_MIN: z.coerce.number().int().min(0).default(2),
     ADW_POOL_MAX: z.coerce.number().int().min(1).default(8),
 
     // Oracle E-Business Suite, the same keys as zamil-attendance/.env (reachable on the Zamil LAN/VPN).
@@ -50,6 +50,11 @@ const envSchema = z
       .default('zr_session'),
     ZAMIL_AUTH_COOKIE_SECURE: flag.default(false),
     ZAMIL_AUTH_COOKIE_SAMESITE: z.enum(['lax', 'strict']).default('lax'),
+    /**
+     * Require ATTENDANCE.HUB:VIEW from Security Administration (default true). Set false only for
+     * the rollout window before the access role is granted; the API logs a warning at startup.
+     */
+    ZAMIL_HUB_ACCESS_ENFORCED: flag.default(true),
   })
   .superRefine((env, ctx) => {
     if (env.EBS_ENABLED && (env.EBS_DB_HOST || env.EBS_CONNECT_STRING)) {
@@ -90,6 +95,8 @@ export interface ZamilAuthConfig {
   sessionCookieName: string;
   cookieSecure: boolean;
   cookieSameSite: 'lax' | 'strict';
+  /** Require ATTENDANCE.HUB:VIEW (packages/hub-kit). */
+  enforceHubAccess: boolean;
 }
 
 export interface OraclePoolConfig {
@@ -190,6 +197,7 @@ export function loadConfig(source: NodeJS.ProcessEnv, root: string): AppConfig {
         sessionCookieName: e.ZAMIL_AUTH_SESSION_COOKIE_NAME,
         cookieSecure: e.ZAMIL_AUTH_COOKIE_SECURE,
         cookieSameSite: e.ZAMIL_AUTH_COOKIE_SAMESITE,
+        enforceHubAccess: e.ZAMIL_HUB_ACCESS_ENFORCED,
       },
     },
   };

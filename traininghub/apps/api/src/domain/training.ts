@@ -8,12 +8,13 @@ import type {
   RequestStatus,
   RosterRow,
 } from '@traininghub/shared';
+import { PERMISSIONS } from '@traininghub/shared';
 import type { R } from '../db/tables';
 import { AppError, forbidden, invalid, notFound, validation } from '../lib/errors';
 import {
   audit,
   directory,
-  hasRole,
+  can,
   nameOf,
   notify,
   nowIso,
@@ -33,14 +34,13 @@ async function trainerSession(ctx: Ctx, sessionId: number) {
   const dir = await directory(ctx);
   const s = await ctx.store.one('sessions', { id: sessionId });
   if (!s) throw notFound('Session');
-  if (s.trainerPersonId !== ctx.actor && !hasRole(dir, ctx.actor!, 'HR_ADMIN'))
+  if (s.trainerPersonId !== ctx.actor && !can(ctx, PERMISSIONS.SESSIONS_MANAGE))
     throw forbidden('Only the trainer or HR can manage this session');
   return { dir, s };
 }
 
 export async function trainerSessions(ctx: Ctx) {
-  const dir = await directory(ctx);
-  const hr = hasRole(dir, ctx.actor!, 'HR_ADMIN');
+  const hr = can(ctx, PERMISSIONS.SESSIONS_MANAGE);
   const rows = (
     await ctx.store.find('sessions', hr ? {} : { trainerPersonId: ctx.actor }, { orderBy: ['startDate'] })
   ).filter((s) => s.statusCode === 'SCHEDULED');

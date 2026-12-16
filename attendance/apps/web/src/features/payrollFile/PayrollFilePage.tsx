@@ -1,5 +1,6 @@
 // Payroll File (CI3 /report/payroll-file): one line per employee for the date range, with manual
 // adjustments. Opens on the 21st of last month to the 20th of this month; Reset clears the filters.
+import { useCan } from '../../app/permissions';
 import { useState } from 'react';
 import {
   mutationResultSchema,
@@ -9,6 +10,7 @@ import {
   phpRound,
   type PayrollFileFilters,
   type PayrollFileRow,
+  PERMISSIONS,
 } from '@attendance/shared';
 import { FormDialog } from '../../components/form/FormDialog';
 import type { FormField } from '../../components/form/types';
@@ -62,6 +64,7 @@ export default function PayrollFilePage() {
   const toast = useToast();
   const save = useSave(['payroll-file']);
   const [editing, setEditing] = useState<Values | null>(null);
+  const canManage = useCan()(PERMISSIONS.PAYROLL_FILE_ADJUST);
 
   const edit = (row: PayrollFileRow, filters: Filters) => {
     if (!filters.fromDate || !filters.toDate) {
@@ -110,18 +113,23 @@ export default function PayrollFilePage() {
       { key: 'totDelay', label: 'TOT_DELAY', render: (r) => display(r.totDelay) },
       { key: 'overtimeHrs', label: 'Overtime hrs', render: (r) => hours(r.overtimeHrs) },
       { key: 'absenceWo', label: 'Absence WO', render: (r) => display(r.absenceWo) },
-      {
-        key: 'action',
-        label: 'Action',
-        render: (r) => (
-          <RowActions
-            label={`payroll file of ${r.empName ?? r.empNo ?? 'employee'}`}
-            onEdit={() => edit(r, filters)}
-          />
-        ),
-      },
+      ...(canManage
+        ? [
+            {
+              key: 'action',
+              label: 'Action',
+              render: (r: PayrollFileRow) => (
+                <RowActions
+                  label={`payroll file of ${r.empName ?? r.empNo ?? 'employee'}`}
+                  onEdit={() => edit(r, filters)}
+                />
+              ),
+            },
+          ]
+        : []),
     ],
     rowKey: (r, index) => `${r.empNo ?? ''}-${r.empName ?? ''}-${index}`,
+    exportPermission: PERMISSIONS.PAYROLL_FILE_EXPORT,
     emptyMessage: 'No payroll file data available.',
     filterChips: true,
   };

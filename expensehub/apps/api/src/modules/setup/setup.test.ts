@@ -342,9 +342,19 @@ describe('role assignments (FR-SET-04, OQ-02)', () => {
       })
       .expect(403);
     expect(res.body.error.code).toBe('SOD_VIOLATION');
-    const own = roleAssignmentListSchema
-      .parse((await admin.get('/api/v1/setup/role-assignments')).body)
-      .items.find((a) => a.personNumber === '1009')!;
+    const own = await data.withTransaction((r) =>
+      r.roleAssignments.insert(
+        {
+          personId: me!.personId,
+          roleCode: 'APPROVER_HR',
+          businessUnit: null,
+          isBackup: 'N',
+          startDate: '2026-01-01',
+          endDate: null,
+        },
+        { actorId: null },
+      ),
+    );
     await admin.delete(`/api/v1/setup/role-assignments/${own.assignmentId}`).set(H).expect(403);
   });
 });

@@ -1,18 +1,13 @@
 // D-50: first start with FUSION_MODE=live — real people and accounts from Oracle Fusion instead
 // of the demo seed. Setup data (options, approval and audit rules) comes from setup-data.ts;
 // employees, COA, trips, Quick Pays and rates come from the sync jobs; expense types are built
-// from Finance's account list (OQ-32); every employee gets a user; BOOTSTRAP_ADMINS are admins.
-import type { BusinessUnit, EXPENSE_TYPE_ICONS } from '@expensehub/shared';
+// from Finance's account list (OQ-32); every employee gets a user. Who may do what is granted in
+// Security Administration (EXPENSE_HUB permissions), not here.
+import type { EXPENSE_TYPE_ICONS } from '@expensehub/shared';
 import type { Logger } from 'pino';
 import type { JobRunner } from '../../jobs/runner';
 import type { DataLayer, Repos, WriteOptions } from '../ports';
-import {
-  APPROVAL_RULES,
-  AUDIT_RULES,
-  expenseType,
-  ROLE_START_DATE,
-  SYSTEM_OPTIONS,
-} from './setup-data';
+import { APPROVAL_RULES, AUDIT_RULES, expenseType, SYSTEM_OPTIONS } from './setup-data';
 
 const SYSTEM: WriteOptions = { actorId: null };
 type ExpenseTypeIcon = (typeof EXPENSE_TYPE_ICONS)[number];
@@ -95,10 +90,6 @@ export interface LiveBootstrapDeps {
   data: DataLayer;
   jobs: JobRunner;
   logger: Logger;
-  /** bcrypt hash given to every user (dev only); null = set via the reset link. */
-  passwordHash: string | null;
-  /** Person numbers that get SYS_ADMIN (env BOOTSTRAP_ADMINS). */
-  adminPersonNumbers: readonly string[];
 }
 
 /** Idempotent: does nothing once users exist. */
@@ -123,7 +114,7 @@ export async function bootstrapLive(deps: LiveBootstrapDeps): Promise<void> {
       await r.users.insert(
         {
           personId: e.personId,
-          passwordHash: deps.passwordHash,
+          passwordHash: null,
           failedAttempts: 0,
           lockedUntil: null,
           lastLoginAt: null,
@@ -134,29 +125,9 @@ export async function bootstrapLive(deps: LiveBootstrapDeps): Promise<void> {
         SYSTEM,
       );
     }
-    const admins: string[] = [];
-    for (const number of deps.adminPersonNumbers) {
-      const e = await r.employees.getByPersonNumber(number);
-      if (!e) {
-        logger.warn({ personNumber: number }, 'BOOTSTRAP_ADMINS: no such employee in Fusion');
-        continue;
-      }
-      await r.roleAssignments.insert(
-        {
-          personId: e.personId,
-          roleCode: 'SYS_ADMIN',
-          businessUnit: null as BusinessUnit | null,
-          isBackup: 'N',
-          startDate: ROLE_START_DATE,
-          endDate: null,
-        },
-        SYSTEM,
-      );
-      admins.push(number);
-    }
     logger.info(
-      { users: employees.length, expenseTypes: types, admins },
-      'live bootstrap done — assign Finance Manager / Accountant / Finance AP in Setup → Roles',
+      { users: employees.length, expenseTypes: types },
+      'live bootstrap done — grant EXPENSE_HUB roles in Security Administration; set approval roles and business-unit scope in Setup',
     );
   });
 }

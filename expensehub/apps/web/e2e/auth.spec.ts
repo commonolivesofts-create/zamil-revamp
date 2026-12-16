@@ -1,7 +1,6 @@
-// M2 smoke tests: sign-in (password + dev quick-login), menus by role, sign-out.
+// M2 smoke tests: sign-in (Zamil SSO page + dev quick-login), menus by role, sign-out.
+// Local passwords were removed on 2026-12-16 (supersedes D-58).
 import { expect, test, type Page } from '@playwright/test';
-
-const DEV_PASSWORD = 'ExpenseHub2026';
 
 async function quickLogin(page: Page, name: string) {
   await page.goto('/login');
@@ -17,9 +16,12 @@ const menu = (page: Page) => page.getByRole('navigation', { name: 'Main menu' })
 test('a signed-out visitor is sent to sign-in and comes back after', async ({ page }) => {
   await page.goto('/admin/prerequisites');
   await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fprerequisites/);
-  await page.getByLabel('Person number').fill('1009');
-  await page.getByLabel('Password', { exact: true }).fill(DEV_PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('button', { name: 'Sign in with Zamil' })).toBeVisible();
+  await expect(page.getByLabel('Password')).toHaveCount(0);
+  await page
+    .getByTestId('dev-quick-login')
+    .getByRole('button', { name: /Yousef Al-Malki/ })
+    .click();
   await expect(page.getByRole('heading', { name: 'Prerequisites' })).toBeVisible();
   // FR-SET-02: the two seeded problem cases.
   await expect(page.getByText('Mohammed Al-Shammari')).toBeVisible();
@@ -55,22 +57,4 @@ test('an employee with missing prerequisites is told who to contact', async ({ p
   await quickLogin(page, 'Mohammed Al-Shammari');
   await expect(page.getByText('Before you can submit a claim')).toBeVisible();
   await expect(page.getByText('Contact Finance (AP)', { exact: true })).toBeVisible();
-});
-
-test('password reset link arrives in dev mail and sets a new password', async ({ page }) => {
-  await page.goto('/reset');
-  await page.getByLabel('Person number').fill('1015');
-  await page.getByRole('button', { name: 'Email me a link' }).click();
-  await page.getByRole('link', { name: 'Open dev mail' }).click();
-  await page.getByRole('link', { name: 'Reset password' }).first().click();
-  const newPassword = `Plant${Date.now()}`;
-  await page.getByLabel('New password', { exact: true }).fill(newPassword);
-  await page.getByLabel('Confirm new password').fill(newPassword);
-  await page.getByRole('button', { name: 'Save password' }).click();
-  await expect(page.getByText('Password saved')).toBeVisible();
-  await page.getByRole('link', { name: 'Go to sign in' }).click();
-  await page.getByLabel('Person number').fill('1015');
-  await page.getByLabel('Password', { exact: true }).fill(newPassword);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Abdullah');
 });

@@ -1,10 +1,5 @@
 // Seed integrity (BUILD-PLAN M1): the demo data can exercise every rule and role.
-import {
-  ASSIGNABLE_ROLES,
-  BUSINESS_UNITS,
-  COA_SEGMENTS,
-  type AssignableRole,
-} from '@expensehub/shared';
+import { ASSIGNABLE_ROLES, BUSINESS_UNITS, COA_SEGMENTS } from '@expensehub/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { MemoryDataLayer } from '../memory/store';
 import type { Repos } from '../ports';
@@ -58,12 +53,18 @@ describe('dev seed', () => {
     }
   });
 
-  it('gives every assignable role to a demo user (except phase-3 CARD_ADMIN)', async () => {
+  it('gives every approval role to a demo user', async () => {
     const assigned = new Set((await read((r) => r.roleAssignments.list())).map((a) => a.roleCode));
-    const expected = ASSIGNABLE_ROLES.filter(
-      (role): role is AssignableRole => role !== 'CARD_ADMIN',
+    for (const role of ASSIGNABLE_ROLES) expect(assigned.has(role), role).toBe(true);
+  });
+
+  it('gives the Finance and admin personas a business-unit scope', async () => {
+    const scopes = await read((r) => r.buScopes.list());
+    const people = await read((r) => r.employees.list());
+    const numbers = new Set(
+      scopes.map((s) => people.find((e) => e.personId === s.personId)!.personNumber),
     );
-    for (const role of expected) expect(assigned.has(role), role).toBe(true);
+    expect([...numbers].sort()).toEqual(['1005', '1006', '1007', '1009']);
   });
 
   it('seeds both approval chains (D-49, D-37)', async () => {

@@ -11,6 +11,7 @@ import {
   createRoleSchema,
   emptyBodySchema,
   emptyQuerySchema,
+  hubContextQuerySchema,
   moduleIdParams,
   overrideSchema,
   pageQuerySchema,
@@ -65,6 +66,13 @@ export function createRbacRouter({
     authenticate,
     validate({ query: emptyQuerySchema }),
     controller.getMyPermissions,
+  );
+  // The caller's own permissions for one HRMS hub (allowlisted module), for that hub's backend.
+  router.get(
+    '/me/hub-context',
+    authenticate,
+    validate({ query: hubContextQuerySchema }),
+    controller.getHubContext,
   );
 
   // Roles

@@ -20,6 +20,7 @@ import type {
   ApprovalStepRow,
   AuditRecordRow,
   AuditRuleRow,
+  BuScopeRow,
   BusinessTripRow,
   CardTransactionRow,
   CoaValueRow,
@@ -80,6 +81,7 @@ import type {
   NewQuickPayInvoice,
   NewReceipt,
   NewReport,
+  NewBuScope,
   NewRoleAssignment,
   NewSetupHistory,
   NewSystemOption,
@@ -96,6 +98,7 @@ import type {
   ReportHistoryRepo,
   ReportRepo,
   Repos,
+  BuScopeRepo,
   RoleAssignmentRepo,
   SequenceRepo,
   SetupHistoryRepo,
@@ -276,6 +279,33 @@ class RoleAssignments
   }
   async listByRole(roleCode: AssignableRole) {
     return this.table.filter((r) => r.roleCode === roleCode);
+  }
+}
+
+class BuScopes extends MemoryEntityRepo<BuScopeRow, number, NewBuScope> implements BuScopeRepo {
+  constructor(ctx: TxContext) {
+    super(
+      ctx,
+      {
+        name: 'buScopes',
+        key: (r) => key(r.scopeId),
+        identity: 'scopeId',
+        unique: [
+          {
+            name: 'eh_user_bu_scope_uk',
+            key: (r) => key(r.personId, r.businessUnit ?? '*'),
+          },
+        ],
+      },
+      (id) => key(id),
+      'Business-unit scope',
+    );
+  }
+  async listByPerson(personId: PersonId) {
+    return this.table.filter((r) => r.personId === personId);
+  }
+  async delete(scopeId: number) {
+    this.table.remove(key(scopeId));
   }
 }
 
@@ -849,6 +879,7 @@ export function createMemoryRepos(ctx: TxContext): Repos {
     rates: new Rates(ctx),
     users: new Users(ctx),
     roleAssignments: new RoleAssignments(ctx),
+    buScopes: new BuScopes(ctx),
     expenseTypes: new ExpenseTypes(ctx),
     systemOptions: new SystemOptions(ctx),
     approvalRules: new ApprovalRules(ctx),

@@ -1150,6 +1150,8 @@ const EXTERNAL_HUBS = [
     icon,
     section: HR,
     implemented: false,
+    permission: 'TRAINING_HUB.HUB:VIEW',
+    requiresMfa: false,
   })),
   {
     id: 'training-hub',
@@ -1159,6 +1161,8 @@ const EXTERNAL_HUBS = [
     icon: 'graduation-cap',
     section: HR,
     implemented: false,
+    permission: 'TRAINING_HUB.HUB:VIEW',
+    requiresMfa: false,
   },
   {
     id: 'expense-hub',
@@ -1168,6 +1172,8 @@ const EXTERNAL_HUBS = [
     icon: 'wallet-cards',
     section: HR,
     implemented: false,
+    permission: 'EXPENSE_HUB.HUB:VIEW',
+    requiresMfa: false,
   },
   {
     id: 'attendance-system',
@@ -1177,6 +1183,8 @@ const EXTERNAL_HUBS = [
     icon: 'calendar-clock',
     section: HR,
     implemented: false,
+    permission: 'ATTENDANCE.HUB:VIEW',
+    requiresMfa: false,
   },
 ]
 const EXPECTED_NAVIGATION = [
@@ -1341,7 +1349,17 @@ test('the derived routes, sections and permission names match the active modules
   assert.ok(Object.isFrozen(appRoutes) && appRoutes.every(Object.isFrozen))
   assert.deepEqual(
     registeredModules.map((module) => module.code),
-    ['COMMON', SA, 'HR', 'HR_EMPLOYEE_SERVICES', WF, WF2],
+    [
+      'COMMON',
+      SA,
+      'HR',
+      'HR_EMPLOYEE_SERVICES',
+      WF,
+      WF2,
+      'TRAINING_HUB',
+      'EXPENSE_HUB',
+      'ATTENDANCE',
+    ],
   )
   assert.deepEqual(
     registry.permissions.filter((p) => p.moduleCode === SA).map((p) => p.key),
@@ -2090,4 +2108,31 @@ test('exact entries are highlighted only on their own path (Workflow Manager V2 
   )
   const overview = registry.entries.find((e) => e.id === 'wf2-overview')
   assert.equal(overview?.exact, true)
+})
+
+// ---------------------------------------------------------------- HRMS hubs (hub unification plan)
+test('every HRMS hub link requires that hub’s HUB:VIEW permission from Security Administration', () => {
+  const hubs = {
+    TRAINING_HUB: 'training-hub',
+    EXPENSE_HUB: 'expense-hub',
+    ATTENDANCE: 'attendance-system',
+  }
+  for (const [moduleCode, entryPrefix] of Object.entries(hubs)) {
+    assert.ok(
+      registry.permissions.some((p) => p.key === `${moduleCode}.HUB:VIEW`),
+      `${moduleCode} registers its access permission`,
+    )
+    const links = registry.entries.filter((entry) => entry.id.startsWith(entryPrefix))
+    assert.ok(links.length > 0, `${moduleCode} has a navigation link`)
+    for (const link of links) {
+      assert.equal(link.type, 'external')
+      assert.equal(link.permission, `${moduleCode}.HUB:VIEW`, `${link.id} is permission-gated`)
+    }
+  }
+  const common = registeredModules.find((module) => module.code === 'COMMON')
+  assert.equal(
+    common.navigation.some((entry) => entry.type === 'external'),
+    false,
+    'no hub link is open to every signed-in user',
+  )
 })

@@ -54,7 +54,46 @@ appears only when **all** of the following are true:
 | MFA-verified session | Security administration pages require signing in with the authenticator |
 | The session has refreshed | Each session loads its permissions at sign-in. Your own permissions refresh automatically after you change grants; **another user must reload the page (F5) or sign in again** to see the change |
 
+## Access to TrainingHub, ExpenseHub and the Attendance System
+
+Opening a hub needs one permission, granted like any other:
+
+| Hub | Permission |
+|---|---|
+| TrainingHub | `TRAINING_HUB.HUB:VIEW` |
+| ExpenseHub | `EXPENSE_HUB.HUB:VIEW` |
+| Attendance System | `ATTENDANCE.HUB:VIEW` |
+
+- Without it, the hub link does not appear in the sidebar, the command palette or the dashboard,
+  and opening the hub directly shows "No access".
+- These permissions do not need an MFA-verified session.
+- **Revoking takes up to 30 seconds.** A user who already has the hub open is signed out of it on
+  their next action after that.
+- **Attendance System:** every page and action inside it also needs its own `ATTENDANCE.*`
+  permission (for example `ATTENDANCE.TIMESHEET:VIEW`, `ATTENDANCE.PROCESSING:RUN`). Three ready
+  roles exist: **Attendance user** (open the system; line managers see their own team),
+  **Attendance HR** (every page and export, no changes) and **Attendance administrator**
+  (everything). Users see only the menu items and buttons their permissions allow.
+- **TrainingHub:** sign-in is your Zamil account only (no TrainingHub passwords). Functions such
+  as Setup, scheduling sessions, approving skill profiles, seeing every request, reports and the
+  audit log each need their own `TRAINING_HUB.*` permission. Own requests, skills and exams, a
+  manager's own team and a trainer's own sessions need only `TRAINING_HUB.HUB:VIEW`. Ready roles:
+  **Training Hub user**, **trainer**, **finance**, **HR Lead**, **HR administrator** and **system
+  administrator**. Approval steps for "HR Lead" or "Finance" go to the members of those roles, so
+  assign them here (TrainingHub's Setup only shows them).
+- **ExpenseHub:** sign-in is your Zamil account only (no ExpenseHub passwords). Finance claims,
+  the Finance dashboard, payables, Quick Pays, the readiness report, Setup and integrations each
+  need their own `EXPENSE_HUB.*` permission. Own claims and approving a step assigned to you need
+  only `EXPENSE_HUB.HUB:VIEW`. Ready roles: **Expense Hub user**, **accountant**, **Finance AP** and
+  **administrator**. Which business units a Finance user covers is set inside ExpenseHub (Setup →
+  Roles & scope), and so are the approval roles (HR Manager, Finance Manager, CEO, Accountant).
+
+**Before the release that turns this on**, grant the permission to the roles that use each hub
+(for example, give `ATTENDANCE.HUB:VIEW` to the role every employee holds). Otherwise, from the
+release onwards, nobody sees the hub links.
+
 ## Related
 
 - Developer details: [`docs/handoffs/FEATURE-ROLE-PERMISSION-MULTISELECT.md`](handoffs/FEATURE-ROLE-PERMISSION-MULTISELECT.md)
 - Security rules: [Security essentials](SECURITY-ESSENTIALS.md)
+- Hub access, for developers and operations: [`docs/server/rbac-hubs.md`](server/rbac-hubs.md)

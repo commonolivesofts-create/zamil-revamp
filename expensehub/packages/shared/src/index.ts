@@ -1,4 +1,5 @@
 export * from './access';
+export * from './permissions';
 export * from './accounting';
 export * from './calc';
 export * from './coa';

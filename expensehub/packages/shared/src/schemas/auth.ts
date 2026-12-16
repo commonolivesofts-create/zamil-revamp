@@ -1,33 +1,10 @@
-// Implements: API §2 auth contracts (the schema file is the contract), TRD §5.
+// Implements: API §2 auth contracts (the schema file is the contract), TRD §5. Sign-in is the
+// Zamil session only (hub unification, 2026-12-16); the dev quick login remains (D-33).
 import { z } from 'zod';
 import { CAPABILITIES } from '../access';
 import { ASSIGNABLE_ROLES, BUSINESS_UNITS } from '../reference';
 
-export const PASSWORD_MIN_LENGTH = 10;
-
-export const passwordSchema = z
-  .string()
-  .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters`)
-  .max(128, 'Use at most 128 characters')
-  .regex(/[A-Za-z]/, 'Include at least one letter')
-  .regex(/\d/, 'Include at least one number');
-
 const personNumber = z.string().trim().min(1, 'Enter your person number').max(30);
-
-export const loginRequestSchema = z.object({
-  username: personNumber,
-  password: z.string().min(1, 'Enter your password').max(128),
-});
-export type LoginRequest = z.infer<typeof loginRequestSchema>;
-
-export const passwordRequestSchema = z.object({ username: personNumber });
-export type PasswordRequest = z.infer<typeof passwordRequestSchema>;
-
-export const passwordResetSchema = z.object({
-  token: z.string().min(20).max(200),
-  password: passwordSchema,
-});
-export type PasswordReset = z.infer<typeof passwordResetSchema>;
 
 export const devLoginRequestSchema = z.object({ personNumber });
 
@@ -79,13 +56,16 @@ export const meResponseSchema = z.object({
     absoluteExpiresAt: z.iso.datetime({ offset: true }),
   }),
   dev: z.object({ quickLogin: z.boolean() }),
+  /** Effective EXPENSE_HUB permission keys from Security Administration. */
+  permissions: z.array(z.string()),
+  /** Business units the user's Finance and setup permissions cover (Setup → Business-unit scope). */
+  businessUnits: z.array(z.enum(BUSINESS_UNITS)),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 
 // ─── Dev only (D-33) ────────────────────────────────────────────────────────
 
 export const devUsersResponseSchema = z.object({
-  password: z.string(),
   users: z.array(
     z.object({
       personNumber: z.string(),

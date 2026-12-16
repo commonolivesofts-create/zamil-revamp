@@ -1,4 +1,5 @@
 // Shifts (CI3 /shifts): list, filters, CSV, add/edit dialog and delete confirmation.
+import { useCan } from '../../app/permissions';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import {
@@ -8,6 +9,7 @@ import {
   STATUSES,
   type ShiftFilters,
   type ShiftRow,
+  PERMISSIONS,
 } from '@attendance/shared';
 import { ConfirmDialog } from '../../components/form/ConfirmDialog';
 import { FormDialog } from '../../components/form/FormDialog';
@@ -98,6 +100,7 @@ const toValues = (row: ShiftRow): Values => ({
 export default function ShiftsPage() {
   const save = useSave(['shifts', 'shift-weeks', SHIFT_CHOICES_KEY]);
   const [editing, setEditing] = useState<ShiftRow | 'new' | null>(null);
+  const canManage = useCan()(PERMISSIONS.SHIFTS_MANAGE);
   const [deleting, setDeleting] = useState<ShiftRow | null>(null);
 
   const config: ReportConfig<Filters, ShiftRow> = {
@@ -151,22 +154,26 @@ export default function ShiftsPage() {
         render: (row) => display(row.weekendOvertimeCap),
       },
       { key: 'createdAt', label: 'Created At', render: (row) => formatDateTime(row.createdAt) },
-      {
-        key: 'actions',
-        label: 'Action',
-        render: (row: ShiftRow) => (
-          <RowActions
-            label={`shift ${row.shiftName ?? ''}`}
-            onEdit={() => setEditing(row)}
-            onDelete={() => setDeleting(row)}
-          />
-        ),
-      },
+      ...(canManage
+        ? [
+            {
+              key: 'actions',
+              label: 'Action',
+              render: (row: ShiftRow) => (
+                <RowActions
+                  label={`shift ${row.shiftName ?? ''}`}
+                  onEdit={() => setEditing(row)}
+                  onDelete={() => setDeleting(row)}
+                />
+              ),
+            },
+          ]
+        : []),
     ],
     rowKey: (row) => row.uuid,
     emptyMessage: 'No shift data available.',
     filterChips: true,
-    headerActions: (
+    headerActions: canManage ? (
       <button
         type="button"
         className="zrv-ir-btn zrv-ir-btn--primary"
@@ -175,7 +182,7 @@ export default function ShiftsPage() {
         <OrvexaIcon name="plus" size={16} />
         Add Shift
       </button>
-    ),
+    ) : undefined,
   };
 
   const isNew = editing === 'new';

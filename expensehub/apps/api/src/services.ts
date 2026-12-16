@@ -1,10 +1,11 @@
 // Composition root: builds every service once from config + data layer. Used by the server,
 // by createApp and by tests (which inject a MockFusionClient, a clock and a no-op sleep).
 import type { Logger } from 'pino';
-import { LocalAuthProvider } from './auth/provider';
+import { createZamilClient, type ZamilClient, type ZamilClientOptions } from '@zamil/hub-kit/zamil';
 import { SessionService } from './auth/session';
 import type { AppConfig } from './config';
 import type { DataLayer } from './data/ports';
+import { AppError } from './lib/errors';
 import { LiveFusionClient, type FusionClient } from './integrations/fusion/client';
 import { FusionGateway } from './integrations/fusion/gateway';
 import { MockFusionClient } from './integrations/fusion/mock/client';
@@ -46,6 +47,30 @@ export interface Services {
   quickPays: QuickPayService;
   dashboards: DashboardService;
   notifications: NotificationDispatcher;
+  /** Zamil SSO + Security Administration permissions (packages/hub-kit). */
+  zamil: ZamilClient;
+}
+
+/** The ExpenseHub client of the shared hub sign-in code. */
+export function expenseHubZamil(
+  config: AppConfig,
+  seams: Pick<ZamilClientOptions, 'fetch'> = {},
+): ZamilClient {
+  return createZamilClient({
+    ...seams,
+    module: 'EXPENSE_HUB',
+    hubName: 'ExpenseHub',
+    config: config.auth.zamil,
+    enforceHubAccess: config.auth.zamil.enforceHubAccess,
+    // ExpenseHub has no UNAVAILABLE error code and offers its own login page as a fallback.
+    unavailableCode: 'INTERNAL',
+    messages: {
+      signInRequired: 'Sign in to Zamil first, or use your ExpenseHub account.',
+      unavailable: 'Zamil sign-in could not be checked. Try again or sign in here.',
+    },
+    toError: (code, message, details) =>
+      new AppError(code === 'UNAVAILABLE' ? 'INTERNAL' : code, message, details),
+  });
 }
 
 export function buildServices(deps: {
@@ -59,14 +84,15 @@ export function buildServices(deps: {
   /** Tests inject a capturing transport / Teams notifier. */
   transport?: MessageTransport;
   teams?: TeamsNotifier | null;
+  /** Tests inject a client with a fake main server. */
+  zamil?: ZamilClient;
 }): Services {
   const { config, data, logger } = deps;
   const clock = deps.clock ?? systemClock;
 
   const sessions = new SessionService(config.session.secret, config.isProduction, clock);
-  // OQ-22 proposal: local accounts; an Entra ID provider plugs in here later.
-  const provider = new LocalAuthProvider(data, clock, config.auth.bcryptCost);
-  const auth = new AuthService({ data, provider, config, clock });
+  // Sign-in is the Zamil session (supersedes the OQ-22 local accounts, 2026-12-16).
+  const auth = new AuthService({ data, config, clock });
 
   const fusionClient =
     deps.fusionClient ??
@@ -115,6 +141,7 @@ export function buildServices(deps: {
   });
 
   return {
+    zamil: deps.zamil ?? expenseHubZamil(config),
     clock,
     sessions,
     auth,

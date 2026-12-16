@@ -128,7 +128,7 @@ describe('50 %-drop guard (INTEGRATION §2.5)', () => {
     expect(await jobs.run('sync-coa')).toMatchObject({ status: 'OK', rowsRead: 17 });
   });
 
-  it('tells Admin and Finance AP about the failure (INTEGRATION §2.4)', async () => {
+  it('tells everyone with a business-unit scope about the failure (INTEGRATION §2.4)', async () => {
     const { data, fusion, jobs } = await seeded();
     fusion.override(
       'EH_GL_SEGMENT_VALUES',
@@ -136,12 +136,31 @@ describe('50 %-drop guard (INTEGRATION §2.5)', () => {
     );
     const run = await jobs.run('sync-coa');
     const mail = await data.read((r) => r.notifications.listRecent());
-    expect(mail.map((m) => m.templateCode)).toEqual(['SYNC_FAILED', 'SYNC_FAILED']);
+    expect(mail.map((m) => m.templateCode)).toEqual(Array(4).fill('SYNC_FAILED'));
     const recipients = await data.read(async (r) =>
       Promise.all(mail.map(async (m) => (await r.employees.get(m.recipientId))?.personNumber)),
     );
-    expect(recipients.sort()).toEqual(['1007', '1009']); // Finance AP + System admin
+    // Accountants, Finance AP and the administrator.
+    expect(recipients.sort()).toEqual(['1005', '1006', '1007', '1009']);
     expect(mail[0]?.payload).toMatchObject({ jobName: 'sync-coa', runId: run.runId });
+  });
+
+  it('does not email a leaver whose scope was left behind', async () => {
+    const { data, fusion, jobs } = await seeded();
+    await data.withTransaction(async (r) => {
+      const leaver = await r.employees.getByPersonNumber('1009');
+      await r.employees.upsert({ ...leaver!, active: 'N' });
+    });
+    fusion.override(
+      'EH_GL_SEGMENT_VALUES',
+      'SEGMENT,VALUE,DESCRIPTION,ENABLED_FLAG,START_DATE,END_DATE\n',
+    );
+    await jobs.run('sync-coa');
+    const mail = await data.read((r) => r.notifications.listRecent());
+    const recipients = await data.read(async (r) =>
+      Promise.all(mail.map(async (m) => (await r.employees.get(m.recipientId))?.personNumber)),
+    );
+    expect(recipients.sort()).toEqual(['1005', '1006', '1007']);
   });
 });
 
