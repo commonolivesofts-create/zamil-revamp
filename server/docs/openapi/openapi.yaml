@@ -12372,24 +12372,34 @@ paths:
         '503':
           $ref: '#/components/responses/WorkflowDictionaryTimeout'
   # >>> wf2:paths
-  /api/v1/workflow-v2/hubs/training-requests:
+  /api/v1/workflow-v2/hubs/{formCode}:
     post:
-      operationId: submitTrainingRequestToWf2
+      operationId: submitHubFormToWf2
       tags: [Workflow Manager V2]
-      summary: Submit a TrainingHub request to Workflow Manager V2
+      summary: Create a hub record and submit it to Workflow Manager V2
       description: >-
-        Creates the TrainingHub request and its Workflow Manager V2 approval record in the same
-        Oracle transaction. Requires an authenticated Zamil employee session and the session CSRF
-        token. The TrainingHub frontend origin must be explicitly configured in AUTH_ALLOWED_ORIGINS.
+        Creates the hub's record (for example a TrainingHub training request) and its Workflow
+        Manager V2 approval record in the same Oracle transaction. Requires an authenticated Zamil
+        employee session and the session CSRF token; the hub applies the caller's permissions in
+        its own module (Security Administration). The hub frontend origin must be configured in
+        AUTH_ALLOWED_ORIGINS. Hub forms: TRAINING_REQUEST (body personId, sessionId, reason).
       security:
         - sessionCookie: []
       parameters:
         - $ref: '#/components/parameters/CsrfToken'
+        - name: formCode
+          in: path
+          required: true
+          description: The hub form's Workflow Manager V2 form code.
+          schema:
+            type: string
+            enum: [TRAINING_REQUEST]
       requestBody:
         required: true
         content:
           application/json:
             schema:
+              description: The hub form's payload. TRAINING_REQUEST shown.
               type: object
               additionalProperties: false
               required: [personId, sessionId, reason]
@@ -12406,7 +12416,7 @@ paths:
                   maxLength: 1000
       responses:
         '201':
-          description: Training request created and queued for Workflow Manager V2 approval.
+          description: Hub record created and queued for Workflow Manager V2 approval.
           content:
             application/json:
               schema:
@@ -12416,9 +12426,9 @@ paths:
                     properties:
                       data:
                         type: object
-                        required: [requestId]
+                        required: [recordId]
                         properties:
-                          requestId:
+                          recordId:
                             type: integer
                             minimum: 1
         '400':
@@ -12430,7 +12440,7 @@ paths:
         '404':
           $ref: '#/components/responses/WorkflowNotFound'
         '409':
-          description: Training Request approval is not live or the request conflicts with current business state.
+          description: The approval is not live in V2, or the record conflicts with current business state.
         '500':
           $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/record-workflow:

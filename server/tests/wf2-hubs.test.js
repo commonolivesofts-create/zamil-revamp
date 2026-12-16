@@ -4,10 +4,16 @@ import { describe, it } from 'node:test';
 import request from 'supertest';
 import { POOLS } from '../src/database/oracle.js';
 import { errorHandler, notFoundHandler } from '../src/middleware/errorHandler.js';
+import { createFormHandlerRegistry } from '../src/modules/workflow-manager-v2/integration/formHandlers.js';
 import {
-  createTrainingRequestWorkflowRouter,
+  createHubAdapters,
+  createHubWorkflowRouter,
+  registerHubWorkflows,
+} from '../src/modules/workflow-manager-v2/integration/hubs/index.js';
+import {
+  createHubEntryLoader,
   hubPermissionsOf,
-} from '../src/modules/workflow-manager-v2/integration/trainingHub.js';
+} from '../src/modules/workflow-manager-v2/integration/hubs/hubContext.js';
 import { deriveCsrfToken } from '../src/modules/auth/session.service.js';
 
 const sessionToken = Buffer.alloc(32, 7).toString('base64url');
@@ -83,15 +89,16 @@ function createTestApp({ live = true, failSubmit = false } = {}) {
     next();
   };
   const auditService = { recordIndependently: async () => {} };
-  const router = createTrainingRequestWorkflowRouter({
+  const router = createHubWorkflowRouter({
     db,
     runtime,
     authenticate,
     auditService,
-    load,
-    permissionsOf: async (permissionConnection, userId) => {
+    adapters: createHubAdapters({ loadTrainingHub: load }),
+    permissionsOf: async (permissionConnection, userId, moduleCode) => {
       assert.equal(permissionConnection, connection);
       assert.equal(userId, '7');
+      assert.equal(moduleCode, 'TRAINING_HUB');
       return ['TRAINING_HUB.HUB:VIEW'];
     },
   });
@@ -101,22 +108,22 @@ function createTestApp({ live = true, failSubmit = false } = {}) {
     req.id = 'test-request';
     next();
   });
-  app.use('/workflow-v2/hubs/training-requests', router);
+  app.use('/workflow-v2/hubs', router);
   app.use(notFoundHandler);
   app.use(errorHandler);
   return { app, state };
 }
 
-describe('TrainingHub Workflow Manager V2 bridge', () => {
+describe('Hub forms on Workflow Manager V2 (TRAINING_REQUEST)', () => {
   it('creates and submits on one transaction connection, then queues after commit', async () => {
     const { app, state } = createTestApp();
     const response = await request(app)
-      .post('/workflow-v2/hubs/training-requests')
+      .post('/workflow-v2/hubs/TRAINING_REQUEST')
       .set('X-CSRF-Token', csrfToken)
       .send(body);
 
     assert.equal(response.status, 201);
-    assert.deepEqual(response.body.data, { requestId: 303 });
+    assert.deepEqual(response.body.data, { recordId: 303 });
     assert.equal(state.transactionStarted, 1);
     assert.equal(state.transactionCommitted, true);
     assert.equal(state.transactionRolledBack, false);
@@ -132,7 +139,7 @@ describe('TrainingHub Workflow Manager V2 bridge', () => {
       { moduleCode: 'ATTENDANCE', resourceCode: 'HUB', actionCode: 'VIEW' },
       { moduleCode: 'TRAINING_HUB', resourceCode: 'HUB', actionCode: 'VIEW' },
     ];
-    assert.deepEqual(await hubPermissionsOf({}, '7', list), [
+    assert.deepEqual(await hubPermissionsOf({}, '7', 'TRAINING_HUB', list), [
       'TRAINING_HUB.REQUESTS:VIEW',
       'TRAINING_HUB.HUB:VIEW',
     ]);
@@ -141,7 +148,7 @@ describe('TrainingHub Workflow Manager V2 bridge', () => {
   it('rejects unknown input before opening a transaction', async () => {
     const { app, state } = createTestApp();
     const response = await request(app)
-      .post('/workflow-v2/hubs/training-requests')
+      .post('/workflow-v2/hubs/TRAINING_REQUEST')
       .set('X-CSRF-Token', csrfToken)
       .send({ ...body, actorUserId: '999' });
 
@@ -152,7 +159,7 @@ describe('TrainingHub Workflow Manager V2 bridge', () => {
   it('fails closed when the approval form is not live', async () => {
     const { app, state } = createTestApp({ live: false });
     const response = await request(app)
-      .post('/workflow-v2/hubs/training-requests')
+      .post('/workflow-v2/hubs/TRAINING_REQUEST')
       .set('X-CSRF-Token', csrfToken)
       .send(body);
 
@@ -166,7 +173,7 @@ describe('TrainingHub Workflow Manager V2 bridge', () => {
   it('rolls back the training write if Workflow Manager V2 submission fails', async () => {
     const { app, state } = createTestApp({ failSubmit: true });
     const response = await request(app)
-      .post('/workflow-v2/hubs/training-requests')
+      .post('/workflow-v2/hubs/TRAINING_REQUEST')
       .set('X-CSRF-Token', csrfToken)
       .send(body);
 
@@ -178,9 +185,111 @@ describe('TrainingHub Workflow Manager V2 bridge', () => {
 
   it('requires the authenticated session CSRF token', async () => {
     const { app, state } = createTestApp();
-    const response = await request(app).post('/workflow-v2/hubs/training-requests').send(body);
+    const response = await request(app).post('/workflow-v2/hubs/TRAINING_REQUEST').send(body);
 
     assert.equal(response.status, 403);
     assert.equal(state.transactionStarted, 0);
+  });
+
+  it('answers 404 for a form that is not a hub form, before opening a transaction', async () => {
+    const { app, state } = createTestApp();
+    const unknown = await request(app)
+      .post('/workflow-v2/hubs/EXPENSE_REPORT')
+      .set('X-CSRF-Token', csrfToken)
+      .send(body);
+    const malformed = await request(app)
+      .post('/workflow-v2/hubs/training-requests')
+      .set('X-CSRF-Token', csrfToken)
+      .send(body);
+
+    assert.equal(unknown.status, 404);
+    assert.equal(malformed.status, 400);
+    assert.equal(state.transactionStarted, 0);
+  });
+
+  it('registers a V2 handler per adapter that runs the hub with the actor and permissions', async () => {
+    const registry = createFormHandlerRegistry();
+    const calls = [];
+    const connection = {
+      async execute() {
+        return { rows: [['E101']] };
+      },
+    };
+    registerHubWorkflows({
+      registry,
+      adapters: createHubAdapters({
+        loadTrainingHub: async () => ({
+          async canViewV2TrainingRequest(_c, employeeNumber, id, permissions) {
+            calls.push(['view', employeeNumber, id, permissions]);
+            return true;
+          },
+          async applyV2TrainingOutcome(_c, employeeNumber, id, status, permissions) {
+            calls.push(['apply', employeeNumber, id, status, permissions]);
+          },
+        }),
+      }),
+      permissionsOf: async (_c, userId, moduleCode) => [`${moduleCode}.HUB:VIEW:${userId}`],
+    });
+    const handler = registry.get('TRAINING_REQUEST');
+    assert.equal(
+      await handler.canView(connection, { userId: '7', recordKey: { ID: '303' } }),
+      true,
+    );
+    await handler.applyStatus(connection, {
+      recordKey: { ID: 303 },
+      status: 'APPROVED',
+      actorUserId: '8',
+    });
+    assert.deepEqual(calls, [
+      ['view', 'E101', 303, ['TRAINING_HUB.HUB:VIEW:7']],
+      ['apply', 'E101', 303, 'APPROVED', ['TRAINING_HUB.HUB:VIEW:8']],
+    ]);
+    await assert.rejects(() =>
+      handler.canView(connection, { userId: '7', recordKey: { ID: 'x' } }),
+    );
+    // Registering again is a no-op (start-up may run twice in tests).
+    registerHubWorkflows({
+      registry,
+      adapters: createHubAdapters({ loadTrainingHub: async () => ({}) }),
+    });
+  });
+});
+
+describe('hub workflow entry loader', () => {
+  const root = new URL('file:///repo/');
+
+  it('imports the built bundle when it exists', async () => {
+    const imported = [];
+    const load = createHubEntryLoader({
+      hubDir: 'traininghub',
+      entry: 'workflow-v2',
+      source: 'apps/api/src/domain/workflow-v2.ts',
+      root,
+      env: { NODE_ENV: 'production' },
+      exists: () => true,
+      importModule: async (url) => {
+        imported.push(url);
+        return { ok: true };
+      },
+    });
+    assert.deepEqual(await load(), { ok: true });
+    assert.equal(await load(), await load(), 'the module is loaded once');
+    assert.deepEqual(imported, ['file:///repo/traininghub/apps/api/dist/workflow-v2.mjs']);
+  });
+
+  it('refuses TypeScript in production when the bundle is missing, and retries later', async () => {
+    let built = false;
+    const load = createHubEntryLoader({
+      hubDir: 'traininghub',
+      entry: 'workflow-v2',
+      source: 'apps/api/src/domain/workflow-v2.ts',
+      root,
+      env: { NODE_ENV: 'production' },
+      exists: () => built,
+      importModule: async () => ({ ok: true }),
+    });
+    await assert.rejects(load, /npm run build:workflow/);
+    built = true;
+    assert.deepEqual(await load(), { ok: true });
   });
 });

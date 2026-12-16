@@ -21,7 +21,7 @@ describe('TrainingHub credentialed CORS', () => {
 
   it('answers the TrainingHub submission preflight with only required methods and headers', async () => {
     const response = await request(app)
-      .options('/api/v1/workflow-v2/hubs/training-requests')
+      .options('/api/v1/workflow-v2/hubs/TRAINING_REQUEST')
       .set('Origin', trustedOrigin)
       .set('Access-Control-Request-Method', 'POST')
       .set('Access-Control-Request-Headers', 'content-type,x-csrf-token');
@@ -35,12 +35,12 @@ describe('TrainingHub credentialed CORS', () => {
 
   it('does not grant credentialed CORS to an unconfigured origin or unsupported preflight', async () => {
     const untrusted = await request(app)
-      .options('/api/v1/workflow-v2/hubs/training-requests')
+      .options('/api/v1/workflow-v2/hubs/TRAINING_REQUEST')
       .set('Origin', 'http://localhost:7384.attacker.invalid')
       .set('Access-Control-Request-Method', 'POST')
       .set('Access-Control-Request-Headers', 'content-type,x-csrf-token');
     const unsupported = await request(app)
-      .options('/api/v1/workflow-v2/hubs/training-requests')
+      .options('/api/v1/workflow-v2/hubs/TRAINING_REQUEST')
       .set('Origin', trustedOrigin)
       .set('Access-Control-Request-Method', 'DELETE')
       .set('Access-Control-Request-Headers', 'content-type,x-csrf-token');
@@ -52,7 +52,7 @@ describe('TrainingHub credentialed CORS', () => {
 
   it('keeps CORS route-scoped and leaves the session requirement in place', async () => {
     const protectedPost = await request(app)
-      .post('/api/v1/workflow-v2/hubs/training-requests')
+      .post('/api/v1/workflow-v2/hubs/TRAINING_REQUEST')
       .set('Origin', trustedOrigin)
       .send({ personId: 1, sessionId: 1, reason: 'Test request' });
     const unrelated = await request(app).get('/api/v1/auth/me').set('Origin', trustedOrigin);

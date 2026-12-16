@@ -10,7 +10,8 @@
   "exports": {
     "./permissions": "./src/permissions.ts",
     "./zamil": "./src/zamil.ts",
-    "./web-app": "./src/web-app.ts"
+    "./web-app": "./src/web-app.ts",
+    "./workflow": "./src/workflow.ts"
   },
   "scripts": {
     "test": "node --test \"src/**/*.test.ts\""

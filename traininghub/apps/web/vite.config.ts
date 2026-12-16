@@ -19,6 +19,12 @@ const proxy = { '/api': { target: `http://127.0.0.1:${apiPort}` } };
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Shared hub code (repo-root packages/hub-kit); tsconfig.json maps the same path for tsc.
+  resolve: {
+    alias: {
+      '@zamil/hub-kit': path.resolve(import.meta.dirname, '..', '..', '..', 'packages', 'hub-kit', 'src'),
+    },
+  },
   define: {
     'import.meta.env.VITE_ZAMIL_LOGIN_URL': JSON.stringify(
       process.env.VITE_ZAMIL_LOGIN_URL ?? env.VITE_ZAMIL_LOGIN_URL ?? '',

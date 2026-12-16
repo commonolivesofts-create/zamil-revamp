@@ -223,3 +223,24 @@ When `apps/web/dist` exists, each hub API serves it:
 
 Every response is compressed (`compression`). Build with `npm run build` in the hub, then point the
 `VITE_EXTERNAL_*` links in `client/.env` at the hub API port instead of the Vite dev port.
+
+## Hub approvals on Workflow Manager V2 (Phase 4)
+
+A hub record that Workflow Manager V2 approves is a hub adapter in the main server
+(`server/src/modules/workflow-manager-v2/integration/hubs/`, guide
+[08](../workflow-manager-v2/guides/08-FORM-INTEGRATION.md#hub-forms-traininghub-expensehub-attendance)).
+The hub page posts to `POST /api/v1/workflow-v2/hubs/{formCode}` through `submitToWorkflow` in
+`@zamil/hub-kit/workflow`; the main server runs the hub's compiled entry and the V2 submission in
+one transaction, and the approval appears in the shared `/worklist`.
+
+| Hub form | State |
+|---|---|
+| TrainingHub `TRAINING_REQUEST` | Adapter in place. Create the mapping and workflow in V2 ([guide 22](../workflow-manager-v2/guides/22-TRAINING-REQUEST-WORKFLOW.md)), then Go live; until then the hub's own approval runs. |
+| TrainingHub skill-profile approval | Stays in the hub (one HR step, `POSITIONS:APPROVE`); decided 2026-12-16. |
+| Attendance leave decision | Stays in the hub's Manager View: the leave rows come from CI3/EBS, so V2 would be a second engine on the same rows; revisit when that source is retired (decided 2026-12-16). |
+| ExpenseHub claims, advances, Quick Pays | Blocked by ExpenseHub M8 (Oracle data mode): V2 needs the hub rows in Oracle. |
+
+**Deploying a hub with a V2 form:** run `npm run build` in the hub (it also runs
+`npm run build:workflow`, which writes `apps/api/dist/workflow-v2.mjs` for the main server) before
+starting the main server. In production the main server refuses to load hub TypeScript, so a
+missing bundle shows as an error on the first submission or approval, naming the command to run.
