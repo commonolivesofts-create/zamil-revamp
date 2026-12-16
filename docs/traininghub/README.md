@@ -53,7 +53,8 @@ if production apps use different origins, set `VITE_ZAMIL_LOGIN_URL` to the full
 There is no local password: production signs in only through the Zamil session
 (`ZAMIL_AUTH_API_BASE_URL` is required). What each user may do comes from their `TRAINING_HUB`
 permissions in Security Administration. The development quick sign-in gives a persona the
-permissions of its local roles (`ROLE_PERMISSIONS`). Keep `DEV_QUICK_LOGIN=true` only on test. By default,
+permissions of its local roles (`ROLE_PERMISSIONS`). Quick login is for localhost development;
+`APP_ENV=test` disables it because the API is reachable from the LAN. By default,
 SSO checks Zamil at `http://127.0.0.1:7381/api/v1` in both development and `APP_ENV=test`. Set
 `ZAMIL_AUTH_API_BASE_URL` if needed, and
 keep `ZAMIL_AUTH_SESSION_COOKIE_NAME`, `ZAMIL_AUTH_COOKIE_SECURE` and

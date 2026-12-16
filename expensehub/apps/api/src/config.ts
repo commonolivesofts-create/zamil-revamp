@@ -122,6 +122,21 @@ const envSchema = z
           message: 'must be live in production',
         });
       }
+      if (env.NOTIFY_TRANSPORT !== 'smtp') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['NOTIFY_TRANSPORT'],
+          message:
+            'must be smtp in production so approval and failure emails reach their recipients',
+        });
+      }
+      if (new URL(env.APP_BASE_URL).protocol !== 'https:') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['APP_BASE_URL'],
+          message: 'must use HTTPS in production because emailed links open signed-in pages',
+        });
+      }
       if (PLACEHOLDER_SECRET.test(env.SESSION_SECRET)) {
         ctx.addIssue({
           code: 'custom',
@@ -287,6 +302,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     },
     // D-33: quick-login can never be on in production, whatever the env says.
     auth: {
+      // Development screens expose the local outbox, so production must never mount them.
       devQuickLogin: !isProduction && e.DEV_QUICK_LOGIN,
       zamil: {
         apiBaseUrl:

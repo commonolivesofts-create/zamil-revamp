@@ -12,7 +12,9 @@ export interface CsvColumn<T> {
 
 function cell(value: unknown): string {
   if (value === null || value === undefined) return '';
-  const text = String(value);
+  const raw = String(value);
+  // Prevent spreadsheet applications from evaluating formula-like exported values.
+  const text = /^[=+\-@\t\r\n]/.test(raw) ? `'${raw}` : raw;
   return /[",\s\\]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 

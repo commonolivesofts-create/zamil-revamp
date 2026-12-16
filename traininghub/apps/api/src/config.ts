@@ -219,7 +219,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     webConnectSrc: [originOf(e.VITE_ZAMIL_LOGIN_URL)].filter((o): o is string => Boolean(o)),
     jobsEnabled: e.JOBS_ENABLED && e.NODE_ENV !== 'test',
     auth: {
-      quickLogin: e.DEV_QUICK_LOGIN,
+      // Quick login lists employee identities, so it is limited to the localhost profile.
+      quickLogin: e.APP_ENV !== 'test' && e.DEV_QUICK_LOGIN,
       zamil: {
         apiBaseUrl:
           e.ZAMIL_AUTH_API_BASE_URL?.replace(/\/+$/, '') ??
