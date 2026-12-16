@@ -8,7 +8,7 @@ import type {
   WorkflowStep,
   WorkflowStepInput,
 } from '@traininghub/shared';
-import { PERMISSIONS, ROLE_LABEL } from '@traininghub/shared';
+import { PERMISSIONS, ROLE_LABEL, ZAMIL_ROLE_CODE } from '@traininghub/shared';
 import type { R } from '../db/tables';
 import { audit, directory, nameOf, nowIso, requireCan, type Ctx, type Directory } from './ctx';
 import { sar } from './sessions';
@@ -96,7 +96,7 @@ export async function workflowWarnings(ctx: Ctx): Promise<string[]> {
       !(dir.roleHolders.get(s.roleCode) ?? []).some((id) => dir.people.get(id)?.active)
     )
       out.push(
-        `Nobody holds the ${ROLE_LABEL[s.roleCode]} role — requests will wait at "${s.label}". Assign it in Setup → Roles.`,
+        `Nobody with an active Zamil account holds the ${ROLE_LABEL[s.roleCode]} role (${ZAMIL_ROLE_CODE[s.roleCode]}) — requests will wait at "${s.label}". Assign it in Security Administration → User roles.`,
       );
     if (s.approverType === 'PERSON' && s.personId && !dir.people.get(s.personId)?.active)
       out.push(`${s.personName ?? 'The named approver'} for "${s.label}" is not an active employee.`);
