@@ -167,9 +167,9 @@ describe('V2 submission rules', () => {
 });
 
 const PEOPLE = [
-  { employeeNumber: '2172', fullName: 'SAYYED, ZAID', personId: 501, supervisorPersonId: 502 },
-  { employeeNumber: '1653', fullName: 'MAHMOOD, MOHAMMAD', personId: 502, supervisorPersonId: 503 },
-  { employeeNumber: '2280', fullName: 'AlSulaim, Bader', personId: 503, supervisorPersonId: null },
+  { employeeNumber: '2172', fullName: 'TEST, EMPLOYEE', personId: 501, supervisorPersonId: 502 },
+  { employeeNumber: '1653', fullName: 'TEST, MANAGER', personId: 502, supervisorPersonId: 503 },
+  { employeeNumber: '2280', fullName: 'Test, Supervisor', personId: 503, supervisorPersonId: null },
 ];
 
 describe('V2 submit (E1)', () => {

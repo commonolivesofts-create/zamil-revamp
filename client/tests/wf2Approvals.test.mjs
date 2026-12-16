@@ -35,7 +35,7 @@ const request = (overrides = {}) => ({
       levelId: 'l1',
       levelName: 'Direct supervisor',
       skipped: false,
-      approvers: [{ employeeNumber: '1653', fullName: 'Mahmood', userId: '21' }],
+      approvers: [{ employeeNumber: '1653', fullName: 'Manager', userId: '21' }],
       fyi: [],
     },
   ],
@@ -54,8 +54,8 @@ const request = (overrides = {}) => ({
     {
       taskId: '4',
       stageId: '3',
-      holderName: 'Mahmood',
-      originalName: 'Mahmood',
+      holderName: 'Manager',
+      originalName: 'Manager',
       originalNumber: '1653',
       status: 'OPEN',
       outcome: null,
@@ -118,12 +118,12 @@ test('worklist items and history sentences read like business text', () => {
   })
   assert.equal(item.taskId, '4')
   assert.equal(
-    describeAction({ actionCode: 'APPROVED', actorName: 'Mahmood' }),
-    'Approved by Mahmood',
+    describeAction({ actionCode: 'APPROVED', actorName: 'Manager' }),
+    'Approved by Manager',
   )
   assert.equal(
-    describeAction({ actionCode: 'TASK_ASSIGNED', toName: 'Bader' }),
-    'Assigned to Bader',
+    describeAction({ actionCode: 'TASK_ASSIGNED', toName: 'Supervisor' }),
+    'Assigned to Supervisor',
   )
   assert.equal(
     describeAction({ actionCode: 'STATUS_APPLIED', detail: { status: 'APPROVED' } }),
@@ -208,8 +208,8 @@ test('transfers: offered actions, administrator flag, history sentences and the 
     readRequest(request({ myTask: { ...request().myTask, transfers: ['DELETE'] } })),
   )
   assert.equal(
-    describeAction({ actionCode: 'TASK_FORWARDED', actorName: 'Mahmood', toName: 'Carol' }),
-    'Forwarded by Mahmood to Carol',
+    describeAction({ actionCode: 'TASK_FORWARDED', actorName: 'Manager', toName: 'Carol' }),
+    'Forwarded by Manager to Carol',
   )
   assert.equal(
     describeAction({
@@ -254,7 +254,7 @@ test('requests for information: readers, sentences and the RFI requests', async 
       rfis: [
         {
           rfiId: '5',
-          askedByName: 'Mahmood',
+          askedByName: 'Manager',
           askedToName: 'Zaid',
           question: 'Budget?',
           answer: null,
@@ -284,13 +284,13 @@ test('requests for information: readers, sentences and the RFI requests', async 
     status: 'IN_PROCESS',
     rfiId: '5',
     question: 'Budget?',
-    askedByName: 'Mahmood',
+    askedByName: 'Manager',
     askedAt: '2026-11-26T08:00:00.000Z',
   })
   assert.equal(item.question, 'Budget?')
   assert.equal(
-    describeAction({ actionCode: 'RFI_REQUESTED', actorName: 'Mahmood', toName: 'Zaid' }),
-    'Information requested by Mahmood from Zaid',
+    describeAction({ actionCode: 'RFI_REQUESTED', actorName: 'Manager', toName: 'Zaid' }),
+    'Information requested by Manager from Zaid',
   )
   assert.equal(
     describeAction({ actionCode: 'RFI_ANSWERED', actorName: 'Zaid' }),
@@ -323,7 +323,7 @@ test('request banner says who must act now, and the outcome once finished', asyn
     await import('../src/features/workflow-manager-v2/wf2RuntimeModel.js')
   const now = Date.parse('2026-11-27T08:00:00.000Z')
   const open = requestNow(readRequest(request()), now)
-  assert.equal(open.title, 'Waiting for Mahmood')
+  assert.equal(open.title, 'Waiting for Manager')
   assert.equal(open.detail, 'Direct supervisor · level 1 of 1')
   assert.equal(open.overdue, false)
 
@@ -339,7 +339,7 @@ test('request banner says who must act now, and the outcome once finished', asyn
         rfis: [
           {
             rfiId: '5',
-            askedByName: 'Mahmood',
+            askedByName: 'Manager',
             askedToName: 'Zaid',
             question: 'Budget?',
             answer: null,
@@ -384,7 +384,7 @@ test('request banner says who must act now, and the outcome once finished', asyn
           levelId: 'l2',
           levelName: 'HR',
           skipped: false,
-          approvers: [{ employeeNumber: '2280', fullName: 'Bader', userId: '42' }],
+          approvers: [{ employeeNumber: '2280', fullName: 'Supervisor', userId: '42' }],
           fyi: [],
         },
       ],
@@ -392,10 +392,10 @@ test('request banner says who must act now, and the outcome once finished', asyn
   )
   assert.deepEqual(
     stagePeople(r, r.stages[0]).map((p) => [p.name, p.state]),
-    [['Mahmood', 'waiting']],
+    [['Manager', 'waiting']],
   )
   assert.deepEqual(
     stagePeople(r, r.stages[1]).map((p) => [p.name, p.state]),
-    [['Bader', 'planned']],
+    [['Supervisor', 'planned']],
   )
 })

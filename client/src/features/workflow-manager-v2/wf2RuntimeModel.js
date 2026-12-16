@@ -76,7 +76,7 @@ const FORM_STATUS = {
   WITHDRAWN: 'back to draft (withdrawn)',
 }
 
-/** One history entry as a sentence ("Approved by Mahmood User"). */
+/** One history entry as a sentence ("Approved by Manager User"). */
 export function describeAction(action) {
   const by = action.actorName ? ` by ${action.actorName}` : ''
   const level = action.detail?.level ? ` — ${action.detail.level}` : ''

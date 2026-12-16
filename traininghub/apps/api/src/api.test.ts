@@ -215,7 +215,7 @@ describe('workflow: Direct manager → HR Lead, editable (correction 3)', () => 
       'Direct manager:PENDING',
       'HR Lead:WAITING',
     ]);
-    expect(req.steps[0].approverName).toBe('Zaid Sayyed');
+    expect(req.steps[0].approverName).toBe('Test Employee');
 
     const reem = await as(2514);
     expect((await reem.post(`/requests/${req.id}/decision`, { action: 'approve' })).status).toBe(409);
@@ -290,7 +290,7 @@ describe('workflow: Direct manager → HR Lead, editable (correction 3)', () => 
         reason: 'Secure coding for our internal apps.',
       })
     ).body;
-    expect(r.steps[0]).toMatchObject({ approverName: 'Rashid Al-Dossary', delegatedFromName: 'Zaid Sayyed' });
+    expect(r.steps[0]).toMatchObject({ approverName: 'Rashid Al-Dossary', delegatedFromName: 'Test Employee' });
     const w = await yusuf.post(`/requests/${r.id}/withdraw`, {});
     expect(w.body.status).toBe('WITHDRAWN');
   });

@@ -8,8 +8,8 @@
 |---|---|---|
 | Administrator (maker) | Workflow administrator | FORMS, MAPPINGS, WORKFLOWS, TEMPLATES, `PUBLICATION:SUBMIT` |
 | Reviewer / publisher | A second person | the VIEW actions, `PUBLICATION:APPROVE`, `PUBLICATION:REJECT`, `PUBLICATION:RELEASE`, `PUBLICATION:CLOSE` |
-| Requester | 2172 (SAYYED, ZAID) | `WORKLIST:VIEW` |
-| Approvers | 1653 (MAHMOOD), 2280 (AlSulaim) | `WORKLIST:VIEW`, `MY_DELEGATIONS:*` |
+| Requester | 2172 (TEST, EMPLOYEE) | `WORKLIST:VIEW` |
+| Approvers | 1653 (TEST MANAGER), 2280 (TEST SUPERVISOR) | `WORKLIST:VIEW`, `MY_DELEGATIONS:*` |
 | Operator | Administrator | `MONITOR:VIEW`, `MONITOR:EXPORT`, `RECOVERY:MANAGE`, `FORM_RUNTIME:*` |
 
 **Before you start:**

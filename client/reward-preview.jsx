@@ -19,16 +19,12 @@ const scale = [
 ]
 
 const employee = {
-  employeeId: '2509',
-  employeeNumber: '2509',
-  name: long ? 'AL-MANSOURI, ABDULRAHMAN MOHAMMED SALEH AL-HARBI' : 'ALBOQAMI AZAA',
-  email: 'a.boqami@zamilplastic.com',
-  position: long
-    ? 'Senior Production Planning and Quality Assurance Supervisor'
-    : 'Receptionist',
-  departmentName: long
-    ? 'Production Planning and Quality Control Department'
-    : 'Administration',
+  employeeId: '9002',
+  employeeNumber: '9002',
+  name: long ? 'AL-SAMPLE, ABDULRAHMAN MOHAMMED SALEH' : 'SAMPLE EMPLOYEE',
+  email: 'preview.employee@example.invalid',
+  position: long ? 'Senior Production Planning and Quality Assurance Supervisor' : 'Receptionist',
+  departmentName: long ? 'Production Planning and Quality Control Department' : 'Administration',
 }
 
 const remark = long
@@ -88,7 +84,8 @@ const record =
         lines,
       }
 
-const printedForm = scenario === 'unsaved' ? { ...form, employee: null, department: '', remark: '', lines: [] } : form
+const printedForm =
+  scenario === 'unsaved' ? { ...form, employee: null, department: '', remark: '', lines: [] } : form
 
 setTimeout(() => {
   const rect = (selector) => {
@@ -119,7 +116,7 @@ createRoot(document.getElementById('root')).render(
     <RewardPrintSheet
       form={printedForm}
       record={record}
-      requestor={{ employeeNumber: '3275', name: 'SAYYED, ZAID' }}
+      requestor={{ employeeNumber: '9001', name: 'TEST, EMPLOYEE' }}
       criteria={scenario === 'unsaved' ? [] : criteria}
       scale={scale}
     />

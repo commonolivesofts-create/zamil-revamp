@@ -95,7 +95,7 @@ describe('V2 requests for information and FYI (E4)', () => {
     );
     assert.equal(
       ok(await f.get('/worklist?tab=WAITING_INFO', 'mahmood'))[0].askedToName,
-      'Zaid User',
+      'Requester User',
     );
 
     const forZaid = ok(await f.get(`/requests/${instanceId}`, 'zaid'));

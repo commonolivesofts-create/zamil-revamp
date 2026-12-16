@@ -118,7 +118,7 @@ describe('V2 workflow e-mails (E5)', () => {
     assert.equal(delivery.sent.length, 0, 'nothing is sent before the form commits');
     const [queued] = f.wf2.state().outbox;
     assert.equal(queued.subject, 'Personnel Requisition 1 waits for you');
-    assert.match(queued.text, /Dear Mahmood User, Direct supervisor is yours\./);
+    assert.match(queued.text, /Dear Manager User, Direct supervisor is yours\./);
     assert.deepEqual(queued.to, [emailOf(f, 'mahmood')]);
     assert.deepEqual(await submission.sendQueued(result), { sent: 1, failed: 0 });
     assert.deepEqual(await submission.sendQueued(result), { sent: 0, failed: 0 }, 'already sent');

@@ -249,7 +249,7 @@ const FINANCE = ['FINANCE', 'Finance Department']
 export const DEMO_SERVICE_EMPLOYEES = Object.freeze([
   employee(
     '101',
-    '2558',
+    '9002',
     'Sample Employee 001',
     'Saudi',
     HR,
@@ -260,7 +260,7 @@ export const DEMO_SERVICE_EMPLOYEES = Object.freeze([
   ),
   employee(
     '102',
-    '2561',
+    '9003',
     'Sample Employee 002',
     'Saudi',
     SALES,
@@ -271,7 +271,7 @@ export const DEMO_SERVICE_EMPLOYEES = Object.freeze([
   ),
   employee(
     '103',
-    '2557',
+    '9004',
     'Sample Employee 003',
     'Indian',
     TOOL_ROOM,
@@ -282,7 +282,7 @@ export const DEMO_SERVICE_EMPLOYEES = Object.freeze([
   ),
   employee(
     '104',
-    '2556',
+    '9005',
     'Sample Employee 004',
     'Saudi',
     MAINTENANCE,
@@ -293,7 +293,7 @@ export const DEMO_SERVICE_EMPLOYEES = Object.freeze([
   ),
   employee(
     '105',
-    '0961',
+    '9006',
     'Sample Employee 005',
     'Indian',
     ASSEMBLY,
@@ -304,7 +304,7 @@ export const DEMO_SERVICE_EMPLOYEES = Object.freeze([
   ),
   employee(
     '106',
-    '2559',
+    '9007',
     'Sample Employee 006',
     'Pakistani',
     FINANCE,
@@ -315,7 +315,7 @@ export const DEMO_SERVICE_EMPLOYEES = Object.freeze([
   ),
   employee(
     '107',
-    '2554',
+    '9008',
     'Sample Employee 007',
     'Saudi',
     ASSEMBLY,
@@ -326,7 +326,7 @@ export const DEMO_SERVICE_EMPLOYEES = Object.freeze([
   ),
   employee(
     '108',
-    '2553',
+    '9009',
     'Sample Employee 008',
     'Egyptian',
     ASSEMBLY,
@@ -432,7 +432,7 @@ export function createDemoServiceRecords() {
       transfer(
         '1',
         'TRF-2026-0311',
-        '2554',
+        '9008',
         {
           jobTitleCode: 'MACHINE_OPERATOR',
           departmentCode: 'INJECTION',
@@ -448,7 +448,7 @@ export function createDemoServiceRecords() {
       transfer(
         '2',
         'TRF-2026-0314',
-        '2557',
+        '9004',
         {
           jobTitleCode: 'MOULDING_TECHNICIAN',
           departmentCode: 'MAINTENANCE',
@@ -464,7 +464,7 @@ export function createDemoServiceRecords() {
       transfer(
         '3',
         'TRF-2026-0318',
-        '2561',
+        '9003',
         { jobTitleCode: 'SALES_LEADER', departmentCode: 'SALES', sectionCode: 'KEY_ACCOUNTS' },
         '2026-12-01',
         'D-1011',
@@ -478,7 +478,7 @@ export function createDemoServiceRecords() {
       request(
         '1',
         'PCR-2026-1042',
-        '2561',
+        '9003',
         '2026-11-01',
         { positionCode: 'SALES_LEADER', basic: 8200, house: 2050, transport: 820, gradeCode: 'G7' },
         'SUBMITTED',
@@ -487,7 +487,7 @@ export function createDemoServiceRecords() {
       request(
         '2',
         'PCR-2026-1047',
-        '2557',
+        '9004',
         '2026-11-01',
         { familyStatusCode: 'MARRIED_WITH_FAMILY', house: 1150 },
         'APPROVED',
@@ -496,7 +496,7 @@ export function createDemoServiceRecords() {
       request(
         '3',
         'PCR-2026-1051',
-        '0961',
+        '9006',
         '2026-12-01',
         { basic: 6000, house: 1500, transport: 600 },
         'DRAFT',
@@ -505,7 +505,7 @@ export function createDemoServiceRecords() {
       request(
         '4',
         'PCR-2026-1053',
-        '2559',
+        '9007',
         '2026-11-15',
         {
           positionCode: 'SENIOR_ACCOUNTANT',

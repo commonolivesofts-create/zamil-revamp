@@ -40,7 +40,7 @@
 
 People without an email address in the employee master are skipped.
 
-> **Data to fix before go-live.** On TEST, MAHMOOD, MOHAMMAD (1653) has the address `bilal.tariq@…` in the employee master, so his task emails would reach another person. Check approvers' addresses in the employee master before a form goes live.
+> **Data to fix before go-live.** On TEST, TEST, MANAGER (1653) has the address `bilal.tariq@…` in the employee master, so his task emails would reach another person. Check approvers' addresses in the employee master before a form goes live.
 
 ## Emails and reminders page
 

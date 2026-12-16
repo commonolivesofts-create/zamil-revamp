@@ -9,7 +9,7 @@ import { csvCell, toCsv } from '../src/modules/workflow-manager-v2/runtime/monit
 import { defaultLevel } from '../src/modules/workflow-manager-v2/workflows/workflowModel.js';
 import { setupLiveForm } from './helpers/wf2Live.js';
 
-// Supervisor, then Bader (may return), then Bader again (skipped as the same approver).
+// Supervisor, then Supervisor (may return), then Supervisor again (skipped as the same approver).
 const levels = (n) => [
   { ...defaultLevel('l1', 'Direct supervisor'), actions: ['APPROVE', 'REJECT', 'RETURN'] },
   {
@@ -138,7 +138,7 @@ describe('V2 monitoring and export (E6)', () => {
     ).toISOString();
     const all = ok(await f.get('/monitor/requests', 'monitor'));
     assert.equal(all.length, 2);
-    assert.equal(all[0].waitingFor, 'Mahmood User');
+    assert.equal(all[0].waitingFor, 'Manager User');
     const overdue = ok(await f.get('/monitor/requests?overdue=true', 'monitor'));
     assert.deepEqual(
       overdue.map((r) => r.instanceId),

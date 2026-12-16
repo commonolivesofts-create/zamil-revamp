@@ -54,7 +54,7 @@ const LEGACY_PR_LEVELS = [
   },
   {
     ...defaultLevel('hrManager', 'HR manager'),
-    approvers: [{ type: 'EMPLOYEE', employeeNumber: '1190', displayName: 'AL ESSA, SAAD' }],
+    approvers: [{ type: 'EMPLOYEE', employeeNumber: '1190', displayName: 'TEST, APPROVER' }],
     fyi: [{ type: 'REQUESTER' }],
   },
 ];
@@ -362,7 +362,7 @@ describe('V2 workflow designer API (M3)', () => {
     f.wf2.addObject('XXZP_FORM_A', TABLE);
     f.wf2.addObject('XXZP_FORM_B', TABLE);
     f.wf2.addPerson({ employeeNumber: '2280', fullName: 'HR APPROVER', hasAccount: true });
-    f.wf2.addPerson({ employeeNumber: '1190', fullName: 'AL ESSA, SAAD', hasAccount: false });
+    f.wf2.addPerson({ employeeNumber: '1190', fullName: 'ZZTEST, APPROVER', hasAccount: false });
     f.wf2.addRole({ roleCode: 'FIN_MGR', roleName: 'Finance Manager', memberCount: 2 });
   });
 
@@ -438,7 +438,7 @@ describe('V2 workflow designer API (M3)', () => {
       ),
     );
     assert.deepEqual(
-      ok(await f.get('/lookups/employees?search=essa')).map((e) => [
+      ok(await f.get('/lookups/employees?search=zztest')).map((e) => [
         e.employeeNumber,
         e.hasAccount,
       ]),

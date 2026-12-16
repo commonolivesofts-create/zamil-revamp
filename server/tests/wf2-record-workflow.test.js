@@ -89,7 +89,7 @@ describe('V2 record workflow (any live form, no form code)', () => {
     assert.equal(done.state.phase, 'IN_PROCESS');
     assert.equal(done.state.canSubmit, false);
     assert.equal(done.state.latest.status, 'IN_PROCESS');
-    assert.deepEqual(done.state.latest.waitingOn, ['Mahmood User']);
+    assert.deepEqual(done.state.latest.waitingOn, ['Manager User']);
 
     const again = await f.send(
       'post',

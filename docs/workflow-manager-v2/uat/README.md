@@ -50,7 +50,7 @@ Branch `feat/workflow-manager-v2`. Delivered as slices M1–M7 (configuration) a
 
 1. **RBAC registration on TEST**: run `rbac-register --module=WORKFLOW_MANAGER_V2` from an interactive terminal, then grant the roles. Until then every V2 screen denies access.
 2. **Data:**
-   - provision an account for **1190 (AL ESSA, SAAD)**;
+   - provision an account for **1190 (TEST, APPROVER)**;
    - correct **1653's email** (it is another person's address);
    - clean placeholder entries such as "DIRECT MGR" from legacy approver lists before reusing them.
 3. **Form integration:** the Personnel Requisition team integrates the form (Guide 8). Until then, UAT Part B cannot run.

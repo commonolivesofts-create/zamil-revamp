@@ -3,10 +3,10 @@
 // the shell bundle every page downloads.
 
 export const PREVIEW_PROFILE = Object.freeze({
-  fullName: 'Zaid Sayyed',
-  employeeNumber: '2172',
-  username: 'ZAID.SAYYED',
-  email: 'patel.hussain@olivesofts.com',
+  fullName: 'Test Employee',
+  employeeNumber: '9001',
+  username: 'TEST.EMPLOYEE',
+  email: 'preview.employee@example.invalid',
   jobTitle: 'IT supervisor',
   department: 'IT Department',
 })
