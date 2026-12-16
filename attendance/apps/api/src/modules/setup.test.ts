@@ -252,7 +252,7 @@ describe('attendance importer', () => {
 describe('setup routes', () => {
   const admin = identity({ employeeNumber: '9001', userId: 1 });
 
-  it('lets every signed-in user change setup data, as in CI3 (no roles)', async () => {
+  it('lets a user with the setup grants change setup data', async () => {
     const { db, statements } = scriptedDb((s) =>
       s.sql.includes('COUNT(1)')
         ? [{ TOTAL: 0 }]

@@ -1,8 +1,9 @@
 // FR-SET-01/04/05: one header and tab bar for every setup page.
-import { useMemo, useState, type ReactNode } from 'react';
+import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet } from 'react-router';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { cn } from '../../lib/cn';
 
 export type SetupOutletContext = { setHeaderActions: (actions: ReactNode | null) => void };
@@ -57,7 +58,10 @@ export function SetupLayout() {
           ))}
         </ul>
       </nav>
-      <Outlet context={outletContext} />
+      {/* Setup tabs are lazy chunks: keep the tab bar while the next one loads. */}
+      <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+        <Outlet context={outletContext} />
+      </Suspense>
     </>
   );
 }

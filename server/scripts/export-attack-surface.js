@@ -139,7 +139,7 @@ export function renderAttackSurfaceMarkdown(inventory) {
     '|---|---|---|',
     '| Zamil Web SPA | `client/` | React 19 + Vite SPA; consumes `/api/v1/*` |',
     '| ExpenseHub | `expensehub/` | Separate app & API surface |',
-    '| TrainingHub | `traininghub/` | Separate origin; calls `/api/v1/auth/csrf` and `/api/v1/workflow-v2/hubs/training-requests` |',
+    '| TrainingHub | `traininghub/` | Separate origin; calls `/api/v1/auth/csrf` and `/api/v1/workflow-v2/hubs/{formCode}` (TRAINING_REQUEST) |',
     '| Attendance | `attendance/`, `zamil-attendance/` | Legacy/companion attendance modules |',
     '',
     '## Backend HTTP Entry Points',

@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { loadOpenApiSpec } from '../src/routes/docs.routes.js';
-import { createTrainingRequestWorkflowRouter } from '../src/modules/workflow-manager-v2/integration/trainingHub.js';
+import { createHubWorkflowRouter } from '../src/modules/workflow-manager-v2/integration/hubs/index.js';
 import { createWf2Router } from '../src/modules/workflow-manager-v2/wf2.routes.js';
 
 const BASE = '/api/v1/workflow-v2';
@@ -20,12 +20,12 @@ function servedRoutes() {
     authorize: () => noop,
     auditService: { recordIndependently: async () => {} },
   });
-  const trainingHubRouter = createTrainingRequestWorkflowRouter({
+  const hubRouter = createHubWorkflowRouter({
     db: {},
     runtime: {},
     authenticate: noop,
     auditService: { recordIndependently: async () => {} },
-    load: async () => ({}),
+    adapters: [],
   });
   const v2Routes = router.stack
     .filter((layer) => layer.route)
@@ -35,10 +35,13 @@ function servedRoutes() {
         BASE + layer.route.path.replace(/:([A-Za-z]+)/g, '{$1}'),
       ]),
     );
-  const hubRoutes = trainingHubRouter.stack
+  const hubRoutes = hubRouter.stack
     .filter((layer) => layer.route)
     .flatMap((layer) =>
-      Object.keys(layer.route.methods).map((method) => [method, `${BASE}/hubs/training-requests`]),
+      Object.keys(layer.route.methods).map((method) => [
+        method,
+        `${BASE}/hubs` + layer.route.path.replace(/:([A-Za-z]+)/g, '{$1}'),
+      ]),
     );
   return [...v2Routes, ...hubRoutes];
 }

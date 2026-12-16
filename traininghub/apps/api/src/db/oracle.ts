@@ -2,6 +2,7 @@
 // definitions: dates travel as 'YYYY-MM-DD', timestamps as UTC ISO strings, flags as 'Y'/'N'.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import oracledb from 'oracledb';
+import { ZAMIL_ROLE_CODE } from '@traininghub/shared';
 import type { AppConfig } from '../config';
 import { T, toSnake, type Col, type R, type TableKey } from './tables';
 import { UniqueViolation, type FindOptions, type Store, type Where } from './store';
@@ -60,7 +61,8 @@ function selectExpr(col: string, spec: Col): string {
 
 export class OracleStore implements Store {
   readonly kind = 'oracle' as const;
-  private pool: oracledb.Pool | undefined;
+  // The pending pool, shared by concurrent first callers (one pool, never one per caller).
+  private pool: Promise<oracledb.Pool> | undefined;
   private readonly als = new AsyncLocalStorage<oracledb.Connection>();
 
   constructor(
@@ -80,12 +82,18 @@ export class OracleStore implements Store {
 
   async getPool(): Promise<oracledb.Pool> {
     if (!this.settings) throw new Error('A borrowed Oracle connection must stay in its transaction.');
-    this.pool ??= await oracledb.createPool({
-      ...connectAttrs(this.settings),
-      poolMin: this.settings.poolMin,
-      poolMax: this.settings.poolMax,
-      poolIncrement: 1,
-    });
+    this.pool ??= oracledb
+      .createPool({
+        ...connectAttrs(this.settings),
+        poolMin: this.settings.poolMin,
+        poolMax: this.settings.poolMax,
+        // Grow two connections at a time: a page load fires several reads in parallel.
+        poolIncrement: 2,
+      })
+      .catch((error: unknown) => {
+        this.pool = undefined; // let the next caller retry
+        throw error;
+      });
     return this.pool;
   }
 
@@ -106,6 +114,43 @@ export class OracleStore implements Store {
       if (e.errorNum === 1)
         throw new UniqueViolation(sql.match(/(?:INTO|UPDATE|MERGE INTO)\s+(\w+)/)?.[1] ?? '?', []);
       throw err;
+    }
+  }
+
+  /**
+   * TrainingHub role members, read from Security Administration (the Zamil roles that stand for
+   * the hub roles; the same membership Workflow Manager V2 resolves). Returns null where the Zamil
+   * schema is absent (standalone installation), so the caller falls back to the local table.
+   */
+  async zamilRoleMembers(): Promise<{ personId: number; roleCode: string }[]> {
+    const codes = Object.entries(ZAMIL_ROLE_CODE);
+    const binds: Binds = {};
+    const cases = codes
+      .map(([hub, zamil], i) => {
+        binds[`z${i}`] = zamil;
+        binds[`h${i}`] = hub;
+        return `WHEN :z${i} THEN :h${i}`;
+      })
+      .join(' ');
+    const list = codes.map((_, i) => `:z${i}`).join(', ');
+    try {
+      const result = await this.exec<{ PERSON_ID: number; ROLE_CODE: string }>(
+        `SELECT DISTINCT t.person_id, CASE r.role_code ${cases} END AS role_code
+           FROM ${this.tableName('employees')} t
+           JOIN xx_zrv_users u ON u.employee_number = t.person_number AND u.account_status = 'ACTIVE'
+           JOIN xx_zrv_user_roles ur ON ur.user_id = u.user_id AND ur.is_active = 1
+                AND (ur.expires_at IS NULL OR ur.expires_at > SYSTIMESTAMP)
+           JOIN xx_zrv_roles r ON r.role_id = ur.role_id AND r.is_active = 1
+          WHERE r.role_code IN (${list})`,
+        binds,
+      );
+      return (result.rows ?? []).map((r) => ({ personId: Number(r.PERSON_ID), roleCode: r.ROLE_CODE }));
+    } catch (error) {
+      // Fail closed (secure defaults): in Oracle mode the roles live only in Security
+      // Administration. If its tables cannot be read, nobody holds a role (role steps wait and
+      // the start-up check warns) rather than routing approvals from the retired local table.
+      if ((error as { errorNum?: number }).errorNum === 942) return [];
+      throw error;
     }
   }
 
@@ -282,7 +327,8 @@ export class OracleStore implements Store {
   }
 
   async close() {
-    await this.pool?.close(10);
+    const pool = this.pool;
     this.pool = undefined;
+    await (await pool?.catch(() => undefined))?.close(10);
   }
 }

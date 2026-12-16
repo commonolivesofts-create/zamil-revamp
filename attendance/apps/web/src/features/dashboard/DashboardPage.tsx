@@ -102,7 +102,7 @@ function Overview({ data }: { data: Dashboard }) {
                 label: 'Attendance processed',
                 detail: `${p.processedEmployees} of ${p.assignedEmployees} employees`,
                 value: p.coverage,
-                href: '/processattendance',
+                href: '/report/attendance-card',
                 suffix: '%',
                 done: ready,
               },

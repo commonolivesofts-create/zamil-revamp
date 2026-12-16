@@ -286,9 +286,19 @@ export const ROLE_ASSIGNMENTS: Assignment[] = [
   ['1006', 'ACCOUNTANT', 'FPP'],
   ['1006', 'ACCOUNTANT', 'IPP', true],
   ['1006', 'ACCOUNTANT', 'APP', true],
-  ['1007', 'FINANCE_AP', null],
-  ['1008', 'PETTY_CASHIER', null],
-  ['1009', 'SYS_ADMIN', null],
+];
+
+/**
+ * Business-unit scope of the Finance and admin personas (2026-12-16): the same business units
+ * their former Finance AP / Accountant / System Admin role grants covered (backups included).
+ */
+export const BU_SCOPES: [personNumber: string, bu: BusinessUnit | null][] = [
+  ['1005', 'IPP'],
+  ['1005', 'APP'],
+  ['1005', 'FPP'],
+  ['1006', null],
+  ['1007', null],
+  ['1009', null],
 ];
 
 export const ROLE_START_DATE = '2026-01-01';

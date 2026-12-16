@@ -6,6 +6,7 @@ import {
   timesheetListQuerySchema,
   type TimesheetFilters,
   type TimesheetRow,
+  PERMISSIONS,
 } from '@attendance/shared';
 import { clean, type Db, type Row } from '../../db/oracle';
 import { containsCi, equals, fromDay, toDay, type ListSpec } from '../../db/sql';
@@ -97,6 +98,7 @@ export function timesheetRoutes(deps: {
 }): Router {
   return reportRoutes({
     path: '/timesheet',
+    permissions: { view: PERMISSIONS.TIMESHEET_VIEW, export: PERMISSIONS.TIMESHEET_EXPORT },
     listSchema: timesheetListQuerySchema,
     repository: deps.list,
     csv: { ...TIMESHEET_EXPORT, exportSchema: timesheetExportQuerySchema },

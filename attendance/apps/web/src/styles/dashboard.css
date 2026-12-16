@@ -761,7 +761,8 @@ html.dark .zat-report {
   background: color-mix(in srgb, var(--zp-watch) 16%, transparent);
 }
 
-.zat-pulse-steps a {
+.zat-pulse-steps a,
+.zat-pulse-steps__row {
   display: flex;
   align-items: center;
   justify-content: space-between;

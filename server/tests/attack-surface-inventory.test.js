@@ -21,7 +21,7 @@ describe('attack surface inventory', () => {
       'GET /api/v1/users',
       'GET /api/v1/access-control/roles',
       'GET /api/v1/workflow-v2/workflows',
-      'POST /api/v1/workflow-v2/hubs/training-requests',
+      'POST /api/v1/workflow-v2/hubs/{formCode}',
     ]) {
       assert.ok(keys.has(expected), `Expected entry point in inventory: ${expected}`);
     }

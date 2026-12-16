@@ -1,9 +1,10 @@
 // Maps a Zamil employee number to the attendance identity in XX_DIGI_EMP_MASTER, as CI3's
-// MY_Controller did. There are no roles: like CI3, every signed-in employee can use every page.
+// MY_Controller did. Access comes from Security Administration (ATTENDANCE permissions, read
+// through packages/hub-kit), not from this table.
 import type { Me } from '@attendance/shared';
 import { num, str, type Db } from '../db/oracle';
 
-export type Identity = Me;
+export type Identity = Omit<Me, 'permissions'>;
 
 export interface IdentityRepository {
   findByEmployeeNumber(employeeNumber: string): Promise<Identity | null>;
@@ -38,4 +39,7 @@ const IDENTITY_SQL = `
    ORDER BY CASE WHEN e.CURRENT_EMP_FLAG = 'Y' THEN 0 ELSE 1 END, e.USER_ID DESC
    FETCH FIRST 1 ROW ONLY`;
 
-export const toMe = (identity: Identity): Me => ({ ...identity });
+export const toMe = (identity: Identity, permissions: readonly string[]): Me => ({
+  ...identity,
+  permissions: [...permissions],
+});

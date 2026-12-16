@@ -2,7 +2,8 @@ import { ArrowUpRight, CheckCircle2, Clock3, ListChecks, Search, Send } from 'lu
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import type { TrainingRequest } from '@traininghub/shared';
-import { hasRole, useGet, useMe } from '../lib/data';
+import { PERMISSIONS } from '@traininghub/shared';
+import { can, useGet, useMe } from '../lib/data';
 import { fmtDate, fmtDateY, sar } from '../lib/format';
 import {
   Alert,
@@ -26,9 +27,7 @@ export default function MyRequests() {
   const scopes = [
     { value: 'mine' as const, label: 'Mine' },
     ...(me.hasTeam ? [{ value: 'team' as const, label: 'My team' }] : []),
-    ...(hasRole(me, 'HR_ADMIN', 'HR_LEAD', 'FINANCE')
-      ? [{ value: 'all' as const, label: 'All requests' }]
-      : []),
+    ...(can(me, PERMISSIONS.REQUESTS_VIEW) ? [{ value: 'all' as const, label: 'All requests' }] : []),
   ];
   const [scope, setScope] = useState<'mine' | 'team' | 'all'>('mine');
   const [status, setStatus] = useState('open');

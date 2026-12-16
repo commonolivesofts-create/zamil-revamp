@@ -26,9 +26,10 @@ and **looks exactly like the main Zamil Digitalization client** ([`../client/`](
    tokens, no new UI framework.
 5. **No secrets in git.** All credentials live in `attendance/.env` (git-ignored); `.env.example`
    documents the keys.
-6. **Only the design changes.** Behaviour, access and data stay exactly as in CI3: no roles, no new
-   rules, same defaults, same exports. The only exceptions are fixes for real CI3 bugs that saved wrong
-   data or broke pages; each one is listed in the parity reports.
+6. **Only the design changes.** Behaviour and data stay exactly as in CI3: no new rules, same
+   defaults, same exports. The only exceptions are fixes for real CI3 bugs that saved wrong data or
+   broke pages; each one is listed in the parity reports. **Access is the exception since
+   2026-12-16:** it comes from Security Administration (see Access below).
 
 ## Architecture
 
@@ -91,11 +92,14 @@ The app has no login page. It reuses the Zamil session, exactly like TrainingHub
 5. Signing out revokes the central Zamil session (`/auth/csrf` then `/auth/logout`) and returns to the
    Zamil login. Port `7388` is added to the hub port list in `lib/zamil-login.ts`.
 
-The source to reuse is `traininghub/apps/api/src/auth/{zamil-sso,session}.ts`. Moving it into a package
-shared by all three hubs is a later step that needs architecture approval.
+The Zamil sign-in and permission code is shared by all three hubs in `packages/hub-kit`
+(`attendance/apps/api/src/auth/zamil.ts` configures it).
 
-**Access** is the same as CI3: every employee signed in through Zamil can open every page and change
-every record. There are no roles.
+**Access** comes from Security Administration (changed 2026-12-16; CI3 had no roles). Opening the
+system needs `ATTENDANCE.HUB:VIEW`; that alone gives line managers the Manager View for their own
+team. Every other page, export and change needs its own `ATTENDANCE.*` permission. The catalogue is
+in `attendance/packages/shared/src/permissions.ts` and the starter roles in
+`server/database-changes/20261216_attendance_roles/`. Details: `docs/server/rbac-hubs.md`.
 
 ## Databases
 
@@ -255,7 +259,7 @@ One Zamil login serves both apps. Each difference is recorded as **Same**, **Des
 | Issue                                                                                                 | CI3 location                                                                 | Plan                                                              |
 | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | Payroll period defined four different ways                                                            | Dashboard, Manager, Leave, Timesheet/Payroll JS                              | One shared `payrollPeriod()` (21st to 20th)                       |
-| No roles or permissions; CSRF off                                                                     | whole app                                                                    | Same access as CI3 (no roles); CSRF header                        |
+| No roles or permissions; CSRF off                                                                     | whole app                                                                    | Security Administration permissions (2026-12-16); CSRF header     |
 | Manager Approve/Deny buttons never rendered                                                           | `views/pages/manager/index.php`, `mgrDecideAbsence()`                        | Fixed in phase 7: buttons wired, own team only                    |
 | High-overtime alert compares hours with a 120-minute threshold                                        | `Alerts_exceptions_model::build_query`                                       | Fixed in phase 6: compared in minutes                             |
 | Daily Attendance `status` filter ignored; summary loads every row                                     | `Daily_attendance_model`                                                     | Phase 7: no status filter on the CI3 page; summary counted in SQL |

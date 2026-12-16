@@ -19,8 +19,10 @@ import {
   type ContractorSummaryResult,
   type ContractorSummaryRow,
   type MutationResult,
+  PERMISSIONS,
 } from '@attendance/shared';
-import { authOf, requireAuth } from '../../auth/middleware';
+import { authOf } from '../../auth/middleware';
+import { requirePermission } from '../../auth/permissions';
 import { dash, dMY, sendCsv, type CsvExport } from '../../lib/csv';
 import { AppError } from '../../lib/errors';
 import { body, idParam } from '../http';
@@ -144,131 +146,182 @@ export function contractorRoutes(deps: {
   router.use(
     reportRoutes({
       path: '/contractors',
+      permissions: { view: PERMISSIONS.CONTRACTORS_VIEW, export: PERMISSIONS.CONTRACTORS_EXPORT },
       listSchema: contractorListQuerySchema,
       repository: contractors,
       csv: { ...CONTRACTOR_EXPORT, exportSchema: contractorExportQuerySchema },
     }),
   );
 
-  router.get('/contractors/choices', requireAuth, async (_req, res) => {
-    res.json(await contractors.choices());
-  });
+  router.get(
+    '/contractors/choices',
+    requirePermission(PERMISSIONS.CONTRACTORS_VIEW),
+    async (_req, res) => {
+      res.json(await contractors.choices());
+    },
+  );
 
-  router.get('/contractors/lookup', requireAuth, async (req, res) => {
-    const conNumber = typeof req.query.conNumber === 'string' ? req.query.conNumber.trim() : '';
-    if (!conNumber) throw new AppError('VALIDATION', 'Contractor number is required.');
-    const contractor = await contractors.findByNumber(conNumber);
-    if (!contractor) throw new AppError('NOT_FOUND', 'Contractor not found.');
-    res.json({ message: 'Contractor fetched successfully.', contractor });
-  });
+  router.get(
+    '/contractors/lookup',
+    requirePermission(PERMISSIONS.CONTRACTORS_VIEW),
+    async (req, res) => {
+      const conNumber = typeof req.query.conNumber === 'string' ? req.query.conNumber.trim() : '';
+      if (!conNumber) throw new AppError('VALIDATION', 'Contractor number is required.');
+      const contractor = await contractors.findByNumber(conNumber);
+      if (!contractor) throw new AppError('NOT_FOUND', 'Contractor not found.');
+      res.json({ message: 'Contractor fetched successfully.', contractor });
+    },
+  );
 
-  router.post('/contractors', requireAuth, async (req, res) => {
-    const input = body(contractorInputSchema, req);
-    if (await contractors.numberExists(input.conNumber))
-      throw fieldError(
-        'conNumber',
-        'The Contractor Number already exists. Please use a unique value.',
-      );
-    const id = await contractors.insert(input, userIdOf(req));
-    res.status(201).json({
-      message: 'Contractor added successfully.',
-      contractor: await contractors.findById(id),
-    });
-  });
+  router.post(
+    '/contractors',
+    requirePermission(PERMISSIONS.CONTRACTORS_MANAGE),
+    async (req, res) => {
+      const input = body(contractorInputSchema, req);
+      if (await contractors.numberExists(input.conNumber))
+        throw fieldError(
+          'conNumber',
+          'The Contractor Number already exists. Please use a unique value.',
+        );
+      const id = await contractors.insert(input, userIdOf(req));
+      res.status(201).json({
+        message: 'Contractor added successfully.',
+        contractor: await contractors.findById(id),
+      });
+    },
+  );
 
-  router.put('/contractors/:id', requireAuth, async (req, res) => {
-    const id = idParam(req, 'Contractor not found.');
-    const input = body(contractorInputSchema, req);
-    if (await contractors.numberExists(input.conNumber, id))
-      throw fieldError(
-        'conNumber',
-        'The Contractor Number already exists. Please use a unique value.',
-      );
-    const result = await contractors.update(id, input, userIdOf(req));
-    if (!result.found) throw new AppError('NOT_FOUND', 'Contractor not found.');
-    const response: MutationResult = {
-      message: result.changed ? 'Contractor updated successfully.' : 'No changes detected.',
-    };
-    res.json(response);
-  });
+  router.put(
+    '/contractors/:id',
+    requirePermission(PERMISSIONS.CONTRACTORS_MANAGE),
+    async (req, res) => {
+      const id = idParam(req, 'Contractor not found.');
+      const input = body(contractorInputSchema, req);
+      if (await contractors.numberExists(input.conNumber, id))
+        throw fieldError(
+          'conNumber',
+          'The Contractor Number already exists. Please use a unique value.',
+        );
+      const result = await contractors.update(id, input, userIdOf(req));
+      if (!result.found) throw new AppError('NOT_FOUND', 'Contractor not found.');
+      const response: MutationResult = {
+        message: result.changed ? 'Contractor updated successfully.' : 'No changes detected.',
+      };
+      res.json(response);
+    },
+  );
 
-  router.delete('/contractors/:id', requireAuth, async (req, res) => {
-    const id = idParam(req, 'Contractor not found.');
-    if (!(await contractors.findById(id))) throw new AppError('NOT_FOUND', 'Contractor not found.');
-    await contractors.remove(id);
-    const response: MutationResult = { message: 'Contractor deleted successfully.' };
-    res.json(response);
-  });
+  router.delete(
+    '/contractors/:id',
+    requirePermission(PERMISSIONS.CONTRACTORS_MANAGE),
+    async (req, res) => {
+      const id = idParam(req, 'Contractor not found.');
+      if (!(await contractors.findById(id)))
+        throw new AppError('NOT_FOUND', 'Contractor not found.');
+      await contractors.remove(id);
+      const response: MutationResult = { message: 'Contractor deleted successfully.' };
+      res.json(response);
+    },
+  );
 
   /* ---- contractor employees ---- */
   router.use(
     reportRoutes({
       path: '/contractor-employees',
+      permissions: { view: PERMISSIONS.CONTRACTORS_VIEW, export: PERMISSIONS.CONTRACTORS_EXPORT },
       listSchema: conEmployeeListQuerySchema,
       repository: employees,
       csv: { ...CON_EMPLOYEE_EXPORT, exportSchema: conEmployeeExportQuerySchema },
     }),
   );
 
-  router.get('/contractor-employees/options', requireAuth, async (_req, res) => {
-    const [options, choices] = await Promise.all([employees.options(), contractors.choices()]);
-    res.json({ ...options, contractors: choices });
-  });
+  router.get(
+    '/contractor-employees/options',
+    requirePermission(PERMISSIONS.CONTRACTORS_VIEW),
+    async (_req, res) => {
+      const [options, choices] = await Promise.all([employees.options(), contractors.choices()]);
+      res.json({ ...options, contractors: choices });
+    },
+  );
 
   const checkContractor = async (conNumber: string) => {
     if (!(await contractors.findByNumber(conNumber)))
       throw fieldError('conNumber', 'The selected Contractor does not exist.');
   };
 
-  router.post('/contractor-employees', requireAuth, async (req, res) => {
-    const input = body(conEmployeeInputSchema, req);
-    await checkContractor(input.conNumber);
-    const id = await employees.insert(input, userIdOf(req));
-    res
-      .status(201)
-      .json({ message: 'Employee added successfully.', employee: await employees.findById(id) });
-  });
+  router.post(
+    '/contractor-employees',
+    requirePermission(PERMISSIONS.CONTRACTORS_MANAGE),
+    async (req, res) => {
+      const input = body(conEmployeeInputSchema, req);
+      await checkContractor(input.conNumber);
+      const id = await employees.insert(input, userIdOf(req));
+      res
+        .status(201)
+        .json({ message: 'Employee added successfully.', employee: await employees.findById(id) });
+    },
+  );
 
-  router.put('/contractor-employees/:id', requireAuth, async (req, res) => {
-    const id = idParam(req, 'Employee not found.');
-    const input = body(conEmployeeInputSchema, req);
-    await checkContractor(input.conNumber);
-    const result = await employees.update(id, input, userIdOf(req));
-    if (!result.found) throw new AppError('NOT_FOUND', 'Employee not found.');
-    const response: MutationResult = {
-      message: result.changed ? 'Employee updated successfully.' : 'No changes detected.',
-    };
-    res.json(response);
-  });
+  router.put(
+    '/contractor-employees/:id',
+    requirePermission(PERMISSIONS.CONTRACTORS_MANAGE),
+    async (req, res) => {
+      const id = idParam(req, 'Employee not found.');
+      const input = body(conEmployeeInputSchema, req);
+      await checkContractor(input.conNumber);
+      const result = await employees.update(id, input, userIdOf(req));
+      if (!result.found) throw new AppError('NOT_FOUND', 'Employee not found.');
+      const response: MutationResult = {
+        message: result.changed ? 'Employee updated successfully.' : 'No changes detected.',
+      };
+      res.json(response);
+    },
+  );
 
-  router.delete('/contractor-employees/:id', requireAuth, async (req, res) => {
-    const id = idParam(req, 'Employee not found.');
-    if (!(await employees.findById(id))) throw new AppError('NOT_FOUND', 'Employee not found.');
-    await employees.remove(id);
-    const response: MutationResult = { message: 'Employee deleted successfully.' };
-    res.json(response);
-  });
+  router.delete(
+    '/contractor-employees/:id',
+    requirePermission(PERMISSIONS.CONTRACTORS_MANAGE),
+    async (req, res) => {
+      const id = idParam(req, 'Employee not found.');
+      if (!(await employees.findById(id))) throw new AppError('NOT_FOUND', 'Employee not found.');
+      await employees.remove(id);
+      const response: MutationResult = { message: 'Employee deleted successfully.' };
+      res.json(response);
+    },
+  );
 
   /* ---- contractor summary ---- */
-  router.get('/contractor-summary/options', requireAuth, async (_req, res) => {
-    res.json(await summary.options());
-  });
+  router.get(
+    '/contractor-summary/options',
+    requirePermission(PERMISSIONS.CONTRACTOR_SUMMARY_VIEW),
+    async (_req, res) => {
+      res.json(await summary.options());
+    },
+  );
 
-  router.post('/contractor-summary/run', requireAuth, async (req, res) => {
-    const q = resolveSummary(req.body?.filters ?? req.body);
-    const [rows, stats, records] = await Promise.all([
-      summary.summary(q),
-      summary.stats(q),
-      summary.detail(q),
-    ]);
-    const result: ContractorSummaryResult = { filters: q, summary: rows, stats, records };
-    res.json(result);
-  });
+  router.post(
+    '/contractor-summary/run',
+    requirePermission(PERMISSIONS.CONTRACTOR_SUMMARY_VIEW),
+    async (req, res) => {
+      const q = resolveSummary(req.body?.filters ?? req.body);
+      const [rows, stats, records] = await Promise.all([
+        summary.summary(q),
+        summary.stats(q),
+        summary.detail(q),
+      ]);
+      const result: ContractorSummaryResult = { filters: q, summary: rows, stats, records };
+      res.json(result);
+    },
+  );
 
-  router.post('/contractor-summary/export', requireAuth, async (req, res) => {
-    const q = resolveSummary(req.body?.filters ?? req.body);
-    sendCsv(res, CONTRACTOR_SUMMARY_EXPORT, await summary.summary(q));
-  });
+  router.post(
+    '/contractor-summary/export',
+    requirePermission(PERMISSIONS.CONTRACTOR_SUMMARY_VIEW, PERMISSIONS.CONTRACTOR_SUMMARY_EXPORT),
+    async (req, res) => {
+      const q = resolveSummary(req.body?.filters ?? req.body);
+      sendCsv(res, CONTRACTOR_SUMMARY_EXPORT, await summary.summary(q));
+    },
+  );
 
   return router;
 }

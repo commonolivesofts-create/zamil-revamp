@@ -1,5 +1,10 @@
 // Employee Details (CI3 /report/employee-details): current employees from XX_DIGI_EMP_MASTER.
-import { employeePageSchema, type EmployeeFilters, type EmployeeRow } from '@attendance/shared';
+import {
+  employeePageSchema,
+  type EmployeeFilters,
+  type EmployeeRow,
+  PERMISSIONS,
+} from '@attendance/shared';
 import { ReportPage } from '../../components/report/ReportPage';
 import type { ReportConfig } from '../../components/report/types';
 import { display, formatIsoDate } from '../../lib/format';
@@ -41,6 +46,7 @@ const config: ReportConfig<Filters, EmployeeRow> = {
     { key: 'joiningDate', label: 'Joining Date', render: (row) => formatIsoDate(row.joiningDate) },
   ],
   rowKey: (row, index) => `${row.employeeNumber ?? ''}-${row.userId ?? index}`,
+  exportPermission: PERMISSIONS.EMPLOYEE_DETAILS_EXPORT,
   emptyMessage: 'No employees match the selected filters.',
   filterChips: true,
 };

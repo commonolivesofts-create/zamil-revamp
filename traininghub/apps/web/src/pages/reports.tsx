@@ -1,6 +1,7 @@
 import { Download } from 'lucide-react';
 import { REQUEST_STATUS_LABEL, type RequestStatus } from '@traininghub/shared';
-import { useGet, useMe, hasRole } from '../lib/data';
+import { PERMISSIONS } from '@traininghub/shared';
+import { can, useGet, useMe } from '../lib/data';
 import { Alert, Card, CardHead, Empty, Kpi, Meter, PageHeader, Skeleton, StatusChip } from '../components/ui';
 
 interface Rep {
@@ -45,7 +46,7 @@ export default function Reports() {
         title="Reports"
         sub={`${d.scope} · Live view of requests, attendance, exams and assessments.`}
         actions={
-          hasRole(me, 'HR_ADMIN', 'HR_LEAD', 'FINANCE') && (
+          can(me, PERMISSIONS.REPORTS_EXPORT) && (
             <a
               href="/api/v1/reports/requests.csv"
               className="th-reports__export inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3.5 text-[12.5px] font-semibold hover:bg-hover"

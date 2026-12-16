@@ -10,9 +10,9 @@ import { registerRequisitionWorkflow } from '../../modules/hr/recruitment/person
 import { registerOrientationTrainingWorkflow } from '../../modules/hr/recruitment/orientation-training/orientationTraining.workflow.js';
 import { registerProbationEvaluationWorkflow } from '../../modules/hr/recruitment/probation-evaluation/probationEvaluation.workflow.js';
 import {
-  createTrainingRequestWorkflowRouter,
-  registerTrainingRequestWorkflow,
-} from '../../modules/workflow-manager-v2/integration/trainingHub.js';
+  createHubWorkflowRouter,
+  registerHubWorkflows,
+} from '../../modules/workflow-manager-v2/integration/hubs/index.js';
 
 /**
  * Prepares the shared Workflow Manager V2 runtime (for form integrations such as requisitions)
@@ -40,7 +40,7 @@ export function prepareWorkflowIntegration(appConfig, deps, shared) {
       emailsInBackground: wf2EmailsInBackground,
     });
   if (!deps.wf2FormHandlers) {
-    registerTrainingRequestWorkflow();
+    registerHubWorkflows();
     registerRequisitionWorkflow({ runtime: wf2Runtime });
     registerOrientationTrainingWorkflow({
       runtime: wf2Runtime,
@@ -59,8 +59,8 @@ export function prepareWorkflowIntegration(appConfig, deps, shared) {
   function mountWorkflowRoutes(router) {
     if (!deps.wf2FormHandlers) {
       router.use(
-        '/workflow-v2/hubs/training-requests',
-        createTrainingRequestWorkflowRouter({
+        '/workflow-v2/hubs',
+        createHubWorkflowRouter({
           db,
           runtime: wf2Runtime,
           authenticate,

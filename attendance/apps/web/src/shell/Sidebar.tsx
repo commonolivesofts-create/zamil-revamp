@@ -1,10 +1,11 @@
 // Primary navigation. Markup and classes mirror client/src/components/layout/Sidebar.jsx
 // (sidebar-domain sections, hover-expand in icon mode, mobile drawer) so the Orvexa sidebar CSS
 // renders it identically.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { OrvexaIcon } from '../components/OrvexaIcon';
-import { BUILT_PAGES, NAVIGATION, sectionOf, type NavSection } from '../app/navigation';
+import { allowedNavigation, BUILT_PAGES, sectionOf, type NavSection } from '../app/navigation';
+import { useMe } from '../app/session';
 
 const isMobileViewport = () =>
   typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches;
@@ -100,7 +101,9 @@ export function Sidebar({
     if (activeSection) setOpenSection(activeSection);
   }, [activeSection]);
 
-  const sections = NAVIGATION;
+  // Only the pages the user may open (Security Administration permissions).
+  const { permissions } = useMe();
+  const sections = useMemo(() => allowedNavigation(permissions), [permissions]);
 
   const navigate = () => {
     setHoverOpen(false);

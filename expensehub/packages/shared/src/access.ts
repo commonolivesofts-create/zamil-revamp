@@ -1,5 +1,6 @@
-// Implements: TRD §5 roles, PRD §2. Capabilities = what the signed-in user may do; the API
-// enforces them and the web builds its menu from the same list (UI-UX §3: no role switcher).
+// Implements: TRD §5 roles, PRD §2. Capabilities = the approval routing the signed-in user takes
+// part in (line manager, approval-step roles). Functions are EXPENSE_HUB permissions
+// (permissions.ts). UI-UX §3: no role switcher.
 import { ASSIGNABLE_ROLES, type AssignableRole } from './reference';
 
 /** EMPLOYEE is implicit; LINE_MANAGER comes from the HCM hierarchy (has active reports). */
@@ -11,12 +12,6 @@ export const APPROVER_ROLES = [
   'APPROVER_HR',
   'APPROVER_FIN_MGR',
   'APPROVER_CEO',
-  'ACCOUNTANT',
-] as const satisfies readonly AssignableRole[];
-
-/** API §1 "Fin": Finance users see claims of their business units. */
-export const FINANCE_ROLES = [
-  'FINANCE_AP',
   'ACCOUNTANT',
 ] as const satisfies readonly AssignableRole[];
 

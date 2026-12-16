@@ -4,12 +4,18 @@ import { startJobs } from './jobs';
 import { createLogger } from './lib/logger';
 import { createServices } from './services';
 import { isEmpty, seedDemo, seedMaster } from './seed/seed';
-import { bootstrapAdmins, syncEmployees } from './integrations/fusion/sync';
+import { syncEmployees } from './integrations/fusion/sync';
+import { directory } from './domain/ctx';
 
 loadEnvFile();
 const config = loadConfig();
 const log = createLogger(config);
 const svc = createServices(config, log);
+if (!config.auth.zamil.enforceHubAccess) {
+  log.warn(
+    'ZAMIL_HUB_ACCESS_ENFORCED=false: every Zamil user can open TrainingHub (functions still need their own permissions). Grant TRAINING_HUB.HUB:VIEW in Security Administration, then remove this setting.',
+  );
+}
 
 async function prepare() {
   if (await isEmpty(svc.store)) {
@@ -21,7 +27,8 @@ async function prepare() {
       await syncEmployees(svc.ctx(null), svc.employees);
     } else log.warn('ADW schema has no master data yet — run: npm run db:seed');
   }
-  await bootstrapAdmins(svc.ctx(null));
+  // Warm the directory cache (and the database pool) so the first visitor does not pay for it.
+  await directory(svc.ctx(null));
 }
 
 prepare()

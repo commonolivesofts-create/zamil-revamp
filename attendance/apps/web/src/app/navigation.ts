@@ -1,12 +1,17 @@
 // The attendance menu, kept in the CI3 groups (views/includes/__sidebar.php) and paths so users
 // find everything where they expect it. `phase` is the README phase that rebuilds the page;
-// pages not rebuilt yet open a "planned" notice instead of fake data.
+// pages not rebuilt yet open a "planned" notice instead of fake data. `permission` lists the
+// Security Administration permissions that open the page (any one is enough); none means every
+// user of the attendance system (ATTENDANCE.HUB:VIEW).
+import { hasAny, PERMISSIONS as P, type Permission } from '@attendance/shared';
+
 export interface NavItem {
   id: string;
   label: string;
   path: string;
   icon: string;
   phase: number;
+  permission?: readonly Permission[];
 }
 
 export interface NavSection {
@@ -22,7 +27,14 @@ export const NAVIGATION: readonly NavSection[] = [
     label: 'Main',
     icon: 'layout-dashboard',
     items: [
-      { id: 'dashboard', label: 'Dashboard', path: '/', icon: 'layout-dashboard', phase: 6 },
+      {
+        id: 'dashboard',
+        label: 'Dashboard',
+        path: '/',
+        icon: 'layout-dashboard',
+        phase: 6,
+        permission: [P.DASHBOARD_VIEW],
+      },
       { id: 'manager', label: 'Manager View', path: '/manager', icon: 'users-round', phase: 7 },
       {
         id: 'leave-requests',
@@ -30,17 +42,40 @@ export const NAVIGATION: readonly NavSection[] = [
         path: '/leave-requests',
         icon: 'calendar-check',
         phase: 7,
+        permission: [P.LEAVE_REQUESTS_VIEW],
       },
-      { id: 'shifts', label: 'Shifts', path: '/shifts', icon: 'clock', phase: 3 },
+      {
+        id: 'shifts',
+        label: 'Shifts',
+        path: '/shifts',
+        icon: 'clock',
+        phase: 3,
+        permission: [P.SHIFTS_VIEW],
+      },
       {
         id: 'shift-details',
         label: 'Sub Shifts',
         path: '/shift-details',
         icon: 'calendar-range',
         phase: 3,
+        permission: [P.SHIFTS_VIEW],
       },
-      { id: 'timetable', label: 'TimeTable', path: '/timetable', icon: 'calendar-clock', phase: 3 },
-      { id: 'occasion', label: 'Occasion', path: '/occasion', icon: 'party-popper', phase: 3 },
+      {
+        id: 'timetable',
+        label: 'TimeTable',
+        path: '/timetable',
+        icon: 'calendar-clock',
+        phase: 3,
+        permission: [P.TIMETABLES_VIEW],
+      },
+      {
+        id: 'occasion',
+        label: 'Occasion',
+        path: '/occasion',
+        icon: 'party-popper',
+        phase: 3,
+        permission: [P.OCCASIONS_VIEW],
+      },
     ],
   },
   {
@@ -54,6 +89,7 @@ export const NAVIGATION: readonly NavSection[] = [
         path: '/daily-attendance',
         icon: 'fingerprint',
         phase: 7,
+        permission: [P.DAILY_ATTENDANCE_VIEW],
       },
       {
         id: 'alerts-exceptions',
@@ -61,6 +97,7 @@ export const NAVIGATION: readonly NavSection[] = [
         path: '/alerts-exceptions',
         icon: 'triangle-alert',
         phase: 6,
+        permission: [P.ALERTS_VIEW],
       },
       {
         id: 'employee-details',
@@ -68,6 +105,7 @@ export const NAVIGATION: readonly NavSection[] = [
         path: '/report/employee-details',
         icon: 'id-card',
         phase: 2,
+        permission: [P.EMPLOYEE_DETAILS_VIEW],
       },
       {
         id: 'absence',
@@ -75,6 +113,7 @@ export const NAVIGATION: readonly NavSection[] = [
         path: '/report/absence',
         icon: 'calendar-x',
         phase: 2,
+        permission: [P.ABSENCES_VIEW],
       },
       {
         id: 'attendance-card',
@@ -82,14 +121,23 @@ export const NAVIGATION: readonly NavSection[] = [
         path: '/report/attendance-card',
         icon: 'contact-round',
         phase: 4,
+        permission: [P.ATTENDANCE_CARD_VIEW],
       },
-      { id: 'timesheet', label: 'Timesheet', path: '/report/timesheet', icon: 'sheet', phase: 6 },
+      {
+        id: 'timesheet',
+        label: 'Timesheet',
+        path: '/report/timesheet',
+        icon: 'sheet',
+        phase: 6,
+        permission: [P.TIMESHEET_VIEW],
+      },
       {
         id: 'payroll-file',
         label: 'Payroll File',
         path: '/report/payroll-file',
         icon: 'banknote',
         phase: 6,
+        permission: [P.PAYROLL_FILE_VIEW],
       },
     ],
   },
@@ -98,13 +146,21 @@ export const NAVIGATION: readonly NavSection[] = [
     label: 'Contractors',
     icon: 'hard-hat',
     items: [
-      { id: 'contractor', label: 'Contractors', path: '/contractor', icon: 'building', phase: 8 },
+      {
+        id: 'contractor',
+        label: 'Contractors',
+        path: '/contractor',
+        icon: 'building',
+        phase: 8,
+        permission: [P.CONTRACTORS_VIEW],
+      },
       {
         id: 'contractor-employees',
         label: 'Contractor Employees',
         path: '/contractor/employees',
         icon: 'users',
         phase: 8,
+        permission: [P.CONTRACTORS_VIEW],
       },
       {
         id: 'contractor-summary',
@@ -112,6 +168,7 @@ export const NAVIGATION: readonly NavSection[] = [
         path: '/report/contractor-summary',
         icon: 'clipboard-list',
         phase: 8,
+        permission: [P.CONTRACTOR_SUMMARY_VIEW],
       },
     ],
   },
@@ -126,6 +183,7 @@ export const NAVIGATION: readonly NavSection[] = [
         path: '/interface',
         icon: 'upload',
         phase: 4,
+        permission: [P.ATTENDANCE_CARD_UPLOAD, P.PROCESSING_RUN],
       },
     ],
   },
@@ -169,6 +227,18 @@ export const BUILT_PAGES = new Set([
 ]);
 
 export const ALL_NAV_ITEMS: readonly NavItem[] = NAVIGATION.flatMap((section) => section.items);
+
+/** May the holder of these permissions open the page? */
+export const navAllowed = (item: NavItem, permissions: readonly string[]): boolean =>
+  !item.permission || hasAny(permissions, item.permission);
+
+/** The menu without the pages the user may not open (and without sections left empty). */
+export function allowedNavigation(permissions: readonly string[]): NavSection[] {
+  return NAVIGATION.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => navAllowed(item, permissions)),
+  })).filter((section) => section.items.length > 0);
+}
 
 export function findNavItem(pathname: string): NavItem | undefined {
   return ALL_NAV_ITEMS.find((item) => item.path === pathname);

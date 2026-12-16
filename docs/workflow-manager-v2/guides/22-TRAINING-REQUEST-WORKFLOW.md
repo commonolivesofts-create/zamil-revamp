@@ -7,10 +7,10 @@ This setup moves the existing Training Hub approval route—**the trainee’s di
 ## Before setup
 
 - Work in the intended **TEST** Workflow Manager V2 instance.
-- Confirm the server version running there includes the `TRAINING_REQUEST` form handler from `server/src/modules/workflow-manager-v2/integration/trainingHub.js` and that the Training Hub build includes the V2 submit adapter. Do not enable runtime while only this branch is available locally.
+- Confirm the server version running there includes the `TRAINING_REQUEST` hub adapter (`server/src/modules/workflow-manager-v2/integration/hubs/trainingRequest.adapter.js`, served at `POST /api/v1/workflow-v2/hubs/TRAINING_REQUEST`), and that Training Hub was built with `npm run build` (which also runs `npm run build:workflow` and writes `traininghub/apps/api/dist/workflow-v2.mjs`; the main server refuses to load hub TypeScript in production). Do not enable runtime while only this branch is available locally.
 - In **Workflow Manager V2 → Forms**, search for `TRAINING_REQUEST`. Reuse that form if it exists; do not create a duplicate code. Earlier inspection found no entry, but check the current TEST state.
 - Use **Forms → lookups → modules** to choose the module code that is actually registered for Training Hub. Do not invent a module code. If none exists, stop and ask the application administrator to register the module.
-- Confirm the existing Training Hub HR Lead assignments still resolve to active Zamil accounts in TEST. The V2 role is `TRAINING_HUB_HR_LEAD`, displayed as **Training Hub HR Lead**. Do not substitute the general `HR_LEAD` role or named people.
+- Confirm the Training Hub HR Lead role has active members in TEST (Security Administration → User roles; `server/database-changes/20261216_traininghub_roles` copies the former hub assignments). The V2 role is `TRAINING_HUB_HR_LEAD`, displayed as **Training Hub HR Lead**. Do not substitute the general `HR_LEAD` role or named people.
 - Confirm the TEST mapping dictionary exposes `TH_REQUESTS`, `TH_EMPLOYEES`, and `TH_SESSIONS`. If any object or required column is missing, stop and have the database owner check the schema grants; do not substitute the local approval tables.
 
 The source model is in [`traininghub/db/schema.sql`](../../../traininghub/db/schema.sql). Request submission and approval behavior is in [`requests.ts`](../../../traininghub/apps/api/src/domain/requests.ts), [`workflow.ts`](../../../traininghub/apps/api/src/domain/workflow.ts), and [`workflow-v2.ts`](../../../traininghub/apps/api/src/domain/workflow-v2.ts).

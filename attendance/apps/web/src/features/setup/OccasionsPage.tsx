@@ -1,4 +1,5 @@
 // Occasions (CI3 /occasion): public holidays and occasions, and the shifts they apply to.
+import { useCan } from '../../app/permissions';
 import { useState } from 'react';
 import {
   mutationResultSchema,
@@ -6,6 +7,7 @@ import {
   occasionPageSchema,
   type OccasionFilters,
   type OccasionRow,
+  PERMISSIONS,
 } from '@attendance/shared';
 import { ConfirmDialog } from '../../components/form/ConfirmDialog';
 import { FormDialog } from '../../components/form/FormDialog';
@@ -65,6 +67,7 @@ export default function OccasionsPage() {
   const shifts = useShiftChoices();
   const save = useSave(['occasions']);
   const [editing, setEditing] = useState<OccasionRow | 'new' | null>(null);
+  const canManage = useCan()(PERMISSIONS.OCCASIONS_MANAGE);
   const [deleting, setDeleting] = useState<OccasionRow | null>(null);
 
   const fields: readonly FormField<Values>[] = [
@@ -162,22 +165,26 @@ export default function OccasionsPage() {
       },
       { key: 'isActive', label: 'Is Active', render: (row) => <YesNoBadge value={row.isActive} /> },
       { key: 'createdAt', label: 'Created At', render: (row) => formatDateTime(row.createdAt) },
-      {
-        key: 'actions',
-        label: 'Action',
-        render: (row: OccasionRow) => (
-          <RowActions
-            label={`occasion ${row.occasionName ?? ''}`}
-            onEdit={() => setEditing(row)}
-            onDelete={() => setDeleting(row)}
-          />
-        ),
-      },
+      ...(canManage
+        ? [
+            {
+              key: 'actions',
+              label: 'Action',
+              render: (row: OccasionRow) => (
+                <RowActions
+                  label={`occasion ${row.occasionName ?? ''}`}
+                  onEdit={() => setEditing(row)}
+                  onDelete={() => setDeleting(row)}
+                />
+              ),
+            },
+          ]
+        : []),
     ],
     rowKey: (row) => String(row.occasionId),
     emptyMessage: 'No occasion data available.',
     filterChips: true,
-    headerActions: (
+    headerActions: canManage ? (
       <button
         type="button"
         className="zrv-ir-btn zrv-ir-btn--primary"
@@ -186,7 +193,7 @@ export default function OccasionsPage() {
         <OrvexaIcon name="plus" size={16} />
         Add Occasion
       </button>
-    ),
+    ) : undefined,
   };
 
   const isNew = editing === 'new';

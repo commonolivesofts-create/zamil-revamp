@@ -1,16 +1,19 @@
 // Setup: eligibility rules (correction 2), approval workflow (correction 3), delegations,
-// employees / roles / passwords, settings and the Fusion integration.
-import { ArrowDown, ArrowUp, Copy, KeyRound, Plus, RefreshCw, Save, Shield, Trash2, X } from 'lucide-react';
+// employees (roles shown read-only; granted in Security Administration), settings and the Fusion
+// integration.
+import { ArrowDown, ArrowUp, Plus, RefreshCw, Save, Shield, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   APPROVER_TYPE_LABEL,
   APPROVER_TYPES,
+  PERMISSIONS,
   ROLE_LABEL,
   ROLES,
   STEP_CONDITION_LABEL,
   STEP_CONDITIONS,
   type EligibilityRule,
   type EmployeeRow,
+  type Permission,
   type RoleCode,
   type SettingKey,
   type SyncRun,
@@ -19,7 +22,7 @@ import {
 } from '@traininghub/shared';
 import { api } from '../lib/api';
 import { cn } from '../lib/cn';
-import { useAction, useGet, useLookups } from '../lib/data';
+import { can, useAction, useGet, useLookups, useMe } from '../lib/data';
 import { fmtDateTime } from '../lib/format';
 import { PersonPicker } from '../components/domain';
 import {
@@ -28,9 +31,7 @@ import {
   Button,
   Card,
   CardHead,
-  Field,
   Input,
-  Modal,
   PageHeader,
   Segmented,
   Select,
@@ -44,8 +45,26 @@ import { zamilUrl } from '../lib/zamil-login';
 
 type Tab = 'rules' | 'workflow' | 'delegations' | 'people' | 'settings' | 'integration';
 
+const P = PERMISSIONS;
+
+/** Each tab with the permissions its API reads need (any one of them), matching routes.ts. */
+const TABS: { value: Tab; label: string; needs: readonly Permission[] | null }[] = [
+  { value: 'rules', label: 'Eligibility rules', needs: [P.SETUP_VIEW, P.SETUP_MANAGE] },
+  { value: 'workflow', label: 'Approval workflow', needs: [P.SETUP_VIEW, P.SETUP_MANAGE] },
+  { value: 'delegations', label: 'Delegations', needs: null },
+  { value: 'people', label: 'Employees & roles', needs: [P.DIRECTORY_VIEW] },
+  { value: 'settings', label: 'Settings', needs: [P.SETUP_VIEW, P.SETUP_MANAGE] },
+  { value: 'integration', label: 'Fusion integration', needs: [P.INTEGRATION_VIEW, P.INTEGRATION_RUN] },
+];
+
 export default function Setup() {
-  const [tab, setTab] = useState<Tab>('rules');
+  const me = useMe().data;
+  // Show only the tabs the API will serve (the API stays the authority): an HR lead with
+  // DIRECTORY:VIEW only no longer opens on a tab that answers 403.
+  const tabs = TABS.filter((t) => t.needs === null || can(me, ...t.needs));
+  const [chosen, setTab] = useState<Tab | null>(null);
+  // Delegations needs no grant, so the list is never empty.
+  const tab = tabs.find((t) => t.value === chosen)?.value ?? tabs[0]!.value;
   return (
     <div className="th-setup">
       <PageHeader
@@ -58,14 +77,7 @@ export default function Setup() {
         <Tabs
           value={tab}
           onChange={setTab}
-          tabs={[
-            { value: 'rules', label: 'Eligibility rules' },
-            { value: 'workflow', label: 'Approval workflow' },
-            { value: 'delegations', label: 'Delegations' },
-            { value: 'people', label: 'Employees & roles' },
-            { value: 'settings', label: 'Settings' },
-            { value: 'integration', label: 'Fusion integration' },
-          ]}
+          tabs={tabs.map(({ value, label }) => ({ value, label }))}
         />
       </div>
       <div className={`th-setup__content th-setup__content--${tab}`}>
@@ -469,8 +481,8 @@ function Workflow() {
           </Alert>
         ))}
         <Alert tone="info" title="How roles work">
-          A role step (e.g. HR Lead) goes to everyone with that role; the first to act decides. Assign roles
-          in Employees & roles.
+          A role step (e.g. HR Lead) goes to everyone with that role; the first to act decides. Roles are
+          granted in Security Administration (Training Hub roles).
         </Alert>
       </div>
     </div>
@@ -491,9 +503,10 @@ function Delegations() {
   );
 }
 
-/* ------------------------------ Employees, roles, passwords ------------------------------ */
+/* ------------------------------ Employees and roles ------------------------------ */
 
 function People() {
+  const me = useMe().data;
   const [q, setQ] = useState('');
   const [inactive, setInactive] = useState(false);
   const [roleOnly, setRoleOnly] = useState(false);
@@ -502,225 +515,106 @@ function People() {
     `/setup/employees?q=${encodeURIComponent(q)}${inactive ? '&inactive=1' : ''}`,
   );
   const L = useLookups();
-  const [temp, setTemp] = useState<{ name: string; number: string; pw: string } | null>(null);
-  const [grant, setGrant] = useState(false);
+  const canMap = can(me, PERMISSIONS.SETUP_MANAGE);
   const inv = [['employees'], ['lookups'], ['workflow'], ['me']];
-  const revoke = useAction((v: { personId: number; role: RoleCode }) => api.post('/setup/roles/revoke', v), {
-    success: 'Role removed',
-    invalidate: inv,
-  });
-  const add = useAction((v: { personId: number; role: RoleCode }) => api.post('/setup/roles', v), {
-    success: 'Role granted',
-    invalidate: inv,
-  });
   const setPos = useAction(
     (v: { personId: number; positionId: number | null }) =>
       api.put(`/setup/employees/${v.personId}/position`, { positionId: v.positionId }),
     { success: 'Position updated', invalidate: inv },
   );
-  const reset = useAction(
-    (p: EmployeeRow) =>
-      api
-        .post<{ temporaryPassword: string; personNumber: string }>('/setup/users/reset-password', {
-          personId: p.personId,
-        })
-        .then((r) => ({ ...r, name: p.fullName })),
-    {
-      onSuccess: (r) => setTemp({ name: r.name, number: r.personNumber, pw: r.temporaryPassword }),
-      invalidate: [['employees']],
-    },
-  );
   const rows = (list.data ?? []).filter((p) => !roleOnly || p.roles.length);
   return (
-    <>
-      <Card>
-        <CardHead
-          title="Employees (from Fusion)"
-          sub="Names, jobs and managers come from Fusion HCM. TrainingHub adds roles, position overrides and sign-in."
-          actions={
-            <>
-              <Input
-                className="h-8 w-56 py-1"
-                placeholder="Name, number, job…"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-              />
-              <label className="flex items-center gap-1.5 text-[12px]">
-                <Toggle checked={roleOnly} onChange={setRoleOnly} label="Only with roles" /> With roles
-              </label>
-              <label className="flex items-center gap-1.5 text-[12px]">
-                <Toggle checked={inactive} onChange={setInactive} label="Include inactive" /> Inactive
-              </label>
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => setGrant(true)}
-                icon={<Shield className="size-3.5" />}
-              >
-                Grant role
-              </Button>
-            </>
-          }
-        />
-        {!list.data ? (
-          list.error ? (
-            <Alert tone="bad" className="m-4">
-              {list.error.message}
-            </Alert>
-          ) : (
-            <SetupInlineLoading />
-          )
-        ) : (
-          <Table
-            pageSize={10}
-            pagerLabel="Employee setup pages"
-            head={['Employee', 'Fusion job / manager', 'Position', 'Roles', 'Sign-in', '']}
-          >
-            {rows.slice(0, 300).map((p) => (
-              <tr key={p.personId} className={cn(!p.active && 'opacity-50')}>
-                <td>
-                  <b>{p.fullName}</b>
-                  <div className="text-[10.5px] text-muted">
-                    #{p.personNumber} · {p.buCode ?? '—'}
-                    {!p.active && ' · inactive'}
-                  </div>
-                </td>
-                <td className="max-w-60">
-                  <span className="block truncate">{p.jobName ?? '—'}</span>
-                  <span className="text-[10.5px] text-muted">{p.managerName ?? 'No manager'}</span>
-                </td>
-                <td>
-                  <Select
-                    className="h-8 w-52 py-1"
-                    value={p.positionSource === 'OVERRIDE' ? (p.positionId ?? '') : ''}
-                    onChange={(e) =>
-                      setPos.mutate({
-                        personId: p.personId,
-                        positionId: e.target.value ? Number(e.target.value) : null,
-                      })
-                    }
-                    aria-label="Position override"
-                  >
-                    <option value="">
-                      {p.positionSource === 'JOB' ? `From job: ${p.positionName}` : '— not mapped —'}
-                    </option>
-                    {L.data?.positions.map((x) => (
-                      <option key={x.id} value={x.id}>
-                        Override: {x.name}
-                      </option>
-                    ))}
-                  </Select>
-                </td>
-                <td>
-                  <div className="flex flex-wrap gap-1">
-                    {p.roles.map((r) => (
-                      <span
-                        key={r}
-                        className="inline-flex items-center gap-0.5 rounded-full bg-und-bg px-2 py-0.5 text-[10.5px] font-bold text-und-ink"
-                      >
-                        {ROLE_LABEL[r]}
-                        <button
-                          onClick={() => revoke.mutate({ personId: p.personId, role: r })}
-                          aria-label={`Remove ${ROLE_LABEL[r]}`}
-                        >
-                          <X className="size-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                </td>
-                <td>{p.hasLogin ? <Badge tone="ok">Password set</Badge> : <Badge>None</Badge>}</td>
-                <td>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={!p.active}
-                    loading={reset.isPending && reset.variables?.personId === p.personId}
-                    onClick={() => reset.mutate(p)}
-                    icon={<KeyRound className="size-3.5" />}
-                  >
-                    Reset password
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </Table>
-        )}
-      </Card>
-      {grant && (
-        <GrantModal
-          onClose={() => setGrant(false)}
-          onGrant={(v) => add.mutate(v, { onSuccess: () => setGrant(false) })}
-        />
-      )}
-      <Modal
-        open={!!temp}
-        onClose={() => setTemp(null)}
-        title="Temporary password"
-        sub={`${temp?.name} · person number ${temp?.number}`}
-        footer={
-          <Button variant="primary" onClick={() => setTemp(null)}>
-            Done
-          </Button>
+    <Card>
+      <CardHead
+        title="Employees (from Fusion)"
+        sub="Names, jobs and managers come from Fusion HCM. Roles are granted in Security Administration; sign-in is your Zamil account."
+        actions={
+          <>
+            <Input
+              className="h-8 w-56 py-1"
+              placeholder="Name, number, job…"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+            <label className="flex items-center gap-1.5 text-[12px]">
+              <Toggle checked={roleOnly} onChange={setRoleOnly} label="Only with roles" /> With roles
+            </label>
+            <label className="flex items-center gap-1.5 text-[12px]">
+              <Toggle checked={inactive} onChange={setInactive} label="Include inactive" /> Inactive
+            </label>
+            <a
+              className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[12px] font-semibold hover:bg-hover"
+              href={zamilUrl('/security/user-roles').href}
+            >
+              <Shield className="size-3.5" /> Manage roles
+            </a>
+          </>
         }
-      >
-        <p className="mb-3 text-[12.5px]">
-          Give this to the employee. It is shown only once; they must choose their own password at first
-          sign-in.
-        </p>
-        <div className="flex items-center gap-2 rounded-xl bg-surface-2 p-3 font-mono text-[15px] font-bold">
-          <span className="flex-1">{temp?.pw}</span>
-          <Button
-            size="sm"
-            onClick={() => void navigator.clipboard?.writeText(temp?.pw ?? '')}
-            icon={<Copy className="size-3.5" />}
-          >
-            Copy
-          </Button>
-        </div>
-      </Modal>
-    </>
-  );
-}
-
-function GrantModal({
-  onClose,
-  onGrant,
-}: {
-  onClose: () => void;
-  onGrant: (v: { personId: number; role: RoleCode }) => void;
-}) {
-  const [p, setP] = useState<number | null>(null);
-  const [r, setR] = useState<RoleCode>('HR_LEAD');
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title="Grant a role"
-      footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={!p} onClick={() => p && onGrant({ personId: p, role: r })}>
-            Grant
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        <Field label="Employee">
-          <PersonPicker value={p} onChange={setP} />
-        </Field>
-        <Field label="Role">
-          <Select value={r} onChange={(e) => setR(e.target.value as RoleCode)}>
-            {ROLES.map((x) => (
-              <option key={x} value={x}>
-                {ROLE_LABEL[x]}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
-    </Modal>
+      />
+      {!list.data ? (
+        list.error ? (
+          <Alert tone="bad" className="m-4">
+            {list.error.message}
+          </Alert>
+        ) : (
+          <SetupInlineLoading />
+        )
+      ) : (
+        <Table
+          pageSize={10}
+          pagerLabel="Employee setup pages"
+          head={['Employee', 'Fusion job / manager', 'Position', 'Training Hub roles']}
+        >
+          {rows.slice(0, 300).map((p) => (
+            <tr key={p.personId} className={cn(!p.active && 'opacity-50')}>
+              <td>
+                <b>{p.fullName}</b>
+                <div className="text-[10.5px] text-muted">
+                  #{p.personNumber} · {p.buCode ?? '—'}
+                  {!p.active && ' · inactive'}
+                </div>
+              </td>
+              <td className="max-w-60">
+                <span className="block truncate">{p.jobName ?? '—'}</span>
+                <span className="text-[10.5px] text-muted">{p.managerName ?? 'No manager'}</span>
+              </td>
+              <td>
+                <Select
+                  className="h-8 w-52 py-1"
+                  value={p.positionSource === 'OVERRIDE' ? (p.positionId ?? '') : ''}
+                  disabled={!canMap}
+                  onChange={(e) =>
+                    setPos.mutate({
+                      personId: p.personId,
+                      positionId: e.target.value ? Number(e.target.value) : null,
+                    })
+                  }
+                  aria-label="Position override"
+                >
+                  <option value="">
+                    {p.positionSource === 'JOB' ? `From job: ${p.positionName}` : '— not mapped —'}
+                  </option>
+                  {L.data?.positions.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      Override: {x.name}
+                    </option>
+                  ))}
+                </Select>
+              </td>
+              <td>
+                <div className="flex flex-wrap gap-1">
+                  {p.roles.map((r) => (
+                    <Badge key={r} tone="info">
+                      {ROLE_LABEL[r]}
+                    </Badge>
+                  ))}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </Table>
+      )}
+    </Card>
   );
 }
 

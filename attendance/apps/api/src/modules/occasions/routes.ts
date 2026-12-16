@@ -6,9 +6,11 @@ import {
   occasionListQuerySchema,
   type OccasionFilters,
   type OccasionRow,
+  PERMISSIONS,
 } from '@attendance/shared';
 import type { Request } from 'express';
-import { authOf, requireAuth } from '../../auth/middleware';
+import { authOf } from '../../auth/middleware';
+import { requirePermission } from '../../auth/permissions';
 import { dash, dMY, dMYTime, yesNo, type CsvExport } from '../../lib/csv';
 import { body, idParam } from '../http';
 import { reportRoutes, type ReportRepository } from '../report';
@@ -61,29 +63,38 @@ export function occasionRoutes(deps: {
   router.use(
     reportRoutes({
       path: '/occasions',
+      permissions: { view: PERMISSIONS.OCCASIONS_VIEW, export: PERMISSIONS.OCCASIONS_VIEW },
       listSchema: occasionListQuerySchema,
       repository: deps.list,
       csv: { ...OCCASION_EXPORT, exportSchema: occasionExportQuerySchema },
     }),
   );
 
-  router.post('/occasions', requireAuth, async (req, res) => {
+  router.post('/occasions', requirePermission(PERMISSIONS.OCCASIONS_MANAGE), async (req, res) => {
     const input = body(occasionInputSchema, req);
     const occasion = await deps.occasions.insert(input, author(req));
     res.status(201).json({ message: 'Occasion added successfully.', occasion });
   });
 
-  router.put('/occasions/:id', requireAuth, async (req, res) => {
-    const id = idParam(req, NOT_FOUND);
-    const input = body(occasionInputSchema, req);
-    const occasion = await deps.occasions.update(id, input, author(req));
-    res.json({ message: 'Occasion updated successfully.', occasion });
-  });
+  router.put(
+    '/occasions/:id',
+    requirePermission(PERMISSIONS.OCCASIONS_MANAGE),
+    async (req, res) => {
+      const id = idParam(req, NOT_FOUND);
+      const input = body(occasionInputSchema, req);
+      const occasion = await deps.occasions.update(id, input, author(req));
+      res.json({ message: 'Occasion updated successfully.', occasion });
+    },
+  );
 
-  router.delete('/occasions/:id', requireAuth, async (req, res) => {
-    await deps.occasions.remove(idParam(req, NOT_FOUND));
-    res.json({ message: 'Occasion deleted successfully.' });
-  });
+  router.delete(
+    '/occasions/:id',
+    requirePermission(PERMISSIONS.OCCASIONS_MANAGE),
+    async (req, res) => {
+      await deps.occasions.remove(idParam(req, NOT_FOUND));
+      res.json({ message: 'Occasion deleted successfully.' });
+    },
+  );
 
   return router;
 }

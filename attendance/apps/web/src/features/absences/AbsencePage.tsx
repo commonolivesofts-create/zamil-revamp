@@ -6,6 +6,7 @@ import {
   payrollPeriodEndingThisMonth,
   type AbsenceFilters,
   type AbsenceRow,
+  PERMISSIONS,
 } from '@attendance/shared';
 import { Badge } from '../../components/Badge';
 import { ReportPage } from '../../components/report/ReportPage';
@@ -80,6 +81,7 @@ const config: ReportConfig<Filters, AbsenceRow> = {
   ],
   rowKey: (row, index) =>
     `${row.empNo ?? ''}-${row.leaveStartDate ?? ''}-${row.leaveEndDate ?? ''}-${index}`,
+  exportPermission: PERMISSIONS.ABSENCES_EXPORT,
   emptyMessage: 'No absence records match the selected filters.',
   filterChips: true,
 };

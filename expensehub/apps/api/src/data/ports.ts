@@ -30,6 +30,7 @@ import type {
   AuditKey,
   AuditRecordRow,
   AuditRuleRow,
+  BuScopeRow,
   BusinessTripRow,
   CardTransactionRow,
   CoaValueRow,
@@ -150,6 +151,12 @@ export interface RoleAssignmentRepo extends EntityRepo<
 > {
   listByPerson(personId: PersonId): Promise<RoleAssignmentRow[]>;
   listByRole(roleCode: AssignableRole): Promise<RoleAssignmentRow[]>;
+}
+
+export type NewBuScope = NewEntity<BuScopeRow, 'scopeId'>;
+export interface BuScopeRepo extends EntityRepo<BuScopeRow, number, NewBuScope> {
+  listByPerson(personId: PersonId): Promise<BuScopeRow[]>;
+  delete(scopeId: number): Promise<void>;
 }
 
 export type NewExpenseType = NewEntity<ExpenseTypeRow, 'typeId'>;
@@ -337,6 +344,7 @@ export interface Repos {
   rates: RateRepo;
   users: UserRepo;
   roleAssignments: RoleAssignmentRepo;
+  buScopes: BuScopeRepo;
   expenseTypes: ExpenseTypeRepo;
   systemOptions: SystemOptionRepo;
   approvalRules: ApprovalRuleRepo;

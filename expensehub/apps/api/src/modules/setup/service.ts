@@ -6,6 +6,7 @@ import {
   type ApprovalRuleCreate,
   type ApprovalRuleUpdate,
   type AuditRuleCode,
+  type BuScopeCreate,
   type BusinessUnit,
   type ExpenseTypeCreate,
   type ExpenseTypeUpdate,
@@ -344,6 +345,39 @@ export class SetupService {
       );
       await recordSetupChange(r, 'EH_ROLE_ASSIGNMENTS', String(assignmentId), actorId, before, row);
       return row;
+    });
+  }
+
+  /** Business-unit scope (2026-12-16): which BUs a user's EXPENSE_HUB permissions cover. */
+  createBuScope(input: BuScopeCreate, actorId: PersonId) {
+    this.assertNotSelf(actorId, input.personId);
+    return this.deps.data.withTransaction(async (r) => {
+      const employee = await r.employees.get(input.personId);
+      if (!employee || employee.active !== 'Y')
+        throw fieldError('personId', 'Choose an active employee');
+      const held = await r.buScopes.listByPerson(input.personId);
+      if (held.some((s) => s.businessUnit === null || s.businessUnit === input.businessUnit)) {
+        throw fieldError(
+          'businessUnit',
+          `${employee.fullName} already covers ${input.businessUnit ?? 'all business units'}`,
+        );
+      }
+      const row = await r.buScopes.insert(
+        { personId: input.personId, businessUnit: input.businessUnit },
+        { actorId },
+      );
+      await recordSetupChange(r, 'EH_USER_BU_SCOPE', String(row.scopeId), actorId, null, row);
+      return row;
+    });
+  }
+
+  deleteBuScope(scopeId: number, actorId: PersonId) {
+    return this.deps.data.withTransaction(async (r) => {
+      const before = await r.buScopes.getOrThrow(scopeId);
+      this.assertNotSelf(actorId, before.personId);
+      await r.buScopes.delete(scopeId);
+      await recordSetupChange(r, 'EH_USER_BU_SCOPE', String(scopeId), actorId, before, null);
+      return before;
     });
   }
 }

@@ -1,4 +1,5 @@
-// Implements: API §10 setup endpoints (Adm) and the FR-SET-02 report (Adm, Fin for their BUs).
+// Implements: API §10 setup endpoints (Adm) and the FR-SET-02 report (for the user's BU scope).
+// Adm = EXPENSE_HUB.SETUP:VIEW to read, SETUP:MANAGE to change (Security Administration).
 import {
   APPROVAL_CHAINS,
   AUDIT_RULE_CODES,
@@ -6,6 +7,8 @@ import {
   approvalRuleCreateSchema,
   approvalRuleUpdateSchema,
   auditRuleUpdateSchema,
+  buScopeCreateSchema,
+  PERMISSIONS,
   expenseTypeCreateSchema,
   expenseTypeUpdateSchema,
   prerequisitesQuerySchema,
@@ -15,13 +18,14 @@ import {
 } from '@expensehub/shared';
 import { Router } from 'express';
 import { z } from 'zod';
-import { authOf, financeBusinessUnits, hasRole, requireCapability } from '../../auth/rbac';
+import { authOf, requirePermission } from '../../auth/rbac';
 import type { DataLayer } from '../../data/ports';
 import { checkPrerequisites } from '../../domain/prerequisites';
 import { riyadhDate, type Clock } from '../../lib/dates';
 import {
   approvalRuleDto,
   auditRuleDto,
+  buScopeDto,
   expenseTypeDto,
   roleAssignmentDto,
   systemOptionDto,
@@ -45,16 +49,17 @@ export function setupRoutes({
   clock: Clock;
 }): Router {
   const router = Router();
-  const admin = requireCapability('SYS_ADMIN');
+  const admin = requirePermission(PERMISSIONS.SETUP_MANAGE);
+  const viewer = requirePermission(PERMISSIONS.SETUP_VIEW, PERMISSIONS.SETUP_MANAGE);
 
   // ─── FR-SET-02 prerequisites ──────────────────────────────────────────────
   router.get(
     '/setup/prerequisites',
-    requireCapability('SYS_ADMIN', 'FINANCE_AP', 'ACCOUNTANT'),
+    requirePermission(PERMISSIONS.PREREQUISITES_VIEW),
     async (req, res) => {
       const auth = authOf(req);
       const query = prerequisitesQuerySchema.parse(req.query);
-      const visible = hasRole(auth, 'SYS_ADMIN') ? [...BUSINESS_UNITS] : financeBusinessUnits(auth);
+      const visible = auth.businessUnits;
       const units = query.bu ? visible.filter((bu) => bu === query.bu) : visible;
 
       const items = await data.read(async (r) => {
@@ -80,7 +85,7 @@ export function setupRoutes({
   );
 
   // ─── Expense types (FR-POL-01) ────────────────────────────────────────────
-  router.get('/setup/expense-types', admin, async (_req, res) => {
+  router.get('/setup/expense-types', viewer, async (_req, res) => {
     const rows = await data.read((r) => r.expenseTypes.list());
     res.json({ items: rows.map(expenseTypeDto) });
   });
@@ -98,7 +103,7 @@ export function setupRoutes({
   });
 
   // ─── System options (FR-SET-01) ───────────────────────────────────────────
-  router.get('/setup/options', admin, async (_req, res) => {
+  router.get('/setup/options', viewer, async (_req, res) => {
     const rows = await data.read((r) => r.systemOptions.list());
     rows.sort(
       (a, b) =>
@@ -120,7 +125,7 @@ export function setupRoutes({
   });
 
   // ─── Approval rules (FR-APR-01) ───────────────────────────────────────────
-  router.get('/setup/approval-rules', admin, async (_req, res) => {
+  router.get('/setup/approval-rules', viewer, async (_req, res) => {
     const rows = await data.read((r) => r.approvalRules.list());
     rows.sort(
       (a, b) =>
@@ -144,7 +149,7 @@ export function setupRoutes({
   });
 
   // ─── Audit rules (FR-AUD-01) ──────────────────────────────────────────────
-  router.get('/setup/audit-rules', admin, async (_req, res) => {
+  router.get('/setup/audit-rules', viewer, async (_req, res) => {
     const rows = await data.read((r) => r.auditRules.list());
     rows.sort(
       (a, b) => AUDIT_RULE_CODES.indexOf(a.ruleCode) - AUDIT_RULE_CODES.indexOf(b.ruleCode),
@@ -159,7 +164,7 @@ export function setupRoutes({
   });
 
   // ─── Role assignments (FR-SET-04) ─────────────────────────────────────────
-  router.get('/setup/role-assignments', admin, async (_req, res) => {
+  router.get('/setup/role-assignments', viewer, async (_req, res) => {
     const today = riyadhDate(clock());
     const items = await data.read(async (r) => {
       const rows = await r.roleAssignments.list();
@@ -185,6 +190,35 @@ export function setupRoutes({
     const row = await setup.endRoleAssignment(id, authOf(req).personId);
     const employee = await data.read((r) => r.employees.get(row.personId));
     res.json(roleAssignmentDto(row, employee, riyadhDate(clock())));
+  });
+
+  // ─── Business-unit scope (2026-12-16) ─────────────────────────────────────
+  router.get('/setup/bu-scope', viewer, async (_req, res) => {
+    const items = await data.read(async (r) => {
+      const out = [];
+      for (const row of await r.buScopes.list())
+        out.push(buScopeDto(row, await r.employees.get(row.personId)));
+      return out.sort(
+        (a, b) =>
+          a.fullName.localeCompare(b.fullName) ||
+          (a.businessUnit ?? '').localeCompare(b.businessUnit ?? ''),
+      );
+    });
+    res.json({ items });
+  });
+
+  router.post('/setup/bu-scope', admin, async (req, res) => {
+    const input = buScopeCreateSchema.parse(req.body);
+    const row = await setup.createBuScope(input, authOf(req).personId);
+    const employee = await data.read((r) => r.employees.get(row.personId));
+    res.status(201).json(buScopeDto(row, employee));
+  });
+
+  router.delete('/setup/bu-scope/:id', admin, async (req, res) => {
+    const { id } = idParam.parse(req.params);
+    const row = await setup.deleteBuScope(id, authOf(req).personId);
+    const employee = await data.read((r) => r.employees.get(row.personId));
+    res.json(buScopeDto(row, employee));
   });
 
   return router;

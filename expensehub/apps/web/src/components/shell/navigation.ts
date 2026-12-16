@@ -1,6 +1,14 @@
 // UI-UX §3–4: one navigation model for the sidebar, bottom tabs and command menu.
-// Items show only for users who hold a matching capability (no role switcher).
-import { hasAnyCapability, isApprover, type Capability, type MeResponse } from '@expensehub/shared';
+// Items show only for users who hold a matching approval capability or EXPENSE_HUB permission
+// (granted in Security Administration); there is no role switcher.
+import {
+  PERMISSIONS,
+  hasAnyCapability,
+  hasAnyPermission,
+  isApprover,
+  type Capability,
+  type MeResponse,
+} from '@expensehub/shared';
 import {
   Activity,
   FileText,
@@ -41,8 +49,10 @@ export interface NavItem {
   to: string;
   icon: LucideIcon;
   section: NavSection;
-  /** Any one of these; omitted = every signed-in user. */
+  /** Any one of these approval capabilities; omitted = every signed-in user. */
   requires?: Capability[];
+  /** Any one of these EXPENSE_HUB permissions. */
+  permissions?: string[];
   /** Line managers and approval-step role holders. */
   approver?: boolean;
   /** Dev build + quick-login only (D-33). */
@@ -52,8 +62,6 @@ export interface NavItem {
   /** Stays highlighted on sub-pages (e.g. /setup/options). */
   prefix?: boolean;
 }
-
-const FINANCE_OR_ADMIN: Capability[] = ['SYS_ADMIN', 'FINANCE_AP', 'ACCOUNTANT'];
 
 export const NAV_ITEMS: NavItem[] = [
   { id: 'home', to: '/', icon: LayoutDashboard, section: 'claims' },
@@ -74,21 +82,21 @@ export const NAV_ITEMS: NavItem[] = [
     to: '/finance/payables',
     icon: Landmark,
     section: 'finance',
-    requires: ['FINANCE_AP'],
+    permissions: [PERMISSIONS.PAYABLES_MANAGE],
   },
   {
     id: 'quickPays',
     to: '/finance/quick-pays',
     icon: Wallet,
     section: 'finance',
-    requires: ['FINANCE_AP'],
+    permissions: [PERMISSIONS.QUICK_PAYS_MANAGE],
   },
   {
     id: 'setup',
     to: '/setup',
     icon: Settings2,
     section: 'admin',
-    requires: ['SYS_ADMIN'],
+    permissions: [PERMISSIONS.SETUP_VIEW, PERMISSIONS.SETUP_MANAGE],
     prefix: true,
   },
   {
@@ -96,21 +104,21 @@ export const NAV_ITEMS: NavItem[] = [
     to: '/admin/prerequisites',
     icon: UserCheck,
     section: 'admin',
-    requires: FINANCE_OR_ADMIN,
+    permissions: [PERMISSIONS.PREREQUISITES_VIEW],
   },
   {
     id: 'integrations',
     to: '/admin/integrations',
     icon: Workflow,
     section: 'admin',
-    requires: FINANCE_OR_ADMIN,
+    permissions: [PERMISSIONS.INTEGRATIONS_VIEW],
   },
   {
     id: 'systemStatus',
     to: '/system/status',
     icon: Activity,
     section: 'admin',
-    requires: ['SYS_ADMIN'],
+    permissions: [PERMISSIONS.SETUP_VIEW, PERMISSIONS.INTEGRATIONS_RUN],
   },
   // D-33: compiled out of production builds.
   ...(import.meta.env.DEV
@@ -131,17 +139,21 @@ export const NAV_ITEMS: NavItem[] = [
 export const SECTION_ORDER: NavSection[] = ['claims', 'work', 'finance', 'admin', 'dev'];
 
 export function canSee(
-  item: Pick<NavItem, 'requires' | 'approver' | 'dev'>,
-  me: Pick<MeResponse, 'capabilities'>,
+  item: Pick<NavItem, 'requires' | 'permissions' | 'approver' | 'dev'>,
+  me: Pick<MeResponse, 'capabilities' | 'permissions'>,
   devTools: boolean,
 ): boolean {
   if (item.dev && !devTools) return false;
   if (item.approver && !isApprover(me.capabilities)) return false;
   if (item.requires && !hasAnyCapability(me.capabilities, item.requires)) return false;
+  if (item.permissions && !hasAnyPermission(me.permissions, item.permissions)) return false;
   return true;
 }
 
-export function visibleNav(me: Pick<MeResponse, 'capabilities'>, devTools: boolean): NavItem[] {
+export function visibleNav(
+  me: Pick<MeResponse, 'capabilities' | 'permissions'>,
+  devTools: boolean,
+): NavItem[] {
   return NAV_ITEMS.filter((item) => canSee(item, me, devTools));
 }
 

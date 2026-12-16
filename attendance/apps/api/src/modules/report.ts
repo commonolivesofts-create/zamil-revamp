@@ -1,10 +1,10 @@
 // The generic "filtered, paginated list + CSV export" module. Each CI3 report becomes a ListSpec
 // (whitelisted SQL), a row mapper and one call to reportRoutes(); nothing else is repeated.
-// Access is the same as CI3: every signed-in user.
+// Access: the report's VIEW permission lists; exporting also needs its EXPORT permission.
 import { Router } from 'express';
 import type { z } from 'zod';
-import { pageMeta, type Paged } from '@attendance/shared';
-import { requireAuth } from '../auth/middleware';
+import { pageMeta, type Paged, type Permission } from '@attendance/shared';
+import { requirePermission } from '../auth/permissions';
 import type { Db, PoolName, Row } from '../db/oracle';
 import { buildExportSql, buildListSql, type ListQuery, type ListSpec } from '../db/sql';
 import { sendCsv, type CsvExport } from '../lib/csv';
@@ -45,22 +45,31 @@ export interface ReportRouteOptions<F, T> {
   repository: ReportRepository<F, T>;
   /** Omit for lists without a CSV export. */
   csv?: CsvExport<T> & { exportSchema: z.ZodType<ListQuery<F>> };
+  /** Security Administration permissions; `export` is required when `csv` is given. */
+  permissions: { view: Permission; export?: Permission };
 }
 
 export function reportRoutes<F, T>(options: ReportRouteOptions<F, T>): Router {
   const router = Router();
 
-  router.post(`${options.path}/list`, requireAuth, async (req, res) => {
+  const { view, export: exportPermission } = options.permissions;
+  router.post(`${options.path}/list`, requirePermission(view), async (req, res) => {
     const query = options.listSchema.parse(req.body ?? {});
     res.json(await options.repository.list(query));
   });
 
   const csv = options.csv;
   if (!csv) return router;
-  router.post(`${options.path}/export`, requireAuth, async (req, res) => {
-    const query = csv.exportSchema.parse(req.body ?? {});
-    sendCsv(res, csv, await options.repository.exportRows(query));
-  });
+  if (!exportPermission)
+    throw new Error(`${options.path}: a CSV export needs an export permission`);
+  router.post(
+    `${options.path}/export`,
+    requirePermission(view, exportPermission),
+    async (req, res) => {
+      const query = csv.exportSchema.parse(req.body ?? {});
+      sendCsv(res, csv, await options.repository.exportRows(query));
+    },
+  );
 
   return router;
 }

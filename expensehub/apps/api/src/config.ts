@@ -56,8 +56,6 @@ const envSchema = z
     FUSION_POD_URL: z.url().default('https://iaeskf-test.fa.ocs.oraclecloud.com'),
     /** D-36: mock Fusion invoices survive restarts in this file ('' = memory only, tests). */
     FUSION_MOCK_STATE: z.string().default('./storage/mock-fusion.json'),
-    /** D-50: person numbers made System Admin on the first live start (comma-separated). */
-    BOOTSTRAP_ADMINS: z.string().default(''),
     /** TRD §7 nightly jobs (the scheduler never runs in tests). */
     JOBS_ENABLED: z.stringbool().default(true),
 
@@ -71,9 +69,11 @@ const envSchema = z
     SMTP_FROM: z.string().optional(),
     TEAMS_WEBHOOK_URL: z.url().optional(),
 
-    AUTH_PROVIDER: z.enum(['local', 'entra']).default('local'),
     DEV_QUICK_LOGIN: z.stringbool().default(true),
-    /** SSO calls the host API server-side; omitted in production to keep local sign-in available. */
+    /**
+     * SSO calls the host API server-side. Required in production: sign-in is the Zamil session
+     * only (hub unification, 2026-12-16; supersedes the local sign-in of D-58).
+     */
     ZAMIL_AUTH_API_BASE_URL: z.url().optional(),
     ZAMIL_AUTH_SESSION_COOKIE_NAME: z
       .string()
@@ -81,8 +81,14 @@ const envSchema = z
       .default('__Host-zr_session'),
     ZAMIL_AUTH_COOKIE_SECURE: z.stringbool().default(true),
     ZAMIL_AUTH_COOKIE_SAMESITE: z.enum(['lax', 'strict']).default('lax'),
-    /** TRD §5: bcrypt cost 12. Lower only in tests. */
-    BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
+    /**
+     * Require EXPENSE_HUB.HUB:VIEW from Security Administration for Zamil sign-in (default true).
+     * Set false only for the rollout window before the access role is granted; logged at startup.
+     */
+    ZAMIL_HUB_ACCESS_ENFORCED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
   })
   .superRefine((env, ctx) => {
     const require = (keys: (keyof typeof env)[], when: string) => {
@@ -121,14 +127,14 @@ const envSchema = z
           code: 'custom',
           path: ['NOTIFY_TRANSPORT'],
           message:
-            'must be smtp in production so password links are delivered to the account email',
+            'must be smtp in production so approval and failure emails reach their recipients',
         });
       }
       if (new URL(env.APP_BASE_URL).protocol !== 'https:') {
         ctx.addIssue({
           code: 'custom',
           path: ['APP_BASE_URL'],
-          message: 'must use HTTPS in production because password reset links are bearer tokens',
+          message: 'must use HTTPS in production because emailed links open signed-in pages',
         });
       }
       if (PLACEHOLDER_SECRET.test(env.SESSION_SECRET)) {
@@ -138,6 +144,7 @@ const envSchema = z
           message: 'placeholder secret not allowed in production',
         });
       }
+      require(['ZAMIL_AUTH_API_BASE_URL'], 'NODE_ENV=production (sign-in is Zamil SSO only)');
       if (
         env.ZAMIL_AUTH_API_BASE_URL &&
         new URL(env.ZAMIL_AUTH_API_BASE_URL).protocol !== 'https:'
@@ -201,8 +208,6 @@ export interface AppConfig {
     podUrl: string;
     /** Absolute path, or null = keep mock invoices in memory only. */
     mockStateFile: string | null;
-    /** D-50: person numbers made System Admin on the first live start. */
-    bootstrapAdmins: string[];
   };
   jobs: { enabled: boolean };
   receipts: { dir: string; maxUploadBytes: number };
@@ -213,14 +218,14 @@ export interface AppConfig {
     teamsWebhookUrl?: string;
   };
   auth: {
-    provider: 'local' | 'entra';
     devQuickLogin: boolean;
-    bcryptCost: number;
     zamil: {
       apiBaseUrl?: string;
       sessionCookieName: string;
       cookieSecure: boolean;
       cookieSameSite: 'lax' | 'strict';
+      /** Require EXPENSE_HUB.HUB:VIEW (packages/hub-kit). */
+      enforceHubAccess: boolean;
     };
   };
 }
@@ -284,9 +289,6 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       retryDelaysMs: e.FUSION_RETRY_DELAYS_MS.split(',').map(Number),
       podUrl: e.FUSION_POD_URL.replace(/\/+$/, ''),
       mockStateFile: e.FUSION_MOCK_STATE ? fromRepoRoot(e.FUSION_MOCK_STATE) : null,
-      bootstrapAdmins: e.BOOTSTRAP_ADMINS.split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
     },
     jobs: { enabled: e.JOBS_ENABLED && e.NODE_ENV !== 'test' },
     receipts: { dir: fromRepoRoot(e.RECEIPTS_DIR), maxUploadBytes: e.MAX_UPLOAD_MB * 1024 * 1024 },
@@ -300,10 +302,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     },
     // D-33: quick-login can never be on in production, whatever the env says.
     auth: {
-      provider: e.AUTH_PROVIDER,
       // Development screens expose the local outbox, so production must never mount them.
       devQuickLogin: !isProduction && e.DEV_QUICK_LOGIN,
-      bcryptCost: isProduction ? Math.max(12, e.BCRYPT_COST) : e.BCRYPT_COST,
       zamil: {
         apiBaseUrl:
           e.ZAMIL_AUTH_API_BASE_URL?.replace(/\/+$/, '') ??
@@ -311,6 +311,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
         sessionCookieName: e.ZAMIL_AUTH_SESSION_COOKIE_NAME,
         cookieSecure: e.ZAMIL_AUTH_COOKIE_SECURE,
         cookieSameSite: e.ZAMIL_AUTH_COOKIE_SAMESITE,
+        enforceHubAccess: e.ZAMIL_HUB_ACCESS_ENFORCED,
       },
     },
   };

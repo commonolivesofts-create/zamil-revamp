@@ -67,7 +67,6 @@ export async function syncEmployees(ctx: Ctx, source: EmployeeSource, opts: { fo
       }
       for (const e of toDeactivate)
         await ctx.store.update('employees', { personId: e.personId }, { activeFlag: false, syncedAt: at });
-      await bootstrapAdmins(ctx);
       await audit(
         { ...ctx },
         `Employee sync: ${inserted} new, ${updated} changed, ${toDeactivate.length} deactivated`,
@@ -85,22 +84,6 @@ export async function syncEmployees(ctx: Ctx, source: EmployeeSource, opts: { fo
     ctx.log.error({ err: e }, 'employee sync failed');
     return finish('FAILED', {}, (e as Error).message);
   }
-}
-
-/** BOOTSTRAP_ADMINS person numbers become System + HR admins while no System admin exists. */
-export async function bootstrapAdmins(ctx: Ctx) {
-  if (await ctx.store.count('userRoles', { roleCode: 'SYS_ADMIN' })) return;
-  for (const num of ctx.config.bootstrapAdmins) {
-    const e = await ctx.store.one('employees', { personNumber: num });
-    if (!e) continue;
-    for (const roleCode of ['SYS_ADMIN', 'HR_ADMIN'])
-      await ctx.store.upsert('userRoles', ['personId', 'roleCode'], {
-        personId: e.personId,
-        roleCode,
-        grantedAt: nowIso(ctx),
-      });
-  }
-  invalidateDirectory(ctx);
 }
 
 export async function syncRuns(ctx: Ctx): Promise<SyncRun[]> {

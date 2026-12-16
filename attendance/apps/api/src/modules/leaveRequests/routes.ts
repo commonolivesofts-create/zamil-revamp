@@ -7,8 +7,9 @@ import {
   payrollPeriodContaining,
   type LeaveRequestPage,
   type LeaveRequestRow,
+  PERMISSIONS,
 } from '@attendance/shared';
-import { requireAuth } from '../../auth/middleware';
+import { requirePermission } from '../../auth/permissions';
 import { clean, num, type Db, type Row } from '../../db/oracle';
 import { dMY } from '../../lib/csv';
 import { AppError } from '../../lib/errors';
@@ -93,35 +94,43 @@ const validDay = (value: string) =>
 export function leaveRequestRoutes(deps: { leave: LeaveRequestRepository }): Router {
   const router = Router();
 
-  router.get('/leave-requests/defaults', requireAuth, async (_req, res) => {
-    const period = periodEndingOn(await deps.leave.latestProcessedDate());
-    res.json({ fromDate: period.fromDate, toDate: period.toDate });
-  });
+  router.get(
+    '/leave-requests/defaults',
+    requirePermission(PERMISSIONS.LEAVE_REQUESTS_VIEW),
+    async (_req, res) => {
+      const period = periodEndingOn(await deps.leave.latestProcessedDate());
+      res.json({ fromDate: period.fromDate, toDate: period.toDate });
+    },
+  );
 
-  router.post('/leave-requests/list', requireAuth, async (req, res) => {
-    const body = leaveRequestListQuerySchema.parse(req.body ?? {});
-    // CI3: no dates means the payroll period containing today.
-    const fallback = payrollPeriodContaining(new Date());
-    const fromDate = body.filters.fromDate ?? fallback.from;
-    const toDate = body.filters.toDate ?? fallback.to;
-    if (!validDay(fromDate) || !validDay(toDate))
-      throw new AppError('VALIDATION', 'Invalid date format.');
-    if (fromDate > toDate)
-      throw new AppError('VALIDATION', 'From Date cannot be greater than To Date.');
+  router.post(
+    '/leave-requests/list',
+    requirePermission(PERMISSIONS.LEAVE_REQUESTS_VIEW),
+    async (req, res) => {
+      const body = leaveRequestListQuerySchema.parse(req.body ?? {});
+      // CI3: no dates means the payroll period containing today.
+      const fallback = payrollPeriodContaining(new Date());
+      const fromDate = body.filters.fromDate ?? fallback.from;
+      const toDate = body.filters.toDate ?? fallback.to;
+      if (!validDay(fromDate) || !validDay(toDate))
+        throw new AppError('VALIDATION', 'Invalid date format.');
+      if (fromDate > toDate)
+        throw new AppError('VALIDATION', 'From Date cannot be greater than To Date.');
 
-    const [summary, total, items] = await Promise.all([
-      deps.leave.summary(fromDate, toDate),
-      deps.leave.total(fromDate, toDate),
-      deps.leave.page(fromDate, toDate, body.page, body.limit),
-    ]);
-    const page: LeaveRequestPage = {
-      period: { fromDate, toDate, fromLabel: dMY(fromDate)!, toLabel: dMY(toDate)! },
-      summary,
-      items,
-      pagination: pageMeta(body.page, body.limit, total),
-    };
-    res.json(page);
-  });
+      const [summary, total, items] = await Promise.all([
+        deps.leave.summary(fromDate, toDate),
+        deps.leave.total(fromDate, toDate),
+        deps.leave.page(fromDate, toDate, body.page, body.limit),
+      ]);
+      const page: LeaveRequestPage = {
+        period: { fromDate, toDate, fromLabel: dMY(fromDate)!, toLabel: dMY(toDate)! },
+        summary,
+        items,
+        pagination: pageMeta(body.page, body.limit, total),
+      };
+      res.json(page);
+    },
+  );
 
   return router;
 }

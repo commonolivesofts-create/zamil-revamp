@@ -1,10 +1,12 @@
 // Attendance Card (CI3 /report/attendance-card): the raw daily punches per employee.
 // The header button opens Process Attendance, as in CI3.
+import { useCan } from '../../app/permissions';
 import { useState } from 'react';
 import {
   attendanceCardPageSchema,
   type AttendanceCardFilters,
   type AttendanceCardRow,
+  PERMISSIONS,
 } from '@attendance/shared';
 import { OrvexaIcon } from '../../components/OrvexaIcon';
 import { ReportPage } from '../../components/report/ReportPage';
@@ -16,6 +18,7 @@ type Filters = Required<{ [K in keyof AttendanceCardFilters]: string | undefined
 
 export default function AttendanceCardPage() {
   const [processing, setProcessing] = useState(false);
+  const canProcess = useCan()(PERMISSIONS.PROCESSING_RUN);
   const config: ReportConfig<Filters, AttendanceCardRow> = {
     id: 'attendance-card',
     endpoint: '/attendance-card',
@@ -39,9 +42,10 @@ export default function AttendanceCardPage() {
       { key: 'punchOut', label: 'Punch Out', render: (row) => display(row.punchOut) },
     ],
     rowKey: (row, index) => `${row.empNo ?? ''}-${row.attDate ?? index}`,
+    exportPermission: PERMISSIONS.ATTENDANCE_CARD_EXPORT,
     emptyMessage: 'No attendance card data available.',
     filterChips: true,
-    headerActions: (
+    headerActions: canProcess ? (
       <button
         type="button"
         className="zrv-ir-btn zrv-ir-btn--primary"
@@ -50,7 +54,7 @@ export default function AttendanceCardPage() {
         <OrvexaIcon name="plus" size={16} />
         Generate Attendance
       </button>
-    ),
+    ) : undefined,
   };
 
   return (

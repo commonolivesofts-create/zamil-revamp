@@ -1,5 +1,6 @@
 // Manage Sub Shifts (CI3 /shift-details/create?shift_uuid=): pick a shift, then edit its seven
 // weekday rows (punch in, punch out, gross time). Saved in one transaction.
+import { useCan } from '../../app/permissions';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -8,6 +9,7 @@ import {
   shiftWeekInputSchema,
   shiftWeekSchema,
   type ShiftWeek,
+  PERMISSIONS,
 } from '@attendance/shared';
 import { ContentSkeleton } from '../../components/Feedback';
 import { OrvexaIcon } from '../../components/OrvexaIcon';
@@ -101,6 +103,7 @@ export default function ShiftWeekPage() {
 
 function WeekEditor({ week }: { week: ShiftWeek }) {
   const save = useSave(['shift-weeks', 'shift-week']);
+  const canManage = useCan()(PERMISSIONS.SHIFTS_MANAGE);
   const [days, setDays] = useState<DayValues[]>(() =>
     week.days.map((d) => ({
       punchIn: d.punchIn ?? '',
@@ -263,14 +266,16 @@ function WeekEditor({ week }: { week: ShiftWeek }) {
           <Link className="btn-secondary" to="/shift-details">
             Cancel
           </Link>
-          <button type="submit" className="btn-primary" disabled={pending}>
-            <OrvexaIcon name="save" size={16} />
-            {pending
-              ? 'Saving…'
-              : week.hasExistingDetails
-                ? 'Update Shift Details'
-                : 'Save Shift Details'}
-          </button>
+          {canManage && (
+            <button type="submit" className="btn-primary" disabled={pending}>
+              <OrvexaIcon name="save" size={16} />
+              {pending
+                ? 'Saving…'
+                : week.hasExistingDetails
+                  ? 'Update Shift Details'
+                  : 'Save Shift Details'}
+            </button>
+          )}
         </div>
       </form>
     </>

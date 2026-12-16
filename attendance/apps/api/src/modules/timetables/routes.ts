@@ -9,8 +9,9 @@ import {
   type TimetableFilters,
   type TimetableInput,
   type TimetableRow,
+  PERMISSIONS,
 } from '@attendance/shared';
-import { requireAuth } from '../../auth/middleware';
+import { requirePermission } from '../../auth/permissions';
 import { dash, dMY, dMYTime, type CsvExport } from '../../lib/csv';
 import { AppError } from '../../lib/errors';
 import { body, uuidParam } from '../http';
@@ -53,6 +54,7 @@ export function timetableRoutes(deps: {
   router.use(
     reportRoutes({
       path: '/timetables',
+      permissions: { view: PERMISSIONS.TIMETABLES_VIEW, export: PERMISSIONS.TIMETABLES_VIEW },
       listSchema: timetableListQuerySchema,
       repository: deps.list,
       csv: { ...TIMETABLE_EXPORT, exportSchema: timetableExportQuerySchema },
@@ -68,35 +70,48 @@ export function timetableRoutes(deps: {
     return input;
   };
 
-  router.get('/timetables/employee/:empNo', requireAuth, async (req, res) => {
-    const empNo = String(req.params.empNo ?? '').trim();
-    if (!/^\d+$/.test(empNo)) throw new AppError('VALIDATION', 'Employee Number must be numeric.');
-    if (empNo.length < 3) {
-      throw new AppError('VALIDATION', 'Please enter at least 3 digits for Employee Number.');
-    }
-    const employee = await deps.timetables.lookupEmployee(empNo);
-    if (!employee)
-      throw new AppError('NOT_FOUND', 'Employee not found for the provided Employee Number.');
-    res.json(employee);
-  });
+  router.get(
+    '/timetables/employee/:empNo',
+    requirePermission(PERMISSIONS.TIMETABLES_VIEW),
+    async (req, res) => {
+      const empNo = String(req.params.empNo ?? '').trim();
+      if (!/^\d+$/.test(empNo))
+        throw new AppError('VALIDATION', 'Employee Number must be numeric.');
+      if (empNo.length < 3) {
+        throw new AppError('VALIDATION', 'Please enter at least 3 digits for Employee Number.');
+      }
+      const employee = await deps.timetables.lookupEmployee(empNo);
+      if (!employee)
+        throw new AppError('NOT_FOUND', 'Employee not found for the provided Employee Number.');
+      res.json(employee);
+    },
+  );
 
-  router.post('/timetables', requireAuth, async (req, res) => {
+  router.post('/timetables', requirePermission(PERMISSIONS.TIMETABLES_MANAGE), async (req, res) => {
     const input = await validInput(body(timetableInputSchema, req));
     const timetable = await deps.timetables.saveVersion(input);
     res.status(201).json({ message: 'Timetable added successfully.', timetable });
   });
 
-  router.put('/timetables/:uuid', requireAuth, async (req, res) => {
-    const uuid = uuidParam(req, NOT_FOUND);
-    const input = await validInput(body(timetableInputSchema, req));
-    const timetable = await deps.timetables.saveVersion(input, uuid);
-    res.json({ message: 'Timetable updated successfully.', timetable });
-  });
+  router.put(
+    '/timetables/:uuid',
+    requirePermission(PERMISSIONS.TIMETABLES_MANAGE),
+    async (req, res) => {
+      const uuid = uuidParam(req, NOT_FOUND);
+      const input = await validInput(body(timetableInputSchema, req));
+      const timetable = await deps.timetables.saveVersion(input, uuid);
+      res.json({ message: 'Timetable updated successfully.', timetable });
+    },
+  );
 
-  router.delete('/timetables/:uuid', requireAuth, async (req, res) => {
-    await deps.timetables.remove(uuidParam(req, NOT_FOUND));
-    res.json({ message: 'Timetable deleted successfully.' });
-  });
+  router.delete(
+    '/timetables/:uuid',
+    requirePermission(PERMISSIONS.TIMETABLES_MANAGE),
+    async (req, res) => {
+      await deps.timetables.remove(uuidParam(req, NOT_FOUND));
+      res.json({ message: 'Timetable deleted successfully.' });
+    },
+  );
 
   return router;
 }

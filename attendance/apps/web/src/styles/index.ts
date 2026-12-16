@@ -1,5 +1,7 @@
 // Stylesheets reused from the main Zamil client (imported, never copied), then the small
-// attendance-only layer. The Orvexa template CSS itself is linked in index.html.
+// attendance-only layer. First the licensed Command Center theme in its original cascade order
+// (formerly 15 <link> tags in index.html); Vite bundles everything into one hashed stylesheet.
+import '@zamil/styles/command-center-theme/index.css';
 import '@zamil/index.css';
 import '@zamil/styles/workspace.css';
 import '@zamil/styles/route-states.css';

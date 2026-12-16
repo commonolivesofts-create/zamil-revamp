@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@attendance/shared": "*",
+    "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
     "csv-parse": "^7.0.3",
     "exceljs": "^4.4.0",
@@ -24,6 +25,7 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@types/compression": "^1.8.1",
     "@types/cookie-parser": "^1.4.9",
     "@types/express": "^5.0.3",
     "@types/multer": "^2.3.0",

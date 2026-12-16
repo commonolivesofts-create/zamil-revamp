@@ -8,17 +8,19 @@ import type {
   PositionSkillInput,
   Requirement,
 } from '@traininghub/shared';
+import { PERMISSIONS } from '@traininghub/shared';
 import type { R } from '../db/tables';
 import { UniqueViolation } from '../db/store';
 import { forbidden, invalid, notFound, validation } from '../lib/errors';
 import {
   audit,
   directory,
-  hasRole,
+  can,
   invalidateDirectory,
   nameOf,
   notify,
   nowIso,
+  requireCan,
   settingFlag,
   settingInt,
   settings,
@@ -27,12 +29,14 @@ import {
 } from './ctx';
 import { toPositionSkill } from './profiles';
 
-export function canEditPosition(dir: Directory, actor: number, pos: R<'positions'>): boolean {
-  return hasRole(dir, actor, 'HR_ADMIN') || pos.ownerPersonId === actor;
+/** Position owners edit their own profiles; POSITIONS:MANAGE edits any. */
+export function canEditPosition(ctx: Ctx, actor: number, pos: R<'positions'>): boolean {
+  return can(ctx, PERMISSIONS.POSITIONS_MANAGE) || pos.ownerPersonId === actor;
 }
-export function canEditAnyJsm(dir: Directory, actor: number): boolean {
+export function canEditAnyJsm(ctx: Ctx, dir: Directory, actor: number): boolean {
   return (
-    hasRole(dir, actor, 'HR_ADMIN') || [...dir.positions.values()].some((p) => p.ownerPersonId === actor)
+    can(ctx, PERMISSIONS.POSITIONS_MANAGE) ||
+    [...dir.positions.values()].some((p) => p.ownerPersonId === actor)
   );
 }
 
@@ -45,7 +49,7 @@ async function loadPosition(ctx: Ctx, id: number) {
 async function editable(ctx: Ctx, id: number) {
   const dir = await directory(ctx);
   const pos = await loadPosition(ctx, id);
-  if (!canEditPosition(dir, ctx.actor!, pos))
+  if (!canEditPosition(ctx, ctx.actor!, pos))
     throw forbidden('Only HR or the position owner can change this profile');
   return { dir, pos };
 }
@@ -176,8 +180,7 @@ async function setJobs(ctx: Ctx, positionId: number, jobNames: string[]) {
 }
 
 export async function createPosition(ctx: Ctx, input: PositionInput) {
-  const dir = await directory(ctx);
-  if (!hasRole(dir, ctx.actor!, 'HR_ADMIN')) throw forbidden('Only HR can create positions');
+  requireCan(ctx, PERMISSIONS.POSITIONS_MANAGE);
   const at = nowIso(ctx);
   try {
     return await ctx.store.tx(async () => {
@@ -206,8 +209,7 @@ export async function createPosition(ctx: Ctx, input: PositionInput) {
 
 export async function updatePosition(ctx: Ctx, id: number, input: PositionInput) {
   const { pos } = await editable(ctx, id);
-  const dir = await directory(ctx);
-  const hr = hasRole(dir, ctx.actor!, 'HR_ADMIN');
+  const hr = can(ctx, PERMISSIONS.POSITIONS_MANAGE);
   await ctx.store.tx(async () => {
     await ctx.store.update(
       'positions',
@@ -229,8 +231,8 @@ export async function updatePosition(ctx: Ctx, id: number, input: PositionInput)
 }
 
 export async function deletePosition(ctx: Ctx, id: number) {
+  requireCan(ctx, PERMISSIONS.POSITIONS_MANAGE);
   const dir = await directory(ctx);
-  if (!hasRole(dir, ctx.actor!, 'HR_ADMIN')) throw forbidden('Only HR can delete positions');
   const pos = await loadPosition(ctx, id);
   const people = [...dir.people.values()].filter((p) => p.positionId === id && p.active).length;
   if (people) throw invalid(`${people} employee(s) are mapped to this position — remap them first`);
@@ -381,9 +383,9 @@ export async function submitPosition(ctx: Ctx, id: number) {
   if (pos.versionNo > 0 && !detail.draftChanged && pos.statusCode === 'APPROVED')
     throw invalid('No changes to submit');
   const s = await settings(ctx);
-  // Without HR approval, HR (or the setting) approves straight away.
-  // (A system admin who is not in HR still goes through HR.)
-  if (!settingFlag(s, 'JSM_HR_APPROVAL') || dir.people.get(ctx.actor!)?.roles.includes('HR_ADMIN'))
+  // Without HR approval (the setting), or when the submitter may approve profiles, it is approved
+  // straight away.
+  if (!settingFlag(s, 'JSM_HR_APPROVAL') || can(ctx, PERMISSIONS.POSITIONS_APPROVE))
     return approve(ctx, pos, detail.skills, '');
   await ctx.store.tx(async () => {
     await ctx.store.update(
@@ -448,8 +450,7 @@ async function approve(ctx: Ctx, pos: R<'positions'>, skills: PositionSkill[], c
 }
 
 export async function decidePosition(ctx: Ctx, id: number, action: 'approve' | 'return', comment: string) {
-  const dir = await directory(ctx);
-  if (!hasRole(dir, ctx.actor!, 'HR_ADMIN')) throw forbidden('Only HR approves skill profiles');
+  requireCan(ctx, PERMISSIONS.POSITIONS_APPROVE);
   const pos = await loadPosition(ctx, id);
   if (pos.statusCode !== 'PENDING') throw invalid('This profile is not waiting for approval');
   if (action === 'approve') {
@@ -479,8 +480,8 @@ export async function decidePosition(ctx: Ctx, id: number, action: 'approve' | '
 
 /** Creates a draft position for each Fusion job name that is not mapped yet. */
 export async function importJobsAsPositions(ctx: Ctx, jobNames?: string[]) {
+  requireCan(ctx, PERMISSIONS.SETUP_MANAGE);
   const dir = await directory(ctx);
-  if (!hasRole(dir, ctx.actor!, 'HR_ADMIN')) throw forbidden();
   const mapped = new Set((await ctx.store.find('positionJobs')).map((j) => j.jobName.toLowerCase()));
   const names = new Set((await ctx.store.find('positions')).map((p) => p.name.toLowerCase()));
   const jobs = new Map<string, string | null>();
@@ -518,6 +519,7 @@ export async function importJobsAsPositions(ctx: Ctx, jobNames?: string[]) {
 
 /** Fusion job names with how many active employees hold each and where they map. */
 export async function jobMapping(ctx: Ctx) {
+  requireCan(ctx, PERMISSIONS.SETUP_VIEW, PERMISSIONS.SETUP_MANAGE);
   const dir = await directory(ctx);
   const jobs = await ctx.store.find('positionJobs');
   const map = new Map(jobs.map((j) => [j.jobName.toLowerCase(), j.positionId]));
@@ -541,8 +543,8 @@ export async function jobMapping(ctx: Ctx) {
 }
 
 export async function mapJob(ctx: Ctx, jobName: string, positionId: number | null) {
+  requireCan(ctx, PERMISSIONS.SETUP_MANAGE);
   const dir = await directory(ctx);
-  if (!hasRole(dir, ctx.actor!, 'HR_ADMIN')) throw forbidden();
   await ctx.store.tx(async () => {
     await ctx.store.remove('positionJobs', { jobName });
     if (positionId) {
@@ -560,8 +562,8 @@ export async function mapJob(ctx: Ctx, jobName: string, positionId: number | nul
 }
 
 export async function setEmployeePosition(ctx: Ctx, personId: number, positionId: number | null) {
+  requireCan(ctx, PERMISSIONS.SETUP_MANAGE);
   const dir = await directory(ctx);
-  if (!hasRole(dir, ctx.actor!, 'HR_ADMIN')) throw forbidden();
   if (!dir.people.has(personId)) throw notFound('Employee');
   await ctx.store.tx(async () => {
     if (positionId == null) await ctx.store.remove('employeeExt', { personId });

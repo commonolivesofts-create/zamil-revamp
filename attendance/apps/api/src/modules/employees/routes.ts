@@ -4,6 +4,7 @@ import {
   employeeListQuerySchema,
   type EmployeeFilters,
   type EmployeeRow,
+  PERMISSIONS,
 } from '@attendance/shared';
 import { oracleDate, type CsvExport } from '../../lib/csv';
 import { reportRoutes, type ReportRepository } from '../report';
@@ -27,6 +28,10 @@ export const EMPLOYEE_EXPORT: CsvExport<EmployeeRow> = {
 export const employeeRoutes = (repository: ReportRepository<EmployeeFilters, EmployeeRow>) =>
   reportRoutes({
     path: '/employees',
+    permissions: {
+      view: PERMISSIONS.EMPLOYEE_DETAILS_VIEW,
+      export: PERMISSIONS.EMPLOYEE_DETAILS_EXPORT,
+    },
     listSchema: employeeListQuerySchema,
     repository,
     csv: { ...EMPLOYEE_EXPORT, exportSchema: employeeExportQuerySchema },

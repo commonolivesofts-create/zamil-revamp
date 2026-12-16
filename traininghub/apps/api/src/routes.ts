@@ -1,22 +1,20 @@
 // REST API v1. Thin: parse input with the shared zod schemas, call a domain service, return JSON.
 import { Router, type Request } from 'express';
-import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import {
   ELIGIBILITY_RULES,
+  PERMISSIONS,
   ROLES,
   SETTINGS,
   assessmentInput,
   attendanceInput,
   bulkApproveInput,
   categoryInput,
-  changePasswordInput,
   decisionInput,
   delegationInput,
   employeePositionInput,
   examInput,
   examSubmitInput,
-  loginInput,
   positionCopyInput,
   positionDecisionInput,
   positionInput,
@@ -25,8 +23,6 @@ import {
   practicalInput,
   questionInput,
   requestCreateInput,
-  resetPasswordInput,
-  roleInput,
   ruleInput,
   sessionInput,
   settingsInput,
@@ -35,10 +31,9 @@ import {
   workflowInput,
   type EligibilityRuleCode,
 } from '@traininghub/shared';
-import { changePassword, login, resolveZamilPerson, sessionMiddleware } from './auth/auth';
-import { resolveZamilIdentity, revokeZamilSession } from './auth/zamil-sso';
+import { QUICK_SESSION_PH, sessionMiddleware, zamilSignIn } from './auth/auth';
 import * as admin from './domain/admin';
-import { directory, hasRole, settings as loadSettings } from './domain/ctx';
+import { can, directory, requireCan, settings as loadSettings, teamOf } from './domain/ctx';
 import { eligibility, loadRules, saveRule } from './domain/eligibility';
 import * as insight from './domain/insight';
 import * as jsm from './domain/positions';
@@ -59,9 +54,12 @@ export function apiRouter(svc: Services): Router {
   const ctx = (req: Request) => req.ctx;
   const trainingRequestV2IsLive = () =>
     svc.store instanceof OracleStore ? svc.store.trainingRequestV2IsLive() : Promise.resolve(false);
-  const requireHr = async (req: Request) => {
-    if (!hasRole(await directory(req.ctx), req.personId!, 'HR_ADMIN'))
-      throw forbidden('HR administrators only');
+
+  /** Another person's catalog / eligibility: only for those the caller may request training for. */
+  const assertMayRequestFor = async (req: Request, personId: number) => {
+    if (personId === req.personId) return;
+    if (!requests.canRequestFor(req.ctx, await directory(req.ctx), req.personId!, personId))
+      throw forbidden();
   };
 
   /* ------------------------------ public ------------------------------ */
@@ -75,18 +73,16 @@ export function apiRouter(svc: Services): Router {
       fusionMode: svc.config.fusion.mode,
     });
   });
+  const quickAllowed = () => svc.config.auth.quickLogin && !svc.config.isProduction;
   r.get('/auth/quick-list', async (req, res) => {
-    if (!svc.config.auth.quickLogin) throw forbidden();
+    if (!quickAllowed()) throw forbidden();
     const dir = await directory(ctx(req));
     const needle = q(req, 'q').toLowerCase();
     const pick = needle
       ? [...dir.people.values()]
           .filter((p) => p.active && `${p.fullName} ${p.personNumber}`.toLowerCase().includes(needle))
           .slice(0, 20)
-      : [
-          ...DEMO_PERSONAS.map(([id]) => dir.people.get(id)).filter((p) => p?.active),
-          ...svc.config.bootstrapAdmins.map((n) => dir.byNumber.get(n)).filter((p) => p?.active),
-        ];
+      : DEMO_PERSONAS.map(([id]) => dir.people.get(id)).filter((p) => p?.active);
     const seen = new Set<number>();
     res.json(
       pick
@@ -100,42 +96,22 @@ export function apiRouter(svc: Services): Router {
         })),
     );
   });
-  const loginLimit = rateLimit({
-    windowMs: 15 * 60_000,
-    limit: 30,
-    standardHeaders: true,
-    legacyHeaders: false,
-  });
-  r.post('/auth/login', loginLimit, async (req, res) => {
-    const input = body(loginInput, req);
-    const s = await login(svc, ctx(req), input.personNumber, input.password);
-    await svc.sessions.issue(res, { personId: s.personId, ph: s.ph });
-    res.json({ ok: true, mustChangePassword: s.mustChange });
-  });
+  // TrainingHub has no local passwords: production signs in only through the Zamil session.
   r.post('/auth/sso', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const identity = await resolveZamilIdentity(req, svc.config.auth.zamil);
-    const local = await resolveZamilPerson(ctx(req), identity.personNumber);
-    await svc.sessions.issue(res, {
-      personId: local.personId,
-      ph: local.ph,
-      abs: identity.absoluteExpiresAt,
-      provider: 'zamil',
-    });
-    req.ctx.actor = local.personId;
-    req.log.info({ provider: 'zamil' }, 'signed in through host SSO');
-    res.json(await insight.me(ctx(req), false));
+    await zamilSignIn(svc, req, res);
+    res.json({ ...(await insight.me(ctx(req))), permissions: [...(req.permissions ?? [])] });
   });
   r.post('/auth/quick', async (req, res) => {
-    if (!svc.config.auth.quickLogin || svc.config.isProduction) throw forbidden('Quick sign-in is disabled');
+    if (!quickAllowed()) throw forbidden('Quick sign-in is disabled');
     const { personId } = body(z.object({ personId: z.coerce.number().int().positive() }), req);
     const p = (await directory(ctx(req))).people.get(personId);
     if (!p?.active) throw new AppError('UNAUTHENTICATED', 'Unknown or inactive employee');
-    await svc.sessions.issue(res, { personId, ph: 'quick' });
+    await svc.sessions.issue(res, { personId, ph: QUICK_SESSION_PH });
     res.json({ ok: true });
   });
   r.post('/auth/logout', async (req, res) => {
-    await revokeZamilSession(req, res, svc.config.auth.zamil);
+    await svc.zamil.revoke(req, res);
     svc.sessions.clear(res);
     res.json({ ok: true });
   });
@@ -143,14 +119,12 @@ export function apiRouter(svc: Services): Router {
   /* ------------------------------ signed in ------------------------------ */
   r.use(sessionMiddleware(svc));
 
-  r.post('/auth/change-password', async (req, res) => {
-    const input = body(changePasswordInput, req);
-    const ph = await changePassword(svc, ctx(req), req.personId!, input.currentPassword, input.newPassword);
-    await svc.sessions.issue(res, { personId: req.personId!, ph });
-    res.json({ ok: true });
-  });
   r.get('/me', async (req, res) => {
-    res.json(await insight.me(ctx(req), !!req.mustChangePassword));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ...(await insight.me(ctx(req))),
+      permissions: [...(req.permissions ?? [])],
+    });
   });
   r.get('/notifications', async (req, res) => {
     res.json(await admin.myNotifications(ctx(req)));
@@ -163,6 +137,8 @@ export function apiRouter(svc: Services): Router {
   r.get('/lookups', async (req, res) => {
     const c = ctx(req);
     const dir = await directory(c);
+    const fullDirectory = can(c, PERMISSIONS.DIRECTORY_VIEW);
+    const team = new Set(teamOf(dir, c.actor!));
     const [lib, positions] = await Promise.all([
       admin.library(c),
       c.store.find('positions', {}, { orderBy: ['name'] }),
@@ -178,16 +154,21 @@ export function apiRouter(svc: Services): Router {
         versionNo: p.versionNo,
         ownerPersonId: p.ownerPersonId,
       })),
+      // Everyone's name and number (pickers: delegate, reassign, nominate); position, manager and
+      // job only for the caller and their team unless DIRECTORY:VIEW is held.
       people: [...dir.people.values()]
         .filter((p) => p.active)
-        .map((p) => ({
-          personId: p.personId,
-          personNumber: p.personNumber,
-          fullName: p.fullName,
-          positionId: p.positionId,
-          managerId: p.managerId,
-          jobName: p.jobName,
-        })),
+        .map((p) => {
+          const detail = fullDirectory || p.personId === c.actor || team.has(p.personId);
+          return {
+            personId: p.personId,
+            personNumber: p.personNumber,
+            fullName: p.fullName,
+            positionId: detail ? p.positionId : null,
+            managerId: detail ? p.managerId : null,
+            jobName: detail ? p.jobName : null,
+          };
+        }),
       roles: ROLES,
     });
   });
@@ -204,8 +185,13 @@ export function apiRouter(svc: Services): Router {
   r.get('/catalog', async (req, res) => {
     const c = ctx(req);
     const personId = Number(q(req, 'personId')) || req.personId!;
+    await assertMayRequestFor(req, personId);
     const from = q(req, 'from') || undefined;
-    let rawSessions = await c.store.find('sessions', { statusCode: 'SCHEDULED' }, { orderBy: ['startDate', 'startTime'] });
+    let rawSessions = await c.store.find(
+      'sessions',
+      { statusCode: 'SCHEDULED' },
+      { orderBy: ['startDate', 'startTime'] },
+    );
     if (from) rawSessions = rawSessions.filter((s) => s.endDate >= from);
     if (!rawSessions.length) return res.json([]);
 
@@ -271,6 +257,7 @@ export function apiRouter(svc: Services): Router {
   });
   r.get('/sessions/:id/eligibility', async (req, res) => {
     const personId = Number(q(req, 'personId')) || req.personId!;
+    await assertMayRequestFor(req, personId);
     res.json(await eligibility(ctx(req), personId, intParam(req, 'id')));
   });
   r.post('/sessions', async (req, res) => {
@@ -495,17 +482,20 @@ export function apiRouter(svc: Services): Router {
   });
 
   /* ------------------------------ setup ------------------------------ */
+  const setupView = (req: Request) => requireCan(req.ctx, PERMISSIONS.SETUP_VIEW, PERMISSIONS.SETUP_MANAGE);
   r.get('/setup/rules', async (req, res) => {
+    setupView(req);
     res.json(await loadRules(ctx(req)));
   });
   r.put('/setup/rules/:code', async (req, res) => {
-    await requireHr(req);
+    requireCan(ctx(req), PERMISSIONS.SETUP_MANAGE);
     const code = req.params.code as EligibilityRuleCode;
     if (!(code in ELIGIBILITY_RULES)) throw new AppError('NOT_FOUND', 'Unknown rule');
     await saveRule(ctx(req), code, body(ruleInput, req));
     res.json(await loadRules(ctx(req)));
   });
   r.get('/setup/settings', async (req, res) => {
+    setupView(req);
     res.json({ definitions: SETTINGS, values: await loadSettings(ctx(req)) });
   });
   r.put('/setup/settings', async (req, res) => {
@@ -513,6 +503,7 @@ export function apiRouter(svc: Services): Router {
     res.json({ definitions: SETTINGS, values: await loadSettings(ctx(req)) });
   });
   r.get('/setup/workflow', async (req, res) => {
+    setupView(req);
     const managedInV2 = await trainingRequestV2IsLive();
     res.json({
       managedInV2,
@@ -528,7 +519,7 @@ export function apiRouter(svc: Services): Router {
     res.json({ steps: await getWorkflow(ctx(req)), warnings: await workflowWarnings(ctx(req)) });
   });
   r.get('/delegations', async (req, res) => {
-    const all = q(req, 'all') === '1' && hasRole(await directory(ctx(req)), req.personId!, 'HR_ADMIN');
+    const all = q(req, 'all') === '1' && can(ctx(req), PERMISSIONS.DELEGATIONS_MANAGE);
     res.json(await admin.listDelegations(ctx(req), all));
   });
   r.post('/delegations', async (req, res) => {
@@ -540,30 +531,17 @@ export function apiRouter(svc: Services): Router {
     res.json({ ok: true });
   });
   r.get('/setup/employees', async (req, res) => {
-    await requireHr(req);
     res.json(await admin.listEmployees(ctx(req), q(req, 'q'), q(req, 'inactive') === '1'));
   });
   r.put('/setup/employees/:id/position', async (req, res) => {
     await jsm.setEmployeePosition(ctx(req), intParam(req, 'id'), body(employeePositionInput, req).positionId);
     res.json({ ok: true });
   });
-  r.post('/setup/roles', async (req, res) => {
-    const input = body(roleInput, req);
-    await admin.grantRole(ctx(req), input.personId, input.role);
-    res.json({ ok: true });
-  });
-  r.post('/setup/roles/revoke', async (req, res) => {
-    const input = body(roleInput, req);
-    await admin.revokeRole(ctx(req), input.personId, input.role);
-    res.json({ ok: true });
-  });
-  r.post('/setup/users/reset-password', async (req, res) => {
-    res.json(await admin.resetPassword(ctx(req), body(resetPasswordInput, req).personId));
-  });
+  // Roles are granted in Security Administration (Zamil roles TRAINING_HUB_*); sign-in is SSO.
 
   /* ------------------------------ integration, reports, audit ------------------------------ */
   r.get('/integration/status', async (req, res) => {
-    await requireHr(req);
+    requireCan(ctx(req), PERMISSIONS.INTEGRATION_VIEW, PERMISSIONS.INTEGRATION_RUN);
     const c = ctx(req);
     const [runs, total, active] = await Promise.all([
       syncRuns(c),
@@ -582,7 +560,7 @@ export function apiRouter(svc: Services): Router {
     });
   });
   r.post('/integration/sync', async (req, res) => {
-    await requireHr(req);
+    requireCan(ctx(req), PERMISSIONS.INTEGRATION_RUN);
     const { force } = body(z.object({ force: z.boolean().default(false) }), req);
     res.json(await syncEmployees(ctx(req), svc.employees, { force }));
   });
