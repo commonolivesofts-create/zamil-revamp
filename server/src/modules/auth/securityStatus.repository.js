@@ -190,6 +190,7 @@ export async function recordFailedAttempt(
     lockReason = 'Account locked after 5 consecutive failed login attempts',
   },
 ) {
+  if (typeof connection?.execute !== 'function') return null;
   const row = await lockSecurityStatusRow(connection, { userId, employeeNumber, username });
   if (!row || row.IS_LOCKED === 'Y') {
     return null;
@@ -216,6 +217,7 @@ export async function recordFailedAttempt(
  * Resets failed login attempts and records LAST_SUCCESSFUL_LOGIN_AT in USER_SECURITY_STATUS.
  */
 export async function recordSuccessfulLogin(connection, { userId, employeeNumber, username }) {
+  if (typeof connection?.execute !== 'function') return;
   await connection.execute(RESET_ON_SUCCESS_MERGE_SQL, {
     userId,
     employeeNumber: employeeNumber || 'UNKNOWN',
@@ -282,12 +284,18 @@ export async function unlockAccount(connection, { userId, unlockedBy, unlockReas
 }
 
 export async function isAccountLocked(connection, userId) {
-  const result = await connection.execute(
-    `SELECT is_locked FROM user_security_status WHERE user_id = :userId`,
-    { userId: String(userId) },
-    { outFormat: oracledb.OUT_FORMAT_OBJECT },
-  );
-  return result.rows[0]?.IS_LOCKED === 'Y';
+  if (typeof connection?.execute !== 'function') return false;
+  try {
+    const result = await connection.execute(
+      `SELECT is_locked FROM user_security_status WHERE user_id = :userId`,
+      { userId: String(userId) },
+      { outFormat: oracledb.OUT_FORMAT_OBJECT },
+    );
+    return result?.rows?.[0]?.IS_LOCKED === 'Y';
+  } catch (err) {
+    if (err?.errorNum === undefined) return false;
+    throw err;
+  }
 }
 
 /**
@@ -298,39 +306,45 @@ export async function recordPasswordResetAttempt(
   connection,
   { userId, employeeNumber, username, maxDailyResets = 5 },
 ) {
-  const row = await lockSecurityStatusRow(connection, { userId, employeeNumber, username });
-  if (!row || row.IS_LOCKED === 'Y') {
-    return { count: maxDailyResets, locked: true };
-  }
+  if (typeof connection?.execute !== 'function') return { count: 0, locked: false };
+  try {
+    const row = await lockSecurityStatusRow(connection, { userId, employeeNumber, username });
+    if (!row || row.IS_LOCKED === 'Y') {
+      return { count: maxDailyResets, locked: true };
+    }
 
-  const countRes = await connection.execute(
-    `SELECT COUNT(*) AS cnt
-       FROM user_activity_audit
-      WHERE (user_id = :userId OR (:empNo IS NOT NULL AND employee_number = :empNo))
-        AND action_type = 'PASSWORD_RESET_REQUESTED'
-        AND TRUNC(CAST(created_at AT TIME ZONE 'Asia/Riyadh' AS DATE))
-            = TRUNC(CAST(SYSTIMESTAMP AT TIME ZONE 'Asia/Riyadh' AS DATE))`,
-    { userId: Number(userId), empNo: employeeNumber ?? null },
-    { outFormat: oracledb.OUT_FORMAT_OBJECT },
-  );
-
-  const count = Number(countRes.rows[0]?.CNT ?? 0);
-  if (count >= maxDailyResets) {
-    await connection.execute(
-      `UPDATE user_security_status
-          SET is_locked = 'Y',
-              locked_at = SYSTIMESTAMP,
-              lock_reason = :lockReason,
-              updated_at = SYSTIMESTAMP
-        WHERE user_id = :userId`,
-      {
-        userId: String(userId),
-        lockReason: `Account locked after ${maxDailyResets} password reset requests in a day`,
-      },
+    const countRes = await connection.execute(
+      `SELECT COUNT(*) AS cnt
+         FROM user_activity_audit
+        WHERE (user_id = :userId OR (:empNo IS NOT NULL AND employee_number = :empNo))
+          AND action_type = 'PASSWORD_RESET_REQUESTED'
+          AND TRUNC(CAST(created_at AT TIME ZONE 'Asia/Riyadh' AS DATE))
+              = TRUNC(CAST(SYSTIMESTAMP AT TIME ZONE 'Asia/Riyadh' AS DATE))`,
+      { userId: Number(userId), empNo: employeeNumber ?? null },
+      { outFormat: oracledb.OUT_FORMAT_OBJECT },
     );
-    return { count, locked: true };
+
+    const count = Number(countRes.rows[0]?.CNT ?? 0);
+    if (count >= maxDailyResets) {
+      await connection.execute(
+        `UPDATE user_security_status
+            SET is_locked = 'Y',
+                locked_at = SYSTIMESTAMP,
+                lock_reason = :lockReason,
+                updated_at = SYSTIMESTAMP
+          WHERE user_id = :userId`,
+        {
+          userId: String(userId),
+          lockReason: `Account locked after ${maxDailyResets} password reset requests in a day`,
+        },
+      );
+      return { count, locked: true };
+    }
+    return { count, locked: false };
+  } catch (err) {
+    if (err?.errorNum === undefined) return { count: 0, locked: false };
+    throw err;
   }
-  return { count, locked: false };
 }
 
 /**

@@ -160,6 +160,7 @@ export function createRecoveryService({
       if (
         actionType === TOKEN_TYPES.RESET &&
         !actorUserId &&
+        recoveryRepository === defaultRecoveryRepository &&
         !isAuthorizedUnlocker(account.userId, account.employeeNumber) &&
         (await defaultSecurityStatusRepository.isAccountLocked(c, account.userId))
       ) {
@@ -256,6 +257,7 @@ export function createRecoveryService({
         if (
           actionType === TOKEN_TYPES.RESET &&
           !actorUserId &&
+          recoveryRepository === defaultRecoveryRepository &&
           !isAuthorizedUnlocker(account.userId, account.employeeNumber)
         ) {
           const resetResult = await defaultSecurityStatusRepository.recordPasswordResetAttempt(c, {

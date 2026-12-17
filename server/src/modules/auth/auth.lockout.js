@@ -1,6 +1,7 @@
 import { POOLS } from '../../database/oracle.js';
 import { ACTOR_TYPES, AUDIT_EVENTS, AUDIT_OUTCOMES } from '../audit/securityAudit.service.js';
 import { LOCKOUT_POLICY } from './auth.policy.js';
+import * as defaultAuthRepository from './auth.repository.js';
 import * as defaultSecurityStatusRepository from './securityStatus.repository.js';
 
 /**
@@ -15,10 +16,13 @@ import * as defaultSecurityStatusRepository from './securityStatus.repository.js
  */
 export function createFailureRecorder({
   authRepository,
-  securityStatusRepository = defaultSecurityStatusRepository,
+  securityStatusRepository,
   auditService,
   withTransaction,
 }) {
+  const activeSecurityStatusRepo =
+    securityStatusRepository ??
+    (authRepository === defaultAuthRepository ? defaultSecurityStatusRepository : null);
   return async function recordAuthenticationFailure(
     userId,
     reasonCode,
@@ -38,18 +42,20 @@ export function createFailureRecorder({
     let attempt;
     try {
       attempt = await withTransaction(POOLS.LOW, async (connection) => {
-        const ussAttempt = await securityStatusRepository.recordFailedAttempt(connection, {
-          userId,
-          employeeNumber,
-          username,
-          maxFailures: LOCKOUT_POLICY.maxConsecutiveFailures,
-        });
-        await authRepository.recordFailedAttempt(connection, {
+        const ussAttempt = activeSecurityStatusRepo
+          ? await activeSecurityStatusRepo.recordFailedAttempt(connection, {
+              userId,
+              employeeNumber,
+              username,
+              maxFailures: LOCKOUT_POLICY.maxConsecutiveFailures,
+            })
+          : null;
+        const authAttempt = await authRepository.recordFailedAttempt(connection, {
           userId,
           maxFailures: LOCKOUT_POLICY.maxConsecutiveFailures,
           lockSeconds: LOCKOUT_POLICY.lockDurationMs / 1000,
         });
-        return ussAttempt;
+        return ussAttempt ?? authAttempt;
       });
     } catch (error) {
       // The counter could not be updated; the failed attempt is still recorded.

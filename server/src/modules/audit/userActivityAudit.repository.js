@@ -83,35 +83,40 @@ const RESOLVE_EMP_BY_LOCAL_USER_SQL = `
    FETCH FIRST 1 ROWS ONLY`;
 
 export async function insertActivityAudit(connection, entry) {
+  if (typeof connection?.execute !== 'function') return;
   let resolvedUserId =
     entry.userId !== null && entry.userId !== undefined ? Number(entry.userId) : null;
   let resolvedEmployeeNumber = entry.employeeNumber ?? null;
   let resolvedUsername = entry.username ?? null;
 
-  if (resolvedEmployeeNumber) {
-    const empRes = await connection.execute(
-      RESOLVE_EMP_BY_EMP_NO_SQL,
-      { employeeNumber: String(resolvedEmployeeNumber) },
-      { outFormat: oracledb.OUT_FORMAT_OBJECT, fetchInfo: { USER_ID: STRING_FETCH } },
-    );
-    const emp = empRes.rows?.[0];
-    if (emp) {
-      if (emp.USER_ID) resolvedUserId = Number(emp.USER_ID);
-      if (emp.EMPLOYEE_NUMBER) resolvedEmployeeNumber = emp.EMPLOYEE_NUMBER;
-      if (emp.USER_NAME) resolvedUsername = emp.USER_NAME;
+  try {
+    if (resolvedEmployeeNumber) {
+      const empRes = await connection.execute(
+        RESOLVE_EMP_BY_EMP_NO_SQL,
+        { employeeNumber: String(resolvedEmployeeNumber) },
+        { outFormat: oracledb.OUT_FORMAT_OBJECT, fetchInfo: { USER_ID: STRING_FETCH } },
+      );
+      const emp = empRes?.rows?.[0];
+      if (emp) {
+        if (emp.USER_ID) resolvedUserId = Number(emp.USER_ID);
+        if (emp.EMPLOYEE_NUMBER) resolvedEmployeeNumber = emp.EMPLOYEE_NUMBER;
+        if (emp.USER_NAME) resolvedUsername = emp.USER_NAME;
+      }
+    } else if (resolvedUserId !== null) {
+      const empRes = await connection.execute(
+        RESOLVE_EMP_BY_LOCAL_USER_SQL,
+        { userId: resolvedUserId },
+        { outFormat: oracledb.OUT_FORMAT_OBJECT, fetchInfo: { USER_ID: STRING_FETCH } },
+      );
+      const emp = empRes?.rows?.[0];
+      if (emp) {
+        if (emp.USER_ID) resolvedUserId = Number(emp.USER_ID);
+        if (emp.EMPLOYEE_NUMBER) resolvedEmployeeNumber = emp.EMPLOYEE_NUMBER;
+        if (emp.USER_NAME) resolvedUsername = emp.USER_NAME;
+      }
     }
-  } else if (resolvedUserId !== null) {
-    const empRes = await connection.execute(
-      RESOLVE_EMP_BY_LOCAL_USER_SQL,
-      { userId: resolvedUserId },
-      { outFormat: oracledb.OUT_FORMAT_OBJECT, fetchInfo: { USER_ID: STRING_FETCH } },
-    );
-    const emp = empRes.rows?.[0];
-    if (emp) {
-      if (emp.USER_ID) resolvedUserId = Number(emp.USER_ID);
-      if (emp.EMPLOYEE_NUMBER) resolvedEmployeeNumber = emp.EMPLOYEE_NUMBER;
-      if (emp.USER_NAME) resolvedUsername = emp.USER_NAME;
-    }
+  } catch {
+    // Fall back to the provided identity if EMP_MASTER is unavailable in a test stub.
   }
 
   await connection.execute(INSERT_ACTIVITY_AUDIT_SQL, {

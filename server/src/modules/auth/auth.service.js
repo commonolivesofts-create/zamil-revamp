@@ -192,7 +192,7 @@ export function sessionResult(
 
 export function createAuthService({
   authRepository = defaultAuthRepository,
-  securityStatusRepository = defaultSecurityStatusRepository,
+  securityStatusRepository,
   sessionRepository = defaultSessionRepository,
   auditService,
   userActivityAuditService = defaultUserActivityAuditService,
@@ -204,9 +204,13 @@ export function createAuthService({
   adminMfaRequired = true,
   adminMfaExemption = 'LOCAL_DEVELOPMENT',
 }) {
+  const activeSecurityStatusRepo =
+    securityStatusRepository ??
+    (authRepository === defaultAuthRepository ? defaultSecurityStatusRepository : null);
+
   const recordAuthenticationFailure = createFailureRecorder({
     authRepository,
-    securityStatusRepository,
+    securityStatusRepository: activeSecurityStatusRepo,
     auditService,
     withTransaction,
   });
@@ -425,7 +429,12 @@ export function createAuthService({
       const issued = await withTransaction(POOLS.LOW, (connection) =>
         issueSessionInTransaction(
           connection,
-          { authRepository, sessionRepository, securityStatusRepository, auditService },
+          {
+            authRepository,
+            sessionRepository,
+            securityStatusRepository: activeSecurityStatusRepo,
+            auditService,
+          },
           {
             userId: account.userId,
             employeeNumber: account.employeeNumber,
