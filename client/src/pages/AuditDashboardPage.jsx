@@ -176,41 +176,51 @@ export default function AuditDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedAudit, setSelectedAudit] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const loadAudits = useCallback(async () => {
+  const reloadAudits = useCallback(() => {
     setLoading(true);
     setError('');
-    try {
-      const query = { page, pageSize };
-      for (const [k, v] of Object.entries(appliedFilters)) {
-        if (v && String(v).trim()) query[k] = String(v).trim();
-      }
-      const payload = await apiClient.get('/audit/activities', { params: query });
-      const data = payload?.data ?? payload;
-      setItems(Array.isArray(data?.items) ? data.items : []);
-      if (data?.pagination) {
-        setPagination({
-          page: Number(data.pagination.page) || page,
-          pageSize: Number(data.pagination.pageSize) || pageSize,
-          total: Number(data.pagination.total) || 0,
-          totalPages: Math.max(1, Number(data.pagination.totalPages) || 1),
-        });
-      }
-    } catch (err) {
-      if (err?.status === 403 || err?.code === 'FORBIDDEN') {
-        setError('You are not authorized to view the audit dashboard.');
-      } else {
-        setError(err?.message || 'Failed to load audit records.');
-      }
-      setItems([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [appliedFilters, page, pageSize]);
+    setRefreshKey((k) => k + 1);
+  }, []);
 
   useEffect(() => {
-    loadAudits();
-  }, [loadAudits]);
+    let active = true;
+    const query = { page, pageSize };
+    for (const [k, v] of Object.entries(appliedFilters)) {
+      if (v && String(v).trim()) query[k] = String(v).trim();
+    }
+    apiClient
+      .get('/audit/activities', { params: query })
+      .then((payload) => {
+        if (!active) return;
+        const data = payload?.data ?? payload;
+        setItems(Array.isArray(data?.items) ? data.items : []);
+        if (data?.pagination) {
+          setPagination({
+            page: Number(data.pagination.page) || page,
+            pageSize: Number(data.pagination.pageSize) || pageSize,
+            total: Number(data.pagination.total) || 0,
+            totalPages: Math.max(1, Number(data.pagination.totalPages) || 1),
+          });
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err?.status === 403 || err?.code === 'FORBIDDEN') {
+          setError('You are not authorized to view the audit dashboard.');
+        } else {
+          setError(err?.message || 'Failed to load audit records.');
+        }
+        setItems([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [appliedFilters, page, pageSize, refreshKey]);
 
   useEffect(() => {
     let active = true;
@@ -285,7 +295,7 @@ export default function AuditDashboardPage() {
               All Audits
             </button>
           </div>
-          <button type="button" className="zrv-ua-button" onClick={loadAudits} disabled={loading}>
+          <button type="button" className="zrv-ua-button" onClick={reloadAudits} disabled={loading}>
             <OrvexaIcon name="refresh-cw" size={14} />
             Refresh
           </button>

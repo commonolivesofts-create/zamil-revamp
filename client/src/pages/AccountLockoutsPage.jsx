@@ -9,29 +9,39 @@ export default function AccountLockoutsPage() {
   const [error, setError] = useState('');
   const [selectedUser, setSelectedUser] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const loadLockedAccounts = useCallback(async () => {
+  const reloadLockedAccounts = useCallback(() => {
     setLoading(true);
     setError('');
-    try {
-      const payload = await apiClient.get('/auth/lockouts');
-      const list = payload?.items ?? payload?.data?.items ?? [];
-      setItems(Array.isArray(list) ? list : []);
-    } catch (err) {
-      if (err?.status === 403 || err?.code === 'FORBIDDEN') {
-        setError('You are not authorized to view or manage account lockouts.');
-        setItems([]);
-      } else {
-        setError(err?.message || 'Unable to load locked accounts.');
-      }
-    } finally {
-      setLoading(false);
-    }
+    setRefreshKey((k) => k + 1);
   }, []);
 
   useEffect(() => {
-    loadLockedAccounts();
-  }, [loadLockedAccounts]);
+    let active = true;
+    apiClient
+      .get('/auth/lockouts')
+      .then((payload) => {
+        if (!active) return;
+        const list = payload?.items ?? payload?.data?.items ?? [];
+        setItems(Array.isArray(list) ? list : []);
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err?.status === 403 || err?.code === 'FORBIDDEN') {
+          setError('You are not authorized to view or manage account lockouts.');
+          setItems([]);
+        } else {
+          setError(err?.message || 'Unable to load locked accounts.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [refreshKey]);
 
   const handleConfirmUnlock = async (e) => {
     e.preventDefault();
@@ -42,7 +52,7 @@ export default function AccountLockoutsPage() {
     try {
       await apiClient.post(`/auth/lockouts/${encodeURIComponent(selectedUser.userId)}/unlock`, {});
       setSelectedUser(null);
-      await loadLockedAccounts();
+      reloadLockedAccounts();
     } catch (err) {
       setError(err?.message || 'Failed to unlock account.');
     } finally {
@@ -61,7 +71,7 @@ export default function AccountLockoutsPage() {
           <button
             type="button"
             className="zrv-ua-button"
-            onClick={loadLockedAccounts}
+            onClick={reloadLockedAccounts}
             disabled={loading}
           >
             Refresh
