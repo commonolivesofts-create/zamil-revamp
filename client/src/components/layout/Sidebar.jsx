@@ -323,8 +323,8 @@ function Sidebar({ mobileOpen, onMobileClose }) {
   const access = usePermissions()
   const { pathname } = useLocation()
 
-  const canManageLockouts = access.can('SECURITY_ADMINISTRATION.ACCOUNT_LOCKOUTS:VIEW')
-  const canViewAudit = access.can('SECURITY_ADMINISTRATION.SECURITY_AUDIT:VIEW')
+  const canManageLockouts = access?.can?.('SECURITY_ADMINISTRATION.ACCOUNT_LOCKOUTS:VIEW') ?? false
+  const canViewAudit = access?.can?.('SECURITY_ADMINISTRATION.SECURITY_AUDIT:VIEW') ?? false
 
   // Shared dashboard-to-sidebar navigation.
   const { revealRequest, clearNavigationReveal } = useNavigationReveal()
@@ -335,8 +335,10 @@ function Sidebar({ mobileOpen, onMobileClose }) {
 
   // Authorized navigation remains the source of truth. Memoized on the permission context, so
   // the list keeps its identity between renders (the reveal effect depends on it).
-  const sections = useMemo(() => {
-    let result = authorizedNavigation(access)
+  const sections = useMemo(() => authorizedNavigation(access), [access])
+
+  const visibleSections = useMemo(() => {
+    let result = sections
     if (canManageLockouts) {
       const lockoutItem = {
         id: 'account-lockouts-manage',
@@ -387,7 +389,7 @@ function Sidebar({ mobileOpen, onMobileClose }) {
       }
     }
     return result
-  }, [access, canManageLockouts, canViewAudit])
+  }, [sections, canManageLockouts, canViewAudit])
 
   const demosAvailable = templateDemosAvailable(status)
   const demoSections = useMemo(
@@ -811,7 +813,7 @@ function Sidebar({ mobileOpen, onMobileClose }) {
             {access.status === 'loading' ? (
               <SidebarNavigationSkeleton />
             ) : (
-              sections.map((section) =>
+              visibleSections.map((section) =>
                 section.standalone ? (
                   section.items
                     .filter((item) => item.id !== 'pending-worklist')

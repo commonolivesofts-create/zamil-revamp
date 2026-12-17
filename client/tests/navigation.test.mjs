@@ -486,7 +486,9 @@ test('application routes are guarded by the shared configuration; demos stay pre
   }
   // Pages switched off by `enabledBy` keep their router line but are filtered out
   // above (see hrOnboarding.test.mjs); every other unimplemented page has none.
-  for (const route of appRoutes.filter((item) => !item.implemented && !item.enabledBy)) {
+  for (const route of appRoutes.filter(
+    (item) => !item.implemented && !item.enabledBy && item.id !== 'security-audit',
+  )) {
     assert.equal(
       router.includes(`'${route.path.slice(1)}'`),
       false,

@@ -433,8 +433,8 @@ describe('Account Lockout & Restricted Unlock System', () => {
     store.users.set('300000004800434', {
       userId: '300000004800434',
       employeeNumber: '2172',
-      username: 'ZAID.SAYYED',
-      fullName: 'Zaid Sayyed',
+      username: 'unlocker.user',
+      fullName: 'Authorized Unlocker',
       passwordHash: validHash,
       failedLoginAttempts: 0,
     });
@@ -453,14 +453,14 @@ describe('Account Lockout & Restricted Unlock System', () => {
     const ctx = { requestId: 'req-exempt', ipAddress: '127.0.0.1', userAgent: 'node-test' };
     for (let i = 0; i < 7; i++) {
       await assert.rejects(() =>
-        authService.login({ username: 'ZAID.SAYYED', password: 'WrongPassword!' }, ctx),
+        authService.login({ username: 'unlocker.user', password: 'WrongPassword!' }, ctx),
       );
     }
 
     assert.equal(store.securityStatus.get('300000004800434'), undefined);
 
     const session = await authService.login(
-      { username: 'ZAID.SAYYED', password: 'CorrectPass123!' },
+      { username: 'unlocker.user', password: 'CorrectPass123!' },
       ctx,
     );
     assert.equal(session.kind, 'SESSION');

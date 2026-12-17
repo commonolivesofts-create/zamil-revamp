@@ -8,10 +8,8 @@ import * as defaultAuthRepository from './auth.repository.js';
 import * as defaultSecurityStatusRepository from './securityStatus.repository.js';
 
 /**
- * Strictly authorized database USER_IDs permitted to view and unlock locked accounts:
- * - ZAID.SAYYED (Employee 2172): 300000004800434
- * - SYED.TAFAZULL (Employee 2444): 300000004800408
- * - Alnawar.Al Qallaf (Employee 2493): 300000004802271
+ * Strictly authorized database USER_IDs permitted to view and unlock locked accounts
+ * (Employees 2172, 2444, 2493).
  */
 export const AUTHORIZED_UNLOCK_USER_IDS = Object.freeze(
   new Set(['300000004800434', '300000004800408', '300000004802271']),
