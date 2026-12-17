@@ -326,7 +326,7 @@ export function createAuthService({
         if (denial === 'ACCOUNT_LOCKED') {
           throw new AppError(
             401,
-            'ACCOUNT_LOCKED',
+            'AUTHENTICATION_FAILED',
             'Your account is locked. Please contact an authorized administrator to unlock your account.',
           );
         }
@@ -398,7 +398,7 @@ export function createAuthService({
         if (locked) {
           throw new AppError(
             401,
-            'ACCOUNT_LOCKED',
+            'AUTHENTICATION_FAILED',
             'Your account has been locked after 5 consecutive failed login attempts. Please contact an authorized administrator to unlock your account.',
           );
         }
