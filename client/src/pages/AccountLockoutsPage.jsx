@@ -1,64 +1,64 @@
-import { useCallback, useEffect, useState } from 'react';
-import { apiClient } from '@/services/api/apiClient.js';
-import '@/styles/report-table.css';
-import '@/styles/security-user-accounts.css';
+import { useCallback, useEffect, useState } from 'react'
+import { apiClient } from '@/services/api/apiClient.js'
+import '@/styles/report-table.css'
+import '@/styles/security-user-accounts.css'
 
 export default function AccountLockoutsPage() {
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [selectedUser, setSelectedUser] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [selectedUser, setSelectedUser] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [refreshKey, setRefreshKey] = useState(0)
 
   const reloadLockedAccounts = useCallback(() => {
-    setLoading(true);
-    setError('');
-    setRefreshKey((k) => k + 1);
-  }, []);
+    setLoading(true)
+    setError('')
+    setRefreshKey((k) => k + 1)
+  }, [])
 
   useEffect(() => {
-    let active = true;
+    let active = true
     apiClient
       .get('/auth/lockouts')
       .then((payload) => {
-        if (!active) return;
-        const list = payload?.items ?? payload?.data?.items ?? [];
-        setItems(Array.isArray(list) ? list : []);
+        if (!active) return
+        const list = payload?.items ?? payload?.data?.items ?? []
+        setItems(Array.isArray(list) ? list : [])
       })
       .catch((err) => {
-        if (!active) return;
+        if (!active) return
         if (err?.status === 403 || err?.code === 'FORBIDDEN') {
-          setError('You are not authorized to view or manage account lockouts.');
-          setItems([]);
+          setError('You are not authorized to view or manage account lockouts.')
+          setItems([])
         } else {
-          setError(err?.message || 'Unable to load locked accounts.');
+          setError(err?.message || 'Unable to load locked accounts.')
         }
       })
       .finally(() => {
-        if (active) setLoading(false);
-      });
+        if (active) setLoading(false)
+      })
     return () => {
-      active = false;
-    };
-  }, [refreshKey]);
+      active = false
+    }
+  }, [refreshKey])
 
   const handleConfirmUnlock = async (e) => {
-    e.preventDefault();
-    if (!selectedUser) return;
+    e.preventDefault()
+    if (!selectedUser) return
 
-    setSubmitting(true);
-    setError('');
+    setSubmitting(true)
+    setError('')
     try {
-      await apiClient.post(`/auth/lockouts/${encodeURIComponent(selectedUser.userId)}/unlock`, {});
-      setSelectedUser(null);
-      reloadLockedAccounts();
+      await apiClient.post(`/auth/lockouts/${encodeURIComponent(selectedUser.userId)}/unlock`, {})
+      setSelectedUser(null)
+      reloadLockedAccounts()
     } catch (err) {
-      setError(err?.message || 'Failed to unlock account.');
+      setError(err?.message || 'Failed to unlock account.')
     } finally {
-      setSubmitting(false);
+      setSubmitting(false)
     }
-  };
+  }
 
   return (
     <div className="zrv-admin zrv-ua-page">
@@ -133,8 +133,8 @@ export default function AccountLockoutsPage() {
                         type="button"
                         className="btn-primary zrv-ua-white-text"
                         onClick={() => {
-                          setSelectedUser(item);
-                          setError('');
+                          setSelectedUser(item)
+                          setError('')
                         }}
                       >
                         Unlock
@@ -190,7 +190,9 @@ export default function AccountLockoutsPage() {
               Are you sure you want to unlock <strong>{selectedUser.employeeName}</strong> (
               {selectedUser.username}, #{selectedUser.employeeNumber})?
             </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '16px' }}>
+            <div
+              style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '16px' }}
+            >
               <button
                 type="button"
                 className="btn-secondary"
@@ -207,5 +209,5 @@ export default function AccountLockoutsPage() {
         </div>
       )}
     </div>
-  );
+  )
 }

@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx';
-import { apiClient } from '@/services/api/apiClient.js';
-import { ReportPager } from '@/features/hr/recruitment/shared/components/ReportPager.jsx';
-import '@/styles/hr-report-pager.css';
-import '@/styles/report-table.css';
-import '@/styles/security-user-accounts.css';
-import '@/styles/audit-dashboard.css';
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+import { apiClient } from '@/services/api/apiClient.js'
+import { ReportPager } from '@/features/hr/recruitment/shared/components/ReportPager.jsx'
+import '@/styles/hr-report-pager.css'
+import '@/styles/report-table.css'
+import '@/styles/security-user-accounts.css'
+import '@/styles/audit-dashboard.css'
 
 const DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
   timeStyle: 'short',
-});
+})
 
 const INITIAL_FILTERS = {
   username: '',
@@ -21,7 +21,7 @@ const INITIAL_FILTERS = {
   moduleName: '',
   dateFrom: '',
   dateTo: '',
-};
+}
 
 const FORM_NAME_MAP = {
   AUTH: 'Sign In & Account Security',
@@ -32,7 +32,7 @@ const FORM_NAME_MAP = {
   'WORKFLOW-MANAGER': 'Workflow Approvals',
   'WORKFLOW-MANAGER-V2': 'Workflow Forms',
   NOTIFICATIONS: 'Notifications',
-};
+}
 
 const ACTION_LABEL_MAP = {
   LOGIN_SUCCESS: 'Signed in',
@@ -63,75 +63,75 @@ const ACTION_LABEL_MAP = {
   FILE_DOWNLOAD: 'Downloaded file',
   REPORT_GENERATE: 'Generated report',
   UNAUTHORIZED_ACCESS: 'Access denied',
-};
+}
 
 function formatTimestamp(value) {
-  if (!value) return '—';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : DATE_FORMATTER.format(date);
+  if (!value) return '—'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '—' : DATE_FORMATTER.format(date)
 }
 
 function formatFormName(item) {
-  const path = String(item.pageName || item.requestPath || '').toLowerCase();
-  if (path.includes('/forgot-password')) return 'Forgot Password';
-  if (path.includes('/password/setup')) return 'Password Setup';
-  if (path.includes('/password/reset')) return 'Password Reset';
-  if (path.includes('/mfa/recovery')) return 'Authenticator Recovery';
-  if (path.includes('/lockouts')) return 'Account Lockout';
-  if (path.includes('/password')) return 'Change Password';
-  if (path.includes('/mfa')) return 'Authenticator Setup';
-  if (path.includes('/login')) return 'Sign In';
-  if (path.includes('/logout')) return 'Sign Out';
-  if (path.includes('/me')) return 'My Profile';
-  if (path.includes('/users')) return 'User Accounts';
-  if (path.includes('/roles')) return 'Roles & Permissions';
-  if (path.includes('/permissions')) return 'Permission Catalog';
-  if (path.includes('/offer')) return 'Employment Offer';
-  if (path.includes('/requisition')) return 'Requisitions';
-  if (path.includes('/interview')) return 'Interviews';
-  if (path.includes('/probation')) return 'Probation Evaluation';
-  if (path.includes('/orientation')) return 'Orientation';
-  if (path.includes('/appraisal')) return 'Performance Appraisal';
-  if (path.includes('/transfer')) return 'Transfer Request';
-  if (path.includes('/clearance')) return 'Employee Clearance';
-  if (path.includes('/employee-directory')) return 'Employee Directory';
+  const path = String(item.pageName || item.requestPath || '').toLowerCase()
+  if (path.includes('/forgot-password')) return 'Forgot Password'
+  if (path.includes('/password/setup')) return 'Password Setup'
+  if (path.includes('/password/reset')) return 'Password Reset'
+  if (path.includes('/mfa/recovery')) return 'Authenticator Recovery'
+  if (path.includes('/lockouts')) return 'Account Lockout'
+  if (path.includes('/password')) return 'Change Password'
+  if (path.includes('/mfa')) return 'Authenticator Setup'
+  if (path.includes('/login')) return 'Sign In'
+  if (path.includes('/logout')) return 'Sign Out'
+  if (path.includes('/me')) return 'My Profile'
+  if (path.includes('/users')) return 'User Accounts'
+  if (path.includes('/roles')) return 'Roles & Permissions'
+  if (path.includes('/permissions')) return 'Permission Catalog'
+  if (path.includes('/offer')) return 'Employment Offer'
+  if (path.includes('/requisition')) return 'Requisitions'
+  if (path.includes('/interview')) return 'Interviews'
+  if (path.includes('/probation')) return 'Probation Evaluation'
+  if (path.includes('/orientation')) return 'Orientation'
+  if (path.includes('/appraisal')) return 'Performance Appraisal'
+  if (path.includes('/transfer')) return 'Transfer Request'
+  if (path.includes('/clearance')) return 'Employee Clearance'
+  if (path.includes('/employee-directory')) return 'Employee Directory'
 
   if (item.moduleName && FORM_NAME_MAP[item.moduleName.toUpperCase()]) {
-    return FORM_NAME_MAP[item.moduleName.toUpperCase()];
+    return FORM_NAME_MAP[item.moduleName.toUpperCase()]
   }
-  const source = item.pageName || item.moduleName || '';
+  const source = item.pageName || item.moduleName || ''
   const cleaned = source
     .replace(/^\/api\/v\d+\//i, '')
     .split('?')[0]
     .split('/')
-    .filter((seg) => seg && !/^\d+$/.test(seg));
-  if (cleaned.length === 0) return 'System';
-  const label = cleaned[cleaned.length - 1] || cleaned[0];
-  return label
-    .replace(/[-_]+/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+    .filter((seg) => seg && !/^\d+$/.test(seg))
+  if (cleaned.length === 0) return 'System'
+  const label = cleaned[cleaned.length - 1] || cleaned[0]
+  return label.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
 function formatActionLabel(actionType) {
   return (
     ACTION_LABEL_MAP[actionType] ||
-    String(actionType || 'Activity').replace(/_/g, ' ').toLowerCase()
-  );
+    String(actionType || 'Activity')
+      .replace(/_/g, ' ')
+      .toLowerCase()
+  )
 }
 
 function groupAuditsByPeriod(items) {
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const sevenDaysAgo = startOfToday - 6 * 24 * 60 * 60 * 1000;
+  const now = new Date()
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const sevenDaysAgo = startOfToday - 6 * 24 * 60 * 60 * 1000
 
-  const groups = { Today: [], 'This Week': [], Earlier: [] };
+  const groups = { Today: [], 'This Week': [], Earlier: [] }
   for (const item of items) {
-    const ts = item.createdAt ? new Date(item.createdAt).getTime() : 0;
-    if (ts >= startOfToday) groups.Today.push(item);
-    else if (ts >= sevenDaysAgo) groups['This Week'].push(item);
-    else groups.Earlier.push(item);
+    const ts = item.createdAt ? new Date(item.createdAt).getTime() : 0
+    if (ts >= startOfToday) groups.Today.push(item)
+    else if (ts >= sevenDaysAgo) groups['This Week'].push(item)
+    else groups.Earlier.push(item)
   }
-  return Object.entries(groups).filter(([, list]) => list.length > 0);
+  return Object.entries(groups).filter(([, list]) => list.length > 0)
 }
 
 const CATEGORY_LABEL_MAP = {
@@ -139,126 +139,129 @@ const CATEGORY_LABEL_MAP = {
   SESSION: 'Session',
   ACTIVITY: 'Form Activity',
   SECURITY: 'Security',
-};
+}
 
 function nodeMeta(item) {
-  const action = String(item.actionType || '');
+  const action = String(item.actionType || '')
   if (item.status === 'DENIED' || action === 'ACCOUNT_LOCKED') {
-    return { tone: 'zrv-audit-entry__node--danger', icon: 'shield' };
+    return { tone: 'zrv-audit-entry__node--danger', icon: 'shield' }
   }
   if (item.status === 'FAILED') {
-    return { tone: 'zrv-audit-entry__node--muted', icon: 'x' };
+    return { tone: 'zrv-audit-entry__node--muted', icon: 'x' }
   }
   if (action === 'CREATE' || action === 'APPROVE' || action === 'ACCOUNT_UNLOCKED') {
-    return { tone: 'zrv-audit-entry__node--good', icon: action === 'ACCOUNT_UNLOCKED' ? 'unlock' : 'check' };
+    return {
+      tone: 'zrv-audit-entry__node--good',
+      icon: action === 'ACCOUNT_UNLOCKED' ? 'unlock' : 'check',
+    }
   }
   if (action === 'UPDATE' || action === 'PASSWORD_CHANGED') {
-    return { tone: '', icon: 'edit' };
+    return { tone: '', icon: 'edit' }
   }
   if (action === 'DELETE' || action === 'CANCEL') {
-    return { tone: 'zrv-audit-entry__node--danger', icon: 'trash-2' };
+    return { tone: 'zrv-audit-entry__node--danger', icon: 'trash-2' }
   }
-  if (action === 'LOGIN_SUCCESS') return { tone: 'zrv-audit-entry__node--good', icon: 'log-in' };
-  if (action === 'LOGOUT') return { tone: 'zrv-audit-entry__node--muted', icon: 'log-out' };
-  return { tone: '', icon: 'file-text' };
+  if (action === 'LOGIN_SUCCESS') return { tone: 'zrv-audit-entry__node--good', icon: 'log-in' }
+  if (action === 'LOGOUT') return { tone: 'zrv-audit-entry__node--muted', icon: 'log-out' }
+  return { tone: '', icon: 'file-text' }
 }
 
 export default function AuditDashboardPage() {
-  const [viewMode, setViewMode] = useState('timeline');
-  const [showMoreFilters, setShowMoreFilters] = useState(false);
-  const [filters, setFilters] = useState(INITIAL_FILTERS);
-  const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [items, setItems] = useState([]);
-  const [employees, setEmployees] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, pageSize: 10, total: 0, totalPages: 1 });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [selectedAudit, setSelectedAudit] = useState(null);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [viewMode, setViewMode] = useState('timeline')
+  const [showMoreFilters, setShowMoreFilters] = useState(false)
+  const [filters, setFilters] = useState(INITIAL_FILTERS)
+  const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const [items, setItems] = useState([])
+  const [employees, setEmployees] = useState([])
+  const [pagination, setPagination] = useState({ page: 1, pageSize: 10, total: 0, totalPages: 1 })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [selectedAudit, setSelectedAudit] = useState(null)
+  const [refreshKey, setRefreshKey] = useState(0)
 
   const reloadAudits = useCallback(() => {
-    setLoading(true);
-    setError('');
-    setRefreshKey((k) => k + 1);
-  }, []);
+    setLoading(true)
+    setError('')
+    setRefreshKey((k) => k + 1)
+  }, [])
 
   useEffect(() => {
-    let active = true;
-    const query = { page, pageSize };
+    let active = true
+    const query = { page, pageSize }
     for (const [k, v] of Object.entries(appliedFilters)) {
-      if (v && String(v).trim()) query[k] = String(v).trim();
+      if (v && String(v).trim()) query[k] = String(v).trim()
     }
     apiClient
       .get('/audit/activities', { params: query })
       .then((payload) => {
-        if (!active) return;
-        const data = payload?.data ?? payload;
-        setItems(Array.isArray(data?.items) ? data.items : []);
+        if (!active) return
+        const data = payload?.data ?? payload
+        setItems(Array.isArray(data?.items) ? data.items : [])
         if (data?.pagination) {
           setPagination({
             page: Number(data.pagination.page) || page,
             pageSize: Number(data.pagination.pageSize) || pageSize,
             total: Number(data.pagination.total) || 0,
             totalPages: Math.max(1, Number(data.pagination.totalPages) || 1),
-          });
+          })
         }
       })
       .catch((err) => {
-        if (!active) return;
+        if (!active) return
         if (err?.status === 403 || err?.code === 'FORBIDDEN') {
-          setError('You are not authorized to view the audit dashboard.');
+          setError('You are not authorized to view the audit dashboard.')
         } else {
-          setError(err?.message || 'Failed to load audit records.');
+          setError(err?.message || 'Failed to load audit records.')
         }
-        setItems([]);
+        setItems([])
       })
       .finally(() => {
-        if (active) setLoading(false);
-      });
+        if (active) setLoading(false)
+      })
     return () => {
-      active = false;
-    };
-  }, [appliedFilters, page, pageSize, refreshKey]);
+      active = false
+    }
+  }, [appliedFilters, page, pageSize, refreshKey])
 
   useEffect(() => {
-    let active = true;
+    let active = true
     apiClient
       .get('/audit/employees')
       .then((payload) => {
-        if (!active) return;
-        const list = payload?.items ?? payload?.data?.items ?? [];
-        setEmployees(Array.isArray(list) ? list : []);
+        if (!active) return
+        const list = payload?.items ?? payload?.data?.items ?? []
+        setEmployees(Array.isArray(list) ? list : [])
       })
-      .catch(() => {});
+      .catch(() => {})
     return () => {
-      active = false;
-    };
-  }, []);
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
-    if (!selectedAudit) return undefined;
+    if (!selectedAudit) return undefined
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setSelectedAudit(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedAudit]);
+      if (e.key === 'Escape') setSelectedAudit(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [selectedAudit])
 
-  const groupedItems = useMemo(() => groupAuditsByPeriod(items), [items]);
+  const groupedItems = useMemo(() => groupAuditsByPeriod(items), [items])
 
   const handleSearch = (e) => {
-    e.preventDefault();
-    setPage(1);
-    setAppliedFilters(filters);
-  };
+    e.preventDefault()
+    setPage(1)
+    setAppliedFilters(filters)
+  }
 
   const handleReset = () => {
-    setFilters(INITIAL_FILTERS);
-    setAppliedFilters(INITIAL_FILTERS);
-    setPage(1);
-  };
+    setFilters(INITIAL_FILTERS)
+    setAppliedFilters(INITIAL_FILTERS)
+    setPage(1)
+  }
 
   return (
     <div className="zrv-admin zrv-ua-page zrv-audit-page">
@@ -267,7 +270,9 @@ export default function AuditDashboardPage() {
           <div className="zrv-ua-breadcrumb">
             <span className="zrv-ua-dot" aria-hidden="true" />
             <span>Security Administration</span>
-            <span className="zrv-ua-slash" aria-hidden="true">/</span>
+            <span className="zrv-ua-slash" aria-hidden="true">
+              /
+            </span>
             <span>Activity Audit</span>
           </div>
           <h1>User Activity Audit</h1>
@@ -309,7 +314,10 @@ export default function AuditDashboardPage() {
       )}
 
       <section className="zrv-ua-panel">
-        <form className="zrv-admin-toolbar zrv-ua-filters zrv-audit-filters" onSubmit={handleSearch}>
+        <form
+          className="zrv-admin-toolbar zrv-ua-filters zrv-audit-filters"
+          onSubmit={handleSearch}
+        >
           <div className="zrv-admin-field zrv-audit-filters__employee">
             <label htmlFor="audit-employee-search">Employee (Number / Name)</label>
             <input
@@ -412,8 +420,8 @@ export default function AuditDashboardPage() {
                   className="ux-select"
                   value={pageSize}
                   onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setPage(1);
+                    setPageSize(Number(e.target.value))
+                    setPage(1)
                   }}
                 >
                   <option value={10}>10</option>
@@ -450,7 +458,8 @@ export default function AuditDashboardPage() {
       <section className="zrv-ua-panel">
         <div className="zrv-admin-panel__head">
           <h2>
-            {viewMode === 'timeline' ? 'Activity Timeline' : 'All Audit Records'} ({pagination.total})
+            {viewMode === 'timeline' ? 'Activity Timeline' : 'All Audit Records'} (
+            {pagination.total})
           </h2>
         </div>
 
@@ -468,17 +477,15 @@ export default function AuditDashboardPage() {
                     const actorLabel =
                       item.fullName ||
                       item.username ||
-                      (item.employeeNumber ? `Employee #${item.employeeNumber}` : 'System');
-                    const formName = formatFormName(item);
-                    const actionLabel = formatActionLabel(item.actionType);
-                    const node = nodeMeta(item);
-                    const categoryLabel = CATEGORY_LABEL_MAP[item.eventCategory] || item.eventCategory;
+                      (item.employeeNumber ? `Employee #${item.employeeNumber}` : 'System')
+                    const formName = formatFormName(item)
+                    const actionLabel = formatActionLabel(item.actionType)
+                    const node = nodeMeta(item)
+                    const categoryLabel =
+                      CATEGORY_LABEL_MAP[item.eventCategory] || item.eventCategory
                     return (
                       <div key={item.auditId} className="zrv-audit-entry">
-                        <span
-                          aria-hidden="true"
-                          className={`zrv-audit-entry__node ${node.tone}`}
-                        >
+                        <span aria-hidden="true" className={`zrv-audit-entry__node ${node.tone}`}>
                           <OrvexaIcon name={node.icon} size={13} />
                         </span>
                         <button
@@ -516,7 +523,7 @@ export default function AuditDashboardPage() {
                           </div>
                         </button>
                       </div>
-                    );
+                    )
                   })}
                 </div>
               </div>
@@ -683,5 +690,5 @@ export default function AuditDashboardPage() {
         </div>
       )}
     </div>
-  );
+  )
 }
