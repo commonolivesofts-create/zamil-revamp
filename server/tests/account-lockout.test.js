@@ -31,7 +31,10 @@ function createInMemoryStore() {
   }
 
   const securityStatusRepository = {
-    async recordFailedAttempt(_conn, { userId, employeeNumber, username, maxFailures = 5, lockReason }) {
+    async recordFailedAttempt(
+      _conn,
+      { userId, employeeNumber, username, maxFailures = 5, lockReason },
+    ) {
       const release = await acquireLock(userId);
       try {
         let row = securityStatus.get(userId);
@@ -164,7 +167,10 @@ function createInMemoryStore() {
       const user = users.get(userId);
       if (!user) return null;
       user.failedLoginAttempts = Math.min(user.failedLoginAttempts + 1, maxFailures);
-      return { failedAttempts: user.failedLoginAttempts, locked: user.failedLoginAttempts >= maxFailures };
+      return {
+        failedAttempts: user.failedLoginAttempts,
+        locked: user.failedLoginAttempts >= maxFailures,
+      };
     },
     async resetFailedAttempts(_conn, userId) {
       const user = users.get(userId);
@@ -327,10 +333,14 @@ describe('Account Lockout & Restricted Unlock System', () => {
       accountLockoutService: lockoutService,
     });
     // Bypass CSRF for unit test of route authorization
-    app.use('/api/v1/auth', (req, _res, next) => {
-      req.cookies = {};
-      next();
-    }, router);
+    app.use(
+      '/api/v1/auth',
+      (req, _res, next) => {
+        req.cookies = {};
+        next();
+      },
+      router,
+    );
     app.use(errorHandler);
 
     // Scenario 8 & 9: Unauthorized user (e.g. 999999) is denied on both list and unlock

@@ -1,4 +1,8 @@
-import { POOLS, withConnection as defaultWithConnection, withTransaction as defaultWithTransaction } from '../../database/oracle.js';
+import {
+  POOLS,
+  withConnection as defaultWithConnection,
+  withTransaction as defaultWithTransaction,
+} from '../../database/oracle.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import * as defaultAuthRepository from './auth.repository.js';
 import * as defaultSecurityStatusRepository from './securityStatus.repository.js';
@@ -13,12 +17,14 @@ export const AUTHORIZED_UNLOCK_USER_IDS = Object.freeze(
   new Set(['300000004800434', '300000004800408', '300000004802271']),
 );
 
-export const AUTHORIZED_UNLOCK_EMPLOYEE_NUMBERS = Object.freeze(
-  new Set(['2172', '2444', '2493']),
-);
+export const AUTHORIZED_UNLOCK_EMPLOYEE_NUMBERS = Object.freeze(new Set(['2172', '2444', '2493']));
 
 export function isAuthorizedUnlocker(userId, employeeNumber = null) {
-  if (userId !== null && userId !== undefined && AUTHORIZED_UNLOCK_USER_IDS.has(String(userId).trim())) {
+  if (
+    userId !== null &&
+    userId !== undefined &&
+    AUTHORIZED_UNLOCK_USER_IDS.has(String(userId).trim())
+  ) {
     return true;
   }
   if (
@@ -48,21 +54,32 @@ export function createAccountLockoutService({
       return withConnection(POOLS.LOW, async (connection) => {
         let empNo = actorEmployeeNumber;
         if (!isAuthorizedUnlocker(actorUserId, empNo) && actorUserId) {
-          empNo = await securityStatusRepository.findEmployeeNumberByUserId(connection, actorUserId);
+          empNo = await securityStatusRepository.findEmployeeNumberByUserId(
+            connection,
+            actorUserId,
+          );
         }
         assertAuthorizedUnlocker(actorUserId, empNo);
         return securityStatusRepository.listLockedAccounts(connection);
       });
     },
 
-    async unlockAccount({ targetUserId, actorUserId, actorEmployeeNumber = null, reason, context = {} }) {
-      const cleanReason =
-        String(reason || '').trim() || 'Unlocked by authorized administrator';
+    async unlockAccount({
+      targetUserId,
+      actorUserId,
+      actorEmployeeNumber = null,
+      reason,
+      context = {},
+    }) {
+      const cleanReason = String(reason || '').trim() || 'Unlocked by authorized administrator';
 
       return withTransaction(POOLS.LOW, async (connection) => {
         let empNo = actorEmployeeNumber;
         if (!isAuthorizedUnlocker(actorUserId, empNo) && actorUserId) {
-          empNo = await securityStatusRepository.findEmployeeNumberByUserId(connection, actorUserId);
+          empNo = await securityStatusRepository.findEmployeeNumberByUserId(
+            connection,
+            actorUserId,
+          );
         }
         assertAuthorizedUnlocker(actorUserId, empNo);
         const unlocked = await securityStatusRepository.unlockAccount(connection, {

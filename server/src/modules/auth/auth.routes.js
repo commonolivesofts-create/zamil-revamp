@@ -214,18 +214,13 @@ export function createAuthRouter({
     controller.logout,
   );
 
-  router.get(
-    '/lockouts',
-    authenticate,
-    validate({ query: emptyQuerySchema }),
-    async (req, res) => {
-      const items = await accountLockoutService.listLockedAccounts(
-        req.auth.userId,
-        req.auth.employeeNumber,
-      );
-      sendSuccess(res, { items });
-    },
-  );
+  router.get('/lockouts', authenticate, validate({ query: emptyQuerySchema }), async (req, res) => {
+    const items = await accountLockoutService.listLockedAccounts(
+      req.auth.userId,
+      req.auth.employeeNumber,
+    );
+    sendSuccess(res, { items });
+  });
 
   router.post(
     '/lockouts/:userId/unlock',

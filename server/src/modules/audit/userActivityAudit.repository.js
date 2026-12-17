@@ -121,11 +121,16 @@ export async function insertActivityAudit(connection, entry) {
     sessionId: entry.sessionId ?? null,
     eventCategory: entry.eventCategory,
     actionType: entry.actionType,
-    actionDescription: entry.actionDescription ? String(entry.actionDescription).slice(0, 2000) : null,
+    actionDescription: entry.actionDescription
+      ? String(entry.actionDescription).slice(0, 2000)
+      : null,
     moduleName: entry.moduleName ?? null,
     pageName: entry.pageName ?? null,
     entityType: entry.entityType ?? null,
-    recordId: entry.recordId !== null && entry.recordId !== undefined ? String(entry.recordId).slice(0, 250) : null,
+    recordId:
+      entry.recordId !== null && entry.recordId !== undefined
+        ? String(entry.recordId).slice(0, 250)
+        : null,
     oldValues: entry.oldValues ?? null,
     newValues: entry.newValues ?? null,
     additionalDetails: entry.additionalDetails ?? null,
@@ -157,7 +162,9 @@ export async function insertActivityAudit(connection, entry) {
     status: entry.status,
     errorMessage: entry.errorMessage ? String(entry.errorMessage).slice(0, 2000) : null,
     performedBy:
-      entry.performedBy !== null && entry.performedBy !== undefined ? Number(entry.performedBy) : null,
+      entry.performedBy !== null && entry.performedBy !== undefined
+        ? Number(entry.performedBy)
+        : null,
   });
 }
 
@@ -186,14 +193,18 @@ export async function queryActivityAudits(
     binds.userId = Number(userId);
   }
   if (employeeNumber) {
-    conditions.push('UPPER(COALESCE(uaa.employee_number, u.employee_number)) LIKE UPPER(:employeeNumber)');
+    conditions.push(
+      'UPPER(COALESCE(uaa.employee_number, u.employee_number)) LIKE UPPER(:employeeNumber)',
+    );
     binds.employeeNumber = `%${String(employeeNumber).trim()}%`;
   }
   if (username) {
     const term = String(username).trim();
     const empPrefixMatch = term.match(/^([A-Za-z0-9_-]+)\s+-\s+/);
     if (empPrefixMatch) {
-      conditions.push('UPPER(COALESCE(uaa.employee_number, u.employee_number)) = UPPER(:usernameEmp)');
+      conditions.push(
+        'UPPER(COALESCE(uaa.employee_number, u.employee_number)) = UPPER(:usernameEmp)',
+      );
       binds.usernameEmp = empPrefixMatch[1];
     } else {
       conditions.push(

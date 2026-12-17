@@ -240,7 +240,8 @@ export function createRecoveryService({
             employeeNumber: account.employeeNumber ?? null,
             username: account.employee?.username ?? null,
             eventCategory: 'SECURITY',
-            actionType: actionType === 'PASSWORD_RESET' ? 'PASSWORD_RESET_REQUESTED' : 'ACTION_TOKEN_ISSUED',
+            actionType:
+              actionType === 'PASSWORD_RESET' ? 'PASSWORD_RESET_REQUESTED' : 'ACTION_TOKEN_ISSUED',
             actionDescription: `Issued ${actionType} link`,
             moduleName: 'AUTH',
             pageName: actionType === 'PASSWORD_RESET' ? '/forgot-password' : '/security/users',
@@ -478,7 +479,9 @@ export function createRecoveryService({
           userId: found.userId,
           eventCategory: 'SECURITY',
           actionType: setup ? 'PASSWORD_SETUP_COMPLETED' : 'PASSWORD_RESET_COMPLETED',
-          actionDescription: setup ? 'Completed initial password setup' : 'Completed password reset',
+          actionDescription: setup
+            ? 'Completed initial password setup'
+            : 'Completed password reset',
           moduleName: 'AUTH',
           pageName: setup ? '/password/setup' : '/password/reset',
           ipAddress: context?.ipAddress ?? null,

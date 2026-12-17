@@ -26,7 +26,10 @@ function inferActionType(method, path) {
 }
 
 function inferModuleName(path) {
-  const parts = path.replace(/^\/api\/v\d+\//, '').split('/').filter(Boolean);
+  const parts = path
+    .replace(/^\/api\/v\d+\//, '')
+    .split('/')
+    .filter(Boolean);
   return (parts[0] || 'CORE').toUpperCase();
 }
 
@@ -80,7 +83,9 @@ export function createActivityAuditMiddleware({ auditService = userActivityAudit
       }
 
       const newValues =
-        ['POST', 'PUT', 'PATCH'].includes(req.method) && req.body && Object.keys(req.body).length > 0
+        ['POST', 'PUT', 'PATCH'].includes(req.method) &&
+        req.body &&
+        Object.keys(req.body).length > 0
           ? req.body
           : null;
 

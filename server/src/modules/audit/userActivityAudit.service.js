@@ -1,4 +1,8 @@
-import { POOLS, withConnection as defaultWithConnection, withTransaction as defaultWithTransaction } from '../../database/oracle.js';
+import {
+  POOLS,
+  withConnection as defaultWithConnection,
+  withTransaction as defaultWithTransaction,
+} from '../../database/oracle.js';
 import * as defaultRepo from './userActivityAudit.repository.js';
 
 const SENSITIVE_KEYS = new Set([
@@ -85,7 +89,10 @@ export function createUserActivityAuditService({
         await withTransaction(POOLS.LOW, (conn) => repo.insertActivityAudit(conn, payload));
       }
     } catch (err) {
-      logger?.error?.({ errName: err?.name, actionType: entry.actionType }, 'Failed to write USER_ACTIVITY_AUDIT');
+      logger?.error?.(
+        { errName: err?.name, actionType: entry.actionType },
+        'Failed to write USER_ACTIVITY_AUDIT',
+      );
       if (critical) throw err;
     }
   }
