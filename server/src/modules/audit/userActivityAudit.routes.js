@@ -1,10 +1,14 @@
 import { Router } from 'express';
 import { sendSuccess } from '../../shared/responses/apiResponse.js';
-import { userActivityAuditService as defaultAuditService } from './userActivityAudit.service.js';
+import {
+  isSuperAdministrator,
+  userActivityAuditService as defaultAuditService,
+} from './userActivityAudit.service.js';
 
 /**
  * Read-only Audit Dashboard API. Audit records are immutable and cannot be edited or deleted.
- * Access requires the existing SECURITY_ADMINISTRATION audit-viewing permission.
+ * Access requires the existing SECURITY_ADMINISTRATION audit-viewing permission. Every user except
+ * the Super Administrator only ever sees their own activity; client filters cannot widen that scope.
  */
 export function createUserActivityAuditRouter({
   authenticate,
@@ -18,7 +22,8 @@ export function createUserActivityAuditRouter({
     authenticate,
     requirePermission('SECURITY_ADMINISTRATION.SECURITY_AUDIT', 'VIEW'),
     async (req, res) => {
-      const result = await auditService.listAudits({
+      const allUsers = isSuperAdministrator(req.auth);
+      const filters = {
         employeeNumber: req.query.employeeNumber,
         username: req.query.username,
         userId: req.query.userId,
@@ -31,8 +36,15 @@ export function createUserActivityAuditRouter({
         dateTo: req.query.dateTo,
         page: req.query.page,
         pageSize: req.query.pageSize,
-      });
-      sendSuccess(res, result);
+      };
+      if (!allUsers) {
+        // Force the signed-in user's own rows; ignore employee/user filters from the client.
+        filters.userId = req.auth.userId;
+        filters.employeeNumber = undefined;
+        filters.username = undefined;
+      }
+      const result = await auditService.listAudits(filters);
+      sendSuccess(res, { ...result, scope: allUsers ? 'ALL' : 'SELF' });
     },
   );
 
@@ -40,7 +52,10 @@ export function createUserActivityAuditRouter({
     '/employees',
     authenticate,
     requirePermission('SECURITY_ADMINISTRATION.SECURITY_AUDIT', 'VIEW'),
-    async (_req, res) => {
+    async (req, res) => {
+      if (!isSuperAdministrator(req.auth)) {
+        return sendSuccess(res, { items: [] });
+      }
       const items = await auditService.listEmployees();
       sendSuccess(res, { items });
     },

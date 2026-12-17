@@ -397,7 +397,12 @@ function Sidebar({ mobileOpen, onMobileClose }) {
     [demosAvailable],
   )
 
-  const currentRoute = findAppRoute(pathname)
+  // The Activity Audit page is not a registry navigation entry (its registry
+  // page stays unimplemented); it is listed in its own manual section above.
+  // Treat it as unregistered here so its registered section ('security') is
+  // never activated alongside it.
+  const matchedRoute = findAppRoute(pathname)
+  const currentRoute = matchedRoute?.id === 'security-audit' ? null : matchedRoute
 
   const activeDomain =
     currentRoute?.section || (demoSections.length ? getOrvexaSection(pathname) : null)

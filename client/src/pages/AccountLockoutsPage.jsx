@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ConfirmDialog } from '@/features/security-administration/components/AdminUi.jsx'
 import { apiClient } from '@/services/api/apiClient.js'
 import '@/styles/report-table.css'
 import '@/styles/security-user-accounts.css'
@@ -43,8 +44,7 @@ export default function AccountLockoutsPage() {
     }
   }, [refreshKey])
 
-  const handleConfirmUnlock = async (e) => {
-    e.preventDefault()
+  const handleConfirmUnlock = async () => {
     if (!selectedUser) return
 
     setSubmitting(true)
@@ -149,64 +149,15 @@ export default function AccountLockoutsPage() {
       </section>
 
       {selectedUser && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.5)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
-            zIndex: 50,
-          }}
-        >
-          <form
-            onSubmit={handleConfirmUnlock}
-            style={{
-              background: 'var(--color-surface, #ffffff)',
-              color: 'var(--color-text, #0f172a)',
-              border: '1px solid var(--color-border, #e2e8f0)',
-              borderRadius: '12px',
-              padding: '24px',
-              width: '100%',
-              maxWidth: '440px',
-              boxShadow: '0 10px 25px rgba(0, 0, 0, 0.2)',
-            }}
-          >
-            <h2
-              style={{
-                fontSize: '1.125rem',
-                fontWeight: 600,
-                marginTop: 0,
-                color: 'var(--color-text, #0f172a)',
-              }}
-            >
-              Confirm Account Unlock
-            </h2>
-            <p style={{ color: 'var(--color-text-muted, #475569)', fontSize: '0.9rem' }}>
-              Are you sure you want to unlock <strong>{selectedUser.employeeName}</strong> (
-              {selectedUser.username}, #{selectedUser.employeeNumber})?
-            </p>
-            <div
-              style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '16px' }}
-            >
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => setSelectedUser(null)}
-                disabled={submitting}
-              >
-                Cancel
-              </button>
-              <button type="submit" className="btn-primary zrv-ua-white-text" disabled={submitting}>
-                {submitting ? 'Unlocking...' : 'Confirm Unlock'}
-              </button>
-            </div>
-          </form>
-        </div>
+        <ConfirmDialog
+          title="Confirm Account Unlock"
+          description={`Are you sure you want to unlock ${selectedUser.employeeName} (${selectedUser.username}, #${selectedUser.employeeNumber})?`}
+          confirmLabel={submitting ? 'Unlocking...' : 'Confirm Unlock'}
+          danger
+          pending={submitting}
+          onConfirm={handleConfirmUnlock}
+          onClose={() => setSelectedUser(null)}
+        />
       )}
     </div>
   )

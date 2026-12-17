@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+import { Dialog } from '@/features/security-administration/components/AdminUi.jsx'
+import { EmployeePicker } from '@/features/hr/recruitment/shared/components/EmployeePicker.jsx'
 import { apiClient } from '@/services/api/apiClient.js'
 import { ReportPager } from '@/features/hr/recruitment/shared/components/ReportPager.jsx'
+import '@/styles/hr-recruitment.css'
 import '@/styles/hr-report-pager.css'
+import '@/styles/hr-insight-report.css'
 import '@/styles/report-table.css'
 import '@/styles/security-user-accounts.css'
 import '@/styles/audit-dashboard.css'
@@ -166,6 +170,98 @@ function nodeMeta(item) {
   return { tone: '', icon: 'file-text' }
 }
 
+const SKELETON_ROWS = [0, 1, 2, 3, 4]
+
+function AuditTimelineSkeleton() {
+  return (
+    <div
+      className="zrv-audit-timeline zrv-audit-skeleton"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <span className="zrv-audit-sr-only">Loading audit records…</span>
+      <div className="zrv-audit-skeleton__group">
+        <span className="zrv-audit-skel zrv-audit-skel--title" aria-hidden="true" />
+        <div className="zrv-audit-feed">
+          {SKELETON_ROWS.map((index) => (
+            <div key={index} className="zrv-audit-skeleton__entry" aria-hidden="true">
+              <span className="zrv-audit-skel zrv-audit-skeleton__node" />
+              <div className="zrv-audit-skeleton__card">
+                <div className="zrv-audit-skeleton__lines">
+                  <span
+                    className="zrv-audit-skel zrv-audit-skel--line"
+                    style={{ width: `${66 - index * 6}%` }}
+                  />
+                  <span className="zrv-audit-skel zrv-audit-skel--line zrv-audit-skel--short" />
+                </div>
+                <span className="zrv-audit-skel zrv-audit-skel--pill" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function AuditTableSkeleton() {
+  return (
+    <div
+      className="zrv-ir-tablewrap zrv-audit-skeleton"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <span className="zrv-audit-sr-only">Loading audit records…</span>
+      <table className="zrv-ir-table zrv-report-table zrv-audit-table zrv-audit-table--skeleton">
+        <thead>
+          <tr>
+            <th>Date &amp; Time</th>
+            <th>User</th>
+            <th>Form</th>
+            <th>Action</th>
+            <th>Record</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody aria-hidden="true">
+          {SKELETON_ROWS.map((index) => (
+            <tr key={index}>
+              <td>
+                <span className="zrv-audit-skel zrv-audit-skel--line zrv-audit-skel--md" />
+              </td>
+              <td>
+                <span className="zrv-audit-skel zrv-audit-skel--line zrv-audit-skel--sm" />
+              </td>
+              <td>
+                <span
+                  className="zrv-audit-skel zrv-audit-skel--line"
+                  style={{ width: `${58 + (index % 3) * 10}%` }}
+                />
+              </td>
+              <td>
+                <span className="zrv-audit-skel zrv-audit-skel--line zrv-audit-skel--sm" />
+              </td>
+              <td>
+                <span className="zrv-audit-skel zrv-audit-skel--line zrv-audit-skel--xs" />
+              </td>
+              <td>
+                <span className="zrv-audit-skel zrv-audit-skel--pill" />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function AuditStatusPill({ status }) {
+  const tone = status === 'SUCCESS' ? 'ok' : status === 'FAILED' ? 'warn' : 'bad'
+  return <span className={`zrv-hr-pill zrv-hr-is-${tone}`}>{status}</span>
+}
+
 export default function AuditDashboardPage() {
   const [viewMode, setViewMode] = useState('timeline')
   const [showMoreFilters, setShowMoreFilters] = useState(false)
@@ -175,6 +271,8 @@ export default function AuditDashboardPage() {
   const [pageSize, setPageSize] = useState(10)
   const [items, setItems] = useState([])
   const [employees, setEmployees] = useState([])
+  const [employeesLoading, setEmployeesLoading] = useState(true)
+  const [scope, setScope] = useState(null)
   const [pagination, setPagination] = useState({ page: 1, pageSize: 10, total: 0, totalPages: 1 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -199,6 +297,7 @@ export default function AuditDashboardPage() {
         if (!active) return
         const data = payload?.data ?? payload
         setItems(Array.isArray(data?.items) ? data.items : [])
+        setScope(data?.scope === 'ALL' ? 'ALL' : 'SELF')
         if (data?.pagination) {
           setPagination({
             page: Number(data.pagination.page) || page,
@@ -235,21 +334,52 @@ export default function AuditDashboardPage() {
         setEmployees(Array.isArray(list) ? list : [])
       })
       .catch(() => {})
+      .finally(() => {
+        if (active) setEmployeesLoading(false)
+      })
     return () => {
       active = false
     }
   }, [])
 
-  useEffect(() => {
-    if (!selectedAudit) return undefined
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') setSelectedAudit(null)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [selectedAudit])
+  // The audit employee master is a fixed list loaded once above, so the shared
+  // searchable picker filters it locally by number, name or username.
+  const searchEmployees = useCallback(
+    (term) => {
+      const query = String(term || '')
+        .trim()
+        .toLowerCase()
+      const items = employees
+        .filter(
+          (employee) =>
+            !query ||
+            [employee.employeeNumber, employee.fullName, employee.username]
+              .filter(Boolean)
+              .some((value) => String(value).toLowerCase().includes(query)),
+        )
+        .map((employee) => ({
+          employeeId: employee.employeeNumber,
+          employeeNumber: employee.employeeNumber,
+          fullName: employee.fullName,
+          username: employee.username,
+          name: employee.fullName || employee.username || employee.employeeNumber,
+          position: employee.username ? `@${employee.username}` : undefined,
+        }))
+      return Promise.resolve({ items })
+    },
+    [employees],
+  )
+
+  const selectedEmployee = useMemo(() => {
+    const value = String(filters.username || '').trim()
+    return value ? { employeeNumber: value, name: value } : null
+  }, [filters.username])
 
   const groupedItems = useMemo(() => groupAuditsByPeriod(items), [items])
+  const activeFilterCount = useMemo(
+    () => Object.values(filters).filter((value) => String(value ?? '').trim() !== '').length,
+    [filters],
+  )
 
   const handleSearch = (e) => {
     e.preventDefault()
@@ -313,106 +443,142 @@ export default function AuditDashboardPage() {
         </div>
       )}
 
-      <section className="zrv-ua-panel">
-        <form
-          className="zrv-admin-toolbar zrv-ua-filters zrv-audit-filters"
-          onSubmit={handleSearch}
-        >
-          <div className="zrv-admin-field zrv-audit-filters__employee">
-            <label htmlFor="audit-employee-search">Employee (Number / Name)</label>
-            <input
-              id="audit-employee-search"
-              list="audit-employee-options"
-              className="ux-input"
-              placeholder="Search or select employee..."
-              value={filters.username}
-              onChange={(e) => setFilters((f) => ({ ...f, username: e.target.value }))}
-            />
-            <datalist id="audit-employee-options">
-              {employees.map((emp) => (
-                <option
-                  key={emp.employeeNumber}
-                  value={`${emp.employeeNumber} - ${emp.fullName || emp.username}`}
+      <section className="zrv-ua-panel zrv-audit-filter-panel">
+        <form className="zrv-audit-filters" onSubmit={handleSearch}>
+          <div className="zrv-audit-filters__head">
+            <div className="zrv-audit-filters__intro">
+              <span className="zrv-audit-filters__icon" aria-hidden="true">
+                <OrvexaIcon name="sliders-horizontal" size={15} />
+              </span>
+              <div>
+                <h2>Filter activity</h2>
+                <p>
+                  {scope === 'SELF'
+                    ? 'Showing your own activity only.'
+                    : 'Narrow sign-ins, form actions and security events.'}
+                </p>
+              </div>
+            </div>
+            <div className="zrv-audit-filters__meta">
+              {scope === 'SELF' && (
+                <span className="zrv-audit-scope">
+                  <OrvexaIcon name="lock" size={12} />
+                  Your activity only
+                </span>
+              )}
+              {activeFilterCount > 0 && (
+                <span className="zrv-audit-filter-count">
+                  {activeFilterCount} active {activeFilterCount === 1 ? 'filter' : 'filters'}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div
+            className={`zrv-audit-filters__grid${scope === 'ALL' ? '' : ' zrv-audit-filters__grid--self'}`}
+          >
+            {scope === 'ALL' && (
+              <div className="zrv-hr zrv-audit-filters__employee">
+                <EmployeePicker
+                  id="audit-employee-search"
+                  label="Employee"
+                  tight
+                  value={selectedEmployee}
+                  onPick={(employee) =>
+                    setFilters((f) => ({
+                      ...f,
+                      username: `${employee.employeeNumber} - ${employee.name}`,
+                    }))
+                  }
+                  searchService={searchEmployees}
+                  cacheKey={`audit-employees:${employees.length}`}
+                  loading={employeesLoading}
+                  loadingLabel="Loading employee options…"
+                  placeholder="Search employee number or name…"
                 />
-              ))}
-            </datalist>
-          </div>
+              </div>
+            )}
 
-          <div className="zrv-admin-field">
-            <label htmlFor="audit-category">Category</label>
-            <select
-              id="audit-category"
-              className="ux-select"
-              value={filters.eventCategory}
-              onChange={(e) => setFilters((f) => ({ ...f, eventCategory: e.target.value }))}
-            >
-              <option value="">All Categories</option>
-              <option value="AUTHENTICATION">Authentication</option>
-              <option value="SESSION">Session</option>
-              <option value="ACTIVITY">Form Activity</option>
-              <option value="SECURITY">Security</option>
-            </select>
-          </div>
+            <div className="zrv-admin-field">
+              <label htmlFor="audit-category">Category</label>
+              <select
+                id="audit-category"
+                className="ux-select"
+                value={filters.eventCategory}
+                onChange={(e) => setFilters((f) => ({ ...f, eventCategory: e.target.value }))}
+              >
+                <option value="">All Categories</option>
+                <option value="AUTHENTICATION">Authentication</option>
+                <option value="SESSION">Session</option>
+                <option value="ACTIVITY">Form Activity</option>
+                <option value="SECURITY">Security</option>
+              </select>
+            </div>
 
-          <div className="zrv-admin-field">
-            <label htmlFor="audit-action">Action</label>
-            <select
-              id="audit-action"
-              className="ux-select"
-              value={filters.actionType}
-              onChange={(e) => setFilters((f) => ({ ...f, actionType: e.target.value }))}
-            >
-              <option value="">All Actions</option>
-              <option value="CREATE">Created</option>
-              <option value="UPDATE">Updated</option>
-              <option value="DELETE">Deleted</option>
-              <option value="SUBMIT">Submitted</option>
-              <option value="APPROVE">Approved</option>
-              <option value="REJECT">Rejected</option>
-              <option value="CANCEL">Cancelled</option>
-              <option value="PAGE_VIEW">Opened Form</option>
-              <option value="LOGIN_SUCCESS">Signed In</option>
-              <option value="LOGOUT">Signed Out</option>
-              <option value="PASSWORD_RESET_REQUESTED">Password Reset</option>
-              <option value="PASSWORD_CHANGED">Changed Password</option>
-              <option value="ACCOUNT_LOCKED">Account Locked</option>
-              <option value="ACCOUNT_UNLOCKED">Account Unlocked</option>
-            </select>
-          </div>
+            <div className="zrv-admin-field">
+              <label htmlFor="audit-action">Action</label>
+              <select
+                id="audit-action"
+                className="ux-select"
+                value={filters.actionType}
+                onChange={(e) => setFilters((f) => ({ ...f, actionType: e.target.value }))}
+              >
+                <option value="">All Actions</option>
+                <option value="CREATE">Created</option>
+                <option value="UPDATE">Updated</option>
+                <option value="DELETE">Deleted</option>
+                <option value="SUBMIT">Submitted</option>
+                <option value="APPROVE">Approved</option>
+                <option value="REJECT">Rejected</option>
+                <option value="CANCEL">Cancelled</option>
+                <option value="PAGE_VIEW">Opened Form</option>
+                <option value="LOGIN_SUCCESS">Signed In</option>
+                <option value="LOGOUT">Signed Out</option>
+                <option value="PASSWORD_RESET_REQUESTED">Password Reset</option>
+                <option value="PASSWORD_CHANGED">Changed Password</option>
+                <option value="ACCOUNT_LOCKED">Account Locked</option>
+                <option value="ACCOUNT_UNLOCKED">Account Unlocked</option>
+              </select>
+            </div>
 
-          <div className="zrv-admin-field">
-            <label htmlFor="audit-status">Status</label>
-            <select
-              id="audit-status"
-              className="ux-select"
-              value={filters.status}
-              onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
-            >
-              <option value="">All Statuses</option>
-              <option value="SUCCESS">Success</option>
-              <option value="FAILED">Failed</option>
-              <option value="DENIED">Denied</option>
-            </select>
-          </div>
+            <div className="zrv-admin-field">
+              <label htmlFor="audit-status">Status</label>
+              <select
+                id="audit-status"
+                className="ux-select"
+                value={filters.status}
+                onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
+              >
+                <option value="">All Statuses</option>
+                <option value="SUCCESS">Success</option>
+                <option value="FAILED">Failed</option>
+                <option value="DENIED">Denied</option>
+              </select>
+            </div>
 
-          <div className="zrv-admin-toolbar__submit zrv-audit-filters__actions">
-            <button type="submit" className="btn-primary zrv-ua-white-text">
-              Apply
-            </button>
-            <button type="button" className="btn-secondary" onClick={handleReset}>
-              Reset
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => setShowMoreFilters((v) => !v)}
-            >
-              {showMoreFilters ? 'Less' : 'More'}
-            </button>
+            <div className="zrv-admin-toolbar__submit zrv-audit-filters__actions">
+              <button type="submit" className="btn-primary zrv-ua-white-text">
+                <OrvexaIcon name="search" size={14} />
+                Apply
+              </button>
+              <button type="button" className="btn-secondary" onClick={handleReset}>
+                Reset
+              </button>
+              <button
+                type="button"
+                className="btn-secondary zrv-audit-filters__more-toggle"
+                onClick={() => setShowMoreFilters((v) => !v)}
+                aria-expanded={showMoreFilters}
+                aria-controls="audit-more-filters"
+              >
+                {showMoreFilters ? 'Less' : 'More'}
+                <OrvexaIcon name={showMoreFilters ? 'chevron-up' : 'chevron-down'} size={14} />
+              </button>
+            </div>
           </div>
 
           {showMoreFilters && (
-            <>
+            <div id="audit-more-filters" className="zrv-audit-filters__more">
               <div className="zrv-admin-field">
                 <label htmlFor="audit-page-size">Per Page</label>
                 <select
@@ -450,244 +616,292 @@ export default function AuditDashboardPage() {
                   onChange={(e) => setFilters((f) => ({ ...f, dateTo: e.target.value }))}
                 />
               </div>
-            </>
+            </div>
           )}
         </form>
       </section>
 
-      <section className="zrv-ua-panel">
-        <div className="zrv-admin-panel__head">
-          <h2>
-            {viewMode === 'timeline' ? 'Activity Timeline' : 'All Audit Records'} (
-            {pagination.total})
-          </h2>
-        </div>
+      <div className="zrv-hr zrv-ir zrv-audit-results">
+        <section
+          className="zrv-ir-card zrv-ir-stream"
+          aria-labelledby="audit-results-heading"
+        >
+          <header className="zrv-ir-card__head zrv-audit-results__head">
+            <div>
+              <h2 id="audit-results-heading">
+                {viewMode === 'timeline' ? 'Activity Timeline' : 'All Audit Records'}
+                {loading ? (
+                  <span
+                    className="zrv-audit-skel zrv-audit-skel--count"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <span className="zrv-audit-count"> ({pagination.total})</span>
+                )}
+              </h2>
+              <p className="zrv-audit-results__sub">
+                {viewMode === 'timeline'
+                  ? 'Grouped by when the activity happened.'
+                  : 'Every matching record in a compact table. Select a row for full details.'}
+              </p>
+            </div>
+            {scope && (
+              <span className="zrv-audit-result-scope">
+                {scope === 'ALL' ? 'All users' : 'Your activity'}
+              </span>
+            )}
+          </header>
 
-        {loading ? (
-          <div className="zrv-admin-state">Loading audit records...</div>
-        ) : items.length === 0 ? (
-          <div className="zrv-admin-state">{error || 'No audit records found.'}</div>
-        ) : viewMode === 'timeline' ? (
-          <div className="zrv-audit-timeline">
-            {groupedItems.map(([period, periodItems]) => (
-              <div key={period} className="zrv-audit-group">
-                <h3 className="zrv-audit-group__title">{period}</h3>
-                <div className="zrv-audit-feed">
-                  {periodItems.map((item) => {
-                    const actorLabel =
-                      item.fullName ||
-                      item.username ||
-                      (item.employeeNumber ? `Employee #${item.employeeNumber}` : 'System')
-                    const formName = formatFormName(item)
-                    const actionLabel = formatActionLabel(item.actionType)
-                    const node = nodeMeta(item)
-                    const categoryLabel =
-                      CATEGORY_LABEL_MAP[item.eventCategory] || item.eventCategory
-                    return (
-                      <div key={item.auditId} className="zrv-audit-entry">
-                        <span aria-hidden="true" className={`zrv-audit-entry__node ${node.tone}`}>
-                          <OrvexaIcon name={node.icon} size={13} />
-                        </span>
-                        <button
-                          type="button"
-                          className="zrv-audit-entry__card"
-                          onClick={() => setSelectedAudit(item)}
-                        >
-                          <div className="zrv-audit-entry__main">
-                            <div className="zrv-audit-entry__headline">
-                              <strong>{actorLabel}</strong>{' '}
-                              <span className="zrv-audit-entry__verb">{actionLabel}</span>{' '}
-                              <span>
-                                in <strong>{formName}</strong>
-                              </span>
+          {loading ? (
+            viewMode === 'timeline' ? (
+              <AuditTimelineSkeleton />
+            ) : (
+              <AuditTableSkeleton />
+            )
+          ) : items.length === 0 ? (
+            <div className="zrv-audit-empty">
+              <span className="zrv-audit-empty__icon" aria-hidden="true">
+                <OrvexaIcon name={error ? 'shield-alert' : 'inbox'} size={20} />
+              </span>
+              <strong>{error ? 'Couldn’t load audit records' : 'No audit records found'}</strong>
+              <p>
+                {error ||
+                  (activeFilterCount > 0
+                    ? 'Try adjusting or clearing the active filters.'
+                    : 'Activity will appear here as users sign in and work in the application.')}
+              </p>
+              {!error && activeFilterCount > 0 && (
+                <button type="button" className="btn-secondary" onClick={handleReset}>
+                  Clear filters
+                </button>
+              )}
+            </div>
+          ) : viewMode === 'timeline' ? (
+            <div className="zrv-audit-timeline">
+              {groupedItems.map(([period, periodItems]) => (
+                <div key={period} className="zrv-audit-group">
+                  <h3 className="zrv-audit-group__title">{period}</h3>
+                  <div className="zrv-audit-feed">
+                    {periodItems.map((item) => {
+                      const actorLabel =
+                        item.fullName ||
+                        item.username ||
+                        (item.employeeNumber ? `Employee #${item.employeeNumber}` : 'System')
+                      const formName = formatFormName(item)
+                      const actionLabel = formatActionLabel(item.actionType)
+                      const node = nodeMeta(item)
+                      const categoryLabel =
+                        CATEGORY_LABEL_MAP[item.eventCategory] || item.eventCategory
+                      return (
+                        <div key={item.auditId} className="zrv-audit-entry">
+                          <span aria-hidden="true" className={`zrv-audit-entry__node ${node.tone}`}>
+                            <OrvexaIcon name={node.icon} size={13} />
+                          </span>
+                          <button
+                            type="button"
+                            className="zrv-audit-entry__card"
+                            onClick={() => setSelectedAudit(item)}
+                          >
+                            <div className="zrv-audit-entry__main">
+                              <div className="zrv-audit-entry__headline">
+                                <strong>{actorLabel}</strong>{' '}
+                                <span className="zrv-audit-entry__verb">{actionLabel}</span>{' '}
+                                <span>
+                                  in <strong>{formName}</strong>
+                                </span>
+                              </div>
+                              <div className="zrv-audit-entry__meta">
+                                <span>{formatTimestamp(item.createdAt)}</span>
+                                {item.employeeNumber && <span>• #{item.employeeNumber}</span>}
+                                {item.recordId && <span>• Record #{item.recordId}</span>}
+                                {item.ipAddress && <span>• {item.ipAddress}</span>}
+                              </div>
                             </div>
-                            <div className="zrv-audit-entry__meta">
-                              <span>{formatTimestamp(item.createdAt)}</span>
-                              {item.employeeNumber && <span>• #{item.employeeNumber}</span>}
-                              {item.recordId && <span>• Record #{item.recordId}</span>}
-                              {item.ipAddress && <span>• {item.ipAddress}</span>}
+                            <div className="zrv-audit-entry__right">
+                              <span className="zrv-audit-entry__tag">{categoryLabel}</span>
+                              {item.status !== 'SUCCESS' && (
+                                <AuditStatusPill status={item.status} />
+                              )}
+                              <OrvexaIcon
+                                name="chevron-right"
+                                size={15}
+                                className="zrv-audit-entry__chevron"
+                              />
                             </div>
-                          </div>
-                          <div className="zrv-audit-entry__right">
-                            <span className="zrv-audit-entry__tag">{categoryLabel}</span>
-                            {item.status !== 'SUCCESS' && (
-                              <span className="zrv-admin-pill zrv-admin-pill--danger">
-                                {item.status}
-                              </span>
-                            )}
-                            <OrvexaIcon
-                              name="chevron-right"
-                              size={15}
-                              className="zrv-audit-entry__chevron"
-                            />
-                          </div>
-                        </button>
-                      </div>
-                    )
-                  })}
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="zrv-report-table-wrap">
-            <table className="zrv-report-table zrv-security-table zrv-audit-table">
-              <thead>
-                <tr>
-                  <th>Date & Time</th>
-                  <th>User</th>
-                  <th>Form</th>
-                  <th>Action</th>
-                  <th>Record</th>
-                  <th>Status</th>
-                  <th className="zrv-audit-table__action-cell">
-                    <span className="sr-only">Details</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => (
-                  <tr key={item.auditId}>
-                    <td className="zrv-audit-table__time">{formatTimestamp(item.createdAt)}</td>
-                    <td className="zrv-audit-table__user">
-                      {item.fullName || item.username || '—'}
-                      {item.employeeNumber ? ` (#${item.employeeNumber})` : ''}
-                    </td>
-                    <td>{formatFormName(item)}</td>
-                    <td>{formatActionLabel(item.actionType)}</td>
-                    <td>{item.recordId || '—'}</td>
-                    <td>
-                      <span
-                        className={`zrv-admin-pill ${
-                          item.status === 'SUCCESS'
-                            ? 'zrv-admin-pill--success'
-                            : 'zrv-admin-pill--danger'
-                        }`}
-                      >
-                        {item.status}
-                      </span>
-                    </td>
-                    <td className="zrv-audit-table__action-cell">
-                      <button
-                        type="button"
-                        className="btn-secondary zrv-audit-table__view-btn"
+              ))}
+            </div>
+          ) : (
+            <div
+              className="zrv-ir-tablewrap"
+              tabIndex={0}
+              role="region"
+              aria-label="All audit records"
+            >
+              <table className="zrv-ir-table zrv-report-table zrv-audit-table">
+                <caption className="zrv-hr-sr">All audit records</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Date &amp; Time</th>
+                    <th scope="col">User</th>
+                    <th scope="col">Form</th>
+                    <th scope="col">Action</th>
+                    <th scope="col">Record</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item, index) => {
+                    const actorLabel = item.fullName || item.username || '—'
+                    const userMeta = [
+                      item.employeeNumber ? `#${item.employeeNumber}` : null,
+                      item.username && item.username !== actorLabel ? `@${item.username}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                    return (
+                      <tr
+                        key={item.auditId}
+                        style={{ '--i': index }}
+                        className={
+                          selectedAudit?.auditId === item.auditId ? 'zrv-ir-is-on' : undefined
+                        }
                         onClick={() => setSelectedAudit(item)}
                       >
-                        View
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+                        <td className="zrv-audit-table__time">
+                          <button
+                            type="button"
+                            className="zrv-ir-num zrv-audit-table__time-btn"
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              setSelectedAudit(item)
+                            }}
+                          >
+                            {formatTimestamp(item.createdAt)}
+                          </button>
+                        </td>
+                        <td data-label="User">
+                          <b>{actorLabel}</b>
+                          {userMeta && <small>{userMeta}</small>}
+                        </td>
+                        <td data-label="Form">{formatFormName(item)}</td>
+                        <td data-label="Action">{formatActionLabel(item.actionType)}</td>
+                        <td data-label="Record">{item.recordId || '—'}</td>
+                        <td data-label="Status">
+                          <AuditStatusPill status={item.status} />
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-        <ReportPager
-          page={pagination.page}
-          pages={pagination.totalPages}
-          total={pagination.total}
-          onPage={setPage}
-          disabled={loading}
-          label="Audit pages"
-        />
-      </section>
+          <ReportPager
+            page={pagination.page}
+            pages={pagination.totalPages}
+            total={pagination.total}
+            onPage={setPage}
+            disabled={loading}
+            label="Audit pages"
+          />
+        </section>
+      </div>
 
       {selectedAudit && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="audit-detail-title"
-          className="zrv-audit-modal-backdrop"
-          onClick={() => setSelectedAudit(null)}
+        <Dialog
+          title={formatFormName(selectedAudit)}
+          onClose={() => setSelectedAudit(null)}
+          className="zrv-audit-modal-dialog"
         >
-          <div className="zrv-audit-modal" onClick={(e) => e.stopPropagation()}>
+          {selectedAudit.status !== 'SUCCESS' && (
             <div className="zrv-audit-modal__head">
-              <h2 id="audit-detail-title" className="zrv-audit-modal__title">
-                {formatFormName(selectedAudit)}
-              </h2>
-              {selectedAudit.status !== 'SUCCESS' && (
-                <span className="zrv-admin-pill zrv-admin-pill--danger">
-                  {selectedAudit.status}
-                </span>
-              )}
+              <span className="zrv-admin-pill zrv-admin-pill--danger">
+                {selectedAudit.status}
+              </span>
             </div>
+          )}
 
-            <div className="zrv-audit-modal__grid">
-              <div className="zrv-audit-modal__item">
-                <span className="zrv-audit-modal__label">User</span>
-                <span className="zrv-audit-modal__value">
-                  {selectedAudit.fullName || selectedAudit.username || 'System'}
-                  {selectedAudit.employeeNumber ? ` (#${selectedAudit.employeeNumber})` : ''}
-                </span>
-              </div>
-              <div className="zrv-audit-modal__item">
-                <span className="zrv-audit-modal__label">Form</span>
-                <span className="zrv-audit-modal__value">{formatFormName(selectedAudit)}</span>
-              </div>
-              <div className="zrv-audit-modal__item">
-                <span className="zrv-audit-modal__label">Action</span>
-                <span className="zrv-audit-modal__value">
-                  {formatActionLabel(selectedAudit.actionType)}
-                </span>
-              </div>
-              <div className="zrv-audit-modal__item">
-                <span className="zrv-audit-modal__label">Date & Time</span>
-                <span className="zrv-audit-modal__value">
-                  {formatTimestamp(selectedAudit.createdAt)}
-                </span>
-              </div>
-              {selectedAudit.recordId && (
-                <div className="zrv-audit-modal__item">
-                  <span className="zrv-audit-modal__label">Record ID</span>
-                  <span className="zrv-audit-modal__value">{selectedAudit.recordId}</span>
-                </div>
-              )}
-              {selectedAudit.ipAddress && (
-                <div className="zrv-audit-modal__item">
-                  <span className="zrv-audit-modal__label">IP Address</span>
-                  <span className="zrv-audit-modal__value">{selectedAudit.ipAddress}</span>
-                </div>
-              )}
+          <div className="zrv-audit-modal__grid">
+            <div className="zrv-audit-modal__item">
+              <span className="zrv-audit-modal__label">User</span>
+              <span className="zrv-audit-modal__value">
+                {selectedAudit.fullName || selectedAudit.username || 'System'}
+                {selectedAudit.employeeNumber ? ` (#${selectedAudit.employeeNumber})` : ''}
+              </span>
             </div>
-
-            {selectedAudit.errorMessage && (
-              <div className="zrv-audit-modal__section">
-                <p className="zrv-audit-modal__reason">
-                  <strong>Reason:</strong> {selectedAudit.errorMessage}
-                </p>
+            <div className="zrv-audit-modal__item">
+              <span className="zrv-audit-modal__label">Form</span>
+              <span className="zrv-audit-modal__value">{formatFormName(selectedAudit)}</span>
+            </div>
+            <div className="zrv-audit-modal__item">
+              <span className="zrv-audit-modal__label">Action</span>
+              <span className="zrv-audit-modal__value">
+                {formatActionLabel(selectedAudit.actionType)}
+              </span>
+            </div>
+            <div className="zrv-audit-modal__item">
+              <span className="zrv-audit-modal__label">Date & Time</span>
+              <span className="zrv-audit-modal__value">
+                {formatTimestamp(selectedAudit.createdAt)}
+              </span>
+            </div>
+            {selectedAudit.recordId && (
+              <div className="zrv-audit-modal__item">
+                <span className="zrv-audit-modal__label">Record ID</span>
+                <span className="zrv-audit-modal__value">{selectedAudit.recordId}</span>
               </div>
             )}
-
-            {selectedAudit.oldValues && (
-              <div className="zrv-audit-modal__section">
-                <span className="zrv-audit-modal__label">Previous Values</span>
-                <pre className="zrv-audit-modal__pre">
-                  {JSON.stringify(selectedAudit.oldValues, null, 2)}
-                </pre>
+            {selectedAudit.ipAddress && (
+              <div className="zrv-audit-modal__item">
+                <span className="zrv-audit-modal__label">IP Address</span>
+                <span className="zrv-audit-modal__value">{selectedAudit.ipAddress}</span>
               </div>
             )}
-
-            {selectedAudit.newValues && !Array.isArray(selectedAudit.newValues?.queries) && (
-              <div className="zrv-audit-modal__section">
-                <span className="zrv-audit-modal__label">Submitted Form Values</span>
-                <pre className="zrv-audit-modal__pre">
-                  {JSON.stringify(selectedAudit.newValues, null, 2)}
-                </pre>
-              </div>
-            )}
-
-            <div className="zrv-audit-modal__foot">
-              <button
-                type="button"
-                className="btn-primary zrv-ua-white-text"
-                onClick={() => setSelectedAudit(null)}
-              >
-                Close
-              </button>
-            </div>
           </div>
-        </div>
+
+          {selectedAudit.errorMessage && (
+            <div className="zrv-audit-modal__section">
+              <p className="zrv-audit-modal__reason">
+                <strong>Reason:</strong> {selectedAudit.errorMessage}
+              </p>
+            </div>
+          )}
+
+          {selectedAudit.oldValues && (
+            <div className="zrv-audit-modal__section">
+              <span className="zrv-audit-modal__label">Previous Values</span>
+              <pre className="zrv-audit-modal__pre">
+                {JSON.stringify(selectedAudit.oldValues, null, 2)}
+              </pre>
+            </div>
+          )}
+
+          {selectedAudit.newValues && !Array.isArray(selectedAudit.newValues?.queries) && (
+            <div className="zrv-audit-modal__section">
+              <span className="zrv-audit-modal__label">Submitted Form Values</span>
+              <pre className="zrv-audit-modal__pre">
+                {JSON.stringify(selectedAudit.newValues, null, 2)}
+              </pre>
+            </div>
+          )}
+
+          <div className="zrv-audit-modal__foot">
+            <button
+              type="button"
+              className="btn-primary zrv-ua-white-text"
+              onClick={() => setSelectedAudit(null)}
+            >
+              Close
+            </button>
+          </div>
+        </Dialog>
       )}
     </div>
   )

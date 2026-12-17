@@ -48,11 +48,17 @@ describe('Centralized User Activity Audit', () => {
       },
       async queryActivityAudits(_conn, filters) {
         let filtered = [...rows];
-        if (filters.eventCategory) {
-          filtered = filtered.filter((r) => r.eventCategory === filters.eventCategory);
+        if (filters.userId) {
+          filtered = filtered.filter((r) => String(r.userId) === String(filters.userId));
+        }
+        if (filters.employeeNumber) {
+          filtered = filtered.filter((r) => r.employeeNumber === filters.employeeNumber);
         }
         if (filters.username) {
           filtered = filtered.filter((r) => r.username === filters.username);
+        }
+        if (filters.eventCategory) {
+          filtered = filtered.filter((r) => r.eventCategory === filters.eventCategory);
         }
         const page = Number(filters.page) || 1;
         const pageSize = Number(filters.pageSize) || 25;
@@ -65,6 +71,12 @@ describe('Centralized User Activity Audit', () => {
             totalPages: Math.max(1, Math.ceil(filtered.length / pageSize)),
           },
         };
+      },
+      async listAuditEmployees() {
+        return [
+          { employeeNumber: '9001', fullName: 'Alice Employee', username: 'alice' },
+          { employeeNumber: '9002', fullName: 'Bob Employee', username: 'bob' },
+        ];
       },
     };
 
@@ -148,13 +160,55 @@ describe('Centralized User Activity Audit', () => {
       .set('x-emp-no', '2172');
     assert.equal(deniedRes.status, 403);
 
-    // Authorized user can filter and paginate
+    // Another employee's activity must never leak to a non-Super Administrator.
+    await auditService.logActivity({
+      userId: '2002',
+      employeeNumber: '9002',
+      username: 'bob',
+      eventCategory: 'AUTHENTICATION',
+      actionType: 'LOGIN_SUCCESS',
+      status: 'SUCCESS',
+    });
+
+    // Authorized non-Super Administrator only sees their own rows and cannot widen via query params.
     const okRes = await request(app)
       .get('/api/v1/audit/activities?eventCategory=SESSION')
       .set('x-has-audit-perm', 'true');
     assert.equal(okRes.status, 200);
+    assert.equal(okRes.body.data.scope, 'SELF');
     assert.equal(okRes.body.data.items.length, 1);
     assert.equal(okRes.body.data.items[0].actionType, 'LOGOUT');
+
+    const scopedRes = await request(app)
+      .get('/api/v1/audit/activities?username=bob&userId=2002&employeeNumber=9002')
+      .set('x-has-audit-perm', 'true');
+    assert.equal(scopedRes.status, 200);
+    assert.equal(scopedRes.body.data.scope, 'SELF');
+    assert.equal(scopedRes.body.data.pagination.total, 3);
+    assert.ok(scopedRes.body.data.items.every((item) => item.username === 'alice'));
+
+    const selfEmployeesRes = await request(app)
+      .get('/api/v1/audit/employees')
+      .set('x-has-audit-perm', 'true');
+    assert.equal(selfEmployeesRes.status, 200);
+    assert.deepEqual(selfEmployeesRes.body.data.items, []);
+
+    // Only the Super Administrator sees every user and the employee filter list.
+    const superRes = await request(app)
+      .get('/api/v1/audit/activities')
+      .set('x-has-audit-perm', 'true')
+      .set('x-user-id', '300000004800434')
+      .set('x-emp-no', '2172');
+    assert.equal(superRes.status, 200);
+    assert.equal(superRes.body.data.scope, 'ALL');
+    assert.equal(superRes.body.data.pagination.total, 4);
+
+    const superEmployeesRes = await request(app)
+      .get('/api/v1/audit/employees')
+      .set('x-has-audit-perm', 'true')
+      .set('x-emp-no', '2172');
+    assert.equal(superEmployeesRes.status, 200);
+    assert.equal(superEmployeesRes.body.data.items.length, 2);
 
     // Audit records cannot be modified or deleted
     const delRes = await request(app).delete('/api/v1/audit/activities/1');

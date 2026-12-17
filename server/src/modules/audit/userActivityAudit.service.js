@@ -3,7 +3,18 @@ import {
   withConnection as defaultWithConnection,
   withTransaction as defaultWithTransaction,
 } from '../../database/oracle.js';
+import { PRIVILEGE_CLASSIFICATION } from '../auth/auth.policy.js';
 import * as defaultRepo from './userActivityAudit.repository.js';
+
+/**
+ * Only the pinned Super Administrator (protected employee number) may review every user's
+ * activity. Every other authenticated account is scoped to its own audit rows.
+ */
+export function isSuperAdministrator(auth) {
+  const employeeNumber = auth?.employeeNumber;
+  if (employeeNumber === null || employeeNumber === undefined) return false;
+  return PRIVILEGE_CLASSIFICATION.protectedEmployeeNumbers.includes(String(employeeNumber).trim());
+}
 
 const SENSITIVE_KEYS = new Set([
   'password',
