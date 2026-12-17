@@ -6,6 +6,7 @@ import {
 } from '../../database/oracle.js';
 import { logger } from '../../shared/logger/index.js';
 import { ACTOR_TYPES, AUDIT_EVENTS, AUDIT_OUTCOMES } from '../audit/securityAudit.service.js';
+import { userActivityAuditService as defaultUserActivityAuditService } from '../audit/userActivityAudit.service.js';
 import {
   evaluateEmployeeEligibility,
   evaluateMfaRequirement,
@@ -93,6 +94,7 @@ function evaluateSession(row, policy) {
 export function createSessionService({
   repository = defaultRepository,
   auditService,
+  userActivityAuditService = defaultUserActivityAuditService,
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   touchIntervalMs,
@@ -239,6 +241,26 @@ export function createSessionService({
           target: { type: 'USER_SESSION', id: auth.sessionId },
           context,
         });
+        await userActivityAuditService.logActivity(
+          {
+            userId: auth.userId,
+            employeeNumber: auth.employeeNumber ?? null,
+            username: auth.username ?? null,
+            sessionId: String(auth.sessionId),
+            eventCategory: 'SESSION',
+            actionType: 'LOGOUT',
+            actionDescription: 'User logged out',
+            sessionDurationSeconds: auth.createdAt
+              ? Math.max(0, Math.round((Date.now() - new Date(auth.createdAt).getTime()) / 1000))
+              : null,
+            ipAddress: context?.ipAddress ?? null,
+            userAgent: context?.userAgent ?? null,
+            requestId: context?.requestId ?? null,
+            status: 'SUCCESS',
+            performedBy: auth.userId,
+          },
+          { connection },
+        );
       });
     },
   };

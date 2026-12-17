@@ -154,12 +154,15 @@ const FIND_LOGIN_CANDIDATES_SQL = `
          u.account_status,
          u.failed_login_attempts,
          u.locked_until,
+         uss.is_locked AS uss_is_locked,
+         uss.failed_login_attempts AS uss_failed_attempts,
          CASE WHEN u.mfa_enrolled_at IS NOT NULL OR u.mfa_totp_secret_encrypted IS NOT NULL
               THEN 1 ELSE 0 END AS mfa_enrolled,
          ${PRIVILEGE_COLUMNS.sql},
          SYSTIMESTAMP AS db_now
     FROM xx_digi_emp_master e
     LEFT JOIN xx_zrv_users u ON u.employee_number = e.employee_number
+    LEFT JOIN user_security_status uss ON uss.user_id = u.user_id
    WHERE UPPER(TRIM(e.user_name)) = UPPER(TRIM(:username))
    FETCH FIRST 2 ROWS ONLY`;
 
@@ -187,6 +190,8 @@ export async function findLoginCandidates(connection, username) {
             accountStatus: row.ACCOUNT_STATUS,
             failedLoginAttempts: row.FAILED_LOGIN_ATTEMPTS,
             lockedUntil: row.LOCKED_UNTIL,
+            ussIsLocked: row.USS_IS_LOCKED,
+            ussFailedAttempts: row.USS_FAILED_ATTEMPTS,
             employeeNumber: row.EMPLOYEE_NUMBER,
             ...mapPrivilegeFlags(row),
           },
@@ -258,7 +263,13 @@ const RECORD_LOGIN_SUCCESS_SQL = `
    WHERE user_id = :userId
      AND account_status = 'ACTIVE'
      AND password_hash IS NOT NULL
-     AND (locked_until IS NULL OR locked_until <= SYSTIMESTAMP)`;
+     AND (locked_until IS NULL OR locked_until <= SYSTIMESTAMP)
+     AND NOT EXISTS (
+       SELECT 1
+         FROM user_security_status uss
+        WHERE uss.user_id = :userId
+          AND uss.is_locked = 'Y'
+     )`;
 
 /**
  * Records a completed login. Re-checks status and lock inside the transaction so a concurrent

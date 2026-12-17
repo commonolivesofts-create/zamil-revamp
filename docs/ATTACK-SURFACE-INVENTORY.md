@@ -2,10 +2,10 @@
 
 Auto-generated from the mounted Express application (`server/src/app.js`) and OpenAPI 3.1 specification (`server/docs/openapi/openapi.yaml`).
 
-- **Total HTTP Entry Points:** 462
+- **Total HTTP Entry Points:** 466
 - **OpenAPI Documented:** 440
 - **Explicitly Public (Unauthenticated in OpenAPI):** 11
-- **State-Changing (POST/PUT/PATCH/DELETE):** 233
+- **State-Changing (POST/PUT/PATCH/DELETE):** 234
 
 ## Sibling & Frontend Surfaces
 
@@ -51,7 +51,11 @@ Auto-generated from the mounted Express application (`server/src/app.js`) and Op
 | `GET` | `/api/v1/access-control/users/{userId}/roles` | Session | Yes | No |
 | `DELETE` | `/api/v1/access-control/users/{userId}/roles/{roleId}` | Session | Yes | Yes |
 | `PUT` | `/api/v1/access-control/users/{userId}/roles/{roleId}` | Session | Yes | Yes |
+| `GET` | `/api/v1/audit/activities` | Check Router | No | No |
+| `GET` | `/api/v1/audit/employees` | Check Router | No | No |
 | `GET` | `/api/v1/auth/csrf` | Session | Yes | No |
+| `GET` | `/api/v1/auth/lockouts` | Check Router | No | No |
+| `POST` | `/api/v1/auth/lockouts/{userId}/unlock` | Check Router | No | Yes |
 | `POST` | `/api/v1/auth/login` | Public | Yes | Yes |
 | `POST` | `/api/v1/auth/logout` | Session | Yes | Yes |
 | `GET` | `/api/v1/auth/me` | Session | Yes | No |
