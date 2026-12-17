@@ -5,7 +5,6 @@ import request from 'supertest';
 import { createAuthService } from '../src/modules/auth/auth.service.js';
 import { createAccountLockoutService } from '../src/modules/auth/accountLockout.service.js';
 import { hashPassword } from '../src/modules/auth/password.js';
-import { PASSWORD_POLICY } from '../src/modules/auth/auth.policy.js';
 import { createAuthRouter } from '../src/modules/auth/auth.routes.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 
