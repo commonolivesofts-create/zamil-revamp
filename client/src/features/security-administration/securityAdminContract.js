@@ -258,6 +258,11 @@ export function readRole(role) {
   })
 }
 
+export function readRoleDeleted(data) {
+  check(isObject(data) && data.deleted === true)
+  return Object.freeze({ roleId: id(data.roleId), deleted: true })
+}
+
 export function readRolePermission(grant) {
   check(isObject(grant))
   return Object.freeze({
@@ -352,6 +357,36 @@ export function readCatalogActivation(data, idField) {
     id: id(data[idField]),
     isActive: bool(data.isActive),
     changed: bool(data.changed),
+  })
+}
+
+export function readCatalogDeleted(data, idField) {
+  check(isObject(data))
+  return Object.freeze({ id: id(data[idField]), deleted: bool(data.deleted) })
+}
+
+export function readCatalogBulkResult(data) {
+  check(isObject(data))
+  return Object.freeze({
+    action: oneOf(['DEACTIVATE', 'DELETE'])(data.action),
+    changedCount: count(data.changedCount),
+    changedEntries: list(data.changedEntries, (entry) => {
+      check(isObject(entry))
+      return Object.freeze({
+        entity: oneOf(['MODULE', 'RESOURCE', 'PERMISSION'])(entry.entity),
+        id: id(entry.id),
+      })
+    }),
+  })
+}
+
+export function readBulkRolePermissionRevoked(data) {
+  check(isObject(data))
+  return Object.freeze({
+    roleId: id(data.roleId),
+    changedCount: count(data.changedCount),
+    unchangedCount: count(data.unchangedCount),
+    changedPermissionIds: list(data.changedPermissionIds, id),
   })
 }
 
