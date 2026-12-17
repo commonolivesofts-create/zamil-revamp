@@ -54,6 +54,22 @@ export const userPermissionParams = Joi.object({
   userId: id.required(),
   permissionId: id.required(),
 });
+const catalogEntrySchema = Joi.object({
+  entity: Joi.string().valid('MODULE', 'RESOURCE', 'PERMISSION').required(),
+  id: id.required(),
+});
+export const catalogBulkSchema = Joi.object({
+  action: Joi.string().valid('DEACTIVATE', 'DELETE').required(),
+  entries: Joi.array()
+    .items(catalogEntrySchema)
+    .min(1)
+    .max(100)
+    .unique((left, right) => left.entity === right.entity && left.id === right.id)
+    .required(),
+});
+export const rolePermissionBulkRevokeSchema = Joi.object({
+  permissionIds: Joi.array().items(id).min(1).max(100).unique().required(),
+});
 
 export const createRoleSchema = Joi.object({
   roleCode: code(60).required(),

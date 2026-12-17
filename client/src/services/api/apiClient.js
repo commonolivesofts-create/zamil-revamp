@@ -471,20 +471,19 @@ export function describeWriteFailure(error) {
   if (error?.code === 'TIMEOUT') {
     return {
       title: 'The server is taking too long',
-      message: 'We could not confirm the save. Check whether it was applied before trying again.',
+      message: 'We could not confirm the change. Check whether it was applied before trying again.',
     }
   }
   if (error?.code === 'NETWORK_ERROR' || error?.status === 502 || error?.status === 504) {
     return {
       title: 'Server not reachable',
       message:
-        'The application server could not be reached, so the change was not confirmed. Your entries are still on the page — try again in a moment.',
+        'The application server could not be reached, so the change was not confirmed. Check the current state before trying again.',
     }
   }
   return {
     title: 'The server could not save this',
-    message:
-      'Something went wrong on the server. Your entries are still on the page — try again in a moment.',
+    message: 'Something went wrong on the server. Check the current state before trying again.',
   }
 }
 

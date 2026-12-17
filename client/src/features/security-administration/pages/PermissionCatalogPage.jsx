@@ -73,15 +73,15 @@ function getCatalogStatistics(data) {
 
   const permissions = flattenCatalog(data)
 
-  // This counts the permission's own active state.
-  // A separate inactive module or resource can still
-  // prevent an active permission from being grantable.
   const active = data.reduce(
     (count, module) =>
       count +
       module.resources.reduce(
         (resourceCount, resource) =>
-          resourceCount + resource.permissions.filter((permission) => permission.isActive).length,
+          resourceCount +
+          resource.permissions.filter(
+            (permission) => module.isActive && resource.isActive && permission.isActive,
+          ).length,
         0,
       ),
     0,
@@ -94,6 +94,39 @@ function getCatalogStatistics(data) {
     inactive: permissions.length - active,
   }
 }
+
+function collectCatalogEntries(data = []) {
+  return data.flatMap((module) => [
+    {
+      entity: 'module',
+      id: module.moduleId,
+      isActive: module.isActive,
+      effectiveActive: module.isActive,
+      moduleCode: module.moduleCode,
+      label: module.moduleCode,
+    },
+    ...module.resources.flatMap((resource) => [
+      {
+        entity: 'resource',
+        id: resource.resourceId,
+        isActive: resource.isActive,
+        effectiveActive: module.isActive && resource.isActive,
+        moduleCode: module.moduleCode,
+        label: `${module.moduleCode}.${resource.resourceCode}`,
+      },
+      ...resource.permissions.map((permission) => ({
+        entity: 'permission',
+        id: permission.permissionId,
+        isActive: permission.isActive,
+        effectiveActive: module.isActive && resource.isActive && permission.isActive,
+        moduleCode: module.moduleCode,
+        label: `${module.moduleCode}.${resource.resourceCode}:${permission.actionCode}`,
+      })),
+    ]),
+  ])
+}
+
+const catalogEntryKey = (entity, id) => `${entity}:${id}`
 
 export default function PermissionCatalogPage() {
   const { can } = usePermissions()
@@ -119,8 +152,23 @@ export default function PermissionCatalogPage() {
   const [expandedResources, setExpandedResources] = useState({})
 
   const [dialog, setDialog] = useState(null)
+  const [selectedKeys, setSelectedKeys] = useState([])
 
   const statistics = useMemo(() => getCatalogStatistics(catalog.data), [catalog.data])
+  const catalogEntries = useMemo(
+    () => collectCatalogEntries(Array.isArray(catalog.data) ? catalog.data : []),
+    [catalog.data],
+  )
+  const entriesByKey = useMemo(
+    () => new Map(catalogEntries.map((entry) => [catalogEntryKey(entry.entity, entry.id), entry])),
+    [catalogEntries],
+  )
+  const selectedEntries = useMemo(
+    () => selectedKeys.map((key) => entriesByKey.get(key)).filter(Boolean),
+    [entriesByKey, selectedKeys],
+  )
+  const allSelectedInactive =
+    selectedEntries.length > 0 && selectedEntries.every((entry) => !entry.effectiveActive)
 
   const modules = useMemo(() => {
     if (!Array.isArray(catalog.data)) {
@@ -150,6 +198,27 @@ export default function PermissionCatalogPage() {
 
   const close = () => setDialog(null)
 
+  const toggleSelected = (entity, id, checked) => {
+    const key = catalogEntryKey(entity, id)
+    setSelectedKeys((previous) => {
+      if (!checked) return previous.filter((selectedKey) => selectedKey !== key)
+      if (previous.includes(key) || previous.length >= 100) return previous
+      return [...previous, key]
+    })
+  }
+
+  const toggleSelectedEntries = (entries, checked) => {
+    const keys = entries.map((entry) => catalogEntryKey(entry.entity, entry.id))
+    setSelectedKeys((previous) => {
+      if (!checked) return previous.filter((key) => !keys.includes(key))
+      const next = [...previous]
+      for (const key of keys) {
+        if (!next.includes(key) && next.length < 100) next.push(key)
+      }
+      return next
+    })
+  }
+
   const finish = (outcome) => {
     if (outcome.status === 'ignored') {
       return
@@ -159,6 +228,12 @@ export default function PermissionCatalogPage() {
       close()
     }
 
+    catalog.reload()
+  }
+
+  const finishConfirmation = (outcome) => {
+    if (outcome.status === 'ignored') return
+    close()
     catalog.reload()
   }
 
@@ -189,6 +264,30 @@ export default function PermissionCatalogPage() {
     )
   }
 
+  const remove = (entity, item, moduleCode) => {
+    if (!manage || item.isActive || moduleCode === SECURITY_MODULE_CODE) {
+      return null
+    }
+
+    return (
+      <button
+        type="button"
+        className="zrv-pc-text-action zrv-pc-text-action--danger"
+        onClick={() =>
+          open({
+            type: 'delete',
+            entity,
+            item,
+          })
+        }
+      >
+        <OrvexaIcon name="trash-2" />
+        Delete
+        <span className="sr-only"> {item.label}</span>
+      </button>
+    )
+  }
+
   const toggleModuleExpanded = (moduleId) => {
     setExpandedModules((previous) => ({
       ...previous,
@@ -204,7 +303,9 @@ export default function PermissionCatalogPage() {
   }
 
   return (
-    <div className="zrv-permission-catalog-page">
+    <div
+      className={`zrv-permission-catalog-page ${selectedEntries.length ? 'has-selection' : ''}`.trim()}
+    >
       <AdminPage
         eyebrow="Security Administration"
         title="Permission catalog"
@@ -364,6 +465,24 @@ export default function PermissionCatalogPage() {
                           {/* MODULE HEADER */}
 
                           <div className="zrv-pc-module__head">
+                            {manage && !protectedModule && (
+                              <input
+                                type="checkbox"
+                                className="zrv-pc-select-checkbox"
+                                aria-label={`Select module ${module.moduleCode}`}
+                                checked={selectedKeys.includes(
+                                  catalogEntryKey('module', module.moduleId),
+                                )}
+                                disabled={
+                                  !selectedKeys.includes(
+                                    catalogEntryKey('module', module.moduleId),
+                                  ) && selectedKeys.length >= 100
+                                }
+                                onChange={(event) =>
+                                  toggleSelected('module', module.moduleId, event.target.checked)
+                                }
+                              />
+                            )}
                             <button
                               type="button"
                               className="zrv-pc-module__toggle"
@@ -419,6 +538,15 @@ export default function PermissionCatalogPage() {
                                 },
                                 module.moduleCode,
                               )}
+                              {remove(
+                                'module',
+                                {
+                                  id: module.moduleId,
+                                  isActive: module.isActive,
+                                  label: module.moduleCode,
+                                },
+                                module.moduleCode,
+                              )}
                             </div>
                           </div>
 
@@ -442,6 +570,18 @@ export default function PermissionCatalogPage() {
                                 {module.resources.map((resource) => {
                                   const resourceLabel =
                                     resource.resourceName || resource.resourceCode
+                                  const resourcePermissionEntries = resource.permissions.map(
+                                    (permission) => ({
+                                      entity: 'permission',
+                                      id: permission.permissionId,
+                                    }),
+                                  )
+                                  const selectedResourcePermissionCount =
+                                    resourcePermissionEntries.filter((entry) =>
+                                      selectedKeys.includes(
+                                        catalogEntryKey(entry.entity, entry.id),
+                                      ),
+                                    ).length
 
                                   const resourceExpanded =
                                     expandedResources[resource.resourceId] ?? true
@@ -451,6 +591,28 @@ export default function PermissionCatalogPage() {
                                       {/* RESOURCE HEADER */}
 
                                       <div className="zrv-pc-resource__head">
+                                        {manage && !protectedModule && (
+                                          <input
+                                            type="checkbox"
+                                            className="zrv-pc-select-checkbox"
+                                            aria-label={`Select resource ${module.moduleCode}.${resource.resourceCode}`}
+                                            checked={selectedKeys.includes(
+                                              catalogEntryKey('resource', resource.resourceId),
+                                            )}
+                                            disabled={
+                                              !selectedKeys.includes(
+                                                catalogEntryKey('resource', resource.resourceId),
+                                              ) && selectedKeys.length >= 100
+                                            }
+                                            onChange={(event) =>
+                                              toggleSelected(
+                                                'resource',
+                                                resource.resourceId,
+                                                event.target.checked,
+                                              )
+                                            }
+                                          />
+                                        )}
                                         <button
                                           type="button"
                                           className="zrv-pc-resource__toggle"
@@ -472,7 +634,9 @@ export default function PermissionCatalogPage() {
                                           </span>
                                         </button>
 
-                                        <ActiveBadge active={resource.isActive} />
+                                        <ActiveBadge
+                                          active={module.isActive && resource.isActive}
+                                        />
 
                                         <div className="zrv-pc-actions">
                                           {manage && (
@@ -515,6 +679,15 @@ export default function PermissionCatalogPage() {
                                             },
                                             module.moduleCode,
                                           )}
+                                          {remove(
+                                            'resource',
+                                            {
+                                              id: resource.resourceId,
+                                              isActive: module.isActive && resource.isActive,
+                                              label: `${module.moduleCode}.${resource.resourceCode}`,
+                                            },
+                                            module.moduleCode,
+                                          )}
                                         </div>
                                       </div>
 
@@ -525,7 +698,40 @@ export default function PermissionCatalogPage() {
                                           <table className="zrv-pc-table zrv-security-table">
                                             <thead>
                                               <tr>
-                                                <th scope="col">Action</th>
+                                                <th scope="col">
+                                                  <label className="zrv-pc-select-all">
+                                                    {manage && !protectedModule && (
+                                                      <input
+                                                        type="checkbox"
+                                                        className="zrv-pc-select-checkbox"
+                                                        aria-label={`Select all permissions in ${resourceLabel}`}
+                                                        checked={
+                                                          resourcePermissionEntries.length > 0 &&
+                                                          selectedResourcePermissionCount ===
+                                                            resourcePermissionEntries.length
+                                                        }
+                                                        aria-checked={
+                                                          selectedResourcePermissionCount > 0 &&
+                                                          selectedResourcePermissionCount <
+                                                            resourcePermissionEntries.length
+                                                            ? 'mixed'
+                                                            : undefined
+                                                        }
+                                                        disabled={
+                                                          selectedKeys.length >= 100 &&
+                                                          selectedResourcePermissionCount === 0
+                                                        }
+                                                        onChange={(event) =>
+                                                          toggleSelectedEntries(
+                                                            resourcePermissionEntries,
+                                                            event.target.checked,
+                                                          )
+                                                        }
+                                                      />
+                                                    )}
+                                                    Action
+                                                  </label>
+                                                </th>
 
                                                 <th scope="col">Description</th>
 
@@ -540,10 +746,44 @@ export default function PermissionCatalogPage() {
                                                 <tr
                                                   key={permission.permissionId}
                                                   className={
-                                                    !permission.isActive ? 'is-inactive' : ''
+                                                    !(
+                                                      module.isActive &&
+                                                      resource.isActive &&
+                                                      permission.isActive
+                                                    )
+                                                      ? 'is-inactive'
+                                                      : ''
                                                   }
                                                 >
                                                   <td>
+                                                    {manage && !protectedModule && (
+                                                      <input
+                                                        type="checkbox"
+                                                        className="zrv-pc-select-checkbox"
+                                                        aria-label={`Select permission ${module.moduleCode}.${resource.resourceCode}:${permission.actionCode}`}
+                                                        checked={selectedKeys.includes(
+                                                          catalogEntryKey(
+                                                            'permission',
+                                                            permission.permissionId,
+                                                          ),
+                                                        )}
+                                                        disabled={
+                                                          !selectedKeys.includes(
+                                                            catalogEntryKey(
+                                                              'permission',
+                                                              permission.permissionId,
+                                                            ),
+                                                          ) && selectedKeys.length >= 100
+                                                        }
+                                                        onChange={(event) =>
+                                                          toggleSelected(
+                                                            'permission',
+                                                            permission.permissionId,
+                                                            event.target.checked,
+                                                          )
+                                                        }
+                                                      />
+                                                    )}
                                                     <code className="zrv-pc-action-code">
                                                       {permission.actionCode}
                                                     </code>
@@ -552,19 +792,39 @@ export default function PermissionCatalogPage() {
                                                   <td>{permission.description || '—'}</td>
 
                                                   <td>
-                                                    <ActiveBadge active={permission.isActive} />
+                                                    <ActiveBadge
+                                                      active={
+                                                        module.isActive &&
+                                                        resource.isActive &&
+                                                        permission.isActive
+                                                      }
+                                                    />
                                                   </td>
 
                                                   <td>
-                                                    {toggle(
-                                                      'permission',
-                                                      {
-                                                        id: permission.permissionId,
-                                                        isActive: permission.isActive,
-                                                        label: `${module.moduleCode}.${resource.resourceCode}:${permission.actionCode}`,
-                                                      },
-                                                      module.moduleCode,
-                                                    )}
+                                                    <div className="zrv-pc-actions">
+                                                      {toggle(
+                                                        'permission',
+                                                        {
+                                                          id: permission.permissionId,
+                                                          isActive: permission.isActive,
+                                                          label: `${module.moduleCode}.${resource.resourceCode}:${permission.actionCode}`,
+                                                        },
+                                                        module.moduleCode,
+                                                      )}
+                                                      {remove(
+                                                        'permission',
+                                                        {
+                                                          id: permission.permissionId,
+                                                          isActive:
+                                                            module.isActive &&
+                                                            resource.isActive &&
+                                                            permission.isActive,
+                                                          label: `${module.moduleCode}.${resource.resourceCode}:${permission.actionCode}`,
+                                                        },
+                                                        module.moduleCode,
+                                                      )}
+                                                    </div>
                                                   </td>
                                                 </tr>
                                               ))}
@@ -623,7 +883,7 @@ export default function PermissionCatalogPage() {
                 : 'Grants under this entry apply again where the rest of the chain is active.'
             }
             onConfirm={async () =>
-              finish(
+              finishConfirmation(
                 await action.run(
                   () =>
                     securityAdminService.setCatalogActive(
@@ -643,7 +903,96 @@ export default function PermissionCatalogPage() {
             }
           />
         )}
+
+        {dialog?.type === 'delete' && (
+          <ConfirmDialog
+            danger
+            title={`Delete ${ENTITY_LABELS[dialog.entity]} ${dialog.item.label}?`}
+            confirmLabel={`Delete ${ENTITY_LABELS[dialog.entity]}`}
+            pending={action.pending}
+            feedback={action.feedback}
+            onClose={close}
+            description={
+              dialog.entity === 'module'
+                ? 'This permanently deletes the inactive module. It must have no resources. This cannot be undone.'
+                : dialog.entity === 'resource'
+                  ? 'This permanently deletes the resource because it is inactive on its own or through its module. It must have no permissions. This cannot be undone.'
+                  : 'This permanently deletes the inactive permission and all linked role grants and user overrides, including active ones. This cannot be undone.'
+            }
+            onConfirm={async () => {
+              const outcome = await action.run(
+                () => securityAdminService.deleteCatalogEntry(dialog.entity, dialog.item.id),
+                {
+                  success: (result) =>
+                    result.deleted ? `${dialog.item.label} deleted.` : 'Nothing was deleted.',
+                  refreshAccess: true,
+                },
+              )
+              finishConfirmation(outcome)
+            }}
+          />
+        )}
+
+        {dialog?.type === 'bulk' && (
+          <ConfirmDialog
+            danger
+            title={
+              dialog.action === 'DELETE'
+                ? `Delete ${selectedEntries.length} selected catalog entries?`
+                : `Deactivate ${selectedEntries.length} selected catalog entries?`
+            }
+            confirmLabel={dialog.action === 'DELETE' ? 'Delete selected' : 'Deactivate selected'}
+            pending={action.pending}
+            feedback={action.feedback}
+            onClose={close}
+            description={
+              dialog.action === 'DELETE'
+                ? 'Only selected entries that are inactive on their own or through a parent are deleted. Select child entries as well as their parent. Deleting a permission also permanently removes all linked role grants and user overrides, including active ones.'
+                : 'Only the selected entries are deactivated. Inactive modules and resources also block access through their descendants, whose own active status does not change.'
+            }
+            onConfirm={async () => {
+              const outcome = await action.run(
+                () =>
+                  securityAdminService.bulkCatalogChange(
+                    dialog.action,
+                    selectedEntries.map(({ entity, id }) => ({ entity, id })),
+                  ),
+                {
+                  success: (result) =>
+                    `${result.changedCount} selected catalog entr${result.changedCount === 1 ? 'y' : 'ies'} ${dialog.action === 'DELETE' ? 'deleted' : 'deactivated'}.`,
+                  refreshAccess: true,
+                },
+              )
+              if (outcome.status === 'success') setSelectedKeys([])
+              finishConfirmation(outcome)
+            }}
+          />
+        )}
       </AdminPage>
+      {selectedEntries.length > 0 && manage && (
+        <div className="zrv-pc-bulk-bar" role="region" aria-label="Bulk catalog actions">
+          <span aria-live="polite">{selectedEntries.length} selected</span>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={!selectedEntries.some((entry) => entry.isActive)}
+            onClick={() => open({ type: 'bulk', action: 'DEACTIVATE' })}
+          >
+            Deactivate selected
+          </button>
+          <button
+            type="button"
+            className="btn-primary zrv-admin-danger"
+            disabled={!allSelectedInactive}
+            onClick={() => open({ type: 'bulk', action: 'DELETE' })}
+          >
+            <OrvexaIcon name="trash-2" /> Delete selected
+          </button>
+          <button type="button" className="zrv-pc-bulk-clear" onClick={() => setSelectedKeys([])}>
+            Clear selection
+          </button>
+        </div>
+      )}
     </div>
   )
 }

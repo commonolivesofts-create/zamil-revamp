@@ -5,6 +5,7 @@ import { createRbacController } from './rbac.controller.js';
 import {
   activationSchema,
   assignRoleSchema,
+  catalogBulkSchema,
   createModuleSchema,
   createPermissionSchema,
   createResourceSchema,
@@ -18,6 +19,7 @@ import {
   permissionIdParams,
   resourceIdParams,
   roleIdParams,
+  rolePermissionBulkRevokeSchema,
   rolePermissionParams,
   updateRoleSchema,
   userIdParams,
@@ -97,9 +99,21 @@ export function createRbacRouter({
     ...write('ROLES', 'DEACTIVATE', { params: roleIdParams }),
     controller.deactivateRole,
   );
+  // Inactive-role deletion uses the existing role lifecycle permission; the service
+  // independently protects administrator roles and blocks active references.
+  router.delete(
+    '/roles/:roleId',
+    ...write('ROLES', 'DEACTIVATE', { params: roleIdParams }),
+    controller.deleteRole,
+  );
 
   // Permission catalogue
   router.get('/catalog', ...read('PERMISSION_CATALOG', 'VIEW'), controller.getCatalog);
+  router.post(
+    '/catalog/bulk',
+    ...write('PERMISSION_CATALOG', 'MANAGE', { body: catalogBulkSchema }),
+    controller.bulkCatalogChange,
+  );
   router.post(
     '/modules',
     ...write('PERMISSION_CATALOG', 'MANAGE', { body: createModuleSchema }),
@@ -109,6 +123,11 @@ export function createRbacRouter({
     '/modules/:moduleId',
     ...write('PERMISSION_CATALOG', 'MANAGE', { params: moduleIdParams, body: activationSchema }),
     controller.setCatalogActive('MODULE', 'moduleId'),
+  );
+  router.delete(
+    '/modules/:moduleId',
+    ...write('PERMISSION_CATALOG', 'MANAGE', { params: moduleIdParams }),
+    controller.deleteCatalogEntry('MODULE', 'moduleId'),
   );
   router.post(
     '/modules/:moduleId/resources',
@@ -122,6 +141,11 @@ export function createRbacRouter({
     '/resources/:resourceId',
     ...write('PERMISSION_CATALOG', 'MANAGE', { params: resourceIdParams, body: activationSchema }),
     controller.setCatalogActive('RESOURCE', 'resourceId'),
+  );
+  router.delete(
+    '/resources/:resourceId',
+    ...write('PERMISSION_CATALOG', 'MANAGE', { params: resourceIdParams }),
+    controller.deleteCatalogEntry('RESOURCE', 'resourceId'),
   );
   router.post(
     '/resources/:resourceId/permissions',
@@ -139,6 +163,11 @@ export function createRbacRouter({
     }),
     controller.setCatalogActive('PERMISSION', 'permissionId'),
   );
+  router.delete(
+    '/permissions/:permissionId',
+    ...write('PERMISSION_CATALOG', 'MANAGE', { params: permissionIdParams }),
+    controller.deleteCatalogEntry('PERMISSION', 'permissionId'),
+  );
 
   // Role permissions
   router.get(
@@ -155,6 +184,14 @@ export function createRbacRouter({
     '/roles/:roleId/permissions/:permissionId',
     ...write('ROLE_PERMISSIONS', 'REVOKE', { params: rolePermissionParams }),
     controller.revokeRolePermission,
+  );
+  router.post(
+    '/roles/:roleId/permissions/revoke',
+    ...write('ROLE_PERMISSIONS', 'REVOKE', {
+      params: roleIdParams,
+      body: rolePermissionBulkRevokeSchema,
+    }),
+    controller.bulkRevokeRolePermissions,
   );
 
   // User roles
