@@ -100,6 +100,62 @@ export async function updateRole(connection, { roleId, roleName, description, ac
   return result.rowsAffected === 1;
 }
 
+/** Deletes an inactive role with no active links, purging its inactive assignment/grant history. */
+export async function deleteRole(connection, { roleId }) {
+  const [role] = await rows(
+    connection,
+    `SELECT role_id, role_code, is_active
+       FROM xx_zrv_roles
+      WHERE role_id = :roleId
+      FOR UPDATE`,
+    { roleId },
+    { ROLE_ID: ID },
+  );
+  if (!role) return { status: 'NOT_FOUND' };
+  if (role.IS_ACTIVE !== 0) return { status: 'ACTIVE', roleCode: role.ROLE_CODE };
+
+  const [{ TOTAL: activeUserAssignments }] = await rows(
+    connection,
+    'SELECT COUNT(*) AS total FROM xx_zrv_user_roles WHERE role_id = :roleId AND is_active = 1',
+    { roleId },
+  );
+  const [{ TOTAL: activePermissionGrants }] = await rows(
+    connection,
+    'SELECT COUNT(*) AS total FROM xx_zrv_role_permissions WHERE role_id = :roleId AND is_active = 1',
+    { roleId },
+  );
+  if (activeUserAssignments > 0 || activePermissionGrants > 0) {
+    return {
+      status: 'REFERENCED',
+      roleCode: role.ROLE_CODE,
+      userAssignments: activeUserAssignments,
+      permissionGrants: activePermissionGrants,
+    };
+  }
+
+  const removedUserAssignments = await connection.execute(
+    'DELETE FROM xx_zrv_user_roles WHERE role_id = :roleId AND is_active = 0',
+    { roleId },
+  );
+  const removedPermissionGrants = await connection.execute(
+    'DELETE FROM xx_zrv_role_permissions WHERE role_id = :roleId AND is_active = 0',
+    { roleId },
+  );
+  const result = await connection.execute('DELETE FROM xx_zrv_roles WHERE role_id = :roleId', {
+    roleId,
+  });
+  return result.rowsAffected === 1
+    ? {
+        status: 'DELETED',
+        roleCode: role.ROLE_CODE,
+        removedReferences: {
+          userAssignments: removedUserAssignments.rowsAffected ?? 0,
+          permissionGrants: removedPermissionGrants.rowsAffected ?? 0,
+        },
+      }
+    : { status: 'NOT_FOUND' };
+}
+
 // --- Permission catalogue ----------------------------------------------------------------------
 
 export async function listCatalog(connection) {
@@ -270,6 +326,88 @@ export async function setActive(connection, { entity, id, isActive, actorUserId 
     { id, isActive: isActive ? 1 : 0, actorUserId },
   );
   return result.rowsAffected === 1;
+}
+
+/** Deletes an inactive entry, removing linked grants and overrides when deleting a permission. */
+export async function deleteCatalogEntry(connection, { entity, id }) {
+  const targets = {
+    MODULE: {
+      table: 'xx_zrv_app_modules',
+      key: 'module_id',
+      select: `SELECT module_id, module_code, is_active FROM xx_zrv_app_modules
+                WHERE module_id = :id FOR UPDATE`,
+      referenceSql: 'SELECT COUNT(*) AS total FROM xx_zrv_resources WHERE module_id = :id',
+      references: 'resources',
+      isEffectivelyActive: (row) => row.IS_ACTIVE === 1,
+      map: (row) => ({ moduleCode: row.MODULE_CODE }),
+    },
+    RESOURCE: {
+      table: 'xx_zrv_resources',
+      key: 'resource_id',
+      select: `SELECT res.resource_id, res.resource_code, res.is_active,
+                      m.is_active AS module_active, m.module_code
+                 FROM xx_zrv_resources res
+                 JOIN xx_zrv_app_modules m ON m.module_id = res.module_id
+                WHERE res.resource_id = :id FOR UPDATE OF m.module_id, res.resource_id`,
+      referenceSql: 'SELECT COUNT(*) AS total FROM xx_zrv_permissions WHERE resource_id = :id',
+      references: 'permissions',
+      isEffectivelyActive: (row) => row.IS_ACTIVE === 1 && row.MODULE_ACTIVE === 1,
+      map: (row) => ({ moduleCode: row.MODULE_CODE, resourceCode: row.RESOURCE_CODE }),
+    },
+    PERMISSION: {
+      table: 'xx_zrv_permissions',
+      key: 'permission_id',
+      select: `SELECT p.permission_id, p.action_code, p.is_active,
+                      res.is_active AS resource_active, m.is_active AS module_active,
+                      res.resource_code, m.module_code
+                 FROM xx_zrv_permissions p
+                 JOIN xx_zrv_resources res ON res.resource_id = p.resource_id
+                 JOIN xx_zrv_app_modules m ON m.module_id = res.module_id
+                WHERE p.permission_id = :id
+                FOR UPDATE OF m.module_id, res.resource_id, p.permission_id`,
+      isEffectivelyActive: (row) =>
+        row.IS_ACTIVE === 1 && row.RESOURCE_ACTIVE === 1 && row.MODULE_ACTIVE === 1,
+      map: (row) => ({
+        moduleCode: row.MODULE_CODE,
+        resourceCode: row.RESOURCE_CODE,
+        actionCode: row.ACTION_CODE,
+      }),
+    },
+  };
+  const target = targets[entity];
+  if (!target) throw new Error(`Unsupported catalogue entity ${entity}`);
+
+  const [row] = await rows(connection, target.select, { id }, {});
+  if (!row) return { status: 'NOT_FOUND' };
+
+  const entry = target.map(row);
+  if (target.isEffectivelyActive(row)) return { status: 'ACTIVE', entry };
+
+  let removedReferences = null;
+  if (entity === 'PERMISSION') {
+    const roleGrantResult = await connection.execute(
+      'DELETE FROM xx_zrv_role_permissions WHERE permission_id = :id',
+      { id },
+    );
+    const overrideResult = await connection.execute(
+      'DELETE FROM xx_zrv_user_permission_overrides WHERE permission_id = :id',
+      { id },
+    );
+    removedReferences = {
+      roleGrants: roleGrantResult.rowsAffected ?? 0,
+      userOverrides: overrideResult.rowsAffected ?? 0,
+    };
+  } else {
+    const [{ TOTAL: references }] = await rows(connection, target.referenceSql, { id });
+    if (references > 0) return { status: 'REFERENCED', entry, references: target.references };
+  }
+
+  const result = await connection.execute(`DELETE FROM ${target.table} WHERE ${target.key} = :id`, {
+    id,
+  });
+  return result.rowsAffected === 1
+    ? { status: 'DELETED', entry, removedReferences }
+    : { status: 'NOT_FOUND' };
 }
 
 // --- Role permissions --------------------------------------------------------------------------

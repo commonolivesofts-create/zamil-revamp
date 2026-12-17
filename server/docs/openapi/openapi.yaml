@@ -959,6 +959,61 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteInactiveRole
+      tags: [Access Control]
+      summary: Delete an inactive role
+      description: >-
+        Permanently deletes an inactive, unprotected role only when it has no
+        active user-role assignments or active role-permission grants. They
+        must first be revoked or unassigned. Inactive assignment and grant
+        history is deleted in the same transaction as the role. Audited as
+        RBAC_CATALOG_CHANGED with reason ROLE_DELETED. Requires the existing
+        `SECURITY_ADMINISTRATION.ROLES:DEACTIVATE` permission (re-evaluated in
+        Oracle on every request; MFA-verified session required) and the
+        `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/RoleId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Role deleted.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [roleId, deleted]
+                        properties:
+                          roleId:
+                            type: string
+                            pattern: '^[1-9][0-9]{0,18}$'
+                          deleted:
+                            type: boolean
+                            const: true
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/access-control/roles/{roleId}/activate:
     post:
       operationId: activateRole
@@ -1082,6 +1137,62 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/access-control/catalog/bulk:
+    post:
+      operationId: bulkChangePermissionCatalog
+      tags: [Access Control]
+      summary: Deactivate or delete selected catalog entries
+      description: >-
+        Applies one action to the selected modules, resources, and permissions in a
+        single transaction. Deactivation changes only the selected rows. Deletion
+        accepts entries inactive by their own state or an inactive ancestor,
+        processes selected children before parents, and rejects the whole batch if
+        a parent has unselected children. Deleting a permission also removes all
+        linked role-grant and user-override rows, including active rows, in the
+        same transaction. Audit events retain the removed-reference counts. Every
+        changed catalog row is audited as RBAC_CATALOG_CHANGED. Requires
+        `SECURITY_ADMINISTRATION.PERMISSION_CATALOG:MANAGE` (re-evaluated in Oracle
+        on every request; MFA-verified session required) and the `X-CSRF-Token`
+        header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogBulkRequest'
+      responses:
+        '200':
+          description: Bulk action completed.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/CatalogBulkResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/access-control/modules:
     post:
       operationId: createModule
@@ -1174,6 +1285,51 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteModule
+      tags: [Access Control]
+      summary: Delete an inactive module
+      description: >-
+        Permanently deletes an inactive module with no resources. The
+        security-administration module is protected. The operation is audited as
+        RBAC_CATALOG_CHANGED (MODULE_DELETED). Requires
+        `SECURITY_ADMINISTRATION.PERMISSION_CATALOG:MANAGE` (re-evaluated in Oracle
+        on every request; MFA-verified session required) and the `X-CSRF-Token`
+        header. Active modules and modules with resources are rejected.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ModuleId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Deleted.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ChangeResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -1278,6 +1434,52 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteResource
+      tags: [Access Control]
+      summary: Delete an inactive resource
+      description: >-
+        Permanently deletes a resource whose own state or module state is inactive,
+        if it has no permissions. Resources in the security-administration module
+        are protected. The operation is audited as RBAC_CATALOG_CHANGED
+        (RESOURCE_DELETED). Requires
+        `SECURITY_ADMINISTRATION.PERMISSION_CATALOG:MANAGE` (re-evaluated in Oracle
+        on every request; MFA-verified session required) and the `X-CSRF-Token`
+        header. Active resources and resources with permissions are rejected.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Deleted.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ChangeResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/access-control/resources/{resourceId}/permissions:
     post:
       operationId: createPermission
@@ -1378,6 +1580,54 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deletePermission
+      tags: [Access Control]
+      summary: Delete an inactive permission
+      description: >-
+        Permanently deletes a permission whose own state, resource state or module
+        state is inactive. All linked role-grant and user-override rows, including
+        active rows, are permanently removed in the same transaction. The audit
+        event records the counts of removed rows and the operation is audited as
+        RBAC_CATALOG_CHANGED (PERMISSION_DELETED). Permissions in the
+        security-administration module are protected. Requires
+        `SECURITY_ADMINISTRATION.PERMISSION_CATALOG:MANAGE`
+        (re-evaluated in Oracle on every request; MFA-verified session required)
+        and the `X-CSRF-Token` header. An effectively active permission is rejected.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PermissionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Deleted.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ChangeResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/access-control/roles/{roleId}/permissions:
     get:
       operationId: listRolePermissions
@@ -1408,6 +1658,56 @@ paths:
                         type: array
                         items:
                           $ref: '#/components/schemas/RolePermission'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/access-control/roles/{roleId}/permissions/revoke:
+    post:
+      operationId: bulkRevokeRolePermissions
+      tags: [Access Control]
+      summary: Revoke selected role permissions
+      description: >-
+        Revokes all selected active grants in one transaction and writes one
+        RBAC_PERMISSION_REVOKED audit event per changed grant. If any selected
+        permission is protected, the whole batch is rejected. Requires
+        `SECURITY_ADMINISTRATION.ROLE_PERMISSIONS:REVOKE` (re-evaluated in Oracle
+        on every request; MFA-verified session required) and the `X-CSRF-Token`
+        header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/RoleId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RolePermissionBulkRevokeRequest'
+      responses:
+        '200':
+          description: Bulk revocation completed.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/RolePermissionBulkRevokeResult'
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -23105,6 +23405,78 @@ components:
         Identifiers of the changed item and its resulting state. `changed` is false
         when the request was a no-op (already in the requested state).
       additionalProperties: true
+    CatalogBulkRequest:
+      type: object
+      additionalProperties: false
+      required: [action, entries]
+      properties:
+        action:
+          type: string
+          enum: [DEACTIVATE, DELETE]
+        entries:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: object
+            additionalProperties: false
+            required: [entity, id]
+            properties:
+              entity:
+                type: string
+                enum: [MODULE, RESOURCE, PERMISSION]
+              id:
+                $ref: '#/components/schemas/Id'
+    CatalogBulkResult:
+      type: object
+      required: [action, changedCount, changedEntries]
+      properties:
+        action:
+          type: string
+          enum: [DEACTIVATE, DELETE]
+        changedCount:
+          type: integer
+          minimum: 0
+        changedEntries:
+          type: array
+          items:
+            type: object
+            required: [entity, id]
+            properties:
+              entity:
+                type: string
+                enum: [MODULE, RESOURCE, PERMISSION]
+              id:
+                $ref: '#/components/schemas/Id'
+    RolePermissionBulkRevokeRequest:
+      type: object
+      additionalProperties: false
+      required: [permissionIds]
+      properties:
+        permissionIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
+    RolePermissionBulkRevokeResult:
+      type: object
+      required: [roleId, changedCount, unchangedCount, changedPermissionIds]
+      properties:
+        roleId:
+          $ref: '#/components/schemas/Id'
+        changedCount:
+          type: integer
+          minimum: 0
+        unchangedCount:
+          type: integer
+          minimum: 0
+        changedPermissionIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
     UserListItem:
       type: object
       properties:
