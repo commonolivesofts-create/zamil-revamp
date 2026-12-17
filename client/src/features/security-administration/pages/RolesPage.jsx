@@ -34,8 +34,6 @@ const humanize = (value) =>
     .toLowerCase()
     .replace(/\b\w/g, (character) => character.toUpperCase())
 
-const PROTECTED_ROLE_CODES = new Set(['SUPER_ADMINISTRATOR', 'MAIN_ADMINISTRATOR', 'ADMINISTRATOR'])
-
 // Group existing RBAC permissions by module and resource.
 // All permissions are derived from API data.
 function groupPermissions(grants) {
@@ -365,18 +363,17 @@ export default function RolesPage() {
                       </button>
                     )}
 
-                    {can(SECURITY_ACTIONS.ROLES_DEACTIVATE) &&
-                      !selected.isActive &&
-                      !PROTECTED_ROLE_CODES.has(selected.roleCode) && (
-                        <button
-                          type="button"
-                          className="btn-secondary zrv-admin-danger-outline"
-                          onClick={() => open({ type: 'delete' })}
-                        >
-                          <OrvexaIcon name="trash-2" />
-                          Delete
-                        </button>
-                      )}
+                    {/* Protected administrator roles are refused by the backend. */}
+                    {can(SECURITY_ACTIONS.ROLES_DEACTIVATE) && !selected.isActive && (
+                      <button
+                        type="button"
+                        className="btn-secondary zrv-admin-danger-outline"
+                        onClick={() => open({ type: 'delete' })}
+                      >
+                        <OrvexaIcon name="trash-2" />
+                        Delete
+                      </button>
+                    )}
                   </>
                 )
               }

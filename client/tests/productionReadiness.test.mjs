@@ -388,8 +388,8 @@ test("confirmed changes that can alter the signed-in user's own access refresh p
   )
   const expected = {
     'RolesPage.jsx': 2, // activate, deactivate
-    'RolePermissionsPage.jsx': 1, // revoke (grants: RoleGrantDialog below)
-    'PermissionCatalogPage.jsx': 1, // activate/deactivate
+    'RolePermissionsPage.jsx': 2, // revoke, bulk revoke (grants: RoleGrantDialog below)
+    'PermissionCatalogPage.jsx': 3, // activate/deactivate, delete, bulk deactivate/delete
   }
   for (const [file, count] of Object.entries(expected)) {
     const source = await read(`../src/features/security-administration/pages/${file}`)
