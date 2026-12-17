@@ -323,13 +323,6 @@ export function createAuthService({
           status: 'DENIED',
           errorMessage: denial,
         });
-        if (denial === 'ACCOUNT_LOCKED') {
-          throw new AppError(
-            401,
-            'AUTHENTICATION_FAILED',
-            'Your account is locked. Please contact an authorized administrator to unlock your account.',
-          );
-        }
         throw authenticationFailed();
       }
 
@@ -395,19 +388,7 @@ export function createAuthService({
           status: locked ? 'DENIED' : 'FAILED',
           errorMessage: locked ? 'ACCOUNT_LOCKED' : 'INVALID_PASSWORD',
         });
-        if (locked) {
-          throw new AppError(
-            401,
-            'AUTHENTICATION_FAILED',
-            'Your account has been locked after 5 consecutive failed login attempts. Please contact an authorized administrator to unlock your account.',
-          );
-        }
-        const remaining = Math.max(0, 5 - failedAttempts);
-        throw new AppError(
-          401,
-          'AUTHENTICATION_FAILED',
-          `Invalid username or password. You have only ${remaining} attempt${remaining === 1 ? '' : 's'} remaining before your account gets locked. Please enter the correct credentials carefully to avoid account lockout.`,
-        );
+        throw authenticationFailed();
       }
 
       const mfa = evaluateMfaRequirement(account, { adminMfaRequired });

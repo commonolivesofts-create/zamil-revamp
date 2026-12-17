@@ -428,6 +428,11 @@ describe('MFA (Phase 02)', () => {
     });
 
     it('locks the account after five consecutive wrong codes and ends the challenge', async () => {
+      // Employee 2172 is an authorized unlocker and is exempt from the account lockout policy.
+      // Keep this scenario on an ordinary enrolled account so it tests the lockout behavior.
+      zaid.employee.employeeNumber = '2173';
+      store.user(zaid.user.userId).employeeNumber = '2173';
+
       const challenge = await challengeFor();
       for (let i = 0; i < 5; i += 1) {
         await mfaPost('verify', challenge, { code: '000000' }).expect(401);
