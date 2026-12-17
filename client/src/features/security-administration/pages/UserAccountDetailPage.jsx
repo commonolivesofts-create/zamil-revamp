@@ -82,14 +82,14 @@ export default function UserAccountDetailPage() {
   }
   const close = () => setDialog(null)
 
-  // Confirmed changes close the dialog; every completed request reloads the
-  // account so the page shows the backend's current state (also after an
-  // unknown outcome, which is never reported as success).
+  // Completed confirmations close the dialog; every request reloads the
+  // account so the page shows the backend's current state after errors too.
   const perform = async (operation, success) => {
     const outcome = await action.run(operation, { success })
     if (outcome.status === 'ignored') return
-    if (outcome.status === 'success') close()
+    close()
     detail.reload()
+    return outcome
   }
 
   const user = detail.data
