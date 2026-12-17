@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { AppError } from '../../shared/errors/AppError.js';
+import { sendSuccess } from '../../shared/responses/apiResponse.js';
 import { createRequireCsrfToken } from '../../middleware/csrf.js';
 import { createRequireMfaChallenge, requireMfaAvailable } from '../../middleware/mfaChallenge.js';
 import { createRateLimiter } from '../../middleware/rateLimit.js';
 import { validate } from '../../middleware/validate.js';
 import { createAuthController } from './auth.controller.js';
+import { createAccountLockoutService } from './accountLockout.service.js';
 import { createRecoveryController } from './recovery.controller.js';
 import {
   emptyBodySchema,
@@ -18,6 +20,8 @@ import {
   passwordTokenSchema,
   profileImageQuerySchema,
   recoveryRequestSchema,
+  unlockAccountBodySchema,
+  unlockUserParamsSchema,
 } from './auth.validation.js';
 
 /**
@@ -33,6 +37,7 @@ export function createAuthRouter({
   authenticate,
   authConfig,
   profileImageService,
+  accountLockoutService = createAccountLockoutService(),
 }) {
   const controller = createAuthController({
     authService,
@@ -207,6 +212,44 @@ export function createAuthRouter({
     requireCsrfToken,
     validate({ query: emptyQuerySchema, body: emptyBodySchema }),
     controller.logout,
+  );
+
+  router.get(
+    '/lockouts',
+    authenticate,
+    validate({ query: emptyQuerySchema }),
+    async (req, res) => {
+      const items = await accountLockoutService.listLockedAccounts(
+        req.auth.userId,
+        req.auth.employeeNumber,
+      );
+      sendSuccess(res, { items });
+    },
+  );
+
+  router.post(
+    '/lockouts/:userId/unlock',
+    authenticate,
+    requireCsrfToken,
+    validate({
+      params: unlockUserParamsSchema,
+      query: emptyQuerySchema,
+      body: unlockAccountBodySchema,
+    }),
+    async (req, res) => {
+      const result = await accountLockoutService.unlockAccount({
+        targetUserId: req.params.userId,
+        actorUserId: req.auth.userId,
+        actorEmployeeNumber: req.auth.employeeNumber,
+        reason: req.body.reason,
+        context: {
+          requestId: req.id,
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
+      });
+      sendSuccess(res, result);
+    },
   );
 
   return router;

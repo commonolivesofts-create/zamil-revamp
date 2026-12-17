@@ -7,6 +7,9 @@ import { PRODUCT } from '../../config/product.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { logger } from '../../shared/logger/index.js';
 import { ACTOR_TYPES, AUDIT_EVENTS, AUDIT_OUTCOMES } from '../audit/securityAudit.service.js';
+import { userActivityAuditService as defaultUserActivityAuditService } from '../audit/userActivityAudit.service.js';
+import { isAuthorizedUnlocker } from './accountLockout.service.js';
+import * as defaultSecurityStatusRepository from './securityStatus.repository.js';
 import { createUnconfiguredDelivery, DeliveryUnavailable } from '../notifications/delivery.js';
 import * as defaultUsersRepository from '../users/user-management/users.repository.js';
 import * as defaultAuthRepository from './auth.repository.js';
@@ -154,6 +157,18 @@ export function createRecoveryService({
 
     const issued = await withTransaction(POOLS.LOW, async (c) => {
       if (!(await recoveryRepository.lockUser(c, account.userId))) throw conflict();
+      if (
+        actionType === TOKEN_TYPES.RESET &&
+        !actorUserId &&
+        !isAuthorizedUnlocker(account.userId, account.employeeNumber) &&
+        (await defaultSecurityStatusRepository.isAccountLocked(c, account.userId))
+      ) {
+        throw new AppError(
+          401,
+          'ACCOUNT_LOCKED',
+          'Your account is locked. Please contact an authorized administrator to unlock your account.',
+        );
+      }
       const cooldownSeconds = ACTION_TOKEN_POLICY.issueCooldownMs / 1000;
       if (
         await recoveryRepository.hasRecentToken(c, {
@@ -219,6 +234,56 @@ export function createRecoveryService({
           details: { recipientSource: recipient.source, previousTokensRevoked, ...details },
           context,
         });
+        await defaultUserActivityAuditService.logActivity(
+          {
+            userId: account.userId,
+            employeeNumber: account.employeeNumber ?? null,
+            username: account.employee?.username ?? null,
+            eventCategory: 'SECURITY',
+            actionType: actionType === 'PASSWORD_RESET' ? 'PASSWORD_RESET_REQUESTED' : 'ACTION_TOKEN_ISSUED',
+            actionDescription: `Issued ${actionType} link`,
+            moduleName: 'AUTH',
+            pageName: actionType === 'PASSWORD_RESET' ? '/forgot-password' : '/security/users',
+            ipAddress: context?.ipAddress ?? null,
+            userAgent: context?.userAgent ?? null,
+            requestId: context?.requestId ?? null,
+            status: 'SUCCESS',
+            performedBy: actorUserId ?? account.userId,
+          },
+          { connection: c },
+        );
+        if (
+          actionType === TOKEN_TYPES.RESET &&
+          !actorUserId &&
+          !isAuthorizedUnlocker(account.userId, account.employeeNumber)
+        ) {
+          const resetResult = await defaultSecurityStatusRepository.recordPasswordResetAttempt(c, {
+            userId: account.userId,
+            employeeNumber: account.employeeNumber,
+            username: account.employee?.username,
+            maxDailyResets: 5,
+          });
+          if (resetResult.locked) {
+            await defaultUserActivityAuditService.logActivity(
+              {
+                userId: account.userId,
+                employeeNumber: account.employeeNumber ?? null,
+                username: account.employee?.username ?? null,
+                eventCategory: 'SECURITY',
+                actionType: 'ACCOUNT_LOCKED',
+                actionDescription: 'Account locked after 5 password reset requests in a day',
+                moduleName: 'AUTH',
+                pageName: '/forgot-password',
+                ipAddress: context?.ipAddress ?? null,
+                userAgent: context?.userAgent ?? null,
+                requestId: context?.requestId ?? null,
+                status: 'DENIED',
+                errorMessage: 'PASSWORD_RESET_LIMIT_EXCEEDED',
+              },
+              { connection: c },
+            );
+          }
+        }
       });
     } catch (error) {
       // The message is out and its token is valid; only the bookkeeping failed. Older tokens of
@@ -407,6 +472,22 @@ export function createRecoveryService({
           target: { type: 'ACTION_TOKEN', id: found.tokenId },
           details: ended,
         }),
+      );
+      await defaultUserActivityAuditService.logActivity(
+        {
+          userId: found.userId,
+          eventCategory: 'SECURITY',
+          actionType: setup ? 'PASSWORD_SETUP_COMPLETED' : 'PASSWORD_RESET_COMPLETED',
+          actionDescription: setup ? 'Completed initial password setup' : 'Completed password reset',
+          moduleName: 'AUTH',
+          pageName: setup ? '/password/setup' : '/password/reset',
+          ipAddress: context?.ipAddress ?? null,
+          userAgent: context?.userAgent ?? null,
+          requestId: context?.requestId ?? null,
+          status: 'SUCCESS',
+          performedBy: found.userId,
+        },
+        { connection: c },
       );
       if (setup) {
         await auditService.record(
@@ -723,6 +804,23 @@ export function createRecoveryService({
             details: ended,
           }),
         );
+        await defaultUserActivityAuditService.logActivity(
+          {
+            userId: auth.userId,
+            employeeNumber: auth.employeeNumber ?? null,
+            eventCategory: 'SECURITY',
+            actionType: 'PASSWORD_CHANGED',
+            actionDescription: 'User changed their password',
+            moduleName: 'AUTH',
+            pageName: '/account/password',
+            ipAddress: context?.ipAddress ?? null,
+            userAgent: context?.userAgent ?? null,
+            requestId: context?.requestId ?? null,
+            status: 'SUCCESS',
+            performedBy: auth.userId,
+          },
+          { connection: c },
+        );
         return ended.sessionsRevoked;
       });
       return { passwordChanged: true, sessionsRevoked, signInRequired: true };
@@ -777,6 +875,22 @@ export function createRecoveryService({
             target: { type: 'ACTION_TOKEN', id: found.tokenId },
             details: { sessionsRevoked: revoked },
           }),
+        );
+        await defaultUserActivityAuditService.logActivity(
+          {
+            userId: found.userId,
+            eventCategory: 'SECURITY',
+            actionType: 'MFA_RECOVERED',
+            actionDescription: 'Completed authenticator recovery',
+            moduleName: 'AUTH',
+            pageName: '/mfa/recovery',
+            ipAddress: context?.ipAddress ?? null,
+            userAgent: context?.userAgent ?? null,
+            requestId: context?.requestId ?? null,
+            status: 'SUCCESS',
+            performedBy: found.userId,
+          },
+          { connection: c },
         );
         if (revoked > 0) {
           await auditService.record(

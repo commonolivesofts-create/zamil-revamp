@@ -323,6 +323,9 @@ function Sidebar({ mobileOpen, onMobileClose }) {
   const access = usePermissions()
   const { pathname } = useLocation()
 
+  const canManageLockouts = access.can('SECURITY_ADMINISTRATION.ACCOUNT_LOCKOUTS:VIEW')
+  const canViewAudit = access.can('SECURITY_ADMINISTRATION.SECURITY_AUDIT:VIEW')
+
   // Shared dashboard-to-sidebar navigation.
   const { revealRequest, clearNavigationReveal } = useNavigationReveal()
 
@@ -332,7 +335,59 @@ function Sidebar({ mobileOpen, onMobileClose }) {
 
   // Authorized navigation remains the source of truth. Memoized on the permission context, so
   // the list keeps its identity between renders (the reveal effect depends on it).
-  const sections = useMemo(() => authorizedNavigation(access), [access])
+  const sections = useMemo(() => {
+    let result = authorizedNavigation(access)
+    if (canManageLockouts) {
+      const lockoutItem = {
+        id: 'account-lockouts-manage',
+        label: 'Account Lockout',
+        path: '/security/lockouts',
+        icon: 'lock',
+        section: 'account',
+        subgroup: 'account-settings',
+      }
+      if (result.some((s) => s.id === 'account')) {
+        result = result.map((section) =>
+          section.id === 'account'
+            ? { ...section, items: [...section.items, lockoutItem] }
+            : section,
+        )
+      } else {
+        result = [
+          ...result,
+          { id: 'account', label: 'My account', icon: 'user-round', items: [lockoutItem] },
+        ]
+      }
+    }
+    if (canViewAudit) {
+      const auditSection = {
+        id: 'activity-audit',
+        label: 'Activity Audit',
+        icon: 'activity',
+        standalone: true,
+        items: [
+          {
+            id: 'security-audit-dashboard',
+            label: 'Activity Audit',
+            path: '/security/audit',
+            icon: 'activity',
+            section: 'activity-audit',
+          },
+        ],
+      }
+      const accountIdx = result.findIndex((s) => s.id === 'account')
+      if (accountIdx >= 0) {
+        result = [
+          ...result.slice(0, accountIdx + 1),
+          auditSection,
+          ...result.slice(accountIdx + 1),
+        ]
+      } else {
+        result = [...result, auditSection]
+      }
+    }
+    return result
+  }, [access, canManageLockouts, canViewAudit])
 
   const demosAvailable = templateDemosAvailable(status)
   const demoSections = useMemo(

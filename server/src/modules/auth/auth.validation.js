@@ -61,3 +61,11 @@ export const mfaRecoveryConfirmSchema = Joi.object({
   password: currentPassword,
   code: sixDigitCode,
 });
+
+export const unlockUserParamsSchema = Joi.object({
+  userId: Joi.string().pattern(/^\d+$/).required(),
+});
+
+export const unlockAccountBodySchema = Joi.object({
+  reason: Joi.string().trim().min(1).max(500).optional(),
+});

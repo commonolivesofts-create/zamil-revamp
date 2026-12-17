@@ -13,6 +13,9 @@ import {
   evaluatePasswordExpiry,
 } from './auth.eligibility.js';
 import { createFailureRecorder } from './auth.lockout.js';
+import { isAuthorizedUnlocker } from './accountLockout.service.js';
+import * as defaultSecurityStatusRepository from './securityStatus.repository.js';
+import { userActivityAuditService as defaultUserActivityAuditService } from '../audit/userActivityAudit.service.js';
 import { SESSION_POLICY } from './auth.policy.js';
 import { hashPassword, verifyPassword } from './password.js';
 import * as defaultSessionRepository from './session.repository.js';
@@ -80,8 +83,13 @@ function resolveIdentity(candidates) {
 function preVerificationDenial(candidate) {
   const { account, employee, dbNow } = candidate;
 
-  if (account.lockedUntil instanceof Date && account.lockedUntil.getTime() > dbNow.getTime()) {
-    return 'ACCOUNT_LOCKED';
+  if (!isAuthorizedUnlocker(account.userId, account.employeeNumber)) {
+    if (account.ussIsLocked === 'Y') {
+      return 'ACCOUNT_LOCKED';
+    }
+    if (account.lockedUntil instanceof Date && account.lockedUntil.getTime() > dbNow.getTime()) {
+      return 'ACCOUNT_LOCKED';
+    }
   }
   if (account.accountStatus !== 'ACTIVE') return `ACCOUNT_${account.accountStatus}`;
   if (!account.passwordHash) return 'PASSWORD_NOT_SET';
@@ -99,9 +107,11 @@ function preVerificationDenial(candidate) {
  */
 export async function issueSessionInTransaction(
   connection,
-  { authRepository, sessionRepository, auditService },
+  { authRepository, sessionRepository, securityStatusRepository, auditService },
   {
     userId,
+    employeeNumber,
+    username,
     presentedToken,
     mfaVerified,
     privileged,
@@ -111,6 +121,13 @@ export async function issueSessionInTransaction(
   },
 ) {
   if (!(await authRepository.recordLoginSuccess(connection, userId))) return null;
+  if (securityStatusRepository) {
+    await securityStatusRepository.recordSuccessfulLogin(connection, {
+      userId,
+      employeeNumber,
+      username,
+    });
+  }
 
   if (isWellFormedToken(presentedToken)) {
     await sessionRepository.revokeSessionByTokenHash(connection, {
@@ -175,8 +192,10 @@ export function sessionResult(
 
 export function createAuthService({
   authRepository = defaultAuthRepository,
+  securityStatusRepository = defaultSecurityStatusRepository,
   sessionRepository = defaultSessionRepository,
   auditService,
+  userActivityAuditService = defaultUserActivityAuditService,
   mfaService = null,
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
@@ -187,6 +206,7 @@ export function createAuthService({
 }) {
   const recordAuthenticationFailure = createFailureRecorder({
     authRepository,
+    securityStatusRepository,
     auditService,
     withTransaction,
   });
@@ -258,6 +278,19 @@ export function createAuthService({
       if (!identity.candidate) {
         await burnVerification(password);
         await loginFailed(identity.reason, context);
+        await userActivityAuditService.logActivity({
+          username: username ? String(username).trim() : null,
+          eventCategory: 'AUTHENTICATION',
+          actionType: identity.reason === 'UNKNOWN_USERNAME' ? 'INVALID_USERNAME' : 'LOGIN_FAILED',
+          actionDescription: `Failed login: ${identity.reason}`,
+          ipAddress: context?.ipAddress ?? null,
+          userAgent: context?.userAgent ?? null,
+          requestId: context?.requestId ?? null,
+          requestMethod: 'POST',
+          requestPath: '/api/v1/auth/login',
+          status: 'FAILED',
+          errorMessage: identity.reason,
+        });
         throw authenticationFailed();
       }
 
@@ -271,6 +304,28 @@ export function createAuthService({
           subjectUserId: account.userId,
           outcome: AUDIT_OUTCOMES.DENIED,
         });
+        await userActivityAuditService.logActivity({
+          userId: account.userId,
+          employeeNumber: account.employeeNumber ?? null,
+          username: candidate.employee?.username ?? null,
+          eventCategory: 'AUTHENTICATION',
+          actionType: denial === 'ACCOUNT_LOCKED' ? 'LOGIN_BLOCKED_LOCKED' : 'LOGIN_DENIED',
+          actionDescription: `Login denied: ${denial}`,
+          ipAddress: context?.ipAddress ?? null,
+          userAgent: context?.userAgent ?? null,
+          requestId: context?.requestId ?? null,
+          requestMethod: 'POST',
+          requestPath: '/api/v1/auth/login',
+          status: 'DENIED',
+          errorMessage: denial,
+        });
+        if (denial === 'ACCOUNT_LOCKED') {
+          throw new AppError(
+            401,
+            'ACCOUNT_LOCKED',
+            'Your account is locked. Please contact an authorized administrator to unlock your account.',
+          );
+        }
         throw authenticationFailed();
       }
 
@@ -288,8 +343,67 @@ export function createAuthService({
         throw authenticationFailed();
       }
       if (verification === 'MISMATCH') {
-        await recordAuthenticationFailure(account.userId, 'INVALID_PASSWORD', context);
-        throw authenticationFailed();
+        if (isAuthorizedUnlocker(account.userId, account.employeeNumber)) {
+          await loginFailed('INVALID_PASSWORD', context, {
+            subjectUserId: account.userId,
+          });
+          await userActivityAuditService.logActivity({
+            userId: account.userId,
+            employeeNumber: account.employeeNumber ?? null,
+            username: candidate.employee?.username ?? null,
+            eventCategory: 'AUTHENTICATION',
+            actionType: 'INVALID_PASSWORD',
+            actionDescription: 'Failed login: invalid password',
+            ipAddress: context?.ipAddress ?? null,
+            userAgent: context?.userAgent ?? null,
+            requestId: context?.requestId ?? null,
+            requestMethod: 'POST',
+            requestPath: '/api/v1/auth/login',
+            status: 'FAILED',
+            errorMessage: 'INVALID_PASSWORD',
+          });
+          throw authenticationFailed();
+        }
+        const { locked, failedAttempts } = await recordAuthenticationFailure(
+          account.userId,
+          'INVALID_PASSWORD',
+          context,
+          {
+            employeeNumber: account.employeeNumber,
+            username: candidate.employee.username,
+          },
+        );
+        await userActivityAuditService.logActivity({
+          userId: account.userId,
+          employeeNumber: account.employeeNumber ?? null,
+          username: candidate.employee?.username ?? null,
+          eventCategory: locked ? 'SECURITY' : 'AUTHENTICATION',
+          actionType: locked ? 'ACCOUNT_LOCKED' : 'INVALID_PASSWORD',
+          actionDescription: locked
+            ? 'Account locked after 5 consecutive failed login attempts'
+            : `Failed login: invalid password (attempt ${failedAttempts}/5)`,
+          failedLoginAttempts: failedAttempts,
+          ipAddress: context?.ipAddress ?? null,
+          userAgent: context?.userAgent ?? null,
+          requestId: context?.requestId ?? null,
+          requestMethod: 'POST',
+          requestPath: '/api/v1/auth/login',
+          status: locked ? 'DENIED' : 'FAILED',
+          errorMessage: locked ? 'ACCOUNT_LOCKED' : 'INVALID_PASSWORD',
+        });
+        if (locked) {
+          throw new AppError(
+            401,
+            'ACCOUNT_LOCKED',
+            'Your account has been locked after 5 consecutive failed login attempts. Please contact an authorized administrator to unlock your account.',
+          );
+        }
+        const remaining = Math.max(0, 5 - failedAttempts);
+        throw new AppError(
+          401,
+          'AUTHENTICATION_FAILED',
+          `Invalid username or password. You have only ${remaining} attempt${remaining === 1 ? '' : 's'} remaining before your account gets locked. Please enter the correct credentials carefully to avoid account lockout.`,
+        );
       }
 
       const mfa = evaluateMfaRequirement(account, { adminMfaRequired });
@@ -311,9 +425,11 @@ export function createAuthService({
       const issued = await withTransaction(POOLS.LOW, (connection) =>
         issueSessionInTransaction(
           connection,
-          { authRepository, sessionRepository, auditService },
+          { authRepository, sessionRepository, securityStatusRepository, auditService },
           {
             userId: account.userId,
+            employeeNumber: account.employeeNumber,
+            username: candidate.employee.username,
             presentedToken,
             // Never verified here: no MFA challenge was completed (also under the exception).
             mfaVerified: false,
@@ -332,6 +448,24 @@ export function createAuthService({
         });
         throw authenticationFailed();
       }
+
+      await userActivityAuditService.logActivity({
+        userId: account.userId,
+        employeeNumber: account.employeeNumber ?? null,
+        username: candidate.employee?.username ?? null,
+        sessionId: issued.sessionId ? String(issued.sessionId) : null,
+        eventCategory: 'AUTHENTICATION',
+        actionType: 'LOGIN_SUCCESS',
+        actionDescription: 'User logged in successfully',
+        sessionExpiresAt: issued.expiresAt ?? null,
+        ipAddress: context?.ipAddress ?? null,
+        userAgent: context?.userAgent ?? null,
+        requestId: context?.requestId ?? null,
+        requestMethod: 'POST',
+        requestPath: '/api/v1/auth/login',
+        status: 'SUCCESS',
+        performedBy: account.userId,
+      });
 
       return sessionResult(
         {

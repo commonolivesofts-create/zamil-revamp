@@ -1,6 +1,7 @@
 import { POOLS } from '../../database/oracle.js';
 import { ACTOR_TYPES, AUDIT_EVENTS, AUDIT_OUTCOMES } from '../audit/securityAudit.service.js';
 import { LOCKOUT_POLICY } from './auth.policy.js';
+import * as defaultSecurityStatusRepository from './securityStatus.repository.js';
 
 /**
  * Consecutive authentication failures (wrong password or wrong/replayed MFA code) share the
@@ -12,7 +13,12 @@ import { LOCKOUT_POLICY } from './auth.policy.js';
  * `{ eventCode: ACCESS_DENIED, outcome: DENIED, actorUserId }`. The lock is audited as
  * ACCOUNT_LOCKED. Returns `{ locked }`; rethrows a counter-update failure after recording it.
  */
-export function createFailureRecorder({ authRepository, auditService, withTransaction }) {
+export function createFailureRecorder({
+  authRepository,
+  securityStatusRepository = defaultSecurityStatusRepository,
+  auditService,
+  withTransaction,
+}) {
   return async function recordAuthenticationFailure(
     userId,
     reasonCode,
@@ -22,6 +28,8 @@ export function createFailureRecorder({ authRepository, auditService, withTransa
       outcome = AUDIT_OUTCOMES.FAILURE,
       actorUserId = null,
       target = null,
+      employeeNumber = null,
+      username = null,
     } = {},
   ) {
     const actor = actorUserId
@@ -29,13 +37,20 @@ export function createFailureRecorder({ authRepository, auditService, withTransa
       : { actorType: ACTOR_TYPES.ANONYMOUS };
     let attempt;
     try {
-      attempt = await withTransaction(POOLS.LOW, (connection) =>
-        authRepository.recordFailedAttempt(connection, {
+      attempt = await withTransaction(POOLS.LOW, async (connection) => {
+        const ussAttempt = await securityStatusRepository.recordFailedAttempt(connection, {
+          userId,
+          employeeNumber,
+          username,
+          maxFailures: LOCKOUT_POLICY.maxConsecutiveFailures,
+        });
+        await authRepository.recordFailedAttempt(connection, {
           userId,
           maxFailures: LOCKOUT_POLICY.maxConsecutiveFailures,
           lockSeconds: LOCKOUT_POLICY.lockDurationMs / 1000,
-        }),
-      );
+        });
+        return ussAttempt;
+      });
     } catch (error) {
       // The counter could not be updated; the failed attempt is still recorded.
       await auditService.recordIndependently({
@@ -77,7 +92,10 @@ export function createFailureRecorder({ authRepository, auditService, withTransa
         context,
       });
     }
-    return { locked: !attempt || attempt.locked };
+    return {
+      locked: !attempt || attempt.locked,
+      failedAttempts: attempt?.failedAttempts ?? LOCKOUT_POLICY.maxConsecutiveFailures,
+    };
   };
 }
 
