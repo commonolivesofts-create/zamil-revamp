@@ -243,9 +243,10 @@ export default function UserOverridesPage() {
   const close = () => setDialog(null)
   const finish = (outcome) => {
     if (outcome.status === 'ignored') return
-    if (outcome.status === 'success') close()
+    close()
     overrides.reload()
     setVersion((value) => value + 1)
+    return outcome
   }
 
   return (

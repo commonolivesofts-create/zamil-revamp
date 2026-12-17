@@ -170,9 +170,10 @@ export default function UserRoleAssignmentsPage() {
   const close = () => setDialog(null)
   const finish = (outcome) => {
     if (outcome.status === 'ignored') return
-    if (outcome.status === 'success') close()
+    close()
     assignments.reload()
     setVersion((value) => value + 1)
+    return outcome
   }
 
   return (

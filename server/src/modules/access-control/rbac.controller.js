@@ -61,6 +61,9 @@ export function createRbacController({ rbacService, authorizationService }) {
         await rbacService.setRoleActive(req.auth, req.params.roleId, false, ctx(req)),
       );
     },
+    async deleteRole(req, res) {
+      sendSuccess(res, await rbacService.deleteRole(req.auth, req.params.roleId, ctx(req)));
+    },
 
     // Permission catalogue
     async getCatalog(_req, res) {
@@ -99,6 +102,20 @@ export function createRbacController({ rbacService, authorizationService }) {
         sendSuccess(res, result);
       };
     },
+    deleteCatalogEntry(entity, param) {
+      return async (req, res) => {
+        const result = await rbacService.deleteCatalogEntry(
+          req.auth,
+          entity,
+          req.params[param],
+          ctx(req),
+        );
+        sendSuccess(res, result);
+      };
+    },
+    async bulkCatalogChange(req, res) {
+      sendSuccess(res, await rbacService.bulkCatalogChange(req.auth, req.body, ctx(req)));
+    },
 
     // Role permissions
     async listRolePermissions(req, res) {
@@ -116,6 +133,18 @@ export function createRbacController({ rbacService, authorizationService }) {
       sendSuccess(
         res,
         await rbacService.revokeRolePermission(req.auth, roleId, permissionId, ctx(req)),
+      );
+    },
+    async bulkRevokeRolePermissions(req, res) {
+      const { roleId } = req.params;
+      sendSuccess(
+        res,
+        await rbacService.bulkRevokeRolePermissions(
+          req.auth,
+          roleId,
+          req.body.permissionIds,
+          ctx(req),
+        ),
       );
     },
 

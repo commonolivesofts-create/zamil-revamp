@@ -2,10 +2,10 @@
 
 Auto-generated from the mounted Express application (`server/src/app.js`) and OpenAPI 3.1 specification (`server/docs/openapi/openapi.yaml`).
 
-- **Total HTTP Entry Points:** 456
-- **OpenAPI Documented:** 434
+- **Total HTTP Entry Points:** 462
+- **OpenAPI Documented:** 440
 - **Explicitly Public (Unauthenticated in OpenAPI):** 11
-- **State-Changing (POST/PUT/PATCH/DELETE):** 227
+- **State-Changing (POST/PUT/PATCH/DELETE):** 233
 
 ## Sibling & Frontend Surfaces
 
@@ -22,22 +22,28 @@ Auto-generated from the mounted Express application (`server/src/app.js`) and Op
 |---|---|---|---|---|
 | `GET` | `/api/openapi.json` | Check Router | No | No |
 | `GET` | `/api/v1/access-control/catalog` | Session | Yes | No |
+| `POST` | `/api/v1/access-control/catalog/bulk` | Session | Yes | Yes |
 | `GET` | `/api/v1/access-control/me/hub-context` | Session | Yes | No |
 | `GET` | `/api/v1/access-control/me/permissions` | Session | Yes | No |
 | `POST` | `/api/v1/access-control/modules` | Session | Yes | Yes |
+| `DELETE` | `/api/v1/access-control/modules/{moduleId}` | Session | Yes | Yes |
 | `PATCH` | `/api/v1/access-control/modules/{moduleId}` | Session | Yes | Yes |
 | `POST` | `/api/v1/access-control/modules/{moduleId}/resources` | Session | Yes | Yes |
+| `DELETE` | `/api/v1/access-control/permissions/{permissionId}` | Session | Yes | Yes |
 | `PATCH` | `/api/v1/access-control/permissions/{permissionId}` | Session | Yes | Yes |
+| `DELETE` | `/api/v1/access-control/resources/{resourceId}` | Session | Yes | Yes |
 | `PATCH` | `/api/v1/access-control/resources/{resourceId}` | Session | Yes | Yes |
 | `POST` | `/api/v1/access-control/resources/{resourceId}/permissions` | Session | Yes | Yes |
 | `GET` | `/api/v1/access-control/roles` | Session | Yes | No |
 | `POST` | `/api/v1/access-control/roles` | Session | Yes | Yes |
+| `DELETE` | `/api/v1/access-control/roles/{roleId}` | Session | Yes | Yes |
 | `PATCH` | `/api/v1/access-control/roles/{roleId}` | Session | Yes | Yes |
 | `POST` | `/api/v1/access-control/roles/{roleId}/activate` | Session | Yes | Yes |
 | `POST` | `/api/v1/access-control/roles/{roleId}/deactivate` | Session | Yes | Yes |
 | `GET` | `/api/v1/access-control/roles/{roleId}/permissions` | Session | Yes | No |
 | `DELETE` | `/api/v1/access-control/roles/{roleId}/permissions/{permissionId}` | Session | Yes | Yes |
 | `PUT` | `/api/v1/access-control/roles/{roleId}/permissions/{permissionId}` | Session | Yes | Yes |
+| `POST` | `/api/v1/access-control/roles/{roleId}/permissions/revoke` | Session | Yes | Yes |
 | `GET` | `/api/v1/access-control/users/{userId}/effective-permissions` | Session | Yes | No |
 | `GET` | `/api/v1/access-control/users/{userId}/overrides` | Session | Yes | No |
 | `DELETE` | `/api/v1/access-control/users/{userId}/overrides/{permissionId}` | Session | Yes | Yes |

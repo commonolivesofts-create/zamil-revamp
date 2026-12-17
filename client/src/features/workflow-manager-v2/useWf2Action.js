@@ -25,7 +25,11 @@ export function showFailure(failure, hasFieldErrors = false) {
           ? 'Changed by someone else'
           : 'Could not complete this'
   const show = failure.kind === 'unknown' ? toast.warning : toast.error
-  show(failure.message, { title, details: failure.details })
+  show(failure.message, {
+    title,
+    details: failure.details,
+    closeDialogs: failure.kind === 'unknown',
+  })
 }
 
 export default function useWf2Action() {
