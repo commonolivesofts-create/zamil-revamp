@@ -59,8 +59,6 @@ import {
   TransferReportPage,
   AppraisalPage,
   AppraisalReportPage,
-  SickLeavePage,
-  SickLeaveReportPage,
   RewardPage,
   RewardReportPage,
   IdeaPage,
@@ -405,21 +403,6 @@ export const router = createBrowserRouter([
                     element: <AppraisalPage />,
                   },
                   {
-                    path: 'hr/employee-services/sick-leave',
-                    handle: { routeId: 'hr-sick-leave' },
-                    element: <SickLeavePage />,
-                  },
-                  {
-                    path: 'hr/employee-services/sick-leave/report',
-                    handle: { routeId: 'hr-sick-leave-report' },
-                    element: <SickLeaveReportPage />,
-                  },
-                  {
-                    path: 'hr/employee-services/sick-leave/:leaveId',
-                    handle: { routeId: 'hr-sick-leave-record' },
-                    element: <SickLeavePage />,
-                  },
-                  {
                     path: 'hr/talent-management/reward-nomination',
                     handle: { routeId: 'hr-reward' },
                     element: <RewardPage />,
@@ -470,30 +453,6 @@ export const router = createBrowserRouter([
                       <LegacyEmployeeServicesRedirect
                         to="/hr/employee-services/record-change"
                         param="requestId"
-                      />
-                    ),
-                  },
-                  {
-                    path: 'hr/talent-management/sick-leave',
-                    handle: { routeId: 'hr-sick-leave' },
-                    element: (
-                      <LegacyEmployeeServicesRedirect to="/hr/employee-services/sick-leave" />
-                    ),
-                  },
-                  {
-                    path: 'hr/talent-management/sick-leave/report',
-                    handle: { routeId: 'hr-sick-leave-report' },
-                    element: (
-                      <LegacyEmployeeServicesRedirect to="/hr/employee-services/sick-leave/report" />
-                    ),
-                  },
-                  {
-                    path: 'hr/talent-management/sick-leave/:leaveId',
-                    handle: { routeId: 'hr-sick-leave-record' },
-                    element: (
-                      <LegacyEmployeeServicesRedirect
-                        to="/hr/employee-services/sick-leave"
-                        param="leaveId"
                       />
                     ),
                   },

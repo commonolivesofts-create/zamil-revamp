@@ -151,8 +151,8 @@ test('server errors carry a support reference; refusals do not', () => {
 test('readiness fields are read strictly from the API', () => {
   const base = {
     formId: '1',
-    formCode: 'SICK_LEAVE',
-    formName: 'Sick leave',
+    formCode: 'EXAMPLE_FORM',
+    formName: 'Example form',
     moduleCode: 'HR',
     isActive: true,
     versionCount: 1,

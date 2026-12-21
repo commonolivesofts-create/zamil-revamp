@@ -84,7 +84,7 @@ export function genericBlockers(
   return blockers;
 }
 
-/** Parameter names of a detail route such as /hr/sick-leave/:leaveId. */
+/** Parameter names of a parameterized application detail route. */
 function routeParams(detailRoute) {
   return String(detailRoute ?? '')
     .split('/')

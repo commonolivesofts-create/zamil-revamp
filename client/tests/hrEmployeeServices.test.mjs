@@ -1107,7 +1107,6 @@ test('record change page: not in the recruitment flow, services only, linked err
     'employee-services/transfer-request/TransferReportPage.jsx',
     'employee-services/personal-status-change/RecordChangeRequestsPage.jsx',
     'talent-management/performance-appraisal/AppraisalReportPage.jsx',
-    'employee-services/sick-leave/SickLeaveReportPage.jsx',
     'talent-management/reward-nomination/RewardReportPage.jsx',
     'employee-services/share-an-idea/IdeaReportPage.jsx',
   ]) {

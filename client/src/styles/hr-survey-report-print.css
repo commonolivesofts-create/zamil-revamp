@@ -3,7 +3,7 @@
    cover is a portal rendered only while printing (display:none on screen);
    the @media print isolation replaces the whole application surface with
    this document alone, keyed off the cover class (same verified pattern as
-   Sick Leave / Employee Clearance / Project Charter). Light emerald/sage
+   Employee Clearance / Project Charter). Light emerald/sage
    scheme per the approved reference — no gold, navy or dark forest blocks. */
 .zrv-hr-sv-print-cover {
   display: none !important;
@@ -28,7 +28,7 @@
     /* hr-recruitment.css hides everything under body:has(.zrv-hr) and only
        re-shows .zrv-hr descendants; this cover is a body portal outside
        .zrv-hr, so without this it prints blank. Visibility must beat that
-       global rule, hence !important here (same guard as Sick Leave). */
+       global rule, hence !important here (same guard as related print sheets). */
     visibility: visible !important;
   }
   /* The named page must also be on html: with only body assigned, the root

@@ -3,7 +3,7 @@
    is a portal rendered only while printing (display:none on screen); the
    @media print isolation replaces the whole application surface with this
    document alone, keyed off the cover class (same verified pattern as
-   Sick Leave / Transfer / Performance Appraisal). */
+   Transfer / Performance Appraisal). */
 .zrv-hr-ecl-print-cover {
   display: none !important;
 }

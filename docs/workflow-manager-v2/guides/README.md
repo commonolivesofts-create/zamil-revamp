@@ -2,7 +2,7 @@
 
 V2 lets a trained business administrator give an existing form an approval route without writing SQL or asking a developer. These guides walk through the first form, **Personnel Requisition**, from start to finish, then show how further forms reuse the same work.
 
-**Legacy workflow scope:** Employment Offer, Personal Status Change, Project Charter, Salary Certificate, Business Visa Letter, Tourist Visa Letter, and Warning Letter have no legacy approval workflow and are intentionally skipped. Business Visa Request has a legacy four-step approval flow; use Guide 21, and keep Go live off until the form is integrated. Orientation Training, Probation Evaluation, Performance Appraisal, Employee Reward Nomination, Transfer Request, Sick Leave, Share an Idea, and Employee Clearance also have legacy approval flows; confirm each guide's integration and routing requirements before Go live.
+**Legacy workflow scope:** Employment Offer, Personal Status Change, Project Charter, Salary Certificate, Business Visa Letter, Tourist Visa Letter, and Warning Letter have no legacy approval workflow and are intentionally skipped. Business Visa Request has a legacy four-step approval flow; use Guide 21, and keep Go live off until the form is integrated. Orientation Training, Probation Evaluation, Performance Appraisal, Employee Reward Nomination, Transfer Request, Share an Idea, and Employee Clearance also have legacy approval flows; confirm each guide's integration and routing requirements before Go live. Sick Leave remains in the legacy CI3 workflow; the Revamp form and its V2 setup guide were removed, and this change does not alter CI3.
 
 **Reports checked:** Employee Report (`Contractor::employee_report`, including the EBS version) and Survey Report (`Survey::survey_report` / `Survey::report`) are read/reporting views. Neither has an approval route or workflow-engine submission, so no V2 workflow guide applies.
 
@@ -25,7 +25,6 @@ V2 lets a trained business administrator give an existing form an approval route
 | 15 | [Performance Appraisal workflow](15-PERFORMANCE-APPRAISAL-WORKFLOW.md) | Configure the legacy three-step annual appraisal route and verify the saved per-record recipient identities. |
 | 16 | [Employee Reward Nomination workflow](16-REWARD-NOMINATION-WORKFLOW.md) | Configure the manager and final approver route; verify the legacy hard-coded final approver before publishing. |
 | 17 | [Transfer Request workflow](17-TRANSFER-REQUEST-WORKFLOW.md) | Configure the destination-department route and replace the legacy hard-coded department heads with HR-confirmed approvers. |
-| 18 | [Sick Leave workflow](18-SICK-LEAVE-WORKFLOW.md) | Configure the subject's manager and the two lookup levels, using the Operations or non-Operations lookup HR confirms. |
 | 19 | [Share an Idea workflow](19-SHARE-AN-IDEA-WORKFLOW.md) | Configure the employee → manager → manager's manager chain and verify the legacy final approver. |
 | 20 | [Employee Clearance workflow](20-EMPLOYEE-CLEARANCE-WORKFLOW.md) | Configure the parallel section sign-offs and final HR approver, and accept that V2 waits for every sign-off. |
 | 21 | [Business Visa Request workflow](21-BUSINESS-VISA-REQUEST-WORKFLOW.md) | Configure the legacy four-step requester-manager, DGM, GM, and HR route; verify the hard-coded approvers and complete form integration before Go live. |

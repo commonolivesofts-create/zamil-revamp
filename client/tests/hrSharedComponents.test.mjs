@@ -296,7 +296,6 @@ test('form section headings share one header style, not an input-label style', a
     'hr/letters/salary-certificate/SalaryCertificatePage.jsx',
     'hr/letters/tourist-visa-letter/TouristVisaPage.jsx',
     'hr/letters/business-visa-request/BusinessVisaPage.jsx',
-    'hr/employee-services/sick-leave/SickLeavePage.jsx',
   ]) {
     const source = await read(`../src/features/${page}`)
     assert.match(source, /<div className="zrv-hr-esf-sectionhead">\s*<h2>/, page)

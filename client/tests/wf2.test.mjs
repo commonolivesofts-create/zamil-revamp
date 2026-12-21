@@ -326,17 +326,17 @@ test('register form: catalogue form codes are matched as you type and fill name 
       registeredFormId: null,
     },
     {
-      formCode: 'SICK_LEAVE',
-      formName: 'Sick leave',
-      moduleCode: 'HR_EMPLOYEE_SERVICES',
-      moduleName: 'Employee services',
+      formCode: 'EXAMPLE_FORM',
+      formName: 'Example form',
+      moduleCode: 'HR',
+      moduleName: 'Example forms',
       registeredFormId: null,
     },
     {
-      formCode: 'SICK_LEAVE_REPORT',
-      formName: 'Sick leave report',
-      moduleCode: 'HR_EMPLOYEE_SERVICES',
-      moduleName: 'Employee services',
+      formCode: 'EXAMPLE_FORM_REPORT',
+      formName: 'Example form report',
+      moduleCode: 'HR',
+      moduleName: 'Example forms',
       registeredFormId: '4',
     },
     {
@@ -349,8 +349,8 @@ test('register form: catalogue form codes are matched as you type and fill name 
   ].map(readFormCodeOption)
 
   assert.deepEqual(
-    matchFormCodes(options, 'sick').map((o) => o.formCode),
-    ['SICK_LEAVE', 'SICK_LEAVE_REPORT'],
+    matchFormCodes(options, 'example').map((o) => o.formCode),
+    ['EXAMPLE_FORM', 'EXAMPLE_FORM_REPORT'],
   )
   assert.deepEqual(
     matchFormCodes(options, 'transfer req').map((o) => o.formCode),
@@ -362,7 +362,7 @@ test('register form: catalogue form codes are matched as you type and fill name 
   )
   assert.equal(
     matchFormCodes(options, '').at(-1).formCode,
-    'SICK_LEAVE_REPORT',
+    'EXAMPLE_FORM_REPORT',
     'registered codes come last',
   )
   assert.equal(matchFormCodes(options, '', 2).length, 2)
@@ -370,9 +370,9 @@ test('register form: catalogue form codes are matched as you type and fill name 
   const empty = { formCode: '', formName: '', moduleCode: '' }
   const first = applyFormCode(empty, options[1], {}, ['HR', 'HR_EMPLOYEE_SERVICES'])
   assert.deepEqual(first.values, {
-    formCode: 'SICK_LEAVE',
-    formName: 'Sick leave',
-    moduleCode: 'HR_EMPLOYEE_SERVICES',
+    formCode: 'EXAMPLE_FORM',
+    formName: 'Example form',
+    moduleCode: 'HR',
   })
   // A second pick replaces what was filled automatically…
   const second = applyFormCode(first.values, options[0], first.auto, ['HR', 'HR_EMPLOYEE_SERVICES'])
@@ -392,7 +392,7 @@ test('register form: catalogue form codes are matched as you type and fill name 
 test('new workflow / template dialogs: codes are suggested from the name and checked live', async () => {
   const { suggestCode, codeProblem } =
     await import('../src/features/workflow-manager-v2/wf2Model.js')
-  assert.equal(suggestCode('Sick leave (HR) – approval'), 'SICK_LEAVE_HR_APPROVAL')
+  assert.equal(suggestCode('Example request (HR) – approval'), 'EXAMPLE_REQUEST_HR_APPROVAL')
   assert.equal(suggestCode('  2024 budget review '), 'BUDGET_REVIEW')
   assert.equal(suggestCode(''), '')
   assert.equal(suggestCode('a'.repeat(100)).length, 80)
@@ -407,8 +407,8 @@ test('form codes lookup reads the catalogue suggestions', async () => {
   const { service, calls } = serviceWith(async () =>
     success([
       {
-        formCode: 'SICK_LEAVE',
-        formName: 'Sick leave',
+        formCode: 'EXAMPLE_FORM',
+        formName: 'Example form',
         moduleCode: 'HR',
         moduleName: null,
         registeredFormId: null,
@@ -417,7 +417,7 @@ test('form codes lookup reads the catalogue suggestions', async () => {
   )
   const items = await service.listFormCodes()
   assert.match(calls[0].url, /\/workflow-v2\/lookups\/form-codes$/)
-  assert.equal(items[0].formName, 'Sick leave')
+  assert.equal(items[0].formName, 'Example form')
 })
 
 test('a form without code goes live through the generic connection once its status mapping is complete', () => {

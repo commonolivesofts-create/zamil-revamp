@@ -174,7 +174,7 @@ describe('workflow manager V2 — form registry (M1)', () => {
       (m) => m.moduleCode === 'SECURITY_ADMINISTRATION',
     );
     f.rbac.addResource(hr, 'PERSONNEL_REQUISITION', { resourceName: 'Personnel Requisition' });
-    f.rbac.addResource(hr, 'SICK_LEAVE', { resourceName: 'Sick Leave' });
+    f.rbac.addResource(hr, 'EXAMPLE_FORM', { resourceName: 'Example Form' });
     f.rbac.addResource(hr, 'bad-code', { resourceName: 'Not a valid code' });
     f.rbac.addResource(security, 'ROLES', { resourceName: 'Roles' });
     const form = await create();
@@ -182,9 +182,9 @@ describe('workflow manager V2 — form registry (M1)', () => {
     const res = await f.get('/lookups/form-codes');
     assert.equal(res.status, 200);
     const byCode = Object.fromEntries(res.body.data.map((item) => [item.formCode, item]));
-    assert.deepEqual(byCode.SICK_LEAVE, {
-      formCode: 'SICK_LEAVE',
-      formName: 'Sick Leave',
+    assert.deepEqual(byCode.EXAMPLE_FORM, {
+      formCode: 'EXAMPLE_FORM',
+      formName: 'Example Form',
       moduleCode: 'HR_FORMS',
       moduleName: 'HR Forms',
       registeredFormId: null,

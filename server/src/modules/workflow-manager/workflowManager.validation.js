@@ -26,8 +26,8 @@ const code = (max) => Joi.string().trim().max(max).pattern(CODE);
 // Oracle identifiers in the dictionary's stored (upper-case, unquoted) form.
 const ORACLE_IDENTIFIER = /^[A-Z][A-Z0-9_$#]*$/;
 const identifier = Joi.string().trim().uppercase().max(128).pattern(ORACLE_IDENTIFIER);
-// An application route of the React frontend, such as /hr/employee-services/sick-leave/:leaveId
-// (same shape the client registry accepts). Never a URL with a scheme or host.
+// An application route of the React frontend (same shape the client registry accepts).
+// Never a URL with a scheme or host.
 const SEGMENT = '(?::[A-Za-z][A-Za-z0-9]*|[a-z0-9][a-z0-9-]*)';
 const DETAIL_ROUTE = new RegExp(`^/${SEGMENT}(?:/${SEGMENT})*$`);
 
