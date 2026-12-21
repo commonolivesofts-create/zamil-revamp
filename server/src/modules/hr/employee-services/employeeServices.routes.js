@@ -9,11 +9,27 @@ import { createProjectCharterRouter } from './project-charter/projectCharter.rou
 import { createProjectCharterService } from './project-charter/projectCharter.service.js';
 import { createTransferRequestRouter } from './transfer-request/transferRequest.routes.js';
 import { createTransferRequestService } from './transfer-request/transferRequest.service.js';
+import { createDiskStorage } from '../../../shared/storage/diskStorage.js';
+import { createBirthdayWishesService } from './birthday-wishes/birthdayWishes.service.js';
+import { createBirthdayWishesRouter } from './birthday-wishes/birthdayWishes.routes.js';
+import { findDatabaseName } from '../../notifications/databaseIdentity.repository.js';
+import { createUnconfiguredDelivery } from '../../notifications/delivery.js';
+import { createSmtpDelivery } from '../../notifications/smtpDelivery.js';
+import { POOLS } from '../../../database/oracle.js';
+import { appConfig } from '../../../config/index.js';
 
 /** Compose HR employee-service features under their existing API paths. */
 export function registerEmployeeServicesRoutes(router, deps, shared) {
   const { db, authenticate, authorize, auditService, authorizationService, employeeDirectory } =
     shared;
+
+  const delivery = appConfig.smtp?.enabled
+    ? createSmtpDelivery({
+        smtp: appConfig.smtp,
+        links: appConfig.links,
+        readDatabaseName: () => db.withConnection(POOLS.LOW, findDatabaseName),
+      })
+    : createUnconfiguredDelivery();
   const holds = (userId, permission) => authorizationService.holds(userId, permission);
 
   const personalStatusRepository =
@@ -50,6 +66,12 @@ export function registerEmployeeServicesRoutes(router, deps, shared) {
     employeeDirectory,
   });
 
+  const birthdayWishesService = createBirthdayWishesService({
+    withConnection: db.withConnection,
+    withTransaction: db.withTransaction,
+    delivery,
+  });
+
   router.use(
     '/hr/transfer-requests',
     createTransferRequestRouter({ transferRequestService, authorize, authenticate, auditService }),
@@ -59,6 +81,10 @@ export function registerEmployeeServicesRoutes(router, deps, shared) {
     createPersonalStatusRoutes({ personalStatusService, authenticate, authorize, auditService }),
   );
   router.use('/ideas', createIdeaRouter({ ideaService, authenticate, authorize, auditService }));
+  router.use(
+    '/hr/birthday-wishes',
+    createBirthdayWishesRouter({ birthdayWishesService, authenticate }),
+  );
   router.use(
     '/hr/employee-clearance',
     createEmployeeClearanceRouter({

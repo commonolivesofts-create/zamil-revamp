@@ -37,7 +37,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run lint && npm run format:check && npm test",
-    "hr:live-crud": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/hr-live-crud.js"
+    "hr:live-crud": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/hr-live-crud.js",
+    "hr:work-anniversary-emails": "node --env-file-if-exists=.env scripts/work-anniversary-emails.js",
+    "hr:birthday-emails": "node --env-file-if-exists=.env scripts/work-birthday-emails.js"
   },
   "dependencies": {
     "compression": "^1.8.2",
