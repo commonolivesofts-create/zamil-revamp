@@ -96,12 +96,13 @@ export async function seedDatabase(
     // One Quick Pay already invoiced and paid in Fusion (FR-QP-04 edge case).
     const paidQuickPay = await r.quickPays.getByFusionKey(300000040003, 300000041003);
     if (!paidQuickPay) throw new Error('Seed: Quick Pay 300000040003/300000041003 missing');
-    const seq = await r.sequences.next(`QP-${paidQuickPay.businessUnit}-2026`);
+    // This fixture represents an invoice already issued in Fusion under the former BU name.
+    const seq = await r.sequences.next('QP-IPP-2026');
     await r.quickPayInvoices.insert(
       {
         quickPayId: paidQuickPay.quickPayId,
         status: 'PAID',
-        invoiceNumber: `QP-${paidQuickPay.businessUnit}-2026-${String(seq).padStart(6, '0')}`,
+        invoiceNumber: `QP-IPP-2026-${String(seq).padStart(6, '0')}`,
         fusionInvoiceId: 300000050001,
         fusionStatus: 'Paid',
         paymentRef: 'PAY-2026-004512',

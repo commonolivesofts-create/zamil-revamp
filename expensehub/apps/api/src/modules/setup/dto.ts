@@ -1,6 +1,7 @@
 // Row ↔ API mapping for setup tables: money as 2-decimal strings (API §1), flags as booleans.
 import {
   formatSar,
+  normalizeBusinessUnit,
   parseSar,
   type ApprovalRuleDto,
   type AuditRuleDto,
@@ -56,7 +57,8 @@ export function expenseTypeDto(row: ExpenseTypeRow): ExpenseTypeDto {
 export function systemOptionDto(row: SystemOptionRow): SystemOptionDto {
   return {
     optionKey: row.optionKey,
-    businessUnit: row.businessUnit,
+    businessUnit:
+      row.businessUnit === '*' ? '*' : normalizeBusinessUnit(row.businessUnit),
     optionValue: row.optionValue,
     valueType: row.valueType,
     description: row.description,
@@ -105,7 +107,7 @@ export function buScopeDto(row: BuScopeRow, employee: EmployeeRow | undefined): 
     personId: row.personId,
     personNumber: employee?.personNumber ?? '?',
     fullName: employee?.fullName ?? `Person ${row.personId}`,
-    businessUnit: row.businessUnit,
+    businessUnit: row.businessUnit === null ? null : normalizeBusinessUnit(row.businessUnit),
     createdAt: row.createdAt,
   };
 }
@@ -121,7 +123,7 @@ export function roleAssignmentDto(
     personNumber: employee?.personNumber ?? '?',
     fullName: employee?.fullName ?? `Person ${row.personId}`,
     roleCode: row.roleCode,
-    businessUnit: row.businessUnit,
+    businessUnit: row.businessUnit === null ? null : normalizeBusinessUnit(row.businessUnit),
     isBackup: bool(row.isBackup),
     startDate: row.startDate,
     endDate: row.endDate,

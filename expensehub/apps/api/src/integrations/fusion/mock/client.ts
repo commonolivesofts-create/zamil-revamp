@@ -313,7 +313,7 @@ const SEEDED_PAID_INVOICE = (): MockInvoice => ({
   InvoiceNumber: 'QP-IPP-2026-000001',
   SupplierNumber: '1011',
   Supplier: 'Ahmed Al-Subaie',
-  BusinessUnit: 'IPP BU',
+  BusinessUnit: 'AAP BU',
   InvoiceDate: '2026-09-21',
   Description: 'Business Trip Allowance (Quick Pay 2026-09-20)',
   InvoiceAmount: 2400,

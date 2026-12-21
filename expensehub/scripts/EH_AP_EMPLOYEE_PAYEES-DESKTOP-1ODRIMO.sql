@@ -5,7 +5,7 @@
 -- Run by:      ExpenseHub nightly 01:00, right after EH_HCM_EMPLOYEES
 -- Contract:    apps/api/src/integrations/fusion/contracts.ts  apPayeeCsv
 --
--- D-42: supplier number = HCM person number; one site per BU named IPP-EMP / FPP-EMP / APP-EMP.
+-- Supplier site identifiers IPP-EMP / FPP-EMP / APP-EMP stay stable across the AAP / PKG BU rename.
 -- Returns FLAGS ONLY. Never add bank account numbers, IBANs or bank names to this report.
 --
 -- EDIT before use:  the three business unit names in bu_map (same as EH_HCM_EMPLOYEES).
@@ -16,9 +16,9 @@ WITH params AS (
   SELECT TRUNC(SYSDATE) AS as_of FROM dual
 ),
 bu_map AS (                                                    -- EDIT: Fusion BU names
-  SELECT 'IPP BU' AS bu_name, 'IPP' AS bu_code FROM dual UNION ALL
-  SELECT 'FPP BU', AS bu_name           'FPP'    AS bu_code        FROM dual UNION ALL
-  SELECT 'APP BU', AS bu_name           'APP'    AS bu_code        FROM dual
+  SELECT 'AAP BU' AS bu_name, 'AAP' AS bu_code FROM dual UNION ALL
+  SELECT 'PKG BU',            'PKG'            FROM dual UNION ALL
+  SELECT 'APP BU',            'APP'            FROM dual
 ),
 emp AS (
   SELECT papf.person_id, papf.person_number, bm.bu_code, bu.bu_id

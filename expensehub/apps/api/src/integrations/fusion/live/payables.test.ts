@@ -15,7 +15,7 @@ const PAYLOAD: FusionInvoicePayload = {
   PaymentCurrency: 'SAR',
   InvoiceAmount: 100,
   InvoiceDate: '2026-10-24',
-  BusinessUnit: 'IPP BU',
+  BusinessUnit: 'AAP BU',
   Supplier: 'TEST EMPLOYEE',
   SupplierNumber: '10035',
   SupplierSite: 'Main',

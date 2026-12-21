@@ -6,6 +6,7 @@
 import {
   MISSING_PERMISSION,
   PERMISSIONS,
+  businessUnitsMatch,
   hasAnyCapability,
   hasAnyPermission,
   isApprover,
@@ -111,7 +112,7 @@ export function canViewReport(
   ) {
     return true;
   }
-  return financeBusinessUnits(auth).includes(report.businessUnit);
+  return financeBusinessUnits(auth).some((unit) => businessUnitsMatch(unit, report.businessUnit));
 }
 
 /** Only the current assignee of a PENDING step acts on it (delegation arrives in phase 2). */

@@ -135,7 +135,7 @@ describe('dashboards = repository totals', () => {
         audit: net('PENDING_AUDIT'),
       };
     });
-    expect(body.businessUnits).toEqual(['IPP', 'FPP', 'APP']);
+    expect(body.businessUnits).toEqual(['AAP', 'PKG', 'APP']);
     expect(body.readyForPayment).toEqual({
       count: expected.ready.length,
       amountSar: sum(expected.ready),
@@ -149,15 +149,15 @@ describe('dashboards = repository totals', () => {
       { status: 'INVOICED', count: 1, amountSar: '410.00' },
       { status: 'PAID', count: 1, amountSar: '905.25' },
     ]);
-    // Seed: Lama 1,500 (IPP), Mohammed 5,000 + Bandar 900 (FPP) are not invoiced yet.
+    // Seed: Lama 1,500 (AAP), Mohammed 5,000 + Bandar 900 (PKG) are not invoiced yet.
     expect(body.quickPaysPending).toEqual({ count: 3, amountSar: '7400.00' });
     expect(body.integrationErrors).toEqual({ last24h: 0, failingJobs: [] });
 
-    const ipp = financeDashboardSchema.parse(
-      (await (await j.as('1007')).get('/api/v1/dashboards/finance?bu=FPP').expect(200)).body,
+    const pkg = financeDashboardSchema.parse(
+      (await (await j.as('1007')).get('/api/v1/dashboards/finance?bu=PKG').expect(200)).body,
     );
-    expect(ipp).toMatchObject({
-      businessUnits: ['FPP'],
+    expect(pkg).toMatchObject({
+      businessUnits: ['PKG'],
       readyForPayment: { count: 0 },
       quickPaysPending: { count: 2, amountSar: '5900.00' },
     });

@@ -2,7 +2,7 @@
 // FR-DSH-02 inbox with flags (UI-UX §5.4). DB-01 (no self-approval) via decideStep().
 // Delegation, reminders and escalation are phase 2 (FR-APR-05).
 import type { InboxFlag, InboxItem } from '@expensehub/shared';
-import { formatSar } from '@expensehub/shared';
+import { formatSar, normalizeBusinessUnit } from '@expensehub/shared';
 import type { AuthContext } from '../../auth/context';
 import type { ApprovalStepRow, PersonId, ReportRow } from '../../data/entities';
 import type { DataLayer, Repos } from '../../data/ports';
@@ -95,7 +95,7 @@ export class ApprovalService {
           reportNumber: report.reportNumber,
           purpose: report.purpose,
           claimantName: (await personName(r, report.personId))!,
-          businessUnit: report.businessUnit,
+          businessUnit: normalizeBusinessUnit(report.businessUnit),
           totalSar: formatSar(report.totalSar),
           lineCount: (await r.expenses.listByReport(report.reportId)).length,
           pendingSince: step.pendingSince,

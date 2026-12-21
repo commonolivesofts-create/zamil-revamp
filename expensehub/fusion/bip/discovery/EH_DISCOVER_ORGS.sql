@@ -7,7 +7,7 @@ WITH asg AS (
    WHERE paam.assignment_type = 'E' AND paam.primary_flag = 'Y'
      AND paam.effective_latest_change = 'Y'
      AND TRUNC(SYSDATE) BETWEEN paam.effective_start_date AND paam.effective_end_date
-     AND bu.bu_name IN ('IPP BU', 'FPP BU', 'APP BU')
+     AND bu.bu_name IN ('AAP BU', 'PKG BU', 'APP BU')
 )
 SELECT * FROM (
   SELECT 'DEFAULT_ACCOUNT_SET' AS CHECK_NAME,
@@ -38,7 +38,7 @@ SELECT * FROM (
     LEFT JOIN hr_locations_all hla ON hla.location_id = paam.location_id
    WHERE paam.assignment_type = 'E' AND paam.primary_flag = 'Y' AND paam.effective_latest_change = 'Y'
      AND TRUNC(SYSDATE) BETWEEN paam.effective_start_date AND paam.effective_end_date
-     AND bu.bu_name IN ('IPP BU', 'FPP BU', 'APP BU')
+     AND bu.bu_name IN ('AAP BU', 'PKG BU', 'APP BU')
    GROUP BY hla.location_code, bu.bu_name
   UNION ALL
   -- Organization information contexts on the employees' departments

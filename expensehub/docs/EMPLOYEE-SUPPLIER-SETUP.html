@@ -90,7 +90,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 28px; }
   <div class="summary">
     <div class="kv"><div class="k">Supplier type</div><div class="v">Employee</div></div>
     <div class="kv"><div class="k">Supplier number</div><div class="v">HCM person number</div></div>
-    <div class="kv"><div class="k">Sites (one per BU)</div><div class="v">IPP-EMP · FPP-EMP · APP-EMP</div></div>
+    <div class="kv"><div class="k">Supplier site identifiers (preserved)</div><div class="v">IPP-EMP · FPP-EMP · APP-EMP</div></div>
     <div class="kv"><div class="k">Payment method</div><div class="v">Electronic (EFT)</div></div>
     <div class="kv"><div class="k">Payment terms</div><div class="v">Immediate</div></div>
     <div class="kv"><div class="k">Pay group</div><div class="v">EMPLOYEES</div></div>
@@ -115,7 +115,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 28px; }
   <div class="table-scroll"><table>
     <thead><tr><th>#</th><th>What</th><th>Task / where</th><th>Value</th></tr></thead>
     <tbody>
-      <tr><td>1.1</td><td>Payment terms</td><td><b>Manage Payment Terms</b></td><td><code>Immediate</code> (normally seeded). Check that it is assigned to the reference data set used by the IPP, FPP and APP business units.</td></tr>
+      <tr><td>1.1</td><td>Payment terms</td><td><b>Manage Payment Terms</b></td><td><code>Immediate</code> (normally seeded). Check that it is assigned to the reference data set used by the AAP, PKG and APP business units.</td></tr>
       <tr><td>1.2</td><td>Payment method</td><td><b>Manage Payment Methods</b> (Disbursements)</td><td><code>Electronic</code> (code <code>EFT</code>). Check that its usage rules allow the three business units, and that a payment process profile exists for SAR bank transfers. <span class="verify">VERIFY</span></td></tr>
       <tr><td>1.3</td><td>Pay group</td><td><b>Manage Payables Lookups</b> → lookup type <code>PAY GROUP</code></td><td>Add <code>EMPLOYEES</code>, meaning "Employee expense reimbursements". Payment process requests can then select employee payments on their own.</td></tr>
       <tr><td>1.4</td><td>Invoice source</td><td><b>Manage Payables Lookups</b> → lookup type <code>SOURCE</code></td><td>Add <code>EXPENSEHUB</code>, meaning "ExpenseHub expense claims". ExpenseHub sets this source on every invoice it creates.</td></tr>
@@ -149,12 +149,13 @@ footer { color: var(--muted); font-size: 13px; margin-top: 28px; }
   <p>Add one address, for example the plant location (Dammam 2nd Industrial City), with <b>Address Purpose = Payment</b> (Ordering is optional). Country: Saudi Arabia.</p>
 
   <h3>2.3 Site: one per business unit the employee claims in</h3>
+  <p>Use the renamed Procurement BUs <b>AAP BU</b>, <b>PKG BU</b> and <b>APP BU</b>. Existing supplier site identifiers <code>IPP-EMP</code> and <code>FPP-EMP</code> remain unchanged; assign those sites to the corresponding renamed BU.</p>
   <div class="table-scroll"><table>
     <thead><tr><th>Field</th><th>Value</th></tr></thead>
     <tbody>
-      <tr><td>Procurement BU</td><td>The employee's BU (IPP, FPP or APP)</td></tr>
+      <tr><td>Procurement BU</td><td>The employee's BU (AAP, PKG or APP)</td></tr>
       <tr><td>Address</td><td>The address from 2.2</td></tr>
-      <tr><td>Supplier Site</td><td><code>IPP-EMP</code>, <code>FPP-EMP</code> or <code>APP-EMP</code>. The name must match exactly.</td></tr>
+      <tr><td>Supplier Site</td><td><code>IPP-EMP</code>, <code>FPP-EMP</code> or <code>APP-EMP</code>. These are existing stable site identifiers; the names must match exactly.</td></tr>
       <tr><td>Site Purpose</td><td><b>Pay</b> only. Untick Purchasing.</td></tr>
       <tr><td>Invoicing tab → Pay Group</td><td><code>EMPLOYEES</code></td></tr>
       <tr><td>Invoicing tab → Payment Terms</td><td><code>Immediate</code></td></tr>
@@ -209,7 +210,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 28px; }
   <ul class="checklist">
     <li><input type="checkbox" aria-label="done">Lookups exist: pay group <code>EMPLOYEES</code> and invoice source <code>EXPENSEHUB</code>.</li>
     <li><input type="checkbox" aria-label="done">Every active employee has a supplier with <b>Supplier Number = person number</b> and type Employee.</li>
-    <li><input type="checkbox" aria-label="done">Each employee has an <b>active site named for their BU</b> (IPP-EMP / FPP-EMP / APP-EMP), with Pay purpose and a site assignment to that BU.</li>
+    <li><input type="checkbox" aria-label="done">Each employee has an active site (IPP-EMP / FPP-EMP / APP-EMP), with Pay purpose and a site assignment to the corresponding AAP BU / PKG BU / APP BU.</li>
     <li><input type="checkbox" aria-label="done">Each site has Pay Group EMPLOYEES, Terms Immediate, Payment Method Electronic.</li>
     <li><input type="checkbox" aria-label="done">Each employee has an <b>active primary bank account</b> (IBAN).</li>
     <li><input type="checkbox" aria-label="done">A test invoice from ExpenseHub validates with <b>no tax lines</b>, and a test payment (EFT) completes.</li>
@@ -225,7 +226,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 28px; }
     <thead><tr><th>Event</th><th>What Finance does</th></tr></thead>
     <tbody>
       <tr><td>New joiner</td><td>Create the supplier, site and bank account (section 2) before their first claim. ExpenseHub reports missing payees after its nightly sync.</td></tr>
-      <tr><td>Moves to another BU</td><td>Add a site for the new BU (for example FPP-EMP). Keep the old site active until claims already sent under the old BU are paid, then end-date it.</td></tr>
+      <tr><td>Moves to another BU</td><td>Assign or add the existing stable supplier-site identifier for the new BU (for example FPP-EMP for PKG BU). Keep the prior site assignment active until claims already sent under the old BU are paid, then end-date it.</td></tr>
       <tr><td>Changes bank</td><td>Add the new account as primary and end-date the old one. Do this after any payment already in progress has finished.</td></tr>
       <tr><td>Leaver</td><td>After the final settlement is paid, end-date the site(s) and set the supplier to inactive. Do not delete it, because its payment history must stay.</td></tr>
     </tbody>

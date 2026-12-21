@@ -17,9 +17,9 @@ WITH params AS (
     FROM dual
 ),
 bu_map AS (                                                    -- EDIT: Fusion BU names
-  SELECT 'IPP BU' AS bu_name, 'IPP' AS bu_code FROM dual UNION ALL
-  SELECT 'FPP BU', AS bu_name           'FPP'    AS bu_code        FROM dual UNION ALL
-  SELECT 'APP BU', AS bu_name           'APP'    AS bu_code        FROM dual
+  SELECT 'AAP BU' AS bu_name, 'AAP' AS bu_code FROM dual UNION ALL
+  SELECT 'PKG BU',            'PKG'            FROM dual UNION ALL
+  SELECT 'APP BU',            'APP'            FROM dual
 )
 SELECT
   TO_CHAR(ppa.payroll_action_id)                                  AS PAYROLL_ACTION_ID,

@@ -1,5 +1,10 @@
 // Seed integrity (BUILD-PLAN M1): the demo data can exercise every rule and role.
-import { ASSIGNABLE_ROLES, BUSINESS_UNITS, COA_SEGMENTS } from '@expensehub/shared';
+import {
+  ASSIGNABLE_ROLES,
+  BUSINESS_UNITS,
+  COMPANY_SEGMENT_BY_BUSINESS_UNIT,
+  COA_SEGMENTS,
+} from '@expensehub/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { MemoryDataLayer } from '../memory/store';
 import type { Repos } from '../ports';
@@ -95,7 +100,7 @@ describe('dev seed', () => {
           `${e.personNumber} ${COA_SEGMENTS[i]}=${value}`,
         ).toBe(true),
       );
-      expect(e.businessUnit).toBe(parts[0]); // OQ-14 proposal: Company = BU code
+      expect(parts[0]).toBe(COMPANY_SEGMENT_BY_BUSINESS_UNIT[e.businessUnit]);
     }
   });
 
@@ -109,7 +114,7 @@ describe('dev seed', () => {
     }
     for (const bu of BUSINESS_UNITS) {
       const opt = await read((r) => r.systemOptions.resolve('ACCT_EMPLOYEE_LIABILITY', bu));
-      expect(opt?.optionValue.startsWith(`${bu}.`)).toBe(true);
+      expect(opt?.optionValue.startsWith(`${COMPANY_SEGMENT_BY_BUSINESS_UNIT[bu]}.`)).toBe(true);
     }
   });
 

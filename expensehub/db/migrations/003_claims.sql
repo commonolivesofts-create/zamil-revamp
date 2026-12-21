@@ -37,7 +37,7 @@ CREATE TABLE eh_reports (
   CONSTRAINT eh_reports_invoice_num_uk UNIQUE (fusion_invoice_num),               -- DB-07
   CONSTRAINT eh_reports_person_fk FOREIGN KEY (person_id) REFERENCES eh_employees (person_id),
   CONSTRAINT eh_reports_status_ck CHECK (status IN ('DRAFT','PENDING_APPROVAL','PENDING_AUDIT','READY_FOR_PAYMENT','INVOICED','PAID','REJECTED','SETTLED')),
-  CONSTRAINT eh_reports_bu_ck CHECK (business_unit IN ('IPP','FPP','APP')),
+  CONSTRAINT eh_reports_bu_ck CHECK (business_unit IN ('AAP','PKG','APP','IPP','FPP')),
   CONSTRAINT eh_reports_source_ck CHECK (source IN ('APP','MIGRATION')),
   CONSTRAINT eh_reports_flags_ck CHECK (info_requested IN ('Y','N') AND audit_selected IN ('Y','N')),
   CONSTRAINT eh_reports_net_ck CHECK (net_payable_sar >= 0)

@@ -3,6 +3,7 @@
 import {
   effectiveVat,
   formatSarLabel,
+  businessUnitsMatch,
   sumSar,
   type AssignableRole,
   type BusinessUnit,
@@ -63,7 +64,7 @@ export async function resolveRoleHolder(
 ): Promise<PersonId | null> {
   const grants = (await r.roleAssignments.listByRole(role))
     .filter((a) => a.startDate <= today && (a.endDate === null || a.endDate >= today))
-    .filter((a) => a.businessUnit === null || a.businessUnit === businessUnit)
+    .filter((a) => a.businessUnit === null || businessUnitsMatch(a.businessUnit, businessUnit))
     .sort(
       (a, b) =>
         (a.isBackup === 'Y' ? 1 : 0) - (b.isBackup === 'Y' ? 1 : 0) ||

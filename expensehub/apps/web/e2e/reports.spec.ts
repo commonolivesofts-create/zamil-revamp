@@ -63,7 +63,7 @@ async function createAndSubmit(page: Page, tag: string, purpose: string) {
   await expect(drawer.getByTestId('report-net')).toHaveText('SAR 500.00');
   await drawer.getByRole('button', { name: 'Submit for approval' }).click();
   await expect(page.getByText('Submitted for approval')).toBeVisible();
-  await expect(page.getByRole('dialog', { name: /^EH-IPP-2026-\d{6}$/ })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: /^EH-AAP-2026-\d{6}$/ })).toBeVisible();
   await expect(drawer.getByText('In approval')).toBeVisible();
   await expect(drawer.getByText(/With Majed Al-Anazi \(Line Manager\)/)).toBeVisible();
 }
@@ -114,7 +114,7 @@ test('submit, approve from the inbox, reject with a reason, correct', async ({ b
 
   // The email trail is in the dev outbox.
   await ahmed.goto('/dev/mail');
-  await expect(ahmed.getByText(/^Rejected: EH-IPP-2026-/).first()).toBeVisible();
+  await expect(ahmed.getByText(/^Rejected: EH-AAP-2026-/).first()).toBeVisible();
 });
 
 test('an approver asks for information and the claimant replies (OQ-06)', async ({ browser }) => {

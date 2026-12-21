@@ -5,6 +5,7 @@
 import {
   formatSar,
   formatSarLabel,
+  normalizeBusinessUnit,
   parseSar,
   type AuditQueueItem,
   type LineAdjust,
@@ -78,7 +79,7 @@ export class AuditService {
           reportNumber: report.reportNumber,
           purpose: report.purpose,
           claimantName: (await personName(r, report.personId))!,
-          businessUnit: report.businessUnit,
+          businessUnit: normalizeBusinessUnit(report.businessUnit),
           totalSar: formatSar(report.totalSar),
           lineCount: lines.length,
           receipts: receipts.length,

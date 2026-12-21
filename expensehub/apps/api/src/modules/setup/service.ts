@@ -1,7 +1,9 @@
 // Implements: FR-SET-01 (types, rules, options), FR-SET-04 (role assignment), FR-SET-05
 // (history). Every change: validate → write → history row, in one transaction.
 import {
-  BUSINESS_UNITS,
+  COMPANY_SEGMENT_BY_BUSINESS_UNIT,
+  businessUnitsMatch,
+  normalizeBusinessUnit,
   type ApprovalChain,
   type ApprovalRuleCreate,
   type ApprovalRuleUpdate,
@@ -272,7 +274,8 @@ export class SetupService {
         throw fieldError('personId', 'Choose an active employee');
 
       const existing = (await r.roleAssignments.listByPerson(input.personId)).find(
-        (a) => a.roleCode === input.roleCode && a.businessUnit === input.businessUnit,
+        (a) =>
+          a.roleCode === input.roleCode && businessUnitsMatch(a.businessUnit, input.businessUnit),
       );
       const fields = {
         isBackup: yn(input.isBackup),
@@ -356,7 +359,11 @@ export class SetupService {
       if (!employee || employee.active !== 'Y')
         throw fieldError('personId', 'Choose an active employee');
       const held = await r.buScopes.listByPerson(input.personId);
-      if (held.some((s) => s.businessUnit === null || s.businessUnit === input.businessUnit)) {
+      if (
+        held.some(
+          (s) => s.businessUnit === null || businessUnitsMatch(s.businessUnit, input.businessUnit),
+        )
+      ) {
         throw fieldError(
           'businessUnit',
           `${employee.fullName} already covers ${input.businessUnit ?? 'all business units'}`,
@@ -444,11 +451,16 @@ export function validateOption(row: SystemOptionRow, value: string): string | nu
   if (row.optionKey.startsWith('ACCT_')) {
     if (!ACCOUNT_COMBINATION.test(value))
       return 'Enter a 6-segment account, e.g. IPP.001.110.21510.000.000000';
-    if (row.businessUnit !== '*' && !value.startsWith(`${row.businessUnit}.`)) {
-      return `The company segment must be ${row.businessUnit} for this business unit`;
+    const company = value.slice(0, 3);
+    const knownCompanySegments = [...new Set(Object.values(COMPANY_SEGMENT_BY_BUSINESS_UNIT))];
+    if (!knownCompanySegments.includes(company)) return 'Unknown company segment';
+    if (row.businessUnit !== '*') {
+      const businessUnit = normalizeBusinessUnit(row.businessUnit);
+      const expectedCompanySegment = COMPANY_SEGMENT_BY_BUSINESS_UNIT[businessUnit];
+      if (company !== expectedCompanySegment) {
+        return `The company segment must be ${expectedCompanySegment} for this business unit`;
+      }
     }
-    if (!BUSINESS_UNITS.includes(value.slice(0, 3) as BusinessUnit))
-      return 'Unknown company segment';
     return null;
   }
   switch (row.valueType) {

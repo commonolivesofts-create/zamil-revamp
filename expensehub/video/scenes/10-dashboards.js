@@ -10,8 +10,8 @@ const PIPE = [
   ['Paid', 21],
 ];
 const BU = [
-  ['IPP', 64],
-  ['FPP', 29],
+  ['AAP', 64],
+  ['PKG', 29],
   ['APP', 7],
 ];
 

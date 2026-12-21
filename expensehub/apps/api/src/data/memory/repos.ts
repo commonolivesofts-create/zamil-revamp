@@ -1,4 +1,5 @@
 // Memory implementations of every repository in ports.ts, bound to one transaction context.
+import { businessUnitsMatch, legacyBusinessUnitFor } from '@expensehub/shared';
 import type {
   ApprovalChain,
   AssignableRole,
@@ -129,7 +130,7 @@ class Employees extends MemoryMirrorRepo<EmployeeRow, PersonId> implements Emplo
         checks: [
           {
             name: 'eh_employees_bu_ck',
-            test: (r) => ['IPP', 'FPP', 'APP'].includes(r.businessUnit),
+            test: (r) => ['AAP', 'PKG', 'APP', 'IPP', 'FPP'].includes(r.businessUnit),
           },
         ],
       },
@@ -342,12 +343,23 @@ class SystemOptions
     super(
       ctx,
       { name: 'systemOptions', key: (r) => key(r.optionKey, r.businessUnit) },
-      (k) => key(k.optionKey, k.businessUnit),
+      (k) => {
+        const rows = ctx.state.tables.systemOptions;
+        const canonicalKey = key(k.optionKey, k.businessUnit);
+        if (Object.hasOwn(rows, canonicalKey) || k.businessUnit === '*') return canonicalKey;
+        const legacy = legacyBusinessUnitFor(k.businessUnit);
+        return legacy && Object.hasOwn(rows, key(k.optionKey, legacy))
+          ? key(k.optionKey, legacy)
+          : canonicalKey;
+      },
       'System option',
     );
   }
   async resolve(optionKey: string, businessUnit: BusinessUnit) {
-    return this.table.get(key(optionKey, businessUnit)) ?? this.table.get(key(optionKey, '*'));
+    return (
+      (await super.get({ optionKey, businessUnit })) ??
+      (await super.get({ optionKey, businessUnit: '*' }))
+    );
   }
 }
 
@@ -455,7 +467,9 @@ class Reports extends MemoryEntityRepo<ReportRow, number, NewReport> implements 
   async listByStatus(statuses: ReportStatus[], businessUnit?: BusinessUnit) {
     return this.table
       .filter(
-        (r) => statuses.includes(r.status) && (!businessUnit || r.businessUnit === businessUnit),
+        (r) =>
+          statuses.includes(r.status) &&
+          (!businessUnit || businessUnitsMatch(r.businessUnit, businessUnit)),
       )
       .sort(byNumber((r) => r.reportId));
   }

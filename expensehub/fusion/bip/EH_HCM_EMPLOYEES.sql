@@ -12,10 +12,10 @@
 WITH params AS (
   SELECT NVL(TO_DATE(:P_AS_OF_DATE, 'YYYY-MM-DD'), TRUNC(SYSDATE)) AS as_of FROM dual
 ),
-bu_map AS (                                                    -- Fusion BU names (read from the test pod, 22 Oct 2026)
+bu_map AS (                                                    -- Target Fusion BU names after the approved BU master-data rename
   -- location_seg: D-55 Location segment per BU — 003 Dammam for all three (confirmed 24 Oct 2026).
-  SELECT 'IPP BU' AS bu_name, 'IPP' AS bu_code, '003' AS location_seg FROM dual UNION ALL
-  SELECT 'FPP BU',            'FPP',            '003'                 FROM dual UNION ALL
+  SELECT 'AAP BU' AS bu_name, 'AAP' AS bu_code, '003' AS location_seg FROM dual UNION ALL
+  SELECT 'PKG BU',            'PKG',            '003'                 FROM dual UNION ALL
   SELECT 'APP BU',            'APP',            '003'                 FROM dual
 ),
 -- D-55: GL cost centre of each "<X> Department" = the ZPI_CostCentre value described "<X> Section"
@@ -74,7 +74,7 @@ JOIN per_all_assignments_m paam
 JOIN fun_all_business_units_v bu
   ON  bu.bu_id = paam.business_unit_id
 JOIN bu_map bm
-  ON  bm.bu_name = bu.bu_name                                     -- only IPP / FPP / APP people
+  ON  bm.bu_name = bu.bu_name                                     -- only AAP BU / PKG BU / APP BU people
 LEFT JOIN per_email_addresses pea
   ON  pea.email_address_id = papf.primary_email_id
 LEFT JOIN per_jobs_f_tl pj

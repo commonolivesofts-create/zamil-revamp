@@ -15,7 +15,7 @@ export function employee(personId: PersonId, overrides: Partial<EmployeeRow> = {
     email: null,
     mobile: null,
     assignmentId: null,
-    businessUnit: 'IPP',
+    businessUnit: 'AAP',
     jobName: null,
     locationCode: null,
     costCenter: '127',
@@ -60,7 +60,7 @@ export function report(personId: PersonId, overrides: Partial<NewReport> = {}): 
   return {
     reportNumber: null,
     personId,
-    businessUnit: 'IPP' as BusinessUnit,
+    businessUnit: 'AAP' as BusinessUnit,
     purpose: 'Client visit',
     reportDate: '2026-10-18',
     status: 'DRAFT',

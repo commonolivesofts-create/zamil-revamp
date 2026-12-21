@@ -27,7 +27,7 @@ describe('sign-in', () => {
     expect(me.user).toMatchObject({
       personNumber: '1011',
       fullName: 'Ahmed Al-Subaie',
-      businessUnit: 'IPP',
+      businessUnit: 'AAP',
     });
     expect(me.capabilities).toEqual(['EMPLOYEE']);
     expect(me.permissions).toEqual([PERMISSIONS.HUB_VIEW]);
@@ -69,8 +69,8 @@ describe('session (TRD §5)', () => {
     expect(me.capabilities).toEqual(['EMPLOYEE', 'ACCOUNTANT']);
     expect(me.roles).toEqual(
       expect.arrayContaining([
-        { role: 'ACCOUNTANT', businessUnit: 'IPP', isBackup: false },
-        { role: 'ACCOUNTANT', businessUnit: 'FPP', isBackup: true },
+        { role: 'ACCOUNTANT', businessUnit: 'AAP', isBackup: false },
+        { role: 'ACCOUNTANT', businessUnit: 'PKG', isBackup: true },
       ]),
     );
   });
@@ -150,7 +150,7 @@ describe('dev quick-login (D-33)', () => {
       expect.arrayContaining([PERMISSIONS.SETUP_MANAGE, PERMISSIONS.INTEGRATIONS_RUN]),
     );
     expect(me.permissions).not.toContain(PERMISSIONS.PAYABLES_MANAGE);
-    expect(me.businessUnits).toEqual(['IPP', 'FPP', 'APP']);
+    expect(me.businessUnits).toEqual(['AAP', 'PKG', 'APP']);
     expect(me.dev.quickLogin).toBe(true);
   });
 
@@ -195,8 +195,8 @@ describe('permission guards — GET /setup/prerequisites (FR-SET-02)', () => {
     const { app } = await seededApp();
     // 1006's business-unit scope is every BU; ?bu narrows it.
     const acct = await signedIn(app, '1006');
-    const res = await acct.get('/api/v1/setup/prerequisites?bu=FPP').expect(200);
-    expect(res.body.items.every((i: { businessUnit: string }) => i.businessUnit === 'FPP')).toBe(
+    const res = await acct.get('/api/v1/setup/prerequisites?bu=PKG').expect(200);
+    expect(res.body.items.every((i: { businessUnit: string }) => i.businessUnit === 'PKG')).toBe(
       true,
     );
     const bad = await acct.get('/api/v1/setup/prerequisites?bu=XYZ').expect(400);
@@ -207,21 +207,21 @@ describe('permission guards — GET /setup/prerequisites (FR-SET-02)', () => {
 describe('business-unit scope', () => {
   it('limits a Finance user to the BUs in their scope', async () => {
     const { app } = await seededApp();
-    // 1005: ACCOUNTANT functions, scope IPP + APP + FPP; drop FPP and the report narrows.
+    // 1005: ACCOUNTANT functions, scope AAP + APP + PKG; drop PKG and the report narrows.
     const admin = await signedIn(app, '1009');
     const scope = (await admin.get('/api/v1/setup/bu-scope').expect(200)).body.items as {
       scopeId: number;
       personNumber: string;
       businessUnit: string | null;
     }[];
-    const fpp = scope.find((s) => s.personNumber === '1005' && s.businessUnit === 'FPP')!;
-    await admin.delete(`/api/v1/setup/bu-scope/${fpp.scopeId}`).set(H).expect(200);
+    const pkg = scope.find((s) => s.personNumber === '1005' && s.businessUnit === 'PKG')!;
+    await admin.delete(`/api/v1/setup/bu-scope/${pkg.scopeId}`).set(H).expect(200);
 
     const acct = await signedIn(app, '1005');
     const me = meResponseSchema.parse((await acct.get('/api/v1/auth/me').expect(200)).body);
-    expect(me.businessUnits).toEqual(['IPP', 'APP']);
+    expect(me.businessUnits).toEqual(['AAP', 'APP']);
     const res = await acct.get('/api/v1/setup/prerequisites').expect(200);
-    expect(res.body.items.every((i: { businessUnit: string }) => i.businessUnit !== 'FPP')).toBe(
+    expect(res.body.items.every((i: { businessUnit: string }) => i.businessUnit !== 'PKG')).toBe(
       true,
     );
   });
@@ -236,18 +236,18 @@ describe('business-unit scope', () => {
     const self = await admin
       .post('/api/v1/setup/bu-scope')
       .set(H)
-      .send({ personId: ids.admin, businessUnit: 'IPP' })
+      .send({ personId: ids.admin, businessUnit: 'AAP' })
       .expect(403);
     expect(self.body.error.code).toBe('SOD_VIOLATION');
     await admin
       .post('/api/v1/setup/bu-scope')
       .set(H)
-      .send({ personId: ids.employee, businessUnit: 'IPP' })
+      .send({ personId: ids.employee, businessUnit: 'AAP' })
       .expect(201);
     const dup = await admin
       .post('/api/v1/setup/bu-scope')
       .set(H)
-      .send({ personId: ids.employee, businessUnit: 'IPP' })
+      .send({ personId: ids.employee, businessUnit: 'AAP' })
       .expect(400);
     expect(dup.body.error.code).toBe('VALIDATION');
 

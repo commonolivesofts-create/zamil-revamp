@@ -118,7 +118,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 28px; }
   <div class="table-scroll"><table>
     <thead><tr><th>What</th><th>Where</th><th>Where to find the value</th></tr></thead>
     <tbody>
-      <tr><td>The three <b>business unit names</b></td><td><code>bu_map</code> in EMPLOYEES, PAYEES, BUSINESS_TRIPS, QUICK_PAYS</td><td><b>Already filled in</b>: <code>IPP BU</code>, <code>FPP BU</code> and <code>APP BU</code>, read from the test pod on 22 Oct 2026. Change them only if production uses different names.</td></tr>
+      <tr><td>The three <b>business unit names</b></td><td><code>bu_map</code> in EMPLOYEES, PAYEES, BUSINESS_TRIPS, QUICK_PAYS</td><td>Target names: <code>AAP BU</code>, <code>PKG BU</code> and <code>APP BU</code>. Deploy these mappings only after Fusion master data has the renamed BUs.</td></tr>
       <tr><td>The six <b>chart-of-accounts value set codes</b></td><td><code>seg_map</code> in GL_SEGMENT_VALUES</td><td><i>Manage Chart of Accounts Value Sets</i>. The order is Company, Location, Cost Center, Account, Segment 5, Segment 6.</td></tr>
       <tr><td>The trip <b>destination</b></td><td>nothing to edit</td><td>BUSINESS_TRIPS returns every field of the business leave request (<code>ATTRIBUTE1</code> to <code>ATTRIBUTE30</code>, the reason and the comments). The ExpenseHub team picks the field that holds the destination; see section 4.</td></tr>
       <tr><td>QuickPay <b>element names</b></td><td>passed in at run time</td><td>Nothing to edit. ExpenseHub sends them from its own setup. They must match the element's base name.</td></tr>
@@ -164,7 +164,7 @@ footer { color: var(--muted); font-size: 13px; margin-top: 28px; }
     <li><b>Trip destination:</b> <code>npm run fusion:bip-check EH_HCM_BUSINESS_TRIPS --show-fields</code> lists each leave-request field, how many trips fill it, and a few sample values. The field that holds the destination (for example <code>ATTRIBUTE3</code>) goes into the ExpenseHub option <i>Trip destination field</i>. Your admin can also read it from the absence descriptive flexfield setup: each segment shows its table column.</li>
     <li><b>Sense checks:</b>
       <ul>
-        <li>EMPLOYEES has about 170 rows across IPP, FPP and APP, and nearly all of them have a line manager and a default expense account.</li>
+        <li>EMPLOYEES has about 170 rows across AAP, PKG and APP, and nearly all of them have a line manager and a default expense account.</li>
         <li>PAYEES has one row per employee.</li>
         <li>SEGMENT_VALUES returns all six segments.</li>
         <li>INVOICE_PAYMENTS returns nothing without invoice ids. That is correct.</li>
