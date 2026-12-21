@@ -12,6 +12,11 @@ Legend: **Same** = as CI3 · **Fixed** = real CI3 bug corrected · **Design** = 
 
 > **Rule (2026-11-21):** only the design differs from CI3. Behaviour, access (no roles), defaults and
 > exports match CI3; the only exceptions are fixes for real CI3 bugs (marked **Fixed**).
+>
+> **Access changed (2026-12-16):** access no longer matches CI3. Each page and action now needs an
+> `ATTENDANCE.*` permission from Security Administration; the Manager View needs only
+> `ATTENDANCE.HUB:VIEW` (own team). Intended difference; see
+> [`docs/server/rbac-hubs.md`](../../server/rbac-hubs.md).
 
 **Data:** `XXZP.XX_CONTRACTOR_INFO` and `XXZP.XX_CON_EMPLOYEE_INFO` in **production EBS**, read and written exactly
 as CI3 does (same connection). Writes happen only when a user saves on the VPN; nothing was written during
@@ -45,9 +50,9 @@ this session.
 
 | Item       | CI3                                                                                                                                   | New                    | Outcome |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------- |
-| Filters    | Division (IPP BU / FPP BU / ALL), Contractor Name, Department, From / To (this month), Run; runs on open                              | same                   | Same    |
+| Filters    | Division (IPP BU / FPP BU / ALL), Contractor Name, Department, From / To (this month), Run; runs on open                              | Division (AAP BU / PKG BU / ALL), Contractor Name, Department, From / To (this month), Run; runs on open | Same |
 | Tabs       | Summary (subtotal per contractor and division, totals), Report (daily, hours capped 0–11.5), Summary Group Wise                       | same                   | Same    |
-| Division   | the Summary tab compared the label ("IPP BU") with the code ("IBM"): always empty                                                     | compares the code      | Fixed   |
+| Division   | the Summary tab compared the label ("IPP BU") with the code ("IBM"): always empty                                                    | compares the code      | Fixed   |
 | Department | the Report tab filtered on a column alias inside its own query: Oracle error ORA-00904                                                | filter applied outside | Fixed   |
 | Group Wise | `SELECT *` around a `GROUP BY` when a contractor or department filter is set: Oracle error ORA-00979                                  | grouped correctly      | Fixed   |
 | Totals     | footer totals on every tab (Summary hours and cost, Report hours, Group Wise employees and cost), 0.00 when empty                     | same                   | Same    |

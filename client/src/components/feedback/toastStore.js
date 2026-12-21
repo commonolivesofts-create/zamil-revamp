@@ -3,7 +3,8 @@
 // Node-native tests load it.
 //
 // toast.error('Message', { title, details, duration, key }) · toast.success(…) · toast.info(…)
-// · toast.warning(…). The same `key` (default: kind + title + message) shown again within
+// · toast.warning(…). Error toasts close active shared dialogs; warnings can opt in with
+// `closeDialogs: true`. The same `key` (default: kind + title + message) shown again within
 // DEDUPE_MS refreshes the visible toast instead of stacking a copy. At most MAX_VISIBLE stay;
 // the oldest goes first. Errors stay longer than successes; `duration: 0` keeps one until closed.
 
@@ -30,14 +31,26 @@ export function createToastStore({ now = () => Date.now() } = {}) {
   let toasts = Object.freeze([])
   let sequence = 0
   const listeners = new Set()
+  const dialogCloseListeners = new Set()
   const emit = () => listeners.forEach((listener) => listener())
+  const emitDialogClose = () => dialogCloseListeners.forEach((listener) => listener())
   const set = (next) => {
     toasts = Object.freeze(next)
     emit()
   }
 
-  function show({ kind = 'info', title, message, details = [], duration, key, action } = {}) {
+  function show({
+    kind = 'info',
+    title,
+    message,
+    details = [],
+    duration,
+    key,
+    action,
+    closeDialogs,
+  } = {}) {
     const safeKind = TOAST_KINDS.includes(kind) ? kind : 'info'
+    const shouldCloseDialogs = closeDialogs ?? safeKind === 'error'
     const text = String(message ?? '').trim()
     const heading = String(title ?? DEFAULT_TITLE[safeKind]).trim()
     if (!text && !heading) return null
@@ -47,6 +60,7 @@ export function createToastStore({ now = () => Date.now() } = {}) {
     if (existing) {
       const refreshed = { ...existing, createdAt: at, version: existing.version + 1 }
       set(toasts.map((item) => (item.id === existing.id ? Object.freeze(refreshed) : item)))
+      if (shouldCloseDialogs) emitDialogClose()
       return existing.id
     }
     sequence += 1
@@ -63,6 +77,7 @@ export function createToastStore({ now = () => Date.now() } = {}) {
       version: 0,
     })
     set([...toasts, toast].slice(-MAX_VISIBLE))
+    if (shouldCloseDialogs) emitDialogClose()
     return toast.id
   }
 
@@ -82,6 +97,10 @@ export function createToastStore({ now = () => Date.now() } = {}) {
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
+    },
+    subscribeDialogClose: (listener) => {
+      dialogCloseListeners.add(listener)
+      return () => dialogCloseListeners.delete(listener)
     },
   })
 }

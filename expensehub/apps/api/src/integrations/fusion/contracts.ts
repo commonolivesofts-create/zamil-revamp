@@ -1,6 +1,6 @@
 // Implements: INTEGRATION §4 — the CSV / REST contracts of the inbound interfaces.
 // Mock fixtures and live BIP output go through the same schemas, so a broken report fails loudly.
-import { BUSINESS_UNITS, COA_SEGMENTS, parseSar } from '@expensehub/shared';
+import { BUSINESS_UNITS, COA_SEGMENTS, normalizeBusinessUnit, parseSar } from '@expensehub/shared';
 import { z } from 'zod';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -28,6 +28,22 @@ const sar = text
   .regex(AMOUNT, 'expected an amount with ≤ 2 decimals')
   .transform((s) => parseSar(s));
 
+// Fusion may still return the retired codes during the staged cutover. Normalize them at the
+// integration boundary; all downstream code and new writes use the canonical codes.
+const fusionBusinessUnit = z.preprocess(
+  (value) =>
+    typeof value === 'string'
+      ? (() => {
+          try {
+            return normalizeBusinessUnit(value);
+          } catch {
+            return value;
+          }
+        })()
+      : value,
+  z.enum(BUSINESS_UNITS),
+);
+
 /** INT-01/02/03 — EH_HCM_EMPLOYEES. */
 export const hcmEmployeeCsv = z.object({
   PERSON_ID: fusionId,
@@ -36,7 +52,7 @@ export const hcmEmployeeCsv = z.object({
   EMAIL: optional,
   MOBILE: optional,
   ASSIGNMENT_ID: optionalFusionId,
-  BU_CODE: z.enum(BUSINESS_UNITS),
+  BU_CODE: fusionBusinessUnit,
   JOB_NAME: optional,
   LOCATION_CODE: optional,
   SUPERVISOR_PERSON_ID: optionalFusionId,
@@ -50,7 +66,7 @@ export const apPayeeCsv = z.object({
   PERSON_ID: fusionId,
   SUPPLIER_NUMBER: optional,
   SUPPLIER_SITE: optional,
-  BU_CODE: z.enum(BUSINESS_UNITS),
+  BU_CODE: fusionBusinessUnit,
   SITE_ACTIVE_FLAG: flag,
   HAS_ACTIVE_BANK_FLAG: flag,
 });
@@ -92,7 +108,7 @@ export const quickPayCsv = z.object({
   ELEMENT_NAME: required,
   PAY_VALUE: sar,
   EFFECTIVE_DATE: isoDate,
-  BU_CODE: z.enum(BUSINESS_UNITS),
+  BU_CODE: fusionBusinessUnit,
 });
 export type QuickPayCsv = z.output<typeof quickPayCsv>;
 

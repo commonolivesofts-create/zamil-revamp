@@ -1,4 +1,4 @@
-// UI-UX §5.2 charge account line (FR-CAP-08): IPP . 003 . 127 . 55210 . 000 . 000000, each
+// UI-UX §5.2 charge account line (FR-CAP-08): Company . 003 . 127 . 55210 . 000 . 000000, each
 // segment's description on hover/focus, an invalid segment in the block colour (FR-POL-05).
 import type { ExpenseEvaluation } from '@expensehub/shared';
 import { Landmark } from 'lucide-react';

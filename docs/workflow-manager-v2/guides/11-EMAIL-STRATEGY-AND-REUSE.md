@@ -29,7 +29,7 @@ Read-only analysis of `C:\xampp\htdocs\zpil_codebase` (root + `pmform_codebase`)
 | Form | Approval chain | Implemented by |
 |---|---|---|
 | Personnel Requisition | Direct supervisor → supervisor's supervisor → employee **2280** → employee **1190** (duplicate skipped) | `controllers/REQ_Flow.php`, chain built in `models/Requisition_model.php:797-845` (`XX_REQ_WF_REC`) |
-| Interview Assessment | **The requisition's requester** → **AL ESSA, SAAD (fixed)**; always 2 steps | `controllers/INV_Flow.php:33,123-125`; first approver from `Interview_model.php:98-105` |
+| Interview Assessment | **The requisition's requester** → **TEST, APPROVER (fixed)**; always 2 steps | `controllers/INV_Flow.php:33,123-125`; first approver from `Interview_model.php:98-105` |
 | Employment Offer | **No workflow** — save/print only, fixed signature lines; skip workflow setup | `controllers/Emp_offer.php`; `docs/handoffs/FEATURE-EMPLOYMENT-OFFER.md` |
 | Orientation / NHT | Form creator's direct manager → configured sequence-2 recipient from `XX_NHT_WF_REC` | `controllers/NHT_Flow.php:33,112`; `Newhiretrain.php:131-394` |
 | Probation (PAF) | Requester's/preparer's direct manager → configured sequence-2 recipient from `XX_PROBATION_WF` | `pmform_codebase/controllers/ProbationFlow.php:66,86-88,298,373` |

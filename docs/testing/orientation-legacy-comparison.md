@@ -81,7 +81,7 @@ field depends on status or role, and legacy has no Arabic labels.
 | 4 | Status | display; list labels: Inprocess / Approved / Rejected / anything else Draft | same labels from the mixed-case stored values. Before, `INPROCESS`, `REJECTED` and `Rejected` were unknown and could not be filtered | DIFFERENT | MATCH |
 | 5 | Name * · `EMPLOYEE_NUMBER` + `EMPLOYEE_NAME` | select. HR: every current employee; others: only themselves (`getEmpNum`) | same, also enforced on create/update/details (403). Before, an extra eligibility filter for everyone: **5 of 147** employees on TEST | DIFFERENT | MATCH |
 | 6 | To * · `ORIENTATION_DURATION_TO` | read only; JS copies From into To, so **To = From** | To = From (server). Before: the latest line end date | DIFFERENT | MATCH |
-| 7 | Division · `ATTRIBUTE4` (org ID) | read only; legacy list and edit view show IPP BU (`300000003618177`) / FPP BU | value stored as is; `divisionName` shown | MATCH | MATCH |
+| 7 | Division · `ATTRIBUTE4` (org ID) | read only; legacy list and edit view show IPP BU (`300000003618177`) / FPP BU | ID stored as is; `divisionName` shown as AAP BU / PKG BU | MATCH | MATCH |
 | 8 | Scheduled By · `ORIENTATION_SCHEDULE_BY` | signed-in user's name (`returnRec`, fallback "IT"); stored value on edit | server: actor name or "IT" on create, stored value on update. Before: taken from the body | DIFFERENT | MATCH |
 | 9 | Type · `EMP_TYPE` | read only; WORKER_CATEGORY → Supervisor / Manager / Employee | server fills it | MATCH | MATCH |
 | 10 | Start Date · `STARTING_DATE` | read only, JOINING_DATE | server fills it; blank stays NULL. Before: placeholder 2000-01-01 when blank | DIFFERENT | MATCH |
@@ -140,7 +140,7 @@ field depends on status or role, and legacy has no Arabic labels.
 | Submit | `submitWorkflow` | `POST /:headerId/submit` through Workflow Manager V2 for Production records; Draft submit, Rejected resubmit, Returned continues its cycle | MATCHED WITH V2 |
 | Approve / reject | `NHT_Flow::workflow`, 2 steps | Workflow Manager V2 owns approval tasks, decisions, history and admin reassignment; handler updates the existing header `STATUS` | REPLACED BY V2 |
 | Final statuses | `INPROCESS`, `REJECTED` (step 1), `Rejected` (step 2), `Approved` | read as Inprocess / Rejected / Approved | MATCH |
-| List | type select Shared / Plant (none = empty); HR all, others own; columns S.No, Emp No, Ref No, Division (IPP/FPP BU), Section, Emp Name, Orient From, Orient To, Start Date, Orient By, Status, Pending At, Start Date (workflow), End Date, Last Action; DataTables 20 rows, copy / CSV / Excel / PDF / print | Report dialog with Type (Shared / Plant), same columns, server paging; row opens `…/{id}?flag=` | MATCH, except export buttons (B5) |
+| List | type select Shared / Plant (none = empty); HR all, others own; columns S.No, Emp No, Ref No, Division (IPP/FPP BU), Section, Emp Name, Orient From, Orient To, Start Date, Orient By, Status, Pending At, Start Date (workflow), End Date, Last Action; DataTables 20 rows, copy / CSV / Excel / PDF / print | Report dialog with Type (Shared / Plant), Division (AAP BU / PKG BU), same columns, server paging; row opens `…/{id}?flag=` | MATCH, except export buttons (B5) |
 | View | row click → legacy edit view | the form, in its variant | MATCH |
 | Print | mPDF file | browser print of the legacy PDF layout | MATCH (B10) |
 | Employee list | HR: every current employee; others: themselves | same | MATCH |

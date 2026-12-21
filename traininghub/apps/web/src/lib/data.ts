@@ -1,6 +1,13 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { Category, Me, RoleCode, Skill } from '@traininghub/shared';
+import {
+  hasAny,
+  type Category,
+  type Me,
+  type Permission,
+  type RoleCode,
+  type Skill,
+} from '@traininghub/shared';
 import { api, ApiError } from './api';
 
 export interface Lookups {
@@ -25,6 +32,10 @@ export interface Lookups {
   roles: RoleCode[];
 }
 
+/** Signed in to Zamil, but not granted TrainingHub in Security Administration. */
+export const isNoHubAccess = (error: unknown) =>
+  error instanceof ApiError && (error.details as { reason?: string } | undefined)?.reason === 'NO_HUB_ACCESS';
+
 export const useMe = () => {
   const queryClient = useQueryClient();
 
@@ -32,23 +43,19 @@ export const useMe = () => {
     queryKey: ['me'],
     queryFn: async () => {
       const hadSignedInUser = Boolean(queryClient.getQueryData<Me>(['me']));
+      // When an established TrainingHub session expires, send the user through Zamil login: do
+      // not silently exchange a still-active parent cookie and keep this hub session alive.
+      if (hadSignedInUser) return api.get<Me>('/me');
+      // A fresh visit signs in from the HttpOnly Zamil cookie in the same round trip (the API
+      // validates it server-to-server and issues a bounded local session).
       try {
-        return await api.get<Me>('/me');
+        return await api.get<Me>('/me?sso=1');
       } catch (error) {
-        if (!(error instanceof ApiError) || error.status !== 401) throw error;
-        // When an established TrainingHub session expires, send the user through Zamil login.
-        // Do not silently exchange a still-active parent cookie and keep this hub session alive.
-        if (hadSignedInUser) throw error;
-
-        // If no TrainingHub cookie exists, the API validates the HttpOnly Zamil cookie and issues
-        // a bounded local session. A 401 or 403 from that handoff means the user is signed out of
-        // Zamil, so preserve the original 401 for App's redirect to the Zamil login page.
-        try {
-          return await api.post<Me>('/auth/sso');
-        } catch (ssoError) {
-          if (ssoError instanceof ApiError && [401, 403].includes(ssoError.status)) throw error;
-          throw ssoError;
-        }
+        // No Zamil cookie (403) means signed out of Zamil: App redirects to the Zamil login page
+        // on 401. A refused TrainingHub access (NO_HUB_ACCESS) is shown as it is.
+        if (error instanceof ApiError && error.status === 403 && !isNoHubAccess(error))
+          throw new ApiError(401, 'UNAUTHENTICATED', error.message);
+        throw error;
       }
     },
     staleTime: 15_000,
@@ -96,5 +103,11 @@ export function useAction<V, R = unknown>(
 export const skillMap = (l?: Lookups) => new Map((l?.skills ?? []).map((s) => [s.id, s]));
 export const catMap = (l?: Lookups) => new Map((l?.categories ?? []).map((c) => [c.id, c]));
 export const personMap = (l?: Lookups) => new Map((l?.people ?? []).map((p) => [p.personId, p]));
+/** Role membership, for labels only (e.g. "HR Lead pool"). Access is decided by `can`. */
 export const hasRole = (me: Me | undefined, ...r: RoleCode[]) =>
   !!me && (me.roles.includes('SYS_ADMIN') || r.some((x) => me.roles.includes(x)));
+/**
+ * True when the user holds at least one of the TRAINING_HUB permissions (Security Administration).
+ * Hides what the API would refuse; the API still checks every call.
+ */
+export const can = (me: Me | undefined, ...keys: Permission[]) => hasAny(me?.permissions, keys);

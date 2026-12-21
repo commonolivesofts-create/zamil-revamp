@@ -20,6 +20,19 @@ const futureTimestamp = Joi.date()
   .messages({ 'date.greater': '{{#label}} must be in the future' });
 
 export const emptyQuerySchema = Joi.object({});
+
+/**
+ * Module codes of the HRMS hubs (traininghub/, expensehub/, attendance/) that may ask for their
+ * own slice of the caller's permissions (packages/hub-kit). An allowlist, so a hub can never read
+ * another module's permissions, and never the security module's.
+ */
+export const HUB_MODULE_CODES = Object.freeze(['TRAINING_HUB', 'EXPENSE_HUB', 'ATTENDANCE']);
+
+export const hubContextQuerySchema = Joi.object({
+  module: Joi.string()
+    .valid(...HUB_MODULE_CODES)
+    .required(),
+});
 export const emptyBodySchema = Joi.object({});
 
 export const pageQuerySchema = Joi.object({
@@ -40,6 +53,22 @@ export const userRoleParams = Joi.object({ userId: id.required(), roleId: id.req
 export const userPermissionParams = Joi.object({
   userId: id.required(),
   permissionId: id.required(),
+});
+const catalogEntrySchema = Joi.object({
+  entity: Joi.string().valid('MODULE', 'RESOURCE', 'PERMISSION').required(),
+  id: id.required(),
+});
+export const catalogBulkSchema = Joi.object({
+  action: Joi.string().valid('DEACTIVATE', 'DELETE').required(),
+  entries: Joi.array()
+    .items(catalogEntrySchema)
+    .min(1)
+    .max(100)
+    .unique((left, right) => left.entity === right.entity && left.id === right.id)
+    .required(),
+});
+export const rolePermissionBulkRevokeSchema = Joi.object({
+  permissionIds: Joi.array().items(id).min(1).max(100).unique().required(),
 });
 
 export const createRoleSchema = Joi.object({

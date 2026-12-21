@@ -11,6 +11,7 @@
   "dependencies": {
     "@traininghub/shared": "*",
     "bcryptjs": "^3.0.2",
+    "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
     "express": "^5.1.0",
     "express-rate-limit": "^8.0.1",
@@ -22,6 +23,7 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@types/compression": "^1.8.1",
     "@types/cookie-parser": "^1.4.9",
     "@types/express": "^5.0.3",
     "@types/oracledb": "^6.10.4",

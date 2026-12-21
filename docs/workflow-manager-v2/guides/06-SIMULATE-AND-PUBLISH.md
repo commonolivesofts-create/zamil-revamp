@@ -31,15 +31,15 @@ Open the workflow version, go to **Test and publish**, then **Who would approve?
 | **Timing** | Due time, reminders and escalation, with the escalation person. The first level shows real dates and times. Later levels show durations, because they start whenever the previous level finishes. |
 | **Emails** | Every email chosen in the Emails step, rendered with the record's real values, with its To/CC/BCC people. *Action* and *RFI* values do not exist before someone acts, so they show "(example)". A template that is not published or is inactive is flagged. |
 
-**Example from TEST** (requester 2172, legacy route from Guide 3, with Mahmood 1653 on leave and his tasks delegated to Bader 2280):
+**Example from TEST** (requester 2172, legacy route from Guide 3, with Manager 1653 on leave and his tasks delegated to Supervisor 2280):
 
 | Level | Simulated |
 |---|---|
-| Direct supervisor | MAHMOOD, MOHAMMAD (1653) → **AlSulaim, Bader** (substitute; may approve, reject, forward). Due in 2 days, reminder daily, escalation to AlSulaim, Bader after 3 days. |
-| Supervisor's supervisor | AlSulaim, Bader (2280) |
+| Direct supervisor | TEST, MANAGER (1653) → **Test, Supervisor** (substitute; may approve, reject, forward). Due in 2 days, reminder daily, escalation to Test, Supervisor after 3 days. |
+| Supervisor's supervisor | Test, Supervisor (2280) |
 | HR (2280) | Skipped, same approver as the level before |
-| HR manager (1190) | AL ESSA, SAAD: no application account (problem) |
-| Email *Task assigned* | "Personnel Requisition 105637 from SAYYED, ZAID". To: AlSulaim, Bader. CC: the requester. |
+| HR manager (1190) | TEST, APPROVER: no application account (problem) |
+| Email *Task assigned* | "Personnel Requisition 105637 from TEST, EMPLOYEE". To: Test, Supervisor. CC: the requester. |
 
 ## Then publish
 

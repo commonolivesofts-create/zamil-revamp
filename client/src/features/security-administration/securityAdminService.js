@@ -10,14 +10,18 @@ import {
   readCandidate,
   readCatalog,
   readCatalogActivation,
+  readCatalogBulkResult,
   readCatalogCreated,
+  readCatalogDeleted,
   readEffectivePermissions,
   readGrantChange,
+  readBulkRolePermissionRevoked,
   readOverride,
   readOverrideRevoked,
   readOverrideSet,
   readPage,
   readRole,
+  readRoleDeleted,
   readRoleAssigned,
   readRolePermission,
   readRoleUnassigned,
@@ -161,6 +165,10 @@ export function createSecurityAdminService({ client }) {
       const { data } = await client.post(access(`/roles/${segment(roleId)}/deactivate`), {})
       return readRole(data)
     },
+    async deleteRole(roleId) {
+      const { data } = await client.delete(access(`/roles/${segment(roleId)}`))
+      return readRoleDeleted(data)
+    },
 
     // --- Permission catalogue (PERMISSION_CATALOG) -------------------------------------------
     async getCatalog({ signal } = {}) {
@@ -198,6 +206,26 @@ export function createSecurityAdminService({ client }) {
       })
       return readCatalogActivation(data, `${entity}Id`)
     },
+    async deleteCatalogEntry(entity, entityId) {
+      const paths = { module: 'modules', resource: 'resources', permission: 'permissions' }
+      if (!paths[entity])
+        throw new ApiError('The catalogue change is invalid.', { code: 'INVALID_REQUEST' })
+      const { data } = await client.delete(access(`/${paths[entity]}/${segment(entityId)}`))
+      return readCatalogDeleted(data, `${entity}Id`)
+    },
+    async bulkCatalogChange(action, entries) {
+      if (!['DEACTIVATE', 'DELETE'].includes(action) || !Array.isArray(entries))
+        throw new ApiError('The catalogue change is invalid.', { code: 'INVALID_REQUEST' })
+      const body = {
+        action,
+        entries: entries.map(({ entity, id }) => ({
+          entity: String(entity).toUpperCase(),
+          id: segment(id),
+        })),
+      }
+      const { data } = await client.post(access('/catalog/bulk'), body)
+      return readCatalogBulkResult(data)
+    },
 
     // --- Role permissions (ROLE_PERMISSIONS) -------------------------------------------------
     async listRolePermissions(roleId, { signal } = {}) {
@@ -216,6 +244,12 @@ export function createSecurityAdminService({ client }) {
         access(`/roles/${segment(roleId)}/permissions/${segment(permissionId)}`),
       )
       return readGrantChange(data)
+    },
+    async bulkRevokeRolePermissions(roleId, permissionIds) {
+      const { data } = await client.post(access(`/roles/${segment(roleId)}/permissions/revoke`), {
+        permissionIds: permissionIds.map(segment),
+      })
+      return readBulkRolePermissionRevoked(data)
     },
 
     // --- User roles (USER_ROLES) ---------------------------------------------------------------

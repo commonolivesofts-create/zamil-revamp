@@ -3,6 +3,7 @@
 // Every status change goes through transitionReport() (one history row each, TRD §4.3).
 import {
   formatSar,
+  normalizeBusinessUnit,
   parseSar,
   type ApprovalChain,
   type ExpenseInput,
@@ -143,7 +144,7 @@ export class ReportService {
         {
           reportNumber: null,
           personId,
-          businessUnit: employee.businessUnit,
+          businessUnit: normalizeBusinessUnit(employee.businessUnit),
           purpose: input.purpose,
           reportDate: this.today(),
           status: 'DRAFT',
@@ -400,7 +401,7 @@ export class ReportService {
       // OQ-19 proposal: EH-<BU>-<YYYY>-<6 digits>, gap-free, kept on resubmission.
       let reportNumber = report.reportNumber;
       if (!reportNumber) {
-        const prefix = `EH-${report.businessUnit}-${today.slice(0, 4)}`;
+        const prefix = `EH-${normalizeBusinessUnit(report.businessUnit)}-${today.slice(0, 4)}`;
         reportNumber = `${prefix}-${String(await r.sequences.next(prefix)).padStart(6, '0')}`;
       }
 

@@ -248,7 +248,7 @@ FROM XXZP.XXZP_INTERVW_ASSESMNT_HEADER_T;
   "evaluation": {
     "status": "Passed",                     // STATUS: Passed|Hold|Failed (required)
     "interviewedBy": "Ali Smith",           // INTERVIEWED_BY
-    "adminManager": "Saad Al Essa",         // ADMIN_MANAGER
+    "adminManager": "Test HR Manager",         // ADMIN_MANAGER
     "hrRep": "HR Manager",                  // HR_REP
     "deptRep": "Dept Rep",                  // DEPT_REP
     "comment": "Fit for role",              // ATTRIBUTE1 (HR comment)

@@ -19,11 +19,11 @@ Source: `C:\xampp\htdocs\zpil_codebase\pmform_codebase\controllers\IdeaFlow.php`
 | Save | Inserts the idea with `STATUS='DRAFT'` and generates `ID_NO` as `ID{YYYYMMDD}{0001}`. Current API allows edits only while `DRAFT` or `REJECTED`. | `idea form repository.js`; `idea form service.js` |
 | Submit guard | Refuses `APPROVED`, `Approved`, `Accepted`, `Inprocess`, `INPROCESS`. A `DRAFT` or `REJECTED` idea can be submitted again. | `IdeaFlow.php::submit` |
 | First recipient | Direct manager of the **subject employee** (`EMP_NO`), resolved from `XX_DIGI_EMP_MASTER.SUPERVISOR_NAME`. | `IdeaFlow.php::submit`; `Data_model::direct_manager_from_emp_id` |
-| Approval chain | Rebuilt on submit and on every approval from the **creator's display name**: step 1 the creator's manager, step 2 that manager's manager, step 3 `AlSulaim, Bader`. Duplicate names are removed in order and the list is re-sequenced. | `IdeaFlow.php::submit`, `::workflow` |
+| Approval chain | Rebuilt on submit and on every approval from the **creator's display name**: step 1 the creator's manager, step 2 that manager's manager, step 3 `Test, Supervisor`. Duplicate names are removed in order and the list is re-sequenced. | `IdeaFlow.php::submit`, `::workflow` |
 | Step count | `last_step` is the number of unique names in that chain, so it varies from one to three. | Same |
 | Later recipients | Recipient at `next_step` is the chain entry at index `next_step − 1`; if the chain is shorter, the request returns to the requester. | `IdeaFlow.php::workflow` |
-| Final approver | `AlSulaim, Bader` is hard-coded, including e-mail address. If his name already appeared earlier in the chain, de-duplication removes the duplicate and the last remaining person closes the request. | Same |
-| One-record patch | When `header_id=265`, step 3 → 4 is forced to `AlSulaim, Bader`. This is a data repair, not a rule. | Same |
+| Final approver | `Test, Supervisor` is hard-coded, including e-mail address. If his name already appeared earlier in the chain, de-duplication removes the duplicate and the last remaining person closes the request. | Same |
+| One-record patch | When `header_id=265`, step 3 → 4 is forced to `Test, Supervisor`. This is a data repair, not a rule. | Same |
 | Approve | Intermediate approval keeps the request open; final approval writes `APPROVED`. | Same |
 | Reject | Any level writes `REJECTED` and notifies the requester. | Same |
 | Submit status | Writes uppercase `INPROCESS` after the e-mail is sent. | `idea_model::updateRequestStatus` |
@@ -33,7 +33,7 @@ Defects and traps:
 
 - **Two identity sources.** The first mail uses the subject employee's manager, but the later chain uses the **creator's** name. When HR submits an idea on someone else's behalf, the route can change owner between step 1 and step 2.
 - **Name matching, not employee numbers.** `SUPERVISOR_NAME` joins to a full name; duplicate names, renames, or a former employee silently break the chain.
-- **Hard-coded final person.** `AlSulaim, Bader` and `bader.alsulaim@zamilplastic.com` are source literals. Do not treat them as the current approver.
+- **Hard-coded final person.** `Test, Supervisor` and `test.supervisor@example.invalid` are source literals. Do not treat them as the current approver.
 - **Variable step count.** De-duplication can collapse the chain; the legacy UI then reports fewer levels than the configured three.
 - **One-record patch.** Header 265 gets an extra forced recipient. Do not generalize it.
 - **Mail-before-commit and public action links.** V2 uses authenticated tasks and transactional status writes.
@@ -274,7 +274,7 @@ Choose **No paths** and add three sequential levels:
 | 2 | Manager's manager | **Supervisor chain**, depth 2, field `empNo` |
 | 3 | Final senior approver | **Named employee** for the verified current holder of the legacy final-approver role, or an HR-approved **Role** |
 
-**Whom exactly?** The legacy controller hard-codes `AlSulaim, Bader` / `bader.alsulaim@zamilplastic.com` as the last entry. Do not paste that identity from the old code or assume it is current: ask HR to name the current holder, confirm an active V2 account, and select that employee or a maintained role. Use **Check live approver** before saving the draft. If the identity is unconfirmed or inactive, keep the workflow in draft.
+**Whom exactly?** The legacy controller hard-codes `Test, Supervisor` / `test.supervisor@example.invalid` as the last entry. Do not paste that identity from the old code or assume it is current: ask HR to name the current holder, confirm an active V2 account, and select that employee or a maintained role. Use **Check live approver** before saving the draft. If the identity is unconfirmed or inactive, keep the workflow in draft.
 
 Keep **“Skip this level when its approver already approved the previous level”** enabled. The legacy chain de-duplicates names, so if the final approver is already the manager's manager, that person approves once. V2's skip option reproduces that intent without relying on display names. Do not reduce the workflow to two levels permanently; the chain length varies by record.
 
@@ -319,7 +319,7 @@ Until that code change is deployed, do not claim the workflow is live or expect 
 | `XXPHP_WORKFLOW` rows with `MSG_TYPE=IDEA`, `USER_KEY=HEADER_ID` | V2 request, stages, tasks and immutable action history |
 | Subject `EMP_NO` → direct manager | Mapped `empNo` field → Supervisor chain, depth 1 |
 | Creator's manager's manager | Supervisor chain, depth 2 from `empNo` (after HR confirms subject/creator identity) |
-| Hard-coded `AlSulaim, Bader` final approver | Verified named employee or HR-maintained role at level 3 |
+| Hard-coded `Test, Supervisor` final approver | Verified named employee or HR-maintained role at level 3 |
 | Name de-duplication and re-sequencing | “Skip this level when its approver already approved the previous level” |
 | `header_id=265` forced recipient | One-record repair; not a rule |
 | `STATUS` (`DRAFT`, `INPROCESS`, `APPROVED`, `REJECTED`) | Form handler writes the same uppercase values |

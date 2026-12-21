@@ -95,6 +95,7 @@ export default function RolePermissionsPage() {
   const [page, setPage] = useState(1)
   const [showRevoked, setShowRevoked] = useState(false)
   const [dialogState, setDialog] = useState(null)
+  const [grantSelection, setGrantSelection] = useState({ roleId: null, permissionIds: [] })
 
   const [roleSearch, setRoleSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -161,10 +162,18 @@ export default function RolePermissionsPage() {
   }, [roleItems, roleSearch, statusFilter])
 
   const selectedGrants = grants.status === 'ready' ? grants.data : null
+  const selectedPermissionIds = useMemo(
+    () => (grantSelection.roleId === roleId ? grantSelection.permissionIds : []),
+    [grantSelection.permissionIds, grantSelection.roleId, roleId],
+  )
 
   const activeGrants = useMemo(
     () => (selectedGrants ? selectedGrants.filter((grant) => grant.isActive) : []),
     [selectedGrants],
+  )
+  const selectedActiveGrants = useMemo(
+    () => activeGrants.filter((grant) => selectedPermissionIds.includes(grant.permissionId)),
+    [activeGrants, selectedPermissionIds],
   )
 
   const activeRolesCount = useMemo(
@@ -184,6 +193,7 @@ export default function RolePermissionsPage() {
 
   const select = (id) => {
     action.setFeedback(null)
+    setGrantSelection({ roleId: id, permissionIds: [] })
     setPermissionSearch('')
     setExpandedModules({})
     setShowRevoked(false)
@@ -199,12 +209,10 @@ export default function RolePermissionsPage() {
 
   const finish = (outcome) => {
     if (outcome.status === 'ignored') return
-
-    if (outcome.status === 'success') {
-      close()
-    }
+    close()
 
     grants.reload()
+    return outcome
   }
 
   const openGrant = () => {
@@ -220,8 +228,38 @@ export default function RolePermissionsPage() {
     grants.reload()
   }
 
+  const toggleGrantSelected = (permissionId, checked) => {
+    const currentIds = selectedActiveGrants.map((grant) => grant.permissionId)
+    if (!checked) {
+      setGrantSelection({
+        roleId,
+        permissionIds: currentIds.filter((id) => id !== permissionId),
+      })
+      return
+    }
+    if (!currentIds.includes(permissionId) && currentIds.length < 100) {
+      setGrantSelection({ roleId, permissionIds: [...currentIds, permissionId] })
+    }
+  }
+
+  const toggleModuleGrantSelection = (moduleGrants, checked) => {
+    const ids = moduleGrants.filter((grant) => grant.isActive).map((grant) => grant.permissionId)
+    const currentIds = selectedActiveGrants.map((grant) => grant.permissionId)
+    if (!checked) {
+      setGrantSelection({ roleId, permissionIds: currentIds.filter((id) => !ids.includes(id)) })
+      return
+    }
+    const next = [...currentIds]
+    for (const id of ids) {
+      if (!next.includes(id) && next.length < 100) next.push(id)
+    }
+    setGrantSelection({ roleId, permissionIds: next })
+  }
+
   return (
-    <div className="zrv-role-permissions-page">
+    <div
+      className={`zrv-role-permissions-page ${selectedActiveGrants.length ? 'has-selection' : ''}`.trim()}
+    >
       <AdminPage
         eyebrow="Security Administration / Role Permissions"
         title="Role Permissions"
@@ -454,6 +492,12 @@ export default function RolePermissionsPage() {
                           <div className="zrv-rp-module-list">
                             {groupedPermissions.map((module, index) => {
                               const expanded = expandedModules[module.code] ?? index === 0
+                              const activeModuleGrants = module.grants.filter(
+                                (grant) => grant.isActive,
+                              )
+                              const selectedModuleGrantCount = activeModuleGrants.filter((grant) =>
+                                selectedPermissionIds.includes(grant.permissionId),
+                              ).length
 
                               return (
                                 <section className="zrv-rp-module" key={module.code}>
@@ -491,7 +535,39 @@ export default function RolePermissionsPage() {
 
                                         <thead>
                                           <tr>
-                                            <th scope="col">Resource</th>
+                                            <th scope="col">
+                                              <label className="zrv-rp-select-all">
+                                                {canRevoke && (
+                                                  <input
+                                                    type="checkbox"
+                                                    aria-label={`Select active grants in ${module.label}`}
+                                                    checked={
+                                                      activeModuleGrants.length > 0 &&
+                                                      selectedModuleGrantCount ===
+                                                        activeModuleGrants.length
+                                                    }
+                                                    aria-checked={
+                                                      selectedModuleGrantCount > 0 &&
+                                                      selectedModuleGrantCount <
+                                                        activeModuleGrants.length
+                                                        ? 'mixed'
+                                                        : undefined
+                                                    }
+                                                    disabled={
+                                                      selectedActiveGrants.length >= 100 &&
+                                                      selectedModuleGrantCount === 0
+                                                    }
+                                                    onChange={(event) =>
+                                                      toggleModuleGrantSelection(
+                                                        module.grants,
+                                                        event.target.checked,
+                                                      )
+                                                    }
+                                                  />
+                                                )}
+                                                Resource
+                                              </label>
+                                            </th>
                                             <th scope="col">Action</th>
                                             <th scope="col">Status</th>
                                             <th scope="col">Updated</th>
@@ -505,9 +581,32 @@ export default function RolePermissionsPage() {
                                           {module.grants.map((grant) => (
                                             <tr key={grant.permissionId}>
                                               <td>
-                                                <strong>{readable(grant.resourceCode)}</strong>
-
-                                                <small>{grant.resourceCode}</small>
+                                                <div className="zrv-rp-grant-cell">
+                                                  {canRevoke && grant.isActive && (
+                                                    <input
+                                                      type="checkbox"
+                                                      aria-label={`Select ${permissionLabel(grant)} grant`}
+                                                      checked={selectedPermissionIds.includes(
+                                                        grant.permissionId,
+                                                      )}
+                                                      disabled={
+                                                        !selectedPermissionIds.includes(
+                                                          grant.permissionId,
+                                                        ) && selectedActiveGrants.length >= 100
+                                                      }
+                                                      onChange={(event) =>
+                                                        toggleGrantSelected(
+                                                          grant.permissionId,
+                                                          event.target.checked,
+                                                        )
+                                                      }
+                                                    />
+                                                  )}
+                                                  <span className="zrv-rp-grant-cell__copy">
+                                                    <strong>{readable(grant.resourceCode)}</strong>
+                                                    <small>{grant.resourceCode}</small>
+                                                  </span>
+                                                </div>
                                               </td>
 
                                               <td>
@@ -614,7 +713,56 @@ export default function RolePermissionsPage() {
             }
           />
         )}
+
+        {dialog?.type === 'revoke-many' && (
+          <ConfirmDialog
+            danger
+            title={`Revoke ${selectedActiveGrants.length} selected permissions?`}
+            confirmLabel="Revoke selected"
+            pending={action.pending}
+            feedback={action.feedback}
+            onClose={close}
+            description={`This removes the selected active grants from ${roleLabel} in one transaction. Any protected permission blocks the entire batch.`}
+            onConfirm={async () => {
+              const outcome = await action.run(
+                () =>
+                  securityAdminService.bulkRevokeRolePermissions(
+                    dialog.roleId,
+                    selectedActiveGrants.map((grant) => grant.permissionId),
+                  ),
+                {
+                  success: (result) =>
+                    `${result.changedCount} permission${result.changedCount === 1 ? '' : 's'} revoked from ${roleLabel}.`,
+                  refreshAccess: true,
+                },
+              )
+              if (outcome.status === 'success') {
+                setGrantSelection({ roleId, permissionIds: [] })
+              }
+              finish(outcome)
+            }}
+          />
+        )}
       </AdminPage>
+      {canRevoke && selectedActiveGrants.length > 0 && (
+        <div className="zrv-rp-bulk-bar" role="region" aria-label="Bulk role permission actions">
+          <span aria-live="polite">{selectedActiveGrants.length} selected</span>
+          <button
+            type="button"
+            className="btn-primary zrv-admin-danger"
+            onClick={() => open({ type: 'revoke-many' })}
+          >
+            Revoke selected
+          </button>
+          <button
+            type="button"
+            className="zrv-rp-bulk-clear"
+            onClick={() => setGrantSelection({ roleId, permissionIds: [] })}
+          >
+            Clear selection
+          </button>
+        </div>
+      )}
     </div>
   )
 }

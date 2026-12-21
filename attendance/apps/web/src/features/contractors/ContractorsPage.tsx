@@ -1,5 +1,6 @@
 // Contractors (CI3 /contractor): contractor companies in EBS with add / edit / delete and search.
 // Needs the Zamil VPN or office network.
+import { useCan } from '../../app/permissions';
 import { useState } from 'react';
 import {
   CONTRACTOR_STATUSES,
@@ -8,6 +9,7 @@ import {
   mutationResultSchema,
   type ContractorFilters,
   type ContractorRow,
+  PERMISSIONS,
 } from '@attendance/shared';
 import { ConfirmDialog } from '../../components/form/ConfirmDialog';
 import { FormDialog } from '../../components/form/FormDialog';
@@ -90,6 +92,7 @@ const toValues = (row: ContractorRow): Values => ({
 export default function ContractorsPage() {
   const save = useSave(CONTRACTOR_KEYS);
   const [editing, setEditing] = useState<ContractorRow | 'new' | null>(null);
+  const canManage = useCan()(PERMISSIONS.CONTRACTORS_MANAGE);
   const [deleting, setDeleting] = useState<ContractorRow | null>(null);
 
   const config: ReportConfig<Filters, ContractorRow> = {
@@ -122,22 +125,27 @@ export default function ContractorsPage() {
       { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> },
       { key: 'rate', label: 'Rate / Hour', render: (r) => display(r.rate) },
       { key: 'created', label: 'Created', render: (r) => display(r.createdDate) },
-      {
-        key: 'actions',
-        label: 'Action',
-        render: (r) => (
-          <RowActions
-            label={`contractor ${r.conName ?? r.conNumber ?? ''}`}
-            onEdit={() => setEditing(r)}
-            onDelete={() => setDeleting(r)}
-          />
-        ),
-      },
+      ...(canManage
+        ? [
+            {
+              key: 'actions',
+              label: 'Action',
+              render: (r: ContractorRow) => (
+                <RowActions
+                  label={`contractor ${r.conName ?? r.conNumber ?? ''}`}
+                  onEdit={() => setEditing(r)}
+                  onDelete={() => setDeleting(r)}
+                />
+              ),
+            },
+          ]
+        : []),
     ],
     rowKey: (r) => String(r.id),
+    exportPermission: PERMISSIONS.CONTRACTORS_EXPORT,
     emptyMessage: 'No contractor data available.',
     filterChips: true,
-    headerActions: (
+    headerActions: canManage ? (
       <button
         type="button"
         className="zrv-ir-btn zrv-ir-btn--primary"
@@ -146,7 +154,7 @@ export default function ContractorsPage() {
         <OrvexaIcon name="plus" size={16} />
         Add Contractor
       </button>
-    ),
+    ) : undefined,
   };
 
   const isNew = editing === 'new';

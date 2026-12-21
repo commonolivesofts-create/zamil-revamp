@@ -2,6 +2,7 @@
 // At D-20 volumes (~25 claims / month) a full read is milliseconds; no caching layer.
 import {
   BUSINESS_UNITS,
+  businessUnitsMatch,
   formatSar,
   parseSar,
   sumSar,
@@ -156,7 +157,7 @@ export class DashboardService {
           'INVOICED',
           'PAID',
         ])
-      ).filter((x) => units.includes(x.businessUnit));
+      ).filter((x) => units.some((unit) => businessUnitsMatch(unit, x.businessUnit)));
       const paidThisMonth = reports.filter(
         (x) => x.status === 'PAID' && (x.paidAt ?? '') >= monthStart,
       );
@@ -164,7 +165,7 @@ export class DashboardService {
 
       const qpPending: number[] = [];
       for (const qp of await r.quickPays.list()) {
-        if (!units.includes(qp.businessUnit)) continue;
+        if (!units.some((unit) => businessUnitsMatch(unit, qp.businessUnit))) continue;
         const row = await r.quickPayInvoices.getByQuickPay(qp.quickPayId);
         if (!row || row.status === 'INVOICE_REQUESTED' || row.status === 'ERROR')
           qpPending.push(qp.amountSar);

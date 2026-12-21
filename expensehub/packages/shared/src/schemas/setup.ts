@@ -251,6 +251,28 @@ export const roleAssignmentCreateSchema = z
   });
 export type RoleAssignmentCreate = z.infer<typeof roleAssignmentCreateSchema>;
 
+// ─── Business-unit scope (hub unification, 2026-12-16) ──────────────────────
+// Which business units a user's EXPENSE_HUB permissions cover (Finance, payables, readiness).
+// The permissions themselves are granted in Security Administration.
+
+export const buScopeSchema = z.object({
+  scopeId: z.number().int(),
+  personId: z.number().int(),
+  personNumber: z.string(),
+  fullName: z.string(),
+  /** null = all business units. */
+  businessUnit: z.enum(BUSINESS_UNITS).nullable(),
+  createdAt: timestampSchema,
+});
+export type BuScopeDto = z.infer<typeof buScopeSchema>;
+export const buScopeListSchema = listOf(buScopeSchema);
+
+export const buScopeCreateSchema = z.object({
+  personId: z.number().int().positive(),
+  businessUnit: z.enum(BUSINESS_UNITS).nullable(),
+});
+export type BuScopeCreate = z.infer<typeof buScopeCreateSchema>;
+
 // ─── Setup history (FR-SET-05) ──────────────────────────────────────────────
 
 export const SETUP_TABLES = [
@@ -259,6 +281,7 @@ export const SETUP_TABLES = [
   'EH_APPROVAL_RULES',
   'EH_AUDIT_RULES',
   'EH_ROLE_ASSIGNMENTS',
+  'EH_USER_BU_SCOPE',
 ] as const;
 export type SetupTable = (typeof SETUP_TABLES)[number];
 

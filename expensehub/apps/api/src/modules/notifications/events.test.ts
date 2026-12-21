@@ -87,7 +87,7 @@ describe('one message per event, to the right person (FR-NTF-01)', () => {
       templateCode: 'REPORT_PAID',
       to: { name: 'Ahmed Al-Subaie' },
     });
-    expect(page.items[0]!.subject).toMatch(/^Paid: EH-IPP-2026-000001/);
+    expect(page.items[0]!.subject).toMatch(/^Paid: EH-AAP-2026-000001/);
     expect(page.items.find((m) => m.templateCode === 'REPORT_INVOICED')!.subject).toMatch(
       /^Sent for payment/,
     );

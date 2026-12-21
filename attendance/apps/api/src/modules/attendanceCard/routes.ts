@@ -11,8 +11,9 @@ import {
   type AttendanceCardRow,
   type UploadImport,
   type UploadPreview,
+  PERMISSIONS,
 } from '@attendance/shared';
-import { requireAuth } from '../../auth/middleware';
+import { requirePermission } from '../../auth/permissions';
 import { dash, dMY, type CsvExport } from '../../lib/csv';
 import { AppError } from '../../lib/errors';
 import { reportRoutes, type ReportRepository } from '../report';
@@ -46,51 +47,60 @@ export function attendanceCardRoutes(deps: {
   router.use(
     reportRoutes({
       path: '/attendance-card',
+      permissions: {
+        view: PERMISSIONS.ATTENDANCE_CARD_VIEW,
+        export: PERMISSIONS.ATTENDANCE_CARD_EXPORT,
+      },
       listSchema: attendanceCardListQuerySchema,
       repository: deps.list,
       csv: { ...ATTENDANCE_CARD_EXPORT, exportSchema: attendanceCardExportQuerySchema },
     }),
   );
 
-  router.post('/attendance-card/upload', requireAuth, upload.single('file'), async (req, res) => {
-    if (!req.file)
-      throw new AppError('VALIDATION', 'Please select an attendance CSV or XLSX file.');
-    const mode = req.body?.mode === 'import' ? 'import' : 'preview';
-    const parsed = parseAttendanceRows(await readSheet(req.file.buffer, req.file.originalname));
+  router.post(
+    '/attendance-card/upload',
+    requirePermission(PERMISSIONS.ATTENDANCE_CARD_UPLOAD),
+    upload.single('file'),
+    async (req, res) => {
+      if (!req.file)
+        throw new AppError('VALIDATION', 'Please select an attendance CSV or XLSX file.');
+      const mode = req.body?.mode === 'import' ? 'import' : 'preview';
+      const parsed = parseAttendanceRows(await readSheet(req.file.buffer, req.file.originalname));
 
-    if (mode === 'preview') {
-      const preview: UploadPreview = {
-        message: 'Attendance file validated successfully.',
-        summary: {
-          totalDataRows: parsed.totalDataRows,
-          validRows: parsed.valid.length,
-          invalidRows: parsed.errors.length,
-        },
-        rows: parsed.valid.slice(0, UPLOAD_PREVIEW_LIMIT),
-        errors: parsed.errors.slice(0, UPLOAD_PREVIEW_LIMIT),
-      };
-      res.json(preview);
-      return;
-    }
+      if (mode === 'preview') {
+        const preview: UploadPreview = {
+          message: 'Attendance file validated successfully.',
+          summary: {
+            totalDataRows: parsed.totalDataRows,
+            validRows: parsed.valid.length,
+            invalidRows: parsed.errors.length,
+          },
+          rows: parsed.valid.slice(0, UPLOAD_PREVIEW_LIMIT),
+          errors: parsed.errors.slice(0, UPLOAD_PREVIEW_LIMIT),
+        };
+        res.json(preview);
+        return;
+      }
 
-    if (parsed.valid.length === 0) {
-      throw new AppError('VALIDATION', 'No valid attendance rows were found.', {
+      if (parsed.valid.length === 0) {
+        throw new AppError('VALIDATION', 'No valid attendance rows were found.', {
+          validationErrors: parsed.errors.slice(0, UPLOAD_PREVIEW_LIMIT),
+        });
+      }
+      const outcome = await deps.importer.importRows(parsed.valid);
+      const result: UploadImport = {
+        message: 'Attendance file imported successfully.',
+        totalRows: parsed.valid.length,
+        insertedRows: outcome.insertedRows,
+        updatedRows: outcome.updatedRows,
+        skippedRows: outcome.skipped.length,
+        skipped: outcome.skipped.slice(0, UPLOAD_PREVIEW_LIMIT),
+        invalidRows: parsed.errors.length,
         validationErrors: parsed.errors.slice(0, UPLOAD_PREVIEW_LIMIT),
-      });
-    }
-    const outcome = await deps.importer.importRows(parsed.valid);
-    const result: UploadImport = {
-      message: 'Attendance file imported successfully.',
-      totalRows: parsed.valid.length,
-      insertedRows: outcome.insertedRows,
-      updatedRows: outcome.updatedRows,
-      skippedRows: outcome.skipped.length,
-      skipped: outcome.skipped.slice(0, UPLOAD_PREVIEW_LIMIT),
-      invalidRows: parsed.errors.length,
-      validationErrors: parsed.errors.slice(0, UPLOAD_PREVIEW_LIMIT),
-    };
-    res.json(result);
-  });
+      };
+      res.json(result);
+    },
+  );
 
   return router;
 }

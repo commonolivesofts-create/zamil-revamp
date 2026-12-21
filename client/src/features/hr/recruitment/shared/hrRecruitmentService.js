@@ -45,8 +45,21 @@ const SECONDARY_EDUCATION = Object.freeze({
   MASTERS_DEGREE: 'Masters Degree',
 })
 const DIVISION_OPTIONS = Object.freeze(
-  ['Food', 'Non-Food'].map((name) => Object.freeze({ code: name, name })),
+  ['AAP', 'PKG'].map((name) => Object.freeze({ code: name, name })),
 )
+const canonicalInterviewDivision = (value) => {
+  const written = String(value ?? '').trim()
+  return (
+    {
+      AAP: 'AAP',
+      IPP: 'AAP',
+      'NON-FOOD': 'AAP',
+      PKG: 'PKG',
+      FPP: 'PKG',
+      FOOD: 'PKG',
+    }[written.toUpperCase()] ?? written
+  )
+}
 const INTERVIEW_TYPE_OPTIONS = Object.freeze(
   ['Personal', 'Online'].map((name) => Object.freeze({ code: name, name })),
 )
@@ -276,7 +289,7 @@ function interviewRecord(data) {
     positionTitle: cleanBackendText(data.positionName) || null,
     requisitionNumber: cleanBackendText(data.requisitionNo),
     preScreeningDate: date(data.interviewDate),
-    divisionCode: lookupValue(data.division, DIVISION_OPTIONS),
+    divisionCode: lookupValue(canonicalInterviewDivision(data.division), DIVISION_OPTIONS),
     expectedJoiningDate: date(data.joining),
     interviewTime: cleanBackendText(data.interviewTime),
     interviewTypeCode: lookupValue(data.interviewType, INTERVIEW_TYPE_OPTIONS),
@@ -367,7 +380,7 @@ function backendInterviewPayload(body) {
     currentEmployer: String(body.currentEmployer ?? '').trim(),
     location: String(body.location ?? '').trim(),
     major: String(body.major ?? '').trim(),
-    division: String(body.divisionCode ?? ''),
+    division: canonicalInterviewDivision(body.divisionCode),
     nationality: String(body.nationality ?? '').trim(),
     relevantYearsExperience: amount(body.relevantExperienceYears),
     age: amount(body.candidateAge),

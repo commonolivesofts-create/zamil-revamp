@@ -1,6 +1,8 @@
-import { useEffect, useId, useRef } from 'react'
+import { useCallback, useContext, useEffect, useId, useRef } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { announceFeedback, showsInlineFeedback } from '@/components/feedback/actionFeedback.js'
+import { toast } from '@/components/feedback/toastStore.js'
+import { DialogErrorContext } from '@/components/ui/DialogErrorContext.jsx'
 import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
 import { describeFailure } from '../adminFeedback.js'
@@ -90,10 +92,30 @@ export function Panel({ title, description, actions, children, className = '' })
 // toast (top right) once per feedback object. On V1 Workflow Manager pages it stays inline.
 export function Feedback({ feedback, onDismiss }) {
   const inline = showsInlineFeedback()
+  const closeDialogOnError = useContext(DialogErrorContext)
   useEffect(() => {
-    if (inline || !feedback) return
+    if (!feedback) return
+    if (inline) {
+      if (!closeDialogOnError || feedback.kind === 'success') return
+      if (feedback.kind === 'unknown' && !feedback.globalWriteFailure) {
+        toast.warning(feedback.message, {
+          title: 'Confirmation needed',
+          details: feedback.details,
+          closeDialogs: true,
+        })
+      } else if (feedback.kind === 'warning') {
+        toast.warning(feedback.message, {
+          title: feedback.title || 'Please check',
+          details: feedback.details,
+          closeDialogs: true,
+        })
+      } else {
+        announceFeedback(feedback)
+      }
+      return
+    }
     announceFeedback(feedback)
-  }, [inline, feedback])
+  }, [inline, feedback, closeDialogOnError])
   if (!feedback || !inline) return null
   const { kind, message, details = [] } = feedback
   return (
@@ -288,7 +310,7 @@ export function DetailList({ items }) {
 
 // Modal dialog: focus moves in (first [data-autofocus] or focusable element),
 // Tab stays inside, Escape and the backdrop close it unless an action is
-// pending, and focus returns to the element that opened it.
+// pending, error notifications close it, and focus returns to its opener.
 export function Dialog({
   title,
   description,
@@ -299,8 +321,14 @@ export function Dialog({
   children,
 }) {
   const ref = useRef(null)
+  const onCloseRef = useRef(onClose)
   const titleId = useId()
   const descriptionId = useId()
+  const closeDialogOnError = useCallback(() => onCloseRef.current?.(), [])
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
 
   useEffect(() => {
     const previous = document.activeElement
@@ -312,6 +340,10 @@ export function Dialog({
         previous.focus()
     }
   }, [])
+
+  useEffect(() => {
+    return toast.subscribeDialogClose(closeDialogOnError)
+  }, [closeDialogOnError])
 
   const onKeyDown = (event) => {
     if (event.key === 'Escape') {
@@ -336,32 +368,34 @@ export function Dialog({
   }
 
   return (
-    <div
-      className={`zrv-dialog-backdrop ${className}`.trim()}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose()
-      }}
-    >
+    <DialogErrorContext.Provider value={closeDialogOnError}>
       <div
-        ref={ref}
-        className={`zrv-dialog ${wide ? 'zrv-dialog--wide' : ''}`.trim()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={description ? descriptionId : undefined}
-        aria-busy={busy || undefined}
-        tabIndex={-1}
-        onKeyDown={onKeyDown}
+        className={`zrv-dialog-backdrop ${className}`.trim()}
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !busy) onClose()
+        }}
       >
-        <h2 id={titleId}>{title}</h2>
-        {description && (
-          <p id={descriptionId} className="zrv-dialog__description">
-            {description}
-          </p>
-        )}
-        {children}
+        <div
+          ref={ref}
+          className={`zrv-dialog ${wide ? 'zrv-dialog--wide' : ''}`.trim()}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={description ? descriptionId : undefined}
+          aria-busy={busy || undefined}
+          tabIndex={-1}
+          onKeyDown={onKeyDown}
+        >
+          <h2 id={titleId}>{title}</h2>
+          {description && (
+            <p id={descriptionId} className="zrv-dialog__description">
+              {description}
+            </p>
+          )}
+          {children}
+        </div>
       </div>
-    </div>
+    </DialogErrorContext.Provider>
   )
 }
 
@@ -392,7 +426,7 @@ export function DialogActions({
   )
 }
 
-// Confirmation for a sensitive change. `feedback` shows a failure inside the dialog.
+// Confirmation for a sensitive change. Errors are announced globally and close the dialog.
 export function ConfirmDialog({
   title,
   description,

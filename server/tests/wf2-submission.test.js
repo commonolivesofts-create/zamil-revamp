@@ -40,14 +40,14 @@ describe('V2 submission rules', () => {
       {
         bindingId: '3',
         eventCode: 'SUBMIT',
-        scopeKey: 'IPP BU',
+        scopeKey: 'AAP BU',
         effectiveTo: '2026-11-01T00:00:00Z',
       },
       { bindingId: '4', eventCode: 'SUBMIT', scopeKey: 'HO' },
     ];
     const ids = (list) => list.map((b) => b.bindingId);
     assert.deepEqual(
-      ids(effectiveBindings(bindings, { eventCode: 'SUBMIT', scopeValue: 'IPP BU', at })),
+      ids(effectiveBindings(bindings, { eventCode: 'SUBMIT', scopeValue: 'AAP BU', at })),
       ['1'],
     );
     assert.deepEqual(
@@ -57,6 +57,26 @@ describe('V2 submission rules', () => {
     assert.deepEqual(
       ids(effectiveBindings(bindings, { eventCode: 'RESUBMIT', scopeValue: null, at })),
       ['2'],
+    );
+    assert.deepEqual(
+      ids(
+        effectiveBindings([{ bindingId: 'legacy-aap', eventCode: 'SUBMIT', scopeKey: 'IPP BU' }], {
+          eventCode: 'SUBMIT',
+          scopeValue: 'AAP BU',
+          at,
+        }),
+      ),
+      ['legacy-aap'],
+    );
+    assert.deepEqual(
+      ids(
+        effectiveBindings([{ bindingId: 'legacy-pkg', eventCode: 'SUBMIT', scopeKey: 'FPP BU' }], {
+          eventCode: 'SUBMIT',
+          scopeValue: 'PKG',
+          at,
+        }),
+      ),
+      ['legacy-pkg'],
     );
   });
 
@@ -167,9 +187,9 @@ describe('V2 submission rules', () => {
 });
 
 const PEOPLE = [
-  { employeeNumber: '2172', fullName: 'SAYYED, ZAID', personId: 501, supervisorPersonId: 502 },
-  { employeeNumber: '1653', fullName: 'MAHMOOD, MOHAMMAD', personId: 502, supervisorPersonId: 503 },
-  { employeeNumber: '2280', fullName: 'AlSulaim, Bader', personId: 503, supervisorPersonId: null },
+  { employeeNumber: '2172', fullName: 'TEST, EMPLOYEE', personId: 501, supervisorPersonId: 502 },
+  { employeeNumber: '1653', fullName: 'TEST, MANAGER', personId: 502, supervisorPersonId: 503 },
+  { employeeNumber: '2280', fullName: 'Test, Supervisor', personId: 503, supervisorPersonId: null },
 ];
 
 describe('V2 submit (E1)', () => {

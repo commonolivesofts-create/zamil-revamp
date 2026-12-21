@@ -6,7 +6,7 @@ import type { JobRunRow } from '../data/entities';
 import type { DataLayer } from '../data/ports';
 import type { FusionGateway } from '../integrations/fusion/gateway';
 import type { ReceiptFiles } from '../receipts/files';
-import { riyadhDate, type Clock } from '../lib/dates';
+import type { Clock } from '../lib/dates';
 import { AppError } from '../lib/errors';
 import { enqueueEmail } from '../modules/notifications/outbox';
 import { jobByName } from './registry';
@@ -81,7 +81,10 @@ export class JobRunner {
     }
   }
 
-  /** INTEGRATION §2.4: Finance and Admin are told about a failed interface. */
+  /**
+   * INTEGRATION §2.4: Finance and Admin are told about a failed interface — everyone with a
+   * business-unit scope (functions are granted in Security Administration, 2026-12-16).
+   */
   private async notifyFailure(
     r: Parameters<Parameters<DataLayer['withTransaction']>[0]>[0],
     jobName: JobName,
@@ -89,12 +92,11 @@ export class JobRunner {
     runId: number,
     error: string,
   ) {
-    const today = riyadhDate(this.deps.clock());
-    const holders = [
-      ...(await r.roleAssignments.listByRole('SYS_ADMIN')),
-      ...(await r.roleAssignments.listByRole('FINANCE_AP')),
-    ].filter((a) => a.startDate <= today && (a.endDate === null || a.endDate >= today));
+    const holders = await r.buScopes.list();
     for (const personId of new Set(holders.map((a) => a.personId))) {
+      // Least privilege: a scope left behind for a leaver must not keep sending them internal
+      // error details. Only active employees are told.
+      if ((await r.employees.get(personId))?.active !== 'Y') continue;
       await enqueueEmail(r, personId, 'SYNC_FAILED', {
         jobName,
         interfaces,

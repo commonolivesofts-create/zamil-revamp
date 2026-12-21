@@ -133,6 +133,25 @@ const invoicesInMock = (ctx: Ctx, number: string) =>
   ctx.fusion.listInvoices().filter((i) => i.InvoiceNumber === number);
 
 describe('INT-08 send to Payables (FR-PAY-01/05)', () => {
+  it('maps a stored legacy Fusion BU option to the renamed Fusion BU', async () => {
+    const ctx = await setup();
+    const option = await ctx.data.read((r) =>
+      r.systemOptions.get({ optionKey: 'FUSION_BU_NAME', businessUnit: 'AAP' }),
+    );
+    expect(option).toBeDefined();
+    await ctx.data.withTransaction((r) =>
+      r.systemOptions.update(
+        { optionKey: 'FUSION_BU_NAME', businessUnit: 'AAP' },
+        { optionValue: 'IPP BU' },
+        { actorId: null, expectedVersion: option!.version },
+      ),
+    );
+
+    const report = await readyReport(ctx);
+    await send(ctx, [report.reportId]);
+    expect(invoicesInMock(ctx, report.reportNumber!)[0]?.BusinessUnit).toBe('AAP BU');
+  });
+
   it('READY → INVOICED → PAID from the simulator panel (Done-when)', async () => {
     const ctx = await setup();
     const report = await readyReport(ctx);
@@ -157,7 +176,7 @@ describe('INT-08 send to Payables (FR-PAY-01/05)', () => {
     expect(mockInvoice).toMatchObject({
       InvoiceAmount: 500,
       SupplierNumber: '1011', // D-42: supplier number = person number
-      BusinessUnit: 'IPP BU',
+      BusinessUnit: 'AAP BU',
     });
     expect(ctx.fusion.calls.find((c) => c.target === 'createInvoice')!.params).toMatchObject({
       SupplierSite: 'IPP-EMP',
@@ -209,7 +228,7 @@ describe('INT-08 send to Payables (FR-PAY-01/05)', () => {
       PaymentCurrency: 'SAR',
       InvoiceAmount: 500,
       InvoiceDate: '2026-10-18',
-      BusinessUnit: 'IPP BU',
+      BusinessUnit: 'AAP BU',
       Supplier: 'Ahmed Al-Subaie',
       SupplierNumber: '1011',
       SupplierSite: 'IPP-EMP',
@@ -391,14 +410,14 @@ describe('Quick Pays (FR-QP-02/03/04)', () => {
           .expect(200)
       ).body,
     );
-    expect(res.items[0]).toMatchObject({ ok: true, invoiceNumber: 'QP-IPP-2026-000002' });
+    expect(res.items[0]).toMatchObject({ ok: true, invoiceNumber: 'QP-AAP-2026-000001' });
     await agent
       .post('/api/v1/quick-pays/invoice')
       .set(H)
       .send({ ids: [lama.quickPayId] })
       .expect(200);
-    expect(invoicesInMock(ctx, 'QP-IPP-2026-000002')).toHaveLength(1);
-    expect(invoicesInMock(ctx, 'QP-IPP-2026-000002')[0]!.lines[0]).toMatchObject({
+    expect(invoicesInMock(ctx, 'QP-AAP-2026-000001')).toHaveLength(1);
+    expect(invoicesInMock(ctx, 'QP-AAP-2026-000001')[0]!.lines[0]).toMatchObject({
       LineAmount: 1500,
       DistributionCombination: 'IPP.001.110.55290.000.000000',
     });

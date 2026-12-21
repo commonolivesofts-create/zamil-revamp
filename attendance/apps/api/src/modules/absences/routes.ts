@@ -4,6 +4,7 @@ import {
   absenceListQuerySchema,
   type AbsenceFilters,
   type AbsenceRow,
+  PERMISSIONS,
 } from '@attendance/shared';
 import type { CsvExport } from '../../lib/csv';
 import { reportRoutes, type ReportRepository } from '../report';
@@ -28,6 +29,7 @@ export const ABSENCE_EXPORT: CsvExport<AbsenceRow> = {
 export const absenceRoutes = (repository: ReportRepository<AbsenceFilters, AbsenceRow>) =>
   reportRoutes({
     path: '/absences',
+    permissions: { view: PERMISSIONS.ABSENCES_VIEW, export: PERMISSIONS.ABSENCES_EXPORT },
     listSchema: absenceListQuerySchema,
     repository,
     csv: { ...ABSENCE_EXPORT, exportSchema: absenceExportQuerySchema },

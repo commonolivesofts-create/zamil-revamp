@@ -110,6 +110,37 @@ const cycles = await workflowRuntime.timeline(connection, {
 //    snapshot: { levels: [...] } }]   // the original hierarchy, as resolved at submission
 ```
 
+## Hub forms (TrainingHub, ExpenseHub, Attendance)
+
+A record that a hub creates but V2 approves is a **hub adapter** in
+`server/src/modules/workflow-manager-v2/integration/hubs/`, not a hand-written handler and route:
+
+```js
+{
+  formCode: 'TRAINING_REQUEST', moduleCode: 'TRAINING_HUB',
+  bodySchema,                         // Joi schema of the hub's submit payload
+  keyOf: (id) => ({ ID: id }), recordIdOf: (recordKey) => id,
+  submit(connection, { employeeNumber, body, startApproval, permissions }) -> id,
+  canView(connection, { employeeNumber, recordId, permissions }) -> boolean,
+  applyStatus(connection, { employeeNumber, recordId, status, permissions }),
+}
+```
+
+- Add the adapter to `createHubAdapters()` in `hubs/index.js`. Its V2 handler is registered at
+  start-up, and `POST /api/v1/workflow-v2/hubs/{formCode}` serves its submissions: the hub writes
+  its record and `startApproval(id)` submits it to V2 on the **same** connection, so both commit or
+  roll back together. The route fails closed (409 `APPROVAL_NOT_LIVE`) until the form is live.
+- `employeeNumber` is the caller's Fusion person number (the hub maps users by it) and
+  `permissions` are the caller's keys in the hub's RBAC module (Security Administration).
+- The hub logic comes from the hub's **compiled entry** (`npm run build:workflow` in the hub →
+  `apps/api/dist/<entry>.mjs`, loaded by `createHubEntryLoader`). Production refuses to load hub
+  TypeScript; outside production a hub without the bundle is loaded through its own tsx.
+- In the hub page, `submitToWorkflow({ zamilUrl, formCode, payload })` from
+  `@zamil/hub-kit/workflow` does the CSRF bootstrap and the credentialed POST. The hub origin must
+  be in the main server's `AUTH_ALLOWED_ORIGINS`.
+- The hub keeps its own approval engine for the form only until the form is live in V2 (for
+  example `trainingRequestV2IsLive()` in TrainingHub); delete it once the switch is permanent.
+
 ## Single-engine rule
 
 A form/event runs on **one** engine. Before **Go live**:

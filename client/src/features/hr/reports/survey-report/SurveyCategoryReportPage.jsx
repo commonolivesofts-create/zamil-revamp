@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
+import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
 import {
   Card,
   Foot,
@@ -44,8 +45,10 @@ export default function SurveyCategoryReportPage() {
   // Until a year is picked: the latest survey year.
   const scope =
     filters.status === 'ready' ? (picked ?? filters.data.years[0] ?? allYearsOf('v2')) : null
-  const report = useResource(scope ? `hr-survey-category-report:${scope}` : null, (signal) =>
-    surveyService.categoryReport(scope, { signal }),
+  const report = useResource(
+    scope ? `hr-survey-category-report:${scope}` : null,
+    (signal) => surveyService.categoryReport(scope, { signal }),
+    { keepPreviousData: true },
   )
   const data = report.status === 'ready' ? report.data : null
   const questionnaire =
@@ -141,7 +144,11 @@ export default function SurveyCategoryReportPage() {
         </Card>
       </section>
 
-      {report.status === 'ready' ? (
+      {report.status === 'loading' && !report.data ? (
+        <div className="zrv-route-loading">
+          <ContentSkeleton variant="table" label={`Loading ${TITLE}`} pageChrome stats />
+        </div>
+      ) : report.status === 'ready' ? (
         data.hasData ? (
           <>
             <ul className="zrv-hr-sv-legend zrv-hr-sv-catrep-legend" aria-label="Answers">

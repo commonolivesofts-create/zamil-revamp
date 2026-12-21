@@ -20,7 +20,7 @@ Source: `C:\xampp\htdocs\zpil_codebase\pmform_codebase\controllers\TransferFlow.
 | Submit guard | Refuses `Inprocess`, `Accepted`, or `Approved`; a `Draft`, `REJECTED`, or `APPROVED` record can be submitted. The terminal uppercase values do not match the guard. | `TransferFlow.php::submitWorkflow` |
 | Step 1 | The **new** department head. `getApprover(1, $transfer_department)` looks up an exact match in two hard-coded arrays of 11 departments, names, and e-mails; unknown departments fall back to `IT@zamilplastic.com`. | Same; `getApprover` |
 | Step 2 | The **current** department head. `getApprover(2, $current_department)` uses the first word of the current department and substring matching over the same hard-coded array. | Same |
-| Step 3 | Selected by the **new** department: Sales → the requester (self-approval); Operations → `SAEED, MUHANNAD`; Shared services → `AlSulaim, Bader`. Each branch checks delegation. | Same |
+| Step 3 | Selected by the **new** department: Sales → the requester (self-approval); Operations → `TEST, DIRECTOR`; Shared services → `Test, Supervisor`. Each branch checks delegation. | Same |
 | Steps 4+ | `XX_DIGI_LOOKUP_VALUES` where `LOOKUP_TYPE='XX_TRANSFER_REQUEST'`, reading code `step − 1`. The lookup rows are database data and are not in the legacy source. | `Data_model::fetchApprover` |
 | Step count | `last_step = highest lookup code + 1`. The source maps steps 1–5 to `TRANSFER_DEPT_HEAD`, `ADMIN_SIGNATURE`, `PRESIDENT`, `HR_MANAGER`, `GENERAL_MANAGER`; the `VP` column is commented out of the route. | `TransferFlow.php` |
 | Approve | Intermediate approval closes only that notification and sends the next mail. Final approval writes `APPROVED` to the header and closes the request. | `TransferFlow.php::workflow` |

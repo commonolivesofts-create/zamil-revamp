@@ -26,7 +26,7 @@ Source: `C:\xampp\htdocs\zpil_codebase`.
 |---|---|---|
 | Submit | `Interview::submitWorkflow()` starts a 2-step workflow, writes header status `Inprocess` | `controllers/Interview.php:121-131,171-172,415-416` |
 | Level 1 approver | The **requisition's requester**, looked up from `REQUESTED_BY` on the requisition (`ATTRIBUTE4` / requisition no + position) | `Interview.php:145,177`; `models/Interview_model.php:98-105` |
-| Level 2 approver | Hard-coded **AL ESSA, SAAD** / `saad.alessa@zamilplastic.com` | `controllers/INV_Flow.php:123-126` |
+| Level 2 approver | Hard-coded **TEST, APPROVER** / `test.hr@example.invalid` | `controllers/INV_Flow.php:123-126` |
 | Grade-based 3-step routing | **Dead code** — `last_step = 2` in both branches; `APPROVAL_AUTHORITY` is read but unused | `Interview.php:147-158` |
 | Reject | Header status becomes `Rejected`; mail goes to the requester | `INV_Flow.php:447,508` |
 | Final approve | Header status becomes `Approved` | `INV_Flow.php:491` |
@@ -130,7 +130,7 @@ The graph opens in **No paths** mode. Build two levels in order:
 | Level | Name | Approver |
 |---|---|---|
 | 1 | Requisition requester | **Employee from field** → the `requisitionRequester` value. Fallback: **Requester** or a role. |
-| 2 | HR manager | **Named employee** (legacy used 1190 / AL ESSA, SAAD) — prefer an HR **Role** if one exists, so it survives staff changes. |
+| 2 | HR manager | **Named employee** (legacy used 1190 / TEST, APPROVER) — prefer an HR **Role** if one exists, so it survives staff changes. |
 
 - Drag levels or use ↑/↓ to reorder.
 - Keep **“Skip this level when its approver already approved the previous level”** ticked.

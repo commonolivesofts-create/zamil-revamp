@@ -183,6 +183,13 @@ export default function RolesPage() {
     roles.reload()
   }
 
+  const finishConfirmation = (outcome, { clearSelection = false } = {}) => {
+    if (outcome.status === 'ignored') return
+    close()
+    if (clearSelection && outcome.status === 'success') setSelectedId(null)
+    roles.reload()
+  }
+
   return (
     <div className="zrv-roles-page">
       <AdminPage
@@ -353,6 +360,18 @@ export default function RolesPage() {
                       >
                         <OrvexaIcon name="pause-circle" />
                         Deactivate
+                      </button>
+                    )}
+
+                    {/* Protected administrator roles are refused by the backend. */}
+                    {can(SECURITY_ACTIONS.ROLES_DEACTIVATE) && !selected.isActive && (
+                      <button
+                        type="button"
+                        className="btn-secondary zrv-admin-danger-outline"
+                        onClick={() => open({ type: 'delete' })}
+                      >
+                        <OrvexaIcon name="trash-2" />
+                        Delete
                       </button>
                     )}
                   </>
@@ -589,7 +608,7 @@ export default function RolesPage() {
             onClose={close}
             description="Accounts assigned to this role regain its permissions immediately."
             onConfirm={async () =>
-              finish(
+              finishConfirmation(
                 await action.run(() => securityAdminService.activateRole(selected.roleId), {
                   success: `Role ${selected.roleCode} activated.`,
                   refreshAccess: true,
@@ -611,13 +630,34 @@ export default function RolesPage() {
             onClose={close}
             description="Accounts assigned to this role lose its permissions immediately. Assignments and grants are kept and apply again if the role is reactivated."
             onConfirm={async () =>
-              finish(
+              finishConfirmation(
                 await action.run(() => securityAdminService.deactivateRole(selected.roleId), {
                   success: `Role ${selected.roleCode} deactivated.`,
                   refreshAccess: true,
                 }),
               )
             }
+          />
+        )}
+
+        {dialog?.type === 'delete' && selected && (
+          <ConfirmDialog
+            danger
+            title={`Delete inactive role ${selected.roleCode}?`}
+            confirmLabel="Delete role"
+            pending={action.pending}
+            feedback={action.feedback}
+            onClose={close}
+            description="This permanently deletes the inactive role. Revoke its active user assignments and permission grants first. After none remain, inactive assignment and grant history is also permanently removed. Protected administrator roles cannot be deleted."
+            onConfirm={async () => {
+              const outcome = await action.run(
+                () => securityAdminService.deleteRole(selected.roleId),
+                {
+                  success: `Role ${selected.roleCode} deleted.`,
+                },
+              )
+              finishConfirmation(outcome, { clearSelection: true })
+            }}
           />
         )}
       </AdminPage>

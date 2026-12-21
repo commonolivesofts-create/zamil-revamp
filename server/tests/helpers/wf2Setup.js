@@ -30,6 +30,14 @@ export async function setupWf2({ roles = {}, handlers = [], delivery } = {}) {
   let employeeNumber = 3000;
   const users = {};
   const sessions = {};
+  // Synthetic display names. The fixture keys double as role handles, so a key such as
+  // "mahmood" must not leak into a person's name.
+  const displayNames = {
+    zaid: 'Requester User',
+    mahmood: 'Manager User',
+    bader: 'Supervisor User',
+    carol: 'Colleague User',
+  };
   const allRoles = {
     admin: 'ALL',
     viewer: ['OVERVIEW:VIEW', 'FORMS:VIEW', 'MAPPINGS:VIEW', 'WORKFLOWS:VIEW', 'TEMPLATES:VIEW'],
@@ -42,7 +50,7 @@ export async function setupWf2({ roles = {}, handlers = [], delivery } = {}) {
     store.addEmployee({
       employeeNumber: number,
       username: `user.${number}`,
-      fullName: `${name[0].toUpperCase()}${name.slice(1)} User`,
+      fullName: displayNames[name] ?? `${name[0].toUpperCase()}${name.slice(1)} User`,
     });
     const user = store.addUser(number, { passwordHash: 'argon2-hash-placeholder' });
     if (keys.length || keys === 'ALL')

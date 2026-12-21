@@ -1,5 +1,6 @@
 // Contractor Summary (CI3 /report/contractor-summary): hours and cost per contractor employee for a
 // date range, with the daily report and the per-contractor rollup. Needs the Zamil VPN or office network.
+import { useCan } from '../../app/permissions';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
@@ -9,6 +10,7 @@ import {
   toIsoDate,
   type ContractorSummaryFilters,
   type ContractorSummaryResult,
+  PERMISSIONS,
 } from '@attendance/shared';
 import { ContentSkeleton } from '../../components/Feedback';
 import { OrvexaIcon } from '../../components/OrvexaIcon';
@@ -224,6 +226,7 @@ export default function ContractorSummaryPage() {
   const toast = useToast();
   const [filters, setFilters] = useState<ContractorSummaryFilters>(monthDefaults);
   const [tab, setTab] = useState(0);
+  const canExport = useCan()(PERMISSIONS.CONTRACTOR_SUMMARY_EXPORT);
   const options = useQuery({
     queryKey: ['contractor-summary-options'],
     queryFn: ({ signal }) =>
@@ -358,16 +361,22 @@ export default function ContractorSummaryPage() {
           ))}
           {table && (
             <span className="zat-tabs__actions">
-              {tab === 0 && (
+              {canExport && tab === 0 && (
                 <button type="button" className="zrv-ir-btn" onClick={() => void exportCsv()}>
                   <OrvexaIcon name="download" size={16} />
                   Export CSV
                 </button>
               )}
-              <button type="button" className="zrv-ir-btn" onClick={() => void exportExcel(table)}>
-                <OrvexaIcon name="file-spreadsheet" size={16} />
-                Export Excel
-              </button>
+              {canExport && (
+                <button
+                  type="button"
+                  className="zrv-ir-btn"
+                  onClick={() => void exportExcel(table)}
+                >
+                  <OrvexaIcon name="file-spreadsheet" size={16} />
+                  Export Excel
+                </button>
+              )}
               <button type="button" className="zrv-ir-btn" onClick={() => printTable(table)}>
                 <OrvexaIcon name="printer" size={16} />
                 Print

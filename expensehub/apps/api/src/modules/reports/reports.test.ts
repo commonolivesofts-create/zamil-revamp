@@ -130,7 +130,7 @@ describe('submit builds the chain (FR-APR-01, D-49)', () => {
 
     report = await submit(ctx, '1011', report);
     expect(report.status).toBe('PENDING_APPROVAL');
-    expect(report.reportNumber).toBe('EH-IPP-2026-000001');
+    expect(report.reportNumber).toBe('EH-AAP-2026-000001');
     // 1011 → line manager 1010 → their manager 1001 (top of HCM).
     expect(route(report)).toEqual([
       'Line Manager:Majed Al-Anazi',
@@ -310,7 +310,7 @@ describe('reject → correct → resubmit (FR-APR-04, FR-REP-04)', () => {
       .expect(200);
     expect(corrected.body.status).toBe('DRAFT');
     report = await submit(ctx, '1011', reportDetailSchema.parse(corrected.body));
-    expect(report.reportNumber).toBe('EH-IPP-2026-000001');
+    expect(report.reportNumber).toBe('EH-AAP-2026-000001');
     expect(report.steps.every((s: ApprovalStepDto) => s.cycleNo === 2)).toBe(true);
     expect(report.currentStep?.stepName).toBe('Line Manager');
   });
@@ -485,7 +485,7 @@ describe('approval inbox (UI-UX §5.4)', () => {
     expect(inbox.items[0]).toMatchObject({
       stepName: 'Line Manager',
       claimantName: 'Ahmed Al-Subaie',
-      reportNumber: 'EH-IPP-2026-000001',
+      reportNumber: 'EH-AAP-2026-000001',
       flags: ['OVER_LIMIT', 'MISSING_RECEIPT', 'FOREIGN_CURRENCY'],
     });
     expect(

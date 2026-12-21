@@ -1150,17 +1150,8 @@ test('every implemented route is registered under the shared guard with its own 
 
 // ------------------------------------------------------------ missing backend capability
 
-test('security audit stays unavailable: no retrieval API, no page, no menu item', async () => {
-  const audit = appRoutes.find((route) => route.id === 'security-audit')
-  assert.equal(audit.implemented, false)
-  assert.equal(routeAccess(audit, ADMIN), 'unavailable')
-  assert.equal(
-    paletteCommands(ready([PERMISSIONS.SECURITY_AUDIT_VIEW]), 'authenticated').some(
-      (command) => command.id === 'security-audit',
-    ),
-    false,
-  )
-  assert.equal((await read('../src/app/router.jsx')).includes("'security/audit'"), false)
+test('security audit route is mounted in router.jsx and uses its own audit endpoint', async () => {
+  assert.equal((await read('../src/app/router.jsx')).includes("'security/audit'"), true)
   assert.equal(
     /audit/i.test(
       (await read('../src/features/security-administration/securityAdminService.js')).replace(

@@ -1,6 +1,7 @@
 // Implements: API §10 admin — integration monitor (Adm, Fin), log view (Adm), on-demand sync
 // (Adm), setup history (Adm). FR-SET-03 (log view phase 1; retry UI phase 2), FR-SET-05.
 import {
+  PERMISSIONS,
   JOB_NAMES,
   integrationLogQuerySchema,
   setupHistoryQuerySchema,
@@ -13,7 +14,7 @@ import {
 } from '@expensehub/shared';
 import { Router } from 'express';
 import { z } from 'zod';
-import { authOf, hasRole, requireCapability } from '../../auth/rbac';
+import { authOf, can, requirePermission } from '../../auth/rbac';
 import type { AppConfig } from '../../config';
 import type { IntegrationLogRow, JobRunRow } from '../../data/entities';
 import type { DataLayer } from '../../data/ports';
@@ -104,16 +105,17 @@ export function adminRoutes(deps: {
 }): Router {
   const { config, data, jobs, clock } = deps;
   const router = Router();
-  const admin = requireCapability('SYS_ADMIN');
+  const viewer = requirePermission(PERMISSIONS.SETUP_VIEW);
+  const runner = requirePermission(PERMISSIONS.INTEGRATIONS_RUN);
 
   router.get(
     '/admin/integrations',
-    requireCapability('SYS_ADMIN', 'FINANCE_AP', 'ACCOUNTANT'),
+    requirePermission(PERMISSIONS.INTEGRATIONS_VIEW),
     async (req, res) => {
       const now = clock();
       const body: IntegrationsResponse = await data.read(async (r) => ({
         fusionMode: config.fusion.mode,
-        canRun: hasRole(authOf(req), 'SYS_ADMIN'),
+        canRun: can(authOf(req), PERMISSIONS.INTEGRATIONS_RUN),
         jobs: await Promise.all(
           JOBS.map(async (job) => {
             const last = await r.jobRuns.latest(job.name);
@@ -147,7 +149,7 @@ export function adminRoutes(deps: {
     },
   );
 
-  router.get('/admin/integrations/log', admin, async (req, res) => {
+  router.get('/admin/integrations/log', viewer, async (req, res) => {
     const query = integrationLogQuerySchema.parse(req.query);
     const rows = await data.read((r) =>
       r.integrationLog.list({
@@ -159,14 +161,14 @@ export function adminRoutes(deps: {
     res.json({ items: rows.map(logDto) });
   });
 
-  router.post('/admin/jobs/:jobName/run', admin, async (req, res) => {
+  router.post('/admin/jobs/:jobName/run', runner, async (req, res) => {
     const { jobName } = jobParam.parse(req.params);
     req.log.info({ jobName, by: authOf(req).personId }, 'job run on demand');
     const run = await jobs.run(jobName);
     res.json({ run: jobRunDto(run) });
   });
 
-  router.get('/admin/setup-history', admin, async (req, res) => {
+  router.get('/admin/setup-history', viewer, async (req, res) => {
     const query = setupHistoryQuerySchema.parse(req.query);
     const items = await data.read(async (r) => {
       const rows = await r.setupHistory.list({ tableName: query.table, limit: query.limit ?? 100 });

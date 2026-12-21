@@ -21,9 +21,9 @@ WITH params AS (
          ',' || NVL(:P_ABSENCE_TYPES, 'Business Trip') || ','            AS type_list
     FROM dual
 ),
-bu_map AS (                                                    -- Fusion BU names (read from the test pod, 22 Oct 2026)
-  SELECT 'IPP BU' AS bu_name FROM dual UNION ALL
-  SELECT 'FPP BU'             FROM dual UNION ALL
+bu_map AS (                                                    -- Target Fusion BU names after the approved BU master-data rename
+  SELECT 'AAP BU' AS bu_name FROM dual UNION ALL
+  SELECT 'PKG BU'             FROM dual UNION ALL
   SELECT 'APP BU'             FROM dual
 )
 SELECT
@@ -56,7 +56,7 @@ JOIN anc_absence_types_f_tl aat
 WHERE apae.approval_status_cd = 'APPROVED'
   AND NVL(apae.absence_status_cd, 'X') <> 'ORA_WITHDRAWN'
   AND INSTR(prm.type_list, ',' || aat.name || ',') > 0
-  AND EXISTS (                                                  -- only IPP / FPP / APP people
+  AND EXISTS (                                                  -- only AAP BU / PKG BU / APP BU people
         SELECT 1
           FROM per_all_assignments_m paam
           JOIN fun_all_business_units_v bu ON bu.bu_id = paam.business_unit_id

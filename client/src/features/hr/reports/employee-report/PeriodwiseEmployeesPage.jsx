@@ -145,6 +145,7 @@ function Report({ departments }) {
     query ? `hr-periodwise:${version}:${JSON.stringify(query)}:${page}` : null,
     (signal) =>
       service.periodwiseEmployees({ ...query, page: page + 1, pageSize: PAGE_SIZE }, { signal }),
+    { keepPreviousData: true },
   )
 
   // Browser printing (Ctrl+P) prints the page shown; the Print button prints every filtered row.
@@ -324,6 +325,12 @@ function Report({ departments }) {
           {busy}
         </p>
       )}
+      {report.refreshing && (
+        <p className="zrv-ir-updating" role="status">
+          <OrvexaIcon name="refresh-cw" size={14} />
+          Updating…
+        </p>
+      )}
 
       {editing && (
         <section
@@ -425,6 +432,7 @@ function Report({ departments }) {
 
       {ran && !ready && (
         <div className="zrv-admin-panel" aria-busy={report.status === 'loading' || undefined}>
+          {/* First run only: later filter/page changes keep the rows above with `refreshing`. */}
           {report.status === 'loading' && (
             <div className="zrv-hr-rp-skeleton" aria-hidden="true">
               <i />

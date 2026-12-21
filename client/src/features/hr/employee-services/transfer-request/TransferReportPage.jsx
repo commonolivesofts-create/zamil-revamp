@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { enDate } from '@/features/hr/recruitment/shared/hrFormat.js'
+import { enDate, initials } from '@/features/hr/recruitment/shared/hrFormat.js'
+import { TransferDetails } from './TransferDetails.jsx'
 import { addDays, monthRanges } from '@/features/hr/recruitment/shared/insightDates.js'
 import { Pill } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import { InsightReport } from '@/features/hr/recruitment/shared/components/InsightReport.jsx'
@@ -255,6 +256,11 @@ export default function TransferReportPage() {
       pathOf={(row) => `${ES_PATHS.transfer}/${row.transferId}`}
       summary={(row) => ({
         heading: row.employeeName,
+        eyebrow: T.title,
+        avatar: initials(row.employeeName),
+        meta: row.transferNumber
+          ? `${row.transferNumber}${row.toDepartmentName ? ` · ${row.toDepartmentName}` : ''}`
+          : null,
         pill: statusPill(row),
         facts: [
           [R.columns.employee, `#${row.employeeNumber}`],
@@ -263,6 +269,8 @@ export default function TransferReportPage() {
           [R.columns.effective, date(row.effectiveDate)],
         ],
       })}
+      resizableDrawer
+      renderDetail={(row) => <TransferDetails row={row} />}
     />
   )
 }

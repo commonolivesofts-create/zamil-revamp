@@ -32,11 +32,7 @@
     "APPROVER_HR": "HR Manager",
     "APPROVER_FIN_MGR": "Finance Manager",
     "APPROVER_CEO": "CEO",
-    "ACCOUNTANT": "Accountant",
-    "FINANCE_AP": "Finance AP",
-    "PETTY_CASHIER": "Petty cashier",
-    "CARD_ADMIN": "Card administrator",
-    "SYS_ADMIN": "System admin"
+    "ACCOUNTANT": "Accountant"
   },
   "nav": {
     "sections": {
@@ -90,41 +86,14 @@
     "heroPoint1": "Policy checked while you type",
     "heroPoint2": "ZATCA QR read straight from your receipt",
     "heroPoint3": "Paid through Oracle Fusion Payables",
+    "businessUnits": "AAP · PKG · APP",
     "title": "Sign in",
-    "subtitle": "Use your Oracle HCM person number.",
-    "username": "Person number",
-    "password": "Password",
-    "showPassword": "Show password",
-    "hidePassword": "Hide password",
-    "submit": "Sign in",
-    "submitting": "Signing in…",
-    "forgot": "Forgot your password, or signing in for the first time?",
+    "subtitle": "ExpenseHub uses your Zamil sign-in.",
+    "submit": "Sign in with Zamil",
     "expired": "Your session ended. Please sign in again.",
     "devTitle": "Quick sign-in",
-    "devHint": "Seeded demo users — one per role and scenario.",
-    "devPassword": "Password for every demo user:",
+    "devHint": "Seeded demo users — one per role and scenario. Their hub role stands in for Security Administration grants.",
     "devUnavailable": "Quick sign-in is not available. Is the API running?"
-  },
-  "reset": {
-    "requestTitle": "Set or reset your password",
-    "requestBody": "Enter your person number. We'll email you a link that works once and expires in 24 hours.",
-    "requestSubmit": "Email me a link",
-    "requestSent": "Check your email",
-    "requestSentBody": "If {{username}} has an ExpenseHub account with a work email, a link is on its way.",
-    "openDevMail": "Open dev mail",
-    "setTitle": "Choose a new password",
-    "setBody": "Your new password signs you out everywhere else.",
-    "newPassword": "New password",
-    "confirmPassword": "Confirm new password",
-    "mismatch": "The passwords do not match",
-    "ruleLength": "At least 10 characters",
-    "ruleLetter": "At least one letter",
-    "ruleNumber": "At least one number",
-    "setSubmit": "Save password",
-    "done": "Password saved",
-    "doneBody": "Sign in with your new password.",
-    "toSignIn": "Go to sign in",
-    "backToSignIn": "Back to sign in"
   },
   "home": {
     "morning": "Good morning, {{name}}",
@@ -820,7 +789,7 @@
       "approvalRules": "Approval chains",
       "auditRules": "Audit rules",
       "options": "Options",
-      "roles": "Roles",
+      "roles": "Roles & scope",
       "history": "History"
     },
     "save": "Save",
@@ -978,7 +947,7 @@
     "jsonHint": "A list of names, e.g. [\"Business Trip\"]"
   },
   "rolesPage": {
-    "description": "Who holds each approval and Finance role, per business unit (FR-SET-04, OQ-02).",
+    "description": "Who holds each approval role, per business unit (FR-SET-04, OQ-02). Finance, payables and setup functions are granted in Security Administration.",
     "assign": "Assign role",
     "assignTitle": "Assign a role",
     "assignBody": "The role applies from the start date. You cannot change your own roles.",
@@ -1014,7 +983,8 @@
       "EH_SYSTEM_OPTIONS": "Option",
       "EH_APPROVAL_RULES": "Approval step",
       "EH_AUDIT_RULES": "Audit rule",
-      "EH_ROLE_ASSIGNMENTS": "Role"
+      "EH_ROLE_ASSIGNMENTS": "Role",
+      "EH_USER_BU_SCOPE": "Business-unit scope"
     }
   },
   "integrations": {
@@ -1170,5 +1140,18 @@
     "title": "Page not found",
     "body": "The page you asked for doesn't exist or has moved.",
     "home": "Back to home"
+  },
+  "buScope": {
+    "title": "Business-unit scope",
+    "description": "Which business units each person’s ExpenseHub functions cover: Finance claims, payables and the readiness report.",
+    "add": "Add scope",
+    "addTitle": "Add business-unit scope",
+    "addBody": "Applies at once. You cannot change your own scope.",
+    "remove": "Remove",
+    "removeConfirm": "Remove {{bu}} from {{name}}’s scope? It stops applying at once.",
+    "addedToast": "Scope added",
+    "removedToast": "Scope removed",
+    "empty": "Nobody has a business-unit scope yet.",
+    "chooseUnit": "Choose a business unit"
   }
 }

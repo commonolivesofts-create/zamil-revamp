@@ -172,7 +172,7 @@ const P = (id: number, name: string, job: string, dept: string, mgr: number | nu
   email: `${name.toLowerCase().replace(/[^a-z]+/g, '.')}@zamilplastic.example`,
   mobile: null,
   assignmentId: id + 900000,
-  buCode: 'IPP',
+  buCode: 'AAP',
   jobName: job,
   departmentName: dept,
   positionName: job,
@@ -188,7 +188,7 @@ const IT = 'IT Department';
 export const DEMO_PEOPLE: FusionEmployee[] = [
   P(1311, 'Faisal Al-Zamil', 'Head of Operations', 'Operations', null),
   P(1804, 'Omar Al-Harbi', POS.mgr!.name, IT, 1311),
-  P(2172, 'Zaid Sayyed', POS.sup!.name, IT, 1804),
+  P(2172, 'Test Employee', POS.sup!.name, IT, 1804),
   P(2201, 'Rashid Al-Dossary', POS.sup!.name, IT, 1804),
   P(2333, 'Ahmed Siddiqui', POS.ora!.name, IT, 2172),
   P(2340, 'Lina Kurdi', POS.ora!.name, IT, 2172),
@@ -632,7 +632,7 @@ export async function seedDemo(store: Store, now = new Date()) {
       [
         2333,
         0,
-        'Lead the Fusion SCM cut-over plan for FPP.',
+        'Lead the Fusion SCM cut-over plan for PKG.',
         -36,
         'COMPLETED',
         [DM(2172, 'APPROVED', -36), HR('APPROVED', 2514, -35)],

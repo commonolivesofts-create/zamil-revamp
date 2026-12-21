@@ -22,8 +22,8 @@ import { Dialog, DialogActions, Feedback, Field } from './AdminUi.jsx'
 // create operations: module (code, name, description, display order),
 // resource in a module (code, name, description) and actions on a resource
 // (standard codes from config/registry/actions.js, created one at a time).
-// Codes are permanent; there is no rename or delete. Nothing is granted to a
-// role or user.
+// Codes cannot be renamed. Inactive entries can be deleted from the catalogue
+// when no child records, role grants or user overrides reference them.
 const KINDS = Object.freeze({
   module: { title: 'Add a module', codeLabel: 'Module code', max: 60, named: true },
   resource: { title: 'Add a resource', codeLabel: 'Resource code', max: 80, named: true },

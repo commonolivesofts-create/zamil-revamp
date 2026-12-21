@@ -63,7 +63,7 @@ describe('Ideas API permissions (HR.IDEAS)', () => {
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.deepEqual(
       ok.body.data.map((item) => item.name),
-      ['IPP BU', 'FPP BU'],
+      ['AAP BU', 'PKG BU'],
     );
   });
 

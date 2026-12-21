@@ -46,6 +46,8 @@ const REFUSALS = Object.freeze({
 
 const isUniqueViolation = (error) =>
   error?.errorNum === 1 || /ORA-00001/.test(error?.message ?? '');
+const isForeignKeyViolation = (error) =>
+  error?.errorNum === 2292 || /ORA-02292/.test(error?.message ?? '');
 
 export function createRbacService({
   repository = defaultRepository,
@@ -97,6 +99,24 @@ export function createRbacService({
       if (uniqueMessage && isUniqueViolation(error)) throw conflict(uniqueMessage);
       throw error;
     }
+  }
+
+  /** Runs a bounded batch and writes each audit event in the same transaction. */
+  async function changeMany(actor, context, work) {
+    return withTransaction(POOLS.LOW, async (connection) => {
+      const result = await work(connection);
+      for (const event of result.audits) {
+        await auditService.record(connection, {
+          outcome: AUDIT_OUTCOMES.SUCCESS,
+          actorType: ACTOR_TYPES.USER,
+          actorUserId: actor.userId,
+          subjectUserId: actor.userId,
+          context,
+          ...event,
+        });
+      }
+      return result.value;
+    });
   }
 
   /** A refusal found by the re-check inside the write transaction (see recheck()). */
@@ -290,6 +310,56 @@ export function createRbacService({
       return loadRole(roleId);
     },
 
+    async deleteRole(actor, roleId, context) {
+      const role = await loadRole(roleId);
+      await assertRoleChangeable(actor, role, context);
+
+      let deleted;
+      try {
+        deleted = await change(actor, context, async (c) => {
+          const outcome = await repository.deleteRole(c, { roleId });
+          if (outcome.status === 'NOT_FOUND') throw notFound('role');
+          if (outcome.status === 'ACTIVE') {
+            throw conflict('Only inactive roles can be deleted.');
+          }
+          if (outcome.status === 'REFERENCED') {
+            const references = [
+              outcome.userAssignments > 0 &&
+                `${outcome.userAssignments} active user-role assignment${outcome.userAssignments === 1 ? '' : 's'}`,
+              outcome.permissionGrants > 0 &&
+                `${outcome.permissionGrants} active role-permission grant${outcome.permissionGrants === 1 ? '' : 's'}`,
+            ].filter(Boolean);
+            throw conflict(
+              `This role still has ${references.join(' and ')}; revoke or unassign them before deleting it.`,
+            );
+          }
+
+          return {
+            value: true,
+            audit: {
+              eventCode: AUDIT_EVENTS.RBAC_CATALOG_CHANGED,
+              target: { type: 'ROLE', id: roleId },
+              reasonCode: 'ROLE_DELETED',
+              details: {
+                roleCode: role.roleCode,
+                removedInactiveUserAssignments: outcome.removedReferences?.userAssignments ?? 0,
+                removedInactivePermissionGrants: outcome.removedReferences?.permissionGrants ?? 0,
+              },
+            },
+          };
+        });
+      } catch (error) {
+        if (isForeignKeyViolation(error)) {
+          throw conflict(
+            'This role still has active user assignments or permission grants. Revoke or unassign them before deleting it.',
+          );
+        }
+        throw error;
+      }
+
+      return { roleId, deleted };
+    },
+
     // --- Permission catalogue ------------------------------------------------------------------
     getCatalog: () => read((c) => repository.listCatalog(c)),
 
@@ -420,6 +490,198 @@ export function createRbacService({
       return { [`${entity.toLowerCase()}Id`]: id, isActive, changed };
     },
 
+    /** Deletes an inactive catalog entry; permission deletion also removes all linked grants and overrides. */
+    async deleteCatalogEntry(actor, entity, id, context) {
+      const lookup = {
+        MODULE: () => read((c) => repository.findModule(c, id)),
+        RESOURCE: () => read((c) => repository.findResource(c, id)),
+        PERMISSION: () => read((c) => repository.findPermission(c, id)),
+      }[entity];
+      if (!lookup) throw new Error(`Unsupported catalogue entity ${entity}`);
+
+      const item = await lookup();
+      if (!item) throw notFound(entity.toLowerCase());
+      const target = { type: entity === 'MODULE' ? 'APP_MODULE' : entity, id };
+      if (isSecurityModule(item.moduleCode)) {
+        await refuse(actor, 'PROTECTED_CATALOG', context, { target });
+      }
+
+      let result;
+      try {
+        result = await change(actor, context, async (c) => {
+          const outcome = await repository.deleteCatalogEntry(c, { entity, id });
+          if (outcome.status === 'NOT_FOUND') throw notFound(entity.toLowerCase());
+          if (outcome.status === 'ACTIVE') {
+            throw conflict(`Only inactive ${entity.toLowerCase()} entries can be deleted.`);
+          }
+          if (outcome.status === 'REFERENCED') {
+            throw conflict(
+              `This ${entity.toLowerCase()} still has ${outcome.references}; remove them before deleting it.`,
+            );
+          }
+
+          const details =
+            entity === 'PERMISSION'
+              ? {
+                  permission: permissionLabel({
+                    moduleCode: outcome.entry.moduleCode,
+                    resourceCode: outcome.entry.resourceCode,
+                    actionCode: outcome.entry.actionCode,
+                  }),
+                  removedRoleGrantCount: outcome.removedReferences?.roleGrants ?? 0,
+                  removedUserOverrideCount: outcome.removedReferences?.userOverrides ?? 0,
+                }
+              : entity === 'RESOURCE'
+                ? {
+                    moduleCode: outcome.entry.moduleCode,
+                    resourceCode: outcome.entry.resourceCode,
+                  }
+                : { moduleCode: outcome.entry.moduleCode };
+
+          return {
+            value: true,
+            audit: {
+              eventCode: AUDIT_EVENTS.RBAC_CATALOG_CHANGED,
+              target,
+              reasonCode: `${entity}_DELETED`,
+              details,
+            },
+          };
+        });
+      } catch (error) {
+        if (isForeignKeyViolation(error)) {
+          throw conflict('This catalogue entry still has dependent records and cannot be deleted.');
+        }
+        throw error;
+      }
+
+      return { [`${entity.toLowerCase()}Id`]: id, deleted: result };
+    },
+
+    /** Applies a bounded bulk deactivation or deletion to the explicitly selected entries. */
+    async bulkCatalogChange(actor, { action, entries }, context) {
+      const items = await read(async (c) => {
+        const result = [];
+        for (const entry of entries) {
+          const lookup = {
+            MODULE: () => repository.findModule(c, entry.id),
+            RESOURCE: () => repository.findResource(c, entry.id),
+            PERMISSION: () => repository.findPermission(c, entry.id),
+          }[entry.entity];
+          const item = await lookup();
+          if (!item) throw notFound(entry.entity.toLowerCase());
+          result.push({ ...entry, item });
+        }
+        return result;
+      });
+
+      for (const entry of items) {
+        if (isSecurityModule(entry.item.moduleCode)) {
+          await refuse(actor, 'PROTECTED_CATALOG', context, {
+            target: {
+              type: entry.entity === 'MODULE' ? 'APP_MODULE' : entry.entity,
+              id: entry.id,
+            },
+          });
+        }
+      }
+
+      if (action === 'DEACTIVATE') {
+        return changeMany(actor, context, async (c) => {
+          const audits = [];
+          const changedEntries = [];
+          for (const entry of items) {
+            const changed = await repository.setActive(c, {
+              entity: entry.entity,
+              id: entry.id,
+              isActive: false,
+              actorUserId: actor.userId,
+            });
+            if (!changed) continue;
+            changedEntries.push({ entity: entry.entity, id: entry.id });
+            audits.push({
+              eventCode: AUDIT_EVENTS.RBAC_CATALOG_CHANGED,
+              target: {
+                type: entry.entity === 'MODULE' ? 'APP_MODULE' : entry.entity,
+                id: entry.id,
+              },
+              reasonCode: `${entry.entity}_DEACTIVATED`,
+            });
+          }
+          return {
+            value: { action, changedCount: changedEntries.length, changedEntries },
+            audits,
+          };
+        });
+      }
+
+      const deleteOrder = { PERMISSION: 0, RESOURCE: 1, MODULE: 2 };
+      const ordered = [...items].sort(
+        (left, right) => deleteOrder[left.entity] - deleteOrder[right.entity],
+      );
+      try {
+        return await changeMany(actor, context, async (c) => {
+          const audits = [];
+          const deletedEntries = [];
+          for (const entry of ordered) {
+            const outcome = await repository.deleteCatalogEntry(c, {
+              entity: entry.entity,
+              id: entry.id,
+            });
+            if (outcome.status === 'NOT_FOUND') throw notFound(entry.entity.toLowerCase());
+            if (outcome.status === 'ACTIVE') {
+              throw conflict(`Only inactive ${entry.entity.toLowerCase()} entries can be deleted.`);
+            }
+            if (outcome.status === 'REFERENCED') {
+              throw conflict(
+                `This ${entry.entity.toLowerCase()} still has ${outcome.references}; remove them before deleting it.`,
+              );
+            }
+
+            const details =
+              entry.entity === 'PERMISSION'
+                ? {
+                    permission: permissionLabel({
+                      moduleCode: outcome.entry.moduleCode,
+                      resourceCode: outcome.entry.resourceCode,
+                      actionCode: outcome.entry.actionCode,
+                    }),
+                    removedRoleGrantCount: outcome.removedReferences?.roleGrants ?? 0,
+                    removedUserOverrideCount: outcome.removedReferences?.userOverrides ?? 0,
+                  }
+                : entry.entity === 'RESOURCE'
+                  ? {
+                      moduleCode: outcome.entry.moduleCode,
+                      resourceCode: outcome.entry.resourceCode,
+                    }
+                  : { moduleCode: outcome.entry.moduleCode };
+
+            deletedEntries.push({ entity: entry.entity, id: entry.id });
+            audits.push({
+              eventCode: AUDIT_EVENTS.RBAC_CATALOG_CHANGED,
+              target: {
+                type: entry.entity === 'MODULE' ? 'APP_MODULE' : entry.entity,
+                id: entry.id,
+              },
+              reasonCode: `${entry.entity}_DELETED`,
+              details,
+            });
+          }
+          return {
+            value: { action, changedCount: deletedEntries.length, changedEntries: deletedEntries },
+            audits,
+          };
+        });
+      } catch (error) {
+        if (isForeignKeyViolation(error)) {
+          throw conflict(
+            'A selected catalogue entry still has dependent records and cannot be deleted.',
+          );
+        }
+        throw error;
+      }
+    },
+
     // --- Role permissions --------------------------------------------------------------------------
     async listRolePermissions(roleId) {
       await loadRole(roleId);
@@ -486,6 +748,66 @@ export function createRbacService({
         };
       });
       return { roleId, permissionId, granted: false, changed };
+    },
+
+    async bulkRevokeRolePermissions(actor, roleId, permissionIds, context) {
+      const role = await loadRole(roleId);
+      const permissions = await read(async (c) => {
+        const result = [];
+        for (const permissionId of permissionIds) {
+          const permission = await repository.findPermission(c, permissionId);
+          if (!permission) throw notFound('permission');
+          result.push(permission);
+        }
+        return result;
+      });
+
+      if (
+        role.roleCode === SUPER &&
+        permissions.some((permission) => isSecurityModule(permission.moduleCode))
+      ) {
+        await refuse(actor, 'PROTECTED_ROLE', context, { target: { type: 'ROLE', id: roleId } });
+      }
+      await assertRoleGrantsChangeable(actor, role, context);
+      if (
+        !isZaid(actor) &&
+        permissions.some((permission) => isSecurityModule(permission.moduleCode))
+      ) {
+        await refuse(actor, 'SUPER_ADMINISTRATOR_ONLY', context, {
+          target: { type: 'ROLE', id: roleId },
+        });
+      }
+
+      return changeMany(actor, context, async (c) => {
+        await repository.lockRole(c, roleId);
+        const audits = [];
+        const changedPermissionIds = [];
+        for (let index = 0; index < permissionIds.length; index += 1) {
+          const permissionId = permissionIds[index];
+          const permission = permissions[index];
+          const revoked = await repository.revokeRolePermission(c, {
+            roleId,
+            permissionId,
+            actorUserId: actor.userId,
+          });
+          if (!revoked) continue;
+          changedPermissionIds.push(permissionId);
+          audits.push({
+            eventCode: AUDIT_EVENTS.RBAC_PERMISSION_REVOKED,
+            target: { type: 'ROLE', id: roleId },
+            details: { roleCode: role.roleCode, permission: permissionLabel(permission) },
+          });
+        }
+        return {
+          value: {
+            roleId,
+            changedCount: changedPermissionIds.length,
+            unchangedCount: permissionIds.length - changedPermissionIds.length,
+            changedPermissionIds,
+          },
+          audits,
+        };
+      });
     },
 
     // --- User roles --------------------------------------------------------------------------------

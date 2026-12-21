@@ -18,10 +18,10 @@ Sources: `C:\xampp\htdocs\zpil_codebase\pmform_codebase\controllers\Visa.php`, `
 |---|---|---|
 | Save | Inserts a `XX_BUS_VISA_HEADER` row with `STATUS='DRAFT'`; request documents are rows in `XX_BUS_VISA_DOCS`. The request reference is built from division and `HEADER_ID`. | `Visa_model::Add_form` |
 | Submit guard | Blocks a new workflow when status is `APPROVED`, `Approved`, `Accepted`, `Inprocess`, or `INPROCESS`. Rejected records can be submitted again. | `visa_flow.php::submit` |
-| Level 1 | Direct manager of the **request creator**, resolved from `CREATED_BY` using the employee's `SUPERVISOR_NAME`. If no manager row matches, the resolver falls back to `AL ESSA, SAAD` (`saad.alessa@zamilplastic.com`). | `visa_flow.php::submit`; `Data_model::direct_manager_from_user_id` |
-| Level 2 | `SAEED, MUHANNAD` (`Mohannad@zamilplastic.com`), hard-coded in the level resolver. | `Data_model::Get_DM_DIRECTOR_GM_HR` |
-| Level 3 | `Alsulaim, Bader` (`bader.alsulaim@zamilplastic.com`), hard-coded in the level resolver. | Same |
-| Level 4 | `AL ESSA, SAAD` (`saad.alessa@zamilplastic.com`), hard-coded in the level resolver. | Same |
+| Level 1 | Direct manager of the **request creator**, resolved from `CREATED_BY` using the employee's `SUPERVISOR_NAME`. If no manager row matches, the resolver falls back to `TEST, APPROVER` (`test.hr@example.invalid`). | `visa_flow.php::submit`; `Data_model::direct_manager_from_user_id` |
+| Level 2 | `TEST, DIRECTOR` (`test.director@example.invalid`), hard-coded in the level resolver. | `Data_model::Get_DM_DIRECTOR_GM_HR` |
+| Level 3 | `Test, Supervisor` (`test.supervisor@example.invalid`), hard-coded in the level resolver. | Same |
+| Level 4 | `TEST, APPROVER` (`test.hr@example.invalid`), hard-coded in the level resolver. | Same |
 | Sequence | Four sequential approval steps (`last_step=4`). Each approval sends the request to the next numbered step. | `visa_flow.php::submit`, `::workflow` |
 | In-process status | Writes `INPROCESS` after the first task is created. Intermediate approvals leave the request in process. | `visa_flow.php::submit`, `::workflow`; `Visa_model::updateRequestStatus` |
 | Final approval | The fourth approval writes `APPROVED`, closes the workflow, and emails the requester. The legacy code also CCs a fixed address; confirm that recipient with HR before adding an FYI in V2. | `visa_flow.php::workflow` |
@@ -33,7 +33,7 @@ Important differences and risks:
 
 - **Three fixed recipients are source literals.** They may be former employees or no longer own those decisions. Do not copy their names into V2 without HR confirmation and a live account check.
 - **Manager source is the requester.** The visitor named on the request is not the person whose supervisor starts the route. Map the authenticated creator (`CREATED_BY`) as the V2 requester.
-- **The legacy manager fallback duplicates level 4.** If the requester's manager cannot be found, CI3 assigns `AL ESSA, SAAD` at level 1; that person is also the fixed level-4 approver. V2 should stop on a missing manager unless HR explicitly approves this fallback. If approved, preserve the two separate levels unless HR decides to remove the duplicate approval.
+- **The legacy manager fallback duplicates level 4.** If the requester's manager cannot be found, CI3 assigns `TEST, APPROVER` at level 1; that person is also the fixed level-4 approver. V2 should stop on a missing manager unless HR explicitly approves this fallback. If approved, preserve the two separate levels unless HR decides to remove the duplicate approval.
 - **No deduplication is visible in the four-step sequence.** Keep all four levels unless HR approves a duplicate-approver policy.
 - **`ACCEPTED` is compatibility data.** The active legacy final-approval branch writes `APPROVED`; the submit guard and current report also recognize historical `Accepted` values. Do not make `ACCEPTED` the V2 terminal status.
 - **Old step columns are not V2 history.** The current revamp repository reads these legacy workflow columns but does not write them. V2 should keep its own request history; any synchronization of the old columns needs a form integration change.
@@ -271,9 +271,9 @@ Add four sequential levels, keeping the legacy requester-based route:
 | 3 | GM approver | **Named employee** or HR-maintained role, verified against the live database |
 | 4 | HR final approver | **Named employee** or HR-maintained role, verified against the live database |
 
-CI3 has no approver lookup type for levels 2–4. It hard-codes `SAEED, MUHANNAD`, `Alsulaim, Bader`, and `AL ESSA, SAAD` as people. Ask HR to confirm who owns the DGM, GM, and final HR decisions now. In the Approval tab, choose each confirmed employee or a maintained role; use **Check live approver** and confirm the displayed person has an active V2 account. If HR provides a lookup instead, use the exact lookup type/code they verify in the live database—do not invent one from the old source.
+CI3 has no approver lookup type for levels 2–4. It hard-codes `TEST, DIRECTOR`, `Test, Supervisor`, and `TEST, APPROVER` as people. Ask HR to confirm who owns the DGM, GM, and final HR decisions now. In the Approval tab, choose each confirmed employee or a maintained role; use **Check live approver** and confirm the displayed person has an active V2 account. If HR provides a lookup instead, use the exact lookup type/code they verify in the live database—do not invent one from the old source.
 
-Keep all four levels. The legacy route does not show duplicate-level skipping; leave automatic duplicate skipping off unless HR explicitly approves collapsing adjacent approvals. By default, a missing level-1 manager should stop with a visible check. The legacy fallback is `AL ESSA, SAAD`, who also appears at level 4; add that fallback only if HR explicitly approves it and V2 supports the required configuration. Simulate the missing-manager case and confirm the expected behavior.
+Keep all four levels. The legacy route does not show duplicate-level skipping; leave automatic duplicate skipping off unless HR explicitly approves collapsing adjacent approvals. By default, a missing level-1 manager should stop with a visible check. The legacy fallback is `TEST, APPROVER`, who also appears at level 4; add that fallback only if HR explicitly approves it and V2 supports the required configuration. Simulate the missing-manager case and confirm the expected behavior.
 
 ### Rules tab
 

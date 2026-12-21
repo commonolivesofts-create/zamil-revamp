@@ -1,6 +1,7 @@
 // Reads and validates the environment once at start-up; refuses to start on a bad value.
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { originOf } from '@zamil/hub-kit/web-app';
 import { z } from 'zod';
 import { REPO_ROOT, fromRepoRoot } from './paths';
 
@@ -23,7 +24,7 @@ const envSchema = z
     DB_CONNECT_STRING: z.string().optional(),
     DB_WALLET_DIR: z.string().optional(),
     DB_WALLET_PASSWORD: z.string().optional(),
-    DB_POOL_MIN: z.coerce.number().int().min(0).default(1),
+    DB_POOL_MIN: z.coerce.number().int().min(0).default(2),
     DB_POOL_MAX: z.coerce.number().int().min(1).default(6),
     /** Every TrainingHub object in the shared schema starts with this prefix. */
     DB_OBJECT_PREFIX: z
@@ -45,12 +46,11 @@ const envSchema = z
     FUSION_SYNC_HOUR: z.coerce.number().int().min(0).max(23).default(2),
     /** Refuse a sync that would deactivate more than this share of active employees. */
     FUSION_SYNC_MAX_DROP: z.coerce.number().min(0).max(1).default(0.2),
-    BOOTSTRAP_ADMINS: z.string().default(''),
     JOBS_ENABLED: z.stringbool().default(true),
 
     AUTH_PROVIDER: z.enum(['local']).default('local'),
     DEV_QUICK_LOGIN: z.stringbool().default(true),
-    /** SSO calls the host API server-side; omitted in production to keep local sign-in available. */
+    /** SSO calls the host API server-side. Required in production: TrainingHub signs in only through Zamil. */
     ZAMIL_AUTH_API_BASE_URL: z.url().optional(),
     ZAMIL_AUTH_SESSION_COOKIE_NAME: z
       .string()
@@ -58,9 +58,16 @@ const envSchema = z
       .default('__Host-zr_session'),
     ZAMIL_AUTH_COOKIE_SECURE: z.stringbool().default(true),
     ZAMIL_AUTH_COOKIE_SAMESITE: z.enum(['lax', 'strict']).default('lax'),
-    /** First-login password for local accounts created on sync (must be changed at first sign-in). */
-    INITIAL_PASSWORD: z.string().min(8).optional(),
-    BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
+    /**
+     * Require TRAINING_HUB.HUB:VIEW from Security Administration for Zamil sign-in (default true).
+     * Set false only for the rollout window before the access role is granted; logged at startup.
+     */
+    ZAMIL_HUB_ACCESS_ENFORCED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
+    /** The Zamil app's login URL; its origin is the page's extra connect-src (Workflow Manager V2 calls). */
+    VITE_ZAMIL_LOGIN_URL: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     const need = (keys: (keyof typeof env)[], when: string) => {
@@ -83,6 +90,7 @@ const envSchema = z
         ctx.addIssue({ code: 'custom', path: ['DATA_MODE'], message: 'must be oracle in production' });
       if (env.DEV_QUICK_LOGIN)
         ctx.addIssue({ code: 'custom', path: ['DEV_QUICK_LOGIN'], message: 'must be false in production' });
+      need(['ZAMIL_AUTH_API_BASE_URL'], 'NODE_ENV=production (sign-in is Zamil SSO only)');
       if (env.ZAMIL_AUTH_API_BASE_URL && new URL(env.ZAMIL_AUTH_API_BASE_URL).protocol !== 'https:') {
         ctx.addIssue({
           code: 'custom',
@@ -143,17 +151,18 @@ export interface AppConfig {
     syncHour: number;
     maxDrop: number;
   };
-  bootstrapAdmins: string[];
+  /** Extra fetch origins the built web page may call (its CSP connect-src). */
+  webConnectSrc: string[];
   jobsEnabled: boolean;
   auth: {
     quickLogin: boolean;
-    initialPassword?: string;
-    bcryptCost: number;
     zamil: {
       apiBaseUrl?: string;
       sessionCookieName: string;
       cookieSecure: boolean;
       cookieSameSite: 'lax' | 'strict';
+      /** Require TRAINING_HUB.HUB:VIEW (packages/hub-kit). */
+      enforceHubAccess: boolean;
     };
   };
 }
@@ -207,14 +216,11 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       syncHour: e.FUSION_SYNC_HOUR,
       maxDrop: e.FUSION_SYNC_MAX_DROP,
     },
-    bootstrapAdmins: e.BOOTSTRAP_ADMINS.split(',')
-      .map((s) => s.trim())
-      .filter(Boolean),
+    webConnectSrc: [originOf(e.VITE_ZAMIL_LOGIN_URL)].filter((o): o is string => Boolean(o)),
     jobsEnabled: e.JOBS_ENABLED && e.NODE_ENV !== 'test',
     auth: {
-      quickLogin: e.DEV_QUICK_LOGIN,
-      initialPassword: e.INITIAL_PASSWORD,
-      bcryptCost: e.BCRYPT_COST,
+      // Quick login lists employee identities, so it is limited to the localhost profile.
+      quickLogin: e.APP_ENV !== 'test' && e.DEV_QUICK_LOGIN,
       zamil: {
         apiBaseUrl:
           e.ZAMIL_AUTH_API_BASE_URL?.replace(/\/+$/, '') ??
@@ -222,6 +228,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
         sessionCookieName: e.ZAMIL_AUTH_SESSION_COOKIE_NAME,
         cookieSecure: e.ZAMIL_AUTH_COOKIE_SECURE,
         cookieSameSite: e.ZAMIL_AUTH_COOKIE_SAMESITE,
+        enforceHubAccess: e.ZAMIL_HUB_ACCESS_ENFORCED,
       },
     },
   };

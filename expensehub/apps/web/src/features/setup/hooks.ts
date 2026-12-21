@@ -8,6 +8,8 @@ import {
   employeeRefListSchema,
   expenseTypeListSchema,
   expenseTypeSchema,
+  buScopeListSchema,
+  buScopeSchema,
   roleAssignmentListSchema,
   roleAssignmentSchema,
   setupHistoryListSchema,
@@ -16,6 +18,7 @@ import {
   type ApprovalRuleCreate,
   type ApprovalRuleUpdate,
   type AuditRuleCode,
+  type BuScopeCreate,
   type ExpenseTypeCreate,
   type ExpenseTypeUpdate,
   type RoleAssignmentCreate,
@@ -30,6 +33,7 @@ export const setupKeys = {
   approvalRules: ['setup', 'approval-rules'] as const,
   auditRules: ['setup', 'audit-rules'] as const,
   roles: ['setup', 'roles'] as const,
+  buScope: ['setup', 'bu-scope'] as const,
   history: (table?: SetupTable) => ['setup', 'history', table ?? 'all'] as const,
 };
 
@@ -175,6 +179,24 @@ export const useEndRole = () =>
     (assignmentId: number) =>
       api(`/setup/role-assignments/${assignmentId}`, roleAssignmentSchema, { method: 'DELETE' }),
     setupKeys.roles,
+  );
+
+export const useBuScopes = () =>
+  useQuery({
+    queryKey: setupKeys.buScope,
+    queryFn: ({ signal }) => api('/setup/bu-scope', buScopeListSchema, { signal }),
+  });
+
+export const useAddBuScope = () =>
+  useSetupMutation(
+    (body: BuScopeCreate) => api('/setup/bu-scope', buScopeSchema, { method: 'POST', body }),
+    setupKeys.buScope,
+  );
+
+export const useRemoveBuScope = () =>
+  useSetupMutation(
+    (scopeId: number) => api(`/setup/bu-scope/${scopeId}`, buScopeSchema, { method: 'DELETE' }),
+    setupKeys.buScope,
   );
 
 export const useEmployeeSearch = (q: string) =>

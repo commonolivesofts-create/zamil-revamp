@@ -7,6 +7,7 @@ import { DEMO_USERS } from './demo-users';
 import {
   APPROVAL_RULES,
   AUDIT_RULES,
+  BU_SCOPES,
   EXPENSE_TYPES,
   ROLE_ASSIGNMENTS,
   ROLE_START_DATE,
@@ -25,13 +26,11 @@ export interface SeedSummary {
 
 export interface SeedOptions {
   now?: Date;
-  /** bcrypt hash of DEV_PASSWORD for all demo users; null = no password (set via reset link). */
-  passwordHash?: string | null;
 }
 
 export async function seedDatabase(
   data: DataLayer,
-  { now = new Date(), passwordHash = null }: SeedOptions = {},
+  { now = new Date() }: SeedOptions = {},
 ): Promise<SeedSummary> {
   const master = loadMockMasterData(now.toISOString());
 
@@ -73,12 +72,16 @@ export async function seedDatabase(
       );
     }
 
-    // Demo users (D-35) share DEV_PASSWORD so password sign-in can be tested too.
+    for (const [personNumber, businessUnit] of BU_SCOPES) {
+      await r.buScopes.insert({ personId: await personId(personNumber), businessUnit }, SYSTEM);
+    }
+
+    // Demo users (D-35). Sign-in is the Zamil session, or the dev quick login.
     for (const demo of DEMO_USERS) {
       await r.users.insert(
         {
           personId: await personId(demo.personNumber),
-          passwordHash,
+          passwordHash: null,
           failedAttempts: 0,
           lockedUntil: null,
           lastLoginAt: null,
@@ -93,12 +96,13 @@ export async function seedDatabase(
     // One Quick Pay already invoiced and paid in Fusion (FR-QP-04 edge case).
     const paidQuickPay = await r.quickPays.getByFusionKey(300000040003, 300000041003);
     if (!paidQuickPay) throw new Error('Seed: Quick Pay 300000040003/300000041003 missing');
-    const seq = await r.sequences.next(`QP-${paidQuickPay.businessUnit}-2026`);
+    // This fixture represents an invoice already issued in Fusion under the former BU name.
+    const seq = await r.sequences.next('QP-IPP-2026');
     await r.quickPayInvoices.insert(
       {
         quickPayId: paidQuickPay.quickPayId,
         status: 'PAID',
-        invoiceNumber: `QP-${paidQuickPay.businessUnit}-2026-${String(seq).padStart(6, '0')}`,
+        invoiceNumber: `QP-IPP-2026-${String(seq).padStart(6, '0')}`,
         fusionInvoiceId: 300000050001,
         fusionStatus: 'Paid',
         paymentRef: 'PAY-2026-004512',

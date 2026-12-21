@@ -1,26 +1,30 @@
-// Session middleware: verifies the at_session cookie, re-validates the host Zamil session (cached
-// 30 s in zamil-sso.ts) so signing out of Zamil ends access here too, and slides the idle expiry.
+// Session middleware: verifies the at_session cookie, re-validates the host Zamil session and the
+// caller's Security Administration permissions (cached 30 s in packages/hub-kit), so signing out of
+// Zamil or losing ATTENDANCE.HUB:VIEW ends access here too, and slides the idle expiry.
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
+import { NO_HUB_ACCESS } from '@zamil/hub-kit/permissions';
 import { SESSION_COOKIE } from '@attendance/shared';
-import type { ZamilAuthConfig } from '../config';
 import { AppError } from '../lib/errors';
 import type { SessionClaims, SessionService } from './session';
-import { resolveZamilIdentity, type ZamilIdentity } from './zamil-sso';
+import type { ZamilResolver } from './zamil';
 
 declare module 'express-serve-static-core' {
   interface Request {
     auth?: SessionClaims;
+    /** The caller's effective ATTENDANCE permission keys (Security Administration). */
+    permissions?: readonly string[];
   }
 }
 
-export type ZamilResolver = (req: Request, config: ZamilAuthConfig) => Promise<ZamilIdentity>;
+export const isNoHubAccess = (error: unknown): boolean =>
+  error instanceof AppError &&
+  (error.details as { reason?: unknown } | undefined)?.reason === NO_HUB_ACCESS;
 
 export function sessionMiddleware(deps: {
   sessions: SessionService;
-  zamil: ZamilAuthConfig;
-  resolveZamil?: ZamilResolver;
+  resolveZamil: ZamilResolver;
+  assertHubAccess: (context: Awaited<ReturnType<ZamilResolver>>) => void;
 }): RequestHandler {
-  const resolve = deps.resolveZamil ?? resolveZamilIdentity;
   return async (req: Request, res: Response, next: NextFunction) => {
     const token: unknown = req.cookies?.[SESSION_COOKIE];
     if (typeof token !== 'string' || token === '') return next();
@@ -32,12 +36,19 @@ export function sessionMiddleware(deps: {
     }
 
     try {
-      const zamil = await resolve(req, deps.zamil);
+      const zamil = await deps.resolveZamil(req);
       if (zamil.personNumber !== claims.employeeNumber) {
         deps.sessions.clear(res);
         return next();
       }
+      deps.assertHubAccess(zamil);
+      req.permissions = zamil.permissions;
     } catch (error) {
+      // Access withdrawn in Security Administration: end the session and say why (403).
+      if (isNoHubAccess(error)) {
+        deps.sessions.clear(res);
+        return next(error);
+      }
       // Zamil session gone or revoked: the attendance session ends with it.
       if (error instanceof AppError && error.httpStatus < 500) {
         deps.sessions.clear(res);

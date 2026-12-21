@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Product | ExpenseHub — employee expense claims for Zamil Plastic Industries (IPP, FPP, APP) |
+| Product | ExpenseHub — employee expense claims for Zamil Plastic Industries (AAP, PKG, APP) |
 | Owner | Zaid (IT) |
 | Version | 0.1 draft — 17 Oct 2026 |
 | Source | *ExpenseHub — Project Scope & Build Brief* (16 Oct 2026), prototype `expensehub.html` |
@@ -24,7 +24,7 @@ Employees at ZPI claim expenses on an Oracle form. ExpenseHub replaces that with
 
 **Success measures (phase 1)**
 - First real claim paid by Fusion from an ExpenseHub report (phase 1 exit).
-- 100 % of claims for IPP, FPP, APP submitted in ExpenseHub within 2 months of go-live.
+- 100 % of claims for AAP, PKG, APP submitted in ExpenseHub within 2 months of go-live.
 - 0 duplicate invoices in Fusion.
 - Median submit-to-paid time tracked on the Finance dashboard (baseline set in month 1).
 

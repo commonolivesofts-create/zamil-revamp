@@ -4,6 +4,7 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
+import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 import {
   Card,
@@ -217,7 +218,7 @@ function OverallEngagement({ resource, activeFilters, scopeLabel }) {
     <section
       className="zrv-hr-sv-overall"
       aria-label="Overall engagement score"
-      aria-busy={resource.status === 'loading' || undefined}
+      aria-busy={resource.status === 'loading' || resource.refreshing || undefined}
     >
       <Card
         index={0}
@@ -348,6 +349,10 @@ export default function SurveyReportPage() {
         </div>
       ) : base.status === 'ready' ? (
         <SurveyScope base={base.data} />
+      ) : base.status === 'loading' ? (
+        <div className="zrv-route-loading">
+          <ContentSkeleton variant="table" label={`Loading ${TITLE}`} pageChrome stats />
+        </div>
       ) : (
         <section className="zrv-ir-card zrv-hr-sv-pad">
           <ResourceState resource={base} label="report filters" empty="No report filters.">
@@ -383,6 +388,15 @@ function SurveyScope({ base }) {
   }
   if (questions.status !== 'ready' || lists.status !== 'ready') {
     const pending = questions.status !== 'ready' ? questions : lists
+    // First load of this questionnaire: the same report skeleton as the route
+    // fallback. A questionnaire change starts the report afresh by design.
+    if (pending.status === 'loading' && !pending.data) {
+      return (
+        <div className="zrv-route-loading">
+          <ContentSkeleton variant="table" label={`Loading ${TITLE}`} pageChrome stats />
+        </div>
+      )
+    }
     return (
       <section className="zrv-ir-card zrv-hr-sv-pad">
         <ResourceState
@@ -441,6 +455,7 @@ function SurveyReport({ questions, filters, scope, choices, onScope, years: vers
   const distribution = useResource(
     applied.question ? `hr-survey-dist:${scope}:${JSON.stringify(applied)}` : null,
     (signal) => surveyService.distribution(applied.question, applied, scope, { signal }),
+    { keepPreviousData: true },
   )
   const categoryFilter = {
     ...applied,
@@ -453,6 +468,7 @@ function SurveyReport({ questions, filters, scope, choices, onScope, years: vers
       : null,
     (signal) =>
       surveyService.categoryScore(categoryApplied.category, categoryFilter, scope, { signal }),
+    { keepPreviousData: true },
   )
   // Overall score: every section of the questionnaire; follows the applied demographics.
   const overallFilter = {
@@ -464,12 +480,14 @@ function SurveyReport({ questions, filters, scope, choices, onScope, years: vers
   const overall = useResource(
     `hr-survey-overall:${scope}:${JSON.stringify(overallFilter)}`,
     (signal) => surveyService.overall(overallFilter, scope, { signal }),
+    { keepPreviousData: true },
   )
   const yearwise = useResource(
     applied.question && yearsApplied.length
       ? `hr-survey-years:${applied.question}:${yearsApplied.join(',')}`
       : null,
     (signal) => surveyService.yearwise(applied.question, yearsApplied, { signal }),
+    { keepPreviousData: true },
   )
 
   const reportResources = [options, distribution, category, overall, yearwise]
@@ -602,7 +620,7 @@ function SurveyReport({ questions, filters, scope, choices, onScope, years: vers
       <section
         className="zrv-ir-overview"
         aria-label="Overview"
-        aria-busy={distribution.status === 'loading' || undefined}
+        aria-busy={distribution.status === 'loading' || distribution.refreshing || undefined}
       >
         <div className="zrv-ir-overview__slot">
           <Card

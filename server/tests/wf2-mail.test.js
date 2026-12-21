@@ -77,6 +77,19 @@ describe('V2 workflow e-mails (E5)', () => {
     assert.equal(context.fields.requester, '2172');
   });
 
+  it('displays historical business-unit labels as their renamed Fusion BU names', () => {
+    const context = runtimeContext(
+      {
+        snapshot: { values: { division: 'FPP BU', businessUnit: 'IPP' }, lines: [] },
+      },
+      {},
+      '',
+    );
+    assert.equal(context.fields.division, 'PKG BU');
+    assert.equal(context.fields.businessUnit, 'AAP BU');
+    assert.equal(context.values['request.businessUnit'], 'PKG BU');
+  });
+
   it('sends in the background without delaying the step (slow mail server)', async () => {
     const rows = new Map([['1', { outboxId: '1', status: 'PENDING', rowVersion: 1, to: ['a@x'] }]]);
     let release;
@@ -118,7 +131,7 @@ describe('V2 workflow e-mails (E5)', () => {
     assert.equal(delivery.sent.length, 0, 'nothing is sent before the form commits');
     const [queued] = f.wf2.state().outbox;
     assert.equal(queued.subject, 'Personnel Requisition 1 waits for you');
-    assert.match(queued.text, /Dear Mahmood User, Direct supervisor is yours\./);
+    assert.match(queued.text, /Dear Manager User, Direct supervisor is yours\./);
     assert.deepEqual(queued.to, [emailOf(f, 'mahmood')]);
     assert.deepEqual(await submission.sendQueued(result), { sent: 1, failed: 0 });
     assert.deepEqual(await submission.sendQueued(result), { sent: 0, failed: 0 }, 'already sent');

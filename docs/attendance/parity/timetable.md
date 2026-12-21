@@ -18,6 +18,11 @@ Legend: **Same** = as CI3 · **Fixed** = real CI3 bug corrected · **Design** = 
 
 > **Rule (2026-11-21):** only the design differs from CI3. Behaviour, access (no roles), defaults and
 > exports match CI3; the only exceptions are fixes for real CI3 bugs (marked **Fixed**).
+>
+> **Access changed (2026-12-16):** access no longer matches CI3. Each page and action now needs an
+> `ATTENDANCE.*` permission from Security Administration; the Manager View needs only
+> `ATTENDANCE.HUB:VIEW` (own team). Intended difference; see
+> [`docs/server/rbac-hubs.md`](../../server/rbac-hubs.md).
 
 ## Endpoints
 

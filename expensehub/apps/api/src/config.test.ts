@@ -77,6 +77,10 @@ describe('loadConfig', () => {
       ...base,
       NODE_ENV: 'production',
       DEV_QUICK_LOGIN: 'true',
+      APP_BASE_URL: 'https://expensehub.example.invalid',
+      NOTIFY_TRANSPORT: 'smtp',
+      SMTP_HOST: 'smtp.example.invalid',
+      SMTP_FROM: 'expensehub@example.invalid',
       DATA_MODE: 'oracle',
       DB_USER: 'EXPENSEHUB',
       DB_PASSWORD: 'x',
@@ -86,8 +90,15 @@ describe('loadConfig', () => {
       FUSION_BASE_URL: 'https://pod.fa.example.oraclecloud.com',
       FUSION_USER: 'u',
       FUSION_PASSWORD: 'p',
+      ZAMIL_AUTH_API_BASE_URL: 'https://zamil.example.com/api/v1',
     });
     expect(config.auth.devQuickLogin).toBe(false);
+  });
+
+  it('requires the Zamil sign-in server in production (no local passwords)', () => {
+    expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(
+      /ZAMIL_AUTH_API_BASE_URL/,
+    );
   });
 
   it('rejects unknown modes', () => {

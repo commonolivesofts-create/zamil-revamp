@@ -140,11 +140,11 @@ function OfferLetter({ form, language = 'bi', focusRow, printSource = false }) {
       </div>
       <footer className="zrv-offer-letter__signatures">
         <div>
-          <b>Saad Al Essa</b>
+          <b>Test HR Manager</b>
           <span>HR Manager</span>
         </div>
         <div>
-          <b>Bader Alsulaim</b>
+          <b>Test General Manager</b>
           <span>General Manager</span>
         </div>
         <div>

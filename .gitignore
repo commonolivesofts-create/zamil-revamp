@@ -43,6 +43,9 @@ coverage/
 # Runtime-stored requisition attachment uploads (README_personal_requisition_form.md §6)
 /server/attachments/
 
+# Read-only TEST database baselines (scripts/db-baseline.js); local evidence, never committed.
+/server/.db-baseline/
+
 # ==========================================
 # Reference specifications (owner-provided form guidelines)
 # ==========================================
@@ -60,10 +63,21 @@ CLAUDE.md
 client/.chrome-pagination-profile/
 
 # Generated browser captures and PDF verification exports; keep source and harness scripts only.
+# These files render live HR records (names, employee numbers, salary, passport/ID data), so they
+# must never be committed. They are produced locally and left untracked.
 client/.body.html
 client/.dom.html
 client/.page.png
 client/.idea-verify/
+client/.*.pdf
+client/.*.png
+client/.print*/
+client/.print6-verify/
+client/.rwd-verify/
+client/.trf-verify/
+client/client/
 client/.pagination-verify/**/*.pdf
 client/.pagination-verify/**/*.png
+client/.pagination-verify/**/*.jpg
+client/.pagination-verify/**/*.jpeg
 freebuff-chat-*.md

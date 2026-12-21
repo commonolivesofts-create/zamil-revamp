@@ -11,8 +11,9 @@ import {
   type ShiftDetailRow,
   type ShiftFilters,
   type ShiftRow,
+  PERMISSIONS,
 } from '@attendance/shared';
-import { requireAuth } from '../../auth/middleware';
+import { requireAnyPermission, requirePermission } from '../../auth/permissions';
 import { dash, dMY, dMYTime, type CsvExport } from '../../lib/csv';
 import { AppError } from '../../lib/errors';
 import { body, uuidParam } from '../http';
@@ -64,6 +65,7 @@ export function shiftRoutes(deps: {
   router.use(
     reportRoutes({
       path: '/shifts',
+      permissions: { view: PERMISSIONS.SHIFTS_VIEW, export: PERMISSIONS.SHIFTS_VIEW },
       listSchema: shiftListQuerySchema,
       repository: deps.list,
       csv: { ...SHIFT_EXPORT, exportSchema: shiftExportQuerySchema },
@@ -72,29 +74,39 @@ export function shiftRoutes(deps: {
   router.use(
     reportRoutes({
       path: '/shift-details',
+      permissions: { view: PERMISSIONS.SHIFTS_VIEW },
       listSchema: shiftDetailListQuerySchema,
       repository: deps.weekList,
     }),
   );
 
-  router.get('/shifts/choices', requireAuth, async (_req, res) => {
-    res.json(await deps.shifts.choices());
-  });
+  router.get(
+    '/shifts/choices',
+    requireAnyPermission(
+      PERMISSIONS.SHIFTS_VIEW,
+      PERMISSIONS.TIMETABLES_VIEW,
+      PERMISSIONS.OCCASIONS_VIEW,
+      PERMISSIONS.TIMESHEET_VIEW,
+    ),
+    async (_req, res) => {
+      res.json(await deps.shifts.choices());
+    },
+  );
 
-  router.get('/shifts/:uuid', requireAuth, async (req, res) => {
+  router.get('/shifts/:uuid', requirePermission(PERMISSIONS.SHIFTS_VIEW), async (req, res) => {
     const shift = await deps.shifts.findByUuid(uuidParam(req, NOT_FOUND));
     if (!shift) throw new AppError('NOT_FOUND', NOT_FOUND);
     res.json(shift);
   });
 
-  router.post('/shifts', requireAuth, async (req, res) => {
+  router.post('/shifts', requirePermission(PERMISSIONS.SHIFTS_MANAGE), async (req, res) => {
     const input = body(shiftInputSchema, req);
     if (await deps.shifts.nameExists(input.shiftName)) throw duplicateName();
     const shift = await deps.shifts.insert(input);
     res.status(201).json({ message: 'Shift added successfully.', shift });
   });
 
-  router.put('/shifts/:uuid', requireAuth, async (req, res) => {
+  router.put('/shifts/:uuid', requirePermission(PERMISSIONS.SHIFTS_MANAGE), async (req, res) => {
     const uuid = uuidParam(req, NOT_FOUND);
     const input = body(shiftInputSchema, req);
     if (await deps.shifts.nameExists(input.shiftName, uuid)) throw duplicateName();
@@ -106,25 +118,33 @@ export function shiftRoutes(deps: {
     });
   });
 
-  router.delete('/shifts/:uuid', requireAuth, async (req, res) => {
+  router.delete('/shifts/:uuid', requirePermission(PERMISSIONS.SHIFTS_MANAGE), async (req, res) => {
     await deps.shifts.remove(uuidParam(req, NOT_FOUND));
     res.json({ message: 'Shift deleted successfully.' });
   });
 
-  router.get('/shift-details/:uuid', requireAuth, async (req, res) => {
-    res.json(await deps.shifts.week(uuidParam(req, 'Selected shift was not found.')));
-  });
+  router.get(
+    '/shift-details/:uuid',
+    requirePermission(PERMISSIONS.SHIFTS_VIEW),
+    async (req, res) => {
+      res.json(await deps.shifts.week(uuidParam(req, 'Selected shift was not found.')));
+    },
+  );
 
-  router.put('/shift-details/:uuid', requireAuth, async (req, res) => {
-    const uuid = uuidParam(req, 'Selected shift was not found.');
-    const input = body(shiftWeekInputSchema, req);
-    const { existed } = await deps.shifts.saveWeek(uuid, input);
-    res.json({
-      message: existed
-        ? 'Shift details updated successfully.'
-        : 'Shift details saved successfully.',
-    });
-  });
+  router.put(
+    '/shift-details/:uuid',
+    requirePermission(PERMISSIONS.SHIFTS_MANAGE),
+    async (req, res) => {
+      const uuid = uuidParam(req, 'Selected shift was not found.');
+      const input = body(shiftWeekInputSchema, req);
+      const { existed } = await deps.shifts.saveWeek(uuid, input);
+      res.json({
+        message: existed
+          ? 'Shift details updated successfully.'
+          : 'Shift details saved successfully.',
+      });
+    },
+  );
 
   return router;
 }

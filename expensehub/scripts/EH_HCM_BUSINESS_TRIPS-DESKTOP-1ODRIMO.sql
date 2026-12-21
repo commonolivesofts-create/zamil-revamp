@@ -19,9 +19,9 @@ WITH params AS (
     FROM dual
 ),
 bu_map AS (                                                    -- EDIT: Fusion BU names
- SELECT 'IPP BU' AS bu_name, 'IPP' AS bu_code FROM dual UNION ALL
-  SELECT 'FPP BU', AS bu_name           'FPP'    AS bu_code        FROM dual UNION ALL
-  SELECT 'APP BU', AS bu_name           'APP'    AS bu_code        FROM dual
+ SELECT 'AAP BU' AS bu_name, 'AAP' AS bu_code FROM dual UNION ALL
+  SELECT 'PKG BU',            'PKG'            FROM dual UNION ALL
+  SELECT 'APP BU',            'APP'            FROM dual
 ),
 trips AS (
   SELECT apae.per_absence_entry_id,
@@ -42,7 +42,7 @@ trips AS (
    WHERE apae.approval_status_cd = 'APPROVED'
      AND NVL(apae.absence_status_cd, 'X') <> 'ORA_WITHDRAWN'
      AND INSTR(prm.type_list, ',' || aat.name || ',') > 0
-     AND EXISTS (                                               -- only IPP / FPP / APP people
+     AND EXISTS (                                               -- only AAP / PKG / APP people
            SELECT 1
              FROM per_all_assignments_m paam
              JOIN fun_all_business_units_v bu ON bu.bu_id = paam.business_unit_id

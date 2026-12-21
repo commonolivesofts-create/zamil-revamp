@@ -6,10 +6,10 @@ import { approvalSummary } from '../src/features/workflow-manager-v2/recordWorkf
 test('the approval block says where a record stands', () => {
   const inApproval = approvalSummary({
     phase: 'IN_PROCESS',
-    latest: { levelName: 'Direct supervisor', waitingOn: ['Mahmood User'] },
+    latest: { levelName: 'Direct supervisor', waitingOn: ['Manager User'] },
   })
   assert.equal(inApproval.title, 'In approval')
-  assert.equal(inApproval.text, 'Submitted for approval at Direct supervisor, waiting on Mahmood User.')
+  assert.equal(inApproval.text, 'Submitted for approval at Direct supervisor, waiting on Manager User.')
   assert.equal(approvalSummary({ phase: 'APPROVED', latest: {} }).tone, 'done')
   assert.equal(approvalSummary({ phase: 'RESUBMIT', latest: {} }).title, 'Rejected')
   assert.equal(approvalSummary({ phase: 'SUBMIT', latest: null }).title, 'Not submitted')

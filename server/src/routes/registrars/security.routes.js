@@ -5,6 +5,7 @@ import { createAuthorizationService } from '../../modules/access-control/authori
 import { createRbacRouter } from '../../modules/access-control/rbac.routes.js';
 import { createRbacService } from '../../modules/access-control/rbac.service.js';
 import { createSecurityAuditService } from '../../modules/audit/securityAudit.service.js';
+import { createUserActivityAuditRouter } from '../../modules/audit/userActivityAudit.routes.js';
 import { createAuthRouter } from '../../modules/auth/auth.routes.js';
 import { createAuthService } from '../../modules/auth/auth.service.js';
 import { createMfaService } from '../../modules/auth/mfa.service.js';
@@ -141,6 +142,14 @@ export function registerSecurityRoutes(router, appConfig, deps = {}) {
   router.use(
     '/users',
     createUsersRouter({ usersService, recoveryService, authorize, authenticate, auditService }),
+  );
+
+  router.use(
+    '/audit',
+    createUserActivityAuditRouter({
+      authenticate,
+      requirePermission: authorize,
+    }),
   );
 
   return { db, authenticate, authorize, auditService, authorizationService, delivery };

@@ -31,7 +31,7 @@ test('employee, approver and finance blocks follow the roles', async ({ browser 
   );
 
   const tariq = await home(browser, 'Tariq');
-  await expect(tariq.getByRole('heading', { name: 'Finance · IPP · FPP · APP' })).toBeVisible();
+  await expect(tariq.getByRole('heading', { name: 'Finance · AAP · PKG · APP' })).toBeVisible();
   await expect(tariq.getByRole('link', { name: /Ready for payment/ })).toHaveAttribute(
     'href',
     '/finance/payables',

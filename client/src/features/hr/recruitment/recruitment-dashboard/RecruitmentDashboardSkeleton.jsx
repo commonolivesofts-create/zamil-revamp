@@ -1,7 +1,4 @@
 
-import '@/styles/hr-recruitment.css'
-import '@/styles/hr-insight-report.css'
-import '@/styles/hr-recruitment-dashboard.css'
 import '@/styles/HrDashboardSkeleton.css'
 
 function Block({ width, height, className = '' }) {
@@ -223,12 +220,10 @@ export default function RecruitmentDashboardSkeleton() {
       aria-label="Loading recruitment dashboard"
       aria-busy="true"
     >
-      <div aria-hidden="true">
-        <HeaderSkeleton />
-        <BannerSkeleton />
-        <JourneySkeleton />
-        <LowerPanelsSkeleton />
-      </div>
+      <HeaderSkeleton />
+      <BannerSkeleton />
+      <JourneySkeleton />
+      <LowerPanelsSkeleton />
     </div>
   )
 }

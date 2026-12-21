@@ -1,3 +1,5 @@
+import AccountLockoutsPage from '../pages/AccountLockoutsPage.jsx';
+import AuditDashboardPage from '../pages/AuditDashboardPage.jsx';
 import { createBrowserRouter } from 'react-router'
 import {
   AppRouteAccess,
@@ -170,6 +172,16 @@ export const router = createBrowserRouter([
           {
             element: <AdminLayout />,
             children: [
+              {
+                path: 'security/lockouts',
+                errorElement: <RouteContentErrorBoundary />,
+                element: <AccountLockoutsPage />,
+              },
+              {
+                path: 'security/audit',
+                errorElement: <RouteContentErrorBoundary />,
+                element: <AuditDashboardPage />,
+              },
               {
                 // Each application page names its entry in config/appNavigation.js;
                 // AppRouteAccess applies that entry's permission requirements.

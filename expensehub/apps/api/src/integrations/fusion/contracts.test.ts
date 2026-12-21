@@ -95,7 +95,7 @@ describe('Fusion inbound contracts (INTEGRATION §4)', () => {
       PERSON_ID: 1,
       SUPPLIER_NUMBER: 'EMP-1',
       SUPPLIER_SITE: 'IPP-EMP',
-      BU_CODE: 'IPP' as const,
+      BU_CODE: 'AAP' as const,
       SITE_ACTIVE_FLAG: 'Y' as const,
       HAS_ACTIVE_BANK_FLAG: 'Y' as const,
     };
@@ -108,7 +108,7 @@ describe('Fusion inbound contracts (INTEGRATION §4)', () => {
     expect(toEmployees([emp!], [{ ...payee, HAS_ACTIVE_BANK_FLAG: 'N' }], at)[0]?.payeeOk).toBe(
       'N',
     );
-    expect(toEmployees([emp!], [{ ...payee, BU_CODE: 'FPP' }], at)[0]?.payeeOk).toBe('N');
+    expect(toEmployees([emp!], [{ ...payee, BU_CODE: 'PKG' }], at)[0]?.payeeOk).toBe('N');
     expect(toEmployees([emp!], [], at)[0]?.payeeOk).toBe('N');
   });
 });

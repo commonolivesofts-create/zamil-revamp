@@ -11,6 +11,7 @@ export const TABLES = {
   rates: 'EH_RATES',
   users: 'EH_USERS',
   roleAssignments: 'EH_ROLE_ASSIGNMENTS',
+  buScopes: 'EH_USER_BU_SCOPE',
   expenseTypes: 'EH_EXPENSE_TYPES',
   systemOptions: 'EH_SYSTEM_OPTIONS',
   approvalRules: 'EH_APPROVAL_RULES',

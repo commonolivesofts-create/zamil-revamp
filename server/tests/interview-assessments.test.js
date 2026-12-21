@@ -44,7 +44,7 @@ const BODY = {
   currentEmployer: 'Acme Foods',
   joining: '2026-11-01',
   major: 'Industrial Engineering',
-  division: 'Food',
+  division: 'PKG',
   curSalBasic: 8000,
   expSalBasic: 11000,
   curSalTotal: 9500,
@@ -252,6 +252,7 @@ describe('interview assessment API', () => {
       assert.equal(stored.candidateSource, 'DIRECT_APPLICATION');
       assert.equal(stored.status, 'Incomplete'); // STATUS is only ever written Incomplete
       assert.equal(stored.interviewDate, '25-Oct-2026'); // ISO -> legacy DD-Mon-YY
+      assert.equal(stored.division, 'PKG');
       assert.equal(stored.joining, '01-Nov-2026');
       assert.equal(stored.materialStatus, 'Single');
       assert.equal(stored.personalSpecTotal, 7); // 4 + 3, not the client's 99
@@ -404,6 +405,7 @@ describe('interview assessment API', () => {
       assert.equal(body.approvalAuthority, 'HR Manager'); // from XXZP_JOB_MASTER
       assert.equal(body.materialStatus, '-');
       assert.equal(body.interviewDate, '25-Oct-2026'); // stored legacy form, as documented
+      assert.equal(body.division, 'PKG'); // a historical Food row is exposed with its current code
       assert.equal(body.personalSpec.rate1, '4');
       assert.equal(body.personalSpec.rate9, 8); // header total folded into the section
       assert.equal(body.personalSpec.remarks, '-');
@@ -453,7 +455,7 @@ describe('interview assessment API', () => {
       const stored = await repo.findHeader({}, '900');
       assert.equal(stored.candidateName, 'Noura Al Harbi (Updated)');
       assert.equal(stored.candidateSource, 'DIRECT_APPLICATION');
-      assert.equal(stored.division, 'Non-Food');
+      assert.equal(stored.division, 'AAP');
       assert.equal(stored.status, 'Incomplete'); // never updated (README §6)
       assert.equal(stored.personalSpecTotal, 15); // 5 + 5 + 5
       assert.equal(stored.jobCompetencyTotal, 4); // 'N/A' does not count
@@ -680,12 +682,14 @@ describe('interview assessment API', () => {
       );
       const approved = res.body.data.at(-1);
       assert.equal(approved.statusLabel, 'Approved');
+      assert.equal(approved.division, 'PKG');
       assert.equal(approved.evaluationStatus, 'Passed'); // only Approved rows expose it
       assert.equal(approved.personalSpecTotal, 8);
       assert.equal(approved.jobCompetencyTotal, 6);
       assert.equal(approved.strengths, '-');
       assert.equal(approved.weakness, '-');
       const inprocess = res.body.data.find((r) => r.headerId === '801');
+      assert.equal(inprocess.division, 'AAP');
       assert.equal(inprocess.candidateSource, 'EMPLOYEE_REFERRAL');
       assert.equal(inprocess.statusLabel, 'InProcess'); // legacy display mapping (§7.3)
       assert.equal(inprocess.evaluationStatus, null);
@@ -735,11 +739,13 @@ describe('interview assessment API', () => {
       assert.deepEqual(await ids('requisitionNo=REQ-2048'), ['801']);
       assert.deepEqual(await ids('candidateSource=EMPLOYEE_REFERRAL'), ['801']);
       assert.deepEqual(await ids('positionName=operator'), ['800', '802']);
-      assert.deepEqual(await ids('division=Food'), ['800', '802']);
+      assert.deepEqual(await ids('division=PKG'), ['800', '802']);
+      assert.deepEqual(await ids('division=AAP'), ['801', '803']);
+      assert.deepEqual(await ids('division=Food'), ['800', '802'], 'legacy filter remains valid');
       assert.deepEqual(await ids('interviewType=Online'), ['801', '803']);
       assert.deepEqual(await ids('dateFrom=2026-02-01&dateTo=2026-03-31'), ['801', '802']);
       assert.deepEqual(await ids(`createdBy=${f.staffUser.userId}`), ['803']);
-      assert.deepEqual(await ids('search=zahra&division=Food&interviewType=Personal'), ['800']);
+      assert.deepEqual(await ids('search=zahra&division=PKG&interviewType=Personal'), ['800']);
       assert.deepEqual(await ids('search=no-such-candidate'), []);
     });
 
@@ -814,8 +820,8 @@ describe('interview assessment API', () => {
       const res = await get('/lookups/payroll-units');
       assert.equal(res.status, 200);
       assert.deepEqual(res.body.data, [
-        { code: '300000003618177', name: 'IPP' },
-        { code: '300000003618190', name: 'FPP' },
+        { code: '300000003618177', name: 'AAP BU' },
+        { code: '300000003618190', name: 'PKG BU' },
       ]);
       assert.equal(res.headers['cache-control'], 'no-store');
       assert.equal((await request(f.app).get(`${BASE}/lookups/payroll-units`)).status, 401);

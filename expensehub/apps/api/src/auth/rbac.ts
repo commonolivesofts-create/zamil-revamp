@@ -1,12 +1,15 @@
 // Implements: TRD §4.7 / §5 authorisation — route guards (default deny) and row-level checks.
-// API §1 access column: Own = claimant · Step = current assignee · Fin = FINANCE_AP/ACCOUNTANT
-// for that BU · Adm = SYS_ADMIN.
+// API §1 access column: Own = claimant · Step = current assignee · Fin = EXPENSE_HUB.CLAIMS:VIEW
+// for a BU in the user's scope · Adm = the EXPENSE_HUB setup permissions. Function permissions
+// come from Security Administration (hub unification, 2026-12-16); the business units they
+// cover come from eh_user_bu_scope; approval roles only route approval steps.
 import {
-  BUSINESS_UNITS,
-  FINANCE_ROLES,
+  MISSING_PERMISSION,
+  PERMISSIONS,
+  businessUnitsMatch,
   hasAnyCapability,
+  hasAnyPermission,
   isApprover,
-  type AssignableRole,
   type BusinessUnit,
   type Capability,
 } from '@expensehub/shared';
@@ -40,6 +43,32 @@ export function requireCapability(...required: Capability[]): RequestHandler {
   };
 }
 
+/** Signed in and holding at least one of the EXPENSE_HUB permissions; denials are logged. */
+export function requirePermission(...options: string[]): RequestHandler {
+  return (req, _res, next) => {
+    if (!req.auth) {
+      next(new AppError('UNAUTHENTICATED', 'Please sign in.'));
+      return;
+    }
+    if (!hasAnyPermission(req.auth.permissions, options)) {
+      req.log.warn({ personId: req.auth.personId, required: options }, 'permission denied');
+      next(
+        new AppError('FORBIDDEN', 'You do not have access to this.', {
+          reason: MISSING_PERMISSION,
+          required: options,
+        }),
+      );
+      return;
+    }
+    next();
+  };
+}
+
+/** Holds one of the permissions (for checks inside a handler). */
+export function can(auth: AuthContext, ...options: string[]): boolean {
+  return hasAnyPermission(auth.permissions, options);
+}
+
 /** Line managers and approval-step role holders (approval inbox). */
 export const requireApprover: RequestHandler = (req, _res, next) => {
   if (!req.auth) {
@@ -61,28 +90,9 @@ export function authOf(req: { auth?: AuthContext }): AuthContext {
 
 // ─── Row-level checks ───────────────────────────────────────────────────────
 
-/** Role held for a BU; a grant with businessUnit null covers all BUs. */
-export function hasRole(
-  auth: AuthContext,
-  role: AssignableRole,
-  businessUnit?: BusinessUnit,
-): boolean {
-  return auth.roles.some(
-    (g) =>
-      g.role === role &&
-      (businessUnit === undefined || g.businessUnit === null || g.businessUnit === businessUnit),
-  );
-}
-
-/** BUs whose claims this Finance user may see (API §1 "Fin"). */
+/** BUs whose claims this Finance user may see (API §1 "Fin"): the scope, with CLAIMS:VIEW. */
 export function financeBusinessUnits(auth: AuthContext): BusinessUnit[] {
-  const units = new Set<BusinessUnit>();
-  for (const grant of auth.roles) {
-    if (!(FINANCE_ROLES as readonly string[]).includes(grant.role)) continue;
-    if (grant.businessUnit === null) BUSINESS_UNITS.forEach((bu) => units.add(bu));
-    else units.add(grant.businessUnit);
-  }
-  return BUSINESS_UNITS.filter((bu) => units.has(bu));
+  return can(auth, PERMISSIONS.CLAIMS_VIEW) ? [...auth.businessUnits] : [];
 }
 
 /** Own · any step assignee or actor (past or current) · Finance for the report's BU. */
@@ -102,7 +112,7 @@ export function canViewReport(
   ) {
     return true;
   }
-  return financeBusinessUnits(auth).includes(report.businessUnit);
+  return financeBusinessUnits(auth).some((unit) => businessUnitsMatch(unit, report.businessUnit));
 }
 
 /** Only the current assignee of a PENDING step acts on it (delegation arrives in phase 2). */

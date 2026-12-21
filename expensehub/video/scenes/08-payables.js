@@ -29,7 +29,7 @@ export default {
     const row = h(
       'div.card.pad',
       { style: { display: 'flex', alignItems: 'center', gap: '20px', marginTop: '22px' } },
-      h('div', { style: { flex: '1' } }, h('div', { style: { fontSize: '22px', fontWeight: '800' } }, `${CAST.employee.name} `, h('span.mono', { text: `IPP · ${REPORT}`, style: { fontSize: '17px', color: '#5b6475', fontWeight: '600' } })), h('div', { text: 'Riyadh client visit · released by the Accountant', style: { fontSize: '18px', color: '#5b6475', marginTop: '4px' } })),
+      h('div', { style: { flex: '1' } }, h('div', { style: { fontSize: '22px', fontWeight: '800' } }, `${CAST.employee.name} `, h('span.mono', { text: `AAP · ${REPORT}`, style: { fontSize: '17px', color: '#5b6475', fontWeight: '600' } })), h('div', { text: 'Riyadh client visit · released by the Accountant', style: { fontSize: '18px', color: '#5b6475', marginTop: '4px' } })),
       h('div', { text: sar(TOTAL_AFTER_AUDIT), style: { fontSize: '26px', fontWeight: '800' } }),
       rowStatus,
       send,

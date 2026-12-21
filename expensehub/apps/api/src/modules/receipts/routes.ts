@@ -47,7 +47,7 @@ export function receiptRoutes({
     res.set({
       'Content-Type': receipt.mime,
       'Content-Disposition': `inline; filename="${encodeURIComponent(receipt.originalName)}"`,
-      'Cache-Control': 'private, max-age=3600',
+      'Cache-Control': 'private, no-store',
     });
     res.sendFile(receipts.absolutePath(receipt));
   });

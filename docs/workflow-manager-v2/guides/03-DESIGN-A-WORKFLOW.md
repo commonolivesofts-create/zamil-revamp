@@ -94,7 +94,7 @@ The `PR_` prefix makes it obvious these templates belong to the Personal requisi
 
 ### 6. Save, check, simulate, publish
 1. **Save draft** — the checks run on every save.
-2. Read the **Checks** card. Errors block publishing; notes do not. On TEST, `1190 (AL ESSA, SAAD)` may be reported as having no application account — that person cannot act until an account exists.
+2. Read the **Checks** card. Errors block publishing; notes do not. On TEST, `1190 (TEST, APPROVER)` may be reported as having no application account — that person cannot act until an account exists.
 3. **Find in [step]** opens the exact input that caused a finding and focuses it.
 4. **Simulate** two or three recent requests, including one from another division (Guide 6). Check that each level resolves to a real person who can act.
 5. When **Checks** show **Ready**, select **Publish** in the page header, then confirm. Publishing pins the version; running requests keep the version they started with. The form still has to be switched on (*Go live*) before real requests use V2.

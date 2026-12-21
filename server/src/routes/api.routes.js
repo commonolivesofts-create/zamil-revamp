@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { createOriginCheck } from '../middleware/csrf.js';
+import { createActivityAuditMiddleware } from '../middleware/activityAudit.js';
 import { createCredentialedCors } from '../middleware/credentialedCors.js';
 import { createEmployeeDirectoryService } from '../modules/employee-directory/employeeDirectory.service.js';
 import { registerHrRoutes } from './registrars/hr.routes.js';
@@ -16,22 +17,23 @@ import { prepareWorkflowIntegration } from './registrars/workflow.routes.js';
 export function createApiRouter(appConfig, deps = {}) {
   const router = Router();
   router.use(createOriginCheck({ allowedOrigins: appConfig.auth.allowedOrigins }));
+  router.use(createActivityAuditMiddleware());
 
-  // TrainingHub runs on a separate origin and calls only these two Zamil endpoints directly.
-  // Keep credentialed CORS scoped to the CSRF bootstrap and the V2 request submission bridge.
+  // The hubs run on separate origins and call only these two Zamil endpoints directly. Keep
+  // credentialed CORS scoped to the CSRF bootstrap and the V2 hub-form submission route.
   const csrfBootstrapCors = createCredentialedCors({
     allowedOrigins: appConfig.auth.allowedOrigins,
     methods: ['GET'],
   });
-  const trainingRequestCors = createCredentialedCors({
+  const hubSubmitCors = createCredentialedCors({
     allowedOrigins: appConfig.auth.allowedOrigins,
     methods: ['POST'],
     headers: ['Content-Type', 'X-CSRF-Token'],
   });
   router.options('/auth/csrf', csrfBootstrapCors);
   router.get('/auth/csrf', csrfBootstrapCors);
-  router.options('/workflow-v2/hubs/training-requests', trainingRequestCors);
-  router.post('/workflow-v2/hubs/training-requests', trainingRequestCors);
+  router.options('/workflow-v2/hubs/:formCode', hubSubmitCors);
+  router.post('/workflow-v2/hubs/:formCode', hubSubmitCors);
 
   const security = registerSecurityRoutes(router, appConfig, deps);
   const employeeDirectory =

@@ -326,7 +326,7 @@ test('a double submission is ignored while the first is running', async () => {
   assert.equal(api.calls.length, 2, 'each selected permission sent exactly once')
 })
 
-test('each grant uses the existing PUT /roles/{roleId}/permissions/{permissionId}; there is no bulk endpoint', async () => {
+test('each grant uses the existing PUT /roles/{roleId}/permissions/{permissionId}; there is no bulk grant endpoint', async () => {
   const { fetchImpl, calls } = recordingFetch((url) =>
     success({ roleId: '7', permissionId: url.split('/').at(-1), granted: true, changed: true }),
   )
@@ -346,7 +346,7 @@ test('each grant uses the existing PUT /roles/{roleId}/permissions/{permissionId
     ],
   )
   const source = await read('../src/features/security-administration/securityAdminService.js')
-  assert.doesNotMatch(source, /bulk|batch/i)
+  assert.doesNotMatch(source, /\/permissions\/bulk\b|bulkGrant|grantRolePermissionsBulk|batch/i)
 })
 
 // ---------------------------------------------------------------- dialog data states

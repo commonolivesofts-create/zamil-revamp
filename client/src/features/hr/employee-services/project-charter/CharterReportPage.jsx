@@ -1,4 +1,4 @@
-import { enDate } from '@/features/hr/recruitment/shared/hrFormat.js'
+import { enDate, initials } from '@/features/hr/recruitment/shared/hrFormat.js'
 import { monthRanges } from '@/features/hr/recruitment/shared/insightDates.js'
 import { Pill } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import { InsightReport } from '@/features/hr/recruitment/shared/components/InsightReport.jsx'
@@ -12,6 +12,7 @@ import {
 import { EMPLOYEE_SERVICES_BREADCRUMB } from '../shared/esCommonText.js'
 import { CHARTER_PATHS } from '../shared/employeeServicesPaths.js'
 import { charterService } from './charterService.js'
+import { CharterDetails } from './CharterDetails.jsx'
 
 const MONTHS = 6
 const CREATE = Object.freeze({
@@ -162,8 +163,15 @@ export default function CharterReportPage() {
       numberOf={(row) => row.ideaNum || row.charterId}
       rowKey={(row) => row.charterId}
       pathOf={(row) => `${CHARTER_PATHS.form}/${row.charterId}`}
+      resizableDrawer
+      renderDetail={(row) => <CharterDetails row={row} />}
       summary={(row) => ({
         heading: row.projectName || row.ideaNum,
+        eyebrow: 'Project charter',
+        avatar: initials(row.projectManager || row.preparedBy),
+        meta: row.ideaNum
+          ? `${row.ideaNum}${row.businessUnit ? ` · ${row.businessUnit}` : ''}`
+          : null,
         pill: statusPill(row),
         facts: [
           ['Idea #', row.ideaNum],

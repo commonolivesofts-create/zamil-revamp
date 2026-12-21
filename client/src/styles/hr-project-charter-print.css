@@ -1,15 +1,20 @@
-/* Project Charter print sheet (approved design) — print only.
+/* Project Charter print sheet — premium compact redesign, print only.
    Scoped to .zrv-hr-pc-print so it never affects other documents. The cover
    is a portal rendered only while printing (display:none on screen); the
    @media print isolation replaces the whole application surface with this
    document alone, keyed off the cover class (same verified pattern as
-   Sick Leave / Employee Clearance / Transfer). */
+   Sick Leave / Employee Clearance / Transfer).
+
+   Pagination: the article must NOT use break-inside:avoid — that pushed the
+   whole document to page 2 when it was slightly taller than one page and
+   left page 1 blank. Only short sections (ribbon strip, progress, team
+   grid, footer) are kept together; long text blocks break naturally. */
 .zrv-hr-pc-print-cover {
   display: none !important;
 }
 @page project-charter {
   size: A4 portrait;
-  margin: 8mm;
+  margin: 7mm;
   @bottom-center {
     content: counter(page) ' / ' counter(pages);
     font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
@@ -68,22 +73,23 @@
 .zrv-hr-pc-print {
   --zrv-pc-forest: #154b3b;
   --zrv-pc-emerald: #28634f;
+  --zrv-pc-secondary: #3d8b6d;
   --zrv-pc-muted: #507966;
   --zrv-pc-sage: #a8bfb2;
   --zrv-pc-soft: #e7f1eb;
+  --zrv-pc-line: #d9e6dd;
+  --zrv-pc-text: #22332c;
   --zrv-pc-gold: #c9a227;
   position: relative;
   max-width: 800px;
   margin: 0 auto;
-  padding: 16px 24px 8px;
-  border-top: 4px solid var(--zrv-pc-emerald);
-  border-radius: 0 0 18px 18px;
+  padding: 8px 14px 6px;
+  border-top: 3px solid var(--zrv-pc-emerald);
   background: #fff;
-  color: var(--zrv-pc-forest);
+  color: var(--zrv-pc-text);
   font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
-  break-inside: avoid;
 }
 .zrv-hr-pc-print *,
 .zrv-hr-pc-print *::before,
@@ -98,7 +104,7 @@
 .zrv-hr-pc-print__empty {
   color: var(--zrv-pc-muted);
 }
-/* header */
+/* header: brand left, organization right */
 .zrv-hr-pc-print__brandrow {
   display: flex;
   align-items: flex-start;
@@ -108,21 +114,14 @@
 .zrv-hr-pc-print__brand {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
-.zrv-hr-pc-print__brand-img { display:block; height:34px; width:auto; }
-.zrv-hr-pc-print__brand-main {
-  display: block;
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  color: var(--zrv-pc-forest);
-}
+.zrv-hr-pc-print__brand-img { display:block; height:30px; width:auto; }
 .zrv-hr-pc-print__brand-sub {
   display: block;
-  font-size: 8.5px;
+  font-size: 8px;
   font-weight: 700;
-  letter-spacing: 0.42em;
+  letter-spacing: 0.34em;
   color: var(--zrv-pc-muted);
 }
 .zrv-hr-pc-print__org {
@@ -132,48 +131,49 @@
   text-align: end;
 }
 .zrv-hr-pc-print__org-icon {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   flex: none;
 }
 .zrv-hr-pc-print__org-main {
   display: block;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   color: var(--zrv-pc-emerald);
 }
 .zrv-hr-pc-print__org-sub {
   display: block;
-  font-size: 8px;
+  font-size: 7.5px;
   font-weight: 700;
-  letter-spacing: 0.34em;
+  letter-spacing: 0.3em;
   color: var(--zrv-pc-muted);
 }
-/* title block: angled ribbon PROJECT + CHARTER + description + illustration */
+/* title block: small PROJECT label + large CHARTER + description + small art */
 .zrv-hr-pc-print__titleblock {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  margin-top: 12px;
+  gap: 12px;
+  margin-top: 7px;
 }
 .zrv-hr-pc-print__title {
   min-width: 0;
+  flex: 1 1 auto;
 }
 .zrv-hr-pc-print__ribbon {
   display: inline-block;
-  padding: 4px 26px 5px 14px;
+  padding: 3px 20px 4px 11px;
   border-radius: 4px 999px 999px 4px;
   background: linear-gradient(90deg, var(--zrv-pc-forest), var(--zrv-pc-emerald));
   color: #fff;
-  font-size: 15px;
+  font-size: 11.5px;
   font-weight: 800;
-  letter-spacing: 0.34em;
+  letter-spacing: 0.3em;
 }
 .zrv-hr-pc-print__title h1 {
   margin-top: 2px;
-  font-size: 40px;
+  font-size: 30px;
   font-weight: 800;
   line-height: 1.02;
   letter-spacing: 0.02em;
@@ -182,44 +182,43 @@
 .zrv-hr-pc-print__descrow {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  margin-top: 6px;
+  gap: 8px;
+  margin-top: 4px;
 }
 .zrv-hr-pc-print__goldbar {
   flex: none;
-  width: 4px;
+  width: 3px;
   align-self: stretch;
   border-radius: 3px;
   background: linear-gradient(180deg, var(--zrv-pc-gold), var(--zrv-pc-emerald));
 }
 .zrv-hr-pc-print__subtitle {
-  max-width: 340px;
-  font-size: 12.5px;
-  line-height: 1.45;
+  max-width: 380px;
+  font-size: 11px;
+  line-height: 1.4;
   color: var(--zrv-pc-muted);
 }
 .zrv-hr-pc-print__illustration {
-  flex: 0 0 300px;
-  width: 300px;
+  flex: none;
+  width: 150px;
   height: auto;
 }
-/* idea / project identification ribbon */
+/* project identification strip */
 .zrv-hr-pc-print__ribbonbar {
   display: flex;
   align-items: stretch;
-  gap: 12px;
-  margin-top: 10px;
-  padding: 8px 18px;
-  border-radius: 16px;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 7px 14px;
+  border-radius: 10px;
   background: linear-gradient(100deg, var(--zrv-pc-forest), var(--zrv-pc-emerald) 80%);
   color: #fff;
-  box-shadow: 0 10px 22px -14px rgba(21, 75, 59, 0.55);
   break-inside: avoid;
 }
 .zrv-hr-pc-print__ribbon-cell {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   flex: 1 1 0;
 }
@@ -228,80 +227,99 @@
 }
 .zrv-hr-pc-print__ribbon-cell small {
   display: block;
-  font-size: 9.5px;
+  font-size: 8.5px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #bcd8c9;
 }
 .zrv-hr-pc-print__ribbon-cell b {
   display: block;
   margin-top: 1px;
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 800;
   overflow-wrap: anywhere;
 }
 .zrv-hr-pc-print__ribbon-icon {
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
 }
 .zrv-hr-pc-print__ribbon-div {
   flex: none;
   width: 1px;
   background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.45), transparent);
 }
-/* overview + timeline combined panel */
-.zrv-hr-pc-print__overview {
-  display: grid;
-  grid-template-columns: 5fr 6fr;
-  gap: 14px;
-  margin-top: 12px;
+/* section headings: light mint bar + forest number square */
+.zrv-hr-pc-print__secnum {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--zrv-pc-forest);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
 }
 .zrv-hr-pc-print__panel-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 12px 0 2px;
+  gap: 7px;
+  margin: 7px 0 0;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--zrv-pc-soft);
   color: var(--zrv-pc-forest);
   break-after: avoid;
 }
 .zrv-hr-pc-print__panel-head h3 {
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
 }
 .zrv-hr-pc-print__head-icon {
-  width: 20px;
-  height: 20px;
+  width: 17px;
+  height: 17px;
   flex: none;
+}
+/* overview + timeline */
+.zrv-hr-pc-print__overview {
+  display: grid;
+  grid-template-columns: 5fr 6fr;
+  gap: 10px;
+  margin-top: 8px;
+  break-inside: avoid;
 }
 .zrv-hr-pc-print__rows {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px 14px;
-  padding: 10px 16px 12px;
+  gap: 2px 12px;
+  padding: 6px 8px 4px;
 }
 .zrv-hr-pc-print__row {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   min-width: 0;
-  padding: 3px 0;
+  padding: 2px 0;
 }
 .zrv-hr-pc-print__mini-icon {
   flex: none;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
 }
 .zrv-hr-pc-print__row small,
 .zrv-hr-pc-print__tl-cell small,
 .zrv-hr-pc-print__team-cell small,
 .zrv-hr-pc-print__progress-cell small {
   display: block;
-  font-size: 9.5px;
+  font-size: 8.5px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--zrv-pc-muted);
 }
@@ -311,7 +329,7 @@
 .zrv-hr-pc-print__progress-cell b {
   display: block;
   margin-top: 1px;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
   color: var(--zrv-pc-forest);
   overflow-wrap: anywhere;
@@ -319,23 +337,22 @@
 .zrv-hr-pc-print__status-pill {
   display: inline-block;
   margin-top: 2px;
-  padding: 2px 11px;
+  padding: 2px 10px;
   border-radius: 999px;
   background: var(--zrv-pc-forest);
   color: #fff;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   white-space: nowrap;
 }
 .zrv-hr-pc-print__status-pill--muted {
   background: var(--zrv-pc-muted);
 }
-/* timeline */
 .zrv-hr-pc-print__timeline-body {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 18px 2px;
+  gap: 8px;
+  padding: 9px 10px 0;
 }
 .zrv-hr-pc-print__tl-cell {
   min-width: 0;
@@ -345,33 +362,33 @@
   text-align: end;
 }
 .zrv-hr-pc-print__tl-cell b {
-  font-size: 15px;
+  font-size: 13px;
 }
 .zrv-hr-pc-print__chev {
   flex: none;
 }
 .zrv-hr-pc-print__chev-icon {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   display: block;
 }
 .zrv-hr-pc-print__tl-track {
   position: relative;
-  height: 14px;
-  margin: 8px 24px 14px;
+  height: 12px;
+  margin: 6px 14px 8px;
 }
 .zrv-hr-pc-print__tl-line {
   position: absolute;
   left: 0;
   right: 6px;
-  top: 6px;
+  top: 5px;
   height: 3px;
   border-radius: 3px;
   background: linear-gradient(90deg, var(--zrv-pc-sage), var(--zrv-pc-emerald), var(--zrv-pc-gold));
 }
 .zrv-hr-pc-print__tl-dot {
   position: absolute;
-  top: 2px;
+  top: 1px;
   width: 11px;
   height: 11px;
   border-radius: 50%;
@@ -388,7 +405,7 @@
 .zrv-hr-pc-print__tl-arrow {
   position: absolute;
   right: -4px;
-  top: 1px;
+  top: 0;
   width: 0;
   height: 0;
   border-top: 6px solid transparent;
@@ -396,64 +413,66 @@
   border-left: 10px solid var(--zrv-pc-gold);
 }
 .zrv-hr-pc-print__tl-note {
-  padding: 0 18px 12px;
-  font-size: 11px;
+  padding: 0 10px 6px;
+  font-size: 10px;
   font-style: italic;
   color: var(--zrv-pc-muted);
 }
-/* three content blocks */
-.zrv-hr-pc-print__block-icon {
-  flex: none;
-  width: 22px;
-  height: 22px;
+/* numbered content blocks (process impacted, deliverables, purpose) */
+.zrv-hr-pc-print__block {
+  margin-top: 8px;
 }
 .zrv-hr-pc-print__block-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 16px 10px;
+  border: 1px solid var(--zrv-pc-line);
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+  padding: 6px 10px 7px;
 }
 .zrv-hr-pc-print__block-body p {
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--zrv-pc-forest);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--zrv-pc-text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.zrv-hr-pc-print__block-art {
-  width: 100%;
-  height: auto;
-  margin-top: auto;
-}
-/* team & customers strip (only filled optional fields) */
+/* team & customers: fixed 3-column grid. DOM order is row-major
+   (Project Team, Support Resources, Special Needs, Process Owner,
+   Key Stakeholders, Final Customer); inline grid placement puts each
+   cell in its approved column without reordering the DOM. */
 .zrv-hr-pc-print__team {
-  margin-top: 12px;
+  margin-top: 8px;
   break-inside: avoid;
 }
 .zrv-hr-pc-print__team-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 16px;
-  padding: 10px 16px 12px;
+  gap: 6px 14px;
+  padding: 7px 10px 8px;
 }
 .zrv-hr-pc-print__team-cell {
   min-width: 0;
 }
-/* progress panel (real tracking values, no invented benefits) */
+.zrv-hr-pc-print__team-cell:nth-child(1) { grid-column: 1; grid-row: 1; }
+.zrv-hr-pc-print__team-cell:nth-child(2) { grid-column: 2; grid-row: 1; }
+.zrv-hr-pc-print__team-cell:nth-child(3) { grid-column: 3; grid-row: 1; }
+.zrv-hr-pc-print__team-cell:nth-child(4) { grid-column: 1; grid-row: 2; }
+.zrv-hr-pc-print__team-cell:nth-child(5) { grid-column: 2; grid-row: 2; }
+.zrv-hr-pc-print__team-cell:nth-child(6) { grid-column: 3; grid-row: 2; }
+/* progress summary */
 .zrv-hr-pc-print__progress {
-  margin-top: 12px;
+  margin-top: 8px;
   break-inside: avoid;
 }
 .zrv-hr-pc-print__progress-grid {
   display: flex;
   align-items: stretch;
-  gap: 12px;
-  padding: 11px 18px 13px;
+  gap: 10px;
+  padding: 7px 10px 8px;
 }
 .zrv-hr-pc-print__progress-cell {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   min-width: 0;
   flex: 1 1 0;
 }
@@ -462,44 +481,38 @@
   width: 1px;
   background: linear-gradient(180deg, transparent, var(--zrv-pc-sage), transparent);
 }
-/* footer */
+/* footer: compact band, page number comes from the @page rule */
 .zrv-hr-pc-print__footer {
-  position: relative;
-  margin-top: 14px;
-  break-inside: avoid;
-}
-.zrv-hr-pc-print__footer-wave {
-  display: block;
-  width: 100%;
-  height: 30px;
-}
-.zrv-hr-pc-print__footer-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: -23px;
-  padding: 0 14px;
+  margin-top: 8px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--zrv-pc-forest), var(--zrv-pc-emerald));
   color: #fff;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
+  break-inside: avoid;
+}
+.zrv-hr-pc-print__footer-doc {
+  letter-spacing: 0.06em;
+  text-align: end;
+  overflow-wrap: anywhere;
 }
 @media print {
   .zrv-hr-pc-print {
-    padding: 4px 4px 2px;
+    padding: 2px 2px 0;
     border-top-width: 3px;
-    border-radius: 0;
   }
-  .zrv-hr-pc-print__brand-main {
-    font-size: 13px;
-  }
-  .zrv-hr-pc-print__brand-sub {
-    font-size: 7.5px;
+  .zrv-hr-pc-print__brand-img {
+    height: 26px;
   }
   .zrv-hr-pc-print__org-icon {
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
   }
   .zrv-hr-pc-print__org-main {
     font-size: 10.5px;
@@ -508,155 +521,482 @@
     font-size: 7px;
   }
   .zrv-hr-pc-print__titleblock {
-    margin-top: 8px;
-    gap: 10px;
+    margin-top: 4px;
   }
   .zrv-hr-pc-print__ribbon {
-    font-size: 12px;
-    padding: 3px 18px 4px 11px;
-  }
-  .zrv-hr-pc-print__title h1 {
-    font-size: 30px;
-  }
-  .zrv-hr-pc-print__subtitle {
-    font-size: 11px;
-    line-height: 1.4;
-  }
-  .zrv-hr-pc-print__illustration {
-    flex-basis: 230px;
-    width: 230px;
-  }
-  .zrv-hr-pc-print__ribbonbar {
-    margin-top: 9px;
-    padding: 8px 14px;
-    border-radius: 12px;
-  }
-  .zrv-hr-pc-print__ribbon-icon {
-    width: 24px;
-    height: 24px;
-  }
-  .zrv-hr-pc-print__ribbon-cell b {
-    font-size: 12.5px;
-  }
-  .zrv-hr-pc-print__overview {
-    margin-top: 9px;
-    gap: 10px;
-  }
-  .zrv-hr-pc-print__panel-head {
-    padding: 5px 13px;
-  }
-  .zrv-hr-pc-print__panel-head h3 {
-    font-size: 12.5px;
-  }
-  .zrv-hr-pc-print__rows {
-    padding: 7px 13px 9px;
-    gap: 2px 12px;
-  }
-  .zrv-hr-pc-print__mini-icon {
-    width: 21px;
-    height: 21px;
-  }
-  .zrv-hr-pc-print__row b,
-  .zrv-hr-pc-print__team-cell b,
-  .zrv-hr-pc-print__progress-cell b {
-    font-size: 12px;
-  }
-  .zrv-hr-pc-print__timeline-body {
-    padding: 10px 14px 0;
-    gap: 8px;
-  }
-  .zrv-hr-pc-print__tl-cell b {
-    font-size: 13.5px;
-  }
-  .zrv-hr-pc-print__tl-track {
-    margin: 6px 20px 10px;
-    height: 12px;
-  }
-  .zrv-hr-pc-print__tl-note {
-    padding: 0 14px 10px;
     font-size: 10.5px;
-  }
-  .zrv-hr-pc-print__block-body {
-    gap: 6px;
-    padding: 0 13px 8px;
-  }
-  .zrv-hr-pc-print__block-body p {
-    font-size: 11.5px;
-    line-height: 1.5;
-  }
-  .zrv-hr-pc-print__team,
-  .zrv-hr-pc-print__progress {
-    margin-top: 9px;
-  }
-  .zrv-hr-pc-print__team-grid {
-    padding: 8px 13px 10px;
-    gap: 6px 12px;
-  }
-  .zrv-hr-pc-print__progress-grid {
-    padding: 8px 14px 10px;
-    gap: 10px;
-  }
-  /* Reclaim the decorative gaps so a normal charter (overview, plan, two
-     content blocks, team strip and progress) lands on one A4 page. */
-  .zrv-hr-pc-print__titleblock {
-    margin-top: 4px;
-  }
-  .zrv-hr-pc-print__overview {
-    margin-top: 4px;
-    gap: 6px;
-  }
-  .zrv-hr-pc-print__rows {
-    padding: 5px 13px 7px;
-    gap: 1px 12px;
-  }
-  .zrv-hr-pc-print__block-body {
-    gap: 3px;
-    padding: 0 12px 4px;
-  }
-  .zrv-hr-pc-print__block-body p {
-    font-size: 10.5px;
-    line-height: 1.3;
-  }
-  .zrv-hr-pc-print__panel-head {
-    padding: 2px 12px;
-  }
-  .zrv-hr-pc-print__overview {
-    gap: 6px;
+    padding: 2px 16px 3px 9px;
   }
   .zrv-hr-pc-print__title h1 {
     font-size: 26px;
   }
   .zrv-hr-pc-print__subtitle {
     font-size: 10px;
+    line-height: 1.35;
+  }
+  .zrv-hr-pc-print__illustration {
+    width: 130px;
+  }
+  .zrv-hr-pc-print__ribbonbar {
+    margin-top: 6px;
+    padding: 6px 12px;
+    border-radius: 8px;
+  }
+  .zrv-hr-pc-print__ribbon-icon {
+    width: 21px;
+    height: 21px;
+  }
+  .zrv-hr-pc-print__ribbon-cell b {
+    font-size: 11.5px;
+  }
+  .zrv-hr-pc-print__overview {
+    margin-top: 6px;
+    gap: 8px;
+  }
+  .zrv-hr-pc-print__panel-head {
+    margin-top: 5px;
+    padding: 3px 9px;
+  }
+  .zrv-hr-pc-print__panel-head h3 {
+    font-size: 11.5px;
+  }
+  .zrv-hr-pc-print__secnum {
+    width: 16px;
+    height: 16px;
+    font-size: 10px;
+  }
+  .zrv-hr-pc-print__rows {
+    padding: 4px 6px 2px;
+    gap: 1px 10px;
+  }
+  .zrv-hr-pc-print__mini-icon {
+    width: 18px;
+    height: 18px;
+  }
+  .zrv-hr-pc-print__row b,
+  .zrv-hr-pc-print__team-cell b,
+  .zrv-hr-pc-print__progress-cell b {
+    font-size: 11px;
+  }
+  .zrv-hr-pc-print__timeline-body {
+    padding: 7px 8px 0;
+  }
+  .zrv-hr-pc-print__tl-cell b {
+    font-size: 12px;
+  }
+  .zrv-hr-pc-print__tl-track {
+    margin: 4px 12px 6px;
+  }
+  .zrv-hr-pc-print__tl-note {
+    padding: 0 8px 4px;
+  }
+  .zrv-hr-pc-print__block {
+    margin-top: 6px;
+  }
+  .zrv-hr-pc-print__block-body {
+    padding: 5px 9px 6px;
+  }
+  .zrv-hr-pc-print__block-body p {
+    font-size: 10.5px;
+    line-height: 1.35;
   }
   .zrv-hr-pc-print__team,
   .zrv-hr-pc-print__progress {
-    margin-top: 4px;
+    margin-top: 6px;
   }
   .zrv-hr-pc-print__team-grid {
-    padding: 6px 13px 7px;
+    padding: 5px 9px 6px;
+    gap: 4px 12px;
   }
   .zrv-hr-pc-print__progress-grid {
-    padding: 6px 14px 7px;
-  }
-  .zrv-hr-pc-print__timeline-body {
-    padding: 7px 14px 0;
+    padding: 5px 9px 6px;
+    gap: 8px;
   }
   .zrv-hr-pc-print__footer {
-    margin-top: 3px;
+    margin-top: 6px;
+    padding: 4px 10px;
+    font-size: 8.5px;
   }
-  .zrv-hr-pc-print__tl-note {
-    padding: 0 14px 6px;
+}
+/* Visual correction pass: premium sizing. This block sits last in the file,
+   so it wins over the earlier size rules at equal specificity. It only
+   changes look and spacing. Fields, data and page rules stay as they are. */
+.zrv-hr-pc-print {
+  padding: 10px 16px 4px;
+  border-top-width: 4px;
+}
+.zrv-hr-pc-print > header {
+  position: relative;
+}
+.zrv-hr-pc-print > header::after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  right: -16px;
+  width: 210px;
+  height: 64px;
+  pointer-events: none;
+  background:
+    radial-gradient(120px 46px at 82% 0%, rgba(61, 139, 109, 0.38), rgba(61, 139, 109, 0) 70%),
+    radial-gradient(90px 40px at 100% 8%, rgba(21, 75, 59, 0.5), rgba(21, 75, 59, 0) 72%),
+    linear-gradient(118deg, transparent 52%, rgba(201, 162, 39, 0.4) 53%, rgba(201, 162, 39, 0) 60%),
+    linear-gradient(118deg, transparent 66%, rgba(40, 99, 79, 0.35) 67%, rgba(40, 99, 79, 0) 74%);
+}
+.zrv-hr-pc-print__brandrow {
+  position: relative;
+  z-index: 1;
+  padding-bottom: 7px;
+  border-bottom: 2px solid var(--zrv-pc-line);
+}
+.zrv-hr-pc-print__brand-img {
+  height: 42px;
+}
+.zrv-hr-pc-print__brand-sub {
+  font-size: 10px;
+  letter-spacing: 0.3em;
+}
+.zrv-hr-pc-print__org-icon {
+  width: 32px;
+  height: 32px;
+}
+.zrv-hr-pc-print__org-main {
+  font-size: 15px;
+}
+.zrv-hr-pc-print__org-sub {
+  font-size: 10px;
+}
+.zrv-hr-pc-print__titleblock {
+  margin-top: 12px;
+}
+.zrv-hr-pc-print__ribbon {
+  font-size: 14px;
+  padding: 5px 26px 6px 14px;
+}
+.zrv-hr-pc-print__title h1 {
+  font-size: 44px;
+}
+.zrv-hr-pc-print__subtitle {
+  font-size: 13.5px;
+  line-height: 1.5;
+  max-width: 430px;
+}
+.zrv-hr-pc-print__illustration {
+  width: 190px;
+}
+.zrv-hr-pc-print__ribbonbar {
+  margin-top: 12px;
+  padding: 12px 18px;
+  border-radius: 12px;
+}
+.zrv-hr-pc-print__ribbon-cell small {
+  font-size: 10px;
+}
+.zrv-hr-pc-print__ribbon-cell b {
+  font-size: 15px;
+  line-height: 1.3;
+}
+.zrv-hr-pc-print__ribbon-icon {
+  width: 30px;
+  height: 30px;
+}
+.zrv-hr-pc-print__ribbon-div {
+  width: 2px;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+}
+.zrv-hr-pc-print__panel-head {
+  margin-top: 12px;
+  padding: 9px 14px;
+  border-radius: 8px;
+}
+.zrv-hr-pc-print__panel-head h3 {
+  font-size: 16px;
+}
+.zrv-hr-pc-print__secnum {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.zrv-hr-pc-print__head-icon {
+  width: 22px;
+  height: 22px;
+}
+.zrv-hr-pc-print__overview {
+  margin-top: 12px;
+  gap: 14px;
+}
+.zrv-hr-pc-print__rows {
+  padding: 10px 12px 9px;
+  gap: 7px 16px;
+}
+.zrv-hr-pc-print__row {
+  padding: 4px 0;
+}
+.zrv-hr-pc-print__row:nth-child(-n + 2) {
+  border-bottom: 1px solid var(--zrv-pc-line);
+  padding-bottom: 7px;
+}
+.zrv-hr-pc-print__mini-icon {
+  width: 24px;
+  height: 24px;
+}
+.zrv-hr-pc-print__row small,
+.zrv-hr-pc-print__tl-cell small,
+.zrv-hr-pc-print__team-cell small,
+.zrv-hr-pc-print__progress-cell small {
+  font-size: 10.5px;
+}
+.zrv-hr-pc-print__row b,
+.zrv-hr-pc-print__team-cell b,
+.zrv-hr-pc-print__progress-cell b {
+  font-size: 14.5px;
+}
+.zrv-hr-pc-print__tl-cell b {
+  font-size: 16px;
+}
+.zrv-hr-pc-print__status-pill {
+  font-size: 12px;
+  padding: 3px 12px;
+}
+.zrv-hr-pc-print__timeline-body {
+  padding: 15px 14px 0;
+}
+.zrv-hr-pc-print__chev-icon {
+  width: 28px;
+  height: 28px;
+}
+.zrv-hr-pc-print__tl-track {
+  height: 16px;
+  margin: 9px 16px 10px;
+}
+.zrv-hr-pc-print__tl-line {
+  height: 4px;
+  top: 7px;
+}
+.zrv-hr-pc-print__tl-dot {
+  width: 14px;
+  height: 14px;
+  top: 2px;
+  border-width: 3px;
+}
+.zrv-hr-pc-print__tl-dot--start {
+  left: -3px;
+}
+.zrv-hr-pc-print__tl-dot--end {
+  right: 4px;
+}
+.zrv-hr-pc-print__tl-arrow {
+  right: -6px;
+  top: 2px;
+  border-top-width: 7px;
+  border-bottom-width: 7px;
+  border-left-width: 12px;
+}
+.zrv-hr-pc-print__tl-note {
+  font-size: 11.5px;
+  padding: 0 12px 8px;
+}
+.zrv-hr-pc-print__block {
+  margin-top: 12px;
+}
+.zrv-hr-pc-print__block-body {
+  padding: 11px 14px 13px;
+  border-radius: 0 0 8px 8px;
+}
+.zrv-hr-pc-print__block-body p {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.zrv-hr-pc-print__team {
+  margin-top: 12px;
+}
+.zrv-hr-pc-print__team-grid {
+  padding: 13px 14px 14px;
+  gap: 12px 0;
+}
+.zrv-hr-pc-print__team-cell {
+  padding: 2px 14px 4px;
+}
+.zrv-hr-pc-print__team-cell:nth-child(1),
+.zrv-hr-pc-print__team-cell:nth-child(4) {
+  padding-left: 2px;
+}
+.zrv-hr-pc-print__team-cell:nth-child(2),
+.zrv-hr-pc-print__team-cell:nth-child(3),
+.zrv-hr-pc-print__team-cell:nth-child(5),
+.zrv-hr-pc-print__team-cell:nth-child(6) {
+  border-left: 1px solid var(--zrv-pc-line);
+}
+.zrv-hr-pc-print__team-cell:nth-child(4),
+.zrv-hr-pc-print__team-cell:nth-child(5),
+.zrv-hr-pc-print__team-cell:nth-child(6) {
+  border-top: 1px solid var(--zrv-pc-line);
+  padding-top: 10px;
+}
+.zrv-hr-pc-print__progress {
+  margin-top: 12px;
+}
+.zrv-hr-pc-print__progress-grid {
+  padding: 13px 14px 14px;
+  gap: 16px;
+}
+.zrv-hr-pc-print__progress-cell {
+  gap: 10px;
+}
+.zrv-hr-pc-print__footer {
+  position: relative;
+  overflow: hidden;
+  margin-top: 14px;
+  padding: 24px 18px 11px;
+  background: transparent;
+  color: var(--zrv-pc-forest);
+  font-size: 10.5px;
+}
+.zrv-hr-pc-print__footer::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 15px;
+  background: linear-gradient(100deg, var(--zrv-pc-forest), var(--zrv-pc-emerald) 55%, var(--zrv-pc-secondary));
+  border-radius: 0 0 50% 50% / 0 0 16px 16px;
+}
+.zrv-hr-pc-print__footer::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 22px;
+  background: linear-gradient(100deg, rgba(201, 162, 39, 0.35), rgba(61, 139, 109, 0.25) 60%, rgba(168, 191, 178, 0.3));
+  border-radius: 0 0 50% 50% / 0 0 22px 22px;
+}
+.zrv-hr-pc-print__footer > span {
+  position: relative;
+  z-index: 1;
+}
+.zrv-hr-pc-print__footer > span:first-child {
+  background: var(--zrv-pc-forest);
+  color: #fff;
+  padding: 4px 14px 5px;
+  border-radius: 5px 16px 5px 5px;
+  letter-spacing: 0.14em;
+}
+.zrv-hr-pc-print__footer-doc {
+  color: var(--zrv-pc-muted);
+  font-weight: 700;
+}
+@media print {
+  .zrv-hr-pc-print {
+    padding: 4px 4px 0;
+  }
+  .zrv-hr-pc-print__brand-img {
+    height: 40px;
+  }
+  .zrv-hr-pc-print__org-icon {
+    width: 30px;
+    height: 30px;
+  }
+  .zrv-hr-pc-print__org-main {
+    font-size: 14px;
+  }
+  .zrv-hr-pc-print__org-sub {
+    font-size: 9.5px;
+  }
+  .zrv-hr-pc-print__titleblock {
+    margin-top: 8px;
+  }
+  .zrv-hr-pc-print__ribbon {
+    font-size: 13px;
+    padding: 4px 22px 5px 12px;
+  }
+  .zrv-hr-pc-print__title h1 {
+    font-size: 40px;
+  }
+  .zrv-hr-pc-print__subtitle {
+    font-size: 13px;
+  }
+  .zrv-hr-pc-print__illustration {
+    width: 178px;
+  }
+  .zrv-hr-pc-print__ribbonbar {
+    margin-top: 9px;
+    padding: 9px 15px;
+  }
+  .zrv-hr-pc-print__ribbon-cell b {
+    font-size: 14.5px;
+  }
+  .zrv-hr-pc-print__ribbon-icon {
+    width: 28px;
+    height: 28px;
+  }
+  .zrv-hr-pc-print__panel-head {
+    margin-top: 9px;
+    padding: 7px 12px;
+  }
+  .zrv-hr-pc-print__panel-head h3 {
+    font-size: 15.5px;
+  }
+  .zrv-hr-pc-print__secnum {
+    width: 24px;
+    height: 24px;
+    font-size: 12.5px;
+  }
+  .zrv-hr-pc-print__head-icon {
+    width: 21px;
+    height: 21px;
+  }
+  .zrv-hr-pc-print__overview {
+    margin-top: 9px;
+    gap: 12px;
+  }
+  .zrv-hr-pc-print__rows {
+    padding: 7px 10px 6px;
+    gap: 5px 14px;
+  }
+  .zrv-hr-pc-print__mini-icon {
+    width: 23px;
+    height: 23px;
+  }
+  .zrv-hr-pc-print__row b,
+  .zrv-hr-pc-print__team-cell b,
+  .zrv-hr-pc-print__progress-cell b {
+    font-size: 14px;
+  }
+  .zrv-hr-pc-print__tl-cell b {
+    font-size: 15.5px;
+  }
+  .zrv-hr-pc-print__timeline-body {
+    padding: 10px 12px 0;
   }
   .zrv-hr-pc-print__tl-track {
-    margin: 4px 20px 7px;
+    margin: 6px 14px 7px;
   }
-  .zrv-hr-pc-print__footer-wave {
-    height: 24px;
+  .zrv-hr-pc-print__block {
+    margin-top: 7px;
   }
-  .zrv-hr-pc-print__footer-row {
-    margin-top: -18px;
-    font-size: 9px;
-    padding: 0 10px;
+  .zrv-hr-pc-print__block-body {
+    padding: 8px 13px 6px;
+  }
+  .zrv-hr-pc-print__block-body p {
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  .zrv-hr-pc-print__team,
+  .zrv-hr-pc-print__progress {
+    margin-top: 7px;
+  }
+  .zrv-hr-pc-print__team-grid {
+    padding: 8px 12px 7px;
+    gap: 7px 0;
+  }
+  .zrv-hr-pc-print__progress-grid {
+    padding: 8px 12px 7px;
+    gap: 14px;
+  }
+  .zrv-hr-pc-print__footer {
+    margin-top: 6px;
+  padding: 17px 16px 6px;
   }
 }

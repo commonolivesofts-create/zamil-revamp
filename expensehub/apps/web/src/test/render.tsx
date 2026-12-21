@@ -50,11 +50,13 @@ export function meFixture(overrides: Partial<MeResponse> = {}): MeResponse {
       personNumber: '1011',
       fullName: 'Ahmed Al-Subaie',
       email: 'ahmed.alsubaie@zpi-demo.test',
-      businessUnit: 'IPP',
+      businessUnit: 'AAP',
       jobName: 'Sales Engineer',
     },
     roles: [],
     capabilities: ['EMPLOYEE'],
+    permissions: [],
+    businessUnits: [],
     prerequisites: {
       ok: true,
       checks: [

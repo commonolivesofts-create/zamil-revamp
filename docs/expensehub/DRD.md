@@ -56,7 +56,7 @@ Changes vs brief §8: `EH_PROJECTS` → split into `EH_BUSINESS_TRIPS` + `EH_QUI
 | email | VARCHAR2(240) | Y | Work email |
 | mobile | VARCHAR2(30) | Y | WhatsApp (OQ-27) |
 | assignment_id | NUMBER(18) | Y | Primary assignment |
-| business_unit | VARCHAR2(10) | N | `IPP`/`FPP`/`APP` — CHECK |
+| business_unit | VARCHAR2(10) | N | New rows: `AAP`/`PKG`/`APP`; legacy `IPP`/`FPP` accepted for historical rows — CHECK |
 | job_name | VARCHAR2(240) | Y | |
 | location_code | VARCHAR2(30) | Y | |
 | cost_center | VARCHAR2(30) | Y | Default, from default account |
@@ -164,7 +164,7 @@ Seed keys: `VAT_RATE=15`, `VAT_RECOVERY=N` (D-41), `FUSION_PAY_GROUP=EMPLOYEES`,
 Seed: `STANDARD` per OQ-01 proposal (CEO step amount null = use option `CEO_THRESHOLD_SAR`, FR-APR-02); `CEO_CLAIMANT` = Finance Manager → HR Manager → Accountant (D-37).
 
 ### EH_DOC_SEQUENCES — EH (OQ-19)
-`seq_name VARCHAR2(60)` PK (e.g. `EH-IPP-2026`, `QP-IPP-2026`), `last_value NUMBER`. Gap-free document numbers: incremented inside the business transaction, so a rollback returns the number.
+`seq_name VARCHAR2(60)` PK (new sequences use `EH-AAP-2026`, `EH-PKG-2026`, `QP-AAP-2026`, `QP-PKG-2026`; existing `IPP`/`FPP` sequence keys remain). `last_value NUMBER`. Gap-free document numbers: incremented inside the business transaction, so a rollback returns the number.
 
 ### EH_AUDIT_RULES — EH (FR-AUD-01, OQ-33)
 `rule_code` PK (`ANY_WARNING`,`MISSING_RECEIPT`,`TOTAL_GT`,`RANDOM_PCT`,`DUPLICATE`), `param_number NUMBER(14,2)` (3000, 10), `active CHAR(1)`, audit cols.
@@ -173,7 +173,7 @@ Seed: `STANDARD` per OQ-01 proposal (CEO step amount null = use option `CEO_THRE
 | Column | Type | Notes |
 |---|---|---|
 | report_id | PK identity | |
-| report_number | VARCHAR2(30) UK | `EH-IPP-2026-000123` (OQ-19); assigned at first submit |
+| report_number | VARCHAR2(30) UK | New numbers use `EH-AAP-…` / `EH-PKG-…`; issued `EH-IPP-…` numbers stay unchanged (OQ-19) |
 | person_id | NUMBER(18) N | claimant |
 | business_unit | VARCHAR2(10) N | copied from employee at create |
 | purpose | VARCHAR2(500) N | |
@@ -318,7 +318,7 @@ The API sets the acting user on the session with `DBMS_SESSION.SET_IDENTIFIER(pe
 - Placeholder expense types from the prototype, `is_placeholder='Y'` (OQ-32).
 - System options §4 with proposed values.
 - Approval rules per OQ-01 proposal; audit rules per OQ-33.
-- 16 mock employees / demo users (D-35) across IPP/FPP/APP incl. a CEO, HR manager, finance manager, accountant, petty cashier, admin, and two employees whose supervisor chain lets every rule fire; plus one employee with `payee_ok='N'` to test FR-SET-02.
+- 16 mock employees / demo users (D-35) across AAP/PKG/APP incl. a CEO, HR manager, finance manager, accountant, petty cashier, admin, and two employees whose supervisor chain lets every rule fire; plus one employee with `payee_ok='N'` to test FR-SET-02.
 - Mock COA values, rates (USD, EUR, AED, BHD, INR), two trips, three Quick Pays.
 
 ## 7. Migration (FR-MIG, OQ-09)

@@ -9,8 +9,8 @@ import {
 // Legacy visa_request (Visa.php / Visa_model.php): the Business Visa Request form for a visitor
 // coming to the company. The legacy APP_BU_INFO divisions, served by GET /lookups/options.
 export const DIVISIONS = Object.freeze([
-  Object.freeze({ code: '300000003618177', name: 'IPP' }),
-  Object.freeze({ code: '300000003618190', name: 'FPP' }),
+  Object.freeze({ code: '300000003618177', name: 'AAP BU' }),
+  Object.freeze({ code: '300000003618190', name: 'PKG BU' }),
 ]);
 
 export const STATUSES = Object.freeze(['DRAFT', 'INPROCESS', 'APPROVED', 'REJECTED', 'ACCEPTED']);

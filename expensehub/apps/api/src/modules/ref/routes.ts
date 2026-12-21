@@ -1,15 +1,17 @@
 // Implements: API §3 reference data (read-only).
 import {
+  PERMISSIONS,
   coaQuerySchema,
   employeeRefQuerySchema,
   formatSar,
   isApprover,
+  normalizeBusinessUnit,
   type CoaValueDto,
   type EmployeeRef,
   type TripRef,
 } from '@expensehub/shared';
 import { Router } from 'express';
-import { authOf, requireAuth } from '../../auth/rbac';
+import { authOf, can, requireAuth } from '../../auth/rbac';
 import type { DataLayer } from '../../data/ports';
 import { AppError } from '../../lib/errors';
 import { expenseTypeDto } from '../setup/dto';
@@ -92,8 +94,7 @@ export function refRoutes({ data }: { data: DataLayer }): Router {
   router.get('/ref/employees', requireAuth, async (req, res) => {
     const auth = authOf(req);
     const allowed =
-      isApprover(auth.capabilities) ||
-      auth.capabilities.some((c) => c === 'SYS_ADMIN' || c === 'FINANCE_AP' || c === 'ACCOUNTANT');
+      isApprover(auth.capabilities) || can(auth, PERMISSIONS.SETUP_MANAGE, PERMISSIONS.CLAIMS_VIEW);
     if (!allowed) throw new AppError('FORBIDDEN', 'You do not have access to this.');
     const { q, limit = 20 } = employeeRefQuerySchema.parse(req.query);
     const needle = q?.toLowerCase();
@@ -113,7 +114,7 @@ export function refRoutes({ data }: { data: DataLayer }): Router {
         personId: e.personId,
         personNumber: e.personNumber,
         fullName: e.fullName,
-        businessUnit: e.businessUnit,
+        businessUnit: normalizeBusinessUnit(e.businessUnit),
         jobName: e.jobName,
       }));
     res.json({ items });

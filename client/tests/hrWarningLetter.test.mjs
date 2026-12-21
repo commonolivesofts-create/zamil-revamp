@@ -23,7 +23,7 @@ const ROW = {
   warning_no: '2',
   emp_no: '1001',
   emp_name: 'Employee',
-  emp_div: 'IPP',
+  emp_div: 'AAP BU',
   emp_job: 'Operator',
   war_date: '2026-11-04',
   irregular_flag: 'Y',
@@ -101,7 +101,7 @@ test('service: search needs two characters; create and update return the stored 
           data: {
             emp_no: '1001',
             emp_name: 'Employee',
-            emp_div: 'IPP',
+            emp_div: 'AAP BU',
             emp_job: 'Operator',
             warning_no: 3,
           },

@@ -129,6 +129,10 @@ test('the active registry grants HR routes only through the backend form resourc
       'WORKFLOW_MANAGER',
       // Workflow Manager V2, a separate workstream (wf2.test.mjs); no HR routes.
       'WORKFLOW_MANAGER_V2',
+      // HRMS hubs: external links gated by <HUB>.HUB:VIEW (registry.test.mjs); no HR routes.
+      'TRAINING_HUB',
+      'EXPENSE_HUB',
+      'ATTENDANCE',
     ],
   )
   for (const key of Object.values(ACTIONS))
@@ -368,8 +372,8 @@ test('employment offer live preview keeps the branch layout and three signature 
 
   assert.match(preview, /className="zrv-hr-paper zrv-offer-live"/)
   assert.equal((preview.match(/className="zrv-hr-paper__line"/g) ?? []).length, 3)
-  assert.match(preview, /Saad Al Essa/)
-  assert.match(preview, /Bader Alsulaim/)
+  assert.match(preview, /Test HR Manager/)
+  assert.match(preview, /Test General Manager/)
   assert.match(page, /<OfferLivePreview\b/)
   assert.match(page, /<OfferLetter\b[^\n]*printSource \/>/)
   assert.match(

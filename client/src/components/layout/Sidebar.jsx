@@ -323,6 +323,9 @@ function Sidebar({ mobileOpen, onMobileClose }) {
   const access = usePermissions()
   const { pathname } = useLocation()
 
+  const canManageLockouts = access?.can?.('SECURITY_ADMINISTRATION.ACCOUNT_LOCKOUTS:VIEW') ?? false
+  const canViewAudit = access?.can?.('SECURITY_ADMINISTRATION.SECURITY_AUDIT:VIEW') ?? false
+
   // Shared dashboard-to-sidebar navigation.
   const { revealRequest, clearNavigationReveal } = useNavigationReveal()
 
@@ -334,13 +337,72 @@ function Sidebar({ mobileOpen, onMobileClose }) {
   // the list keeps its identity between renders (the reveal effect depends on it).
   const sections = useMemo(() => authorizedNavigation(access), [access])
 
+  const visibleSections = useMemo(() => {
+    let result = sections
+    if (canManageLockouts) {
+      const lockoutItem = {
+        id: 'account-lockouts-manage',
+        label: 'Account Lockout',
+        path: '/security/lockouts',
+        icon: 'lock',
+        section: 'account',
+        subgroup: 'account-settings',
+      }
+      if (result.some((s) => s.id === 'account')) {
+        result = result.map((section) =>
+          section.id === 'account'
+            ? { ...section, items: [...section.items, lockoutItem] }
+            : section,
+        )
+      } else {
+        result = [
+          ...result,
+          { id: 'account', label: 'My account', icon: 'user-round', items: [lockoutItem] },
+        ]
+      }
+    }
+    if (canViewAudit) {
+      const auditSection = {
+        id: 'activity-audit',
+        label: 'Activity Audit',
+        icon: 'activity',
+        standalone: true,
+        items: [
+          {
+            id: 'security-audit-dashboard',
+            label: 'Activity Audit',
+            path: '/security/audit',
+            icon: 'activity',
+            section: 'activity-audit',
+          },
+        ],
+      }
+      const accountIdx = result.findIndex((s) => s.id === 'account')
+      if (accountIdx >= 0) {
+        result = [
+          ...result.slice(0, accountIdx + 1),
+          auditSection,
+          ...result.slice(accountIdx + 1),
+        ]
+      } else {
+        result = [...result, auditSection]
+      }
+    }
+    return result
+  }, [sections, canManageLockouts, canViewAudit])
+
   const demosAvailable = templateDemosAvailable(status)
   const demoSections = useMemo(
     () => (demosAvailable ? orvexaNavigation.filter((section) => section.items?.length) : []),
     [demosAvailable],
   )
 
-  const currentRoute = findAppRoute(pathname)
+  // The Activity Audit page is not a registry navigation entry (its registry
+  // page stays unimplemented); it is listed in its own manual section above.
+  // Treat it as unregistered here so its registered section ('security') is
+  // never activated alongside it.
+  const matchedRoute = findAppRoute(pathname)
+  const currentRoute = matchedRoute?.id === 'security-audit' ? null : matchedRoute
 
   const activeDomain =
     currentRoute?.section || (demoSections.length ? getOrvexaSection(pathname) : null)
@@ -756,7 +818,7 @@ function Sidebar({ mobileOpen, onMobileClose }) {
             {access.status === 'loading' ? (
               <SidebarNavigationSkeleton />
             ) : (
-              sections.map((section) =>
+              visibleSections.map((section) =>
                 section.standalone ? (
                   section.items
                     .filter((item) => item.id !== 'pending-worklist')

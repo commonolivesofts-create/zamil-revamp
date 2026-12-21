@@ -30,9 +30,9 @@ const config = () => ({
   fields,
   routes: [
     {
-      id: 'ipp',
-      name: 'IPP',
-      condition: { op: 'AND', rules: [{ field: 'division', operator: 'IN', values: ['IPP BU', 'Shared Services'] }, { op: 'OR', rules: [{ field: 'amount', operator: 'GREATER_OR_EQUAL', value: 50000 }, { field: 'amount', operator: 'IS_EMPTY' }] }] },
+      id: 'aap',
+      name: 'AAP BU',
+      condition: { op: 'AND', rules: [{ field: 'division', operator: 'IN', values: ['AAP BU', 'Shared Services'] }, { op: 'OR', rules: [{ field: 'amount', operator: 'GREATER_OR_EQUAL', value: 50000 }, { field: 'amount', operator: 'IS_EMPTY' }] }] },
       levels: [{ ...newLevel([], 'Supervisor'), approvers: [{ type: 'SUPERVISOR', depth: 2, field: 'requester' }] }],
     },
   ],
@@ -54,11 +54,11 @@ test('drag ordering moves a level to its drop position without changing the orig
 test('approvers and conditions are described in business language', () => {
   assert.equal(describeApprover({ type: 'SUPERVISOR', depth: 1, field: 'requester' }, fields), 'Direct supervisor of Requester')
   assert.equal(describeApprover({ type: 'SUPERVISOR', depth: 2, field: 'requester' }, fields), "Supervisor's supervisor of Requester")
-  assert.equal(describeApprover({ type: 'EMPLOYEE', employeeNumber: '1190', displayName: 'AL ESSA, SAAD' }), 'AL ESSA, SAAD (1190)')
+  assert.equal(describeApprover({ type: 'EMPLOYEE', employeeNumber: '1190', displayName: 'TEST, APPROVER' }), 'TEST, APPROVER (1190)')
   assert.equal(describeApprover({ type: 'ROLE', roleCode: 'FIN_MGR' }, [], [{ roleCode: 'FIN_MGR', roleName: 'Finance Manager' }]), 'Finance Manager (role)')
   assert.equal(
     describeCondition(config().routes[0].condition, fields),
-    'Division is one of IPP BU, Shared Services and (Amount is at least 50000 or Amount is empty)',
+    'Division is one of AAP BU, Shared Services and (Amount is at least 50000 or Amount is empty)',
   )
   assert.equal(describeCondition(null), 'Every other request')
 })
@@ -145,7 +145,7 @@ test('saving a version sends only the documented binding fields', async () => {
   await service.workflowAction('3', '11', 'publish', { rowVersion: 3 })
   assert.match(calls[1].url, /\/versions\/11\/publish$/)
   assert.equal(calls[1].init.headers.get('X-CSRF-Token'), SESSION_TOKEN)
-  const employees = recordingFetch(() => success([{ employeeNumber: '1190', fullName: 'AL ESSA, SAAD', jobTitle: null, department: null, hasAccount: false }]))
+  const employees = recordingFetch(() => success([{ employeeNumber: '1190', fullName: 'TEST, APPROVER', jobTitle: null, department: null, hasAccount: false }]))
   const lookup = createWf2Service({ client: createApiClient({ baseUrl: '/api/v1', fetchImpl: employees.fetchImpl, csrfStore, onUnauthorized: () => {} }) })
   const [person] = await lookup.searchEmployees('essa')
   assert.equal(person.hasAccount, false)
@@ -159,8 +159,8 @@ test('resolve results keep people, skips and issues and reject malformed answers
     values: { requester: '2172' },
     route: { id: 'main', name: 'Main route' },
     levels: [
-      { levelId: 'l3', levelName: 'HR', mode: 'ANY', quorum: null, approvers: [{ employeeNumber: '2280', fullName: 'AlSulaim, Bader', jobTitle: null, department: null, canAct: true }], fyi: [], skipped: true, issues: [] },
-      { levelId: 'l4', levelName: 'HR manager', mode: 'ANY', quorum: null, approvers: [{ employeeNumber: '1190', fullName: 'AL ESSA, SAAD', jobTitle: null, department: null, canAct: false }], fyi: [], skipped: false, issues: [{ severity: 'ERROR', code: 'APPROVER_NO_ACCOUNT', message: 'No account.' }] },
+      { levelId: 'l3', levelName: 'HR', mode: 'ANY', quorum: null, approvers: [{ employeeNumber: '2280', fullName: 'Test, Supervisor', jobTitle: null, department: null, canAct: true }], fyi: [], skipped: true, issues: [] },
+      { levelId: 'l4', levelName: 'HR manager', mode: 'ANY', quorum: null, approvers: [{ employeeNumber: '1190', fullName: 'TEST, APPROVER', jobTitle: null, department: null, canAct: false }], fyi: [], skipped: false, issues: [{ severity: 'ERROR', code: 'APPROVER_NO_ACCOUNT', message: 'No account.' }] },
     ],
     issues: [],
   })

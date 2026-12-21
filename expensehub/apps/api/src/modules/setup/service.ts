@@ -1,11 +1,14 @@
 // Implements: FR-SET-01 (types, rules, options), FR-SET-04 (role assignment), FR-SET-05
 // (history). Every change: validate → write → history row, in one transaction.
 import {
-  BUSINESS_UNITS,
+  COMPANY_SEGMENT_BY_BUSINESS_UNIT,
+  businessUnitsMatch,
+  normalizeBusinessUnit,
   type ApprovalChain,
   type ApprovalRuleCreate,
   type ApprovalRuleUpdate,
   type AuditRuleCode,
+  type BuScopeCreate,
   type BusinessUnit,
   type ExpenseTypeCreate,
   type ExpenseTypeUpdate,
@@ -271,7 +274,8 @@ export class SetupService {
         throw fieldError('personId', 'Choose an active employee');
 
       const existing = (await r.roleAssignments.listByPerson(input.personId)).find(
-        (a) => a.roleCode === input.roleCode && a.businessUnit === input.businessUnit,
+        (a) =>
+          a.roleCode === input.roleCode && businessUnitsMatch(a.businessUnit, input.businessUnit),
       );
       const fields = {
         isBackup: yn(input.isBackup),
@@ -346,6 +350,43 @@ export class SetupService {
       return row;
     });
   }
+
+  /** Business-unit scope (2026-12-16): which BUs a user's EXPENSE_HUB permissions cover. */
+  createBuScope(input: BuScopeCreate, actorId: PersonId) {
+    this.assertNotSelf(actorId, input.personId);
+    return this.deps.data.withTransaction(async (r) => {
+      const employee = await r.employees.get(input.personId);
+      if (!employee || employee.active !== 'Y')
+        throw fieldError('personId', 'Choose an active employee');
+      const held = await r.buScopes.listByPerson(input.personId);
+      if (
+        held.some(
+          (s) => s.businessUnit === null || businessUnitsMatch(s.businessUnit, input.businessUnit),
+        )
+      ) {
+        throw fieldError(
+          'businessUnit',
+          `${employee.fullName} already covers ${input.businessUnit ?? 'all business units'}`,
+        );
+      }
+      const row = await r.buScopes.insert(
+        { personId: input.personId, businessUnit: input.businessUnit },
+        { actorId },
+      );
+      await recordSetupChange(r, 'EH_USER_BU_SCOPE', String(row.scopeId), actorId, null, row);
+      return row;
+    });
+  }
+
+  deleteBuScope(scopeId: number, actorId: PersonId) {
+    return this.deps.data.withTransaction(async (r) => {
+      const before = await r.buScopes.getOrThrow(scopeId);
+      this.assertNotSelf(actorId, before.personId);
+      await r.buScopes.delete(scopeId);
+      await recordSetupChange(r, 'EH_USER_BU_SCOPE', String(scopeId), actorId, before, null);
+      return before;
+    });
+  }
 }
 
 // ─── Option validation (FR-SET-01) ──────────────────────────────────────────
@@ -410,11 +451,16 @@ export function validateOption(row: SystemOptionRow, value: string): string | nu
   if (row.optionKey.startsWith('ACCT_')) {
     if (!ACCOUNT_COMBINATION.test(value))
       return 'Enter a 6-segment account, e.g. IPP.001.110.21510.000.000000';
-    if (row.businessUnit !== '*' && !value.startsWith(`${row.businessUnit}.`)) {
-      return `The company segment must be ${row.businessUnit} for this business unit`;
+    const company = value.slice(0, 3);
+    const knownCompanySegments = [...new Set(Object.values(COMPANY_SEGMENT_BY_BUSINESS_UNIT))];
+    if (!knownCompanySegments.includes(company)) return 'Unknown company segment';
+    if (row.businessUnit !== '*') {
+      const businessUnit = normalizeBusinessUnit(row.businessUnit);
+      const expectedCompanySegment = COMPANY_SEGMENT_BY_BUSINESS_UNIT[businessUnit];
+      if (company !== expectedCompanySegment) {
+        return `The company segment must be ${expectedCompanySegment} for this business unit`;
+      }
     }
-    if (!BUSINESS_UNITS.includes(value.slice(0, 3) as BusinessUnit))
-      return 'Unknown company segment';
     return null;
   }
   switch (row.valueType) {

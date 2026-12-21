@@ -73,8 +73,8 @@ test('readers keep the request shape and reject unexpected data', () => {
   )
   assert.throws(() => readRequest({ id: 'x' }), { code: 'INVALID_RESPONSE' })
   assert.deepEqual(
-    readOptions({ divisions: [{ code: '1', name: 'IPP' }], departments: ['HR', ''] }),
-    { divisions: [{ code: '1', name: 'IPP' }], departments: ['HR'] },
+    readOptions({ divisions: [{ code: '300000003618177', name: 'AAP BU' }], departments: ['HR', ''] }),
+    { divisions: [{ code: '300000003618177', name: 'AAP BU' }], departments: ['HR'] },
   )
 })
 

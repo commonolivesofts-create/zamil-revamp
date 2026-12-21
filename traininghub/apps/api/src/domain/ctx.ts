@@ -1,10 +1,12 @@
 import type { Logger } from 'pino';
-import type { RoleCode, SettingKey } from '@traininghub/shared';
-import { SETTINGS } from '@traininghub/shared';
+import type { Permission, RoleCode, SettingKey } from '@traininghub/shared';
+import { MISSING_PERMISSION, SETTINGS, hasAny } from '@traininghub/shared';
 import type { AppConfig } from '../config';
 import type { Store } from '../db/store';
+import { normalizeBusinessUnitCode } from './business-units';
 import type { R } from '../db/tables';
 import { riyadhDate, type Clock } from '../lib/dates';
+import { AppError } from '../lib/errors';
 
 /** Everything a service needs. One per HTTP request (actor set) or per job (actor null). */
 export interface Ctx {
@@ -13,8 +15,13 @@ export interface Ctx {
   clock: Clock;
   log: Logger;
   actor: number | null;
+  /**
+   * The actor's TRAINING_HUB permissions from Security Administration (set by the session
+   * middleware). Jobs run without an actor and without permissions.
+   */
+  permissions?: readonly string[];
 }
-export type RequestContext = Pick<Ctx, 'store' | 'clock' | 'actor'>;
+export type RequestContext = Pick<Ctx, 'store' | 'clock' | 'actor' | 'permissions'>;
 export const nowIso = (ctx: Pick<Ctx, 'clock'>) => ctx.clock().toISOString();
 export const today = (ctx: Pick<Ctx, 'clock'>) => riyadhDate(ctx.clock());
 
@@ -43,29 +50,98 @@ export interface Directory {
   roleHolders: Map<RoleCode, number[]>;
 }
 
-const cache = new WeakMap<Store, { at: number; dir: Promise<Directory> }>();
+/**
+ * Directory cache per store. Fresh for TTL_MS; after that the last good copy is still served (up
+ * to MAX_STALE_MS) while one background refresh runs, so no request waits for the five full-table
+ * reads after a quiet minute. invalidateDirectory() (called after writes) drops the copy so the
+ * next read waits for fresh data, and its generation bump stops an older in-flight refresh from
+ * overwriting what follows the write.
+ */
+interface CacheEntry {
+  at: number;
+  dir: Promise<Directory>;
+  ready: boolean;
+  refreshing: boolean;
+}
+const cache = new WeakMap<Store, CacheEntry>();
+const generations = new WeakMap<Store, number>();
 const TTL_MS = 60_000;
+const MAX_STALE_MS = 5 * 60_000;
+
+const generationOf = (store: Store) => generations.get(store) ?? 0;
 
 export function invalidateDirectory(ctx: Ctx) {
+  generations.set(ctx.store, generationOf(ctx.store) + 1);
   cache.delete(ctx.store);
 }
 
-export function directory(ctx: Pick<Ctx, 'store'>): Promise<Directory> {
-  const hit = cache.get(ctx.store);
+export function directory(ctx: Pick<Ctx, 'store'> & Partial<Pick<Ctx, 'log'>>): Promise<Directory> {
+  const { store } = ctx;
+  const hit = cache.get(store);
   const now = Date.now();
   if (hit && now - hit.at < TTL_MS) return hit.dir;
-  const dir = loadDirectory(ctx.store);
-  cache.set(ctx.store, { at: now, dir });
-  dir.catch(() => cache.delete(ctx.store));
+  if (hit?.ready && now - hit.at < MAX_STALE_MS) {
+    if (!hit.refreshing) refreshInBackground(store, hit, ctx.log);
+    return hit.dir;
+  }
+  return loadInto(store, now);
+}
+
+function loadInto(store: Store, now: number): Promise<Directory> {
+  const generation = generationOf(store);
+  const dir = loadDirectory(store);
+  const entry: CacheEntry = { at: now, dir, ready: false, refreshing: false };
+  cache.set(store, entry);
+  dir.then(
+    () => {
+      entry.ready = true;
+    },
+    () => {
+      if (cache.get(store) === entry && generationOf(store) === generation) cache.delete(store);
+    },
+  );
   return dir;
 }
 
+function refreshInBackground(store: Store, stale: CacheEntry, log?: Ctx['log']) {
+  stale.refreshing = true;
+  const generation = generationOf(store);
+  loadDirectory(store).then(
+    (dir) => {
+      // Commit only if nothing was written (invalidated) or replaced meanwhile.
+      if (cache.get(store) !== stale || generationOf(store) !== generation) return;
+      cache.set(store, { at: Date.now(), dir: Promise.resolve(dir), ready: true, refreshing: false });
+    },
+    (error: unknown) => {
+      // Keep serving the last good copy until MAX_STALE_MS; the next read retries. Log it: a
+      // swallowed failure hides stale role holders and lets the copy expire without warning.
+      log?.warn({ err: error }, 'directory refresh failed; serving the cached copy');
+      stale.refreshing = false;
+    },
+  );
+}
+
+/**
+ * Who holds each TrainingHub role, for routing approval steps. With Oracle the roles live in
+ * Security Administration (Zamil roles TRAINING_HUB_*) only; the local table is the memory-mode
+ * (development and tests) fallback.
+ */
+async function roleMembers(store: Store): Promise<{ personId: number; roleCode: string }[]> {
+  const zamil = store as Store & {
+    zamilRoleMembers?: () => Promise<{ personId: number; roleCode: string }[] | null>;
+  };
+  return (await zamil.zamilRoleMembers?.()) ?? store.find('userRoles');
+}
+
 async function loadDirectory(store: Store): Promise<Directory> {
-  const emps = await store.find('employees');
-  const ext = await store.find('employeeExt');
-  const jobs = await store.find('positionJobs');
-  const roles = await store.find('userRoles');
-  const positions = await store.find('positions');
+  // Independent full-table reads: run them together (each takes its own pooled connection).
+  const [emps, ext, jobs, roles, positions] = await Promise.all([
+    store.find('employees'),
+    store.find('employeeExt'),
+    store.find('positionJobs'),
+    roleMembers(store),
+    store.find('positions'),
+  ]);
   const extMap = new Map(ext.map((e) => [e.personId, e.positionId]));
   const jobMap = new Map(jobs.map((j) => [j.jobName.toLowerCase(), j.positionId]));
   const roleMap = new Map<number, RoleCode[]>();
@@ -87,7 +163,7 @@ async function loadDirectory(store: Store): Promise<Directory> {
       email: e.email,
       jobName: e.jobName,
       department: e.departmentName,
-      buCode: e.buCode,
+      buCode: normalizeBusinessUnitCode(e.buCode),
       managerId: e.supervisorPersonId,
       active: e.activeFlag,
       positionId: override ?? byJob ?? null,
@@ -102,11 +178,27 @@ async function loadDirectory(store: Store): Promise<Directory> {
   return { people, byNumber, reports, positions: new Map(positions.map((p) => [p.id, p])), roleHolders };
 }
 
+/** True when the actor holds at least one of the permissions (deny by default). */
+export const can = (ctx: Pick<Ctx, 'permissions'>, ...keys: Permission[]) => hasAny(ctx.permissions, keys);
+
+/** Throws 403 MISSING_PERMISSION unless the actor holds one of the permissions. */
+export function requireCan(ctx: Pick<Ctx, 'permissions' | 'log'>, ...keys: Permission[]) {
+  if (can(ctx, ...keys)) return;
+  ctx.log.warn({ required: keys }, 'permission refused');
+  throw new AppError('FORBIDDEN', "You don't have access to this", {
+    reason: MISSING_PERMISSION,
+    required: keys,
+  });
+}
+
+/**
+ * Role membership: used only to route approval steps and notifications to a role's members.
+ * It never grants access; access comes from permissions.
+ */
 export function hasRole(dir: Directory, personId: number, ...roles: RoleCode[]): boolean {
   const p = dir.people.get(personId);
   return !!p && (p.roles.includes('SYS_ADMIN') || roles.some((r) => p.roles.includes(r)));
 }
-export const isHrAdmin = (dir: Directory, id: number) => hasRole(dir, id, 'HR_ADMIN');
 
 /** Direct and second-level reports (active only). */
 export function teamOf(dir: Directory, managerId: number): number[] {
@@ -150,7 +242,12 @@ export async function audit(
   });
 }
 
-export async function notify(ctx: RequestContext, personId: number | null | undefined, message: string, link: string) {
+export async function notify(
+  ctx: RequestContext,
+  personId: number | null | undefined,
+  message: string,
+  link: string,
+) {
   if (!personId || personId === ctx.actor) return;
   await ctx.store.insert('notifications', {
     personId,

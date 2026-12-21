@@ -61,6 +61,49 @@ const SAFE_NUMERIC_OT = safeNumber('OVERTIME');
 
 export interface DashboardRepository {
   load(): Promise<Dashboard>;
+  /** Drop a cached result (after a processing run). */
+  invalidate?(): void;
+}
+
+/**
+ * The dashboard is the same for every user and costs several scans of the attendance sheet, so
+ * one result is shared for `ttlMs`. Concurrent requests share one load; a failed load is not
+ * kept. The TTL stays short because the CI3 app writes to the same tables.
+ */
+export function cachedDashboardRepository(
+  inner: DashboardRepository,
+  options: { ttlMs?: number; now?: () => number } = {},
+): DashboardRepository & { invalidate(): void } {
+  const ttlMs = options.ttlMs ?? 60_000;
+  const now = options.now ?? Date.now;
+  let cached: { at: number; value: Dashboard } | undefined;
+  let pending: Promise<Dashboard> | undefined;
+  /** Bumped by invalidate(), so a load that started before it is not stored. */
+  let generation = 0;
+
+  return {
+    load() {
+      if (cached && now() - cached.at < ttlMs) return Promise.resolve(cached.value);
+      if (pending) return pending;
+      const started = generation;
+      const load: Promise<Dashboard> = inner
+        .load()
+        .then((value) => {
+          if (started === generation) cached = { at: now(), value };
+          return value;
+        })
+        .finally(() => {
+          if (pending === load) pending = undefined;
+        });
+      pending = load;
+      return load;
+    },
+    invalidate() {
+      generation += 1;
+      cached = undefined;
+      pending = undefined;
+    },
+  };
 }
 
 export function oracleDashboardRepository(db: Db): DashboardRepository {
@@ -73,11 +116,14 @@ export function oracleDashboardRepository(db: Db): DashboardRepository {
     async load() {
       const [maxRow] = await db.query(
         'adw',
-        `SELECT TO_CHAR(MAX(TRUNC(ATT_DATE)), 'YYYY-MM-DD') AS MAX_DATE FROM XX_DIGI_ATT_ATT_SHEET`,
+        // TRUNC outside MAX: same value, and an ATT_DATE index can answer it without a scan.
+        `SELECT TO_CHAR(TRUNC(MAX(ATT_DATE)), 'YYYY-MM-DD') AS MAX_DATE FROM XX_DIGI_ATT_ATT_SHEET`,
       );
       const period = periodEndingOn(str(maxRow?.MAX_DATE));
       const range = { fromDate: period.fromDate, toDate: period.toDate };
-      const inPeriod = `TRUNC(ATT_DATE) BETWEEN TO_DATE(:fromDate, 'YYYY-MM-DD') AND TO_DATE(:toDate, 'YYYY-MM-DD')`;
+      // Same rows as TRUNC(ATT_DATE) BETWEEN :fromDate AND :toDate, written as a range so an
+      // index on ATT_DATE can be used (a function on the column rules that out).
+      const inPeriod = `ATT_DATE >= TO_DATE(:fromDate, 'YYYY-MM-DD') AND ATT_DATE < TO_DATE(:toDate, 'YYYY-MM-DD') + 1`;
 
       const [
         totalEmployees,
@@ -87,7 +133,6 @@ export function oracleDashboardRepository(db: Db): DashboardRepository {
         sheetRows,
         masterRows,
         trendRows,
-        exceptionRows,
         absenceRows,
         overtimeRows,
         lateRows,
@@ -113,7 +158,15 @@ export function oracleDashboardRepository(db: Db): DashboardRepository {
           'adw',
           `SELECT COUNT(DISTINCT TRIM(TO_CHAR(EMP_NO))) AS PROCESSED,
                     SUM(${SAFE_NUMERIC_OT}) AS OVERTIME_HOURS,
-                    COUNT(DISTINCT CASE WHEN ${SAFE_NUMERIC_OT} > 0 THEN TRIM(TO_CHAR(EMP_NO)) END) AS WITH_OVERTIME
+                    COUNT(DISTINCT CASE WHEN ${SAFE_NUMERIC_OT} > 0 THEN TRIM(TO_CHAR(EMP_NO)) END) AS WITH_OVERTIME,
+                    -- Exception totals: same filter, so the same pass over the sheet.
+                    SUM(${safeNumber('LATE')}) AS LATE_MIN,
+                    COUNT(DISTINCT CASE WHEN ${safeNumber('LATE')} > 0 THEN EMP_NO END) AS LATE_EMP,
+                    SUM(${safeNumber('EARLY')}) AS EARLY_MIN,
+                    COUNT(DISTINCT CASE WHEN ${safeNumber('EARLY')} > 0 THEN EMP_NO END) AS EARLY_EMP,
+                    COUNT(CASE WHEN TRIM(ABSENCE) = '${AWOP}' THEN 1 END) AS ABSENT_DAYS,
+                    COUNT(DISTINCT CASE WHEN TRIM(ABSENCE) = '${AWOP}' THEN EMP_NO END) AS ABSENT_EMP,
+                    COUNT(CASE WHEN TRIM(ABSENCE) IS NOT NULL AND TRIM(ABSENCE) NOT IN ${NOT_LEAVE} THEN 1 END) AS LEAVE_DAYS
                FROM XX_DIGI_ATT_ATT_SHEET WHERE ${inPeriod}`,
           range,
         ),
@@ -131,18 +184,6 @@ export function oracleDashboardRepository(db: Db): DashboardRepository {
                     COUNT(DISTINCT CASE WHEN ${safeNumber('LATE')} > 0 THEN EMP_NO END) AS LATE
                FROM XX_DIGI_ATT_ATT_SHEET WHERE ${inPeriod}
               GROUP BY TRUNC(ATT_DATE) ORDER BY TRUNC(ATT_DATE)`,
-          range,
-        ),
-        db.query(
-          'adw',
-          `SELECT SUM(${safeNumber('LATE')}) AS LATE_MIN,
-                    COUNT(DISTINCT CASE WHEN ${safeNumber('LATE')} > 0 THEN EMP_NO END) AS LATE_EMP,
-                    SUM(${safeNumber('EARLY')}) AS EARLY_MIN,
-                    COUNT(DISTINCT CASE WHEN ${safeNumber('EARLY')} > 0 THEN EMP_NO END) AS EARLY_EMP,
-                    COUNT(CASE WHEN TRIM(ABSENCE) = '${AWOP}' THEN 1 END) AS ABSENT_DAYS,
-                    COUNT(DISTINCT CASE WHEN TRIM(ABSENCE) = '${AWOP}' THEN EMP_NO END) AS ABSENT_EMP,
-                    COUNT(CASE WHEN TRIM(ABSENCE) IS NOT NULL AND TRIM(ABSENCE) NOT IN ${NOT_LEAVE} THEN 1 END) AS LEAVE_DAYS
-               FROM XX_DIGI_ATT_ATT_SHEET WHERE ${inPeriod}`,
           range,
         ),
         db.query(
@@ -169,7 +210,7 @@ export function oracleDashboardRepository(db: Db): DashboardRepository {
           range,
         ),
       ]);
-      const ex = exceptionRows[0] ?? {};
+      const sheet = sheetRows[0] ?? {};
       const leaders = (rows: typeof overtimeRows) =>
         rows.map((row) => ({
           empNo: str(row.EMP_NO) ?? '',
@@ -177,7 +218,6 @@ export function oracleDashboardRepository(db: Db): DashboardRepository {
           value: phpRound(num(row.V) ?? 0, 2),
         }));
 
-      const sheet = sheetRows[0] ?? {};
       const processedEmployees = num(sheet.PROCESSED) ?? 0;
       const coverage = Math.min(
         100,
@@ -213,13 +253,13 @@ export function oracleDashboardRepository(db: Db): DashboardRepository {
           };
         }),
         exceptions: {
-          lateMinutes: num(ex.LATE_MIN) ?? 0,
-          lateEmployees: num(ex.LATE_EMP) ?? 0,
-          earlyMinutes: num(ex.EARLY_MIN) ?? 0,
-          earlyEmployees: num(ex.EARLY_EMP) ?? 0,
-          absentDays: num(ex.ABSENT_DAYS) ?? 0,
-          absentEmployees: num(ex.ABSENT_EMP) ?? 0,
-          leaveDays: num(ex.LEAVE_DAYS) ?? 0,
+          lateMinutes: num(sheet.LATE_MIN) ?? 0,
+          lateEmployees: num(sheet.LATE_EMP) ?? 0,
+          earlyMinutes: num(sheet.EARLY_MIN) ?? 0,
+          earlyEmployees: num(sheet.EARLY_EMP) ?? 0,
+          absentDays: num(sheet.ABSENT_DAYS) ?? 0,
+          absentEmployees: num(sheet.ABSENT_EMP) ?? 0,
+          leaveDays: num(sheet.LEAVE_DAYS) ?? 0,
         },
         absenceTypes: absenceRows.map((row) => ({
           type: str(row.TYPE) ?? '',

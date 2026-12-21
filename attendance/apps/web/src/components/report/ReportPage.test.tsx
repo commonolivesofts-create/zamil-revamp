@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { payrollPeriodEndingThisMonth } from '@attendance/shared';
+import { payrollPeriodEndingThisMonth, PERMISSIONS, type Me } from '@attendance/shared';
+import { MeContext } from '../../app/session';
 import AbsencePage from '../../features/absences/AbsencePage';
 import AlertsPage from '../../features/alerts/AlertsPage';
 import EmployeeDetailsPage from '../../features/employees/EmployeeDetailsPage';
@@ -25,12 +26,25 @@ const page = (items: unknown[], total = items.length, pageNo = 1) => ({
   pagination: { page: pageNo, limit: 10, total, totalPages: Math.max(1, Math.ceil(total / 10)) },
 });
 
-function wrap(children: ReactNode, url = '/') {
+const me = (permissions: string[]): Me => ({
+  userId: 1,
+  userName: 'test.user',
+  employeeNumber: '1001',
+  fullName: 'Test Employee',
+  email: null,
+  jobTitle: null,
+  department: null,
+  permissions,
+});
+
+function wrap(children: ReactNode, url = '/', permissions: string[] = Object.values(PERMISSIONS)) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <MemoryRouter initialEntries={[url]}>
       <QueryClientProvider client={client}>
-        <ToastProvider>{children}</ToastProvider>
+        <MeContext.Provider value={me(permissions)}>
+          <ToastProvider>{children}</ToastProvider>
+        </MeContext.Provider>
       </QueryClientProvider>
     </MemoryRouter>
   );
@@ -69,6 +83,19 @@ describe('ReportPage (Employee Details)', () => {
         .getAllByRole('columnheader')
         .map((th) => th.textContent),
     ).toEqual(['#', 'Emp No', 'Employee Name', 'Email', 'Job Title', 'Department', 'Joining Date']);
+  });
+
+  it('shows the export button only with the export permission (Security Administration)', async () => {
+    respond(page([employee(1)]));
+    const { unmount } = render(wrap(<EmployeeDetailsPage />));
+    expect(await screen.findByText('Employee 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /export/i })).toBeInTheDocument();
+    unmount();
+
+    respond(page([employee(1)]));
+    render(wrap(<EmployeeDetailsPage />, '/', [PERMISSIONS.EMPLOYEE_DETAILS_VIEW]));
+    expect(await screen.findByText('Employee 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /export/i })).not.toBeInTheDocument();
   });
 
   it('applies filters from the panel and shows the empty state', async () => {

@@ -11,7 +11,7 @@ import {
 
 const sar = parseSar;
 const OPTIONS = {
-  businessUnit: 'IPP BU',
+  businessUnit: 'AAP BU',
   invoiceType: 'Standard',
   invoiceSource: 'EXPENSEHUB',
   paymentMethod: 'EFT',
@@ -62,7 +62,7 @@ describe('INT-08 report invoice payload (INTEGRATION §5.3)', () => {
       InvoiceCurrency: 'SAR',
       SupplierNumber: '1011',
       SupplierSite: 'IPP-DMM',
-      BusinessUnit: 'IPP BU',
+      BusinessUnit: 'AAP BU',
       Description: 'Expense report EH-IPP-2026-000123 – Client visit Riyadh',
       PaymentMethodCode: 'EFT',
       PayGroup: 'EMPLOYEES', // D-42

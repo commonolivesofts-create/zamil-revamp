@@ -141,13 +141,13 @@ describe('system options (FR-SET-01)', () => {
       .expect(200);
     expect(ok.body).toMatchObject({ optionValue: '7500', version: 2 });
 
-    const acct = await option(admin, 'ACCT_INPUT_VAT', 'FPP');
+    const acct = await option(admin, 'ACCT_INPUT_VAT', 'PKG');
     const wrongBu = await admin
-      .patch('/api/v1/setup/options/ACCT_INPUT_VAT/FPP')
+      .patch('/api/v1/setup/options/ACCT_INPUT_VAT/PKG')
       .set(H)
       .send({ optionValue: 'IPP.001.110.13410.000.000000', version: acct.version })
       .expect(400);
-    expect(wrongBu.body.error.message).toMatch(/must be FPP/);
+    expect(wrongBu.body.error.message).toMatch(/must be FPP/); // PKG retains the historical COA company segment.
 
     const history = setupHistoryListSchema.parse(
       (await admin.get('/api/v1/admin/setup-history?table=EH_SYSTEM_OPTIONS')).body,
@@ -281,7 +281,7 @@ describe('role assignments (FR-SET-04, OQ-02)', () => {
       .send({
         personId: majed!.personId,
         roleCode: 'ACCOUNTANT',
-        businessUnit: 'FPP',
+        businessUnit: 'PKG',
         isBackup: true,
         startDate: '2026-01-01',
         endDate: null,
@@ -300,7 +300,7 @@ describe('role assignments (FR-SET-04, OQ-02)', () => {
       .send({
         personId: majed!.personId,
         roleCode: 'ACCOUNTANT',
-        businessUnit: 'FPP',
+        businessUnit: 'PKG',
         isBackup: false,
         startDate: '2026-01-01',
         endDate: null,
@@ -342,9 +342,19 @@ describe('role assignments (FR-SET-04, OQ-02)', () => {
       })
       .expect(403);
     expect(res.body.error.code).toBe('SOD_VIOLATION');
-    const own = roleAssignmentListSchema
-      .parse((await admin.get('/api/v1/setup/role-assignments')).body)
-      .items.find((a) => a.personNumber === '1009')!;
+    const own = await data.withTransaction((r) =>
+      r.roleAssignments.insert(
+        {
+          personId: me!.personId,
+          roleCode: 'APPROVER_HR',
+          businessUnit: null,
+          isBackup: 'N',
+          startDate: '2026-01-01',
+          endDate: null,
+        },
+        { actorId: null },
+      ),
+    );
     await admin.delete(`/api/v1/setup/role-assignments/${own.assignmentId}`).set(H).expect(403);
   });
 });

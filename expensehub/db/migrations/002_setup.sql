@@ -38,8 +38,9 @@ CREATE TABLE eh_role_assignments (
   CONSTRAINT eh_role_assignments_pk PRIMARY KEY (assignment_id),
   CONSTRAINT eh_role_assignments_uk UNIQUE (person_id, role_code, business_unit),
   CONSTRAINT eh_role_assignments_person_fk FOREIGN KEY (person_id) REFERENCES eh_employees (person_id),
-  CONSTRAINT eh_role_assignments_role_ck CHECK (role_code IN ('APPROVER_HR','APPROVER_FIN_MGR','APPROVER_CEO','ACCOUNTANT','FINANCE_AP','PETTY_CASHIER','CARD_ADMIN','SYS_ADMIN')),
-  CONSTRAINT eh_role_assignments_bu_ck CHECK (business_unit IN ('IPP','FPP','APP')),
+  -- Approval-step roles only; function roles are EXPENSE_HUB permissions (007, 2026-12-16).
+  CONSTRAINT eh_role_assignments_role_ck CHECK (role_code IN ('APPROVER_HR','APPROVER_FIN_MGR','APPROVER_CEO','ACCOUNTANT')),
+  CONSTRAINT eh_role_assignments_bu_ck CHECK (business_unit IN ('AAP','PKG','APP','IPP','FPP')),
   CONSTRAINT eh_role_assignments_backup_ck CHECK (is_backup IN ('Y','N'))
 );
 CREATE INDEX eh_role_assignments_role_ix ON eh_role_assignments (role_code, business_unit);
@@ -91,7 +92,7 @@ CREATE TABLE eh_system_options (
   version        NUMBER        DEFAULT 1   NOT NULL,
   CONSTRAINT eh_system_options_pk PRIMARY KEY (option_key, business_unit),
   CONSTRAINT eh_system_options_type_ck CHECK (value_type IN ('NUMBER','STRING','BOOL','JSON')),
-  CONSTRAINT eh_system_options_bu_ck CHECK (business_unit IN ('*','IPP','FPP','APP'))
+  CONSTRAINT eh_system_options_bu_ck CHECK (business_unit IN ('*','AAP','PKG','APP','IPP','FPP'))
 );
 
 CREATE TABLE eh_approval_rules (

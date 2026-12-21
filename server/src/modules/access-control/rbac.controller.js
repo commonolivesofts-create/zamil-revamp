@@ -1,5 +1,6 @@
 import { requestContext } from '../../middleware/authenticate.js';
 import { sendPaginated, sendSuccess } from '../../shared/responses/apiResponse.js';
+import { permissionLabel } from './authorization.service.js';
 
 /** HTTP adapter for RBAC administration; rules live in rbac.service.js. */
 export function createRbacController({ rbacService, authorizationService }) {
@@ -15,6 +16,21 @@ export function createRbacController({ rbacService, authorizationService }) {
         // backend still decides every request.
         adminMfaRequired: authorizationService.adminMfaRequired,
         permissions: await authorizationService.effectivePermissions(req.auth.userId),
+      });
+    },
+
+    /**
+     * Server-to-server call from a hub backend (packages/hub-kit), which forwards the user's own
+     * session cookie: who is signed in, until when, and their effective permission keys for that
+     * hub's module only. Replaces the hubs' separate /auth/me call.
+     */
+    async getHubContext(req, res) {
+      const { module } = req.query;
+      const effective = await authorizationService.effectivePermissions(req.auth.userId);
+      sendSuccess(res, {
+        user: { employeeNumber: req.auth.employeeNumber },
+        session: { expiresAt: req.auth.expiresAt },
+        permissions: effective.filter((p) => p.moduleCode === module).map(permissionLabel),
       });
     },
 
@@ -44,6 +60,9 @@ export function createRbacController({ rbacService, authorizationService }) {
         res,
         await rbacService.setRoleActive(req.auth, req.params.roleId, false, ctx(req)),
       );
+    },
+    async deleteRole(req, res) {
+      sendSuccess(res, await rbacService.deleteRole(req.auth, req.params.roleId, ctx(req)));
     },
 
     // Permission catalogue
@@ -83,6 +102,20 @@ export function createRbacController({ rbacService, authorizationService }) {
         sendSuccess(res, result);
       };
     },
+    deleteCatalogEntry(entity, param) {
+      return async (req, res) => {
+        const result = await rbacService.deleteCatalogEntry(
+          req.auth,
+          entity,
+          req.params[param],
+          ctx(req),
+        );
+        sendSuccess(res, result);
+      };
+    },
+    async bulkCatalogChange(req, res) {
+      sendSuccess(res, await rbacService.bulkCatalogChange(req.auth, req.body, ctx(req)));
+    },
 
     // Role permissions
     async listRolePermissions(req, res) {
@@ -100,6 +133,18 @@ export function createRbacController({ rbacService, authorizationService }) {
       sendSuccess(
         res,
         await rbacService.revokeRolePermission(req.auth, roleId, permissionId, ctx(req)),
+      );
+    },
+    async bulkRevokeRolePermissions(req, res) {
+      const { roleId } = req.params;
+      sendSuccess(
+        res,
+        await rbacService.bulkRevokeRolePermissions(
+          req.auth,
+          roleId,
+          req.body.permissionIds,
+          ctx(req),
+        ),
       );
     },
 

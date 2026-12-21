@@ -205,6 +205,7 @@ test('interview save sends the required position name and the admin manager ente
   assert.equal(saved.adminManagerName, 'Sample Manager A')
   const body = client.calls[0].body
   assert.equal(body.positionName, 'Quality Inspector')
+  assert.equal(body.division, 'PKG', 'the legacy Food value is written using its current code')
   assert.equal(body.evaluation.adminManager, 'Sample Manager A')
 })
 
@@ -217,7 +218,7 @@ test('interview records keep the managing director and HR representative so an u
   assert.equal(record.managingDirector, 'Sample Director A')
   assert.equal(record.hrRepresentative, 'Sample HR Rep A')
   assert.equal(record.adminManagerName, 'Sample Manager A')
-  assert.equal(record.divisionCode, 'Food')
+  assert.equal(record.divisionCode, 'PKG')
   assert.equal(record.maritalStatusCode, 'Single')
 })
 
@@ -519,8 +520,8 @@ test('interview lookups load nationalities, requisitions, interviewers and named
     },
     'GET /hr/interview-assessments/lookups/payroll-units': {
       data: [
-        { code: '300000003618177', name: 'IPP' },
-        { code: '300000003618190', name: 'FPP' },
+        { code: '300000003618177', name: 'AAP BU' },
+        { code: '300000003618190', name: 'PKG BU' },
       ],
     },
     'GET /hr/interview-assessments/lookups/candidate-sources': {
@@ -543,8 +544,12 @@ test('interview lookups load nationalities, requisitions, interviewers and named
   const lookups = await services(client).interviews.getLookups({ signal })
   assert.deepEqual(
     lookups.payrollBusinessUnits.map((unit) => unit.name),
-    ['IPP', 'FPP'],
+    ['AAP BU', 'PKG BU'],
   )
+  assert.deepEqual(lookups.divisions, [
+    { code: 'AAP', name: 'AAP' },
+    { code: 'PKG', name: 'PKG' },
+  ])
   assert.deepEqual(lookups.nationalities, ['Testland'])
   assert.equal(lookups.requisitions[0].requisitionNumber, 'PR-100')
   assert.deepEqual(lookups.employees, ['Sample Interviewer A'])
@@ -575,7 +580,7 @@ test('interview lookups report each failed lookup and still return the others', 
       data: { unexpected: true },
     },
     'GET /hr/interview-assessments/lookups/payroll-units': {
-      data: [{ code: '300000003618177', name: 'IPP' }],
+      data: [{ code: '300000003618177', name: 'AAP BU' }],
     },
     'GET /hr/interview-assessments/lookups/candidate-sources': { data: [] },
   })

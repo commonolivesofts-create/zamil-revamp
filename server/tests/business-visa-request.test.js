@@ -186,7 +186,7 @@ describe('Business visa request service', () => {
   it('maps a row to the API shape with the division name', async () => {
     const { service } = fakes();
     const item = await service.get(actor, '7');
-    assert.equal(item.divisionName, 'IPP');
+    assert.equal(item.divisionName, 'AAP BU');
     assert.equal(item.visaSingle, true);
     assert.equal(item.editable, true);
     await assert.rejects(() => service.get(actor, '8'), { statusCode: 404 });

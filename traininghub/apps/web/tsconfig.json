@@ -3,7 +3,9 @@
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    // Shared hub code (repo-root packages/hub-kit): vite.config.ts maps the same alias.
+    "paths": { "@zamil/hub-kit/*": ["../../../packages/hub-kit/src/*"] }
   },
   "include": ["src"]
 }

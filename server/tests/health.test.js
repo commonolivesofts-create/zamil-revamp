@@ -40,6 +40,8 @@ describe('GET /health/live', () => {
 
     assert.equal(res.headers['x-content-type-options'], 'nosniff');
     assert.ok(res.headers['content-security-policy']);
+    assert.match(res.headers['content-security-policy'], /frame-ancestors 'self'/);
+    assert.equal(res.headers['x-frame-options'], 'SAMEORIGIN');
     assert.equal(res.headers['x-powered-by'], undefined);
   });
 });

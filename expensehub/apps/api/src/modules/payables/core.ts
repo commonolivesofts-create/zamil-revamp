@@ -3,7 +3,13 @@
 // outside any transaction (the gateway logs every call in its own); EH state changes are short
 // transactions before and after.
 import { readFile } from 'node:fs/promises';
-import type { BusinessUnit, QuickPayInvoiceStatus } from '@expensehub/shared';
+import {
+  FUSION_BUSINESS_UNIT_NAME,
+  legacyBusinessUnitFor,
+  normalizeBusinessUnit,
+  type BusinessUnit,
+  type QuickPayInvoiceStatus,
+} from '@expensehub/shared';
 import type { PersonId, QuickPayInvoiceRow, ReportRow } from '../../data/entities';
 import type { DataLayer, Repos } from '../../data/ports';
 import { assertTransition, transitionReport } from '../../domain/integrity';
@@ -59,18 +65,25 @@ function jsonObject(value: string): Record<string, string> {
 
 /** D-40 / D-42 — system options, [VERIFY] values in the test pod. */
 async function invoiceOptions(r: Repos, bu: BusinessUnit): Promise<InvoiceOptions> {
+  const canonicalBu = normalizeBusinessUnit(bu);
+  const fusionBuName = FUSION_BUSINESS_UNIT_NAME[canonicalBu];
+  const legacyBu = legacyBusinessUnitFor(canonicalBu);
+  const configuredBuName = await option(r, 'FUSION_BU_NAME', canonicalBu, fusionBuName);
   return {
-    businessUnit: await option(r, 'FUSION_BU_NAME', bu, bu),
-    invoiceType: await option(r, 'FUSION_INVOICE_TYPE', bu, 'Standard'),
-    invoiceSource: await option(r, 'FUSION_INVOICE_SOURCE', bu, 'EXPENSEHUB'),
-    paymentMethod: await option(r, 'FUSION_PAYMENT_METHOD', bu, 'EFT'),
-    payGroup: await option(r, 'FUSION_PAY_GROUP', bu, 'EMPLOYEES'),
+    businessUnit:
+      legacyBu && [legacyBu, `${legacyBu} BU`].includes(configuredBuName)
+        ? fusionBuName
+        : configuredBuName,
+    invoiceType: await option(r, 'FUSION_INVOICE_TYPE', canonicalBu, 'Standard'),
+    invoiceSource: await option(r, 'FUSION_INVOICE_SOURCE', canonicalBu, 'EXPENSEHUB'),
+    paymentMethod: await option(r, 'FUSION_PAYMENT_METHOD', canonicalBu, 'EFT'),
+    payGroup: await option(r, 'FUSION_PAY_GROUP', canonicalBu, 'EMPLOYEES'),
     // D-57 default when the option row is missing (stores created before it existed).
     invoiceDff: jsonObject(
-      await option(r, 'FUSION_INVOICE_DFF', bu, '{"rirNumber":"{invoiceNumber}"}'),
+      await option(r, 'FUSION_INVOICE_DFF', canonicalBu, '{"rirNumber":"{invoiceNumber}"}'),
     ),
-    paymentTerms: await option(r, 'FUSION_PAYMENT_TERMS', bu, 'Immediate'),
-    taxClassificationCode: await option(r, 'TAX_CLASSIFICATION_CODE', bu, 'VAT 15% STANDARD'),
+    paymentTerms: await option(r, 'FUSION_PAYMENT_TERMS', canonicalBu, 'Immediate'),
+    taxClassificationCode: await option(r, 'TAX_CLASSIFICATION_CODE', canonicalBu, 'VAT 15% STANDARD'),
   };
 }
 
@@ -355,7 +368,7 @@ export async function sendQuickPayInvoice(
         return { kind: 'error' as const, error: 'This Quick Pay was excluded.' };
       if (!row) {
         // OQ-19 proposal: QP-<BU>-<YYYY>-<6 digits>, gap-free.
-        const prefix = `QP-${qp.businessUnit}-${riyadhDate(deps.clock()).slice(0, 4)}`;
+        const prefix = `QP-${normalizeBusinessUnit(qp.businessUnit)}-${riyadhDate(deps.clock()).slice(0, 4)}`;
         const invoiceNumber = `${prefix}-${String(await r.sequences.next(prefix)).padStart(6, '0')}`;
         row = await r.quickPayInvoices.insert(
           {

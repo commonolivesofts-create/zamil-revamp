@@ -217,6 +217,24 @@ test('the development and preview servers use port 7382 with the same-origin /ap
   }
 })
 
+// Clickjacking (OWASP 2.139): the development and preview servers must refuse
+// framing just like the deployed frontend, or the control only holds in production
+// and every local scan reports it as a finding.
+test('development and preview servers refuse to be framed from another origin', () => {
+  const previous = process.env.APP_ENV
+  process.env.APP_ENV = 'development'
+  try {
+    const resolvedConfig = viteConfig({ command: 'serve', mode: 'development' })
+    for (const server of [resolvedConfig.server, resolvedConfig.preview]) {
+      assert.equal(server.headers['X-Frame-Options'], 'DENY')
+      assert.match(server.headers['Content-Security-Policy'], /frame-ancestors 'none'/)
+    }
+  } finally {
+    if (previous === undefined) delete process.env.APP_ENV
+    else process.env.APP_ENV = previous
+  }
+})
+
 test('the shared server APP_ENV selects the client profile when no client value is set', () => {
   assert.equal(
     resolveAppEnv({ processEnv: {}, clientEnv: {}, serverEnv: { APP_ENV: 'Test' } }),
@@ -370,8 +388,8 @@ test("confirmed changes that can alter the signed-in user's own access refresh p
   )
   const expected = {
     'RolesPage.jsx': 2, // activate, deactivate
-    'RolePermissionsPage.jsx': 1, // revoke (grants: RoleGrantDialog below)
-    'PermissionCatalogPage.jsx': 1, // activate/deactivate
+    'RolePermissionsPage.jsx': 2, // revoke, bulk revoke (grants: RoleGrantDialog below)
+    'PermissionCatalogPage.jsx': 3, // activate/deactivate, delete, bulk deactivate/delete
   }
   for (const [file, count] of Object.entries(expected)) {
     const source = await read(`../src/features/security-administration/pages/${file}`)

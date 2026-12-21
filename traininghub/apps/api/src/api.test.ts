@@ -1,10 +1,13 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { PERMISSIONS } from '@traininghub/shared';
 import { createApp } from './app';
 import { loadConfig } from './config';
 import { MemoryStore } from './db/memory';
 import { createLogger } from './lib/logger';
 import { createServices, type Services } from './services';
+import { auditLog } from './domain/admin';
+import type { Ctx } from './domain/ctx';
 import { seedDemo } from './seed/seed';
 
 const NOW = new Date('2026-11-06T06:00:00.000Z');
@@ -39,8 +42,6 @@ beforeEach(async () => {
   const config = loadConfig({
     NODE_ENV: 'test',
     SESSION_SECRET: 'x'.repeat(40),
-    BCRYPT_COST: '4',
-    INITIAL_PASSWORD: 'Welcome-2026',
   });
   const store = new MemoryStore(null);
   svc = createServices(config, createLogger(config), { store, clock: () => clock });
@@ -57,25 +58,83 @@ describe('auth', () => {
     expect((await request(app).get('/api/v1/me')).status).toBe(401);
     expect((await request(app).post('/api/v1/auth/quick').send({ personId: 2333 })).status).toBe(403);
   });
-  it('signs in with the initial password and forces a change', async () => {
+  it('has no local password sign-in or role administration (Security Administration owns them)', async () => {
     const agent = request.agent(app);
-    const bad = await agent
-      .post('/api/v1/auth/login')
-      .set(H)
-      .send({ personNumber: '2333', password: 'nope' });
-    expect(bad.status).toBe(401);
-    const ok = await agent
-      .post('/api/v1/auth/login')
-      .set(H)
-      .send({ personNumber: '2333', password: 'Welcome-2026' });
-    expect(ok.body.mustChangePassword).toBe(true);
-    expect((await agent.get('/api/v1/requests')).status).toBe(403);
-    const ch = await agent
-      .post('/api/v1/auth/change-password')
-      .set(H)
-      .send({ currentPassword: 'Welcome-2026', newPassword: 'Better-pass-2026' });
-    expect(ch.status).toBe(200);
-    expect((await agent.get('/api/v1/requests')).status).toBe(200);
+    const login = await agent.post('/api/v1/auth/login').set(H).send({ personNumber: '2333', password: 'x' });
+    expect(login.status).toBe(401); // no such route: anonymous calls stop at the session check
+    const hr = await as(1190);
+    expect((await hr.post('/setup/roles', { personId: 2333, role: 'HR_ADMIN' })).status).toBe(404);
+    expect((await hr.post('/setup/users/reset-password', { personId: 2333 })).status).toBe(404);
+    expect((await hr.post('/auth/change-password', {})).status).toBe(404);
+  });
+});
+
+describe('function permissions (TRAINING_HUB, Security Administration)', () => {
+  it('gives the quick-login persona the permissions of their roles', async () => {
+    const emp = (await (await as(2333)).get('/me')).body;
+    expect(emp.permissions).toEqual([PERMISSIONS.HUB_VIEW]);
+    const hr = (await (await as(1190)).get('/me')).body;
+    expect(hr.permissions).toEqual(expect.arrayContaining(Object.values(PERMISSIONS)));
+  });
+
+  it('refuses setup, directory, audit, integration and company-wide reads without a grant', async () => {
+    const emp = await as(2333);
+    for (const url of [
+      '/setup/employees',
+      '/setup/settings',
+      '/setup/rules',
+      '/setup/workflow',
+      '/jobs',
+      '/audit',
+      '/integration/status',
+      '/requests?scope=all',
+      '/reports/requests.csv',
+    ]) {
+      const r = await emp.get(url);
+      expect(r.status, url).toBe(403);
+    }
+    expect((await emp.post('/integration/sync', {})).status).toBe(403);
+    // ?all=1 without DELEGATIONS:MANAGE falls back to the caller's own delegations.
+    const own = (await emp.get('/delegations?all=1')).body as { fromPersonId: number; toPersonId: number }[];
+    expect(own.every((d) => d.fromPersonId === 2333 || d.toPersonId === 2333)).toBe(true);
+    const hr = await as(1190);
+    for (const url of ['/setup/employees', '/setup/settings', '/jobs', '/audit', '/integration/status'])
+      expect((await hr.get(url)).status, url).toBe(200);
+  });
+
+  it('reads the audit trail with AUDIT:VIEW, not with SETUP:MANAGE', async () => {
+    const ctxWith = (permissions: string[]) =>
+      ({ store: svc.store, permissions, personId: 1190, log: { warn() {} } }) as unknown as Ctx;
+    await expect(
+      auditLog(ctxWith([PERMISSIONS.HUB_VIEW, PERMISSIONS.SETUP_MANAGE]), ''),
+    ).rejects.toMatchObject({
+      httpStatus: 403,
+    });
+    await expect(
+      auditLog(ctxWith([PERMISSIONS.HUB_VIEW, PERMISSIONS.AUDIT_VIEW]), ''),
+    ).resolves.toBeInstanceOf(Array);
+  });
+
+  it("limits another person's catalog and eligibility to people the caller may request for", async () => {
+    const emp = await as(2333);
+    const other = 1190;
+    const sid = (await svc.store.find('sessions'))[0]!.id;
+    expect((await emp.get(`/catalog?personId=${other}`)).status).toBe(403);
+    expect((await emp.get(`/sessions/${sid}/eligibility?personId=${other}`)).status).toBe(403);
+    expect((await emp.get('/catalog')).status).toBe(200);
+    const hr = await as(1190);
+    expect((await hr.get(`/catalog?personId=2333`)).status).toBe(200);
+  });
+
+  it('shows org details in /lookups only for self and team without DIRECTORY:VIEW', async () => {
+    const people = (await (await as(2333)).get('/lookups')).body.people as {
+      personId: number;
+      managerId: number | null;
+    }[];
+    expect(people.find((p) => p.personId === 2333)?.managerId).not.toBeNull();
+    expect(people.filter((p) => p.personId !== 2333).every((p) => p.managerId === null)).toBe(true);
+    const all = (await (await as(1190)).get('/lookups')).body.people as { managerId: number | null }[];
+    expect(all.some((p) => p.managerId !== null && p.managerId !== undefined)).toBe(true);
   });
 });
 
@@ -215,7 +274,7 @@ describe('workflow: Direct manager → HR Lead, editable (correction 3)', () => 
       'Direct manager:PENDING',
       'HR Lead:WAITING',
     ]);
-    expect(req.steps[0].approverName).toBe('Zaid Sayyed');
+    expect(req.steps[0].approverName).toBe('Test Employee');
 
     const reem = await as(2514);
     expect((await reem.post(`/requests/${req.id}/decision`, { action: 'approve' })).status).toBe(409);
@@ -290,7 +349,7 @@ describe('workflow: Direct manager → HR Lead, editable (correction 3)', () => 
         reason: 'Secure coding for our internal apps.',
       })
     ).body;
-    expect(r.steps[0]).toMatchObject({ approverName: 'Rashid Al-Dossary', delegatedFromName: 'Zaid Sayyed' });
+    expect(r.steps[0]).toMatchObject({ approverName: 'Rashid Al-Dossary', delegatedFromName: 'Test Employee' });
     const w = await yusuf.post(`/requests/${r.id}/withdraw`, {});
     expect(w.body.status).toBe('WITHDRAWN');
   });
@@ -397,10 +456,7 @@ describe('dashboard endpoints (/me, /catalog, /team)', () => {
     await imran.put(`/trainer/sessions/${sid}/attendance`, { marks });
     await imran.post(`/trainer/sessions/${sid}/lock`);
 
-    const [ahmedMeAfter, ahmedAssessments] = await Promise.all([
-      ahmed.get('/me'),
-      ahmed.get('/assessments'),
-    ]);
+    const [ahmedMeAfter, ahmedAssessments] = await Promise.all([ahmed.get('/me'), ahmed.get('/assessments')]);
     expect(ahmedMeAfter.status).toBe(200);
     expect(ahmedMeAfter.body.counts.examsOpen).toBe(
       ahmedAssessments.body.filter((a: { state: string }) => a.state === 'open').length,

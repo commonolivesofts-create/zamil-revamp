@@ -47,10 +47,10 @@ describe('API documentation', () => {
     assert.equal(components.securitySchemes.sessionCookie.name, config.auth.cookie.name);
   });
 
-  it('documents TrainingHub V2 submission with session security and CSRF', () => {
-    const operation = loadOpenApiSpec().paths['/api/v1/workflow-v2/hubs/training-requests']?.post;
+  it('documents hub-form V2 submission with session security and CSRF', () => {
+    const operation = loadOpenApiSpec().paths['/api/v1/workflow-v2/hubs/{formCode}']?.post;
 
-    assert.ok(operation, 'POST /api/v1/workflow-v2/hubs/training-requests is documented');
+    assert.ok(operation, 'POST /api/v1/workflow-v2/hubs/{formCode} is documented');
     assert.ok(operation.security?.length, 'session security is required');
     assert.ok(
       operation.parameters?.some(
@@ -102,19 +102,26 @@ describe('API documentation', () => {
     const base = '/api/v1/access-control';
     const expected = [
       ['get', '/me/permissions'],
+      ['get', '/me/hub-context'],
       ['get', '/roles'],
       ['post', '/roles'],
       ['patch', '/roles/{roleId}'],
+      ['delete', '/roles/{roleId}'],
       ['post', '/roles/{roleId}/activate'],
       ['post', '/roles/{roleId}/deactivate'],
       ['get', '/catalog'],
+      ['post', '/catalog/bulk'],
       ['post', '/modules'],
       ['patch', '/modules/{moduleId}'],
+      ['delete', '/modules/{moduleId}'],
       ['post', '/modules/{moduleId}/resources'],
       ['patch', '/resources/{resourceId}'],
+      ['delete', '/resources/{resourceId}'],
       ['post', '/resources/{resourceId}/permissions'],
       ['patch', '/permissions/{permissionId}'],
+      ['delete', '/permissions/{permissionId}'],
       ['get', '/roles/{roleId}/permissions'],
+      ['post', '/roles/{roleId}/permissions/revoke'],
       ['put', '/roles/{roleId}/permissions/{permissionId}'],
       ['delete', '/roles/{roleId}/permissions/{permissionId}'],
       ['get', '/users/{userId}/roles'],

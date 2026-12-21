@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "ExpenseHub — employee expense claims for Zamil Plastic Industries (IPP, FPP, APP)",
+  "description": "ExpenseHub — employee expense claims for Zamil Plastic Industries (AAP, PKG, APP)",
   "engines": {
     "node": ">=24"
   },

@@ -60,4 +60,4 @@ To fix an overlap, change the dates or the scope, or revoke the other rule first
 
 ## Example (TEST)
 
-On TEST, Bader AlSulaim (2280) delegated *All forms* to Mubeen Gurmani for two days. Mubeen then tried to delegate back to Bader in the same period, and the save was refused as a circle. The check ran on real TEST data, which was rolled back afterwards.
+On TEST, Test Supervisor (2280) delegated *All forms* to Test Delegate for two days. The delegate then tried to delegate back to the supervisor in the same period, and the save was refused as a circle. The check ran on real TEST data, which was rolled back afterwards.

@@ -1,6 +1,7 @@
 // The generic report page: header with actions, collapsible filters, search, table, pager and
 // CSV export. Each module only supplies a ReportConfig (see features/*).
 import { useId, useState } from 'react';
+import { useCan } from '../../app/permissions';
 import { errorMessage } from '../../lib/api';
 import { ContentSkeleton } from '../Feedback';
 import { ActiveFilters } from './ActiveFilters';
@@ -20,6 +21,9 @@ export function ReportPage<F extends FilterValues, T, P extends Paged<T> = Paged
   const id = useId().replace(/:/g, '');
   const report = useReport(config);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const can = useCan();
+  const canExport =
+    config.exportable !== false && (!config.exportPermission || can(config.exportPermission));
   // Bumped when a chip changes the applied filters, so the filter form re-reads them.
   const [panelVersion, setPanelVersion] = useState(0);
   const resetFilters = config.resetFilters ?? config.initialFilters;
@@ -81,7 +85,7 @@ export function ReportPage<F extends FilterValues, T, P extends Paged<T> = Paged
             <OrvexaIcon name="refresh-cw" size={16} />
             Refresh
           </button>
-          {config.exportable !== false && (
+          {canExport && (
             <button
               type="button"
               className="zrv-ir-btn zrv-ir-btn--primary"

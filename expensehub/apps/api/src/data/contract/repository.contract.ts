@@ -131,13 +131,13 @@ export function describeRepositoryContract(name: string, makeDataLayer: () => Pr
         await expect(
           data.withTransaction(async (r) => {
             await r.expenseTypes.insert(expenseType('A'), SYSTEM);
-            await r.sequences.next('EH-IPP-2026');
+            await r.sequences.next('EH-AAP-2026');
             throw new Error('boom');
           }),
         ).rejects.toThrow('boom');
         expect(await data.read((r) => r.expenseTypes.list())).toEqual([]);
         // Gap-free: the rolled-back number is handed out again.
-        expect(await data.withTransaction((r) => r.sequences.next('EH-IPP-2026'))).toBe(1);
+        expect(await data.withTransaction((r) => r.sequences.next('EH-AAP-2026'))).toBe(1);
       });
 
       it('joins an outer transaction; the outer failure rolls back the inner work', async () => {
@@ -158,7 +158,7 @@ export function describeRepositoryContract(name: string, makeDataLayer: () => Pr
         const numbers = await Promise.all(
           Array.from({ length: 20 }, () =>
             data.withTransaction(async (r) => {
-              const n = await r.sequences.next('EH-FPP-2026');
+              const n = await r.sequences.next('EH-PKG-2026');
               await new Promise((resolve) => setTimeout(resolve, 1));
               return n;
             }),
@@ -179,9 +179,9 @@ export function describeRepositoryContract(name: string, makeDataLayer: () => Pr
       it('keeps sequences independent per name', async () => {
         const data = await makeDataLayer();
         const result = await data.withTransaction(async (r) => [
-          await r.sequences.next('EH-IPP-2026'),
-          await r.sequences.next('EH-IPP-2026'),
-          await r.sequences.next('QP-IPP-2026'),
+          await r.sequences.next('EH-AAP-2026'),
+          await r.sequences.next('EH-AAP-2026'),
+          await r.sequences.next('QP-AAP-2026'),
         ]);
         expect(result).toEqual([1, 2, 1]);
       });
@@ -252,7 +252,7 @@ export function describeRepositoryContract(name: string, makeDataLayer: () => Pr
           elementName: 'Business Trip Allowance',
           amountSar: parseSar('1500'),
           effectiveDate: '2026-10-01',
-          businessUnit: 'IPP' as const,
+          businessUnit: 'AAP' as const,
           syncedAt: SYNCED_AT,
         };
         const first = await data.withTransaction((r) => r.quickPays.upsertByFusionKey(qp));
@@ -306,11 +306,11 @@ export function describeRepositoryContract(name: string, makeDataLayer: () => Pr
             { ...opt, businessUnit: '*', optionValue: 'default' },
             SYSTEM,
           );
-          await r.systemOptions.insert({ ...opt, businessUnit: 'FPP', optionValue: 'fpp' }, SYSTEM);
+          await r.systemOptions.insert({ ...opt, businessUnit: 'PKG', optionValue: 'pkg' }, SYSTEM);
         });
         expect(
-          (await data.read((r) => r.systemOptions.resolve('ACCT_INPUT_VAT', 'FPP')))?.optionValue,
-        ).toBe('fpp');
+          (await data.read((r) => r.systemOptions.resolve('ACCT_INPUT_VAT', 'PKG')))?.optionValue,
+        ).toBe('pkg');
         expect(
           (await data.read((r) => r.systemOptions.resolve('ACCT_INPUT_VAT', 'APP')))?.optionValue,
         ).toBe('default');
@@ -424,7 +424,7 @@ export function describeRepositoryContract(name: string, makeDataLayer: () => Pr
             elementName: 'Business Trip Allowance',
             amountSar: parseSar('900'),
             effectiveDate: '2026-10-01',
-            businessUnit: 'IPP',
+            businessUnit: 'AAP',
             syncedAt: SYNCED_AT,
           });
           return qp.quickPayId;
@@ -455,7 +455,7 @@ export function describeRepositoryContract(name: string, makeDataLayer: () => Pr
         const advance = {
           advanceNumber: null,
           personId: 1,
-          businessUnit: 'IPP' as const,
+          businessUnit: 'AAP' as const,
           purpose: 'Trip',
           amountSar: parseSar('1000'),
           appliedSar: parseSar('800'),

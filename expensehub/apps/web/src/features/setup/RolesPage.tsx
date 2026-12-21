@@ -1,14 +1,18 @@
-// FR-SET-04 role assignment per user and BU (OQ-02 proposal: assigned here, with backups).
+// FR-SET-04 approval-role assignment per user and BU (OQ-02 proposal: assigned here, with
+// backups), and the business-unit scope of the EXPENSE_HUB functions. The functions themselves
+// (Finance, payables, setup) are granted in Security Administration (2026-12-16).
 import {
   ASSIGNABLE_ROLES,
   BUSINESS_UNITS,
   roleAssignmentCreateSchema,
   type AssignableRole,
+  PERMISSIONS,
+  hasAnyPermission,
   type EmployeeRef,
   type RoleAssignmentDto,
 } from '@expensehub/shared';
-import { Search, UserPlus, X } from 'lucide-react';
-import { useDeferredValue, useEffect, useState } from 'react';
+import { UserPlus } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Avatar } from '../../components/ui/Avatar';
@@ -25,7 +29,9 @@ import { Tag } from '../../components/ui/Tag';
 import { cn } from '../../lib/cn';
 import { formatDate } from '../../lib/format';
 import { useCurrentUser } from '../../lib/session';
-import { useAssignRole, useEmployeeSearch, useEndRole, useRoleAssignments } from './hooks';
+import { BuScopeSection } from './BuScopeSection';
+import { EmployeePicker } from './EmployeePicker';
+import { useAssignRole, useEndRole, useRoleAssignments } from './hooks';
 
 function todayRiyadh(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
@@ -39,6 +45,8 @@ export function RolesPage() {
   const [showEnded, setShowEnded] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
   const [ending, setEnding] = useState<RoleAssignmentDto | null>(null);
+  // SETUP:VIEW alone sees the page read-only (the API refuses changes too).
+  const canManage = hasAnyPermission(me.permissions, [PERMISSIONS.SETUP_MANAGE]);
 
   const visible = (assignments.data?.items ?? []).filter(
     (a) => showEnded || a.current || a.startDate > todayRiyadh(),
@@ -64,10 +72,12 @@ export function RolesPage() {
             <Switch id="show-ended" checked={showEnded} onCheckedChange={setShowEnded} />
             {t('rolesPage.showEnded')}
           </label>
-          <Button onClick={() => setAssignOpen(true)}>
-            <UserPlus aria-hidden />
-            {t('rolesPage.assign')}
-          </Button>
+          {canManage && (
+            <Button onClick={() => setAssignOpen(true)}>
+              <UserPlus aria-hidden />
+              {t('rolesPage.assign')}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -116,7 +126,7 @@ export function RolesPage() {
                           {!a.current && <Tag>{t('rolesPage.ended')}</Tag>}
                         </div>
                         {/* SoD: nobody ends their own roles (the API refuses it too). */}
-                        {a.current && a.personId !== me.user.personId && (
+                        {canManage && a.current && a.personId !== me.user.personId && (
                           <Button variant="ghost" size="sm" onClick={() => setEnding(a)}>
                             {t('rolesPage.end')}
                           </Button>
@@ -130,6 +140,8 @@ export function RolesPage() {
           })}
         </div>
       )}
+
+      <BuScopeSection canManage={canManage} />
 
       <AssignDrawer open={assignOpen} onOpenChange={setAssignOpen} />
       <ConfirmDialog
@@ -161,9 +173,6 @@ function AssignDrawer({
 }) {
   const { t } = useTranslation();
   const assign = useAssignRole();
-  const [query, setQuery] = useState('');
-  const deferred = useDeferredValue(query);
-  const search = useEmployeeSearch(deferred);
   const [employee, setEmployee] = useState<EmployeeRef | null>(null);
   const [role, setRole] = useState<AssignableRole>('APPROVER_HR');
   const [bu, setBu] = useState('');
@@ -174,7 +183,6 @@ function AssignDrawer({
 
   useEffect(() => {
     if (!open) return;
-    setQuery('');
     setEmployee(null);
     setRole('APPROVER_HR');
     setBu('');
@@ -230,71 +238,11 @@ function AssignDrawer({
           </p>
         )}
 
-        {employee ? (
-          <div className="space-y-1.5">
-            <span className="block text-sm font-medium">{t('rolesPage.employee')}</span>
-            <div className="flex items-center gap-3 rounded-input border border-border px-3 py-2">
-              <Avatar name={employee.fullName} size="sm" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{employee.fullName}</p>
-                <p className="truncate text-xs text-muted">
-                  {employee.personNumber} · {employee.jobName} · {employee.businessUnit}
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label={t('common.close')}
-                onClick={() => setEmployee(null)}
-                className="grid size-7 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink"
-              >
-                <X aria-hidden className="size-4" />
-              </button>
-            </div>
-          </div>
-        ) : (
-          <Field
-            label={t('rolesPage.employee')}
-            error={errors.personId ? t('rolesPage.searchEmployee') : undefined}
-          >
-            <div className="relative">
-              <Search
-                aria-hidden
-                className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted"
-              />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t('rolesPage.searchEmployee')}
-                className="ps-9"
-              />
-            </div>
-          </Field>
-        )}
-        {!employee && (
-          <ul className="-mt-3 max-h-64 overflow-y-auto rounded-input border border-border">
-            {(search.data?.items ?? []).length === 0 ? (
-              <li className="px-3 py-3 text-sm text-muted">{t('rolesPage.noResults')}</li>
-            ) : (
-              search.data?.items.map((e) => (
-                <li key={e.personId}>
-                  <button
-                    type="button"
-                    onClick={() => setEmployee(e)}
-                    className="flex w-full items-center gap-3 px-3 py-2 text-start hover:bg-surface-2"
-                  >
-                    <Avatar name={e.fullName} size="sm" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{e.fullName}</span>
-                      <span className="block truncate text-xs text-muted">
-                        {e.personNumber} · {e.jobName} · {e.businessUnit}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))
-            )}
-          </ul>
-        )}
+        <EmployeePicker
+          employee={employee}
+          onChange={setEmployee}
+          error={errors.personId ? t('rolesPage.searchEmployee') : undefined}
+        />
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('rolesPage.role')} error={errors.roleCode}>

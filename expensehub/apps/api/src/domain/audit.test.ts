@@ -16,11 +16,11 @@ const clean: AuditLine = { receiptRequired: true, receiptAttached: true, violati
 /** A report number the 10 % sample does NOT draw (so other rules are tested alone). */
 const notSampled = Array.from(
   { length: 100 },
-  (_, i) => `EH-IPP-2026-${String(i).padStart(6, '0')}`,
+  (_, i) => `EH-AAP-2026-${String(i).padStart(6, '0')}`,
 ).find((k) => samplePercentile(k) >= 10)!;
 const sampled = Array.from(
   { length: 200 },
-  (_, i) => `EH-IPP-2026-${String(i).padStart(6, '0')}`,
+  (_, i) => `EH-AAP-2026-${String(i).padStart(6, '0')}`,
 ).find((k) => samplePercentile(k) < 10)!;
 
 const select = (lines: AuditLine[], total = '500', key = notSampled, rules = RULES) =>
@@ -49,7 +49,7 @@ describe('audit selection (FR-AUD-01)', () => {
   it('RANDOM_PCT: about 1 in 10, always the same for the same report', () => {
     expect(select([clean], '500', sampled)).toEqual(['RANDOM_PCT']);
     expect(select([clean], '500', sampled)).toEqual(['RANDOM_PCT']);
-    const drawn = Array.from({ length: 2000 }, (_, i) => `EH-FPP-2027-${i}`).filter(
+    const drawn = Array.from({ length: 2000 }, (_, i) => `EH-PKG-2027-${i}`).filter(
       (k) => samplePercentile(k) < 10,
     );
     expect(drawn.length).toBeGreaterThan(150);

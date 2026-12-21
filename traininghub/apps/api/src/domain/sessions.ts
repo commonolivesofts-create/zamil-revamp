@@ -1,9 +1,15 @@
 // Training sessions (catalog / schedule) and seat accounting.
-import { SEATED_STATUSES, type RequestStatus, type Session, type SessionInput } from '@traininghub/shared';
+import {
+  PERMISSIONS,
+  SEATED_STATUSES,
+  type RequestStatus,
+  type Session,
+  type SessionInput,
+} from '@traininghub/shared';
 import type { R } from '../db/tables';
 import { daysBetween } from '../lib/dates';
-import { forbidden, invalid, notFound, validation } from '../lib/errors';
-import { audit, directory, hasRole, nameOf, notify, nowIso, today, type Ctx } from './ctx';
+import { invalid, notFound, validation } from '../lib/errors';
+import { audit, directory, nameOf, notify, nowIso, requireCan, today, type Ctx } from './ctx';
 import { effectiveProfile } from './profiles';
 
 export const sar = (halalas: number) => halalas / 100;
@@ -185,8 +191,7 @@ async function matchingEmployees(ctx: Ctx, s: Pick<R<'sessions'>, 'skillId' | 'b
 }
 
 export async function createSession(ctx: Ctx, input: SessionInput) {
-  const dir = await directory(ctx);
-  if (!hasRole(dir, ctx.actor!, 'HR_ADMIN')) throw forbidden('Only HR schedules sessions');
+  requireCan(ctx, PERMISSIONS.SESSIONS_MANAGE);
   await checkSession(ctx, input, null);
   const at = nowIso(ctx);
   const s = await ctx.store.tx(async () => {
@@ -214,8 +219,7 @@ export async function createSession(ctx: Ctx, input: SessionInput) {
 }
 
 export async function updateSession(ctx: Ctx, id: number, input: SessionInput) {
-  const dir = await directory(ctx);
-  if (!hasRole(dir, ctx.actor!, 'HR_ADMIN')) throw forbidden('Only HR edits sessions');
+  requireCan(ctx, PERMISSIONS.SESSIONS_MANAGE);
   const cur = await ctx.store.one('sessions', { id });
   if (!cur) throw notFound('Session');
   if (cur.statusCode === 'CANCELLED') throw invalid('This session is cancelled');
@@ -230,8 +234,7 @@ export async function updateSession(ctx: Ctx, id: number, input: SessionInput) {
 }
 
 export async function cancelSession(ctx: Ctx, id: number, comment: string) {
-  const dir = await directory(ctx);
-  if (!hasRole(dir, ctx.actor!, 'HR_ADMIN')) throw forbidden('Only HR cancels sessions');
+  requireCan(ctx, PERMISSIONS.SESSIONS_MANAGE);
   const s = await ctx.store.one('sessions', { id });
   if (!s) throw notFound('Session');
   if (s.attendanceLockedAt) throw invalid('Attendance is locked — the session took place');

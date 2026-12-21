@@ -1,9 +1,11 @@
 // Row ↔ API mapping for setup tables: money as 2-decimal strings (API §1), flags as booleans.
 import {
   formatSar,
+  normalizeBusinessUnit,
   parseSar,
   type ApprovalRuleDto,
   type AuditRuleDto,
+  type BuScopeDto,
   type ExpenseTypeDto,
   type Halalas,
   type RoleAssignmentDto,
@@ -12,6 +14,7 @@ import {
 import type {
   ApprovalRuleRow,
   AuditRuleRow,
+  BuScopeRow,
   EmployeeRow,
   ExpenseTypeRow,
   RoleAssignmentRow,
@@ -54,7 +57,8 @@ export function expenseTypeDto(row: ExpenseTypeRow): ExpenseTypeDto {
 export function systemOptionDto(row: SystemOptionRow): SystemOptionDto {
   return {
     optionKey: row.optionKey,
-    businessUnit: row.businessUnit,
+    businessUnit:
+      row.businessUnit === '*' ? '*' : normalizeBusinessUnit(row.businessUnit),
     optionValue: row.optionValue,
     valueType: row.valueType,
     description: row.description,
@@ -97,6 +101,17 @@ export function isCurrent(
   return row.startDate <= today && (row.endDate === null || row.endDate >= today);
 }
 
+export function buScopeDto(row: BuScopeRow, employee: EmployeeRow | undefined): BuScopeDto {
+  return {
+    scopeId: row.scopeId,
+    personId: row.personId,
+    personNumber: employee?.personNumber ?? '?',
+    fullName: employee?.fullName ?? `Person ${row.personId}`,
+    businessUnit: row.businessUnit === null ? null : normalizeBusinessUnit(row.businessUnit),
+    createdAt: row.createdAt,
+  };
+}
+
 export function roleAssignmentDto(
   row: RoleAssignmentRow,
   employee: EmployeeRow | undefined,
@@ -108,7 +123,7 @@ export function roleAssignmentDto(
     personNumber: employee?.personNumber ?? '?',
     fullName: employee?.fullName ?? `Person ${row.personId}`,
     roleCode: row.roleCode,
-    businessUnit: row.businessUnit,
+    businessUnit: row.businessUnit === null ? null : normalizeBusinessUnit(row.businessUnit),
     isBackup: bool(row.isBackup),
     startDate: row.startDate,
     endDate: row.endDate,

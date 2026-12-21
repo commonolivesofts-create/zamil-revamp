@@ -1,6 +1,12 @@
 // Dev seed — ExpenseHub-owned setup data (DRD §6). Values are proposals until answered;
 // each block names the open question it stands in for.
-import { BUSINESS_UNITS, parseSar, type BusinessUnit } from '@expensehub/shared';
+import {
+  BUSINESS_UNITS,
+  COMPANY_SEGMENT_BY_BUSINESS_UNIT,
+  FUSION_BUSINESS_UNIT_NAME,
+  parseSar,
+  type BusinessUnit,
+} from '@expensehub/shared';
 import type {
   NewApprovalRule,
   NewAuditRule,
@@ -123,7 +129,8 @@ function option(
 }
 
 /** Full 6-segment combination for an account in a BU (OQ-14 proposal: Company = BU code). */
-const account = (bu: BusinessUnit, natural: string) => `${bu}.001.110.${natural}.000.000000`;
+const account = (bu: BusinessUnit, natural: string) =>
+  `${COMPANY_SEGMENT_BY_BUSINESS_UNIT[bu]}.001.110.${natural}.000.000000`;
 
 export const SYSTEM_OPTIONS: NewSystemOption[] = [
   option('VAT_RATE', '15', 'NUMBER', 'VAT % (D-32)'),
@@ -189,7 +196,13 @@ export const SYSTEM_OPTIONS: NewSystemOption[] = [
     // OQ-07 proposal: Quick Pay invoices charge one account per BU [VERIFY with Finance].
     option('ACCT_QUICKPAY', account(bu, '55290'), 'STRING', 'Quick Pay invoice account', bu),
     // INT-08 payload BusinessUnit — the Fusion BU names (read from the test pod, 22 Oct 2026).
-    option('FUSION_BU_NAME', `${bu} BU`, 'STRING', 'Fusion Payables business unit', bu),
+    option(
+      'FUSION_BU_NAME',
+      FUSION_BUSINESS_UNIT_NAME[bu],
+      'STRING',
+      'Fusion Payables business unit',
+      bu,
+    ),
   ]),
 ];
 
@@ -274,21 +287,31 @@ type Assignment = [
 export const ROLE_ASSIGNMENTS: Assignment[] = [
   ['1001', 'APPROVER_CEO', null],
   ['1002', 'APPROVER_FIN_MGR', null],
-  ['1003', 'APPROVER_HR', 'IPP'],
-  ['1003', 'APPROVER_HR', 'FPP'],
+  ['1003', 'APPROVER_HR', 'AAP'],
+  ['1003', 'APPROVER_HR', 'PKG'],
   ['1003', 'APPROVER_HR', 'APP', true],
   ['1004', 'APPROVER_HR', 'APP'],
-  ['1004', 'APPROVER_HR', 'IPP', true],
-  ['1004', 'APPROVER_HR', 'FPP', true],
-  ['1005', 'ACCOUNTANT', 'IPP'],
+  ['1004', 'APPROVER_HR', 'AAP', true],
+  ['1004', 'APPROVER_HR', 'PKG', true],
+  ['1005', 'ACCOUNTANT', 'AAP'],
   ['1005', 'ACCOUNTANT', 'APP'],
-  ['1005', 'ACCOUNTANT', 'FPP', true],
-  ['1006', 'ACCOUNTANT', 'FPP'],
-  ['1006', 'ACCOUNTANT', 'IPP', true],
+  ['1005', 'ACCOUNTANT', 'PKG', true],
+  ['1006', 'ACCOUNTANT', 'PKG'],
+  ['1006', 'ACCOUNTANT', 'AAP', true],
   ['1006', 'ACCOUNTANT', 'APP', true],
-  ['1007', 'FINANCE_AP', null],
-  ['1008', 'PETTY_CASHIER', null],
-  ['1009', 'SYS_ADMIN', null],
+];
+
+/**
+ * Business-unit scope of the Finance and admin personas (2026-12-16): the same business units
+ * their former Finance AP / Accountant / System Admin role grants covered (backups included).
+ */
+export const BU_SCOPES: [personNumber: string, bu: BusinessUnit | null][] = [
+  ['1005', 'AAP'],
+  ['1005', 'APP'],
+  ['1005', 'PKG'],
+  ['1006', null],
+  ['1007', null],
+  ['1009', null],
 ];
 
 export const ROLE_START_DATE = '2026-01-01';

@@ -31,7 +31,7 @@ Open `http://<this-PC's-LAN-IP>:7384`; the API on 7383 is proxied by the web app
 ## Run against the test ADW and Fusion (same credentials as ExpenseHub)
 
 1. `npm install`, then `npm run env:from-expensehub` — writes `.env` with the `DB_*`, `FUSION_*`
-   and `BOOTSTRAP_ADMINS` values from `..\expensehub\.env`, `DATA_MODE=oracle`, `FUSION_MODE=live`
+   values from `..\expensehub\.env`, `DATA_MODE=oracle`, `FUSION_MODE=live`
    (prints key names only). The ADW wallet goes in `secrets/wallet` (already copied).
 2. `npm run db:ping` — proves wallet, user and network.
 3. `npm run db:migrate -- --dry-run`, then `npm run db:migrate` — creates the `TH_*` tables
@@ -42,17 +42,19 @@ Open `http://<this-PC's-LAN-IP>:7384`; the API on 7383 is proxied by the web app
 6. Employees: `npm run fusion:bip-deploy` (optional — deploys `/Custom/TrainingHub/TH_HCM_EMPLOYEES`
    with the BI author account) then `npm run fusion:sync`. Without the new report the sync falls
    back to ExpenseHub's `/Custom/ExpenseHub/EH_HCM_EMPLOYEES` (no department/position/grade).
-7. `npm run dev`. `BOOTSTRAP_ADMINS` become System + HR admins on the first sync. Grant
-   HR Lead / HR admin / Finance roles in **Setup → Employees & roles**; map Fusion jobs to
-   positions in **Job Skills Matrix → Fusion job mapping**.
+7. `npm run dev`. Grant the Training Hub roles (`TRAINING_HUB_*`) in **Security Administration →
+   User roles** (see `docs/server/rbac-hubs.md`); map Fusion jobs to positions in **Job Skills
+   Matrix → Fusion job mapping**.
 
 Sign-in: when opened on the same hostname as Zamil Revamp, TrainingHub validates the existing
 Zamil session server-side and issues a bounded TrainingHub session. Signing out revokes the Zamil
 session too and redirects to the Zamil `/login` page. Local development redirects to port 7382;
 if production apps use different origins, set `VITE_ZAMIL_LOGIN_URL` to the full parent login URL.
-Without an active Zamil session, person-number + password sign-in remains available.
-HR issues one-time passwords (Setup → Employees → Reset password), or set `INITIAL_PASSWORD` for a
-pilot (must be changed at first sign-in). Keep `DEV_QUICK_LOGIN=true` only on test. By default,
+There is no local password: production signs in only through the Zamil session
+(`ZAMIL_AUTH_API_BASE_URL` is required). What each user may do comes from their `TRAINING_HUB`
+permissions in Security Administration. The development quick sign-in gives a persona the
+permissions of its local roles (`ROLE_PERMISSIONS`). Quick login is for localhost development;
+`APP_ENV=test` disables it because the API is reachable from the LAN. By default,
 SSO checks Zamil at `http://127.0.0.1:7381/api/v1` in both development and `APP_ENV=test`. Set
 `ZAMIL_AUTH_API_BASE_URL` if needed, and
 keep `ZAMIL_AUTH_SESSION_COOKIE_NAME`, `ZAMIL_AUTH_COOKIE_SECURE` and

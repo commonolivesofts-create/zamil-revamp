@@ -16,9 +16,9 @@ WITH params AS (
          :P_ELEMENTS                                                    AS elements
     FROM dual
 ),
-bu_map AS (                                                    -- Fusion BU names (read from the test pod, 22 Oct 2026)
-  SELECT 'IPP BU' AS bu_name, 'IPP' AS bu_code FROM dual UNION ALL
-  SELECT 'FPP BU',            'FPP'            FROM dual UNION ALL
+bu_map AS (                                                    -- Target Fusion BU names after the approved BU master-data rename
+  SELECT 'AAP BU' AS bu_name, 'AAP' AS bu_code FROM dual UNION ALL
+  SELECT 'PKG BU',            'PKG'            FROM dual UNION ALL
   SELECT 'APP BU',            'APP'            FROM dual
 ),
 results AS (

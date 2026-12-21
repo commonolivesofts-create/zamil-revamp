@@ -21,8 +21,8 @@ Source: `C:\xampp\htdocs\zpil_codebase\pmform_codebase`, the legacy project's `R
 | Save | Creates the nomination header and its rating lines. The revamp API stores `STATUS='DRAFT'` on insert; only drafts and rejected nominations are editable, and an approved nomination can never be returned to draft. | `employeeOfTheMonth.service.js`, `employeeOfTheMonth.repository.js` |
 | Submit | Refuses to reinitialize when the status is `APPROVED`, `Approved`, `Accepted`, `Inprocess`, or `INPROCESS`; a rejected nomination may be submitted again. Opens two steps and e-mails the level-1 approver. | `controllers/Emp_mon_flow.php::submit` |
 | Level 1 | Direct manager resolved from the saved requester employee number `CREATED_BY_EMP_NUM` (`XX_DIGI_EMP_MASTER.SUPERVISOR_NAME`). | `Emp_mon_flow.php::submit`; `models/Data_model.php::direct_manager_from_emp_id` |
-| Level 2 | A fixed senior manager, hard-coded in the controller as `AL ESSA, SAAD` / `saad.alessa@zamilplastic.com`. There is no department-type or lookup rule. | `Emp_mon_flow.php::submit` and `::workflow` |
-| Special requester | When the requester's display name is `AlSulaim, Bader`, `last_step` becomes 1 and the nomination goes in one step to the same senior manager. | `Emp_mon_flow.php::submit` |
+| Level 2 | A fixed senior manager, hard-coded in the controller as `TEST, APPROVER` / `test.hr@example.invalid`. There is no department-type or lookup rule. | `Emp_mon_flow.php::submit` and `::workflow` |
+| Special requester | When the requester's display name is `Test, Supervisor`, `last_step` becomes 1 and the nomination goes in one step to the same senior manager. | `Emp_mon_flow.php::submit` |
 | Approve | Intermediate approval keeps the request open; final approval writes `APPROVED`. The notification text says `Approved`. | `Emp_mon_flow.php::workflow`; `Emp_mon_model::updateRequestStatus` |
 | Reject | Any step writes `REJECTED` and notifies the requester. | Same |
 | Submit status | Writes `INPROCESS`, but only after the e-mail has been sent (mail-before-commit). | `Emp_mon_flow.php::submit` |
@@ -250,11 +250,11 @@ Choose **No paths** and add exactly two sequential levels:
 | 1 | Requester's direct manager | **Supervisor chain**, depth 1, starting from the mapped Requester |
 | 2 | Final approver | **Named employee** for the verified current holder of the legacy senior-manager role, or an HR-approved **Role** |
 
-**Whom exactly?** The legacy controller hard-codes `AL ESSA, SAAD` / `saad.alessa@zamilplastic.com` as the final approver. Do not paste that identity from the old code or assume it is still current: ask HR to name the current final approver, confirm the person has an active V2 account, and then select that employee (or a maintained role) on level 2. Use **Check live approver** before saving the draft when you configure a lookup. If the approver is ambiguous, inactive, or absent, stop and have the workflow owner decide; do not guess.
+**Whom exactly?** The legacy controller hard-codes `TEST, APPROVER` / `test.hr@example.invalid` as the final approver. Do not paste that identity from the old code or assume it is still current: ask HR to name the current final approver, confirm the person has an active V2 account, and then select that employee (or a maintained role) on level 2. Use **Check live approver** before saving the draft when you configure a lookup. If the approver is ambiguous, inactive, or absent, stop and have the workflow owner decide; do not guess.
 
 Keep **“Skip this level when its approver already approved the previous level”** enabled if available. When the requester's manager is the final approver, legacy gives that person both steps; V2 should show one approval, not two identical tasks. Add approvers with **Add person to this level** only when they must approve together; use **Add approval level** for the second sequential step.
 
-**The legacy special requester.** A requester whose display name is `AlSulaim, Bader` gets a one-step route to the same senior manager. This is a name-based exception, not a general rule. Do not recreate it by name. Have HR confirm the person's current employee number and the intended behavior, then represent it with a stable rule — a separate one-level workflow for that form/event, or a path conditioned on the requester employee number — never on a display name.
+**The legacy special requester.** A requester whose display name is `Test, Supervisor` gets a one-step route to the same senior manager. This is a name-based exception, not a general rule. Do not recreate it by name. Have HR confirm the person's current employee number and the intended behavior, then represent it with a stable rule — a separate one-level workflow for that form/event, or a path conditioned on the requester employee number — never on a display name.
 
 If the level-2 identity or the special route is unconfirmed, keep the workflow in draft. Do not publish a rule that can leave a nomination without an approver.
 
@@ -296,8 +296,8 @@ Until that code change is deployed, do not claim the workflow is live or expect 
 |---|---|
 | `XXPHP_WORKFLOW` rows with `MSG_TYPE=EMF`, `USER_KEY=HEADER_ID` | V2 request, stages, tasks and immutable action history |
 | `CREATED_BY_EMP_NUM` → `direct_manager_from_emp_id` | Mapped Requester employee number → Supervisor chain, depth 1 |
-| Hard-coded `AL ESSA, SAAD` final approver | Verified named employee or HR-maintained role at level 2 |
-| Name-based `AlSulaim, Bader` single-step exception | Requester-employee-number path or separate workflow, only after HR confirms |
+| Hard-coded `TEST, APPROVER` final approver | Verified named employee or HR-maintained role at level 2 |
+| Name-based `Test, Supervisor` single-step exception | Requester-employee-number path or separate workflow, only after HR confirms |
 | `DEPT_TYPE` Production / Shared-services | Form variant and criteria count; never an approval path |
 | `STATUS` (`DRAFT`, `INPROCESS`, `APPROVED`, `REJECTED`) | Form handler maps V2 `IN_PROCESS`, `APPROVED`, `REJECTED` outcomes to verified stored values |
 | `REQUEST_NO` (`PROD-0001` / `SS-0007`) | Record reference |
@@ -309,7 +309,7 @@ Until that code change is deployed, do not claim the workflow is live or expect 
 - Treating `DEPT_TYPE` as an approval route. It only selects the nomination's criteria and line count.
 - Using the nominated employee as the requester. Legacy routes from the creator's employee number.
 - Pasting the legacy final-approver name, e-mail, or hard-coded employee identity instead of verifying the current holder.
-- Recreating the `AlSulaim, Bader` name exception by display name.
+- Recreating the `Test, Supervisor` name exception by display name.
 - Publishing with an unresolved or inactive level-2 approver.
 - Using labels (`In process`, `Approved`) as stored values; the API expects `INPROCESS`, `APPROVED`, `REJECTED`.
 - Turning on Go live before the module's status handler and submit integration exist.

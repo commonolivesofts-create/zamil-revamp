@@ -65,7 +65,12 @@ export class SmtpTransport implements MessageTransport {
 
   static fromConfig(smtp: { host: string; port: number; from: string }): SmtpTransport {
     return new SmtpTransport(
-      nodemailer.createTransport({ host: smtp.host, port: smtp.port, secure: smtp.port === 465 }),
+      nodemailer.createTransport({
+        host: smtp.host,
+        port: smtp.port,
+        secure: smtp.port === 465,
+        requireTLS: smtp.port !== 465,
+      }),
       smtp.from,
     );
   }

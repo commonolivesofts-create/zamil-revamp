@@ -56,10 +56,10 @@ const endAfterStart = (value: { startDate: string; endDate: string }, ctx: z.Ref
 };
 
 export const CONTRACTOR_STATUSES = ['Active', 'Inactive'] as const;
-/** Division codes stored in XX_CON_EMPLOYEE_INFO and their CI3 labels. */
+/** Preserved division codes stored in XX_CON_EMPLOYEE_INFO and their current labels. */
 export const CONTRACTOR_DIVISIONS = [
-  { value: 'IBM', label: 'IPP BU' },
-  { value: 'Z3P', label: 'FPP BU' },
+  { value: 'IBM', label: 'AAP BU' },
+  { value: 'Z3P', label: 'PKG BU' },
 ] as const;
 export const CONTRACTOR_DEPARTMENTS = ['Production', 'QC', 'Maintenance', 'W/H', 'Admin'] as const;
 
@@ -132,7 +132,7 @@ export const conEmployeeRowSchema = z.object({
   id: z.number(),
   /** Stored code (IBM / Z3P). */
   divisionCode: text,
-  /** CI3 list label (IPP / FPP / code). */
+  /** Display label for the preserved IBM / Z3P division codes. */
   division: text,
   conNumber: text,
   conName: text,

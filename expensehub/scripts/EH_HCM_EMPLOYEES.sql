@@ -2,9 +2,9 @@ WITH params AS (
   SELECT NVL(TO_DATE(:P_AS_OF_DATE, 'YYYY-MM-DD'), TRUNC(SYSDATE)) AS as_of FROM dual
 ),
 bu_map AS (                                                    -- EDIT: Fusion BU names
-  SELECT 'IPP BU' AS bu_name, 'IPP' AS bu_code FROM dual UNION ALL
-  SELECT 'FPP BU', AS bu_name           'FPP'    AS bu_code        FROM dual UNION ALL
-  SELECT 'APP BU', AS bu_name           'APP'    AS bu_code        FROM dual
+  SELECT 'AAP BU' AS bu_name, 'AAP' AS bu_code FROM dual UNION ALL
+  SELECT 'PKG BU',            'PKG'            FROM dual UNION ALL
+  SELECT 'APP BU',            'APP'            FROM dual
 )
 SELECT
   TO_CHAR(papf.person_id)                                         AS PERSON_ID,
@@ -44,7 +44,7 @@ JOIN per_all_assignments_m paam
 JOIN fun_all_business_units_v bu
   ON  bu.bu_id = paam.business_unit_id
 JOIN bu_map bm
-  ON  bm.bu_name = bu.bu_name                                     -- only IPP / FPP / APP people
+  ON  bm.bu_name = bu.bu_name                                     -- only AAP / PKG / APP people
 LEFT JOIN per_email_addresses pea
   ON  pea.email_address_id = papf.primary_email_id
 LEFT JOIN per_jobs_f_tl pj

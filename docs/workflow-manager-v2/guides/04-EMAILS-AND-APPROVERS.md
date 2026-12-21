@@ -20,10 +20,10 @@ The result shows the chosen route and, for every level, the real people, any FYI
 
 | Level | Person | Note |
 |---|---|---|
-| Direct supervisor | MAHMOOD, MOHAMMAD (1653) | |
-| Supervisor's supervisor | AlSulaim, Bader (2280) | |
-| HR (fixed 2280) | AlSulaim, Bader (2280) | **Skipped**: same person as the level before, as in the legacy system |
-| HR manager (fixed 1190) | AL ESSA, SAAD (1190) | **Problem**: no application account, so the request would stop here |
+| Direct supervisor | TEST, MANAGER (1653) | |
+| Supervisor's supervisor | Test, Supervisor (2280) | |
+| HR (fixed 2280) | Test, Supervisor (2280) | **Skipped**: same person as the level before, as in the legacy system |
+| HR manager (fixed 1190) | TEST, APPROVER (1190) | **Problem**: no application account, so the request would stop here |
 
 ### How people are found
 
@@ -65,7 +65,7 @@ Then:
 2. **Recipients (To / CC / BCC).**
    - **People of the event:** the requester, the current approvers, the FYI recipients, the person who acted, the person asked for information, and so on. Only the ones that exist for the chosen event are offered.
    - **Fixed people:** a named employee, a role or an approver list, for example a standing CC on final approval as the legacy requisition did.
-3. **Save draft**, then **Preview**. You can give sample values such as `division=IPP BU`. Sample request values are clearly fictional.
+3. **Save draft**, then **Preview**. You can give sample values such as `division=AAP BU`. Sample request values are clearly fictional.
 4. **Send a test to me** sends the preview, marked **[TEST]**, only to **your own** address. On TEST it goes to the approved test mailbox instead. Other people are never e-mailed.
 5. **Publish** the template when its preview is correct. Only published templates can be selected in a workflow.
 

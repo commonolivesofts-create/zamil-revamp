@@ -276,7 +276,7 @@ an empty select for a criterion that was never saved (legacy relies on `isset()`
     "department": "Production",
     "employeeNumber": "1190",
     "employeeName": "AL SULAIM, BADER",
-    "employeeEmail": "bader.alsulaim@zamilplastic.com",
+    "employeeEmail": "test.supervisor@example.invalid",
     "employeePosition": "Machine Operator",
     "employeeDepartment": "Production",
     "activityDate": "2026-09-30",
@@ -329,7 +329,7 @@ guard is decision 3 in §5.7 (recommended default: only `DRAFT` and `REJECTED` a
   "employee": {
     "number": "1190",
     "name": "AL SULAIM, BADER",
-    "email": "bader.alsulaim@zamilplastic.com",
+    "email": "test.supervisor@example.invalid",
     "position": "Machine Operator",
     "departmentName": "Production"
   },
@@ -800,8 +800,8 @@ cross-field check (nominee ≠ nominator, overall vs lines). The server validate
     is likewise never loaded.
 13. **Hardcoded workflow routing.** `getExpenseFlowRec()` pins employee numbers `1190`, `1153`,
     `2387`, `1770`, `2280` and a `'Shared Service'` / `'SALES'` branch; `Emp_mon_flow::submit()`
-    special-cases the user **`AlSulaim, Bader`** by name, and `workflow()` hardcodes the approver
-    **`AL ESSA, SAAD`** plus the delegation form code `1009` (while `$form_code = 1056` sits unused
+    special-cases the user **`Test, Supervisor`** by name, and `workflow()` hardcodes the approver
+    **`TEST, APPROVER`** plus the delegation form code `1009` (while `$form_code = 1056` sits unused
     two lines below). Do not port any of it (§9).
 14. **Nested `<form id="submitForm">`** — `layout.php` opens one and `emp-details.php` opens a second
     with the same id inside it. Browsers drop the inner tag; the AJAX `new FormData($('#submitForm'))`
@@ -832,7 +832,7 @@ cross-field check (nominee ≠ nominator, overall vs lines). The server validate
   `APPROVED → DRAFT` edit reset or its replacement, §5.6). `INPROCESS` / `APPROVED` / `REJECTED`
   belong to the workflow.
 - **Report workflow columns** — `PENDING_AT` / "Approved By" (an `XXPHP_WORKFLOW` subquery).
-- **Dead routing helpers** — `getExpenseFlowRec()`, the hardcoded `AlSulaim, Bader` branch, the
+- **Dead routing helpers** — `getExpenseFlowRec()`, the hardcoded `Test, Supervisor` branch, the
   hardcoded approvers and SMTP credentials.
 - **Print / PDF export** (the report's DataTables export buttons are browser-side only; not
   reproduced server-side).

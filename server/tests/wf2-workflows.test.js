@@ -12,6 +12,7 @@ import {
   defaultLevel,
   evaluateCondition,
   selectRoute,
+  scopesOverlap,
   suggestFieldMap,
   typesCompatible,
   validateBinding,
@@ -54,7 +55,7 @@ const LEGACY_PR_LEVELS = [
   },
   {
     ...defaultLevel('hrManager', 'HR manager'),
-    approvers: [{ type: 'EMPLOYEE', employeeNumber: '1190', displayName: 'AL ESSA, SAAD' }],
+    approvers: [{ type: 'EMPLOYEE', employeeNumber: '1190', displayName: 'TEST, APPROVER' }],
     fyi: [{ type: 'REQUESTER' }],
   },
 ];
@@ -79,7 +80,7 @@ describe('V2 workflow design rules', () => {
   it('enforces standard mode, reachable routes, a defined no-match outcome and unique routes', () => {
     const conditioned = {
       op: 'AND',
-      rules: [{ field: 'division', operator: 'EQUALS', value: 'IPP BU' }],
+      rules: [{ field: 'division', operator: 'EQUALS', value: 'AAP BU' }],
     };
     const config = design({
       routes: [
@@ -192,34 +193,47 @@ describe('V2 workflow design rules', () => {
       op: 'AND',
       rules: [{ field: 'amount', operator: 'GREATER_OR_EQUAL', value: '50000' }],
     };
-    const ipp = {
+    const aap = {
       op: 'OR',
       rules: [
-        { field: 'division', operator: 'IN', values: ['IPP BU', 'Shared Services'] },
+        { field: 'division', operator: 'IN', values: ['AAP BU', 'Shared Services'] },
         { field: 'division', operator: 'IS_EMPTY' },
       ],
     };
     assert.equal(evaluateCondition(big, { amount: 60000 }, fields), true);
     assert.equal(evaluateCondition(big, { amount: null }, fields), false);
     assert.equal(
-      evaluateCondition(ipp, { division: ' ipp bu ' }, fields),
+      evaluateCondition(aap, { division: ' ipp bu ' }, fields),
       true,
       'trimmed, case-insensitive text',
     );
-    assert.equal(evaluateCondition(ipp, { division: null }, fields), true);
+    const pkg = {
+      op: 'AND',
+      rules: [{ field: 'division', operator: 'EQUALS', value: 'PKG BU' }],
+    };
+    assert.equal(evaluateCondition(pkg, { division: 'FPP BU' }, fields), true);
+    assert.equal(evaluateCondition(pkg, { division: 'PKG' }, fields), true);
+    assert.equal(evaluateCondition(aap, { division: null }, fields), true);
     const config = design({
       routes: [
         { id: 'big', name: 'Big', condition: big, levels: LEGACY_PR_LEVELS },
-        { id: 'ipp', name: 'IPP', condition: ipp, levels: LEGACY_PR_LEVELS },
+        { id: 'aap', name: 'AAP', condition: aap, levels: LEGACY_PR_LEVELS },
       ],
     });
-    assert.equal(selectRoute(config, { amount: 90000, division: 'IPP BU' }).id, 'big');
-    assert.equal(selectRoute(config, { amount: 10, division: 'IPP BU' }).id, 'ipp');
+    assert.equal(selectRoute(config, { amount: 90000, division: 'AAP BU' }).id, 'big');
+    assert.equal(selectRoute(config, { amount: 10, division: 'AAP BU' }).id, 'aap');
     assert.equal(
       selectRoute(config, { amount: 10, division: 'Production' }),
       null,
       'no match → exception',
     );
+  });
+
+  it('treats old and renamed BU scopes as overlapping during publication', () => {
+    assert.equal(scopesOverlap('IPP BU', 'AAP BU'), true);
+    assert.equal(scopesOverlap('FPP', 'PKG'), true);
+    assert.equal(scopesOverlap('AAP BU', 'APP BU'), false);
+    assert.equal(scopesOverlap('Head Office', 'Head Office'), true);
   });
 
   it('checks bindings against the form mapping and suggests a field map', () => {
@@ -362,7 +376,7 @@ describe('V2 workflow designer API (M3)', () => {
     f.wf2.addObject('XXZP_FORM_A', TABLE);
     f.wf2.addObject('XXZP_FORM_B', TABLE);
     f.wf2.addPerson({ employeeNumber: '2280', fullName: 'HR APPROVER', hasAccount: true });
-    f.wf2.addPerson({ employeeNumber: '1190', fullName: 'AL ESSA, SAAD', hasAccount: false });
+    f.wf2.addPerson({ employeeNumber: '1190', fullName: 'ZZTEST, APPROVER', hasAccount: false });
     f.wf2.addRole({ roleCode: 'FIN_MGR', roleName: 'Finance Manager', memberCount: 2 });
   });
 
@@ -438,7 +452,7 @@ describe('V2 workflow designer API (M3)', () => {
       ),
     );
     assert.deepEqual(
-      ok(await f.get('/lookups/employees?search=essa')).map((e) => [
+      ok(await f.get('/lookups/employees?search=zztest')).map((e) => [
         e.employeeNumber,
         e.hasAccount,
       ]),
@@ -609,7 +623,7 @@ describe('V2 workflow designer API (M3)', () => {
     const second = await newWorkflow('SECOND');
     const scoped = ok(
       await save(second.workflow.workflowId, second.version, {
-        bindings: [{ formId: formA.formId, eventCode: 'SUBMIT', scopeKey: 'IPP BU', fieldMap }],
+        bindings: [{ formId: formA.formId, eventCode: 'SUBMIT', scopeKey: 'AAP BU', fieldMap }],
       }),
     );
     assert.ok(
@@ -627,7 +641,7 @@ describe('V2 workflow designer API (M3)', () => {
       await save(second.workflow.workflowId, scoped, {
         bindings: [
           { formId: formA.formId, eventCode: 'RESUBMIT', fieldMap },
-          { formId: formA.formId, eventCode: 'RESUBMIT', scopeKey: 'IPP BU', fieldMap },
+          { formId: formA.formId, eventCode: 'RESUBMIT', scopeKey: 'AAP BU', fieldMap },
         ],
       }),
     );

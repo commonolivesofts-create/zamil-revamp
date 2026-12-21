@@ -756,6 +756,69 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/access-control/me/hub-context:
+    get:
+      operationId: getHubContext
+      tags: [Access Control]
+      summary: My context for one HRMS hub
+      description: >-
+        Called server-to-server by a hub backend (TrainingHub, ExpenseHub, Attendance;
+        packages/hub-kit), which forwards the user's own session cookie. Returns the
+        employee number, the session's absolute expiry and the user's effective permission
+        keys (`MODULE.RESOURCE:ACTION`) for the requested hub module only. Requires an
+        authenticated session only; the module must be one of the hub modules.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: module
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [TRAINING_HUB, EXPENSE_HUB, ATTENDANCE]
+      responses:
+        '200':
+          description: Success.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [user, session, permissions]
+                        properties:
+                          user:
+                            type: object
+                            required: [employeeNumber]
+                            properties:
+                              employeeNumber:
+                                type: string
+                          session:
+                            type: object
+                            required: [expiresAt]
+                            properties:
+                              expiresAt:
+                                type: string
+                                format: date-time
+                          permissions:
+                            type: array
+                            items:
+                              type: string
+                              example: ATTENDANCE.HUB:VIEW
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/access-control/roles:
     get:
       operationId: listRoles
@@ -896,6 +959,61 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteInactiveRole
+      tags: [Access Control]
+      summary: Delete an inactive role
+      description: >-
+        Permanently deletes an inactive, unprotected role only when it has no
+        active user-role assignments or active role-permission grants. They
+        must first be revoked or unassigned. Inactive assignment and grant
+        history is deleted in the same transaction as the role. Audited as
+        RBAC_CATALOG_CHANGED with reason ROLE_DELETED. Requires the existing
+        `SECURITY_ADMINISTRATION.ROLES:DEACTIVATE` permission (re-evaluated in
+        Oracle on every request; MFA-verified session required) and the
+        `X-CSRF-Token` header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/RoleId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Role deleted.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [roleId, deleted]
+                        properties:
+                          roleId:
+                            type: string
+                            pattern: '^[1-9][0-9]{0,18}$'
+                          deleted:
+                            type: boolean
+                            const: true
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/access-control/roles/{roleId}/activate:
     post:
       operationId: activateRole
@@ -1019,6 +1137,62 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/access-control/catalog/bulk:
+    post:
+      operationId: bulkChangePermissionCatalog
+      tags: [Access Control]
+      summary: Deactivate or delete selected catalog entries
+      description: >-
+        Applies one action to the selected modules, resources, and permissions in a
+        single transaction. Deactivation changes only the selected rows. Deletion
+        accepts entries inactive by their own state or an inactive ancestor,
+        processes selected children before parents, and rejects the whole batch if
+        a parent has unselected children. Deleting a permission also removes all
+        linked role-grant and user-override rows, including active rows, in the
+        same transaction. Audit events retain the removed-reference counts. Every
+        changed catalog row is audited as RBAC_CATALOG_CHANGED. Requires
+        `SECURITY_ADMINISTRATION.PERMISSION_CATALOG:MANAGE` (re-evaluated in Oracle
+        on every request; MFA-verified session required) and the `X-CSRF-Token`
+        header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogBulkRequest'
+      responses:
+        '200':
+          description: Bulk action completed.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/CatalogBulkResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/access-control/modules:
     post:
       operationId: createModule
@@ -1111,6 +1285,51 @@ paths:
           $ref: '#/components/responses/AccessDenied'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteModule
+      tags: [Access Control]
+      summary: Delete an inactive module
+      description: >-
+        Permanently deletes an inactive module with no resources. The
+        security-administration module is protected. The operation is audited as
+        RBAC_CATALOG_CHANGED (MODULE_DELETED). Requires
+        `SECURITY_ADMINISTRATION.PERMISSION_CATALOG:MANAGE` (re-evaluated in Oracle
+        on every request; MFA-verified session required) and the `X-CSRF-Token`
+        header. Active modules and modules with resources are rejected.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ModuleId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Deleted.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ChangeResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -1215,6 +1434,52 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteResource
+      tags: [Access Control]
+      summary: Delete an inactive resource
+      description: >-
+        Permanently deletes a resource whose own state or module state is inactive,
+        if it has no permissions. Resources in the security-administration module
+        are protected. The operation is audited as RBAC_CATALOG_CHANGED
+        (RESOURCE_DELETED). Requires
+        `SECURITY_ADMINISTRATION.PERMISSION_CATALOG:MANAGE` (re-evaluated in Oracle
+        on every request; MFA-verified session required) and the `X-CSRF-Token`
+        header. Active resources and resources with permissions are rejected.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Deleted.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ChangeResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/access-control/resources/{resourceId}/permissions:
     post:
       operationId: createPermission
@@ -1315,6 +1580,54 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deletePermission
+      tags: [Access Control]
+      summary: Delete an inactive permission
+      description: >-
+        Permanently deletes a permission whose own state, resource state or module
+        state is inactive. All linked role-grant and user-override rows, including
+        active rows, are permanently removed in the same transaction. The audit
+        event records the counts of removed rows and the operation is audited as
+        RBAC_CATALOG_CHANGED (PERMISSION_DELETED). Permissions in the
+        security-administration module are protected. Requires
+        `SECURITY_ADMINISTRATION.PERMISSION_CATALOG:MANAGE`
+        (re-evaluated in Oracle on every request; MFA-verified session required)
+        and the `X-CSRF-Token` header. An effectively active permission is rejected.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PermissionId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Deleted.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ChangeResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/access-control/roles/{roleId}/permissions:
     get:
       operationId: listRolePermissions
@@ -1345,6 +1658,56 @@ paths:
                         type: array
                         items:
                           $ref: '#/components/schemas/RolePermission'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/access-control/roles/{roleId}/permissions/revoke:
+    post:
+      operationId: bulkRevokeRolePermissions
+      tags: [Access Control]
+      summary: Revoke selected role permissions
+      description: >-
+        Revokes all selected active grants in one transaction and writes one
+        RBAC_PERMISSION_REVOKED audit event per changed grant. If any selected
+        permission is protected, the whole batch is rejected. Requires
+        `SECURITY_ADMINISTRATION.ROLE_PERMISSIONS:REVOKE` (re-evaluated in Oracle
+        on every request; MFA-verified session required) and the `X-CSRF-Token`
+        header.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/RoleId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RolePermissionBulkRevokeRequest'
+      responses:
+        '200':
+          description: Bulk revocation completed.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/RolePermissionBulkRevokeResult'
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -2718,7 +3081,7 @@ paths:
         Lists the requested shared-service (Y) or production (N) variant with filters and
         pagination (legacy newhiretrain_list): HR users see every record, others their own. Rows
         carry `status` as the legacy label (Draft, Inprocess, Approved, Rejected), the stored
-        `rawStatus` (mixed case), `divisionName` (IPP BU / FPP BU) and the legacy report
+        `rawStatus` (mixed case), `divisionName` (AAP BU / PKG BU) and the legacy report
         columns `pendingAt`, `workflowStart`, `workflowEnd` and `lastAction` read from
         XXPHP_WORKFLOW (NHTF). Requires `HR.ORIENTATION_TRAININGS:VIEW`.
       security: [{ sessionCookie: [] }]
@@ -3634,6 +3997,8 @@ paths:
                             type: string
                           division:
                             type: string
+                            enum: [AAP, PKG, Food, Non-Food]
+                            description: Current division code; historical aliases remain accepted.
                           interviewType:
                             type: string
                           dateFrom:
@@ -3724,8 +4089,9 @@ paths:
             maxLength: 200
         - name: division
           in: query
+          description: Current division code; historical Food/Non-Food aliases remain accepted.
           schema:
-            enum: [Food, Non-Food]
+            enum: [AAP, PKG, Food, Non-Food]
         - name: interviewType
           in: query
           schema:
@@ -3841,7 +4207,7 @@ paths:
       summary: Payroll business-unit lookup
       description: >-
         The payroll business units accepted as `attribute3`, with their labels (README Â§1.1:
-        IPP and FPP). The legacy APP_BU_INFO table does not exist in the ADW schema, so the
+        AAP and PKG). The legacy APP_BU_INFO table does not exist in the ADW schema, so the
         values are server constants. Requires `HR.INTERVIEW_ASSESSMENTS:VIEW`.
         No query parameters are accepted.
       security:
@@ -3866,7 +4232,7 @@ paths:
                           required: [code, name]
                           properties:
                             code: { type: string, example: '300000003618177' }
-                            name: { type: string, example: IPP }
+                            name: { type: string, example: AAP }
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -12309,24 +12675,34 @@ paths:
         '503':
           $ref: '#/components/responses/WorkflowDictionaryTimeout'
   # >>> wf2:paths
-  /api/v1/workflow-v2/hubs/training-requests:
+  /api/v1/workflow-v2/hubs/{formCode}:
     post:
-      operationId: submitTrainingRequestToWf2
+      operationId: submitHubFormToWf2
       tags: [Workflow Manager V2]
-      summary: Submit a TrainingHub request to Workflow Manager V2
+      summary: Create a hub record and submit it to Workflow Manager V2
       description: >-
-        Creates the TrainingHub request and its Workflow Manager V2 approval record in the same
-        Oracle transaction. Requires an authenticated Zamil employee session and the session CSRF
-        token. The TrainingHub frontend origin must be explicitly configured in AUTH_ALLOWED_ORIGINS.
+        Creates the hub's record (for example a TrainingHub training request) and its Workflow
+        Manager V2 approval record in the same Oracle transaction. Requires an authenticated Zamil
+        employee session and the session CSRF token; the hub applies the caller's permissions in
+        its own module (Security Administration). The hub frontend origin must be configured in
+        AUTH_ALLOWED_ORIGINS. Hub forms: TRAINING_REQUEST (body personId, sessionId, reason).
       security:
         - sessionCookie: []
       parameters:
         - $ref: '#/components/parameters/CsrfToken'
+        - name: formCode
+          in: path
+          required: true
+          description: The hub form's Workflow Manager V2 form code.
+          schema:
+            type: string
+            enum: [TRAINING_REQUEST]
       requestBody:
         required: true
         content:
           application/json:
             schema:
+              description: The hub form's payload. TRAINING_REQUEST shown.
               type: object
               additionalProperties: false
               required: [personId, sessionId, reason]
@@ -12343,7 +12719,7 @@ paths:
                   maxLength: 1000
       responses:
         '201':
-          description: Training request created and queued for Workflow Manager V2 approval.
+          description: Hub record created and queued for Workflow Manager V2 approval.
           content:
             application/json:
               schema:
@@ -12353,9 +12729,9 @@ paths:
                     properties:
                       data:
                         type: object
-                        required: [requestId]
+                        required: [recordId]
                         properties:
-                          requestId:
+                          recordId:
                             type: integer
                             minimum: 1
         '400':
@@ -12367,7 +12743,7 @@ paths:
         '404':
           $ref: '#/components/responses/WorkflowNotFound'
         '409':
-          description: Training Request approval is not live or the request conflicts with current business state.
+          description: The approval is not live in V2, or the record conflicts with current business state.
         '500':
           $ref: '#/components/responses/InternalError'
   /api/v1/workflow-v2/record-workflow:
@@ -22195,7 +22571,7 @@ components:
         createdAt: { type: string, format: date-time }
         personId: { type: [string, 'null'] }
         division: { type: [string, 'null'] }
-        divisionName: { type: [string, 'null'], enum: [IPP BU, FPP BU, null] }
+        divisionName: { type: [string, 'null'], enum: [AAP BU, PKG BU, null] }
         reference: { type: [string, 'null'] }
         position: { type: [string, 'null'] }
         type: { type: [string, 'null'] }
@@ -23032,6 +23408,78 @@ components:
         Identifiers of the changed item and its resulting state. `changed` is false
         when the request was a no-op (already in the requested state).
       additionalProperties: true
+    CatalogBulkRequest:
+      type: object
+      additionalProperties: false
+      required: [action, entries]
+      properties:
+        action:
+          type: string
+          enum: [DEACTIVATE, DELETE]
+        entries:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: object
+            additionalProperties: false
+            required: [entity, id]
+            properties:
+              entity:
+                type: string
+                enum: [MODULE, RESOURCE, PERMISSION]
+              id:
+                $ref: '#/components/schemas/Id'
+    CatalogBulkResult:
+      type: object
+      required: [action, changedCount, changedEntries]
+      properties:
+        action:
+          type: string
+          enum: [DEACTIVATE, DELETE]
+        changedCount:
+          type: integer
+          minimum: 0
+        changedEntries:
+          type: array
+          items:
+            type: object
+            required: [entity, id]
+            properties:
+              entity:
+                type: string
+                enum: [MODULE, RESOURCE, PERMISSION]
+              id:
+                $ref: '#/components/schemas/Id'
+    RolePermissionBulkRevokeRequest:
+      type: object
+      additionalProperties: false
+      required: [permissionIds]
+      properties:
+        permissionIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
+    RolePermissionBulkRevokeResult:
+      type: object
+      required: [roleId, changedCount, unchangedCount, changedPermissionIds]
+      properties:
+        roleId:
+          $ref: '#/components/schemas/Id'
+        changedCount:
+          type: integer
+          minimum: 0
+        unchangedCount:
+          type: integer
+          minimum: 0
+        changedPermissionIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
     UserListItem:
       type: object
       properties:
@@ -23482,7 +23930,7 @@ components:
     InterviewAssessmentWrite:
       type: object
       additionalProperties: false
-      required: [candidateName, requisitionNo, positionName, attribute3, evaluation]
+      required: [candidateName, requisitionNo, positionName, attribute3, division, evaluation]
       description: Stored text limits use UTF-8 bytes in the Oracle columns.
       properties:
         candidateName: { type: string, maxLength: 200 }
@@ -23535,7 +23983,11 @@ components:
           format: date
           description: Intended-joining calendar date 'YYYY-MM-DD'; stored as 'DD-Mon-YY'.
         major: { type: string, maxLength: 100 }
-        division: { enum: [Food, Non-Food, ''] }
+        division:
+          enum: [AAP, PKG, Food, Non-Food]
+          description: >-
+            Current values are AAP and PKG. Historical Food/Non-Food inputs remain accepted;
+            they are normalized to PKG/AAP when saved.
         curSalBasic: { type: number, minimum: 0 }
         expSalBasic: { type: number, minimum: 0 }
         curSalTotal: { type: number, minimum: 0 }
@@ -23612,7 +24064,10 @@ components:
         currentEmployer: { type: string }
         joining: { type: string, description: Stored legacy 'DD-Mon-YY' form. }
         major: { type: string }
-        division: { type: string }
+        division:
+          type: string
+          enum: [AAP, PKG]
+          description: Historical Food/Non-Food rows are returned as PKG/AAP.
         curSalBasic: { type: [number, 'null'] }
         expSalBasic: { type: [number, 'null'] }
         curSalTotal: { type: [number, 'null'] }
@@ -23687,7 +24142,10 @@ components:
               OTHER,
               null,
             ]
-        division: { type: string }
+        division:
+          type: string
+          enum: [AAP, PKG]
+          description: Historical Food/Non-Food rows are returned as PKG/AAP.
         interviewType: { type: string }
         createdBy: { $ref: '#/components/schemas/Id' }
         creationDate: { type: string, format: date }
@@ -24861,13 +25319,13 @@ components:
           properties:
             divisionId:
               { type: [string, 'null'], enum: ['300000003618177', '300000003618190', null] }
-            divisionName: { type: [string, 'null'], enum: ['IPP BU', 'FPP BU', null] }
+            divisionName: { type: [string, 'null'], enum: ['AAP BU', 'PKG BU', null] }
     IdeaDivision:
       type: object
       required: [id, name]
       properties:
         id: { type: string, enum: ['300000003618177', '300000003618190'] }
-        name: { type: string, enum: ['IPP BU', 'FPP BU'] }
+        name: { type: string, enum: ['AAP BU', 'PKG BU'] }
     IdeaCategoryOption:
       type: object
       required: [value, label]

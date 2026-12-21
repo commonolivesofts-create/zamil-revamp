@@ -13,7 +13,7 @@ export const syncRates: JobDefinition = {
   async run({ data, fusion, clock }) {
     const now = clock();
     const [rateType, haveRates] = await data.read(async (r) => [
-      (await r.systemOptions.resolve('RATE_TYPE', 'IPP'))?.optionValue ?? 'Corporate',
+      (await r.systemOptions.resolve('RATE_TYPE', 'AAP'))?.optionValue ?? 'Corporate',
       (await r.rates.count()) > 0,
     ]);
     const body = await fusion.currencyRates({

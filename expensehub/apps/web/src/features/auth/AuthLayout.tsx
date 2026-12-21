@@ -47,7 +47,9 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-hero-muted">{t('app.company')} · IPP · FPP · APP</p>
+        <p className="relative text-xs text-hero-muted">
+          {t('app.company')} · {t('login.businessUnits')}
+        </p>
       </aside>
 
       <div className="flex min-h-dvh flex-col">
