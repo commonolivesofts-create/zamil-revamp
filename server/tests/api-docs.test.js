@@ -525,42 +525,6 @@ describe('API documentation', () => {
     }
   });
 
-  it('documents every Sick Leave route with session security and CSRF on changes', () => {
-    const { paths, components } = loadOpenApiSpec();
-    const base = '/api/v1/hr/sick-leave';
-    const expected = [
-      ['get', ''],
-      ['post', ''],
-      ['get', '/lookups/employees'],
-      ['get', '/lookups/capabilities'],
-      ['get', '/lookups/employees/{empNumber}'],
-      ['get', '/{headerId}'],
-      ['put', '/{headerId}'],
-      ['delete', '/{headerId}'],
-      ['post', '/{headerId}/attachments'],
-      ['delete', '/{headerId}/attachments/{attachmentId}'],
-    ];
-    const documented = Object.entries(paths)
-      .filter(([path]) => path === base || path.startsWith(`${base}/`))
-      .flatMap(([path, item]) =>
-        Object.keys(item).map((method) => `${method} ${path.slice(base.length)}`),
-      );
-    assert.deepEqual(documented.sort(), expected.map((entry) => entry.join(' ')).sort());
-    for (const [method, path] of expected) {
-      const operation = paths[`${base}${path}`][method];
-      assert.ok(operation.security?.length, `${method} ${path} session security`);
-      const csrf = (operation.parameters ?? []).some(
-        (parameter) => parameter.$ref === '#/components/parameters/CsrfToken',
-      );
-      assert.equal(csrf, method !== 'get', `${method} ${path} CSRF parameter`);
-    }
-
-    assert.ok(components.schemas.SickLeaveCreateMultipart.properties.files);
-    assert.equal(components.schemas.SickLeaveCreateMultipart.properties.files.minItems, 1);
-    assert.ok(components.schemas.SickLeaveWrite.properties.fromDate);
-    assert.ok(components.schemas.SickLeaveDetail.allOf[1].properties);
-  });
-
   it('documents all Employee Clearance routes, permissions, schemas, and CSRF requirements', () => {
     const { paths, components, tags } = loadOpenApiSpec();
     const base = '/api/v1/hr/employee-clearance';

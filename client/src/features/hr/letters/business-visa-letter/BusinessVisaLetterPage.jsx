@@ -38,7 +38,7 @@ import BusinessVisaLetterPrintSheet from './BusinessVisaLetterPrintSheet.jsx'
 
 // The Business Visa Letter: an employee's business visit visa letter to an
 // embassy, entered once and read back as the English and Arabic letter. A short
-// form, so one compact page with anchored sections (as Sick Leave) and the live
+// form, so one compact page with anchored sections and the live
 // letter beside it (the letter is also what gets printed).
 const TITLE = 'Business Visa Letter'
 const SECTIONS = ['Letter', 'Employee', 'Visit']
@@ -172,7 +172,7 @@ function LetterEditor({ lookups, initial }) {
     clear('embassy')
   }
 
-  // One page: a tab scrolls to the section it names (as Sick Leave).
+  // One page: a tab scrolls to the section it names.
   const goToSection = (index) => {
     const next = Math.max(0, Math.min(SECTIONS.length - 1, index))
     setStep(next)

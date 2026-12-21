@@ -34,7 +34,7 @@ export function registerHrRoutes(router, appConfig, deps, shared) {
     ...shared,
     surveySubmitRateLimit: appConfig.survey?.submitRateLimit,
   });
-  registerEmployeeServicesRoutes(router, appConfig, deps, shared);
+  registerEmployeeServicesRoutes(router, deps, shared);
   registerTalentManagementRoutes(router, deps, shared, countsCache);
   registerHrLetterRoutes(router, deps, { ...shared, appConfig });
 }

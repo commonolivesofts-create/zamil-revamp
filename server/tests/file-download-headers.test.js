@@ -3,7 +3,6 @@ import express from 'express';
 import { describe, it } from 'node:test';
 import request from 'supertest';
 import { errorHandler } from '../src/middleware/errorHandler.js';
-import { createSickLeaveController } from '../src/modules/hr/employee-services/sick-leave/sickLeave.controller.js';
 import { createBusinessVisaRequestController } from '../src/modules/hr/letters/business-visa-request/businessVisaRequest.controller.js';
 import { createRequisitionController } from '../src/modules/hr/recruitment/personnel-requisition/requisition.controller.js';
 
@@ -19,12 +18,6 @@ function appFor(handler) {
 
 describe('protected document download headers', () => {
   const controllers = [
-    [
-      'Sick Leave',
-      createSickLeaveController({
-        downloadAttachment: async () => ({ fileName, buffer }),
-      }).downloadAttachment,
-    ],
     [
       'Business Visa',
       createBusinessVisaRequestController({

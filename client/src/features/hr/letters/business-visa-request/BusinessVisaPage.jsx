@@ -39,7 +39,7 @@ import BusinessVisaRequestPreview from './BusinessVisaRequestPreview.jsx'
 
 // The legacy Business Visa Request form (visa_request/visa.php): a visa for a
 // business visitor coming to the company, with the passport copy attached.
-// A short form, so one compact page with anchored sections (as Sick Leave) and a
+// A short form, so one compact page with anchored sections and a
 // live preview of the request beside it.
 const TITLE = 'Business Visa Request'
 const SECTIONS = ['Requester', 'Visitor', 'Travel & visa', 'Documents']
@@ -194,7 +194,7 @@ function VisaEditor({ lookups, initial }) {
     return next
   }
 
-  // One page: a tab scrolls to the section it names (as Sick Leave).
+  // One page: a tab scrolls to the section it names.
   const goToSection = (index) => {
     const next = Math.max(0, Math.min(SECTIONS.length - 1, index))
     setStep(next)

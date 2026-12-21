@@ -1,5 +1,5 @@
 // DEMO ADAPTER ONLY. Shared plumbing of the Reward Nomination, Share an Idea
-// and Sick Leave demo clients: the shared apiClient's interface (get/post/put/
+// and Idea demo clients: the shared apiClient's interface (get/post/put/
 // delete resolving to { status, data, pagination, requestId }, failures as
 // ApiError) over in-memory records. Never browser storage; lost on reload.
 import { ApiError } from '../../../../../services/api/apiClient.js'

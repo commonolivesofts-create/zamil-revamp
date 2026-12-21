@@ -76,7 +76,6 @@ export function AppRouteAccess() {
   const access = usePermissions()
   const routeId = matches.at(-1)?.handle?.routeId
   const route = appRoutes.find((item) => item.id === routeId)
-  if (routeId === 'hr-sick-leave-report') return <Outlet />
   switch (routeAccess(route, access)) {
     case 'allowed':
       return <Outlet />

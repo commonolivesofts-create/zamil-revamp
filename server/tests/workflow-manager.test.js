@@ -19,27 +19,27 @@ import { installWorkflowManager } from './helpers/workflowManagerFakes.js';
 const BASE = '/api/v1/workflow-manager';
 
 const DICTIONARY = [
-  { ownerName: 'XXZP', objectName: 'XXZP_SICK_LEAVE_T', objectType: 'TABLE', status: 'VALID' },
-  { ownerName: 'XXZP', objectName: 'XXZP_SICK_LEAVE_V', objectType: 'VIEW', status: 'VALID' },
+  { ownerName: 'XXZP', objectName: 'XXZP_TEST_FORM_T', objectType: 'TABLE', status: 'VALID' },
+  { ownerName: 'XXZP', objectName: 'XXZP_TEST_FORM_V', objectType: 'VIEW', status: 'VALID' },
   { ownerName: 'XXZP', objectName: 'XXZP_BROKEN_V', objectType: 'VIEW', status: 'INVALID' },
   { ownerName: 'XXZP', objectName: 'XX_ZRV_USERS', objectType: 'TABLE', status: 'VALID' },
   { ownerName: 'OTHER', objectName: 'OTHER_T', objectType: 'TABLE', status: 'VALID' },
 ];
 
 const FORM = {
-  formCode: 'SICK_LEAVE',
-  formName: 'Sick Leave Request',
+  formCode: 'EXAMPLE_FORM',
+  formName: 'Example Request',
   moduleCode: 'HR_FORMS',
-  detailRoute: '/hr/employee-services/sick-leave/:leaveId',
-  description: 'Employee sick leave request form.',
+  detailRoute: '/example/forms/:requestId',
+  description: 'Example request form.',
 };
 
 const SOURCE = {
-  sourceCode: 'SICK_LEAVE_HEADER',
-  sourceName: 'Sick leave header table',
+  sourceCode: 'EXAMPLE_FORM_HEADER',
+  sourceName: 'Example form header table',
   sourceKind: 'TABLE',
   ownerName: 'XXZP',
-  objectName: 'XXZP_SICK_LEAVE_T',
+  objectName: 'XXZP_TEST_FORM_T',
 };
 
 const ACTIONS = ['VIEW', 'CREATE', 'UPDATE', 'ACTIVATE', 'DEACTIVATE'];
@@ -201,7 +201,7 @@ describe('workflow manager M1 API', () => {
     it('registers a form with verified module and returns the stored record', async () => {
       const form = await createForm();
       assert.match(form.formId, /^[1-9][0-9]*$/);
-      assert.equal(form.formCode, 'SICK_LEAVE');
+      assert.equal(form.formCode, 'EXAMPLE_FORM');
       assert.equal(form.moduleName, 'HR Forms');
       assert.equal(form.isActive, true);
       assert.equal(form.rowVersion, 1);
@@ -245,7 +245,7 @@ describe('workflow manager M1 API', () => {
 
     it('validates codes, lengths and the internal detail route', async () => {
       const cases = [
-        { formCode: 'sick leave' },
+        { formCode: 'example form' },
         { formCode: 'A'.repeat(81) },
         { formName: '' },
         { formName: 'x'.repeat(201) },
@@ -283,7 +283,7 @@ describe('workflow manager M1 API', () => {
       assert.equal(all.status, 200);
       assert.deepEqual(
         all.body.data.map((x) => x.formCode),
-        ['SICK_LEAVE', 'REWARD'],
+        ['REWARD', 'IDEA'],
       );
       assert.deepEqual(all.body.pagination, {
         page: 1,
@@ -320,7 +320,7 @@ describe('workflow manager M1 API', () => {
     it('updates with optimistic locking and keeps the form code immutable', async () => {
       const form = await createForm();
       const body = {
-        formName: 'Sick Leave',
+        formName: 'Example Form',
         moduleCode: 'HR_FORMS',
         detailRoute: null,
         description: 'Updated',
@@ -328,14 +328,14 @@ describe('workflow manager M1 API', () => {
       };
       const ok = await send('put', `/forms/${form.formId}`, body);
       assert.equal(ok.status, 200, JSON.stringify(ok.body));
-      assert.equal(ok.body.data.formName, 'Sick Leave');
+      assert.equal(ok.body.data.formName, 'Example Form');
       assert.equal(ok.body.data.rowVersion, 2);
       assert.equal(ok.body.data.updatedBy, f.admin.userId);
 
       const stale = await send('put', `/forms/${form.formId}`, body);
       assert.equal(stale.status, 409);
       assert.equal(stale.body.error.code, 'STALE_RECORD');
-      assert.equal(f.wm.tables().forms[0].formName, 'Sick Leave');
+      assert.equal(f.wm.tables().forms[0].formName, 'Example Form');
 
       const code = await send('put', `/forms/${form.formId}`, {
         ...body,
@@ -390,7 +390,7 @@ describe('workflow manager M1 API', () => {
       assert.equal(res.status, 200);
       assert.equal(res.body.data.length, 1);
       assert.equal(res.body.data[0].versionNo, 2);
-      assert.equal(res.body.data[0].headerSource.sourceCode, 'SICK_LEAVE_HEADER');
+      assert.equal(res.body.data[0].headerSource.sourceCode, 'EXAMPLE_FORM_HEADER');
       assert.ok(!('configJson' in res.body.data[0]));
       assert.equal((await get('/forms/999/versions')).status, 404);
       const detail = (await get(`/forms/${form.formId}`)).body.data;
@@ -440,15 +440,15 @@ describe('workflow manager M1 API', () => {
       const source = await createSource({
         ...SOURCE,
         ownerName: 'xxzp',
-        objectName: ' xxzp_sick_leave_t ',
+        objectName: ' xxzp_test_form_t ',
       });
-      assert.equal(source.objectName, 'XXZP_SICK_LEAVE_T');
+      assert.equal(source.objectName, 'XXZP_TEST_FORM_T');
     });
 
     it('refuses objects outside the allowlist or not in the dictionary', async () => {
       const cases = [
         [{ objectName: 'XXZP_MISSING_T' }, 'objectName', 'SOURCE_OBJECT_NOT_FOUND'],
-        [{ objectName: 'XXZP_SICK_LEAVE_V' }, 'objectName', 'SOURCE_OBJECT_TYPE_MISMATCH'],
+        [{ objectName: 'XXZP_TEST_FORM_V' }, 'objectName', 'SOURCE_OBJECT_TYPE_MISMATCH'],
         [{ objectName: 'XX_ZRV_USERS' }, 'objectName', 'SOURCE_OBJECT_PROTECTED'],
         [{ ownerName: 'OTHER', objectName: 'OTHER_T' }, 'ownerName', 'SOURCE_OWNER_NOT_ALLOWED'],
         [
@@ -468,9 +468,9 @@ describe('workflow manager M1 API', () => {
     it('accepts a view of the matching type', async () => {
       const source = await createSource({
         ...SOURCE,
-        sourceCode: 'SICK_LEAVE_VIEW',
+        sourceCode: 'EXAMPLE_FORM_VIEW',
         sourceKind: 'VIEW',
-        objectName: 'XXZP_SICK_LEAVE_V',
+        objectName: 'XXZP_TEST_FORM_V',
       });
       assert.equal(source.sourceKind, 'VIEW');
     });
@@ -512,14 +512,14 @@ describe('workflow manager M1 API', () => {
         sourceName: SOURCE.sourceName,
         sourceKind: 'VIEW',
         ownerName: 'XXZP',
-        objectName: 'XXZP_SICK_LEAVE_V',
+        objectName: 'XXZP_TEST_FORM_V',
       };
       const moved = await send('put', `/data-sources/${source.sourceId}`, {
         ...base,
         rowVersion: 1,
       });
       assert.equal(moved.status, 200, JSON.stringify(moved.body));
-      assert.equal(moved.body.data.objectName, 'XXZP_SICK_LEAVE_V');
+      assert.equal(moved.body.data.objectName, 'XXZP_TEST_FORM_V');
 
       const bad = await send('put', `/data-sources/${source.sourceId}`, {
         ...base,
@@ -559,20 +559,20 @@ describe('workflow manager M1 API', () => {
       const table = await createSource();
       await createSource({
         ...SOURCE,
-        sourceCode: 'SICK_LEAVE_VIEW',
+        sourceCode: 'EXAMPLE_FORM_VIEW',
         sourceName: 'View',
         sourceKind: 'VIEW',
-        objectName: 'XXZP_SICK_LEAVE_V',
+        objectName: 'XXZP_TEST_FORM_V',
       });
       const views = await get('/data-sources?sourceKind=VIEW');
       assert.deepEqual(
         views.body.data.map((s) => s.sourceCode),
-        ['SICK_LEAVE_VIEW'],
+        ['EXAMPLE_FORM_VIEW'],
       );
-      const search = await get('/data-sources?search=sick_leave_t');
+      const search = await get('/data-sources?search=test_form_t');
       assert.deepEqual(
         search.body.data.map((s) => s.sourceCode),
-        ['SICK_LEAVE_HEADER'],
+        ['EXAMPLE_FORM_HEADER'],
       );
       assert.equal(
         (await get(`/data-sources/${table.sourceId}`)).body.data.sourceName,
@@ -604,12 +604,12 @@ describe('workflow manager M1 API', () => {
       assert.equal(tables.status, 200);
       assert.deepEqual(
         tables.body.data.map((o) => o.objectName),
-        ['XXZP_SICK_LEAVE_T'],
+        ['XXZP_TEST_FORM_T'],
       );
-      const views = await get('/lookups/source-objects?objectType=VIEW&search=sick');
+      const views = await get('/lookups/source-objects?objectType=VIEW&search=test');
       assert.deepEqual(
         views.body.data.map((o) => o.objectName),
-        ['XXZP_SICK_LEAVE_V'],
+        ['XXZP_TEST_FORM_V'],
       );
       assert.equal((await get('/lookups/source-objects')).status, 400);
       assert.equal((await get("/lookups/source-objects?objectType=TABLE&search=X'--")).status, 400);

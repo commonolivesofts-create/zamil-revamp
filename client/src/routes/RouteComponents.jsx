@@ -131,12 +131,6 @@ export const AppraisalPage = lazy(
 export const AppraisalReportPage = lazy(
   () => import('@/features/hr/talent-management/performance-appraisal/AppraisalReportPage.jsx'),
 )
-export const SickLeavePage = lazy(
-  () => import('@/features/hr/employee-services/sick-leave/SickLeavePage.jsx'),
-)
-export const SickLeaveReportPage = lazy(
-  () => import('@/features/hr/employee-services/sick-leave/SickLeaveReportPage.jsx'),
-)
 export const RewardPage = lazy(
   () => import('@/features/hr/talent-management/reward-nomination/RewardPage.jsx'),
 )

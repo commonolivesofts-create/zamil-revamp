@@ -276,13 +276,11 @@ test('the sample environment documents only real, public settings', async () => 
     'VITE_HR_EMPLOYEE_SERVICES_DEMO',
     'VITE_HR_REWARD_NOMINATION_DEMO',
     'VITE_HR_IDEAS_DEMO',
-    'VITE_HR_SICK_LEAVE_DEMO',
   ])
   // Empty: these three forms use their existing APIs.
   for (const name of [
     'VITE_HR_REWARD_NOMINATION_DEMO',
     'VITE_HR_IDEAS_DEMO',
-    'VITE_HR_SICK_LEAVE_DEMO',
   ]) {
     assert.match(example, new RegExp(`^${name}=$`, 'm'))
   }

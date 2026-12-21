@@ -1771,7 +1771,6 @@ test('HR visibility switch: true, false, unset in development and unset in produ
         [
           SWITCH,
           'VITE_FEATURE_HR_EMPLOYEE_SERVICES',
-          'VITE_FEATURE_HR_SICK_LEAVE',
           'VITE_FEATURE_HR_REWARD_NOMINATION',
           'VITE_FEATURE_HR_IDEAS',
           'VITE_FEATURE_HR_EMPLOYEE_CLEARANCE',

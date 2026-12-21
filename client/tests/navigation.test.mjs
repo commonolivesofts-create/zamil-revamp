@@ -167,9 +167,6 @@ test('only pages backed by a working backend contract are implemented; no placeh
       'hr-appraisal',
       'hr-appraisal-report',
       'hr-appraisal-record',
-      'hr-sick-leave',
-      'hr-sick-leave-report',
-      'hr-sick-leave-record',
       'hr-reward',
       'hr-reward-report',
       'hr-reward-record',
@@ -225,7 +222,6 @@ test('only pages backed by a working backend contract are implemented; no placeh
         [
           'VITE_FEATURE_HR_RECRUITMENT',
           'VITE_FEATURE_HR_EMPLOYEE_SERVICES',
-          'VITE_FEATURE_HR_SICK_LEAVE',
           'VITE_FEATURE_HR_REWARD_NOMINATION',
           'VITE_FEATURE_HR_IDEAS',
           'VITE_FEATURE_HR_EMPLOYEE_CLEARANCE',

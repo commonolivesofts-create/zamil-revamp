@@ -348,7 +348,7 @@ describe('V2 delegations API', () => {
     const made = await ctx.send(
       'post',
       '/delegations',
-      body({ delegatorUserId: ids.alice, reason: 'Sick leave, requested by HR' }),
+      body({ delegatorUserId: ids.alice, reason: 'Urgent travel, requested by HR' }),
     );
     assert.equal(made.status, 201);
     assert.equal(made.body.data.createdBy, ids.admin);

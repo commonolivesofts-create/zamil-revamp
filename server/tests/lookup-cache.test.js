@@ -3,7 +3,6 @@ import { describe, it } from 'node:test';
 import { cachedLookup } from '../src/shared/cache/cachedLookup.js';
 import { createTtlCache } from '../src/shared/cache/ttlCache.js';
 import { createBusinessVisaRequestService } from '../src/modules/hr/letters/business-visa-request/businessVisaRequest.service.js';
-import { createSickLeaveService } from '../src/modules/hr/employee-services/sick-leave/sickLeave.service.js';
 import { createTransferRequestService } from '../src/modules/hr/employee-services/transfer-request/transferRequest.service.js';
 
 const newCache = () => createTtlCache({ ttlMs: 60000, maxEntries: 50 });
@@ -140,37 +139,6 @@ describe('services cache user-independent lookups only', () => {
     });
     assert.deepEqual((await service.options()).departments, ['Finance']);
     assert.deepEqual((await service.options()).departments, ['Finance']);
-    assert.equal(reads, 1);
-  });
-
-  it('sick leave: the dictionary capability read is cached and the write check still refuses', async () => {
-    let reads = 0;
-    const repository = {
-      async capabilities() {
-        reads += 1;
-        return {
-          dayTypes: true,
-          fractional: true,
-          headerGenerated: false,
-          attachmentGenerated: true,
-        };
-      },
-      async ensureWriteSchema(_connection, known) {
-        const result = known ?? (await repository.capabilities());
-        if (!result.headerGenerated) throw new Error('SCHEMA_UNVERIFIED');
-        return result;
-      },
-    };
-    const service = createSickLeaveService({
-      repository,
-      withConnection,
-      withTransaction: withConnection,
-      lookupCache: newCache(),
-    });
-    assert.deepEqual(await service.capabilities(), { halfDays: true });
-    assert.deepEqual(await service.capabilities(), { halfDays: true });
-    assert.equal(reads, 1);
-    await assert.rejects(service.update({ userId: '1' }, 5, {}), /SCHEMA_UNVERIFIED/);
     assert.equal(reads, 1);
   });
 });

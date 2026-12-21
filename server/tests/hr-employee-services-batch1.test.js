@@ -1,13 +1,11 @@
 // Backend fixes for the HR employee services batch 1 (Reward Nomination 1113, Share an Idea 1097,
-// Sick Leave 1076): permission checks, the draft/rejected edit guard and the fixed sick leave type.
+// Employee services: permission checks and draft/rejected edit guards.
 // Mocked: in-memory auth/RBAC store and stub repositories; no Oracle access.
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { createEmployeeOfTheMonthService } from '../src/modules/hr/talent-management/reward-nomination/employeeOfTheMonth.service.js';
-import { createSickLeaveService } from '../src/modules/hr/employee-services/sick-leave/sickLeave.service.js';
-import { writeBody as sickLeaveBody } from '../src/modules/hr/employee-services/sick-leave/sickLeave.validation.js';
 import { testAuthConfig, createAuthStore } from './helpers/authFakes.js';
 import { installRbac, signIn } from './helpers/rbacFakes.js';
 
@@ -101,71 +99,6 @@ describe('Ideas API permissions (HR.IDEAS)', () => {
         .send({});
       assert.equal(other.status, 403, `${method} ${path} without the permission`);
     }
-  });
-});
-
-describe('Sick Leave API permissions (HR.SICK_LEAVE)', () => {
-  const BASE = '/api/v1/hr/sick-leave';
-  let f, denied;
-  beforeEach(async () => {
-    f = setup('SICK_LEAVE', ['VIEW', 'CREATE', 'UPDATE', 'DELETE', 'MANAGE_ATTACHMENTS']);
-    denied = await signIn(f.store, f.denied);
-  });
-
-  it('uses the fixed resource and denies (403, not 503) without the permission', async () => {
-    assert.equal((await request(f.app).get(BASE)).status, 401);
-    for (const path of ['', '/lookups/employees', '/lookups/employees/1', '/7']) {
-      const res = await request(f.app).get(`${BASE}${path}`).set('Cookie', denied.cookie);
-      assert.equal(res.status, 403, path);
-    }
-    const write = await request(f.app)
-      .put(`${BASE}/7`)
-      .set('Cookie', denied.cookie)
-      .set('X-CSRF-Token', denied.csrf)
-      .send({});
-    assert.equal(write.status, 403);
-  });
-});
-
-describe('Sick Leave fixed leave type (legacy form 1076)', () => {
-  const body = {
-    empNumber: '1001',
-    fromDate: '2026-10-05',
-    toDate: '2026-10-06',
-    fromDayType: 'FULL',
-    toDayType: 'FULL',
-    comments: 'Fever',
-  };
-
-  it('defaults to "Sick Leave" and rejects any other leave type', () => {
-    assert.equal(sickLeaveBody.validate(body).value.leaveType, 'Sick Leave');
-    assert.equal(sickLeaveBody.validate({ ...body, leaveType: 'Sick Leave' }).error, undefined);
-    assert.ok(sickLeaveBody.validate({ ...body, leaveType: 'Annual Leave' }).error);
-  });
-
-  it('stores "Sick Leave" without a leave-type lookup', async () => {
-    let inserted;
-    const service = createSickLeaveService({
-      repository: {
-        ensureWriteSchema: async () => ({}),
-        resolveSelf: async () => '1001',
-        findEmployee: async () => ({ empNumber: '1001', empName: 'Test Employee' }),
-        insert: async (_c, data) => {
-          inserted = data;
-          return 31;
-        },
-        addAttachment: async () => 41,
-      },
-      withTransaction: async (_pool, callback) => callback({}),
-      storage: { save: async () => {}, remove: async () => {} },
-    });
-    const result = await service.create({ userId: 9 }, { ...body, leaveType: 'Sick Leave' }, [
-      { originalname: 'certificate.pdf', buffer: Buffer.from('%PDF-1.4\n') },
-    ]);
-    assert.equal(result.headerId, 31);
-    assert.equal(result.days, 2);
-    assert.equal(inserted.leaveType, 'Sick Leave');
-    assert.equal(inserted.empName, 'Test Employee');
   });
 });
 
@@ -272,57 +205,5 @@ describe('Contract fixes', () => {
       },
       meta: { requestId: 'request-1' },
     });
-  });
-
-  it('Sick Leave detail returns camelCase attachments with YYYY-MM-DD dates', async () => {
-    const header = {
-      HEADER_ID: 5,
-      EMP_ID: '1001',
-      CREATED_BY: 9,
-      STATUS: 'Draft',
-      FROM_DATE_ISO: '2026-10-05',
-      TO_DATE_ISO: '2026-10-06',
-      FROM_DAY_TYPE: 'FULL',
-      TO_DAY_TYPE: 'FULL',
-    };
-    const service = createSickLeaveService({
-      repository: {
-        header: async () => header,
-        resolveSelf: async () => '1001',
-        capabilities: async () => ({ dayTypes: true }),
-        attachments: async () => [
-          { ATTACHMENT_ID: 21, FILE_NAME: 'a.pdf', ATTACHED_ON: new Date(2026, 9, 7) },
-        ],
-      },
-      withConnection: async (_pool, callback) => callback({}),
-    });
-    const detail = await service.get({ userId: 9 }, '5');
-    assert.deepEqual(detail.attachments, [
-      { attachmentId: 21, fileName: 'a.pdf', attachedOn: '2026-10-07' },
-    ]);
-  });
-
-  it('Sick Leave detail still loads when the optional half-day columns are absent', async () => {
-    const header = {
-      HEADER_ID: 5,
-      EMP_ID: '1001',
-      CREATED_BY: 9,
-      STATUS: 'Draft',
-      FROM_DATE_ISO: '2026-10-05',
-      TO_DATE_ISO: '2026-10-06',
-    };
-    const service = createSickLeaveService({
-      repository: {
-        header: async (_connection, _id, _lock, withDayTypes) =>
-          withDayTypes ? { ...header, FROM_DAY_TYPE: 'HALF' } : header,
-        resolveSelf: async () => '1001',
-        capabilities: async () => ({ dayTypes: false }),
-        attachments: async () => [],
-      },
-      withConnection: async (_pool, callback) => callback({}),
-    });
-    const detail = await service.get({ userId: 9 }, '5');
-    assert.equal(detail.fromDayType, 'FULL');
-    assert.equal(detail.toDayType, 'FULL');
   });
 });

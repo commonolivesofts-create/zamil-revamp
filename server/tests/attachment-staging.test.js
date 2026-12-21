@@ -1,8 +1,7 @@
 /*
  * Attachment files are never written inside a database transaction: they are staged on disk
  * before it, given their final name after it committed, and discarded if anything fails. Stored
- * files are only removed after a delete committed. Sick Leave resolves its RBAC HR check before
- * taking a pool connection (the check opens one of its own).
+ * files are only removed after a delete committed.
  */
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -10,7 +9,6 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import { createSickLeaveService } from '../src/modules/hr/employee-services/sick-leave/sickLeave.service.js';
 import { createRequisitionService } from '../src/modules/hr/recruitment/personnel-requisition/requisition.service.js';
 import { createDiskStorage } from '../src/shared/storage/diskStorage.js';
 import {
@@ -193,81 +191,5 @@ describe('Requisition attachments around the transaction', () => {
     const failing = timeline({ failCommit: true });
     await assert.rejects(serviceWith(failing).removeAttachment(actor, '1', '101'));
     assert.ok(!failing.events.some((e) => e.startsWith('remove')), 'the file stays');
-  });
-});
-
-describe('Sick Leave attachments and the HR check', () => {
-  const body = {
-    empNumber: '1001',
-    fromDate: '2026-10-05',
-    toDate: '2026-10-06',
-    fromDayType: 'FULL',
-    toDayType: 'FULL',
-    comments: 'Fever',
-  };
-  const header = { HEADER_ID: 31, EMP_ID: '1001', CREATED_BY: 9, STATUS: 'Draft' };
-  const serviceWith = (t, hrChecks = []) =>
-    createSickLeaveService({
-      storage: t.storage,
-      withConnection: t.withConnection,
-      withTransaction: t.withTransaction,
-      hrCheck: async () => {
-        hrChecks.push(t.held());
-        return false;
-      },
-      repository: {
-        ensureWriteSchema: async () => ({}),
-        capabilities: async () => ({}),
-        resolveSelf: async () => '1001',
-        findEmployee: async () => ({ empNumber: '1001', empName: 'Test Employee' }),
-        insert: async () => 31,
-        update: async () => true,
-        header: async () => header,
-        attachments: async () => [],
-        attachment: async () => ({ FILE_NAME: 'a.pdf' }),
-        deleteAttachment: async () => true,
-        deleteHeader: async () => true,
-        list: async () => ({ items: [], total: 0 }),
-        addAttachment: async () => {
-          t.events.push('insert row');
-          return 41;
-        },
-      },
-    });
-  const actor = { userId: 9, employeeNumber: '1001' };
-
-  it('stages before the transaction and promotes only after commit', async () => {
-    const t = timeline();
-    const created = await serviceWith(t).create(actor, body, [file('note.pdf')]);
-    assert.deepEqual(created.attachments, [{ attachmentId: 41, fileName: 'note.pdf' }]);
-    assert.deepEqual(t.events, ['stage 1', 'begin', 'insert row', 'commit', 'promote 1->41']);
-
-    const failing = timeline({ failCommit: true });
-    await assert.rejects(serviceWith(failing).upload(actor, '31', [file('a.pdf')]));
-    assert.deepEqual(failing.events, ['stage 1', 'begin', 'insert row', 'discard 1']);
-  });
-
-  it('refuses html and xml uploads', async () => {
-    for (const name of ['page.html', 'data.xml']) {
-      const t = timeline();
-      await assert.rejects(serviceWith(t).create(actor, body, [file(name)]), {
-        statusCode: 400,
-      });
-      assert.deepEqual(t.events, []);
-    }
-  });
-
-  it('never runs the HR check while holding a pool connection', async () => {
-    const t = timeline();
-    const checks = [];
-    const service = serviceWith(t, checks);
-    await service.get(actor, '31');
-    await service.update(actor, '31', body);
-    await service.upload(actor, '31', [file('a.pdf')]);
-    await service.removeAttachment(actor, '31', '41');
-    await service.list(actor, { page: 1, pageSize: 20 });
-    await service.remove(actor, '31');
-    assert.equal(checks.length, 6);
-    assert.deepEqual(checks, [0, 0, 0, 0, 0, 0], 'no connection was held during the check');
   });
 });

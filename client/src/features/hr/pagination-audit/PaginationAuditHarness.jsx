@@ -20,7 +20,6 @@ import '@/styles/hr-project-charter-print.css'
 import '@/styles/hr-record-change-print.css'
 import '@/styles/hr-reward-print.css'
 import '@/styles/hr-salary-certificate-print.css'
-import '@/styles/hr-sick-leave-print.css'
 import '@/styles/hr-survey-report-print.css'
 import '@/styles/hr-tourist-visa-print.css'
 import '@/styles/hr-transfer-print.css'
@@ -36,7 +35,6 @@ import ClearancePrintSheet from '@/features/hr/employee-services/employee-cleara
 import RecordChangePrintSheet from '@/features/hr/employee-services/personal-status-change/RecordChangePrintSheet.jsx'
 import CharterPrintSheet from '@/features/hr/employee-services/project-charter/CharterPrintSheet.jsx'
 import IdeaPrintSheet from '@/features/hr/employee-services/share-an-idea/IdeaPrintSheet.jsx'
-import SickLeavePrintSheet from '@/features/hr/employee-services/sick-leave/SickLeavePrintSheet.jsx'
 import TransferPrintSheet from '@/features/hr/employee-services/transfer-request/TransferPrintSheet.jsx'
 import InterviewPrintSheet from '@/features/hr/recruitment/interview-assessment/InterviewPrintSheet.jsx'
 import OrientationPrintSheet from '@/features/hr/recruitment/orientation-training/OrientationPrintSheet.jsx'
@@ -229,13 +227,6 @@ const ideaLookups = {
   investmentCategories: [{ value: 'auxiliary', label: 'Auxiliary', depreciationYears: 5 }],
 }
 
-// ---------- Sick Leave ----------
-const sickForm = {
-  employee, fromDate: '2026-12-01', toDate: '2026-12-03', fromDayType: 'FULL', toDayType: 'FULL',
-  comments: long ? 'Sick leave for medical treatment and rest. '.repeat(12) : 'Cold and fever',
-}
-const sickRecord = { leaveId: 'SL-2026-0091', status: 'APPROVED' }
-
 // ---------- Transfer ----------
 const transferProps = {
   employeeName: employee.name, employeeNumber: '9001', jobTitle: 'IT Engineer',
@@ -377,7 +368,6 @@ const COVER = {
   recordchange: 'zrv-hr-pcr-print-cover',
   charter: 'zrv-hr-pc-print-cover',
   idea: 'zrv-hr-idea-print-cover',
-  sickleave: 'zrv-hr-sl-print-cover',
   transfer: 'zrv-hr-trf-print-cover',
   interview: 'zrv-hr--interview zrv-hr--print-cover',
   orientation: 'zrv-hr--orientation zrv-hr--print-cover',
@@ -476,8 +466,6 @@ function Sheet() {
       return <CharterPrintSheet form={charterForm} record={charterRecord} />
     case 'idea':
       return <IdeaPrintSheet form={ideaForm} record={ideaRecord} lookups={ideaLookups} />
-    case 'sickleave':
-      return <SickLeavePrintSheet form={sickForm} record={sickRecord} days={3} language={lang === 'ar' ? 'ar' : lang === 'bi' ? 'bi' : 'en'} />
     case 'transfer':
       return <TransferPrintSheet {...transferProps} />
     case 'interview':

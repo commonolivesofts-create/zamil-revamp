@@ -39,9 +39,8 @@ of the scope coupling.
 
 - Main server modules include authentication, user administration, access control/audit, both
   Workflow Managers, and HR operations for requisitions, interviews, employment offers, transfers,
-  personnel changes, contractor/employee records, probation, orientation, sick leave, employee of
-  the month, ideas, clearance, project charters, surveys, salary certificates, visas, and warning
-  letters.
+  personnel changes, contractor/employee records, probation, orientation, employee of the month,
+  ideas, clearance, project charters, surveys, salary certificates, visas, and warning letters.
 - Separate applications include TrainingHub, ExpenseHub, and Attendance System. Their respective
   domain APIs and data layers are independent of the primary server's service composition.
 - The frontend feature registry includes common navigation, security administration, HR forms,

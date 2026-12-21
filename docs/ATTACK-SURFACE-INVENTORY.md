@@ -2,10 +2,10 @@
 
 Auto-generated from the mounted Express application (`server/src/app.js`) and OpenAPI 3.1 specification (`server/docs/openapi/openapi.yaml`).
 
-- **Total HTTP Entry Points:** 466
-- **OpenAPI Documented:** 440
+- **Total HTTP Entry Points:** 455
+- **OpenAPI Documented:** 430
 - **Explicitly Public (Unauthenticated in OpenAPI):** 11
-- **State-Changing (POST/PUT/PATCH/DELETE):** 234
+- **State-Changing (POST/PUT/PATCH/DELETE):** 229
 
 ## Sibling & Frontend Surfaces
 
@@ -224,17 +224,6 @@ Auto-generated from the mounted Express application (`server/src/app.js`) and Op
 | `GET` | `/api/v1/hr/requisitions/lookups/replacement-for` | Session | Yes | No |
 | `GET` | `/api/v1/hr/requisitions/lookups/requestor` | Session | Yes | No |
 | `GET` | `/api/v1/hr/requisitions/lookups/sections` | Session | Yes | No |
-| `GET` | `/api/v1/hr/sick-leave` | Session | Yes | No |
-| `POST` | `/api/v1/hr/sick-leave` | Session | Yes | Yes |
-| `DELETE` | `/api/v1/hr/sick-leave/{headerId}` | Session | Yes | Yes |
-| `GET` | `/api/v1/hr/sick-leave/{headerId}` | Session | Yes | No |
-| `PUT` | `/api/v1/hr/sick-leave/{headerId}` | Session | Yes | Yes |
-| `POST` | `/api/v1/hr/sick-leave/{headerId}/attachments` | Session | Yes | Yes |
-| `DELETE` | `/api/v1/hr/sick-leave/{headerId}/attachments/{attachmentId}` | Session | Yes | Yes |
-| `GET` | `/api/v1/hr/sick-leave/{headerId}/attachments/{attachmentId}` | Check Router | No | No |
-| `GET` | `/api/v1/hr/sick-leave/lookups/capabilities` | Session | Yes | No |
-| `GET` | `/api/v1/hr/sick-leave/lookups/employees` | Session | Yes | No |
-| `GET` | `/api/v1/hr/sick-leave/lookups/employees/{empNumber}` | Session | Yes | No |
 | `GET` | `/api/v1/hr/tourist-visa-letters` | Session | Yes | No |
 | `POST` | `/api/v1/hr/tourist-visa-letters` | Session | Yes | Yes |
 | `DELETE` | `/api/v1/hr/tourist-visa-letters/{uuid}` | Session | Yes | Yes |

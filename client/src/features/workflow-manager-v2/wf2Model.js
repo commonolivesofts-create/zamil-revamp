@@ -263,7 +263,7 @@ const CODE = /^[A-Z][A-Z0-9_]*$/
 const SEGMENT = '(?::[A-Za-z][A-Za-z0-9]*|[a-z0-9][a-z0-9-]*)'
 const DETAIL_ROUTE = new RegExp(`^/${SEGMENT}(?:/${SEGMENT})*$`)
 
-/** A permanent code suggested from a name: "Sick leave (HR)" → "SICK_LEAVE_HR". */
+/** A permanent code suggested from a name: "Example request (HR)" → "EXAMPLE_REQUEST_HR". */
 export function suggestCode(name, max = 80) {
   const code = String(name ?? '')
     .normalize('NFKD')
@@ -379,7 +379,7 @@ const REASONS = Object.freeze({
   KEY_INCLUDES_STATUS:
     'The data mapping’s record key includes the status column, which changes during approval. Use only the columns that identify the record (usually HEADER_ID).',
   NO_DETAIL_ROUTE:
-    'Register the form page (for example /hr/sick-leave/:leaveId). Without it no page can show “Submit for approval”.',
+    'Register the form detail page. Without it no page can show “Submit for approval”.',
   ROUTE_KEY_MISMATCH:
     'The form page route cannot identify the record: give it one parameter per record-key column (a one-column key needs one parameter, e.g. :id).',
   NO_FORM_PERMISSION:

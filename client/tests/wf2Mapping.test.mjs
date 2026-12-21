@@ -151,7 +151,9 @@ test('data mapping: tables and views are matched to the form and columns searche
   const { formKeywords, rankObjects, filterColumns } = await import('../src/features/workflow-manager-v2/wf2MappingModel.js')
   const keywords = formKeywords({ formCode: 'REQUISITIONS', formName: 'Personal Requisitions Form' })
   assert.deepEqual(keywords, ['REQUISITION', 'PERSONAL'])
-  assert.deepEqual(formKeywords({ formCode: 'SICK_LEAVE', formName: 'Sick leave' }), ['LEAVE', 'SICK'])
+  assert.deepEqual(formKeywords({ formCode: 'EXAMPLE_FORM', formName: 'Example form' }), [
+    'EXAMPLE',
+  ])
   assert.deepEqual(formKeywords(null), [])
 
   const ranked = rankObjects(

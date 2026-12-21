@@ -33,8 +33,6 @@ const RECRUITMENT_FORM_ROUTES = new Set([
   'hr-transfer-record',
   'hr-appraisal',
   'hr-appraisal-record',
-  'hr-sick-leave',
-  'hr-sick-leave-record',
   'hr-reward',
   'hr-reward-record',
   'hr-idea',

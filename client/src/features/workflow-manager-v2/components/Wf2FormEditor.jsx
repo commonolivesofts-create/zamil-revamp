@@ -169,7 +169,7 @@ export default function Wf2FormEditor({ form, modules, formCodes = [], pending, 
                   ? 'Cannot change.'
                   : catalogued
                     ? `${catalogued.formName ?? catalogued.formCode} · ${catalogued.moduleName ?? catalogued.moduleCode}`
-                    : 'Permanent. A–Z, 0–9 and _, e.g. SICK_LEAVE.'
+                    : 'Permanent. A–Z, 0–9 and _, e.g. EXAMPLE_FORM.'
               }
               error={errorOf('formCode')}
               show={show('formCode')}
