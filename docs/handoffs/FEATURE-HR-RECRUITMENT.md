@@ -131,8 +131,8 @@ Taken locally, not committed (the repository is public). Ask the developer for t
   in `.env.development`: `.env.*` files are gitignored, and `.env.example` variables are pinned by a test.
 - Attachments: demo keeps file name and size in memory; the real upload needs a multipart
   endpoint and shared-client support (G3).
-- Signatories (Test HR Manager, Test General Manager), currency SAR, payroll default "IPP BU" and report
-  format "FPP BU" are demo lookup values, to come from the backend. The signatory names are now
+- Signatories (Test HR Manager, Test General Manager), currency SAR, payroll default "AAP BU" and report
+  format "PKG BU" are demo lookup values, to come from the backend. The signatory names are now
   in a public repository: the owner should confirm that is acceptable.
 - Requester and admin manager show "Assigned on save" until the server assigns them.
 - Offer: an issued offer is read-only, as requested (the incoming app allowed editing an

@@ -7,7 +7,7 @@ After Personnel Requisition, most forms need far less work: they **reuse** an ex
 | The new form's approval route… | Do this | Example |
 |---|---|---|
 | …is the **same** as an existing workflow's | **Reuse.** Add the form to that workflow (new version). One route, maintained once. | Transfer Request, Probation Evaluation → *HR standard approval* |
-| …is the same **except** for one division or amount | **Reuse with a route.** In Advanced mode, add a route with a condition (for example *Division is IPP BU*) before the default route. | Requisitions above a budget get an extra CFO level |
+| …is the same **except** for one division or amount | **Reuse with a route.** In Advanced mode, add a route with a condition (for example *Division is AAP BU*) before the default route. | Requisitions above a budget get an extra CFO level |
 | …is **different** but similar | **Copy to a new workflow**, then change the copy. The original and its forms are not affected. | A form that needs the department head instead of the supervisor's supervisor |
 | …has nothing in common | **New workflow.** | — |
 
