@@ -51,7 +51,7 @@ Only a registered, approved form integration may write the business status. A na
 
 ## 6. Workflow families, routing and versions
 
-A form can have multiple conditional routes by organization, value, action, department, employee attributes, etc. Example: Material Disposal IPP/FPP and SELL/DISPOSE may select different approved paths; example identifiers do not assert actual Oracle tables or production rules. Workflow family/definition has multiple numbered versions. Each published version is immutable, valid for specified effective dates, and bound to verified form/source/resolver/template versions. Existing instances stay pinned to their own approved versions; a new submission cycle selects the published version applicable to that cycle.
+A form can have multiple conditional routes by organization, value, action, department, employee attributes, etc. Example: Material Disposal AAP/PKG and SELL/DISPOSE may select different approved paths; example identifiers do not assert actual Oracle tables or production rules. Workflow family/definition has multiple numbered versions. Each published version is immutable, valid for specified effective dates, and bound to verified form/source/resolver/template versions. Existing instances stay pinned to their own approved versions; a new submission cycle selects the published version applicable to that cycle.
 
 Workflow topology supports sequential stages, conditional branches, multiple paths and parallel stages (ALL/ANY/QUORUM where approved). Retain stage IDs, edges, branch criteria, duplicate approver policies, level display order and terminal rules. Use a deterministic router and safe fallback/exception handling; unsupported rules fail closed rather than choosing an arbitrary approver.
 

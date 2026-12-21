@@ -29,6 +29,7 @@ import { REPO_ROOT } from '../paths';
 import { ORACLE_ONLY_TABLES, TABLES } from './memory/state';
 
 const MIGRATIONS = path.join(REPO_ROOT, 'db', 'migrations');
+const BUSINESS_UNIT_STORAGE_VALUES = ['AAP', 'PKG', 'APP', 'IPP', 'FPP'] as const;
 const sql = readdirSync(MIGRATIONS)
   .filter((f) => f.endsWith('.sql'))
   .sort()
@@ -66,7 +67,7 @@ describe('Oracle DDL ↔ TypeScript model', () => {
   });
 
   it.each([
-    ['eh_employees_bu_ck', BUSINESS_UNITS],
+    ['eh_employees_bu_ck', BUSINESS_UNIT_STORAGE_VALUES],
     ['eh_coa_values_segment_ck', COA_SEGMENTS],
     ['eh_role_assignments_role_ck', ASSIGNABLE_ROLES],
     ['eh_expense_types_category_ck', EXPENSE_CATEGORIES],
@@ -88,6 +89,20 @@ describe('Oracle DDL ↔ TypeScript model', () => {
     ['eh_notifications_status_ck', NOTIFICATION_STATUSES],
   ] as const)('%s matches the shared list', (constraint, values) => {
     expect(checkList(constraint)).toEqual([...values]);
+  });
+
+  it('keeps historical BU codes readable in every constrained BU column', () => {
+    for (const constraint of [
+      'eh_employees_bu_ck',
+      'eh_quick_pays_bu_ck',
+      'eh_role_assignments_bu_ck',
+      'eh_reports_bu_ck',
+      'eh_user_bu_scope_bu_ck',
+    ]) {
+      expect(checkList(constraint)).toEqual(BUSINESS_UNIT_STORAGE_VALUES);
+    }
+    expect(checkList('eh_system_options_bu_ck')).toEqual(['*', ...BUSINESS_UNIT_STORAGE_VALUES]);
+    expect(BUSINESS_UNITS).toEqual(['AAP', 'PKG', 'APP']);
   });
 
   it('defines the SoD and history triggers DB-01…DB-06', () => {

@@ -304,7 +304,20 @@ const FILTERS = Object.freeze({
   candidateSource: () => 'UPPER(INV.ATTRIBUTE5) = UPPER(:candidateSource)',
   requisitionNo: () => 'UPPER(INV.ATTRIBUTE4) = UPPER(:requisitionNo)',
   positionName: () => "UPPER(INV.POSITION_NAME) LIKE '%'||UPPER(:positionName)||'%'",
-  division: () => 'UPPER(INV.DIVISION) = UPPER(:division)',
+  division: () => `
+    CASE UPPER(INV.DIVISION)
+      WHEN 'FOOD' THEN 'PKG'
+      WHEN 'FPP' THEN 'PKG'
+      WHEN 'NON-FOOD' THEN 'AAP'
+      WHEN 'IPP' THEN 'AAP'
+      ELSE UPPER(INV.DIVISION)
+    END = CASE UPPER(:division)
+      WHEN 'FOOD' THEN 'PKG'
+      WHEN 'FPP' THEN 'PKG'
+      WHEN 'NON-FOOD' THEN 'AAP'
+      WHEN 'IPP' THEN 'AAP'
+      ELSE UPPER(:division)
+    END`,
   interviewType: () => 'UPPER(INV.INTERVIEW_TYPE) = UPPER(:interviewType)',
   dateFrom: () => "INV.INTERVIEW_DATE >= TO_DATE(:dateFrom, 'YYYY-MM-DD')",
   dateTo: () => "INV.INTERVIEW_DATE < TO_DATE(:dateTo, 'YYYY-MM-DD') + 1",

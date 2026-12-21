@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { repository } from '../src/modules/hr/letters/warning-letter/warningLetter.repository.js';
+import { createWarningLetterService } from '../src/modules/hr/letters/warning-letter/warningLetter.service.js';
 import { normalizeBody } from '../src/modules/hr/letters/warning-letter/warningLetter.validation.js';
 
 const connection = (rows) => ({
@@ -66,5 +67,31 @@ describe('Warning Letter employee lookups', () => {
     assert.doesNotMatch(c.statements[0].sql, /:term/);
     assert.match(c.statements[1].sql, /CURRENT_EMP_FLAG/);
     assert.match(c.statements[1].sql, /:term/);
+  });
+});
+
+describe('Warning Letter business unit display compatibility', () => {
+  it('maps historical labels on reads while leaving records and IDs untouched', async () => {
+    const row = { id: 5, emp_no: '100', created_by: '100', emp_div: 'IPP' };
+    const service = createWarningLetterService({
+      repository: {
+        read: async () => row,
+        employee: async () => ({ emp_no: '100', emp_div: 'FPP' }),
+        nextWarning: async () => 3,
+        list: async () => ({ rows: [row], pagination: { total_records: 1 } }),
+      },
+      withConnection: (_pool, run) => run({}),
+    });
+
+    const auth = { employeeNumber: '100' };
+    assert.deepEqual(await service.read('5', auth), { ...row, emp_div: 'AAP BU' });
+    assert.deepEqual(await service.employee('100'), {
+      emp_no: '100',
+      emp_div: 'PKG BU',
+      warning_no: 3,
+    });
+    const page = await service.list({ page: 1, pageSize: 20 }, auth);
+    assert.deepEqual(page.rows, [{ ...row, emp_div: 'AAP BU' }]);
+    assert.equal(row.emp_div, 'IPP', 'the historical row is not mutated');
   });
 });

@@ -1,3 +1,5 @@
+import { canonicalInterviewDivision } from '../../src/modules/hr/recruitment/interview-assessment/interviewDivision.js';
+
 /*
  * In-memory double of interviewAssessment.repository.js over an auth store's `state` (so
  * transactions snapshot/rollback it too). It mirrors the SQL semantics the service relies on:
@@ -200,7 +202,12 @@ export function installInterviewAssessments(
             !h.positionName.toUpperCase().includes(f.positionName.toUpperCase())
           )
             return false;
-          if (f.division && h.division.toUpperCase() !== f.division.toUpperCase()) return false;
+          if (
+            f.division &&
+            canonicalInterviewDivision(h.division).toUpperCase() !==
+              canonicalInterviewDivision(f.division).toUpperCase()
+          )
+            return false;
           if (f.interviewType && h.interviewType.toUpperCase() !== f.interviewType.toUpperCase()) {
             return false;
           }

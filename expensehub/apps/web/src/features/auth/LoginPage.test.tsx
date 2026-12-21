@@ -30,7 +30,7 @@ const devUsers = json(200, {
       fullName: 'Yousef Al-Malki',
       persona: 'System Admin',
       scenario: 'Setup',
-      businessUnit: 'IPP',
+      businessUnit: 'AAP',
       jobName: 'IT',
     },
   ],

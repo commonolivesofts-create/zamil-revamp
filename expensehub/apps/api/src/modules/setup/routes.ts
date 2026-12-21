@@ -4,6 +4,8 @@ import {
   APPROVAL_CHAINS,
   AUDIT_RULE_CODES,
   BUSINESS_UNITS,
+  businessUnitsMatch,
+  normalizeBusinessUnit,
   approvalRuleCreateSchema,
   approvalRuleUpdateSchema,
   auditRuleUpdateSchema,
@@ -67,12 +69,15 @@ export function setupRoutes({
           (await r.roleAssignments.listByRole('APPROVER_CEO')).map((a) => a.personId),
         );
         return (await r.employees.list())
-          .filter((e) => e.active === 'Y' && units.includes(e.businessUnit))
+          .filter(
+            (e) =>
+              e.active === 'Y' && units.some((unit) => businessUnitsMatch(unit, e.businessUnit)),
+          )
           .map((e) => ({
             personId: e.personId,
             personNumber: e.personNumber,
             fullName: e.fullName,
-            businessUnit: e.businessUnit,
+            businessUnit: normalizeBusinessUnit(e.businessUnit),
             jobName: e.jobName,
             ...checkPrerequisites(e, { needsLineManager: !ceoIds.has(e.personId) }),
           }))

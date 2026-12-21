@@ -63,7 +63,7 @@ Source tables [VERIFY]: `PER_ALL_PEOPLE_F`, `PER_PERSON_NAMES_F` (GLOBAL), `PER_
 | EMAIL | email |
 | MOBILE | mobile |
 | ASSIGNMENT_ID | assignment_id |
-| BU_CODE | business_unit (map BU name → IPP/FPP/APP in config) |
+| BU_CODE | business_unit (map `AAP BU` → AAP, `PKG BU` → PKG, `APP BU` → APP; legacy IPP/FPP inputs normalize during rollout) |
 | JOB_NAME | job_name |
 | LOCATION_CODE | location_code |
 | SUPERVISOR_PERSON_ID | supervisor_id |
@@ -78,7 +78,7 @@ CSV: `SEGMENT` (one of COMPANY, LOCATION, COST_CENTER, ACCOUNT, SEGMENT5, SEGMEN
 Note: ExpenseHub checks each segment value; **cross-validation rules are checked by Fusion** at invoice creation. Optional improvement: validate the full combination with REST `accountCombinationsLOV` [VERIFY] before sending.
 
 ### INT-05a — `EH_HCM_BUSINESS_TRIPS` (OQ-10 → D-46)
-Source [VERIFY]: `ANC_PER_ABS_ENTRIES`, `ANC_ABSENCE_TYPES_F_TL`; filter absence types from system option `TRIP_ABSENCE_TYPES`, `APPROVAL_STATUS_CD='APPROVED'`, `ABSENCE_STATUS_CD <> 'ORA_WITHDRAWN'`, start date ≥ today − 365; only people whose primary assignment is in IPP/FPP/APP.
+Source [VERIFY]: `ANC_PER_ABS_ENTRIES`, `ANC_ABSENCE_TYPES_F_TL`; filter absence types from system option `TRIP_ABSENCE_TYPES`, `APPROVAL_STATUS_CD='APPROVED'`, `ABSENCE_STATUS_CD <> 'ORA_WITHDRAWN'`, start date ≥ today − 365; only people whose primary assignment is in AAP/PKG/APP.
 CSV: `ABSENCE_ENTRY_ID`, `PERSON_ID`, `ABSENCE_TYPE`, `START_DATE`, `END_DATE`, `DURATION_DAYS`, `APPROVAL_STATUS`, plus **every field of the business leave request**: `ABSENCE_REASON`, `COMMENTS`, `ATTRIBUTE_CATEGORY`, `ATTRIBUTE1` … `ATTRIBUTE30`.
 D-46: the sync copies the field named by option `TRIP_DESTINATION_FIELD` (e.g. `ATTRIBUTE3`) into `destination`; a name the report does not have fails the sync. Find the field with `npm run fusion:bip-check EH_HCM_BUSINESS_TRIPS --show-fields`. No location class (D-45).
 
@@ -124,7 +124,7 @@ CSV: `PERSON_ID`, `SUPPLIER_NUMBER`, `SUPPLIER_SITE`, `BU_CODE`, `SITE_ACTIVE_FL
   "PaymentCurrency": "SAR",
   "InvoiceAmount": 1840.00,
   "InvoiceDate": "2026-10-20",
-  "BusinessUnit": "<Fusion BU name for IPP>",
+  "BusinessUnit": "AAP BU",
   "Supplier": "<employee supplier name>",
   "SupplierNumber": "1011",
   "SupplierSite": "IPP-EMP",
@@ -191,7 +191,7 @@ GET /fscmRestApi/resources/11.13.18.05/invoices/{InvoiceId}
 ## 7. Fusion setup checklist (Zaid / Fusion admin)
 
 - [ ] Integration user + roles: Payables invoice create/query, attachments, BIP run for the `/Custom/ExpenseHub` folder, currency rates query (OQ-21)
-- [ ] Employees as suppliers (number = person number, sites IPP-EMP / FPP-EMP / APP-EMP, EFT, Immediate, pay group EMPLOYEES, active bank account, no tax) — guide: [EMPLOYEE-SUPPLIER-SETUP.html](../../expensehub/docs/EMPLOYEE-SUPPLIER-SETUP.html) (D-42)
+- [ ] Employees as suppliers (number = person number, existing site keys IPP-EMP / FPP-EMP / APP-EMP retained, EFT, Immediate, pay group EMPLOYEES, active bank account, no tax) — guide: [EMPLOYEE-SUPPLIER-SETUP.html](../../expensehub/docs/EMPLOYEE-SUPPLIER-SETUP.html) (D-42)
 - [ ] Invoice source `EXPENSEHUB` in Payables lookups; pay group `EMPLOYEES` lookup value
 - [ ] ~~Tax classification code for 15 % input VAT~~ — not needed, no VAT on these invoices (D-41)
 - [ ] Advance clearing, employee liability accounts confirmed (OQ-13, OQ-14)

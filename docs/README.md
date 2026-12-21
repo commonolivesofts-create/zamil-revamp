@@ -87,6 +87,7 @@ permission store, database layer or design system. Extend the ones listed above.
 ## Feature records
 
 - Backend phase handoffs: [`docs/server/handoffs/`](server/handoffs/) (historical records; do not rewrite).
+- [Business-unit rename inventory and rollout status](handoffs/BUSINESS-UNIT-RENAME.md) (IPP/FPP to AAP/PKG).
 - Backend implementation status: [`docs/server/08-IMPLEMENTATION_STATUS.md`](server/08-IMPLEMENTATION_STATUS.md).
 - New features: one handoff per feature using the [template](FEATURE-HANDOFF-TEMPLATE.md).
 

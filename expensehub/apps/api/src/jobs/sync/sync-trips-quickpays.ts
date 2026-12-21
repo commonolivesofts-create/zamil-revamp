@@ -33,13 +33,13 @@ export const syncTripsQuickPays: JobDefinition = {
     const windowStart = addDays(today, -TRIP_WINDOW_DAYS);
     const [absenceTypes, elements, destinationField] = await data.read(async (r) => [
       // OQ-10 / OQ-07 proposals: filters are system options passed to the BIP reports.
-      jsonList((await r.systemOptions.resolve('TRIP_ABSENCE_TYPES', 'IPP'))?.optionValue, [
+      jsonList((await r.systemOptions.resolve('TRIP_ABSENCE_TYPES', 'AAP'))?.optionValue, [
         'Business Leave',
       ]),
-      jsonList((await r.systemOptions.resolve('QUICKPAY_ELEMENTS', 'IPP'))?.optionValue, []),
+      jsonList((await r.systemOptions.resolve('QUICKPAY_ELEMENTS', 'AAP'))?.optionValue, []),
       // D-46: which field of the business leave request holds the destination.
       (
-        (await r.systemOptions.resolve('TRIP_DESTINATION_FIELD', 'IPP'))?.optionValue ||
+        (await r.systemOptions.resolve('TRIP_DESTINATION_FIELD', 'AAP'))?.optionValue ||
         DEFAULT_TRIP_DESTINATION_FIELD
       )
         .trim()

@@ -1,6 +1,6 @@
 # ExpenseHub
 
-Employee expense claims for Zamil Plastic Industries (IPP, FPP, APP). Oracle Fusion remains the system of record; ExpenseHub handles capture, approval and audit, then hands approved claims to Fusion Payables.
+Employee expense claims for Zamil Plastic Industries (AAP, PKG, APP). Oracle Fusion remains the system of record; ExpenseHub handles capture, approval and audit, then hands approved claims to Fusion Payables. Historical IPP/FPP values remain readable as AAP/PKG during the rename.
 
 ## Quick start (Windows, Node.js 24 LTS)
 

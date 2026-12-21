@@ -2,6 +2,8 @@
 // Finance sees and acts on the business units it holds FINANCE_AP for (API §1 "Fin").
 import {
   formatSar,
+  businessUnitsMatch,
+  normalizeBusinessUnit,
   type PayablesItem,
   type PayablesQueue,
   type QuickPayQueueItem,
@@ -35,7 +37,7 @@ export class PayablesService {
     ).toISOString();
     return this.deps.data.read(async (r) => {
       const rows = (await r.reports.listByStatus(['READY_FOR_PAYMENT', 'INVOICED', 'PAID']))
-        .filter((x) => units.includes(x.businessUnit))
+        .filter((x) => units.some((unit) => businessUnitsMatch(unit, x.businessUnit)))
         .filter((x) => x.status !== 'PAID' || (x.paidAt ?? '') >= since);
       const items: PayablesItem[] = [];
       for (const x of rows) {
@@ -45,7 +47,7 @@ export class PayablesService {
           reportNumber: x.reportNumber,
           purpose: x.purpose,
           claimantName: employee?.fullName ?? `#${x.personId}`,
-          businessUnit: x.businessUnit,
+          businessUnit: normalizeBusinessUnit(x.businessUnit),
           status: x.status,
           queue: queueOf(x),
           netPayableSar: formatSar(x.netPayableSar),
@@ -68,7 +70,7 @@ export class PayablesService {
     await this.deps.data.read(async (r) => {
       for (const id of reportIds) {
         const report = await r.reports.get(id);
-        if (!report || !units.includes(report.businessUnit)) {
+        if (!report || !units.some((unit) => businessUnitsMatch(unit, report.businessUnit))) {
           throw new AppError('NOT_FOUND', `Report ${id} not found`);
         }
       }
@@ -98,7 +100,7 @@ export class QuickPayService {
     return this.deps.data.read(async (r) => {
       const items: QuickPayQueueItem[] = [];
       for (const qp of await r.quickPays.list()) {
-        if (!units.includes(qp.businessUnit)) continue;
+        if (!units.some((unit) => businessUnitsMatch(unit, qp.businessUnit))) continue;
         const row = await r.quickPayInvoices.getByQuickPay(qp.quickPayId);
         const queueStatus: QuickPayQueueStatus = row?.status ?? 'NEW';
         if (status && queueStatus !== status) continue;
@@ -107,7 +109,7 @@ export class QuickPayService {
           quickPayId: qp.quickPayId,
           employeeName: employee?.fullName ?? `#${qp.personId}`,
           personNumber: employee?.personNumber ?? '',
-          businessUnit: qp.businessUnit,
+          businessUnit: normalizeBusinessUnit(qp.businessUnit),
           elementName: qp.elementName,
           effectiveDate: qp.effectiveDate,
           amountSar: formatSar(qp.amountSar),
@@ -131,7 +133,7 @@ export class QuickPayService {
     await this.deps.data.read(async (r) => {
       for (const id of quickPayIds) {
         const qp = await r.quickPays.get(id);
-        if (!qp || !units.includes(qp.businessUnit))
+        if (!qp || !units.some((unit) => businessUnitsMatch(unit, qp.businessUnit)))
           throw new AppError('NOT_FOUND', `Quick Pay ${id} not found`);
       }
     });

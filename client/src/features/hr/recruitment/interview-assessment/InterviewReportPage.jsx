@@ -179,13 +179,13 @@ const CARDS = [
     load: async ({ omit, count }) => {
       const channel = omit(['interviewType'])
       const division = omit(['division'])
-      const [personal, online, food, nonFood] = await Promise.all([
+      const [personal, online, pkg, aap] = await Promise.all([
         count({ ...channel, interviewType: 'Personal' }),
         count({ ...channel, interviewType: 'Online' }),
-        count({ ...division, division: 'Food' }),
-        count({ ...division, division: 'Non-Food' }),
+        count({ ...division, division: 'PKG' }),
+        count({ ...division, division: 'AAP' }),
       ])
-      return { personal, online, food, nonFood }
+      return { personal, online, pkg, aap }
     },
     render: (data, { pick }) => (
       <Card index={2} icon="shuffle" label={O.mix} theme="amber">
@@ -218,20 +218,20 @@ const CARDS = [
               title: O.division,
               sides: [
                 {
-                  key: 'Food',
-                  label: R.divisions.Food,
+                  key: 'PKG',
+                  label: R.divisions.PKG,
                   icon: 'utensils',
                   tone: 'primary',
-                  count: data?.food,
-                  ...pick({ division: 'Food' }),
+                  count: data?.pkg,
+                  ...pick({ division: 'PKG' }),
                 },
                 {
-                  key: 'Non-Food',
-                  label: R.divisions['Non-Food'],
+                  key: 'AAP',
+                  label: R.divisions.AAP,
                   icon: 'package',
                   tone: 'amber',
-                  count: data?.nonFood,
-                  ...pick({ division: 'Non-Food' }),
+                  count: data?.aap,
+                  ...pick({ division: 'AAP' }),
                 },
               ],
             },

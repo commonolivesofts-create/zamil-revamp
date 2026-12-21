@@ -14,6 +14,6 @@ CREATE TABLE eh_user_bu_scope (
   CONSTRAINT eh_user_bu_scope_pk PRIMARY KEY (scope_id),
   CONSTRAINT eh_user_bu_scope_uk UNIQUE (person_id, business_unit),
   CONSTRAINT eh_user_bu_scope_person_fk FOREIGN KEY (person_id) REFERENCES eh_employees (person_id),
-  CONSTRAINT eh_user_bu_scope_bu_ck CHECK (business_unit IN ('IPP','FPP','APP'))
+  CONSTRAINT eh_user_bu_scope_bu_ck CHECK (business_unit IN ('AAP','PKG','APP','IPP','FPP'))
 );
 

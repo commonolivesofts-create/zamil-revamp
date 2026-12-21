@@ -1,7 +1,48 @@
 // Reference value lists shared by API, web and the DDL CHECK constraints (DRD, TRD §5).
 
-export const BUSINESS_UNITS = ['IPP', 'FPP', 'APP'] as const;
+/** Canonical BU codes used for new records and requests. */
+export const BUSINESS_UNITS = ['AAP', 'PKG', 'APP'] as const;
 export type BusinessUnit = (typeof BUSINESS_UNITS)[number];
+
+/** Old Fusion codes remain readable while existing rows and issued numbers are retained. */
+export const LEGACY_BUSINESS_UNIT_MAP = { IPP: 'AAP', FPP: 'PKG' } as const;
+export type LegacyBusinessUnit = keyof typeof LEGACY_BUSINESS_UNIT_MAP;
+export type BusinessUnitValue = BusinessUnit | LegacyBusinessUnit;
+
+/** Normalize old stored/integration values without changing record IDs or document numbers. */
+export function normalizeBusinessUnit(value: string): BusinessUnit {
+  const canonical =
+    LEGACY_BUSINESS_UNIT_MAP[value as LegacyBusinessUnit] ?? value;
+  if (!(BUSINESS_UNITS as readonly string[]).includes(canonical)) {
+    throw new RangeError(`Unknown business unit: ${value}`);
+  }
+  return canonical as BusinessUnit;
+}
+
+export function legacyBusinessUnitFor(value: string): LegacyBusinessUnit | undefined {
+  return (Object.keys(LEGACY_BUSINESS_UNIT_MAP) as LegacyBusinessUnit[]).find(
+    (legacy) => LEGACY_BUSINESS_UNIT_MAP[legacy] === value,
+  );
+}
+
+export function businessUnitsMatch(left: string | null, right: string | null): boolean {
+  return left === null || right === null
+    ? left === right
+    : normalizeBusinessUnit(left) === normalizeBusinessUnit(right);
+}
+
+/** Existing Fusion COA company segments are independent from the renamed Fusion BU names. */
+export const COMPANY_SEGMENT_BY_BUSINESS_UNIT: Record<BusinessUnit, string> = {
+  AAP: 'IPP',
+  PKG: 'FPP',
+  APP: 'APP',
+};
+
+export const FUSION_BUSINESS_UNIT_NAME: Record<BusinessUnit, string> = {
+  AAP: 'AAP BU',
+  PKG: 'PKG BU',
+  APP: 'APP BU',
+};
 
 /**
  * TRD §5, as changed on 2026-12-16 (hub unification, Phase 2): the roles assigned in ExpenseHub

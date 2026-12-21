@@ -21,9 +21,9 @@ export function map(r) {
     division: r.DIVISION,
     divisionName:
       r.DIVISION === '300000003618177'
-        ? 'IPP BU'
+        ? 'AAP BU'
         : r.DIVISION === '300000003618190'
-          ? 'FPP BU'
+          ? 'PKG BU'
           : null,
     department: r.DEPARTMENT,
     title: r.TITLE,

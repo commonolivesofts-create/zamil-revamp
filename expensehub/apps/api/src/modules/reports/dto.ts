@@ -1,6 +1,7 @@
 // Row ↔ API mapping for reports and approval steps (API §5–6; money as 2-decimal strings).
 import {
   formatSar,
+  normalizeBusinessUnit,
   type ApprovalStepDto,
   type ReportDetail,
   type ReportHistoryDto,
@@ -26,7 +27,7 @@ export async function reportSummary(r: Repos, report: ReportRow): Promise<Report
     status: report.status,
     infoRequested: report.infoRequested === 'Y',
     claimantName: (await personName(r, report.personId))!,
-    businessUnit: report.businessUnit,
+    businessUnit: normalizeBusinessUnit(report.businessUnit),
     reportDate: report.reportDate,
     totalSar: formatSar(report.totalSar),
     netPayableSar: formatSar(report.netPayableSar),

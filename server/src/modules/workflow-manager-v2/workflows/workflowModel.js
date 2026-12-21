@@ -15,6 +15,10 @@
  * No business-user scripting: conditions are typed field/operator/value rules in AND/OR groups.
  */
 import { RESOLVERS } from './resolverCatalog.js';
+import {
+  businessUnitValuesMatch,
+  canonicalBusinessUnitValue,
+} from './businessUnitCompatibility.js';
 
 export const FIELD_TYPES = Object.freeze(['STRING', 'NUMBER', 'DATE']);
 export const APPROVAL_MODES = Object.freeze(['ANY', 'ALL', 'QUORUM']);
@@ -365,15 +369,27 @@ const comparable = (type, v) => {
   return String(v).trim().toUpperCase();
 };
 
+const businessUnitField = (key) =>
+  ['businessunit', 'businessunitcode', 'bucode', 'division', 'divisioncode'].includes(
+    String(key)
+      .toLowerCase()
+      .replace(/[^a-z]/g, ''),
+  );
+const comparableForField = (field, value) => {
+  const normalized = comparable(field.type, value);
+  if (normalized === null || !businessUnitField(field.key)) return normalized;
+  return canonicalBusinessUnitValue(normalized) ?? normalized;
+};
+
 /** Evaluates a condition group against workflow field values ({ fieldKey: value }). */
 export function evaluateCondition(group, values, fields) {
   const byKey = new Map(fields.map((f) => [f.key, f]));
   const test = (rule) => {
     if (rule.rules) return evaluateCondition(rule, values, fields);
     const field = byKey.get(rule.field);
-    const actual = comparable(field.type, values[rule.field]);
-    const one = comparable(field.type, rule.value);
-    const many = (rule.values ?? []).map((v) => comparable(field.type, v));
+    const actual = comparableForField(field, values[rule.field]);
+    const one = comparableForField(field, rule.value);
+    const many = (rule.values ?? []).map((v) => comparableForField(field, v));
     switch (rule.operator) {
       case 'IS_EMPTY':
         return actual === null;
@@ -512,4 +528,4 @@ export function windowsOverlap(a, b) {
 }
 
 /** Scope keys overlap when equal or when either is the whole-company scope "*". */
-export const scopesOverlap = (a, b) => a === '*' || b === '*' || a === b;
+export const scopesOverlap = (a, b) => a === '*' || b === '*' || businessUnitValuesMatch(a, b);

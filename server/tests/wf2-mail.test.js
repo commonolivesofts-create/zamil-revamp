@@ -77,6 +77,19 @@ describe('V2 workflow e-mails (E5)', () => {
     assert.equal(context.fields.requester, '2172');
   });
 
+  it('displays historical business-unit labels as their renamed Fusion BU names', () => {
+    const context = runtimeContext(
+      {
+        snapshot: { values: { division: 'FPP BU', businessUnit: 'IPP' }, lines: [] },
+      },
+      {},
+      '',
+    );
+    assert.equal(context.fields.division, 'PKG BU');
+    assert.equal(context.fields.businessUnit, 'AAP BU');
+    assert.equal(context.values['request.businessUnit'], 'PKG BU');
+  });
+
   it('sends in the background without delaying the step (slow mail server)', async () => {
     const rows = new Map([['1', { outboxId: '1', status: 'PENDING', rowVersion: 1, to: ['a@x'] }]]);
     let release;

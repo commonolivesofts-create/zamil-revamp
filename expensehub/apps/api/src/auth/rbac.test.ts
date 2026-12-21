@@ -40,13 +40,13 @@ const step = (
 
 describe('financeBusinessUnits', () => {
   it('is the BU scope for holders of CLAIMS:VIEW', () => {
-    const accountant = auth(5, [], false, [PERMISSIONS.CLAIMS_VIEW], ['IPP', 'APP']);
-    expect(financeBusinessUnits(accountant)).toEqual(['IPP', 'APP']);
+    const accountant = auth(5, [], false, [PERMISSIONS.CLAIMS_VIEW], ['AAP', 'APP']);
+    expect(financeBusinessUnits(accountant)).toEqual(['AAP', 'APP']);
   });
 
   it('is empty without CLAIMS:VIEW, whatever the scope', () => {
     expect(
-      financeBusinessUnits(auth(9, [], false, [PERMISSIONS.SETUP_MANAGE], ['IPP', 'FPP', 'APP'])),
+      financeBusinessUnits(auth(9, [], false, [PERMISSIONS.SETUP_MANAGE], ['AAP', 'PKG', 'APP'])),
     ).toEqual([]);
   });
 });
@@ -60,7 +60,7 @@ describe('can', () => {
 });
 
 describe('canViewReport (API §1: Own, step assignee past/current, Fin for the BU)', () => {
-  const report = { personId: 11, businessUnit: 'IPP' as const };
+  const report = { personId: 11, businessUnit: 'AAP' as const };
 
   it('allows the claimant', () => {
     expect(canViewReport(auth(11), report, noSteps)).toBe(true);
@@ -73,21 +73,27 @@ describe('canViewReport (API §1: Own, step assignee past/current, Fin for the B
   });
 
   it('allows Finance only for their BUs', () => {
-    const fppAcct = auth(6, [], false, [PERMISSIONS.CLAIMS_VIEW], ['FPP']);
+    const fppAcct = auth(6, [], false, [PERMISSIONS.CLAIMS_VIEW], ['PKG']);
     expect(canViewReport(fppAcct, report, noSteps)).toBe(false);
-    expect(canViewReport(fppAcct, { ...report, businessUnit: 'FPP' }, noSteps)).toBe(true);
+    expect(canViewReport(fppAcct, { ...report, businessUnit: 'PKG' }, noSteps)).toBe(true);
   });
 
   it('denies everyone else, including admins and other line managers', () => {
     expect(canViewReport(auth(12), report, [step(10)])).toBe(false);
     expect(
       canViewReport(
-        auth(9, [], false, [PERMISSIONS.SETUP_MANAGE], ['IPP', 'FPP', 'APP']),
+        auth(9, [], false, [PERMISSIONS.SETUP_MANAGE], ['AAP', 'PKG', 'APP']),
         report,
         noSteps,
       ),
     ).toBe(false);
     expect(canViewReport(auth(13, [], true), report, noSteps)).toBe(false);
+  });
+
+  it('allows Finance to read historical reports under the renamed BU code', () => {
+    const accountant = auth(6, [], false, [PERMISSIONS.CLAIMS_VIEW], ['AAP']);
+    const historicalReport = { personId: 11, businessUnit: 'IPP' } as unknown as typeof report;
+    expect(canViewReport(accountant, historicalReport, noSteps)).toBe(true);
   });
 });
 
@@ -103,7 +109,7 @@ describe('canActOnStep / canViewReceipt', () => {
     expect(canViewReceipt(auth(11), receipt)).toBe(true);
     expect(canViewReceipt(auth(10), receipt)).toBe(false);
     expect(
-      canViewReceipt(auth(10), receipt, { personId: 11, businessUnit: 'IPP' }, [step(10)]),
+      canViewReceipt(auth(10), receipt, { personId: 11, businessUnit: 'AAP' }, [step(10)]),
     ).toBe(true);
   });
 });

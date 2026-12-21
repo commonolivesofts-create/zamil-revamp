@@ -31,8 +31,8 @@ import { TEMPLATE_EVENTS } from '../src/features/workflow-manager-v2/wf2Contract
 import { SESSION_TOKEN, recordingFetch, success } from './helpers/http.mjs'
 
 test('sample field values are parsed from name=value lines only', () => {
-  assert.deepEqual(parseSampleFields('division = IPP BU\namount=45000\nbad line\nUpper=1\n'), {
-    division: 'IPP BU',
+  assert.deepEqual(parseSampleFields('division = AAP BU\namount=45000\nbad line\nUpper=1\n'), {
+    division: 'AAP BU',
     amount: '45000',
   })
 })
@@ -87,10 +87,10 @@ test('template service calls preview, test-send and publication on the V2 routes
   const service = createWf2Service({
     client: createApiClient({ baseUrl: '/api/v1', fetchImpl, csrfStore, onUnauthorized: () => {} }),
   })
-  const email = await service.previewTemplate('4', '21', { division: 'IPP BU' })
+  const email = await service.previewTemplate('4', '21', { division: 'AAP BU' })
   assert.equal(email.subject, 'S')
   assert.match(calls[0].url, /\/workflow-v2\/templates\/4\/versions\/21\/preview$/)
-  assert.deepEqual(JSON.parse(calls[0].init.body), { fields: { division: 'IPP BU' } })
+  assert.deepEqual(JSON.parse(calls[0].init.body), { fields: { division: 'AAP BU' } })
   assert.deepEqual(await service.testSendTemplate('4', '21'), {
     sent: true,
     redirectedToTestMailbox: true,
@@ -263,7 +263,7 @@ test('template builder groups published mapping fields, searches placeholders, a
       'form.name': 'Leave Request',
       'request.reference': 'LR-88',
       'request.title': 'Annual Leave',
-      'request.businessUnit': 'IPP BU',
+      'request.businessUnit': 'AAP BU',
       'requester.name': 'Omar',
       'request.submittedAt': '2026-12-08',
       'request.status': 'Auto Approved',
@@ -301,12 +301,12 @@ test('template builder groups published mapping fields, searches placeholders, a
       'requester.name': 'Sarah',
       'request.status': 'Pending approval',
     },
-    { division: 'IPP BU' },
+    { division: 'AAP BU' },
     [],
     { eventCode: 'TASK_ASSIGNED' },
   )
   assert.ok(dynamicTablePreview.html.includes('Dynamic Matrix'))
-  assert.ok(dynamicTablePreview.html.includes('IPP BU'))
+  assert.ok(dynamicTablePreview.html.includes('AAP BU'))
   assert.ok(dynamicTablePreview.html.includes('Sarah'))
   assert.ok(dynamicTablePreview.html.includes('Pending approval'))
 

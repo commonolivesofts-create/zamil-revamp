@@ -16,7 +16,7 @@ export default {
     );
     const mark = h('div', { text: 'E', style: { position: 'absolute', left: '50%', top: '30%', width: '170px', height: '170px', marginLeft: '-85px', borderRadius: '46px', background: '#fff', color: '#0e7a5f', display: 'grid', placeItems: 'center', fontSize: '104px', fontWeight: '800', boxShadow: '0 30px 70px rgba(0,0,0,.25)' } });
     const word = h('div', { text: 'ExpenseHub', style: { position: 'absolute', left: '0', right: '0', top: '52%', textAlign: 'center', color: '#fff', fontSize: '120px', fontWeight: '800', letterSpacing: '-0.035em' } });
-    const tag = h('div', { text: 'Employee expense claims for IPP, FPP and APP — integrated with Oracle Fusion', style: { position: 'absolute', left: '0', right: '0', top: '68%', textAlign: 'center', color: 'rgba(255,255,255,.92)', fontSize: '40px', fontWeight: '500' } });
+    const tag = h('div', { text: 'Employee expense claims for AAP, PKG and APP — integrated with Oracle Fusion', style: { position: 'absolute', left: '0', right: '0', top: '68%', textAlign: 'center', color: 'rgba(255,255,255,.92)', fontSize: '40px', fontWeight: '500' } });
     const by = h('div', { text: 'ZAMIL PLASTIC INDUSTRIES', style: { position: 'absolute', left: '0', right: '0', bottom: '70px', textAlign: 'center', color: 'rgba(255,255,255,.7)', fontSize: '22px', fontWeight: '700', letterSpacing: '.3em' } });
     root.append(bg, ...rings, mark, word, tag, by);
 

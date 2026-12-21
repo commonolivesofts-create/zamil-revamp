@@ -7,6 +7,8 @@ import {
 import { countsBodySchema } from '../../../../shared/validation/countsBody.js';
 import { dbText } from '../../../../shared/validation/formText.validation.js';
 
+const INTERVIEW_DIVISIONS = Object.freeze(['AAP', 'PKG', 'Food', 'Non-Food']);
+
 /*
  * Interview Assessment Form request schemas (README_interview_assessment_form.md §3.2, §7.1, §9).
  * NUMBER(19,0) identifiers travel as decimal strings; legacy DB column spellings (materialStatus,
@@ -67,7 +69,7 @@ export const listQuerySchema = Joi.object({
   ),
   requisitionNo: text(100),
   positionName: text(200),
-  division: Joi.string().valid('Food', 'Non-Food'),
+  division: Joi.string().valid(...INTERVIEW_DIVISIONS),
   interviewType: Joi.string().valid('Personal', 'Online'),
   dateFrom: isoDate,
   dateTo: isoDate,
@@ -110,8 +112,8 @@ const count = Joi.number().integer().min(0).optional();
 // APP_BU_INFO payroll BUs and their labels (README §1.1). APP_BU_INFO does not exist in the ADW
 // schema, so the spec's fixed values are served from here by GET /lookups/payroll-units.
 export const PAYROLL_UNITS = Object.freeze([
-  Object.freeze({ code: '300000003618177', name: 'IPP' }),
-  Object.freeze({ code: '300000003618190', name: 'FPP' }),
+  Object.freeze({ code: '300000003618177', name: 'AAP BU' }),
+  Object.freeze({ code: '300000003618190', name: 'PKG BU' }),
 ]);
 export const CANDIDATE_SOURCES = Object.freeze([
   Object.freeze({ code: 'DIRECT_APPLICATION', name: 'Direct application' }),
@@ -216,7 +218,9 @@ export const writeBodySchema = Joi.object({
   currentEmployer: text(200),
   joining: interviewDate.allow(null),
   major: text(100),
-  division: Joi.string().valid('Food', 'Non-Food').required(),
+  division: Joi.string()
+    .valid(...INTERVIEW_DIVISIONS)
+    .required(),
   curSalBasic: amount,
   expSalBasic: amount,
   curSalTotal: amount,

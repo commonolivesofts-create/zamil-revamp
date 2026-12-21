@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SYSTEM, expenseType } from '../contract/builders';
+import { emptyState } from './state';
 import { DataFileError, loadState } from './persist';
 import { MemoryDataLayer } from './store';
 
@@ -68,5 +69,36 @@ describe('memory store persistence (D-33)', () => {
     expect(() => loadState(bad)).toThrow(DataFileError);
     writeFileSync(bad, JSON.stringify({ schemaVersion: 0, tables: {} }));
     expect(() => loadState(bad)).toThrow(/data:reset/);
+  });
+
+  it('resolves and updates a legacy BU option through its canonical code', async () => {
+    const state = emptyState('2026-12-19T00:00:00.000Z');
+    state.tables.systemOptions['ACCT_INPUT_VAT|IPP'] = {
+      optionKey: 'ACCT_INPUT_VAT',
+      businessUnit: 'IPP',
+      optionValue: 'IPP.001.110.13410.000.000000',
+      valueType: 'STRING',
+      description: 'Input VAT',
+      createdAt: '2026-12-19T00:00:00.000Z',
+      createdBy: null,
+      updatedAt: '2026-12-19T00:00:00.000Z',
+      updatedBy: null,
+      version: 1,
+    };
+    const data = new MemoryDataLayer({ initialState: state });
+
+    const found = await data.read((r) => r.systemOptions.resolve('ACCT_INPUT_VAT', 'AAP'));
+    expect(found?.businessUnit).toBe('IPP');
+    const updated = await data.withTransaction((r) =>
+      r.systemOptions.update(
+        { optionKey: 'ACCT_INPUT_VAT', businessUnit: 'AAP' },
+        { optionValue: 'IPP.001.110.13410.000.000000' },
+        { actorId: 7, expectedVersion: 1 },
+      ),
+    );
+
+    expect(updated.businessUnit).toBe('IPP');
+    expect(updated.version).toBe(2);
+    expect(Object.keys(data.snapshot().tables.systemOptions)).toEqual(['ACCT_INPUT_VAT|IPP']);
   });
 });

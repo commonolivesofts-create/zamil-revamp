@@ -26,11 +26,11 @@ const DEPRECIATION_YEARS = Object.freeze({
 const DIVISIONS = Object.freeze([
   Object.freeze({
     id: '300000003618177',
-    name: 'IPP BU',
+    name: 'AAP BU',
   }),
   Object.freeze({
     id: '300000003618190',
-    name: 'FPP BU',
+    name: 'PKG BU',
   }),
 ]);
 

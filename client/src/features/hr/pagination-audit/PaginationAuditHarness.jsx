@@ -67,7 +67,7 @@ const employee = long
       jobTitle: 'Senior Mechanical Engineer', position: 'Senior Mechanical Engineer', grade: 'G7',
       companyName: 'Zamil Plastic', departmentName: 'Information Technology Infrastructure and Digital Transformation Department',
       department: 'IT Department', joinedDate: '2018-03-01', positionDate: '2021-06-15', joiningDate: '2018-03-01',
-      yearsInCompany: 7.8, yearsInPosition: 4.5, division: 'IPP BU', divisionName: 'IPP BU',
+      yearsInCompany: 7.8, yearsInPosition: 4.5, division: 'AAP BU', divisionName: 'AAP BU',
       nationality: 'Saudi', nationalIdentifier: '1012345678',
       basicSalary: 12000, housingAllowance: 3000, transportAllowance: 500, commAllowance: 200, carAllowance: 0, totalSalary: 15700,
     }
@@ -75,7 +75,7 @@ const employee = long
       employeeNumber: '9001', employeeNo: '9001', name: 'TEST, EMPLOYEE', jobTitle: 'IT Engineer', position: 'IT Engineer', grade: 'G5',
       companyName: 'Zamil Plastic', departmentName: 'IT Department', department: 'IT Department',
       joinedDate: '2020-01-15', positionDate: '2022-02-01', joiningDate: '2020-01-15',
-      yearsInCompany: 5.9, yearsInPosition: 3.8, division: 'IPP BU', divisionName: 'IPP BU',
+      yearsInCompany: 5.9, yearsInPosition: 3.8, division: 'AAP BU', divisionName: 'AAP BU',
       nationality: 'Saudi', nationalIdentifier: '1012345678',
       basicSalary: 9000, housingAllowance: 2250, transportAllowance: 400, commAllowance: 150, carAllowance: 0, totalSalary: 11800,
     }
@@ -129,18 +129,18 @@ const bvForm = {
   otherDetails: long ? 'Other details. '.repeat(16) : '',
   documents: [], docs: [],
 }
-const bvRecord = { ...bvForm, requestNo: 'BVR-2026-0042', status: 'APPROVED', requestedBy: 'MOHAMMED ALI', divisionName: 'IPP BU', department: 'IT Department', requestDate: '2026-12-09', documents: [] }
+const bvRecord = { ...bvForm, requestNo: 'BVR-2026-0042', status: 'APPROVED', requestedBy: 'MOHAMMED ALI', divisionName: 'AAP BU', department: 'IT Department', requestDate: '2026-12-09', documents: [] }
 
 // ---------- Letters / visa (Tourist/Warning letter-forms) ----------
 const letterEmployee = {
   employee_number: '9001', employeeNumber: '9001', employee_no: '9001', name: employee.name,
   employee_name: employee.name, employee_name_ar: 'زيد السيد',
   nationality: 'Saudi', nationality_ar: 'سعودي', position: 'IT Engineer', position_ar: 'مهندس تقنية المعلومات',
-  contract: 'Permanent', contract_ar: 'دائم', salary: 11800, division: 'IPP BU', divisionName: 'IPP BU',
+  contract: 'Permanent', contract_ar: 'دائم', salary: 11800, division: 'AAP BU', divisionName: 'AAP BU',
 }
 const tvDates = { pass_issue_date: '2019-05-01', nati_issue_date: '2019-05-02', position_start_date: '2020-01-15', contract_expired: '2027-01-14' }
 const tvForm = {
-  curDate: '2026-12-10', division: 'IPP BU', country: 'United Kingdom', employee: letterEmployee,
+  curDate: '2026-12-10', division: 'AAP BU', country: 'United Kingdom', employee: letterEmployee,
   tourismTo: long ? 'United Kingdom for an extended business inspection programme across two sites with repeated sentences. '.repeat(4) : 'United Kingdom',
   tourismFrom: 'Saudi Arabia', approvalName: 'AHMED AL-SAUD', dates: tvDates,
 }
@@ -152,7 +152,7 @@ const wlFormLong = {
   warningLetter: true, warningComment: long ? 'Comment. '.repeat(16) : 'First warning', otherLetter: true, otherComment: '',
 }
 const wlForm = { ...wlFormLong, warDate: '2026-12-10' }
-const wlEmployee = { employeeNo: '9001', name: employee.name, division: 'IPP BU', position: 'IT Engineer' }
+const wlEmployee = { employeeNo: '9001', name: employee.name, division: 'AAP BU', position: 'IT Engineer' }
 // Business Visa Letter snake_case form (as the service returns it).
 const bvlForm = {
   employee_name: employee.name, nationality: 'Saudi', nationality_ar: 'سعودي', passport_no: 'A12345678',
@@ -163,7 +163,7 @@ const bvlForm = {
   return_employee_name: employee.name, return_statement: 'will return to the Kingdom after completing the visit',
   closing_text: 'Anticipating your assistance in this regard.', division_id: 'div1', request_for: 'business',
 }
-const bvlLookups = { divisions: [{ value: 'div1', label: 'IPP BU' }], requestFor: [{ value: 'business', en: 'Business' }] }
+const bvlLookups = { divisions: [{ value: 'div1', label: 'AAP BU' }], requestFor: [{ value: 'business', en: 'Business' }] }
 
 // ---------- Clearance ----------
 const clearanceForm = {
@@ -175,7 +175,7 @@ const clearanceRecord = { referenceNo: 'CLR-2026-018', status: 'APPROVED', emplo
 // ---------- Record Change ----------
 const rcCurrent = {
   employeeNumber: '9001', name: employee.name, jobTitleCode: 'IT Engineer', gradeCode: 'G5', levelCode: 'L3',
-  familyStatusCode: 'Married', companyCode: 'Zamil Plastic', departmentCode: 'IT Department', divisionCode: 'IPP BU',
+  familyStatusCode: 'Married', companyCode: 'Zamil Plastic', departmentCode: 'IT Department', divisionCode: 'AAP BU',
   basicSalary: 9000, housingAllowance: 2250, transportAllowance: 400, commAllowance: 150, carAllowance: 0, totalSalary: 11800,
 }
 const rcRevised = { ...rcCurrent, jobTitleCode: 'Senior IT Engineer', basicSalary: 11000, totalSalary: 13800 }
@@ -190,7 +190,7 @@ const shown = (key, values) => values?.[key]
 // ---------- Charter ----------
 const bxEmployee = { ...letterEmployee, employee_name: long ? 'AL-SAMPLE, ABDULRAHMAN MOHAMMED SALEH AND FAMILY' : employee.name }
 const charterForm = {
-  idea: { ideaNum: 'SI-2026-0012', title: long ? 'Automate IT service request intake across all business units to reduce turnaround time' : 'Improve IT Service Request Process', businessUnit: 'IPP BU' },
+  idea: { ideaNum: 'SI-2026-0012', title: long ? 'Automate IT service request intake across all business units to reduce turnaround time' : 'Improve IT Service Request Process', businessUnit: 'AAP BU' },
   milestones: {
     formProjectTeam: { start: true, complete: true }, finalizePlan: { start: true, complete: true },
     definePhase: { start: true, complete: false }, analysisPhase: { start: false, complete: false },
@@ -217,14 +217,14 @@ const ideaForm = {
   hasInvestment: 'yes', investmentValue: '12000', saving: '15000',
 }
 const ideaRecord = {
-  ideaId: '3', idNo: 'SI-2026-0012', employee, division: '300000003618177', divisionName: 'IPP BU',
+  ideaId: '3', idNo: 'SI-2026-0012', employee, division: '300000003618177', divisionName: 'AAP BU',
   title: ideaForm.title, idea: ideaForm.idea, projectType: 'innovation', investmentCategory: 'auxiliary',
   hasInvestment: 'yes', investmentValue: 12000, saving: 15000,
   feasibility: { depreciation: 2400, irr: 42.5, npv: 18000, roi: 525 },
   status: 'DRAFT', creationDate: '2026-12-09', attachments: [],
 }
 const ideaLookups = {
-  divisions: [{ value: '300000003618177', label: 'IPP BU' }],
+  divisions: [{ value: '300000003618177', label: 'AAP BU' }],
   projectTypes: [{ value: 'innovation', label: 'Innovation' }],
   investmentCategories: [{ value: 'auxiliary', label: 'Auxiliary', depreciationYears: 5 }],
 }
@@ -240,8 +240,8 @@ const sickRecord = { leaveId: 'SL-2026-0091', status: 'APPROVED' }
 const transferProps = {
   employeeName: employee.name, employeeNumber: '9001', jobTitle: 'IT Engineer',
   requestNo: 'TRF-2026-009', statusLabel: 'Approved', requestDate: '2026-12-05', effectiveDate: '2027-01-01',
-  current: { jobTitle: 'IT Engineer', section: 'Support', department: 'IT Department', division: 'IPP BU' },
-  target: { jobTitle: 'Senior IT Engineer', section: 'Infrastructure', department: 'Operations', division: 'FPP BU' },
+  current: { jobTitle: 'IT Engineer', section: 'Support', department: 'IT Department', division: 'AAP BU' },
+  target: { jobTitle: 'Senior IT Engineer', section: 'Infrastructure', department: 'Operations', division: 'PKG BU' },
   moveLabels: ['Division', 'Department', 'Job title'],
   company: 'Zamil Plastic', bloodType: 'O+',
   director: { name: 'BOSS NAME', title: 'Director' },
@@ -315,7 +315,7 @@ const probationLookups = { probation: { formTypes: [{ code: 'TRAINEE', name: 'Tr
 const erRows = Array.from({ length: long ? 46 : 14 }, (_, i) => ({
   empId: `E${3000 + i}`, employeeNumber: `${3000 + i}`, name: bxEmployee.employee_name + ` ${i + 1}`,
   jobTitle: 'Engineer', contractorName: 'Contractor Co', contractorNumber: 'CN-77',
-  department: 'IT Department', division: 'IPP BU', productionSection: 'Support',
+  department: 'IT Department', division: 'AAP BU', productionSection: 'Support',
   startDate: '2020-01-15', endDate: '2027-01-14', status: 'Active', remark: long ? 'Remark. '.repeat(8) : '',
 }))
 
@@ -453,7 +453,7 @@ function Sheet() {
     case 'salary':
       return <SalaryCertificatePrintSheet form={salaryForm} record={salaryRecord} employee={employee} approver={{ position: 'HR Director' }} language={salaryForm.language} />
     case 'bvrequest':
-      return <BusinessVisaRequestPrintSheet form={bvForm} record={bvRecord} divisionName="IPP BU" nationality="Saudi" attachments={[]} language={bvForm.language} />
+      return <BusinessVisaRequestPrintSheet form={bvForm} record={bvRecord} divisionName="AAP BU" nationality="Saudi" attachments={[]} language={bvForm.language} />
     case 'bvletter':
       return <BusinessVisaLetterPrintSheet form={bvlForm} lookups={bvlLookups} language={lang === 'ar' ? 'ar' : lang === 'en' ? 'en' : 'bi'} />
     case 'touristportal':
@@ -481,7 +481,7 @@ function Sheet() {
     case 'transfer':
       return <TransferPrintSheet {...transferProps} />
     case 'interview':
-      return <InterviewPrintSheet form={interviewForm} record={interviewRecord} statusLabel="Completed" position="IT Engineer" divisionName="IPP BU" interviewTypeName="Technical" candidateSourceName="Direct" maritalStatusName="Single" certificateName="Bachelor" certificateCheckedName="Verified" interviewers={formInterviewers()} />
+      return <InterviewPrintSheet form={interviewForm} record={interviewRecord} statusLabel="Completed" position="IT Engineer" divisionName="AAP BU" interviewTypeName="Technical" candidateSourceName="Direct" maritalStatusName="Single" certificateName="Bachelor" certificateCheckedName="Verified" interviewers={formInterviewers()} />
     case 'orientation':
       return <OrientationPrintSheet employee={employee} record={orientationRecord} form={orientationForm} status="SCHEDULED" scheduledBy="Scheduler" />
     case 'requisition':
@@ -489,7 +489,7 @@ function Sheet() {
     case 'probation':
       return <ProbationPrintSheet form={probationForm} record={probationRecord} lookups={probationLookups} totalRating={undefined} resultLabel={undefined} preparedBy={probationRecord.preparedBy} approvedBy={long ? 'HR Manager' : ''} />
     case 'employeereport':
-      return <EmployeeReportPrintSheet headcount={{ total: 128, active: 120, inactive: 8 }} departments={[{ key: 'it', label: 'IT Department', count: 42 }]} departmentsMore={0} contractors={[{ key: 'c1', label: 'Contractor Co', count: 5 }]} contractorsMore={0} breakdownItems={[{ key: 'started', label: 'Started', count: 30 }]} rows={erRows} sortLabel="Name" sortOrder="Asc" filtersMeta={[{ label: 'Division', value: 'IPP BU' }]} generatedOn="2026-12-10" />
+      return <EmployeeReportPrintSheet headcount={{ total: 128, active: 120, inactive: 8 }} departments={[{ key: 'it', label: 'IT Department', count: 42 }]} departmentsMore={0} contractors={[{ key: 'c1', label: 'Contractor Co', count: 5 }]} contractorsMore={0} breakdownItems={[{ key: 'started', label: 'Started', count: 30 }]} rows={erRows} sortLabel="Name" sortOrder="Asc" filtersMeta={[{ label: 'Division', value: 'AAP BU' }]} generatedOn="2026-12-10" />
     case 'surveyreport':
       return <SurveyReportPrintSheet overall={surveyOverall} result={surveyResult} question={{ en: 'How would you rate the service quality provided to your department?', sectionEn: 'Workplace quality' }} applied={{}} categoryApplied={null} categoryScore={null} yearsApplied={['2026']} yearChart={{ rows: [segRow('2025', 28, 44, 18, 10)] }} activeFilters={0} />
     case 'offer':
@@ -508,7 +508,7 @@ const offerForm = (() => {
     ...base,
     position: 'IT Engineer',
     acceptByDate: '2026-12-25',
-    division: 'IPP BU',
+    division: 'AAP BU',
     salutation: 'Mr.',
     salutationAr: 'السيد',
     candidateNameEn: 'TEST, EMPLOYEE',

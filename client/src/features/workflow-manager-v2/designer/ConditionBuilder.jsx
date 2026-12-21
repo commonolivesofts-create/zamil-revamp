@@ -139,7 +139,7 @@ export default function ConditionBuilder({ group, onChange, fields, readOnly, pa
   )
 }
 
-// The typed text is kept as typed (commas, spaces inside values such as "IPP BU"); the parsed list
+// The typed text is kept as typed (commas, spaces inside values such as "AAP BU"); the parsed list
 // is sent up on every change. When the stored values change from elsewhere (a rule above was
 // removed, the operator changed), the text is re-synced.
 function ValuesInput({ values, numeric, disabled, onChange, path }) {

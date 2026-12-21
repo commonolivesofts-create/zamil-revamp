@@ -5,6 +5,8 @@ import {
   ASSIGNABLE_ROLES,
   BUSINESS_UNITS,
   deriveCapabilities,
+  normalizeBusinessUnit,
+  businessUnitsMatch,
   type BusinessUnit,
   type Capability,
   type RoleGrant,
@@ -43,14 +45,22 @@ export async function loadAuthContext(
 ): Promise<AuthContext | null> {
   const user = await repos.users.get(userId);
   if (!user || user.active !== 'Y') return null;
-  const employee = await repos.employees.get(user.personId);
-  if (!employee || employee.active !== 'Y') return null;
+  const storedEmployee = await repos.employees.get(user.personId);
+  if (!storedEmployee || storedEmployee.active !== 'Y') return null;
+  const employee = {
+    ...storedEmployee,
+    businessUnit: normalizeBusinessUnit(storedEmployee.businessUnit),
+  };
 
   const roles: RoleGrant[] = (await repos.roleAssignments.listByPerson(user.personId))
     .filter((a) => a.startDate <= today && (a.endDate === null || a.endDate >= today))
     // Rows of the retired function roles (old dev data) are ignored.
     .filter((a) => (ASSIGNABLE_ROLES as readonly string[]).includes(a.roleCode))
-    .map((a) => ({ role: a.roleCode, businessUnit: a.businessUnit, isBackup: a.isBackup === 'Y' }));
+    .map((a) => ({
+      role: a.roleCode,
+      businessUnit: a.businessUnit === null ? null : normalizeBusinessUnit(a.businessUnit),
+      isBackup: a.isBackup === 'Y',
+    }));
 
   const isLineManager = (await repos.employees.listBySupervisor(user.personId)).some(
     (e) => e.active === 'Y',
@@ -59,7 +69,7 @@ export async function loadAuthContext(
   const scope = await repos.buScopes.listByPerson(user.personId);
   const businessUnits = scope.some((s) => s.businessUnit === null)
     ? [...BUSINESS_UNITS]
-    : BUSINESS_UNITS.filter((bu) => scope.some((s) => s.businessUnit === bu));
+    : BUSINESS_UNITS.filter((bu) => scope.some((s) => businessUnitsMatch(s.businessUnit, bu)));
 
   return {
     userId: user.userId,

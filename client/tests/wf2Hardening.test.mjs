@@ -23,7 +23,7 @@ test('ordinary refusals do not offer a reload', () => {
 })
 
 test('condition values keep inner spaces and parse numbers only for number fields', () => {
-  assert.deepEqual(parseValues('IPP BU, Head Office,, ', false), ['IPP BU', 'Head Office'])
+  assert.deepEqual(parseValues('AAP BU, Head Office,, ', false), ['AAP BU', 'Head Office'])
   assert.deepEqual(parseValues('100, 2.5, abc', true), [100, 2.5, 'abc'])
   assert.deepEqual(parseValues('100', false), ['100'])
   assert.deepEqual(parseValues('', true), [])

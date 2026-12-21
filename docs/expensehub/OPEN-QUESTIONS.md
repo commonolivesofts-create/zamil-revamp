@@ -27,7 +27,7 @@ The brief gives three different chains:
 Answer: proposal adopted — D-38 (18 Oct 2026). Built in M5.
 
 ### OQ-02 🔴 Who holds the HR Manager, Finance Manager, Accountant and CEO steps?
-Are they one person each for all three BUs, or one per BU (IPP/FPP/APP)? Do they come from HCM (e.g. a job or position) or are they assigned in ExpenseHub?
+Are they one person each for all three BUs, or one per BU (AAP/PKG/APP)? Do they come from HCM (e.g. a job or position) or are they assigned in ExpenseHub?
 **Proposal:** assigned in ExpenseHub Admin per business unit (role assignment with a backup person), not derived from HCM.
 
 Answer: proposal adopted — D-38 (18 Oct 2026). Built in M5.
@@ -112,7 +112,7 @@ Answer (22 Oct 2026 — **closed by D-45**): the calculation is already done in 
 ### OQ-12 🔴 How are employees set up as payees in Fusion Payables?
 Payables invoice REST needs a **Supplier** and **Supplier Site**.
 1. Are employees already suppliers of type *Employee*? Is the supplier number = person number?
-2. One supplier site per BU (IPP/FPP/APP)? Site name?
+2. One supplier site per BU (AAP/PKG/APP)? Site name?
 3. Invoice type (*Standard*?), pay group, payment terms, payment method (*EFT*?).
 4. Invoice source name to use (e.g. a custom "EXPENSEHUB" source)?
 
@@ -131,7 +131,7 @@ Answer:
 
 ### OQ-14 🔴 Chart of accounts details
 1. Names of segments 5 (`000`) and 6 (`000000`) — Intercompany / Future? Always default?
-2. Is the **Company** segment value the BU code (`IPP`, `FPP`, `APP`)?
+2. Should the **Company** segment values also change with the BU codes, or remain the existing Fusion COA values (`IPP`, `FPP`, `APP`)? This must be verified before changing account defaults or live validation.
 3. Does **Location** come from the employee's default expense account, or can the employee change it?
 4. Account codes for: **employee liability**, **input VAT**, **advance clearing**, **card issuer payable** — per BU or common?
 5. Fusion **value set names** for each segment (for INT-04).

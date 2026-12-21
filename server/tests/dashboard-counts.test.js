@@ -208,6 +208,18 @@ describe('repository count statements (same predicates and scope as each list)',
     );
   });
 
+  it('interview division counts include the current codes and historical Food/Non-Food rows', async () => {
+    const { connection, calls } = capture({ C0: 1, C1: 1 });
+    await countAssessments(connection, {
+      queries: [{ division: 'PKG' }, { division: 'AAP' }],
+      createdBy: null,
+    });
+    assert.match(calls[0].sql, /WHEN 'FOOD' THEN 'PKG'/);
+    assert.match(calls[0].sql, /WHEN 'NON-FOOD' THEN 'AAP'/);
+    assert.match(calls[0].sql, /WHEN 'FPP' THEN 'PKG'/);
+    assert.match(calls[0].sql, /WHEN 'IPP' THEN 'AAP'/);
+  });
+
   it('offers and probations: own rows for non-HR, everything for HR', async () => {
     const offers = capture({ C0: 1 });
     await countOffers(offers.connection, {

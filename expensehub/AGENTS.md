@@ -1,6 +1,6 @@
 # ExpenseHub — Agent Guide
 
-ExpenseHub is the employee expense-claim web app for Zamil Plastic Industries (IPP, FPP, APP). Oracle Fusion stays the system of record; ExpenseHub captures, approves, audits and hands approved claims to Fusion Payables.
+ExpenseHub is the employee expense-claim web app for Zamil Plastic Industries (AAP, PKG, APP). Oracle Fusion stays the system of record; ExpenseHub captures, approves, audits and hands approved claims to Fusion Payables. Historical IPP/FPP BU values remain readable as AAP/PKG.
 
 ## Read first
 1. `docs/expensehub/DECISIONS.md` — **settled**; never re-open a decision.
@@ -41,4 +41,4 @@ ExpenseHub is the employee expense-claim web app for Zamil Plastic Industries (I
 | `npm run docs:bip` | Rebuilds `docs/BIP-SETUP.html` from `fusion/bip/` (edit the `.sql` files, then run this) |
 
 ## Dev sign-in
-16 seeded demo users (D-35, person numbers 1001–1016) cover every role across IPP/FPP/APP. Sign-in is Zamil SSO only — there are no passwords (D-59). In development the login page has a **quick-login picker** (dev only, compiled out of production builds). It signs in as a real seeded user with that user's approval roles; the persona's hub role (`roles` in `data/seed/demo-users.ts`) stands in for its Security Administration permissions — it is not a role switcher. Emails appear on the dev Mail page (`/dev/mail`). Mock Fusion Payables invoices are moved through validated / paid / cancelled / voided on the dev **Fusion simulator** (`/dev/fusion`, D-36).
+16 seeded demo users (D-35, person numbers 1001–1016) cover every role across AAP/PKG/APP. Sign-in is Zamil SSO only — there are no passwords (D-59). In development the login page has a **quick-login picker** (dev only, compiled out of production builds). It signs in as a real seeded user with that user's approval roles; the persona's hub role (`roles` in `data/seed/demo-users.ts`) stands in for its Security Administration permissions — it is not a role switcher. Emails appear on the dev Mail page (`/dev/mail`). Mock Fusion Payables invoices are moved through validated / paid / cancelled / voided on the dev **Fusion simulator** (`/dev/fusion`, D-36).

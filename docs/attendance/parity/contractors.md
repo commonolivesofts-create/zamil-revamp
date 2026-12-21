@@ -50,9 +50,9 @@ this session.
 
 | Item       | CI3                                                                                                                                   | New                    | Outcome |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------- |
-| Filters    | Division (IPP BU / FPP BU / ALL), Contractor Name, Department, From / To (this month), Run; runs on open                              | same                   | Same    |
+| Filters    | Division (IPP BU / FPP BU / ALL), Contractor Name, Department, From / To (this month), Run; runs on open                              | Division (AAP BU / PKG BU / ALL), Contractor Name, Department, From / To (this month), Run; runs on open | Same |
 | Tabs       | Summary (subtotal per contractor and division, totals), Report (daily, hours capped 0–11.5), Summary Group Wise                       | same                   | Same    |
-| Division   | the Summary tab compared the label ("IPP BU") with the code ("IBM"): always empty                                                     | compares the code      | Fixed   |
+| Division   | the Summary tab compared the label ("IPP BU") with the code ("IBM"): always empty                                                    | compares the code      | Fixed   |
 | Department | the Report tab filtered on a column alias inside its own query: Oracle error ORA-00904                                                | filter applied outside | Fixed   |
 | Group Wise | `SELECT *` around a `GROUP BY` when a contractor or department filter is set: Oracle error ORA-00979                                  | grouped correctly      | Fixed   |
 | Totals     | footer totals on every tab (Summary hours and cost, Report hours, Group Wise employees and cost), 0.00 when empty                     | same                   | Same    |

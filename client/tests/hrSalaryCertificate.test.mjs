@@ -26,7 +26,7 @@ const RECORD = {
   nationalIdentifier: '1234',
   jobTitle: 'مهندس',
   joiningDate: '2020-01-05',
-  division: 'IPP',
+  division: 'AAP BU',
   basicSalary: 5000,
   housingAllowance: 1250,
   transportAllowance: 500,
@@ -83,7 +83,7 @@ test('the Arabic lookup shows the Arabic name, nationality and title; the record
     positionAr: 'مهندس',
     joiningDate: '2020-01-05',
     nationalIdentifier: '1234',
-    division: 'IPP',
+    division: 'AAP BU',
     allowanceFlag: 'Yes',
   })
   assert.deepEqual(

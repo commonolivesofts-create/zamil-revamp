@@ -198,7 +198,7 @@ A resource permission answers **what** an account may do; a scope policy answers
 | `ORGANIZATION` | Records in the user's authorized organization(s) or divisions. |
 | `ALL` | Eligible records across the business subject to further safeguards. |
 
-For example, a manager with permission to view work orders in **IPP** must not automatically receive access to **FPP** work orders. Filters provided by the frontend are never a substitute for server-enforced scope predicates. Object IDs in URL paths require record-level authorization even when the user possesses the general `view` or `update` permission.
+For example, a manager with permission to view work orders in **AAP BU** must not automatically receive access to **PKG BU** work orders. Filters provided by the frontend are never a substitute for server-enforced scope predicates. Object IDs in URL paths require record-level authorization even when the user possesses the general `view` or `update` permission.
 
 The actual organization and hierarchy relationships must be verified against existing business data during feature implementation. The conceptual scopes are **not a new schema definition**.
 

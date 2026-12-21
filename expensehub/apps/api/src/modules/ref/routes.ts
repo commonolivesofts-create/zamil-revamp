@@ -5,6 +5,7 @@ import {
   employeeRefQuerySchema,
   formatSar,
   isApprover,
+  normalizeBusinessUnit,
   type CoaValueDto,
   type EmployeeRef,
   type TripRef,
@@ -113,7 +114,7 @@ export function refRoutes({ data }: { data: DataLayer }): Router {
         personId: e.personId,
         personNumber: e.personNumber,
         fullName: e.fullName,
-        businessUnit: e.businessUnit,
+        businessUnit: normalizeBusinessUnit(e.businessUnit),
         jobName: e.jobName,
       }));
     res.json({ items });

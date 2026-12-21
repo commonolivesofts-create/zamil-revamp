@@ -3081,7 +3081,7 @@ paths:
         Lists the requested shared-service (Y) or production (N) variant with filters and
         pagination (legacy newhiretrain_list): HR users see every record, others their own. Rows
         carry `status` as the legacy label (Draft, Inprocess, Approved, Rejected), the stored
-        `rawStatus` (mixed case), `divisionName` (IPP BU / FPP BU) and the legacy report
+        `rawStatus` (mixed case), `divisionName` (AAP BU / PKG BU) and the legacy report
         columns `pendingAt`, `workflowStart`, `workflowEnd` and `lastAction` read from
         XXPHP_WORKFLOW (NHTF). Requires `HR.ORIENTATION_TRAININGS:VIEW`.
       security: [{ sessionCookie: [] }]
@@ -3997,6 +3997,8 @@ paths:
                             type: string
                           division:
                             type: string
+                            enum: [AAP, PKG, Food, Non-Food]
+                            description: Current division code; historical aliases remain accepted.
                           interviewType:
                             type: string
                           dateFrom:
@@ -4087,8 +4089,9 @@ paths:
             maxLength: 200
         - name: division
           in: query
+          description: Current division code; historical Food/Non-Food aliases remain accepted.
           schema:
-            enum: [Food, Non-Food]
+            enum: [AAP, PKG, Food, Non-Food]
         - name: interviewType
           in: query
           schema:
@@ -4204,7 +4207,7 @@ paths:
       summary: Payroll business-unit lookup
       description: >-
         The payroll business units accepted as `attribute3`, with their labels (README Â§1.1:
-        IPP and FPP). The legacy APP_BU_INFO table does not exist in the ADW schema, so the
+        AAP and PKG). The legacy APP_BU_INFO table does not exist in the ADW schema, so the
         values are server constants. Requires `HR.INTERVIEW_ASSESSMENTS:VIEW`.
         No query parameters are accepted.
       security:
@@ -4229,7 +4232,7 @@ paths:
                           required: [code, name]
                           properties:
                             code: { type: string, example: '300000003618177' }
-                            name: { type: string, example: IPP }
+                            name: { type: string, example: AAP }
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -22568,7 +22571,7 @@ components:
         createdAt: { type: string, format: date-time }
         personId: { type: [string, 'null'] }
         division: { type: [string, 'null'] }
-        divisionName: { type: [string, 'null'], enum: [IPP BU, FPP BU, null] }
+        divisionName: { type: [string, 'null'], enum: [AAP BU, PKG BU, null] }
         reference: { type: [string, 'null'] }
         position: { type: [string, 'null'] }
         type: { type: [string, 'null'] }
@@ -23927,7 +23930,7 @@ components:
     InterviewAssessmentWrite:
       type: object
       additionalProperties: false
-      required: [candidateName, requisitionNo, positionName, attribute3, evaluation]
+      required: [candidateName, requisitionNo, positionName, attribute3, division, evaluation]
       description: Stored text limits use UTF-8 bytes in the Oracle columns.
       properties:
         candidateName: { type: string, maxLength: 200 }
@@ -23980,7 +23983,11 @@ components:
           format: date
           description: Intended-joining calendar date 'YYYY-MM-DD'; stored as 'DD-Mon-YY'.
         major: { type: string, maxLength: 100 }
-        division: { enum: [Food, Non-Food, ''] }
+        division:
+          enum: [AAP, PKG, Food, Non-Food]
+          description: >-
+            Current values are AAP and PKG. Historical Food/Non-Food inputs remain accepted;
+            they are normalized to PKG/AAP when saved.
         curSalBasic: { type: number, minimum: 0 }
         expSalBasic: { type: number, minimum: 0 }
         curSalTotal: { type: number, minimum: 0 }
@@ -24057,7 +24064,10 @@ components:
         currentEmployer: { type: string }
         joining: { type: string, description: Stored legacy 'DD-Mon-YY' form. }
         major: { type: string }
-        division: { type: string }
+        division:
+          type: string
+          enum: [AAP, PKG]
+          description: Historical Food/Non-Food rows are returned as PKG/AAP.
         curSalBasic: { type: [number, 'null'] }
         expSalBasic: { type: [number, 'null'] }
         curSalTotal: { type: [number, 'null'] }
@@ -24132,7 +24142,10 @@ components:
               OTHER,
               null,
             ]
-        division: { type: string }
+        division:
+          type: string
+          enum: [AAP, PKG]
+          description: Historical Food/Non-Food rows are returned as PKG/AAP.
         interviewType: { type: string }
         createdBy: { $ref: '#/components/schemas/Id' }
         creationDate: { type: string, format: date }
@@ -25306,13 +25319,13 @@ components:
           properties:
             divisionId:
               { type: [string, 'null'], enum: ['300000003618177', '300000003618190', null] }
-            divisionName: { type: [string, 'null'], enum: ['IPP BU', 'FPP BU', null] }
+            divisionName: { type: [string, 'null'], enum: ['AAP BU', 'PKG BU', null] }
     IdeaDivision:
       type: object
       required: [id, name]
       properties:
         id: { type: string, enum: ['300000003618177', '300000003618190'] }
-        name: { type: string, enum: ['IPP BU', 'FPP BU'] }
+        name: { type: string, enum: ['AAP BU', 'PKG BU'] }
     IdeaCategoryOption:
       type: object
       required: [value, label]

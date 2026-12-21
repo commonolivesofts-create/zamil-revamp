@@ -2,6 +2,7 @@
 // else (skills, positions, sessions, approvals, exams) lives in TrainingHub's own ADW tables.
 import type { AppConfig } from '../../config';
 import type { OracleStore } from '../../db/oracle';
+import { normalizeBusinessUnitCode } from '../../domain/business-units';
 import { FusionError, runBipReport } from './bip';
 
 export interface FusionEmployee {
@@ -37,7 +38,7 @@ export function mapEmployeeRow(r: Record<string, string>): FusionEmployee | null
     email: str(r.EMAIL),
     mobile: str(r.MOBILE),
     assignmentId: int(r.ASSIGNMENT_ID),
-    buCode: str(r.BU_CODE),
+    buCode: normalizeBusinessUnitCode(str(r.BU_CODE)),
     jobName: str(r.JOB_NAME),
     departmentName: str(r.DEPARTMENT_NAME),
     positionName: str(r.POSITION_NAME),

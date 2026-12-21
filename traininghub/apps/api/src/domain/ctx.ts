@@ -3,6 +3,7 @@ import type { Permission, RoleCode, SettingKey } from '@traininghub/shared';
 import { MISSING_PERMISSION, SETTINGS, hasAny } from '@traininghub/shared';
 import type { AppConfig } from '../config';
 import type { Store } from '../db/store';
+import { normalizeBusinessUnitCode } from './business-units';
 import type { R } from '../db/tables';
 import { riyadhDate, type Clock } from '../lib/dates';
 import { AppError } from '../lib/errors';
@@ -162,7 +163,7 @@ async function loadDirectory(store: Store): Promise<Directory> {
       email: e.email,
       jobName: e.jobName,
       department: e.departmentName,
-      buCode: e.buCode,
+      buCode: normalizeBusinessUnitCode(e.buCode),
       managerId: e.supervisorPersonId,
       active: e.activeFlag,
       positionId: override ?? byJob ?? null,

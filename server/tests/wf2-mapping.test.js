@@ -70,7 +70,7 @@ const EMPLOYEES = {
       PERSON_ID: 501,
       EMPLOYEE_NUMBER: '2172',
       FULL_NAME: 'TEST, EMPLOYEE',
-      DIVISION: 'IPP BU',
+      DIVISION: 'AAP BU',
       SUPERVISOR_ID: 502,
     },
     {
@@ -78,7 +78,7 @@ const EMPLOYEES = {
       PERSON_ID: 502,
       EMPLOYEE_NUMBER: '1190',
       FULL_NAME: 'TEST, MANAGER',
-      DIVISION: 'IPP BU',
+      DIVISION: 'AAP BU',
       SUPERVISOR_ID: null,
     },
     // Two rows for 3001: a lookup must report ambiguity, never pick one.
@@ -301,7 +301,7 @@ describe('V2 mapping model', () => {
       requesterNumber: 2172,
       department: 'IT Section',
       budget: 9000,
-      division: 'IPP BU',
+      division: 'AAP BU',
       supervisorName: 'TEST, MANAGER',
     });
     assert.deepEqual(record.status, { stored: 'Draft', outcome: 'DRAFT' });

@@ -86,6 +86,7 @@
     "heroPoint1": "Policy checked while you type",
     "heroPoint2": "ZATCA QR read straight from your receipt",
     "heroPoint3": "Paid through Oracle Fusion Payables",
+    "businessUnits": "AAP · PKG · APP",
     "title": "Sign in",
     "subtitle": "ExpenseHub uses your Zamil sign-in.",
     "submit": "Sign in with Zamil",

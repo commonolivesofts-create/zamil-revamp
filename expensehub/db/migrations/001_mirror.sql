@@ -24,7 +24,7 @@ CREATE TABLE eh_employees (
   synced_at               TIMESTAMP WITH TIME ZONE  NOT NULL,
   CONSTRAINT eh_employees_pk PRIMARY KEY (person_id),
   CONSTRAINT eh_employees_number_uk UNIQUE (person_number),
-  CONSTRAINT eh_employees_bu_ck CHECK (business_unit IN ('IPP','FPP','APP')),
+  CONSTRAINT eh_employees_bu_ck CHECK (business_unit IN ('AAP','PKG','APP','IPP','FPP')),
   CONSTRAINT eh_employees_payee_ck CHECK (payee_ok IN ('Y','N')),
   CONSTRAINT eh_employees_active_ck CHECK (active IN ('Y','N'))
 );
@@ -71,7 +71,7 @@ CREATE TABLE eh_quick_pays (
   synced_at          TIMESTAMP WITH TIME ZONE NOT NULL,
   CONSTRAINT eh_quick_pays_pk PRIMARY KEY (quick_pay_id),
   CONSTRAINT eh_quick_pays_fusion_uk UNIQUE (payroll_action_id, run_result_id),  -- FR-QP-04
-  CONSTRAINT eh_quick_pays_bu_ck CHECK (business_unit IN ('IPP','FPP','APP'))
+  CONSTRAINT eh_quick_pays_bu_ck CHECK (business_unit IN ('AAP','PKG','APP','IPP','FPP'))
 );
 CREATE INDEX eh_quick_pays_person_ix ON eh_quick_pays (person_id);
 

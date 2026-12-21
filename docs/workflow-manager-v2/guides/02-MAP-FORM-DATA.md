@@ -94,7 +94,7 @@ Select **Save draft**. The database check runs; fix anything listed in red.
 
 ### 6. Test it
 
-Pick a recent record. Workflow Manager reads it (read only) and shows each value — for example requester 2172, division "IPP BU", supervisor "TEST, MANAGER". Nothing is written.
+Pick a recent record. Workflow Manager reads it (read only) and shows each value — for example requester 2172, division "AAP BU", supervisor "TEST, MANAGER". Nothing is written.
 
 ### 7. Publish
 

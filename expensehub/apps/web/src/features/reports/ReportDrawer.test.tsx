@@ -16,7 +16,7 @@ function detail(over: Partial<ReportDetail> = {}): ReportDetail {
     status: 'PENDING_APPROVAL',
     infoRequested: false,
     claimantName: 'Ahmed Al-Subaie',
-    businessUnit: 'IPP',
+    businessUnit: 'AAP',
     reportDate: '2026-10-18',
     totalSar: '6000.00',
     netPayableSar: '6000.00',

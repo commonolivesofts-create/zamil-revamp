@@ -10,6 +10,7 @@ import { AppError } from '../../../../shared/errors/AppError.js';
 import { utcTodayIso } from '../../../../shared/utils/date.js';
 import { escapeHtml } from '../../../../shared/utils/html.js';
 import { resolveHrActorId } from '../../shared/hrActor.js';
+import { businessUnitDisplay } from '../../shared/businessUnitDisplay.js';
 import { assertRecordAccess } from '../letterOwnership.js';
 import {
   assertDraftCertificate,
@@ -25,7 +26,12 @@ const createAppError = (status, code, message) => new AppError(status, code, mes
 
 const today = utcTodayIso;
 
-const view = formatSalaryCertificateView;
+const view = (record) => {
+  const formatted = formatSalaryCertificateView(record);
+  return formatted
+    ? { ...formatted, division: businessUnitDisplay(formatted.division) }
+    : formatted;
+};
 
 const snapshot = (employee) => {
   if (
@@ -247,6 +253,7 @@ export function createSalaryCertificateEnglishService({
 
         return {
           ...employeeSnapshot,
+          division: businessUnitDisplay(employeeSnapshot.division),
 
           name: employee.FULL_NAME,
 

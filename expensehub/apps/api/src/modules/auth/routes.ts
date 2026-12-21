@@ -1,6 +1,11 @@
 // Implements: API §2 auth endpoints, TRD §13 sign-in rate limit (10/min/IP). Sign-in is the
 // Zamil session; the dev quick login exists only when enabled (D-33, never in production).
-import { ASSIGNABLE_ROLES, devLoginRequestSchema, type DevUsersResponse } from '@expensehub/shared';
+import {
+  ASSIGNABLE_ROLES,
+  devLoginRequestSchema,
+  normalizeBusinessUnit,
+  type DevUsersResponse,
+} from '@expensehub/shared';
 import { Router, type Request, type RequestHandler } from 'express';
 import type { ZamilClient } from '@zamil/hub-kit/zamil';
 import { rateLimit } from 'express-rate-limit';
@@ -109,7 +114,7 @@ export function authRoutes({ config, data, auth, sessions, zamil }: AuthRouteDep
             fullName: e.fullName,
             persona: demo.persona,
             scenario: demo.scenario,
-            businessUnit: e.businessUnit,
+            businessUnit: normalizeBusinessUnit(e.businessUnit),
             jobName: e.jobName,
           });
         }
@@ -130,7 +135,7 @@ export function authRoutes({ config, data, auth, sessions, zamil }: AuthRouteDep
             fullName: e.fullName,
             persona: held.map((x) => x.replace(/_/g, ' ').toLowerCase()).join(', '),
             scenario: 'Approval roles only; functions are granted in Security Administration',
-            businessUnit: e.businessUnit,
+            businessUnit: normalizeBusinessUnit(e.businessUnit),
             jobName: e.jobName,
           });
         }

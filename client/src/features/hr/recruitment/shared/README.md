@@ -85,7 +85,7 @@ Requisition, interviewer and other lookup fields use searchable pickers. Save as
 
 - `nationalities` and `requisitions` (approved only).
 - `employees` (interviewers).
-- `payroll-units`: `[{ code, name }]`, e.g. IPP and FPP. Business units are shown by name and sent as `attribute3`.
+- `payroll-units`: `[{ code, name }]`, e.g. AAP and PKG. Business units are shown by name and sent as `attribute3`; the saved Fusion IDs stay unchanged.
 
 **Records:** `GET /`, `GET /:id`, `POST /`, `PUT /:id` and `DELETE /:id`.
 

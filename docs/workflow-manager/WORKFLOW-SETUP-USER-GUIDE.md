@@ -43,7 +43,7 @@ Ask the form owner for:
 ### Step 2 — Set conditions and routing
 
 1. For a basic workflow select **Standard** (one route and ordered levels).
-2. For different organizations, amounts or request actions select **Advanced** and add a condition/branch. Example only: when `Organization = IPP`, use Path A; when `Organization = FPP`, use Path B. These names are illustrations, not preapproved form rules.
+2. For different organizations, amounts or request actions select **Advanced** and add a condition/branch. Example only: when `Organization = AAP`, use Path A; when `Organization = PKG`, use Path B. These names are illustrations, not preapproved form rules.
 3. Set the deterministic default or exception path. Two competing matching routes cannot be published.
 4. Preview which route each test case selects.
 

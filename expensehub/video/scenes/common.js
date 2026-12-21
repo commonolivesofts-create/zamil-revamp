@@ -2,7 +2,7 @@
 // Source of truth for features and terms: docs/ExpenseHub-Features-and-Process.docx.
 
 export const CAST = {
-  employee: { name: 'Omar Haddad', role: 'Employee · Sales, IPP' },
+  employee: { name: 'Omar Haddad', role: 'Employee · Sales, AAP' },
   lm1: { name: 'Khalid Nasser', role: 'Line Manager' },
   lm2: { name: 'Faisal Rahman', role: 'Line Manager · level 2' },
   fm: { name: 'Lina Saleh', role: 'Finance Manager' },
@@ -11,7 +11,7 @@ export const CAST = {
 };
 
 export const REPORT = 'EH-IPP-2026-000001';
-export const SUPPLIER = { name: 'OMAR HADDAD', number: '20417', site: 'Main', bu: 'IPP BU' };
+export const SUPPLIER = { name: 'OMAR HADDAD', number: '20417', site: 'Main', bu: 'AAP BU' };
 export const PAYMENT = { number: '104582', date: '30 Oct 2026' };
 
 /** The report's three lines (sample amounts in SAR). Transport is reduced in the audit. */

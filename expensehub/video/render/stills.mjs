@@ -14,7 +14,7 @@ const STILLS = [
 
 // What each scene shows (storyboard text; wording follows the features document).
 const NOTES = {
-  intro: 'Logo reveal, tagline “Expense claims for IPP · FPP · APP, connected to Oracle Fusion”.',
+  intro: 'Logo reveal, tagline “Expense claims for AAP · PKG · APP, connected to Oracle Fusion”.',
   problem: 'Before: paper/email claims, manual typing into Fusion. After: one portal from receipt to payment.',
   capture: 'Employee on desktop and phone: scans a ZATCA QR receipt, fields fill themselves (seller, VAT number, date, amount).',
   policy: 'Live policy check while typing: limits, receipt rules, duplicates, trip dates — pass / warn / block.',

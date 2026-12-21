@@ -39,7 +39,7 @@ Neither Oracle ADW nor Fusion access is needed until M8 (D-33): everything befor
 
 ### M2 — Auth, roles, app shell
 - Local auth provider, session cookie, password set/reset (emails to the dev outbox / Mail page), lockout.
-- Seeded demo users (one per role across IPP/FPP/APP) and a **dev-only quick-login picker** on the login page (never rendered or served when `NODE_ENV=production`).
+- Seeded demo users (one per role across AAP/PKG/APP) and a **dev-only quick-login picker** on the login page (never rendered or served when `NODE_ENV=production`).
 - RBAC middleware + row-level helpers; `/auth/me`.
 - Shell: sidebar, top bar, bottom tabs, role-based menu, dark mode.
 **Done when:** seeded users can log in (password and quick-login); quick-login is absent in a production build; menus differ by role; API tests cover 401/403.
