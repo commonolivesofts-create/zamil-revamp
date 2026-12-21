@@ -7,8 +7,8 @@ const scenario = params.get('scenario') || 'normal'
 
 const lookups = {
   divisions: [
-    { value: '300000003618177', label: 'IPP BU' },
-    { value: '300000003618190', label: 'FPP BU' },
+    { value: '300000003618177', label: 'AAP BU' },
+    { value: '300000003618190', label: 'PKG BU' },
   ],
   projectTypes: [
     { value: 'innovation', label: 'Innovation' },
@@ -62,7 +62,7 @@ const record =
         idNo: 'SI-2026-0012',
         employee,
         division: form.division,
-        divisionName: 'IPP BU',
+        divisionName: 'AAP BU',
         title: form.title,
         idea: form.idea,
         projectType: form.projectType,

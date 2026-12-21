@@ -343,11 +343,11 @@ test('reward: the service runs unchanged on the demo adapter (parity with the ba
 // ---------- Share an Idea (1097) ----------
 
 test('idea: lookups and records follow the backend contract; the server owns the feasibility', () => {
-  const lookups = readIdeaLookups([{ id: '300000003618177', name: 'IPP BU' }], {
+  const lookups = readIdeaLookups([{ id: '300000003618177', name: 'AAP BU' }], {
     projectTypes: [{ value: 'innovation', label: 'Innovation' }],
     investmentCategories: [{ value: 'machine', label: 'Machine', depreciationYears: 10 }],
   })
-  assert.deepEqual(lookups.divisions, [{ value: '300000003618177', label: 'IPP BU' }])
+  assert.deepEqual(lookups.divisions, [{ value: '300000003618177', label: 'AAP BU' }])
   assert.equal(lookups.investmentCategories[0].depreciationYears, 10)
   assert.throws(() => readIdeaLookups(null, {}), { code: 'INVALID_RESPONSE' })
   const record = readIdeaRecord({
@@ -449,7 +449,7 @@ test('idea: the service runs unchanged on the demo adapter (parity with the back
   const lookups = await service.getLookups()
   assert.deepEqual(
     lookups.divisions.map((item) => item.label),
-    ['IPP BU', 'FPP BU'],
+    ['AAP BU', 'PKG BU'],
   )
   assert.equal(lookups.investmentCategories.length, 9)
   const details = await service.employeeDetails('9101')

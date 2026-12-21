@@ -30,9 +30,9 @@ const config = () => ({
   fields,
   routes: [
     {
-      id: 'ipp',
-      name: 'IPP',
-      condition: { op: 'AND', rules: [{ field: 'division', operator: 'IN', values: ['IPP BU', 'Shared Services'] }, { op: 'OR', rules: [{ field: 'amount', operator: 'GREATER_OR_EQUAL', value: 50000 }, { field: 'amount', operator: 'IS_EMPTY' }] }] },
+      id: 'aap',
+      name: 'AAP BU',
+      condition: { op: 'AND', rules: [{ field: 'division', operator: 'IN', values: ['AAP BU', 'Shared Services'] }, { op: 'OR', rules: [{ field: 'amount', operator: 'GREATER_OR_EQUAL', value: 50000 }, { field: 'amount', operator: 'IS_EMPTY' }] }] },
       levels: [{ ...newLevel([], 'Supervisor'), approvers: [{ type: 'SUPERVISOR', depth: 2, field: 'requester' }] }],
     },
   ],
@@ -58,7 +58,7 @@ test('approvers and conditions are described in business language', () => {
   assert.equal(describeApprover({ type: 'ROLE', roleCode: 'FIN_MGR' }, [], [{ roleCode: 'FIN_MGR', roleName: 'Finance Manager' }]), 'Finance Manager (role)')
   assert.equal(
     describeCondition(config().routes[0].condition, fields),
-    'Division is one of IPP BU, Shared Services and (Amount is at least 50000 or Amount is empty)',
+    'Division is one of AAP BU, Shared Services and (Amount is at least 50000 or Amount is empty)',
   )
   assert.equal(describeCondition(null), 'Every other request')
 })

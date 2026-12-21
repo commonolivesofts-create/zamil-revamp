@@ -2,8 +2,8 @@
 // Business_visa_letter_model.php (get_division_options /
 // get_request_for_options / get_embassy_options). No lookup tables.
 export const DIVISIONS = Object.freeze([
-  Object.freeze({ value: '300000003618177', label: 'IPP BU' }),
-  Object.freeze({ value: '300000003618190', label: 'FPP BU' }),
+  Object.freeze({ value: '300000003618177', label: 'AAP BU' }),
+  Object.freeze({ value: '300000003618190', label: 'PKG BU' }),
 ]);
 
 export const REQUEST_FOR = Object.freeze([

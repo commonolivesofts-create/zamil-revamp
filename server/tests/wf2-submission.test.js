@@ -40,14 +40,14 @@ describe('V2 submission rules', () => {
       {
         bindingId: '3',
         eventCode: 'SUBMIT',
-        scopeKey: 'IPP BU',
+        scopeKey: 'AAP BU',
         effectiveTo: '2026-11-01T00:00:00Z',
       },
       { bindingId: '4', eventCode: 'SUBMIT', scopeKey: 'HO' },
     ];
     const ids = (list) => list.map((b) => b.bindingId);
     assert.deepEqual(
-      ids(effectiveBindings(bindings, { eventCode: 'SUBMIT', scopeValue: 'IPP BU', at })),
+      ids(effectiveBindings(bindings, { eventCode: 'SUBMIT', scopeValue: 'AAP BU', at })),
       ['1'],
     );
     assert.deepEqual(
@@ -57,6 +57,26 @@ describe('V2 submission rules', () => {
     assert.deepEqual(
       ids(effectiveBindings(bindings, { eventCode: 'RESUBMIT', scopeValue: null, at })),
       ['2'],
+    );
+    assert.deepEqual(
+      ids(
+        effectiveBindings([{ bindingId: 'legacy-aap', eventCode: 'SUBMIT', scopeKey: 'IPP BU' }], {
+          eventCode: 'SUBMIT',
+          scopeValue: 'AAP BU',
+          at,
+        }),
+      ),
+      ['legacy-aap'],
+    );
+    assert.deepEqual(
+      ids(
+        effectiveBindings([{ bindingId: 'legacy-pkg', eventCode: 'SUBMIT', scopeKey: 'FPP BU' }], {
+          eventCode: 'SUBMIT',
+          scopeValue: 'PKG',
+          at,
+        }),
+      ),
+      ['legacy-pkg'],
     );
   });
 

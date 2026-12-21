@@ -617,7 +617,7 @@ test('employee report service uses the contractor employee lookup and paginated 
   }
   const { fetchImpl, calls } = recordingFetch((url) => {
     if (url.endsWith('/lookups/divisions'))
-      return success([{ value: '300000003618177', label: 'IPP BU' }])
+      return success([{ value: '300000003618177', label: 'AAP BU' }])
     if (url.endsWith('/lookups/departments'))
       return success([
         { value: 'ALL', label: 'ALL' },

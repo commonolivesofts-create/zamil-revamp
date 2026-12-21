@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { businessUnitValuesMatch } from '../workflows/businessUnitCompatibility.js';
 
 /*
  * Submission rules (E1) as pure functions: the record key, which binding serves a submission,
@@ -53,7 +54,8 @@ export function effectiveBindings(bindings, { eventCode, scopeValue, at }) {
   return bindings.filter(
     (b) =>
       b.eventCode === eventCode &&
-      (b.scopeKey === '*' || (scopeValue !== null && b.scopeKey === scopeValue)) &&
+      (b.scopeKey === '*' ||
+        (scopeValue !== null && businessUnitValuesMatch(b.scopeKey, scopeValue))) &&
       (!b.effectiveFrom || Date.parse(b.effectiveFrom) <= now) &&
       (!b.effectiveTo || Date.parse(b.effectiveTo) > now),
   );
@@ -68,7 +70,8 @@ export function noWorkflowMessage(bindings, { eventCode, scopeValue, at }) {
   const outOfDates = bindings.find(
     (b) =>
       b.eventCode === eventCode &&
-      (b.scopeKey === '*' || (scopeValue !== null && b.scopeKey === scopeValue)),
+      (b.scopeKey === '*' ||
+        (scopeValue !== null && businessUnitValuesMatch(b.scopeKey, scopeValue))),
   );
   const day = (iso) => iso.slice(0, 10);
   if (outOfDates?.effectiveTo && Date.parse(outOfDates.effectiveTo) <= now) {

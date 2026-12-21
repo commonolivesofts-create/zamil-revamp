@@ -267,8 +267,8 @@ export async function updateEmployee(connection, input) {
 
 export async function listDivisions() {
   return [
-    { value: '300000003618177', label: 'IPP BU' },
-    { value: '300000003618190', label: 'FPP BU' },
+    { value: '300000003618177', label: 'AAP BU' },
+    { value: '300000003618190', label: 'PKG BU' },
   ];
 }
 

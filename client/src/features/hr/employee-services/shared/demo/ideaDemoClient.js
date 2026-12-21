@@ -6,8 +6,8 @@ import { businessToday } from '../../../recruitment/shared/hrFormat.js'
 import { clone, containsText, createDemoTransport } from './formsDemoKit.js'
 
 const DIVISIONS = [
-  { id: '300000003618177', name: 'IPP BU' },
-  { id: '300000003618190', name: 'FPP BU' },
+  { id: '300000003618177', name: 'AAP BU' },
+  { id: '300000003618190', name: 'PKG BU' },
 ]
 const PROJECT_TYPES = ['innovation', 'development', 'environmental', 'automation']
 const YEARS = {

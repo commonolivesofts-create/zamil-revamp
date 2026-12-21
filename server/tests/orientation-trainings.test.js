@@ -533,8 +533,8 @@ describe('orientation training legacy rules', () => {
       false,
       false,
     ]);
-    assert.equal(divisionName('300000003618177'), 'IPP BU');
-    assert.equal(divisionName('300000000000001'), 'FPP BU');
+    assert.equal(divisionName('300000003618177'), 'AAP BU');
+    assert.equal(divisionName('300000000000001'), 'PKG BU');
     assert.equal(divisionName(null), null);
     assert.equal(employeeType('GM'), 'Employee', 'the SQL already maps GM to Manager');
     assert.equal(fromStoredDate('1970-01-01'), null, 'legacy blank date');

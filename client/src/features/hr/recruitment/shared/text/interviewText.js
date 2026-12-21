@@ -177,7 +177,7 @@ export const INTERVIEW_TEXT = Object.freeze({
       to: 'Interviewed to',
     }),
     types: Object.freeze({ Personal: 'Personal', Online: 'Online' }),
-    divisions: Object.freeze({ Food: 'Food', 'Non-Food': 'Non-Food' }),
+    divisions: Object.freeze({ PKG: 'PKG', AAP: 'AAP' }),
     columns: Object.freeze({
       number: 'Assessment no.',
       candidate: 'Candidate',

@@ -4,15 +4,15 @@
 -- Parameter:   P_AS_OF_DATE  (Text, YYYY-MM-DD; blank = today)
 -- Run by:      TrainingHub nightly sync (full extract — an employee missing here is deactivated)
 -- Mapper:      apps/api/src/integrations/fusion/employees.ts
--- Same population as ExpenseHub's EH_HCM_EMPLOYEES (IPP / FPP / APP), plus department,
+-- Same population as ExpenseHub's EH_HCM_EMPLOYEES (AAP / PKG / APP), plus department,
 -- position and grade, which the Job Skills Matrix uses to map people to positions.
 -- ============================================================================================
 WITH params AS (
   SELECT NVL(TO_DATE(:P_AS_OF_DATE, 'YYYY-MM-DD'), TRUNC(SYSDATE)) AS as_of FROM dual
 ),
 bu_map AS (
-  SELECT 'IPP BU' AS bu_name, 'IPP' AS bu_code FROM dual UNION ALL
-  SELECT 'FPP BU',            'FPP'            FROM dual UNION ALL
+  SELECT 'AAP BU' AS bu_name, 'AAP' AS bu_code FROM dual UNION ALL
+  SELECT 'PKG BU',            'PKG'            FROM dual UNION ALL
   SELECT 'APP BU',            'APP'            FROM dual
 )
 SELECT

@@ -172,7 +172,7 @@ const P = (id: number, name: string, job: string, dept: string, mgr: number | nu
   email: `${name.toLowerCase().replace(/[^a-z]+/g, '.')}@zamilplastic.example`,
   mobile: null,
   assignmentId: id + 900000,
-  buCode: 'IPP',
+  buCode: 'AAP',
   jobName: job,
   departmentName: dept,
   positionName: job,
@@ -632,7 +632,7 @@ export async function seedDemo(store: Store, now = new Date()) {
       [
         2333,
         0,
-        'Lead the Fusion SCM cut-over plan for FPP.',
+        'Lead the Fusion SCM cut-over plan for PKG.',
         -36,
         'COMPLETED',
         [DM(2172, 'APPROVED', -36), HR('APPROVED', 2514, -35)],

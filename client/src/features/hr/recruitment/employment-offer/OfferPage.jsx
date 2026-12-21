@@ -61,8 +61,8 @@ const PACKAGE_TONES = Object.freeze(['zrv-hr-is-basic', 'zrv-hr-is-housing', 'zr
 const PACKAGE_CIRCUMFERENCE = 289.03 // 2π × 46
 // Keep Oracle IDs in the saved value; show the legacy form's business-unit labels.
 const BUSINESS_UNITS = Object.freeze([
-  Object.freeze({ code: '300000002689294', name: 'FPP BU' }),
-  Object.freeze({ code: '300000002689307', name: 'IPP BU' }),
+  Object.freeze({ code: '300000002689294', name: 'PKG BU' }),
+  Object.freeze({ code: '300000002689307', name: 'AAP BU' }),
 ])
 const businessUnitName = (code) =>
   BUSINESS_UNITS.find((unit) => unit.code === code)?.name ?? COMMON_TEXT.dash
@@ -980,7 +980,7 @@ function OfferEditor({ lookups, lookupStatus, lookupGlobalError, reloadLookups, 
                   value={form.division}
                   options={BUSINESS_UNITS}
                   onChange={(option) => set('division')(option.code)}
-                  placeholder="Choose FPP BU or IPP BU"
+                  placeholder="Choose PKG BU or AAP BU"
                   required
                   error={errors.division}
                 />

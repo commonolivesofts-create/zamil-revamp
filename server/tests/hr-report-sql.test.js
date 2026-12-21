@@ -236,6 +236,7 @@ describe('Salary certificate identity', () => {
 
     // TEST employee data: no NATIONAL_IDENTIFIER/PASSPORT/IQAMA. Legacy printed a blank ID.
     assert.equal((await serviceWith(row).employee('1001')).nationalIdentifier, '');
+    assert.equal((await serviceWith(row).employee('1001')).division, 'AAP BU');
     assert.equal(
       (await serviceWith({ ...row, PASSPORT_NUMBER: 'P123456' }).employee('1001'))
         .nationalIdentifier,

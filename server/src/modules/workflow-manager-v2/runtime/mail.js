@@ -3,6 +3,7 @@ import { renderTemplate } from '../templates/templateModel.js';
 import { isUniqueViolation } from '../wf2.errors.js';
 import { recordLink } from './decisionModel.js';
 import { publishedVersion } from './publishedCache.js';
+import { businessUnitDisplayName } from '../workflows/businessUnitCompatibility.js';
 
 /*
  * Workflow e-mails (E5). Inside the transaction of a step, enqueue() renders the request's PINNED
@@ -47,6 +48,12 @@ export function runtimeContext(instance, values, linkBase, history = [], eventCo
   const snapshot = instance.snapshot ?? {};
   const formLink = recordLink(instance.detailRoute, instance.recordKey);
   const fieldValues = snapshot.values ?? {};
+  const displayFields = { ...fieldValues };
+  for (const key of ['division', 'businessUnit', 'business_unit', 'businessUnitCode', 'buCode']) {
+    if (key in displayFields) displayFields[key] = businessUnitDisplayName(displayFields[key]);
+  }
+  const businessUnit =
+    values.businessUnit ?? fieldValues.division ?? fieldValues.businessUnit ?? '';
   return {
     eventCode,
     linkBase: base,
@@ -58,8 +65,7 @@ export function runtimeContext(instance, values, linkBase, history = [], eventCo
       'request.submittedAt': fmt(instance.submittedAt),
       'request.title':
         values.title ?? fieldValues.jobTitle ?? fieldValues.title ?? fieldValues.requestTitle ?? '',
-      'request.businessUnit':
-        values.businessUnit ?? fieldValues.division ?? fieldValues.businessUnit ?? '',
+      'request.businessUnit': businessUnitDisplayName(businessUnit),
       'request.remarks': values.remarks ?? fieldValues.remarks ?? '',
       'requester.name': snapshot.requester?.fullName ?? instance.requesterName ?? '',
       'requester.number': snapshot.requester?.employeeNumber ?? instance.requesterNumber ?? '',
@@ -72,7 +78,7 @@ export function runtimeContext(instance, values, linkBase, history = [], eventCo
       'rfi.question': values.question ?? '',
       'rfi.answer': values.answer ?? '',
     },
-    fields: fieldValues,
+    fields: displayFields,
     links: {
       task: base ? `${base}/workflow-manager-v2/requests/${instance.instanceId}` : '',
       form: base && formLink ? `${base}${formLink}` : '',

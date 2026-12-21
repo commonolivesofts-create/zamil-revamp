@@ -4,6 +4,7 @@ import { POOLS, withConnection, withTransaction } from '../../../../database/ora
 
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { resolveHrActorId } from '../../shared/hrActor.js';
+import { businessUnitDisplay } from '../../shared/businessUnitDisplay.js';
 import { assertRecordAccess } from '../letterOwnership.js';
 
 import { repository as defaultRepository } from './warningLetter.repository.js';
@@ -17,6 +18,9 @@ const check = (auth) =>
     required: true,
     missingMessage: 'Authentication required',
   });
+
+const displayBusinessUnit = (row) =>
+  row ? { ...row, emp_div: businessUnitDisplay(row.emp_div) } : row;
 
 const validation = (fn) => {
   try {
@@ -135,7 +139,7 @@ export function createWarningLetterService({
       }
 
       assertRecordAccess(auth, [row.created_by, row.emp_no], isHr);
-      return row;
+      return displayBusinessUnit(row);
     });
   };
 
@@ -159,7 +163,7 @@ export function createWarningLetterService({
         }
 
         return {
-          ...employee,
+          ...displayBusinessUnit(employee),
           warning_no: await repository.nextWarning(connection, empNo),
         };
       }),
@@ -170,7 +174,10 @@ export function createWarningLetterService({
         return { items: [], page: query.page, pageSize: query.pageSize, total: 0 };
       }
       const scopedQuery = isHr ? query : { ...query, emp_no: auth.employeeNumber };
-      return connectionRunner(POOLS.LOW, (connection) => repository.list(connection, scopedQuery));
+      return connectionRunner(POOLS.LOW, async (connection) => {
+        const page = await repository.list(connection, scopedQuery);
+        return { ...page, rows: page.rows.map(displayBusinessUnit) };
+      });
     },
 
     create: async (body, auth) => {
@@ -215,7 +222,7 @@ export function createWarningLetterService({
           throw fail(409, 'REFERENCE_CONFLICT', 'Reference number collision');
         }
 
-        return repository.read(connection, id);
+        return displayBusinessUnit(await repository.read(connection, id));
       });
     },
 
@@ -244,7 +251,7 @@ export function createWarningLetterService({
 
         await repository.update(connection, id, payload, currentActor);
 
-        return repository.read(connection, id);
+        return displayBusinessUnit(await repository.read(connection, id));
       });
     },
 

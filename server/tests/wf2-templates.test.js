@@ -255,14 +255,14 @@ describe('V2 template rules and rendering', () => {
     };
     const { html, text } = renderTemplate(
       validConfig,
-      sampleContext({ fields: { division: 'FPP BU' }, eventCode: 'TASK_ASSIGNED' }),
+      sampleContext({ fields: { division: 'PKG BU' }, eventCode: 'TASK_ASSIGNED' }),
       { eventCode: 'TASK_ASSIGNED' },
     );
     assert.ok(html.includes('Custom Allocation'), 'custom table heading rendered');
     assert.ok(html.includes('Sample Requester'), 'requester.name resolved inside table cell');
-    assert.ok(html.includes('FPP BU'), 'field.division resolved inside table cell');
+    assert.ok(html.includes('PKG BU'), 'field.division resolved inside table cell');
     assert.ok(html.includes('Pending approval'), 'status.badge rendered inside table cell');
-    assert.ok(text.includes('Division | FPP BU'), 'plain text table resolved cell placeholder');
+    assert.ok(text.includes('Division | PKG BU'), 'plain text table resolved cell placeholder');
   });
 
   it('validates and renders typography, status indicators, document, security, and KPI components', () => {
@@ -421,11 +421,11 @@ describe('V2 template API (M4b)', () => {
       await f.send(
         'post',
         `${vpath(template.templateId, version.templateVersionId)}/preview`,
-        { fields: { division: 'IPP BU' } },
+        { fields: { division: 'AAP BU' } },
         'reader',
       ),
     );
-    assert.ok(preview.html.includes('IPP BU'));
+    assert.ok(preview.html.includes('AAP BU'));
     assert.ok(!preview.subject.startsWith('[TEST]'));
 
     for (const [action, as] of [

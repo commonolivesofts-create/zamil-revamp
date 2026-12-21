@@ -1327,7 +1327,7 @@ export function sampleContext({
       'request.status': defaultStatus,
       'request.submittedAt': '03 Dec 2026, 09:15 AST',
       'request.title': fields?.jobTitle || 'Senior Production Engineer',
-      'request.businessUnit': fields?.division || 'IPP BU',
+      'request.businessUnit': fields?.division || 'AAP BU',
       'request.remarks': 'Budget confirmed under Q4 operations allocation.',
       'requester.name': 'Sample Requester',
       'requester.number': 'EMP-1042',

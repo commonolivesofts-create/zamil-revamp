@@ -10,6 +10,7 @@ import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { toLegacyDate } from '../../../../shared/utils/date.js';
 import * as defaultRepository from './interviewAssessment.repository.js';
+import { canonicalInterviewDivision } from './interviewDivision.js';
 import { CANDIDATE_SOURCES, PAYROLL_UNITS } from './interviewAssessment.validation.js';
 
 /*
@@ -134,7 +135,7 @@ export function createInterviewAssessmentService({
       currentEmployer: text(body.currentEmployer),
       joining: body.joining ? toLegacyDate(body.joining) : null,
       major: text(body.major),
-      division: text(body.division),
+      division: canonicalInterviewDivision(text(body.division)),
       curSalBasic: body.curSalBasic ?? null,
       expSalBasic: body.expSalBasic ?? null,
       curSalTotal: body.curSalTotal ?? null,
@@ -265,6 +266,7 @@ export function createInterviewAssessmentService({
     } = header;
     return {
       ...rest,
+      division: canonicalInterviewDivision(rest.division),
       personalSpec: personalSpec && {
         ...personalSpec,
         rate9: personalSpecTotal,
@@ -333,6 +335,7 @@ export function createInterviewAssessmentService({
         total,
         items: items.map((item) => ({
           ...item,
+          division: canonicalInterviewDivision(item.division),
           statusLabel: STATUS_LABELS[item.headerStatus] ?? 'Draft',
           evaluationStatus: item.headerStatus === 'Approved' ? item.evaluationStatus : null,
           personalSpecTotal: item.personalSpecTotal ?? null,

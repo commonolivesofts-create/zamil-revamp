@@ -5,14 +5,14 @@
 export const EMPLOYEE_TYPES = Object.freeze(['Supervisor', 'Manager', 'Employee']);
 export const employeeType = (value) => (EMPLOYEE_TYPES.includes(value) ? value : 'Employee');
 
-/** XX_DIGI_EMP_MASTER.DIVISION value the legacy list shows as "IPP BU"; any other is "FPP BU". */
-export const IPP_DIVISION_ID = '300000003618177';
+/** Division IDs are preserved; current displays are AAP BU and PKG BU. */
+export const AAP_DIVISION_ID = '300000003618177';
 export const divisionName = (value) =>
   value === null || value === undefined || value === ''
     ? null
-    : String(value) === IPP_DIVISION_ID
-      ? 'IPP BU'
-      : 'FPP BU';
+    : String(value) === AAP_DIVISION_ID
+      ? 'AAP BU'
+      : 'PKG BU';
 
 /**
  * Legacy status values are stored in mixed case (Draft, INPROCESS, Approved, REJECTED, Rejected).
