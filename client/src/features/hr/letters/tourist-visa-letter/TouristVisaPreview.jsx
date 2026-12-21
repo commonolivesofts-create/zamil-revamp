@@ -1,7 +1,7 @@
 import { enDate } from '@/features/hr/recruitment/shared/hrFormat.js'
 import { DATE_FIELDS, EMPLOYEE_FIELDS } from './touristVisaService.js'
 
-// A compact paper preview of the letter, as Sick Leave's: the addressee, the
+// A compact paper preview of the letter: the addressee, the
 // employee and their contract, the trip and the approval as the letter will
 // read. The Arabic values come from the saved letter (the server writes them),
 // so they show until their English value is changed.

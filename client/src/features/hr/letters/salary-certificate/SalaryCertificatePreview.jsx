@@ -61,7 +61,7 @@ const TEXT = Object.freeze({
 const money = (value) =>
   value == null ? '—' : new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value)
 
-// A compact paper preview of the certificate, as Sick Leave's: it shows the
+// A compact paper preview of the certificate: it shows the
 // employee, the salary and the addressee as the certificate will read.
 export default function SalaryCertificatePreview({ form, record, lang, employee, approver }) {
   const text = TEXT[form.language]

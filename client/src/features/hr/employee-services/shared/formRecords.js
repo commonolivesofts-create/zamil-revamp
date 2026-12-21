@@ -1,4 +1,4 @@
-// Shared contract helpers of Reward Nomination, Share an Idea and Sick Leave:
+// Shared contract helpers of Reward Nomination and Share an Idea:
 // record status, editability, paging and the response guards. Pure.
 import { ApiError } from '../../../../services/api/apiClient.js'
 import { isIsoDate } from '../../recruitment/shared/hrFormat.js'
@@ -46,8 +46,8 @@ export const optionalNumber = (value) => {
   return Number.isFinite(number) ? number : null
 }
 
-// The apiClient pagination shape, from the { items, page, pageSize, total } data the
-// ideas and sick leave lists return.
+// The apiClient pagination shape, from the { items, page, pageSize, total } data
+// returned by these form lists.
 export function pageOf({ page, pageSize, total }) {
   if (
     ![page, pageSize, total].every((value) => Number.isInteger(value) && value >= 0) ||

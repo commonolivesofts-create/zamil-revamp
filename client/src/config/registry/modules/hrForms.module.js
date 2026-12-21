@@ -353,46 +353,6 @@ export default defineModule({
       ],
     },
     {
-      // Form 1076: /api/v1/hr/sick-leave (MANAGE_ATTACHMENTS guards the attachment routes).
-      code: 'SICK_LEAVE',
-      name: 'Sick Leave Form',
-      actions: ['VIEW', 'CREATE', 'UPDATE', 'DELETE', 'MANAGE_ATTACHMENTS'],
-      navigation: [
-        {
-          id: 'hr-sick-leave',
-          path: '/hr/employee-services/sick-leave',
-          title: 'Sick leave',
-          icon: 'heart-pulse',
-          group: 'human-resources',
-          subgroup: 'hr-employee-services',
-          order: 130,
-          enabledBy: { env: 'VITE_FEATURE_HR_SICK_LEAVE' },
-        },
-        {
-          id: 'hr-sick-leave-report',
-          path: '/hr/employee-services/sick-leave/report',
-          title: 'Sick leave report',
-          icon: 'chart-column',
-          group: 'human-resources',
-          subgroup: 'hr-employee-services',
-          order: 131,
-          hidden: true,
-          enabledBy: { env: 'VITE_FEATURE_HR_SICK_LEAVE' },
-        },
-        {
-          id: 'hr-sick-leave-record',
-          path: '/hr/employee-services/sick-leave/:leaveId',
-          title: 'Sick leave',
-          icon: 'heart-pulse',
-          group: 'human-resources',
-          subgroup: 'hr-employee-services',
-          order: 132,
-          hidden: true,
-          enabledBy: { env: 'VITE_FEATURE_HR_SICK_LEAVE' },
-        },
-      ],
-    },
-    {
       // Form 1113 (Employee of the Month): /api/v1/hr/employee-of-the-month.
       code: 'EMPLOYEE_OF_THE_MONTH',
       name: 'Employee Reward Nomination Form',

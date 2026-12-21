@@ -73,7 +73,7 @@ export default function FormEditor({
         <Field
           id="wf-form-name"
           label="Form name"
-          hint="The name business users know the form by, e.g. Sick leave request."
+          hint="The name business users know the form by, e.g. Example request."
           error={shown.formName}
         >
           <input
@@ -163,7 +163,7 @@ export default function FormEditor({
             <Field
               id="wf-form-route"
               label="Detail page address (optional)"
-              hint="Application page of one record, e.g. /hr/employee-services/sick-leave/:leaveId"
+              hint="Application page of one record, e.g. /hr/recruitment/requisition/:requisitionId"
               error={shown.detailRoute}
             >
               <input

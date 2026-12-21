@@ -77,10 +77,10 @@ test('a started rule sends its exact stored start and accepts it although it is 
 })
 
 test('admin requests carry the delegator only on create', () => {
-  const draft = { ...newDraft(), delegator: { userId: '3' }, delegate: { userId: '4' }, reason: ' Sick leave ' }
+  const draft = { ...newDraft(), delegator: { userId: '3' }, delegate: { userId: '4' }, reason: ' Urgent travel ' }
   const body = requestOf(draft, { admin: true })
   assert.equal(body.delegatorUserId, '3')
-  assert.equal(body.reason, 'Sick leave')
+  assert.equal(body.reason, 'Urgent travel')
   assert.equal('delegatorUserId' in requestOf({ ...draft, delegationId: '9' }, { admin: true }), false)
 })
 

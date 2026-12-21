@@ -32,7 +32,7 @@ import WarningLetterPreview from './WarningLetterPreview.jsx'
 
 // The legacy Warning_letter form (views/warning/form.php): the employee, the
 // reasons (English and Arabic) and the action and letters. A short form, so one
-// compact page with anchored sections (as Sick Leave) and the live letter beside
+// compact page with anchored sections and the live letter beside
 // it (the letter is also what gets printed).
 const TITLE = 'Warning Letter'
 const SECTIONS = ['Employee', 'Reasons', 'Action']
@@ -134,7 +134,7 @@ function LetterEditor({ initial }) {
     }
   }
 
-  // One page: a tab scrolls to the section it names (as Sick Leave).
+  // One page: a tab scrolls to the section it names.
   const goToSection = (index) => {
     const next = Math.max(0, Math.min(SECTIONS.length - 1, index))
     setStep(next)

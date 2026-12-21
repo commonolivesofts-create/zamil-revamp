@@ -1,5 +1,5 @@
-// HR employee services batch 1: Reward Nomination (1113), Share an Idea (1097)
-// and Sick Leave (1076). Response contracts, demo adapter parity with the
+// HR employee services: Reward Nomination (1113) and Share an Idea (1097).
+// Response contracts, demo adapter parity with the
 // backend contract, lookups, client validation, record access (editable
 // statuses), the sidebar sub-group entries by switch and permission, and
 // source rules (no browser storage, no demo data in production paths).
@@ -39,20 +39,6 @@ import {
   validateIdea,
 } from '../src/features/hr/employee-services/share-an-idea/ideaModel.js'
 import { createIdeaDemoClient } from '../src/features/hr/employee-services/shared/demo/ideaDemoClient.js'
-import { createSickLeaveService } from '../src/features/hr/employee-services/sick-leave/sickLeaveService.js'
-import {
-  readSickLeaveRecord,
-  sickLeaveFields,
-} from '../src/features/hr/employee-services/sick-leave/sickLeaveContract.js'
-import {
-  backToWork,
-  leaveDays,
-  overlapOf,
-  sickLeaveFormFromRecord,
-  validateSickLeave,
-  workingDays,
-} from '../src/features/hr/employee-services/sick-leave/sickLeaveModel.js'
-import { createSickLeaveDemoClient } from '../src/features/hr/employee-services/shared/demo/sickLeaveDemoClient.js'
 import { errorsInStep } from '../src/features/hr/employee-services/shared/stepGating.js'
 import {
   stepOfErrors,
@@ -71,12 +57,6 @@ const FORMS = [
     env: 'VITE_FEATURE_HR_EMPLOYEE_SERVICES',
     permission: 'HR.PERSONNEL_RECORD_CHANGES:VIEW',
     path: '/hr/employee-services/record-change',
-  },
-  {
-    id: 'hr-sick-leave',
-    env: 'VITE_FEATURE_HR_SICK_LEAVE',
-    permission: 'HR.SICK_LEAVE:VIEW',
-    path: '/hr/employee-services/sick-leave',
   },
   {
     id: 'hr-idea',
@@ -113,11 +93,10 @@ test('statuses: every backend casing is normalized; only drafts and rejected req
 })
 
 test('demo switches: the API unless the form switch is "true" in a development build', () => {
-  for (const name of ['reward', 'idea', 'sickLeave']) {
+  for (const name of ['reward', 'idea']) {
     const flag = {
       reward: 'VITE_HR_REWARD_NOMINATION_DEMO',
       idea: 'VITE_HR_IDEAS_DEMO',
-      sickLeave: 'VITE_HR_SICK_LEAVE_DEMO',
     }[name]
     assert.equal(resolveFormDemo(name, { [flag]: 'true', DEV: true }), true, name)
     assert.equal(
@@ -515,320 +494,6 @@ test('idea report list requests are capped to protect the shared database pool',
   assert.equal(peak, 4)
 })
 
-// ---------- Sick Leave (1076) ----------
-
-test('sick leave: days follow the server rule; working days and back-to-work skip Friday and Saturday', () => {
-  assert.equal(
-    leaveDays({
-      fromDate: '2026-11-01',
-      toDate: '2026-11-05',
-      fromDayType: 'FULL',
-      toDayType: 'FULL',
-    }),
-    5,
-  )
-  assert.equal(
-    leaveDays({
-      fromDate: '2026-11-01',
-      toDate: '2026-11-05',
-      fromDayType: 'HALF',
-      toDayType: 'HALF',
-    }),
-    4,
-  )
-  assert.equal(
-    leaveDays({
-      fromDate: '2026-11-03',
-      toDate: '2026-11-03',
-      fromDayType: 'HALF',
-      toDayType: 'HALF',
-    }),
-    0.5,
-  )
-  assert.equal(
-    leaveDays({
-      fromDate: '2026-11-05',
-      toDate: '2026-11-01',
-      fromDayType: 'FULL',
-      toDayType: 'FULL',
-    }),
-    0,
-  )
-  assert.equal(workingDays('2026-11-05', '2026-11-08'), 2, 'Thu and Sun')
-  assert.equal(backToWork('2026-11-05'), '2026-11-08', 'Thursday → Sunday')
-})
-
-test('sick leave: client validation (legacy required fields, attachments, 30 days back, overlap)', () => {
-  const file = { fileName: 'certificate.pdf', sizeBytes: 1000, file: {} }
-  const form = {
-    employee: { employeeNumber: '9200' },
-    fromDate: '2026-10-20',
-    toDate: '2026-10-21',
-    fromDayType: 'FULL',
-    toDayType: 'FULL',
-    comments: 'Fever',
-    files: [file],
-  }
-  assert.deepEqual(validateSickLeave(form, { isNew: true, today: '2026-11-02' }), {})
-  assert.match(
-    validateSickLeave({ ...form, files: [] }, { isNew: true, today: '2026-11-02' }).files,
-    /at least one/,
-  )
-  assert.equal(
-    validateSickLeave({ ...form, files: [] }, { isNew: false, today: '2026-11-02' }).files,
-    undefined,
-    'an existing request keeps its files',
-  )
-  assert.match(
-    validateSickLeave({ ...form, files: [{ ...file, fileName: 'x.exe' }] }, { isNew: true }).files,
-    /Remove x.exe/,
-  )
-  assert.match(
-    validateSickLeave(
-      { ...form, files: [{ ...file, sizeBytes: 11 * 1024 * 1024 }] },
-      { isNew: true },
-    ).files,
-    /10 MB/,
-  )
-  assert.match(
-    validateSickLeave({ ...form, fromDate: '2026-09-01' }, { isNew: true, today: '2026-11-02' })
-      .fromDate,
-    /30 days/,
-  )
-  assert.equal(
-    validateSickLeave({ ...form, fromDate: '2026-09-01' }, { isNew: false, today: '2026-11-02' })
-      .fromDate,
-    undefined,
-  )
-  assert.match(
-    validateSickLeave({ ...form, toDate: '2026-10-19' }, { isNew: true }).toDate,
-    /before/,
-  )
-  assert.ok(
-    validateSickLeave({ ...form, toDate: '2026-10-20', toDayType: 'HALF' }, { isNew: true })
-      .toDayType,
-  )
-  assert.ok(validateSickLeave({ ...form, comments: ' ' }, { isNew: true }).comments)
-  const overlap = overlapOf(
-    [{ leaveId: '3', fromDate: '2026-10-21', toDate: '2026-10-23', status: 'INPROCESS' }],
-    form,
-  )
-  assert.equal(overlap.leaveId, '3')
-  assert.equal(
-    overlapOf(
-      [{ leaveId: '3', fromDate: '2026-10-21', toDate: '2026-10-23', status: 'REJECTED' }],
-      form,
-    ),
-    null,
-  )
-  assert.deepEqual(
-    sickLeaveFields({ ...form, toDate: '2026-10-20', fromDayType: 'HALF', toDayType: 'FULL' }),
-    {
-      empNumber: '9200',
-      leaveType: 'Sick Leave',
-      fromDate: '2026-10-20',
-      toDate: '2026-10-20',
-      fromDayType: 'HALF',
-      toDayType: 'HALF',
-      comments: 'Fever',
-    },
-  )
-})
-
-test('sick leave: records read camelCase attachments and YYYY-MM-DD dates', () => {
-  const record = readSickLeaveRecord({
-    headerId: 5,
-    empId: '9200',
-    empName: 'Demo Requester',
-    fromDate: '2026-10-05',
-    toDate: '2026-10-06',
-    days: 1.5,
-    status: 'Draft',
-    comments: '-',
-    fromDayType: 'FULL',
-    toDayType: 'HALF',
-    createdAt: '2026-10-07T06:00:00.000Z',
-    attachments: [{ attachmentId: 21, fileName: 'a.pdf', attachedOn: '2026-10-07' }],
-  })
-  assert.equal(record.status, 'DRAFT')
-  assert.equal(record.comments, '', "the legacy '-' placeholder reads as blank")
-  assert.deepEqual(record.attachments, [
-    { attachmentId: '21', fileName: 'a.pdf', attachedOn: '2026-10-07' },
-  ])
-  assert.throws(() => readSickLeaveRecord({ headerId: 5, attachments: [{ ATTACHMENT_ID: 1 }] }), {
-    code: 'INVALID_RESPONSE',
-  })
-})
-
-test('sick leave page: one compact page with a live preview and tabs that scroll to each section', async () => {
-  const page = (
-    await read('../src/features/hr/employee-services/sick-leave/SickLeavePage.jsx')
-  ).replace(/\s+/g, ' ')
-  assert.match(page, /compact singlePage/, 'the form is one page, not a step wizard')
-  assert.doesNotMatch(page, /\bTilt\b|\bOrbit\b/, 'the old green summary card is gone')
-  assert.match(page, /<SickLeavePreview/, 'the request is shown as a paper preview like the offer')
-  assert.match(page, /onStep=\{goToSection\}/, 'the top tabs scroll instead of changing steps')
-  assert.match(page, /scrollIntoView/)
-  for (const index of [0, 1, 2]) assert.match(page, new RegExp(`id="sl-section-${index}"`))
-  const preview = await read('../src/features/hr/employee-services/sick-leave/SickLeavePreview.jsx')
-  assert.match(preview, /Sick Leave Request/)
-  assert.match(preview, /No\. of days/)
-  assert.match(preview, /Comments/)
-})
-
-test('sick leave report: a row opens the saved request like the employment offer drawer', async () => {
-  const report = (
-    await read('../src/features/hr/employee-services/sick-leave/SickLeaveReportPage.jsx')
-  ).replace(/\s+/g, ' ')
-  assert.match(report, /<SickLeaveReportPreview /, 'the drawer shows the saved request preview')
-  assert.match(
-    report,
-    /closeInDetail/,
-    'the preview owns the close button, as the offer drawer does',
-  )
-  assert.match(report, /renderDetail=\{\(row, \{ onClose \}\)/)
-  assert.doesNotMatch(report, /summary=/, 'the old facts cards are gone')
-  assert.doesNotMatch(
-    report,
-    /pathOf=|openLabel=|Open request/,
-    'the Open link and copy number are gone',
-  )
-
-  const preview = (
-    await read('../src/features/hr/employee-services/sick-leave/SickLeaveReportPreview.jsx')
-  ).replace(/\s+/g, ' ')
-  assert.match(
-    preview,
-    /sickLeaveService\s*\.\s*getById\(row\.leaveId/,
-    'the drawer loads the saved record, not the list row',
-  )
-  assert.match(preview, /<SickLeavePreview/, 'the same paper preview as the form')
-  assert.match(preview, /<PreviewLanguageSwitch/, 'the language switch prints EN, both or Arabic')
-  assert.match(preview, /<SickLeaveReportActions/)
-  assert.match(
-    preview,
-    /zrv-ir-sick-leave-preview__bar[\s\S]*zrv-hr-rp-drawer__x/,
-    'the close button sits in the toolbar',
-  )
-  assert.match(
-    preview,
-    /hr-employee-services-forms\.css/,
-    'the lazily loaded report brings its paper styles',
-  )
-  assert.match(
-    preview,
-    /SickLeaveSkeleton/,
-    'loading inherits the employment offer letter skeleton',
-  )
-  assert.doesNotMatch(
-    preview,
-    /SickLeaveWorkflowActions/,
-    'decisions are made in the Workflow Manager worklist, not on the report',
-  )
-
-  const actions = await read(
-    '../src/features/hr/employee-services/sick-leave/SickLeaveReportActions.jsx',
-  )
-  assert.match(actions, /to=\{path\}/, 'Edit opens the request form')
-  assert.match(actions, /usePrintSickLeave|useDownloadSickLeave/)
-  assert.match(
-    actions,
-    /sickLeaveService\s*\.\s*downloadAttachment\(row\.leaveId/,
-    'Download pulls the real attachment files through the authorized loader',
-  )
-  assert.doesNotMatch(actions, /approval workflow is pending setup|>Approve<|>Reject</)
-  assert.match(
-    actions,
-    /zrv-hr-sl-print-cover/,
-    'printing renders the request in a hidden target',
-  )
-
-  const print = await read('../src/features/hr/employee-services/sick-leave/printSickLeave.js')
-  assert.match(print, /document\.fonts\?\.ready/)
-  assert.match(print, /PRINT_TARGET = '\.zrv-hr-sl-print'/)
-  assert.match(print, /window\.print\(\)/)
-  assert.match(print, /afterprint/)
-  assert.match(print, /downloadSickLeaveRequest/, 'Download merges the request with its attachments')
-  assert.match(print, /attachmentErrors/, 'attachment failures throw instead of shipping an error page')
-
-  // The print cover is a body portal outside .zrv-hr, so the recruitment
-  // print rule (body:has(.zrv-hr) * hidden, only .zrv-hr re-shown) would
-  // make it invisible. The print stylesheet must re-show it explicitly.
-  const printCss = await read('../src/styles/hr-sick-leave-print.css')
-  assert.match(
-    printCss,
-    /\.zrv-hr-sl-print-cover \* \{[\s\S]*?visibility: visible !important;/,
-    'the print cover beats the global visibility hide',
-  )
-  assert.match(
-    printCss,
-    /body:has\(\.zrv-hr-sl-print-cover\)[\s\S]*?visibility: visible !important;/,
-    'the cover ancestors are visible in print',
-  )
-
-  const form = sickLeaveFormFromRecord({
-    employee: { employeeNumber: '9200', name: 'Demo Requester' },
-    fromDate: '2026-10-05',
-    toDate: '2026-10-06',
-    fromDayType: 'FULL',
-    toDayType: 'HALF',
-    comments: 'Fever',
-  })
-  assert.deepEqual(form, {
-    employee: { employeeNumber: '9200', name: 'Demo Requester' },
-    fromDate: '2026-10-05',
-    toDate: '2026-10-06',
-    fromDayType: 'FULL',
-    toDayType: 'HALF',
-    comments: 'Fever',
-  })
-})
-
-test('sick leave: the service runs unchanged on the demo adapter (multipart create, uploads, 409)', async () => {
-  const service = createSickLeaveService({ client: createSickLeaveDemoClient(fast) })
-  const employees = await service.searchEmployees('')
-  assert.deepEqual(
-    employees.items.map((item) => item.employeeNumber),
-    ['9200', '9201', '9202'],
-  )
-  const page = await service.list({ status: 'APPROVED' })
-  assert.equal(page.items[0].days, 1.5)
-  assert.equal(page.items[0].totalLeaveDays, 1.5)
-  const file = {
-    fileName: 'certificate.pdf',
-    sizeBytes: 3,
-    file: new File(['pdf'], 'certificate.pdf'),
-  }
-  const form = {
-    employee: employees.items[1],
-    fromDate: '2026-11-01',
-    toDate: '2026-11-03',
-    fromDayType: 'FULL',
-    toDayType: 'HALF',
-    comments: 'Demo',
-  }
-  const saved = await service.save(null, form, [file])
-  assert.equal(saved.days, 2.5)
-  assert.equal(saved.status, 'DRAFT')
-  assert.deepEqual(
-    saved.attachments.map((item) => item.fileName),
-    ['certificate.pdf'],
-  )
-  const updated = await service.save(saved.leaveId, { ...form, comments: 'Changed' }, [
-    { ...file, fileName: 'second.pdf', file: new File(['x'], 'second.pdf') },
-  ])
-  assert.equal(updated.comments, 'Changed')
-  assert.equal(updated.attachments.length, 2)
-  const removed = await service.removeAttachment(saved.leaveId, updated.attachments[0].attachmentId)
-  assert.equal(removed.attachments.length, 1)
-  await assert.rejects(service.save(null, form, []), { status: 400 })
-  await assert.rejects(service.save('3', form, []), { status: 409 })
-  assert.deepEqual(
-    (await service.overlapping('9201', '2026-10-20', '2026-10-21')).map((item) => item.leaveId),
-    ['3'],
-  )
-})
-
 // ---------- letters reports: the saved record drawer ----------
 
 const LETTER_REPORTS = [
@@ -879,7 +544,7 @@ const LETTER_REPORTS = [
   },
 ]
 
-test('letters reports: a row opens the saved record like the sick leave drawer', async () => {
+test('letters reports: a row opens the saved record like the employment offer drawer', async () => {
   for (const item of LETTER_REPORTS) {
     const report = await read(`../src/features/hr/letters/${item.module}/${item.page}`)
     assert.match(report, /closeInDetail/, `${item.name}: the preview owns the close button`)
@@ -967,9 +632,9 @@ test('letters reports: the skeleton fills the drawer', async () => {
   // every pixel the drawer offers instead of shrinking to a narrow pipe.
   assert.match(
     css,
-    /\.zrv-ir-drawer :is\(\.zrv-ir-sick-leave-preview, \.zrv-ir-letter-preview\) \{[\s\S]*?display: flex;[\s\S]*?align-items: stretch;[\s\S]*?width: 100%;[\s\S]*?max-width: none;/,
+    /\.zrv-ir-drawer \.zrv-ir-letter-preview \{[\s\S]*?display: flex;[\s\S]*?align-items: stretch;[\s\S]*?width: 100%;[\s\S]*?max-width: none;/,
   )
-  for (const selector of ['.zrv-ir-letter-skeleton', '.zrv-ir-sick-leave-skeleton']) {
+  for (const selector of ['.zrv-ir-letter-skeleton']) {
     const rule = new RegExp(`\\${selector} \\{[\\s\\S]*?\\}`)
     const block = css.match(rule)?.[0] ?? ''
     assert.match(block, /width: 100%/, `${selector}: spans the drawer width`)
@@ -978,7 +643,7 @@ test('letters reports: the skeleton fills the drawer', async () => {
 })
 
 // ---------- sidebar: HR → Employee Services ----------
-test('sidebar: personal status change, sick leave and ideas appear in Employee Services only with their switch and VIEW permission', () => {
+test('sidebar: personal status change and ideas appear in Employee Services only with their switch and VIEW permission', () => {
   const hrGroup = NAVIGATION_GROUPS.find((group) => group.id === 'human-resources')
   assert.deepEqual(
     hrGroup.subgroups.map((item) => item.id),
@@ -995,7 +660,7 @@ test('sidebar: personal status change, sick leave and ideas appear in Employee S
   const employeeServicesItems = items.filter((item) => item.subgroup === 'hr-employee-services')
   assert.deepEqual(
     employeeServicesItems.map((item) => item.id),
-    ['hr-record-change', 'hr-sick-leave', 'hr-idea'],
+    ['hr-record-change', 'hr-idea'],
     'reports and records are not listed',
   )
   for (const form of FORMS) {
@@ -1096,7 +761,6 @@ test('sidebar: HR pages use sub-groups and both hub links are standalone after R
   assert.deepEqual(listed('hr-employee-services'), [
     'hr-record-change',
     'hr-transfer',
-    'hr-sick-leave',
     'hr-idea',
     'hr-clearance',
     'hr-charter',
@@ -1137,24 +801,24 @@ async function sources(dir) {
 test('source: no browser storage, no *Data.js or demo imports in production paths, dates as strings', async () => {
   const files = (await sources('../src/features/hr/')).filter(
     (path) =>
-      /\/(reward-nomination|share-an-idea|sick-leave)\//.test(path) ||
+      /\/(reward-nomination|share-an-idea)\//.test(path) ||
       /\/employee-services\/shared\/(formRecords|ServerRecordList|FormParts)/.test(path) ||
-      /\/employee-services\/shared\/demo\/(reward|idea|sickLeave|formsDemoKit)/.test(path),
+      /\/employee-services\/shared\/demo\/(reward|idea|formsDemoKit)/.test(path),
   )
   assert.ok(files.length >= 18, `found ${files.length} files`)
   for (const path of files) {
     const text = await readFile(path, 'utf8')
     assert.doesNotMatch(text, /localStorage|sessionStorage|indexedDB/, path)
     if (!path.includes('/demo/')) {
-      // The prototype's data modules (rewardData.js, ideaData.js, sickData.js) and any demo data file.
+      // The prototype's data modules (rewardData.js, ideaData.js) and any demo data file.
       assert.doesNotMatch(
         text,
-        /(reward|idea|sick|[Dd]emo)Data\.js'/,
+        /(reward|idea|[Dd]emo)Data\.js'/,
         `${path}: no demo data module`,
       )
       assert.doesNotMatch(
         text,
-        /from '[^']*\/demo\/(?!(reward|idea|sickLeave)DemoClient\.js)/,
+        /from '[^']*\/demo\/(?!(reward|idea)DemoClient\.js)/,
         `${path}: only the selected adapter`,
       )
       assert.doesNotMatch(
@@ -1167,7 +831,6 @@ test('source: no browser storage, no *Data.js or demo imports in production path
   for (const form of [
     'talent-management/reward-nomination/rewardService.js',
     'employee-services/share-an-idea/ideaService.js',
-    'employee-services/sick-leave/sickLeaveService.js',
   ]) {
     const text = await read(`../src/features/hr/${form}`)
     assert.match(

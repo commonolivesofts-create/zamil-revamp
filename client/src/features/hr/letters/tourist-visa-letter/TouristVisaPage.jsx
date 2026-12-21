@@ -36,7 +36,7 @@ import TouristVisaPreview from './TouristVisaPreview.jsx'
 
 // The legacy Tourist_visa letter: to the consul general, for an employee's
 // tourist visa, in English and Arabic. A short form, so one compact page with
-// anchored sections (as Sick Leave) and the letter in the side (also printed).
+// anchored sections and the letter in the side (also printed).
 const TITLE = 'Tourist Visa Letter'
 const SECTIONS = ['Letter', 'Employee', 'Travel', 'Approval']
 const SAVE = 'Save letter'
@@ -134,7 +134,7 @@ function LetterEditor({ lookups, initial }) {
     }
   }
 
-  // One page: a tab scrolls to the section it names (as Sick Leave).
+  // One page: a tab scrolls to the section it names.
   const goToSection = (index) => {
     const next = Math.max(0, Math.min(SECTIONS.length - 1, index))
     setStep(next)

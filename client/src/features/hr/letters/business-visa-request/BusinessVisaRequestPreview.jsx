@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { enDate } from '@/features/hr/recruitment/shared/hrFormat.js'
 
-// A compact paper preview of the request, as Sick Leave's: the visitor, their
+// A compact paper preview of the request: the visitor, their
 // passport, the company, the trip and the attached documents as the request
 // will be read. The switch picks the language of the paper's labels: English,
 // both (Arabic under English), or Arabic (the paper reads right to left).

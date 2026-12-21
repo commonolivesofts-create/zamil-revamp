@@ -2576,9 +2576,6 @@
 .zrv-ir-drawer.zrv-hr-rp-drawer:has(.zrv-ir-offer-preview) .zrv-dialog {
   box-shadow: none;
 }
-.zrv-ir-drawer.zrv-hr-rp-drawer:has(.zrv-ir-sick-leave-preview) .zrv-dialog {
-  box-shadow: none;
-}
 .zrv-ir-drawer.zrv-ir-is-closing .zrv-dialog-backdrop {
   animation: zrv-ir-fade-out 0.4s ease both;
 }

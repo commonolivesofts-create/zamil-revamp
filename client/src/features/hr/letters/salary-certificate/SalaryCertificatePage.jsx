@@ -36,7 +36,7 @@ import { SALARY_ROWS } from './salaryCertificateRows.js'
 
 // The legacy forms Salary_cert (English) and Salary_cert_arabic (Arabic) as one
 // screen: the language picks the API and the stored language of the certificate.
-// A short form, so one compact page with anchored sections (as Sick Leave) and a
+// A short form, so one compact page with anchored sections and a
 // live preview of the certificate beside it.
 const TITLE = 'Salary Certificate'
 const SECTIONS = ['Employee', 'Salary', 'Certificate']
@@ -178,7 +178,7 @@ function CertificateEditor({ initial }) {
     }
   }
 
-  // One page: a tab scrolls to the section it names (as Sick Leave).
+  // One page: a tab scrolls to the section it names.
   const goToSection = (index) => {
     const next = Math.max(0, Math.min(SECTIONS.length - 1, index))
     setStep(next)

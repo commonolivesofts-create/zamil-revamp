@@ -39,7 +39,7 @@ import { ideaDemo, ideaService } from './ideaService.js'
 import IdeaPrintSheet from './IdeaPrintSheet.jsx'
 
 const TITLE = 'Share an Idea'
-// One compact page, as Sick Leave: the tabs scroll to each anchored section.
+// One compact page: the tabs scroll to each anchored section.
 const SECTIONS = ['Idea', 'Impact']
 
 export default function IdeaPage() {
@@ -197,7 +197,7 @@ function IdeaEditor({ lookups, initial }) {
     }
   }
 
-  // One page: a tab scrolls to the section it names (as Sick Leave).
+  // One page: a tab scrolls to the section it names.
   const goToSection = (index) => {
     const next = Math.max(0, Math.min(SECTIONS.length - 1, index))
     setStep(next)

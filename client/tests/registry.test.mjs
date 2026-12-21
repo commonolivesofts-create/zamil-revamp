@@ -591,8 +591,8 @@ const HR_EMPLOYEE_SERVICES_ROUTES = [
     nav: false,
   },
 ]
-// Sick Leave (1076), Reward Nomination (1113) and Share an Idea (1097): one
-// switch each; the report and record pages are reached from the form.
+// Reward Nomination (1113) and Share an Idea (1097): one switch each; the
+// report and record pages are reached from the form.
 const ES = TALENT_MANAGEMENT
 const formRoutes = (id, path, label, icon, resource, env, param, subgroup = ES) => {
   const base = {
@@ -609,7 +609,6 @@ const formRoutes = (id, path, label, icon, resource, env, param, subgroup = ES) 
       id: `${id}-report`,
       path: `${path}/report`,
       label: {
-        'hr-sick-leave': 'Sick leave report',
         'hr-reward': 'Reward nominations',
         'hr-idea': 'Idea report',
       }[id],
@@ -621,16 +620,6 @@ const formRoutes = (id, path, label, icon, resource, env, param, subgroup = ES) 
   ]
 }
 const HR_EMPLOYEE_SERVICES_FORM_ROUTES = [
-  ...formRoutes(
-    'hr-sick-leave',
-    '/hr/employee-services/sick-leave',
-    'Sick leave',
-    'heart-pulse',
-    'SICK_LEAVE',
-    'VITE_FEATURE_HR_SICK_LEAVE',
-    'leaveId',
-    EMPLOYEE_SERVICES,
-  ),
   ...formRoutes(
     'hr-reward',
     '/hr/talent-management/reward-nomination',
@@ -1413,7 +1402,7 @@ test('every implemented internal route has exactly one React Router entry with t
   assert.ok(implementedRoutes.every((r) => routerRoutes.some((line) => line.id === r.id)))
   assert.equal(
     legacyRedirects.length,
-    9,
+    6,
     'legacy Talent Management links redirect to Employee Services',
   )
   assert.match(router, /children: implementedOnly\(\[/)
