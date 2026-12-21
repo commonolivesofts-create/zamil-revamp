@@ -16,7 +16,7 @@ import { findDatabaseName } from '../../notifications/databaseIdentity.repositor
 import { createUnconfiguredDelivery } from '../../notifications/delivery.js';
 import { createSmtpDelivery } from '../../notifications/smtpDelivery.js';
 import { POOLS } from '../../../database/oracle.js';
-import { appConfig } from '../../../config/index.js';
+import { config as appConfig } from '../../../config/index.js';
 
 /** Compose HR employee-service features under their existing API paths. */
 export function registerEmployeeServicesRoutes(router, deps, shared) {
