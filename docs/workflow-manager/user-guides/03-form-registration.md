@@ -42,7 +42,7 @@ users who may edit or register forms.
 | **Owning module** | Yes | Must be an **active** module of the permission catalog. Security administration and Workflow Manager cannot own forms. | The list shows *Module name (CODE)*. |
 | **Description** (optional) | No | At most 1000 characters. | Free text for administrators. |
 | **Form code** (*Technical identity*) | Yes | Upper-case letters, digits and underscores, starting with a letter; at most 80 characters; unique. | Typed letters are converted to upper case. **Cannot be changed after registration** — it is the form's permanent identity. |
-| **Detail page address** (optional, *Technical identity*) | No | An application route: starts with `/`, lower-case segments with digits and hyphens, and `:parameters`, e.g. `/hr/employee-services/sick-leave/:leaveId`. No web address, query string or `..`. At most 500 characters. | Used later to link a workflow task to the form record. Stored as the detail route. |
+| **Detail page address** (optional, *Technical identity*) | No | An application route: starts with `/`, lower-case segments with digits and hyphens, and `:parameters`, e.g. `/hr/recruitment/requisition/:requisitionId`. No web address, query string or `..`. At most 500 characters. | Used later to link a workflow task to the form record. Stored as the detail route. |
 
 ## Step by step — register a form
 
