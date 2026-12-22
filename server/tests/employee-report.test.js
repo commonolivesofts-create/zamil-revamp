@@ -1,8 +1,8 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import * as repository from '../src/modules/hr/reports/employee-report/periodwiseEmployee.repository.js';
+import * as repository from '../src/modules/hr/reports/employee-report/employeeReport.repository.js';
 import { createAuthStore, testAuthConfig } from './helpers/authFakes.js';
 import { installRbac, signIn } from './helpers/rbacFakes.js';
 
@@ -21,6 +21,7 @@ const EMPLOYEES = [
     position: 'Packer',
     departmentCode: '10',
     departmentName: 'Production',
+    nationalId: '1000000001',
     hasNationalId: true,
     startDate: '2000-01-15',
     endDate: null,
@@ -35,6 +36,7 @@ const EMPLOYEES = [
     position: 'Accountant',
     departmentCode: '20',
     departmentName: 'Finance',
+    nationalId: null,
     hasNationalId: false,
     startDate: '2026-02-01',
     endDate: null,
@@ -49,6 +51,7 @@ const EMPLOYEES = [
     position: 'Operator',
     departmentCode: '10',
     departmentName: 'Production',
+    nationalId: '1000000002',
     hasNationalId: true,
     startDate: '2015-04-01',
     endDate: '2026-03-31',
@@ -63,6 +66,7 @@ const EMPLOYEES = [
     position: 'Store Keeper',
     departmentCode: null,
     departmentName: null,
+    nationalId: '1000000003',
     hasNationalId: true,
     startDate: '2024-05-12',
     endDate: null,
@@ -78,6 +82,7 @@ const EMPLOYEES = [
     position: 'Driver',
     departmentCode: '20',
     departmentName: 'Finance',
+    nationalId: '1000000004',
     hasNationalId: true,
     startDate: '2010-01-01',
     endDate: '2025-12-31',
@@ -92,6 +97,7 @@ const EMPLOYEES = [
     position: 'Buyer',
     departmentCode: '20',
     departmentName: 'Finance',
+    nationalId: '1000000005',
     hasNationalId: true,
     startDate: '2026-07-01',
     endDate: null,
@@ -99,7 +105,7 @@ const EMPLOYEES = [
   },
 ];
 
-// Same scope semantics as the SQL in periodwiseEmployee.repository.js.
+// Same scope semantics as the SQL in employeeReport.repository.js.
 function fakeRepository(calls) {
   return {
     async listScope(_connection, binds) {
@@ -137,8 +143,8 @@ function setup() {
   };
   const viewer = person('E-VIEW', 'Vera Example');
   const nobody = person('E-NONE', 'Nora Example');
-  const resource = rbac.addResource(rbac.addModule('HR'), 'PERIODWISE_EMPLOYEES');
-  const role = rbac.addRole('PERIODWISE_VIEW_TEST');
+  const resource = rbac.addResource(rbac.addModule('HR'), 'EMPLOYEE_REPORT');
+  const role = rbac.addRole('EMPLOYEE_REPORT_VIEW_TEST');
   rbac.grant(role, rbac.addPermission(resource, 'VIEW'));
   rbac.assign(viewer, role);
   const calls = [];
@@ -151,14 +157,14 @@ function setup() {
       auditRepository: store.auditRepository,
       authorizationRepository: store.authorizationRepository,
       rbacRepository: store.rbacRepository,
-      periodwiseEmployeeRepository: fakeRepository(calls),
-      periodwiseToday: () => TODAY,
+      employeeReportRepository: fakeRepository(calls),
+      employeeReportToday: () => TODAY,
     },
   });
   return { store, viewer, nobody, app, calls };
 }
 
-describe('periodwise employees report API', () => {
+describe('employee report API', () => {
   let f;
   let viewer;
   let nobody;
@@ -170,7 +176,7 @@ describe('periodwise employees report API', () => {
   const get = (path, session = viewer) =>
     request(f.app).get(`${BASE}${path}`).set('Cookie', session.cookie);
 
-  it('requires a session and HR.PERIODWISE_EMPLOYEES:VIEW on both routes', async () => {
+  it('requires a session and HR.EMPLOYEE_REPORT:VIEW on both routes', async () => {
     assert.equal((await request(f.app).get(`${BASE}?${PERIOD}`)).status, 401);
     for (const path of [`?${PERIOD}`, '/lookups/departments']) {
       const res = await get(path, nobody);
@@ -237,6 +243,7 @@ describe('periodwise employees report API', () => {
       position: 'Packer',
       departmentCode: '10',
       departmentName: 'Production',
+      nationalId: '1000000001',
       hasNationalId: true,
       startDate: '2000-01-15',
       endDate: null,
@@ -247,7 +254,8 @@ describe('periodwise employees report API', () => {
       flags: [],
     });
     assert.deepEqual(b.flags, ['NATIONAL_ID']);
-    assert.equal('nationalId' in a || 'nationalIdentifier' in a, false, 'never the number');
+    assert.equal(a.nationalId, '1000000001');
+    assert.equal(b.nationalId, null);
 
     const { summary } = res.body.data;
     assert.deepEqual(
@@ -354,8 +362,8 @@ describe('periodwise employees report API', () => {
   });
 });
 
-describe('periodwise employees repository SQL', () => {
-  it('binds every value, never selects the national ID and returns date-only strings', async () => {
+describe('employee report repository SQL', () => {
+  it('binds every value, selects the national ID and returns date-only strings', async () => {
     const statements = [];
     const connection = {
       async execute(sql, binds) {
@@ -372,7 +380,7 @@ describe('periodwise employees repository SQL', () => {
     for (const value of [binds.dateFrom, binds.dateTo, "'10'"]) {
       assert.equal(scope.sql.includes(value), false, value);
     }
-    assert.doesNotMatch(scope.sql, /\bNATIONAL_IDENTIFIER\b(?! IS NULL)/);
+    assert.match(scope.sql, /e\.NATIONAL_IDENTIFIER AS NATIONAL_ID/);
     assert.match(scope.sql, /TO_CHAR\(e\.JOINING_DATE, 'YYYY-MM-DD'\) AS START_DATE/);
     assert.match(scope.sql, /TO_CHAR\(e\.DATE_OF_BIRTH, 'YYYY-MM-DD'\) AS BIRTH_DATE/);
     assert.match(departments.sql, /FROM XX_DIGI_EMP_MASTER/);

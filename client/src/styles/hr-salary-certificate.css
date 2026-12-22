@@ -99,6 +99,18 @@
   font-size: 10.5px;
   line-height: 1.5;
 }
+.zrv-hr-sc-preview__notes small {
+  display: block;
+  color: var(--zrv-hr-fine);
+  font-size: 0.92em;
+  text-align: right;
+}
+.zrv-hr-sc-bilingual-value small {
+  display: block;
+  color: var(--zrv-hr-fine);
+  font-size: 0.92em;
+  text-align: right;
+}
 
 /* Printing is handled by the print-only certificate sheet
    (hr-salary-certificate-print.css, rendered through a portal while

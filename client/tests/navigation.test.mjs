@@ -153,7 +153,6 @@ test('only pages backed by a working backend contract are implemented; no placeh
       'hr-probation-report',
       'hr-probation-record',
       'hr-employee-report',
-      'hr-periodwise-report',
       'hr-survey-report',
       'hr-survey-responses',
       'hr-survey-categories',

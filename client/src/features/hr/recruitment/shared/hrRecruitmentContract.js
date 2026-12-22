@@ -461,8 +461,8 @@ export function readOrientationListItem(data) {
   })
 }
 
-// Periodwise Employees report (GET /hr/reports/periodwise-employees). The API never returns the
-// national ID itself, only whether one is on file.
+// CI3 HR Employee report (GET /hr/reports/periodwise-employees), including the national ID as
+// stored in XX_DIGI_EMP_MASTER.
 export const REPORT_FLAGS = Object.freeze(['BIRTH_DATE', 'NATIONAL_ID'])
 export const REPORT_AGE_BANDS = Object.freeze(['UNDER_30', '30_39', '40_49', '50_59', '60_PLUS'])
 const count = (value) => {
@@ -492,6 +492,7 @@ export function readReportRow(data) {
     position: text(data.position, 240),
     departmentCode: departmentCode(data.departmentCode),
     departmentName: text(data.departmentName, 240),
+    nationalId: nullableText(data.nationalId, 100),
     hasNationalId: data.hasNationalId,
     startDate: date(data.startDate) ?? invalid(),
     endDate: date(data.endDate),

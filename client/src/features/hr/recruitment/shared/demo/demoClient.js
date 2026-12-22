@@ -24,7 +24,7 @@ import {
   sortRows,
   summarise,
   yearlyFlow,
-} from '../../../reports/employee-report/periodwiseModel.js'
+} from '../../../reports/employee-report/employeeReportModel.js'
 import { isIsoDate } from '../hrFormat.js'
 import {
   DEMO_ASSIGNED,
@@ -537,7 +537,7 @@ export function createDemoClient({
     return respond(record)
   }
 
-  // Periodwise Employees, with the API contract of GET /hr/reports/periodwise-employees: the
+  // Employee report, with the API contract of GET /hr/reports/periodwise-employees: the
   // period, department and status select the scope (and the summary); search, nationality,
   // age band and "needs checking" narrow only the rows; then sort and page. Demo departments
   // get numeric codes like the API's ORGANIZATION_ID.
@@ -548,7 +548,7 @@ export function createDemoClient({
     code: departmentIds[item.code],
     name: item.name,
   }))
-  function periodwiseEmployees(params = {}) {
+  function employeeReport(params = {}) {
     const department = params.department || ALL_DEPARTMENTS
     const status = params.status || 'ALL'
     const page = Number(params.page ?? 1)
@@ -591,6 +591,7 @@ export function createDemoClient({
         position: row.position,
         departmentCode: row.departmentCode,
         departmentName: names[row.departmentCode] ?? '',
+        nationalId: row.nationalId ?? null,
         hasNationalId: Boolean(row.nationalId),
         startDate: row.startDate,
         endDate: row.endDate,
@@ -663,7 +664,7 @@ export function createDemoClient({
     await wait(latencyMs, signal)
     if (method === 'GET' && path === `${BASE}/lookups`) return respond(lookups)
     if (method === 'GET' && path === '/hr/reports/periodwise-employees')
-      return periodwiseEmployees(params)
+      return employeeReport(params)
     if (method === 'GET' && path === '/hr/reports/periodwise-employees/lookups/departments')
       return respond(reportDepartments)
     const match = ROUTE.exec(path)

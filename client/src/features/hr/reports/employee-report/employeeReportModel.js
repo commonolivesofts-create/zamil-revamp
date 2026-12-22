@@ -1,4 +1,4 @@
-// Periodwise Employees report: who was attached to a department during a
+// Employee Report: who was attached to a department during a
 // period, their age and service, flags, KPIs, chart groupings, table filters,
 // sorting and the CSV export. Pure functions on YYYY-MM-DD dates (UTC).
 import { REPORT_TEXT } from '../../recruitment/shared/text/reportText.js'
@@ -217,4 +217,4 @@ export const CSV_BOM = String.fromCharCode(0xfeff)
 export const withBom = (csv) => `${CSV_BOM}${csv}`
 
 export const csvFileName = ({ department, from, to }) =>
-  `periodwise_employees_${String(department).replace(/\W+/g, '_')}_${from}_${to}.csv`
+  `employee_report_${String(department).replace(/\W+/g, '_')}_${from}_${to}.csv`

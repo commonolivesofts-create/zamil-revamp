@@ -4,8 +4,8 @@ import { executeRows as rows } from '../../../../database/queryHelpers.js';
  * Every employee attached to the department (current XX_DIGI_EMP_MASTER department; the master
  * holds one row per employee) at any point in [dateFrom, dateTo]: joined on or before dateTo and
  * not terminated before dateFrom. `status` ACTIVE keeps employees without a termination on or
- * before dateTo, LEFT the others. The national ID itself is never selected, only whether it
- * exists. Date-only columns are returned as YYYY-MM-DD strings (no time-zone shift).
+ * before dateTo, LEFT the others. The national ID is returned as stored, matching the CI3
+ * Employee report. Date-only columns are returned as YYYY-MM-DD strings (no time-zone shift).
  */
 export async function listScope(connection, { dateFrom, dateTo, department, status }) {
   const result = await rows(
@@ -14,6 +14,7 @@ export async function listScope(connection, { dateFrom, dateTo, department, stat
             TO_CHAR(e.DATE_OF_BIRTH, 'YYYY-MM-DD') AS BIRTH_DATE,
             e.NATIONALITY, e.JOB_TITLE, e.POSITION_NAME,
             TO_CHAR(e.ORGANIZATION_ID) AS DEPARTMENT_CODE, e.DEPARTMENT AS DEPARTMENT_NAME,
+            e.NATIONAL_IDENTIFIER AS NATIONAL_ID,
             CASE WHEN e.NATIONAL_IDENTIFIER IS NULL THEN 'N' ELSE 'Y' END AS HAS_NATIONAL_ID,
             TO_CHAR(e.JOINING_DATE, 'YYYY-MM-DD') AS START_DATE,
             TO_CHAR(e.TERMINATION_DATE, 'YYYY-MM-DD') AS END_DATE,
@@ -39,6 +40,8 @@ export async function listScope(connection, { dateFrom, dateTo, department, stat
     position: row.POSITION_NAME,
     departmentCode: row.DEPARTMENT_CODE,
     departmentName: row.DEPARTMENT_NAME,
+    nationalId:
+      row.NATIONAL_ID === null || row.NATIONAL_ID === undefined ? null : String(row.NATIONAL_ID),
     hasNationalId: row.HAS_NATIONAL_ID === 'Y',
     startDate: row.START_DATE,
     endDate: row.END_DATE,
