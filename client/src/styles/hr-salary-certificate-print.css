@@ -1,11 +1,11 @@
 @page {
   size: A4 portrait;
-  margin: 4mm 7mm 5mm;
+  margin: 10mm;
 }
 
 @page salary-certificate {
   size: A4 portrait;
-  margin: 4mm 7mm 5mm;
+  margin: 10mm;
 }
 
 @media screen {
@@ -20,6 +20,7 @@
   flex-direction: column;
   width: 100%;
   min-height: 275mm;
+  padding: 2mm 3mm;
   margin: 0 auto;
   color: #111;
   background: #fff;
@@ -364,5 +365,10 @@
     animation: none !important;
     transition: none !important;
     opacity: 1 !important;
+  }
+
+  body:has(.zrv-hr-sc-print-cover) .zrv-hr-sc-print.has-page-break {
+    break-after: page !important;
+    page-break-after: always !important;
   }
 }

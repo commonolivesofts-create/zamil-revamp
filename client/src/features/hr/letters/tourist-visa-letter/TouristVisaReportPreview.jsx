@@ -43,13 +43,15 @@ export function TouristVisaReportPreview({ row, onClose }) {
           viewPermission={`${RESOURCE}:VIEW`}
           loadRecord={() => service.getById(row.letterId)}
           paper={(saved, previewLanguage) => (
-            <TouristVisaPrintSheet
-              form={letterFormOf(saved)}
-              record={saved}
-              employee={saved.employee}
-              approver={{ position: saved.positionName }}
-              language={previewLanguage}
-            />
+            <div className="zrv-hr-tv-print-cover">
+              <TouristVisaPrintSheet
+                form={letterFormOf(saved)}
+                record={saved}
+                employee={saved.employee}
+                approver={{ position: saved.positionName }}
+                language={previewLanguage}
+              />
+            </div>
           )}
           moduleClass="zrv-hr--tourist-visa"
           printNoun="tourist visa letter"

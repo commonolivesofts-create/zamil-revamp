@@ -175,7 +175,7 @@ function Section({ title, children, className = '' }) {
   )
 }
 
-function Sheet({ form, record, employee, approver, language }) {
+function Sheet({ form, record, employee, approver, language, pageBreakAfter = false }) {
   const mode = language === 'bi' ? 'bi' : language === 'ar' ? 'ar' : 'en'
   const ar = mode === 'ar'
   const text = ar ? TEXT.ar : TEXT.en
@@ -218,7 +218,7 @@ function Sheet({ form, record, employee, approver, language }) {
 
   return (
     <article
-      className={`zrv-hr-sc-print${mode === 'bi' ? ' zrv-hr-sc-print--bi' : ''}`}
+      className={`zrv-hr-sc-print${mode === 'bi' ? ' zrv-hr-sc-print--bi' : ''}${pageBreakAfter ? ' has-page-break' : ''}`}
       lang={ar ? 'ar' : 'en'}
       dir={ar ? 'rtl' : 'ltr'}
     >
@@ -367,13 +367,19 @@ export default function SalaryCertificatePrintSheet({
   approver,
   language,
 }) {
-  return (
+  const selectedLanguage = language || form.language
+  const pageLanguages =
+    selectedLanguage === 'bi' ? ['en', 'ar'] : [selectedLanguage === 'ar' ? 'ar' : 'en']
+
+  return pageLanguages.map((pageLanguage, pageIndex) => (
     <Sheet
+      key={pageLanguage}
       form={form}
       record={record}
       employee={employee}
       approver={approver}
-      language={language || form.language}
+      language={pageLanguage}
+      pageBreakAfter={pageIndex < pageLanguages.length - 1}
     />
-  )
+  ))
 }

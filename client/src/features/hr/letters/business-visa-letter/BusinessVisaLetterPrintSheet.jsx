@@ -1,906 +1,186 @@
-// Business Visa Letter print sheet — approved Emerald Green Edition bilingual design.
-// Print-only bilingual document rendered through a portal while printing, so the
-// application screen is never the print target. English on page 1, Arabic on page 1
-// (same A4 sheet), arranged: English header, English letter, Arabic metadata,
-// Arabic letter, then decorative corporate footer. Each language fits on its own
-// vertical section of the single A4 page under normal data conditions.
-//
-// Colours (approved Emerald Green Edition):
-//   Primary emerald green:      #087A50
-//   Dark green title            #063C29
-//   Light mint metadata strip   #D9EFE2
-//   Subject background          #D5EDE0
-//   Status background           #AFE5B8
-//   Decorative green accents    #72C99A
-//   Section borders             #B8DCC9
-//   Body text                   #202B26
-//   Page background             #FFFFFF
+import { enDate, arDate } from '@/features/hr/recruitment/shared/hrFormat.js'
 
-import { enDate, arDate as formatArDate } from '@/features/hr/recruitment/shared/hrFormat.js'
-
-const EMERALD = '#087A50'
-const DARK_GREEN = '#063C29'
-const LIGHT_MINT = '#D9EFE2'
-const DECORATIVE_GREEN = '#72C99A'
-const BODY_TEXT = '#202B26'
-const PAGE_BG = '#FFFFFF'
-const MINT_BG = '#D5EDE0'
-
+const v = (value) => String(value ?? '').trim() || '—'
+const dateText = (value, arabic = false) => (arabic ? arDate(value) : enDate(value)) || '—'
 const money = (value) => {
-  if (value === null || value === undefined || String(value).trim() === '') return ''
+  if (value === null || value === undefined || String(value).trim() === '') return '—'
   const amount = Number(String(value).replace(/,/g, ''))
   return Number.isFinite(amount)
     ? amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     : String(value)
 }
 
-const v = (value) => {
-  const text = String(value ?? '').trim()
-  return text || '…'
-}
-
-// Date renderer: English enDate or Arabic arDate.
-const dateText = (value, ar) => {
-  const rendered = ar ? formatArDate(value) : enDate(value)
-  return rendered || '…'
-}
-
-// Approved Emerald Green Edition organisation icon: circular green badge.
-
-// Approved head/meta icon: green rectangle with rounded corners.
-
-// Approved document meta icon: green document with lines.
-
-// Approved divider meta icon: green building silhouette.
-
-// Approved status icon: green circle with check mark.
-
-// Approved plane icon: white aircraft silhouette (header).
-const PLANE_ICON = (
-  <svg
-    viewBox="0 0 24 24"
-    className="zrv-hr-vvl-print__head-icon"
-    aria-hidden="true"
-    style={{ color: '#FFFFFF' }}
-  >
-    <path d="M21 3L10.5 13.5M21 3l-6.5 18-3.8-7.2L3 10z" fill="#FFFFFF" />
-  </svg>
-)
-
-// Approved coins icon: dark green coin stack.
-const COINS_ICON = (
-  <svg
-    viewBox="0 0 24 24"
-    className="zrv-hr-vvl-print__head-icon"
-    aria-hidden="true"
-    style={{ color: '#087A50' }}
-  >
-    <ellipse cx="9" cy="6.5" rx="5.5" ry="2.4" fill="#087A50" />
-    <path d="M3.5 6.5v5c0 1.3 2.5 2.4 5.5 2.4s5.5-1.1 5.5-2.4v-5M3.5 11.5v5c0 1.3 2.5 2.4 5.5 2.4s5.5-1.1 5.5-2.4v-5" stroke="#087A50" strokeWidth="1.7" />
-    <path d="M17.5 14.5a3.8 3.8 0 1 1-3.4-5" stroke="#087A50" strokeWidth="1.7" />
-  </svg>
-)
-
-// Approved decorative header wave: emerald green with sage accent.
-const HEADER_WAVE = (
-  <svg
-    viewBox="0 0 600 100"
-    preserveAspectRatio="none"
-    className="zrv-hr-vvl-print__header-wave"
-    aria-hidden="true"
-    style={{ color: '#087A50' }}
-  >
-    <path d="M0 0C120 30 260 34 400 20S560 5 600 0z" fill={EMERALD} opacity="0.5" />
-    <path d="M0 40C140 70 300 74 440 66S580 62 600 24v20H0z" fill={EMERALD} opacity="0.3" />
-  </svg>
-)
-
-// Approved decorative footer wave: dual-layer emerald green.
-
-// Emerald green diagonal accent for footer.
-
-// Section head with light mint background and decorative green top line.
-
-// Meta item: icon + label + value.
-
-// Thin vertical separator between meta items.
-
-// Letter row: label-value pair with dark green label and body text value.
-
-// Build the English letter sheet (top half of single A4 page).
-function EnglishSheet({ form, lookups }) {
-  const f = form
-  const name = form.employee_name
-  const amount = money(form.monthly_salary)
-  const salary = amount ? `SR ${amount}` : 'SR …'
-  const requestFor = lookups?.requestFor?.find((item) => item.value === form.request_for)
-  const visaType = requestFor ? (requestFor.en || 'Visit Visa') : 'Visit Visa'
+function LetterColumn({ form, requestFor, arabic = false }) {
+  const name = v(form.employee_name)
+  const visa = arabic
+    ? requestFor?.ar || v(form.request_for)
+    : requestFor?.en || v(form.request_for)
 
   return (
-    <article
-      className="zrv-hr-vvl-print__sheet"
-      lang="en"
-      style={{
-        fontFamily: 'system-ui, sans-serif',
-        background: PAGE_BG,
-        color: BODY_TEXT,
-        margin: 0,
-        padding: 0,
-      }}
+    <section
+      className={`zrv-hr-vvl-print__language${arabic ? ' is-arabic' : ''}`}
+      lang={arabic ? 'ar' : 'en'}
+      dir={arabic ? 'rtl' : 'ltr'}
     >
-      {/* ============ HEADER ============ */}
-      <header style={{ background: PAGE_BG, padding: '10px 0' }}>
-        {/* Decorative header wave */}
-        {HEADER_WAVE}
-
-        <div style={{ maxWidth: '800px', margin: '0 auto' }}>
-          {/* Corporate header row */}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'flex-start',
-              marginBottom: '8px',
-            }}
-          >
-            {/* Left: company logo */}
-            <img src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" style={{ height: '34px', width: 'auto', display: 'block' }} />
-
-            {/* Right: HUMAN RESOURCES / RECRUITMENT */}
-            <div
-              style={{
-                textAlign: 'right',
-                color: EMERALD,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'flex-end',
-              }}
-            >
-              <span
-                style={{
-                  fontWeight: 600,
-                  color: EMERALD,
-                  fontSize: '1rem',
-                }}
-              >
-                HUMAN RESOURCES
-              </span>
-              <span
-                style={{
-                  fontWeight: 600,
-                  color: DECORATIVE_GREEN,
-                  fontSize: '0.875rem',
-                  marginTop: '4px',
-                }}
-              >
-                RECRUITMENT
-              </span>
-            </div>
-          </div>
-
-          {/* Vertical green title accent */}
-          <div
-            style={{
-              width: '4px',
-              height: '28px',
-              background: DARK_GREEN,
-              margin: '0 auto 24px',
-            }}
-          />
-
-          {/* Document title */}
-          <h1
-            style={{
-              textAlign: 'center',
-              color: EMERALD,
-              fontSize: '2rem',
-              fontWeight: 700,
-              letterSpacing: '-0.02em',
-              marginBottom: '8px',
-            }}
-          >
-            Business Visa Request Letter
-          </h1>
-
-          {/* Salutation */}
-          <p
-            style={{
-              textAlign: 'center',
-              color: BODY_TEXT,
-              fontSize: '1.125rem',
-              margin: '0 0 24px',
-            }}
-          >
-            To,
+      <h2>{arabic ? 'النسخة العربية' : 'English Letter'}</h2>
+      {arabic ? (
+        <>
+          <p>
+            <b>إلى / سعادة القنصل العام،</b>
+            <br />
+            {v(form.embassy_ar)}، المحترم،،
+            <br />
+            <b>الرياض - المملكة العربية السعودية</b>
+            <br />
+            بعد التحية،،
           </p>
-
-          {/* Recipient address */}
-          <p
-            style={{
-              margin: '16px 0',
-              color: BODY_TEXT,
-              fontSize: '1rem',
-              lineHeight: '1.6',
-            }}
-          >
-            His Excellency Consul General,
+          <p className="zrv-hr-vvl-print__subject">الموضوع: طلب تأشيرة زيارة {visa}</p>
+          <p>
+            بهذا نفيدكم بأن السيد / {name} ({v(form.nationality_ar)} الجنسية) بموجب جواز سفر رقم{' '}
+            {v(form.passport_no)} والصادر بتاريخ {dateText(form.passport_date, true)} وحامل بطاقة
+            هوية رقم {v(form.id_no)} وتنتهي بتاريخ {dateText(form.id_expiration_date, true)}.
+          </p>
+          <p>
+            يعمل لدينا بوظيفة {v(form.job_title_ar)} منذ {dateText(form.employed_since, true)} وحتى
+            تاريخه، وتاريخ انتهاء العقد {dateText(form.contract_expiry, true)}، ونوع العقد{' '}
+            {v(form.contract_nature_ar)} ويتقاضى راتباً شهرياً قدره {money(form.monthly_salary)} ريال
+            فقط.
+          </p>
+          <p>
+            كما أن السيد / {name} سوف يقوم بزيارة {v(form.visit_place)} لمدة {v(form.visit_days)}{' '}
+            أيام لغرض {v(form.visit_purpose_ar)}.
+          </p>
+          <p>
+            وبناءً على ما ذكر أعلاه، نرجو من سعادتكم التكرم بمنح السيد / {name} تأشيرة الزيارة
+            المطلوبة، كما نفيدكم بأن الشركة تتعهد بتحمل جميع المصاريف المتعلقة بالسيد /{' '}
+            {v(form.expense_employee_name || name)}.
+          </p>
+          <p>
+            كما تتعهد الشركة بعودة السيد / {v(form.return_employee_name || name)} إلى المملكة
+            العربية السعودية لمزاولة عمله مرة أخرى.
+          </p>
+          <p className="zrv-hr-vvl-print__closing">شاكرين ومقدرين تعاونكم معنا في هذا الشأن.</p>
+        </>
+      ) : (
+        <>
+          <p>
+            <b>To,</b>
             <br />
-            {v(form.embassy ? `${v(form.embassy)} Embassy` : '')}
+            <b>His Excellency Consul General,</b>
             <br />
-            Riyadh - Kingdom of Saudi Arabia
+            {v(form.embassy)} Embassy
+            <br />
+            <b>Riyadh - Kingdom of Saudi Arabia</b>
             <br />
             With Compliments,
           </p>
-
-          {/* Subject banner */}
-          <p
-            style={{
-              margin: '16px 0 24px',
-              padding: '8px 16px',
-              background: MINT_BG,
-              borderRadius: '8px 8px 0 0',
-              color: DARK_GREEN,
-              fontWeight: 500,
-              fontSize: '1rem',
-              display: 'flex',
-              alignItems: 'center',
-            }}
-          >
-            {PLANE_ICON}
-            <span style={{ marginLeft: '8px' }}>
-              SUB: REQUEST FOR {visaType} VISIT VISA
-            </span>
+          <p className="zrv-hr-vvl-print__subject">SUB: REQUEST FOR {visa} VISIT VISA</p>
+          <p>
+            We hereby certify that Mr. {name} ({v(form.nationality)} National), holder of Passport
+            No. {v(form.passport_no)} dated {dateText(form.passport_date)} and ID No.{' '}
+            {v(form.id_no)}, Expiration Date {dateText(form.id_expiration_date)}, is employed by our
+            company as a {v(form.job_title)} since {dateText(form.employed_since)} until present.
           </p>
-
-          {/* Official letter content */}
-          <p
-            style={{
-              margin: '0 0 16px',
-              color: BODY_TEXT,
-              fontSize: '1rem',
-              lineHeight: '1.6',
-            }}
-          >
-            We hereby certify that Mr. {v(name)} ({v(f.nationality)} National), holder of
-            Passport No. {v(f.passport_no)} dated {dateText(f.passport_date, false)} and
-            ID No. {v(f.id_no)}, Expiration Date {dateText(f.id_expiration_date, false)},
-            is employed by our company as a {v(f.job_title)} since
-            {dateText(f.employed_since, false)} until present.
+          <p>
+            His contract will expire on {dateText(form.contract_expiry)}, the nature of the contract
+            is {v(form.contract_nature)}, and he is drawing a monthly salary of SR{' '}
+            {money(form.monthly_salary)} only.
           </p>
-
-          <p
-            style={{
-              margin: '0 0 16px',
-              color: BODY_TEXT,
-              fontSize: '1rem',
-              lineHeight: '1.6',
-            }}
-          >
-            His contract will expire on {dateText(f.contract_expiry, false)}, the nature of
-            the contract is {v(f.contract_nature)}, and he is drawing a monthly salary of
-            {salary} only.
+          <p>
+            Mr. {name} will visit {v(form.visit_place)} for {v(form.visit_days)} days for{' '}
+            {v(form.visit_purpose)}.
           </p>
-
-          <section
-            style={{
-              margin: '16px 0',
-              padding: '12px 16px',
-              border: '1px solid ' + LIGHT_MINT,
-              borderRadius: '8px',
-              background: 'transparent',
-            }}
-            aria-label="Salary breakup"
-          >
-            <header
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                color: EMERALD,
-                fontSize: '0.875rem',
-                fontWeight: 500,
-              }}
-            >
-              {COINS_ICON}
-              <span>Total Monthly Salary: {salary}</span>
-            </header>
-            <table
-              style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                marginTop: '8px',
-              }}
-            >
-              <tbody>
-                <tr>
-                  <th
-                    scope="row"
-                    style={{
-                      padding: '8px 0',
-                      fontSize: '0.875rem',
-                      color: BODY_TEXT,
-                      borderBottom: '1px solid ' + LIGHT_MINT,
-                    }}
-                  >
-                    Monthly Salary
-                  </th>
-                  <td
-                    style={{
-                      padding: '8px 0',
-                      fontSize: '0.875rem',
-                      color: BODY_TEXT,
-                      textAlign: 'right',
-                      borderBottom: '1px solid ' + LIGHT_MINT,
-                    }}
-                  >
-                    {salary}
-                  </td>
-                </tr>
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th
-                    scope="row"
-                    style={{
-                      padding: '8px 0',
-                      fontWeight: 600,
-                      fontSize: '0.875rem',
-                      color: DARK_GREEN,
-                      borderTop: '1px solid ' + LIGHT_MINT,
-                      borderBottom: 'none',
-                    }}
-                  >
-                    Total Monthly Salary
-                  </th>
-                  <td
-                    style={{
-                      padding: '8px 0',
-                      fontWeight: 600,
-                      fontSize: '0.875rem',
-                      color: DARK_GREEN,
-                      textAlign: 'right',
-                      borderTop: '1px solid ' + LIGHT_MINT,
-                      borderBottom: 'none',
-                    }}
-                  >
-                    {salary}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </section>
-
-          {/* Visit purpose paragraph */}
-          <p
-            style={{
-              margin: '16px 0 0',
-              color: BODY_TEXT,
-              fontSize: '1rem',
-              lineHeight: '1.6',
-            }}
-          >
-            Mr. {v(name)} will visit {v(f.visit_place)} for {v(f.visit_days)} days for
-            {v(f.visit_purpose)}.
+          <p>
+            In view of the above, we kindly request your esteemed office to facilitate and grant Mr.{' '}
+            {name} the visa to enable our employee to visit {v(form.visit_place)}. We hereby affirm
+            that all expenses called for in relation with Mr.{' '}
+            {v(form.expense_employee_name || name)} shall be borne by {v(form.expense_borne_by)}.
           </p>
-
-          {/* Visa request paragraph */}
-          <p
-            style={{
-              margin: '16px 0 0',
-              color: BODY_TEXT,
-              fontSize: '1rem',
-              lineHeight: '1.6',
-            }}
-          >
-            In view of the above, we kindly request your esteemed office to facilitate and grant
-            Mr. {v(name)} the visa to enable our employee to visit {v(f.visit_place)}. We hereby
-            affirm that all expenses called for in relation with Mr. {v(f.expense_employee_name || name)} shall be borne by the {v(f.expense_borne_by)}.
+          <p>
+            We hereby certify that Mr. {v(form.return_employee_name || name)}{' '}
+            {v(form.return_statement)}
           </p>
-
-          {/* Return certification paragraph */}
-          <p
-            style={{
-              margin: '16px 0 0',
-              color: BODY_TEXT,
-              fontSize: '1rem',
-              lineHeight: '1.6',
-            }}
-          >
-            We hereby certify that Mr. {v(f.return_employee_name || name)} {v(f.return_statement)}.
-          </p>
-
-          {/* Closing statement */}
-          <p
-            style={{
-              margin: '16px 0 0',
-              color: BODY_TEXT,
-              fontSize: '1rem',
-              lineHeight: '1.6',
-            }}
-          >
-            {f.closing_text || 'Anticipating your assistance in this regard.'}
-          </p>
-
-          {/* Authorized Signatory and Company Stamp */}
-          <div
-            style={{
-              margin: '12px 0 0',
-              paddingTop: '12px',
-              borderTop: '1px solid ' + LIGHT_MINT,
-              display: 'flex',
-              justifyContent: 'space-between',
-            }}
-          >
-            <div
-              style={{
-                textAlign: 'center',
-                width: '45%',
-              }}
-            >
-              <span
-                style={{
-                  display: 'block',
-                  marginBottom: '8px',
-                  color: DARK_GREEN,
-                  fontSize: '0.875rem',
-                }}
-              >
-                Authorized Signatory
-              </span>
-              <span
-                style={{
-                  width: '100%',
-                  height: '40px',
-                  border: '1px solid #ccc',
-                  marginBottom: '4px',
-                }}
-              />
-            </div>
-            <div
-              style={{
-                textAlign: 'center',
-                width: '45%',
-              }}
-            >
-              <span
-                style={{
-                  display: 'block',
-                  marginBottom: '8px',
-                  color: DARK_GREEN,
-                  fontSize: '0.875rem',
-                }}
-              >
-                Company Stamp
-              </span>
-              <span
-                style={{
-                  width: '100%',
-                  height: '40px',
-                  border: '1px solid #ccc',
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      </header>
-    </article>
+          <p className="zrv-hr-vvl-print__closing">{v(form.closing_text)}</p>
+        </>
+      )}
+      <div className="zrv-hr-vvl-print__signatures">
+        <span>{arabic ? 'التوقيع المعتمد' : 'Authorized Signatory'}</span>
+        <span>{arabic ? 'ختم الشركة' : 'Company Stamp'}</span>
+      </div>
+    </section>
   )
 }
 
-// Build the Arabic letter sheet (bottom half of single A4 page).
-function ArabicSheet({ form, lookups }) {
-  const f = form
-  const name = form.employee_name
+export default function BusinessVisaLetterPrintSheet({ form, language = 'bi', lookups }) {
+  const division = lookups?.divisions?.find((item) => item.value === form.division_id)?.label || ''
   const requestFor = lookups?.requestFor?.find((item) => item.value === form.request_for)
-  const amount = money(form.monthly_salary)
-  const salary = amount ? `${amount} ريال` : '… ريال'
+  const pageLanguages = language === 'en' ? ['en'] : language === 'ar' ? ['ar'] : ['en', 'ar']
 
-  return (
-    <article
-      className="zrv-hr-vvl-print__sheet"
-      lang="ar"
-      dir="rtl"
-      style={{
-        fontFamily: 'system-ui, sans-serif',
-        background: PAGE_BG,
-        color: BODY_TEXT,
-        margin: 0,
-        padding: 0,
-      }}
-    >
-      {/* ============ ARABIC HEADER ============ */}
-      <header style={{ background: PAGE_BG, padding: '10px 0' }}>
-        {/* Decorative header wave */}
-        {HEADER_WAVE}
+  return pageLanguages.map((pageLanguage, pageIndex) => {
+    const showEnglish = pageLanguage === 'en'
+    const showArabic = pageLanguage === 'ar'
 
-        <div style={{ maxWidth: '800px', margin: '0 auto' }}>
-          {/* Corporate header row (Arabic mirrored) */}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'flex-start',
-              marginBottom: '8px',
-            }}
-          >
-            {/* Left: company logo */}
-            <img src="/zamil-logo.png" width="398" height="157" alt="Zamil Plastics" style={{ height: '34px', width: 'auto', display: 'block' }} />
-
-            {/* Right: موارد بشرية /Recruitment (Arabic) */}
-            <div
-              style={{
-                textAlign: 'right',
-                color: EMERALD,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'flex-end',
-              }}
-            >
-              <span
-                style={{
-                  fontWeight: 600,
-                  color: EMERALD,
-                  fontSize: '1rem',
-                }}
-              >
-                موارد بشرية
-              </span>
-              <span
-                style={{
-                  fontWeight: 600,
-                  color: DECORATIVE_GREEN,
-                  fontSize: '0.875rem',
-                  marginTop: '4px',
-                }}
-              >
-                reclutments
-              </span>
-            </div>
-          </div>
-
-          {/* Vertical green title accent */}
-          <div
-            style={{
-              width: '4px',
-              height: '28px',
-              background: DARK_GREEN,
-              margin: '0 auto 24px',
-            }}
+    return (
+      <div
+        key={pageLanguage}
+        className={`zrv-hr-vvl-print${pageIndex < pageLanguages.length - 1 ? ' has-page-break' : ''}`}
+      >
+        <header className="zrv-hr-vvl-print__letterhead">
+          <div className="zrv-hr-vvl-print__company-en">Zamil Plastic Industries Co.</div>
+          <img
+            className="zrv-hr-vvl-print__logo"
+            src="/zamil-logo.png"
+            width="398"
+            height="157"
+            alt="Zamil Plastics"
           />
-
-          {/* Document title (Arabic) */}
-          <h1
-            style={{
-              textAlign: 'right',
-              color: EMERALD,
-              fontSize: '2rem',
-              fontWeight: 700,
-              letterSpacing: '-0.02em',
-              marginBottom: '8px',
-            }}
-          >
-            خطاب طلب تأشيرة زيارة
+          <div className="zrv-hr-vvl-print__company-ar" lang="ar" dir="rtl">
+            شركة الزامل للصناعات البلاستيكية المحدودة
+          </div>
+        </header>
+        <div className="zrv-hr-vvl-print__rule" />
+        <div className="zrv-hr-vvl-print__metadata">
+          <div>
+            {showEnglish && (
+              <div>
+                <b>Ref No:</b> {v(form.ref_no)}
+                <br />
+                <b>Date:</b> {dateText(form.letter_date)}
+                <br />
+                <b>Division:</b> {v(division)}
+              </div>
+            )}
+          </div>
+          <h1 lang={showArabic ? 'ar' : 'en'} dir={showArabic ? 'rtl' : 'ltr'}>
+            {showEnglish && showArabic
+              ? 'Business Visa Letter'
+              : showArabic
+                ? 'خطاب تأشيرة زيارة عمل'
+                : 'Business Visa Letter'}
           </h1>
-
-          {/* Salutation (Arabic) */}
-          <p
-            style={{
-              textAlign: 'right',
-              color: BODY_TEXT,
-              fontSize: '1.125rem',
-              margin: '0 0 24px',
-            }}
-          >
-            إلى،
-          </p>
-
-          {/* Recipient address (Arabic) */}
-          <p
-            style={{
-              margin: '16px 0',
-              color: BODY_TEXT,
-              fontSize: '1rem',
-              lineHeight: '1.6',
-              direction: 'rtl',
-              textAlign: 'right',
-            }}
-          >
-            سعادة القنصل العام، المحترم،،
-            <br />
-            {v(f.embassy_ar)}، المحترم、、
-            <br />
-            الرياض - المملكة العربية السعودية
-            <br />
-            بعد التحية、、
-          </p>
-
-          {/* Subject banner (Arabic) */}
-          <p
-            style={{
-              margin: '16px 0 24px',
-              padding: '8px 16px',
-              background: MINT_BG,
-              borderRadius: '0 8px 8px 0',
-              color: DARK_GREEN,
-              fontWeight: 500,
-              fontSize: '1rem',
-              display: 'flex',
-              justifyContent: 'flex-end',
-              alignItems: 'center',
-            }}
-          >
-            {PLANE_ICON}
-            <span
-              style={{ marginRight: '8px' }}
-              dir="rtl"
-              lang="ar"
-            >
-              الموضوع: طلب تأشيرة زيارة {requestFor?.ar ?? 'زيارة عمل'}
-            </span>
-          </p>
-
-          {/* Official Arabic letter content */}
-          <p
-            style={{
-              margin: '0 0 16px',
-              color: BODY_TEXT,
-              fontSize: '1rem',
-              lineHeight: '1.6',
-              direction: 'rtl',
-              textAlign: 'right',
-            }}
-          >
-            بهذا نفيدكم بأن السيد / {v(name)} ({v(f.nationality_ar)} الجنسية) بموجب جواز سفر رقم{' '}
-            {v(f.passport_no)} والصادر بتاريخ {dateText(f.passport_date, true)} وحامل بطاقة هوية رقم{' '}
-            {v(f.id_no)} وتنتهي بتاريخ {dateText(f.id_expiration_date, true)}.
-          </p>
-
-          <p
-            style={{
-              margin: '0 0 16px',
-              color: BODY_TEXT,
-              fontSize: '1rem',
-              lineHeight: '1.6',
-              direction: 'rtl',
-              textAlign: 'right',
-            }}
-          >
-            يعمل لدينا بوظيفة {v(f.job_title_ar)} منذ {dateText(f.employed_since, true)} وحتى تاريخه، وتاريخ انتهاء العقد {dateText(f.contract_expiry, true)}، ونوع العقد {v(f.contract_nature_ar)} ويتقاضى راتباً شهرياً قدره {salary} فقط.
-          </p>
-
-          <section
-            style={{
-              margin: '16px 0',
-              padding: '12px 16px',
-              border: '1px solid ' + LIGHT_MINT,
-              borderRadius: '8px',
-              background: 'transparent',
-            }}
-            aria-label="تفصيل الراتب"
-          >
-            <header
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                color: EMERALD,
-                fontSize: '0.875rem',
-                fontWeight: 500,
-                direction: 'rtl',
-                textAlign: 'right',
-              }}
-            >
-              {COINS_ICON}
-              <span>إجمالي الراتب الشهري: {salary}</span>
-            </header>
-            <table
-              style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                marginTop: '8px',
-              }}
-            >
-              <tbody>
-                <tr>
-                  <th
-                    scope="row"
-                    style={{
-                      padding: '8px 0',
-                      fontSize: '0.875rem',
-                      color: BODY_TEXT,
-                      borderBottom: '1px solid ' + LIGHT_MINT,
-                      direction: 'rtl',
-                      textAlign: 'right',
-                    }}
-                  >
-                    الراتب الشهري
-                  </th>
-                  <td
-                    style={{
-                      padding: '8px 0',
-                      fontSize: '0.875rem',
-                      color: BODY_TEXT,
-                      textAlign: 'right',
-                      borderBottom: '1px solid ' + LIGHT_MINT,
-                      direction: 'rtl',
-                    }}
-                  >
-                    {salary}
-                  </td>
-                </tr>
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th
-                    scope="row"
-                    style={{
-                      padding: '8px 0',
-                      fontWeight: 600,
-                      fontSize: '0.875rem',
-                      color: DARK_GREEN,
-                      borderTop: '1px solid ' + LIGHT_MINT,
-                      borderBottom: 'none',
-                      direction: 'rtl',
-                      textAlign: 'right',
-                    }}
-                  >
-                    إجمالي الراتب الشهري
-                  </th>
-                  <td
-                    style={{
-                      padding: '8px 0',
-                      fontWeight: 600,
-                      fontSize: '0.875rem',
-                      color: DARK_GREEN,
-                      textAlign: 'right',
-                      borderTop: '1px solid ' + LIGHT_MINT,
-                      borderBottom: 'none',
-                      direction: 'rtl',
-                    }}
-                  >
-                    {salary}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </section>
-
-          {/* Visit purpose paragraph (Arabic) */}
-          <p
-            style={{
-              margin: '16px 0 0',
-              color: BODY_TEXT,
-              fontSize: '1rem',
-              lineHeight: '1.6',
-              direction: 'rtl',
-              textAlign: 'right',
-            }}
-          >
-            كما أن السيد / {v(name)} سوف يقوم بزيارة {v(f.visit_place)} لمدة {v(f.visit_days)} أيام لغرض {v(f.visit_purpose_ar)}.
-          </p>
-
-          {/* Visa request paragraph (Arabic) */}
-          <p
-            style={{
-              margin: '16px 0 0',
-              color: BODY_TEXT,
-              fontSize: '1rem',
-              lineHeight: '1.6',
-              direction: 'rtl',
-              textAlign: 'right',
-            }}
-          >
-            وبناءً على ما ذكر أعلاه، نرجو من سعادتكم التكرم بمنح السيد / {v(name)} تأشيرة الزيارة المطلوبة، كما نفيدكم بأن الشركة تتعهد بتحمل جميع المصاريف المتعلقة بالسيد / {v(f.expense_employee_name || name)}.
-          </p>
-
-          {/* Return certification paragraph (Arabic) */}
-          <p
-            style={{
-              margin: '16px 0 0',
-              color: BODY_TEXT,
-              fontSize: '1rem',
-              lineHeight: '1.6',
-              direction: 'rtl',
-              textAlign: 'right',
-            }}
-          >
-            كما تتعهد الشركة بعودة السيد / {v(f.return_employee_name || name)} إلى المملكة العربية السعودية لمزاولة عمله مرة أخرى.
-          </p>
-
-          {/* Closing statement (Arabic) */}
-          <p
-            style={{
-              margin: '16px 0 0',
-              color: BODY_TEXT,
-              fontSize: '1rem',
-              lineHeight: '1.6',
-              direction: 'rtl',
-              textAlign: 'right',
-            }}
-          >
-            شاكرين ومقدرين تعاوننا معنا في هذا الشأن.
-          </p>
-
-          {/* Authorized Signatory and Company Stamp (Arabic) */}
-          <div
-            style={{
-              margin: '12px 0 0',
-              paddingTop: '12px',
-              borderTop: '1px solid ' + LIGHT_MINT,
-              display: 'flex',
-              justifyContent: 'flex-end',
-            }}
-          >
-            <div
-              style={{
-                textAlign: 'right',
-                width: '45%',
-              }}
-            >
-              <span
-                style={{
-                  display: 'block',
-                  marginBottom: '8px',
-                  color: DARK_GREEN,
-                  fontSize: '0.875rem',
-                }}
-              >
-                التوقيع المعتمد
-              </span>
-              <span
-                style={{
-                  width: '100%',
-                  height: '40px',
-                  border: '1px solid #ccc',
-                  marginBottom: '4px',
-                }}
-              />
-            </div>
-            <div
-              style={{
-                textAlign: 'right',
-                width: '45%',
-              }}
-            >
-              <span
-                style={{
-                  display: 'block',
-                  marginBottom: '8px',
-                  color: DARK_GREEN,
-                  fontSize: '0.875rem',
-                }}
-              >
-                ختم الشركة
-              </span>
-              <span
-                style={{
-                  width: '100%',
-                  height: '40px',
-                  border: '1px solid #ccc',
-                }}
-              />
-            </div>
+          <div>
+            {showArabic && (
+              <div lang="ar" dir="rtl">
+                <b>رقم المرجع:</b> {v(form.ref_no)}
+                <br />
+                <b>التاريخ:</b> {dateText(form.letter_date, true)}
+                <br />
+                <b>القسم:</b> {v(division)}
+              </div>
+            )}
           </div>
         </div>
-      </header>
-    </article>
-  )
-}
-
-/**
- * Props mirror the on-screen preview: form (the letter fields), language
- * ('en' | 'ar' | 'bi') and lookups (divisions, requestFor, embassies).
- */
-export default function BusinessVisaLetterPrintSheet({
-  form,
-  language = 'bi',
-  lookups,
-}) {
-  return (
-    <div className="zrv-hr-vvl-print" style={{ background: PAGE_BG }}>
-      {/* English version on top half of page */}
-      {language !== 'ar' && <EnglishSheet form={form} lookups={lookups} />}
-
-      {/* Arabic version on bottom half of same page (RTL) */}
-      {language !== 'en' && <ArabicSheet form={form} lookups={lookups} />}
-    </div>
-  )
+        <div className="zrv-hr-vvl-print__body">
+          {showEnglish && <LetterColumn form={form} requestFor={requestFor} />}
+          {showArabic && <LetterColumn form={form} requestFor={requestFor} arabic />}
+        </div>
+        <footer className="zrv-hr-vvl-print__footer">
+          <span>Zamil Plastic Industries Co.</span>
+          <span lang="ar" dir="rtl">
+            شركة الزامل للصناعات البلاستيكية المحدودة
+          </span>
+        </footer>
+      </div>
+    )
+  })
 }
