@@ -11,11 +11,7 @@ const EMPLOYEE_REPORT = 'HR.EMPLOYEE_REPORT';
  * every route requires an authenticated session and HR.EMPLOYEE_REPORT:VIEW (re-evaluated
  * in Oracle per request). Validation runs after authorization. The lookup is declared first.
  */
-export function createEmployeeReportRouter({
-  employeeReportService,
-  authorize,
-  authenticate,
-}) {
+export function createEmployeeReportRouter({ employeeReportService, authorize, authenticate }) {
   const controller = createEmployeeReportController({ employeeReportService });
   const read = (query) => [authenticate, authorize(EMPLOYEE_REPORT, 'VIEW'), validate({ query })];
   const router = Router();
