@@ -17,7 +17,6 @@ import { downloadCsv, printPdf } from '../../recruitment/shared/reportExport.js'
 import {
   ALL_DEPARTMENTS,
   csvFileName,
-  filterRows,
   quickRanges,
   validateParams,
 } from './employeeReportModel.js'
@@ -106,20 +105,14 @@ function Report({ departments }) {
     dateTo: ran.to,
     department: ran.department,
     status: 'ALL',
+    search: ran.search,
     sortBy: sort.key,
     sortDir: sort.direction > 0 ? 'asc' : 'desc',
   }
-  const searching = Boolean(ran.search.trim())
   const report = useResource(
-    searching ? null : `hr-employee-report:${version}:${JSON.stringify(query)}:${page}`,
+    `hr-employee-report:${version}:${JSON.stringify(query)}:${page}`,
     (signal) =>
       service.employeeReport({ ...query, page: page + 1, pageSize: PAGE_SIZE }, { signal }),
-    { keepPreviousData: true },
-  )
-  // When searching, load all rows once for the run so matches on any page are found.
-  const allReport = useResource(
-    searching ? `hr-employee-report-all:${version}:${JSON.stringify(query)}` : null,
-    (signal) => service.allRows(query, { signal }),
     { keepPreviousData: true },
   )
 
@@ -139,28 +132,13 @@ function Report({ departments }) {
     setNotice(null)
   }
 
-  const activeReport = searching ? allReport : report
   const loading =
-    activeReport.status === 'loading' ||
-    Boolean(activeReport.refreshing) ||
-    Boolean(activeReport.stale)
-  const ready = activeReport.status === 'ready' && !loading
-
-  let allMatched = []
-  if (ready) {
-    allMatched = searching
-      ? filterRows(allReport.data ?? [], { search: ran.search })
-      : (report.data?.rows ?? [])
-  }
-  const total = searching ? allMatched.length : (report.data?.pagination?.total ?? 0)
-  const pages = Math.max(
-    1,
-    searching ? Math.ceil(total / PAGE_SIZE) : (report.data?.pagination?.totalPages ?? 1),
-  )
+    report.status === 'loading' || Boolean(report.refreshing) || Boolean(report.stale)
+  const ready = report.status === 'ready' && !loading
+  const rows = ready ? (report.data?.rows ?? []) : []
+  const total = report.data?.pagination?.total ?? 0
+  const pages = Math.max(1, report.data?.pagination?.totalPages ?? 1)
   const current = Math.min(page, pages - 1)
-  const rows = searching
-    ? allMatched.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE)
-    : allMatched
   const view = printRows ?? rows
 
   const sortBy = (key) => {
@@ -187,7 +165,7 @@ function Report({ departments }) {
   }
   const exportCsv = async () => {
     try {
-      const all = searching ? allMatched : await loadAll(T.exporting)
+      const all = await loadAll(T.exporting)
       downloadCsv(all, exportColumns(all), csvFileName(ran).replace(/\.csv$/, ''))
       setNotice({ kind: 'success', message: T.exported(all.length), details: [] })
     } catch (error) {
@@ -196,7 +174,7 @@ function Report({ departments }) {
   }
   const exportPdf = async () => {
     try {
-      const all = searching ? allMatched : await loadAll(T.exporting)
+      const all = await loadAll(T.exporting)
       printPdf(all, exportColumns(all), T.title)
     } catch (error) {
       setNotice({ kind: 'error', message: error?.message || T.exportFailed, details: [] })
@@ -204,7 +182,7 @@ function Report({ departments }) {
   }
   const printAll = async () => {
     try {
-      const all = searching ? allMatched : await loadAll(T.printing)
+      const all = await loadAll(T.printing)
       flushSync(() => setPrintRows(all))
       window.print()
     } catch (error) {

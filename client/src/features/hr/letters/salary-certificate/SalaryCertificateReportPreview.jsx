@@ -66,6 +66,7 @@ export function SalaryCertificateReportPreview({ row, onClose }) {
       label="Salary certificate preview"
       loading="Loading the salary certificate…"
       failed="The salary certificate could not be loaded."
+      languageSwitch={false}
       initialLanguage={row.language}
       moduleClass="zrv-hr--salary-certificate"
       load={(signal) => service.getById(row.certificateId, { signal })}
