@@ -1,440 +1,462 @@
-import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
-import { announceFeedback } from '@/components/feedback/actionFeedback.js'
+import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { useNavigate } from 'react-router'
+import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
+import { Feedback, ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { COMMON_TEXT } from '../../recruitment/shared/text/commonText.js'
-import { REPORT_TEXT as T } from '../../recruitment/shared/text/reportText.js'
-import { hrRecruitmentServices } from '../../recruitment/shared/hrRecruitmentService.js'
+import { PERIODWISE_TEXT as T } from '../../recruitment/shared/text/periodwiseText.js'
+import {
+  PERIODWISE_PAGE_SIZE as PAGE_SIZE,
+  hrRecruitmentServices,
+} from '../../recruitment/shared/hrRecruitmentService.js'
 import { businessToday, enDate } from '../../recruitment/shared/hrFormat.js'
-import { addDays } from '../../recruitment/shared/insightDates.js'
-import { percent } from '../../recruitment/shared/insightFormat.js'
-import { Pill } from '../../recruitment/shared/components/RecruitmentShell.jsx'
-import { InsightReport } from '../../recruitment/shared/components/InsightReport.jsx'
-import { Card, Hero, Hint, Rank, Twin } from '../../recruitment/shared/components/InsightCards.jsx'
-import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
-import { loadAllRows } from '../../recruitment/shared/reportExport.js'
-import EmployeeReportPrintSheet from './EmployeeReportPrintSheet.jsx'
-import '@/styles/hr-employee-report-print.css'
+import { ReportPager } from '../../recruitment/shared/components/ReportPager.jsx'
+import { downloadCsv, printPdf } from '../../recruitment/shared/reportExport.js'
+import {
+  ALL_DEPARTMENTS,
+  csvFileName,
+  quickRanges,
+  validateParams,
+} from './periodwiseModel.js'
+import '@/styles/hr-recruitment.css'
+import '@/styles/hr-insight-report.css'
+import '@/styles/report-table.css'
 
-const service = hrRecruitmentServices.employeeReport
-const I = T.insight
-const O = I.overview
-const C = I.columns
-const F = I.facts
-// The API needs both dates; blank ones mean the legacy "Since 2000" period up to today.
-const SINCE = '2000-01-01'
-const STATUSES = Object.freeze([
-  ['Active', 'mint', 'user-check'],
-  ['Inactive', 'amber', 'user-x'],
+// CI3 HR Employee report (reports/employee) over XX_DIGI_EMP_MASTER. The table columns and
+// periodwise scope match the CI3 screen; only the UI is modern.
+const service = hrRecruitmentServices.reports
+const C = T.columns
+const COLUMNS = Object.freeze([
+  { key: 'index', label: C.index, fixed: true },
+  { key: 'employeeNumber', label: C.employeeNumber, sort: true, numeric: true },
+  { key: 'name', label: C.name, sort: true },
+  {
+    key: 'birthDate',
+    label: C.birthDate,
+    sort: true,
+    show: (row) => (row.birthDate ? enDate(row.birthDate) : ''),
+  },
+  { key: 'age', label: C.age, sort: true, numeric: true },
+  { key: 'nationality', label: C.nationality, sort: true },
+  { key: 'jobTitle', label: C.job, sort: true },
+  { key: 'departmentName', label: C.department, sort: true },
+  { key: 'position', label: C.position, sort: true },
+  { key: 'nationalId', label: C.nationalId, show: (row) => row.nationalId ?? '' },
+  { key: 'startDate', label: C.startDate, sort: true, show: (row) => enDate(row.startDate) },
+  { key: 'years', label: C.years, sort: true, numeric: true, show: (row) => row.years.toFixed(2) },
+  {
+    key: 'endDate',
+    label: C.endDate,
+    sort: true,
+    show: (row) => (row.endDate ? enDate(row.endDate) : ''),
+  },
+  { key: 'leavingReason', label: C.leavingReason, sort: true },
 ])
-const INITIAL = Object.freeze({
-  status: '',
-  department: '',
-  contractorNumber: '',
-  dateFrom: '',
-  dateTo: '',
-})
-const EMPTY_LOOKUPS = Object.freeze({
-  divisions: Object.freeze([]),
-  departments: Object.freeze([]),
-  contractors: Object.freeze([]),
-})
-const TOP = 5
-const realOptions = (list) => list.filter((item) => item.value !== 'ALL')
-const date = (value) => (value ? enDate(value) : COMMON_TEXT.dash)
-const yesNo = (value) => (value ? F.yes : F.no)
-// Created once: rate() runs for every row.
-const RATE_FORMAT = new Intl.NumberFormat('en', { maximumFractionDigits: 2 })
-const rate = (value) => RATE_FORMAT.format(value)
-const statusPill = (row) =>
-  row.status ? (
-    <Pill tone={row.status === 'Active' ? 'ok' : 'warn'}>{row.status}</Pill>
-  ) : (
-    COMMON_TEXT.dash
-  )
+const valueOf = (column, row) => (column.show ? column.show(row) : (row[column.key] ?? ''))
 
-const list = ({ page, limit, sortBy, sortDir, dateFrom, dateTo, ...filters }, options) =>
-  service.list(
-    {
-      ...filters,
-      dateFrom: dateFrom || SINCE,
-      dateTo: dateTo || businessToday(),
-      page,
-      limit,
-      sort: sortBy,
-      order: sortDir,
-    },
-    options,
-  )
-// Both dates are optional here, but in order when both are set (the API rejects the reverse).
-const validate = ({ dateFrom, dateTo }) => ({
-  dateTo: dateFrom && dateTo && dateTo < dateFrom ? I.dateOrder : '',
-})
-
-const COLUMNS = [
-  {
-    key: 'number',
-    label: C.number,
-    sort: 'employee_number',
-    render: (row) => row.employeeNumber || COMMON_TEXT.dash,
-  },
-  {
-    key: 'name',
-    label: C.name,
-    sort: 'employee_name',
-    render: (row) => <b>{row.name || COMMON_TEXT.dash}</b>,
-  },
-  { key: 'division', label: C.division, render: (row) => row.division || COMMON_TEXT.dash },
-  {
-    key: 'department',
-    label: C.department,
-    render: (row) => (
-      <>
-        {row.department || COMMON_TEXT.dash}
-        {row.productionSection && <small>{row.productionSection}</small>}
-      </>
-    ),
-  },
-  {
-    key: 'contractor',
-    label: C.contractor,
-    sort: 'con_number',
-    render: (row) => (
-      <>
-        {row.contractorName || COMMON_TEXT.dash}
-        {row.contractorNumber && <small>#{row.contractorNumber}</small>}
-      </>
-    ),
-  },
-  { key: 'start', label: C.start, sort: 'start_date', render: (row) => date(row.startDate) },
-  { key: 'end', label: C.end, sort: 'end_date', render: (row) => date(row.endDate) },
-  { key: 'status', label: C.status, sort: 'status', render: statusPill },
-]
-
-// The largest `TOP` options by count under the other filters; the picked one
-// stays listed even when it is not among them. `more`: options with employees left out.
-async function topOf(options, key, { query, omit, count }) {
-  const base = omit([key])
-  const counts = await Promise.all(options.map((item) => count({ ...base, [key]: item.value })))
-  const ranked = options
-    .map((item, index) => ({ ...item, count: counts[index] }))
-    .filter((item) => item.count > 0)
-    .sort((a, b) => b.count - a.count)
-  const top = ranked.slice(0, TOP)
-  const picked = ranked.find((item) => item.value === query[key])
-  const items = picked && !top.includes(picked) ? [...top.slice(0, TOP - 1), picked] : top
-  return { items, more: ranked.length - items.length }
-}
-
-function TopRank({ data, filter, pick }) {
-  const items = data
-    ? data.items
-    : Array.from({ length: TOP }, (_, index) => ({ value: String(index), label: '' }))
-  return (
-    <Rank
-      items={items.map((item) => ({
-        key: item.value,
-        label: item.label,
-        count: item.count,
-        ...(data && pick({ [filter]: item.value })),
-      }))}
-    />
-  )
-}
-
-// Overview: active against inactive employees, and how they spread over the
-// departments and contractors (the largest ones); the breakdown picks a start period.
-function insight({ departments, contractors }) {
-  const departmentList = realOptions(departments)
-  const contractorList = realOptions(contractors)
-  const cards = [
-    {
-      key: 'workforce',
-      load: async ({ omit, count }) => {
-        const base = omit(['status'])
-        const [all, ...parts] = await Promise.all([
-          count(base),
-          ...STATUSES.map(([status]) => count({ ...base, status })),
-        ])
-        return { all, parts }
-      },
-      render: (data, { pick }) => (
-        <Card
-          index={0}
-          icon="hard-hat"
-          label={O.workforce}
-          theme="mint"
-          aside={<Hint>{data && O.activeShare(percent(data.parts[0], data.all))}</Hint>}
-        >
-          <Hero value={data?.all} unit={O.employees} />
-          <Twin
-            items={STATUSES.map(([status, tone, icon], index) => ({
-              key: status,
-              label: O[status.toLowerCase()],
-              icon,
-              tone,
-              count: data?.parts[index],
-              ...pick({ status }),
-            }))}
-          />
-        </Card>
-      ),
-    },
-    {
-      key: 'departments',
-      load: ({ query, omit, count }) => topOf(departmentList, 'department', { query, omit, count }),
-      render: (data, { pick }) => (
-        <Card
-          index={1}
-          icon="building-2"
-          label={O.departments}
-          theme="primary"
-          aside={<Hint>{data?.more ? O.more(data.more) : null}</Hint>}
-        >
-          <TopRank data={data} filter="department" pick={pick} />
-        </Card>
-      ),
-    },
-    {
-      key: 'contractors',
-      load: ({ query, omit, count }) =>
-        topOf(contractorList, 'contractorNumber', { query, omit, count }),
-      render: (data, { pick }) => (
-        <Card
-          index={2}
-          icon="handshake"
-          label={O.contractors}
-          theme="amber"
-          aside={<Hint>{data?.more ? O.more(data.more) : null}</Hint>}
-        >
-          <TopRank data={data} filter="contractorNumber" pick={pick} />
-        </Card>
-      ),
-    },
-  ]
-  const fields = [
-    { key: 'department', label: I.filters.department, type: 'select', options: departmentList },
-    {
-      key: 'contractorNumber',
-      label: I.filters.contractor,
-      type: 'select',
-      options: contractorList,
-    },
-    { key: 'dateFrom', label: I.filters.from, type: 'date' },
-    { key: 'dateTo', label: I.filters.to, type: 'date' },
-  ]
-  return { cards, fields }
-}
-
-// Start periods; "Since 2000" is the default (both dates blank).
-function startGroups(today) {
-  return [
-    {
-      key: 'started',
-      title: I.breakdown,
-      tone: 'primary',
-      items: [
-        {
-          key: 'year',
-          label: T.ranges.THIS_YEAR,
-          patch: { dateFrom: `${today.slice(0, 4)}-01-01`, dateTo: '' },
-        },
-        {
-          key: 'twelve',
-          label: T.ranges.LAST_12_MONTHS,
-          patch: { dateFrom: addDays(today, -364), dateTo: '' },
-        },
-        { key: 'all', label: T.ranges.SINCE_2000, patch: { dateFrom: '', dateTo: '' } },
-      ],
-    },
-  ]
-}
-
-const SORT_LABELS = Object.freeze({
-  employee_number: C.number,
-  employee_name: C.name,
-  start_date: C.start,
-  end_date: C.end,
-  status: C.status,
-  con_number: C.contractor,
-})
-const omitFrom = (query, keys) =>
-  Object.fromEntries(Object.entries(query).filter(([key]) => !keys.includes(key)))
-
-// Counts of list queries (page size 1, the total only), as the screen cards do.
-const countOf = (filters) =>
-  list({ page: 1, limit: 1, sortBy: 'employee_number', sortDir: 'asc', ...filters }).then(
-    (result) => result.pagination.total,
-  )
-
-const summary = (row) => ({
-  heading: row.name,
-  pill: statusPill(row),
-  facts: [
-    [C.number, row.employeeNumber],
-    [F.iqamah, Number.isFinite(row.iqamah) ? String(row.iqamah) : ''],
-    [C.division, row.division],
-    [C.department, row.department],
-    [F.section, row.productionSection],
-    [F.job, row.jobTitle],
-    [F.boss, row.directBoss],
-    [F.place, row.place],
-    [F.replacement, row.replacement],
-    [C.contractor, row.contractorName && `${row.contractorName} · ${row.contractorNumber}`],
-    [F.rate, rate(row.rate)],
-    [C.start, date(row.startDate)],
-    [C.end, date(row.endDate)],
-    [F.ajeer, yesNo(row.ajeer)],
-    [F.sfda, yesNo(row.sfda)],
-    [F.blacklist, yesNo(row.blacklist)],
-    [F.remark, row.remark],
-  ],
-})
-
-// Employee report (contractor employees): filtered, sorted and paged by the
-// server; a row opens its details in the summary drawer.
 export default function EmployeeReportPage() {
-  const [printData, setPrintData] = useState(null)
-  const printingRef = useRef(false)
+  const departments = useResource('hr-periodwise-departments', (signal) =>
+    service.departments({ signal }),
+  )
+  return (
+    <div className="zrv-hr zrv-hr--report zrv-ir">
+      {departments.status === 'ready' ? (
+        <Report departments={departments.data} />
+      ) : (
+        <div className="zrv-admin-panel">
+          <ResourceState
+            resource={departments}
+            label={COMMON_TEXT.loadingLookups}
+            empty={T.table.noData}
+          >
+            {() => null}
+          </ResourceState>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Report({ departments }) {
+  const navigate = useNavigate()
+  const today = businessToday()
+  const initial = () => ({
+    department: ALL_DEPARTMENTS,
+    from: quickRanges(today).SINCE_2000[0],
+    to: today,
+  })
+  const departmentName = (code) => departments.find((item) => item.code === code)?.name ?? code
+  const [params, setParams] = useState(initial)
+  const [ran, setRan] = useState(initial)
+  const [errors, setErrors] = useState({})
+  const [version, setVersion] = useState(0)
+  // CI3 orders by employee number descending.
+  const [sort, setSort] = useState({ key: 'employeeNumber', direction: -1 })
+  const [page, setPage] = useState(0)
+  const [notice, setNotice] = useState(null)
+  const [printRows, setPrintRows] = useState(null)
+  const [busy, setBusy] = useState(null)
+
+  const query = {
+    dateFrom: ran.from,
+    dateTo: ran.to,
+    department: ran.department,
+    status: 'ALL',
+    sortBy: sort.key,
+    sortDir: sort.direction > 0 ? 'asc' : 'desc',
+  }
+  const report = useResource(
+    `hr-employee-report:${version}:${JSON.stringify(query)}:${page}`,
+    (signal) =>
+      service.periodwiseEmployees({ ...query, page: page + 1, pageSize: PAGE_SIZE }, { signal }),
+    { keepPreviousData: true },
+  )
+
   useEffect(() => {
-    if (!printData) return undefined
-    let cancelled = false
-    const release = () => window.addEventListener('afterprint', onAfterPrint, { once: true })
-    const onAfterPrint = () => {
-      printingRef.current = false
-      setPrintData(null)
-    }
-    Promise.resolve(document.fonts?.ready)
-      .then(() => {
-        if (!cancelled) window.setTimeout(() => window.print(), 60)
-      })
-      .finally(release)
-    return () => {
-      cancelled = true
-      window.removeEventListener('afterprint', onAfterPrint)
-    }
-  }, [printData])
-  const handlePrint = async ({ query: q, sort: s }) => {
-    if (printingRef.current) return
-    printingRef.current = true
+    const after = () => setPrintRows(null)
+    window.addEventListener('afterprint', after)
+    return () => window.removeEventListener('afterprint', after)
+  }, [])
+
+  const run = () => {
+    const found = validateParams(params)
+    setErrors(found)
+    if (Object.keys(found).length) return
+    setRan({ ...params })
+    setVersion((value) => value + 1)
+    setPage(0)
+    setNotice(null)
+  }
+
+  const loading = report.status === 'loading' || Boolean(report.refreshing) || Boolean(report.stale)
+  const ready = report.status === 'ready' && !loading
+  const rows = ready ? report.data.rows : []
+  const pagination = ready ? report.data.pagination : null
+  const total = pagination?.total ?? 0
+  const pages = Math.max(1, pagination?.totalPages ?? 1)
+  const current = Math.min(page, pages - 1)
+  const view = printRows ?? rows
+
+  const sortBy = (key) => {
+    setSort((value) =>
+      value.key === key ? { key, direction: -value.direction } : { key, direction: 1 },
+    )
+    setPage(0)
+  }
+
+  const loadAll = async (message) => {
+    setBusy(message)
     try {
-      const today = businessToday()
-      const omit = (keys) => omitFrom(q, keys)
-      const [rows, dept, con, workforceBase] = await Promise.all([
-        loadAllRows(list, { ...q, sortBy: s.key, sortDir: s.order }),
-        topOf(realOptions(lookups.data?.departments ?? []), 'department', {
-          query: q,
-          omit,
-          count: countOf,
-        }),
-        topOf(realOptions(lookups.data?.contractors ?? []), 'contractorNumber', {
-          query: q,
-          omit,
-          count: countOf,
-        }),
-        omitFrom(q, ['status']),
-      ])
-      const [total, activeCount, inactive, breakdownCounts] = await Promise.all([
-        countOf(workforceBase),
-        countOf({ ...workforceBase, status: 'Active' }),
-        countOf({ ...workforceBase, status: 'Inactive' }),
-        Promise.all(
-          startGroups(today)[0].items.map((item) =>
-            countOf({ ...omitFrom(q, Object.keys(item.patch)), ...item.patch }),
-          ),
-        ),
-      ])
-      const contractorLabel = (value) =>
-        (lookups.data?.contractors ?? []).find((item) => item.value === value)?.label || value
-      const filtersMeta = [
-        ...(q.status ? [{ label: C.status, value: q.status }] : []),
-        ...(q.department ? [{ label: C.department, value: q.department }] : []),
-        ...(q.contractorNumber
-          ? [{ label: C.contractor, value: contractorLabel(q.contractorNumber) }]
-          : []),
-        { label: I.filters.from, value: enDate(q.dateFrom || SINCE) },
-        { label: I.filters.to, value: enDate(q.dateTo || today) },
-      ]
-      setPrintData({
-        headcount: { total, active: activeCount, inactive },
-        departments: dept.items.map((item) => ({ key: item.value, label: item.label, count: item.count })),
-        departmentsMore: dept.more,
-        contractors: con.items.map((item) => ({ key: item.value, label: item.label, count: item.count })),
-        contractorsMore: con.more,
-        breakdownItems: startGroups(today)[0].items.map((item, index) => ({
-          key: item.key,
-          label: item.label,
-          count: breakdownCounts[index],
-        })),
-        rows,
-        sortLabel: SORT_LABELS[s.key] || s.key,
-        sortOrder: s.order === 'desc' ? 'Descending' : 'Ascending',
-        filtersMeta,
-        generatedOn: today,
-      })
-    } catch (error) {
-      printingRef.current = false
-      announceFeedback({ kind: 'error', title: 'Print', message: error?.message || 'The report could not be prepared for printing.' })
+      return await service.allRows(query)
+    } finally {
+      setBusy(null)
     }
   }
-  const lookups = useResource('hr-contractor-employee-lookups', (signal) =>
-    service.getLookups({ signal }),
-  )
-  const requiredDataFailure =
-    lookups.status === 'error' &&
-    (lookups.error?.code === 'ABORTED' || isGlobalDataLoadFailure(lookups.error))
-  const report = insight(lookups.data ?? EMPTY_LOOKUPS)
-  const reportPage = (
-    <InsightReport
-      variant="employee-report"
-      title={T.title}
-      heading={I.heading}
-      breadcrumb={T.breadcrumb}
-      resourceKey="hr-contractor-employees"
-      list={list}
-      validate={validate}
-      empty={I.empty}
-      initial={INITIAL}
-      fields={report.fields}
-      columns={COLUMNS}
-      cards={report.cards}
-      groups={startGroups}
-      summary={summary}
-      defaultSort={{ key: 'employee_number', order: 'asc' }}
-      numberOf={(row) => row.employeeNumber || row.name || COMMON_TEXT.dash}
-      rowKey={(row) =>
-        row.empId ||
-        `${row.employeeNumber}:${row.name}:${row.contractorNumber}:${row.startDate}`
-      }
-      requiredDataFailure={requiredDataFailure}
-      onPrint={handlePrint}
-      onRetryRequiredData={lookups.reload}
-    />
-  )
-  const printPortal = printData
-    ? createPortal(
-        <div className="zrv-hr-er-print-cover">
-          <EmployeeReportPrintSheet {...printData} />
-        </div>,
-        document.body,
-      )
-    : null
+  const exportColumns = (all) => {
+    const numbers = new Map(all.map((row, index) => [row, index + 1]))
+    return COLUMNS.map((column) => ({
+      label: column.label,
+      value: (row) => (column.key === 'index' ? numbers.get(row) : valueOf(column, row)),
+    }))
+  }
+  const exportCsv = async () => {
+    try {
+      const all = await loadAll(T.exporting)
+      downloadCsv(all, exportColumns(all), csvFileName(ran).replace(/\.csv$/, ''))
+      setNotice({ kind: 'success', message: T.exported(all.length), details: [] })
+    } catch (error) {
+      setNotice({ kind: 'error', message: error?.message || T.exportFailed, details: [] })
+    }
+  }
+  const exportPdf = async () => {
+    try {
+      const all = await loadAll(T.exporting)
+      printPdf(all, exportColumns(all), T.title)
+    } catch (error) {
+      setNotice({ kind: 'error', message: error?.message || T.exportFailed, details: [] })
+    }
+  }
+  const printAll = async () => {
+    try {
+      const all = await loadAll(T.printing)
+      flushSync(() => setPrintRows(all))
+      window.print()
+    } catch (error) {
+      setNotice({ kind: 'error', message: error?.message || T.exportFailed, details: [] })
+    }
+  }
 
-  if (requiredDataFailure) return <>{reportPage}{printPortal}</>
   return (
-    <ResourceState
-      resource={lookups}
-      label={COMMON_TEXT.loadingLookups}
-      empty="Employee report filters are unavailable."
-      isEmpty={() => false}
-    >
-      {() => (
-        <>
-          {reportPage}
-          {printPortal}
-        </>
+    <>
+      <header className="zrv-ir-head">
+        <div className="zrv-ir-head__title">
+          <nav aria-label="Breadcrumb">
+            <ol className="zrv-ir-crumb">
+              {T.breadcrumb.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ol>
+          </nav>
+          <h1 className="zrv-hr-title">{T.title}</h1>
+          <p className="zrv-hr-sub">{T.subtitle}</p>
+        </div>
+        <div className="zrv-ir-head__actions">
+          <button
+            type="button"
+            className="zrv-ir-btn"
+            onClick={() => navigate('/dashboard')}
+            title={T.tools.home}
+          >
+            <OrvexaIcon name="house" size={16} />
+            <span>{T.tools.home}</span>
+          </button>
+          <button
+            type="button"
+            className="zrv-ir-btn"
+            onClick={exportCsv}
+            disabled={!ready || !total || Boolean(busy)}
+            title={T.tools.export}
+          >
+            <OrvexaIcon name="download" size={16} />
+            <span>{T.tools.export}</span>
+          </button>
+          <button
+            type="button"
+            className="zrv-ir-btn"
+            onClick={exportPdf}
+            disabled={!ready || !total || Boolean(busy)}
+            title={T.tools.exportPdf}
+          >
+            <OrvexaIcon name="file-text" size={16} />
+            <span>{T.tools.exportPdf}</span>
+          </button>
+          <button
+            type="button"
+            className="zrv-ir-btn"
+            onClick={printAll}
+            disabled={!ready || Boolean(busy)}
+            title={T.tools.print}
+          >
+            <OrvexaIcon name="printer" size={16} />
+            <span>{T.tools.print}</span>
+          </button>
+        </div>
+      </header>
+
+      <Feedback feedback={notice} onDismiss={() => setNotice(null)} />
+      {busy && (
+        <p className="zrv-admin-state" role="status">
+          {busy}
+        </p>
       )}
-    </ResourceState>
+      <section className="zrv-ir-card" aria-labelledby="er-filter-title">
+        <header className="zrv-ir-card__head">
+          <span className="zrv-hr-bubble">
+            <OrvexaIcon name="sliders-horizontal" size={18} />
+          </span>
+          <div>
+            <h2 id="er-filter-title">{T.setup.title}</h2>
+            <p className="zrv-hr-sub">{T.setup.desc}</p>
+          </div>
+        </header>
+        <form
+          className="zrv-ir-filters zrv-ir-filters--plain"
+          onSubmit={(event) => {
+            event.preventDefault()
+            run()
+          }}
+        >
+          <label className="zrv-ir-field" htmlFor="er-dept">
+            <span>{T.setup.department}</span>
+            <select
+              id="er-dept"
+              value={params.department}
+              onChange={(event) =>
+                setParams((value) => ({ ...value, department: event.target.value }))
+              }
+            >
+              <option value={ALL_DEPARTMENTS}>{T.summary.all}</option>
+              {departments.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="zrv-ir-field" htmlFor="er-from">
+            <span>{T.setup.from}</span>
+            <input
+              id="er-from"
+              type="date"
+              value={params.from}
+              required
+              aria-invalid={errors.from ? 'true' : undefined}
+              aria-describedby={errors.from ? 'er-from-error' : undefined}
+              onChange={(event) => {
+                const value = event.target.value
+                setParams((current) => ({ ...current, from: value }))
+                setErrors((current) => ({ ...current, from: undefined }))
+              }}
+            />
+            {errors.from && (
+              <small id="er-from-error" className="zrv-auth-field-error">
+                {errors.from}
+              </small>
+            )}
+          </label>
+          <label className="zrv-ir-field" htmlFor="er-to">
+            <span>{T.setup.to}</span>
+            <input
+              id="er-to"
+              type="date"
+              value={params.to}
+              required
+              aria-invalid={errors.to ? 'true' : undefined}
+              aria-describedby={errors.to ? 'er-to-error' : undefined}
+              onChange={(event) => {
+                const value = event.target.value
+                setParams((current) => ({ ...current, to: value }))
+                setErrors((current) => ({ ...current, to: undefined }))
+              }}
+            />
+            {errors.to && (
+              <small id="er-to-error" className="zrv-auth-field-error">
+                {errors.to}
+              </small>
+            )}
+          </label>
+          <div className="zrv-ir-filters__actions">
+            <button type="submit" className="zrv-ir-btn zrv-ir-btn--primary">
+              <OrvexaIcon name="chart-column" size={15} /> {T.setup.run}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {report.status === 'error' && (
+        <div className="zrv-admin-panel">
+          <ResourceState resource={report} label={T.loading} empty={T.table.noData}>
+            {() => null}
+          </ResourceState>
+        </div>
+      )}
+
+      {report.status !== 'error' && (
+        <section
+          className="zrv-ir-card zrv-ir-stream"
+          aria-labelledby="er-table-title"
+          aria-busy={loading || undefined}
+        >
+          <header className="zrv-ir-card__head">
+            <h2 id="er-table-title">
+              {T.title}{' '}
+              <small>
+                {ran.department === ALL_DEPARTMENTS
+                  ? T.summary.all
+                  : departmentName(ran.department)}{' '}
+                · {enDate(ran.from)} – {enDate(ran.to)} ·{' '}
+                {loading ? T.loading : T.table.count(view.length, total)}
+              </small>
+            </h2>
+          </header>
+          {loading ? (
+            <ContentSkeleton
+              variant="table"
+              label={T.loading}
+              pageChrome={false}
+              stats={false}
+              tableChrome={false}
+              columns={COLUMNS.length}
+              rows={8}
+            />
+          ) : (
+            <>
+              <div
+                className="zrv-ir-tablewrap"
+                tabIndex={0}
+                role="region"
+                aria-label={T.table.caption}
+              >
+                <table className="zrv-ir-table zrv-report-table">
+                  <caption className="zrv-hr-sr">{T.table.caption}</caption>
+                  <thead>
+                    <tr>
+                      {COLUMNS.map((column) => (
+                        <th
+                          key={column.key}
+                          scope="col"
+                          className={column.numeric ? 'zrv-hr-is-num' : undefined}
+                          aria-sort={
+                            sort.key === column.key
+                              ? sort.direction > 0
+                                ? 'ascending'
+                                : 'descending'
+                              : column.sort
+                                ? 'none'
+                                : undefined
+                          }
+                        >
+                          {column.sort ? (
+                            <button type="button" onClick={() => sortBy(column.key)}>
+                              {column.label}
+                              <OrvexaIcon
+                                name={
+                                  sort.key !== column.key
+                                    ? 'chevrons-up-down'
+                                    : sort.direction > 0
+                                      ? 'chevron-up'
+                                      : 'chevron-down'
+                                }
+                                size={13}
+                              />
+                            </button>
+                          ) : (
+                            column.label
+                          )}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {view.map((row, index) => (
+                      <tr key={row.employeeNumber} style={{ '--i': index }}>
+                        {COLUMNS.map((column) => (
+                          <td
+                            key={column.key}
+                            className={column.numeric ? 'zrv-hr-is-num' : undefined}
+                          >
+                            {column.key === 'index'
+                              ? printRows
+                                ? index + 1
+                                : current * PAGE_SIZE + index + 1
+                              : valueOf(column, row)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                    {!view.length && (
+                      <tr>
+                        <td colSpan={COLUMNS.length} className="zrv-hr-rp-empty">
+                          {total ? T.table.empty : T.table.noData}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <ReportPager
+                page={current + 1}
+                pages={pages}
+                total={total}
+                label={T.title}
+                onPage={(next) => setPage(next - 1)}
+              />
+            </>
+          )}
+        </section>
+      )}
+    </>
   )
 }

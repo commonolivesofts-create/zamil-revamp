@@ -2830,8 +2830,8 @@ paths:
         point in [dateFrom, dateTo]: joined on or before dateTo and not terminated before dateFrom.
         `department`, `status` and the period form the scope; `data.summary` holds the KPIs and
         chart data of the whole scope. `search`, `nationality`, `ageBand` and `flagged` narrow
-        only `data.rows`, which are then sorted and paged. The national ID is never returned,
-        only `hasNationalId`. Requires `HR.PERIODWISE_EMPLOYEES:VIEW`.
+        only `data.rows`, which are then sorted and paged. The rows match the CI3 HR Employee
+        report, including the national ID as stored. Requires `HR.CONTRACTOR_EMPLOYEES:VIEW`.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: dateFrom, in: query, required: true, schema: { type: string, format: date } }
@@ -2924,6 +2924,7 @@ paths:
                             position: { type: string }
                             departmentCode: { type: [string, 'null'] }
                             departmentName: { type: string }
+                            nationalId: { type: [string, 'null'] }
                             hasNationalId: { type: boolean }
                             startDate: { type: string, format: date }
                             endDate: { type: [string, 'null'], format: date }
@@ -2987,7 +2988,7 @@ paths:
       summary: Departments for the report filter
       description: >-
         Distinct ORGANIZATION_ID and DEPARTMENT of XX_DIGI_EMP_MASTER. Requires
-        `HR.PERIODWISE_EMPLOYEES:VIEW`. No query parameters are accepted.
+        `HR.CONTRACTOR_EMPLOYEES:VIEW`. No query parameters are accepted.
       security: [{ sessionCookie: [] }]
       responses:
         '200':

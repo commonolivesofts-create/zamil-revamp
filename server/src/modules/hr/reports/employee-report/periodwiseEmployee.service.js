@@ -59,6 +59,8 @@ export function deriveRow(row, { dateTo }, today) {
     position: row.position ?? '',
     departmentCode: row.departmentCode ?? null,
     departmentName: row.departmentName ?? '',
+    nationalId:
+      row.nationalId === null || row.nationalId === undefined ? null : String(row.nationalId),
     hasNationalId: Boolean(row.hasNationalId),
     startDate: row.startDate,
     endDate: row.endDate ?? null,

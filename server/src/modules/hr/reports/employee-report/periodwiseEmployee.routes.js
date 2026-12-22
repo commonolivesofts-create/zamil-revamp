@@ -3,12 +3,13 @@ import { validate } from '../../../../middleware/validate.js';
 import { createPeriodwiseEmployeeController } from './periodwiseEmployee.controller.js';
 import { emptyQuerySchema, reportQuerySchema } from './periodwiseEmployee.validation.js';
 
-// Registered in the client module registry (HR.PERIODWISE_EMPLOYEES); read-only, VIEW only.
-const PERIODWISE_EMPLOYEES = 'HR.PERIODWISE_EMPLOYEES';
+// CI3 HR Employee report (XX_DIGI_EMP_MASTER); authorized by the existing Employee report
+// permission resource (HR.CONTRACTOR_EMPLOYEES), read-only VIEW only.
+const EMPLOYEE_REPORT = 'HR.CONTRACTOR_EMPLOYEES';
 
 /**
- * Periodwise Employees report, mounted at /api/v1/hr/reports/periodwise-employees. Read-only:
- * every route requires an authenticated session and HR.PERIODWISE_EMPLOYEES:VIEW (re-evaluated
+ * CI3 HR Employee report, mounted at /api/v1/hr/reports/periodwise-employees. Read-only:
+ * every route requires an authenticated session and HR.CONTRACTOR_EMPLOYEES:VIEW (re-evaluated
  * in Oracle per request). Validation runs after authorization. The lookup is declared first.
  */
 export function createPeriodwiseEmployeeRouter({
@@ -17,11 +18,7 @@ export function createPeriodwiseEmployeeRouter({
   authenticate,
 }) {
   const controller = createPeriodwiseEmployeeController({ periodwiseEmployeeService });
-  const read = (query) => [
-    authenticate,
-    authorize(PERIODWISE_EMPLOYEES, 'VIEW'),
-    validate({ query }),
-  ];
+  const read = (query) => [authenticate, authorize(EMPLOYEE_REPORT, 'VIEW'), validate({ query })];
   const router = Router();
 
   router.use((_req, res, next) => {

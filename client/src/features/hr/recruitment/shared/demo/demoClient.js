@@ -591,6 +591,7 @@ export function createDemoClient({
         position: row.position,
         departmentCode: row.departmentCode,
         departmentName: names[row.departmentCode] ?? '',
+        nationalId: row.nationalId ?? null,
         hasNationalId: Boolean(row.nationalId),
         startDate: row.startDate,
         endDate: row.endDate,

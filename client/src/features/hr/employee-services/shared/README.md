@@ -32,7 +32,7 @@ shown pages get their data. Each follows the same rule.
 | ----------------------------------- | ---------------------------------------------------------------------------- | ------------ | ----------- | -------------------------------------------------------- |
 | `VITE_FEATURE_HR_RECRUITMENT`       | Whether the onboarding pages (orientation, probation, employee report) exist | shown        | hidden      | shown in development builds, hidden in production builds |
 | `VITE_FEATURE_HR_EMPLOYEE_SERVICES` | Whether these three screens and their list views exist                       | shown        | hidden      | shown in development builds, hidden in production builds |
-| `VITE_HR_RECRUITMENT_DEMO`          | Data source of the recruitment screens that still use the demo adapter       | demo adapter | `apiClient` | demo in development builds, API in production builds     |
+| `VITE_HR_RECRUITMENT_DEMO`          | No longer used: all HR recruitment screens use the authenticated API         | N/A          | N/A         | N/A                                                      |
 | `VITE_HR_EMPLOYEE_SERVICES_DEMO`    | Legacy demo mode for remaining employee service screens                      | demo adapter | `apiClient` | demo in development builds, API in production builds     |
 
 - **Visibility** uses the registry's `enabledBy` mechanism. Every entry of the session-only module

@@ -189,7 +189,6 @@ const REQ = 'HR.REQUISITIONS'
 const INTERVIEW = 'HR.INTERVIEW_ASSESSMENTS'
 const OFFER = 'HR.EMPLOYMENT_OFFERS'
 const PROBATION = 'HR.PROBATION_EVALUATIONS'
-const CONTRACTOR_EMPLOYEES = 'HR.CONTRACTOR_EMPLOYEES'
 const PERSONNEL_RECORD_CHANGES = 'HR.PERSONNEL_RECORD_CHANGES'
 const TRANSFER_REQUESTS = 'HR.TRANSFER_REQUESTS'
 const ARABIC_SALARY_CERTIFICATES = 'HR.SALARY_CERTIFICATES_AR'
@@ -419,24 +418,12 @@ const HR_RECRUITMENT_ROUTES = [
   },
   {
     id: 'hr-employee-report',
-    path: '/hr/reports/contractor-employees',
+    path: '/hr/reports/employee',
     label: 'Employee report',
     icon: 'users',
     section: HR,
     subgroup: 'hr-reports',
-    permission: `${CONTRACTOR_EMPLOYEES}:VIEW`,
-    requiresMfa: false,
-    implemented: false,
-    enabledBy: HR_SWITCH,
-  },
-  {
-    id: 'hr-periodwise-report',
-    path: '/hr/reports/periodwise-employees',
-    label: 'Periodwise employees',
-    icon: 'chart-column',
-    section: HR,
-    subgroup: 'hr-reports',
-    permission: 'HR.PERIODWISE_EMPLOYEES:VIEW',
+    permission: 'HR.CONTRACTOR_EMPLOYEES:VIEW',
     requiresMfa: false,
     implemented: false,
     enabledBy: HR_SWITCH,

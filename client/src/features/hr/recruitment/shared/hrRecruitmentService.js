@@ -2,9 +2,6 @@
 // backend contracts without changing server-owned schemas or workflows.
 // Relative imports keep this module loadable by the Node-native tests.
 import { ApiError, apiClient } from '../../../../services/api/apiClient.js'
-import { createListReadLimit } from '../../../../services/api/listReadLimit.js'
-import { hrRecruitmentConfig } from './hrRecruitmentConfig.js'
-import { createLazyClient } from '../../../../services/api/lazyClient.js'
 import { postCounts } from '../../../../services/api/listCounts.js'
 import { readAllPages } from '../../../../services/api/readAllPages.js'
 import {
@@ -29,7 +26,6 @@ const INTERVIEWS_BASE = '/hr/interview-assessments'
 const OFFERS_BASE = '/hr/employment-offers'
 const PROBATION_BASE = '/hr/probation-evaluations'
 const ORIENTATION_BASE = '/hr/orientation-trainings'
-const CONTRACTOR_EMPLOYEES_BASE = '/hr/contractor-employees'
 const OFFER_ALLOWANCE_TYPES = Object.freeze({
   housing: 'housing',
   transport: 'transportation',
@@ -1682,114 +1678,6 @@ export function createOrientationService({ client }) {
   })
 }
 
-export function createEmployeeReportService({ client }) {
-  // The report's overview and breakdown issue many filtered list requests
-  // together. Keep them from exhausting the shared LOW Oracle pool.
-  const runListRead = createListReadLimit(4)
-  // Legacy XX_CON_EMPLOYEE_INFO rows may lack an id, employee number, name, contractor or
-  // status, and some have EMP_ID 0; they are listed with empty values instead of failing the
-  // whole page (the id is only a row key here). A value that is present must be well-formed.
-  const LEGACY_ID = /^[0-9]{1,19}$/
-  const readEmployee = (item) => {
-    if (
-      !item ||
-      typeof item !== 'object' ||
-      (item.emp_id != null && !LEGACY_ID.test(String(item.emp_id))) ||
-      (item.status != null && !['Active', 'Inactive'].includes(item.status))
-    ) {
-      throw new ApiError('The server returned an unexpected employee report row.', {
-        code: 'INVALID_RESPONSE',
-      })
-    }
-    return Object.freeze({
-      empId: item.emp_id == null ? '' : String(item.emp_id),
-      employeeNumber: String(item.employee_number ?? ''),
-      name: String(item.employee_name ?? ''),
-      division: String(item.division ?? ''),
-      iqamah: Number(item.iqamah),
-      department: String(item.department ?? ''),
-      productionSection: String(item.prod_dep ?? ''),
-      directBoss: String(item.direct_boss ?? ''),
-      directBossId: item.direct_boss_id == null ? '' : String(item.direct_boss_id),
-      jobId: item.job == null ? '' : String(item.job),
-      jobTitle: String(item.job_title ?? ''),
-      place: String(item.place ?? ''),
-      replacement: item.replacement == null ? '' : String(item.replacement),
-      rate: Number(item.rate ?? 0),
-      startDate: String(item.start_date ?? ''),
-      endDate: String(item.end_date ?? ''),
-      status: item.status ?? '',
-      ajeer: Boolean(item.ajeer),
-      sfda: Boolean(item.sfda),
-      blacklist: Boolean(item.blacklist),
-      remark: String(item.remark ?? ''),
-      contractorNumber: String(item.con_number ?? ''),
-      contractorName: String(item.con_name ?? ''),
-      createdAt: item.creation_date ?? null,
-      updatedAt: item.updated_date ?? null,
-    })
-  }
-  return Object.freeze({
-    async getLookups({ signal } = {}) {
-      const names = ['divisions', 'departments', 'contractors']
-      const results = await Promise.all(
-        names.map((name) =>
-          client.get(`${CONTRACTOR_EMPLOYEES_BASE}/lookups/${name}`, {
-            signal,
-          }),
-        ),
-      )
-      const valid = results.map((result) => Array.isArray(result.data))
-      if (valid.some((ok) => !ok))
-        throw new ApiError('The server returned unexpected employee report filters.', {
-          code: 'INVALID_RESPONSE',
-        })
-      const [divisions, departments, contractors] = results.map((result) =>
-        result.data.map((item) =>
-          Object.freeze({
-            value: String(item.value),
-            label: String(item.label),
-          }),
-        ),
-      )
-      return Object.freeze({
-        divisions: Object.freeze(divisions),
-        departments: Object.freeze(departments),
-        contractors: Object.freeze(contractors),
-      })
-    },
-    async list(params = {}, { signal } = {}) {
-      const result = await runListRead(
-        () =>
-          client.get(CONTRACTOR_EMPLOYEES_BASE, {
-            params: query({
-              division: params.division,
-              department: params.department,
-              contractor_number: params.contractorNumber,
-              status: params.status,
-              date_from: params.dateFrom,
-              date_to: params.dateTo,
-              page: params.page ?? 1,
-              limit: params.limit ?? 50,
-              sort: params.sort ?? 'employee_number',
-              order: params.order ?? 'asc',
-            }),
-            signal,
-          }),
-        signal,
-      )
-      if (!Array.isArray(result.data) || !result.pagination)
-        throw new ApiError('The server returned an unexpected employee report.', {
-          code: 'INVALID_RESPONSE',
-        })
-      return Object.freeze({
-        items: Object.freeze(result.data.map(readEmployee)),
-        pagination: result.pagination,
-      })
-    },
-  })
-}
-
 const PROBATION_RESULTS = Object.freeze(['ACCEPTABLE', 'NOT_ACCEPTABLE'])
 
 export function createProbationService({ client }) {
@@ -2153,49 +2041,32 @@ export function createReportService({ client }) {
   })
 }
 
-// The one switch between demo data and the real API.
-// Demo adapter: loaded only when demo mode is on (a separate chunk), see lazyClient.js.
-const createDemoClient = () =>
-  createLazyClient(() => import('./demo/demoClient.js').then((mod) => mod.createDemoClient()))
-
-export function selectClient({ demo, api = apiClient, createDemo = createDemoClient } = {}) {
-  return demo ? createDemo() : api
-}
-
-// `onboardingClient` serves the session-only report, legacy suggestions and
-// employee search. Orientation, probation and the three recruitment forms use
-// authenticated API clients.
+// All HR recruitment screens, including the Employee report, use the
+// authenticated API (real database data).
 export function createHrRecruitmentServices({
   client,
   requisitionClient = client,
   interviewClient = client,
   offerClient = client,
-  onboardingClient = client,
   probationClient = client,
   orientationClient = client,
 }) {
   return Object.freeze({
     client,
-    onboardingClient,
-    // All recruitment forms use the authenticated API, including in dev.
     requisitions: createBackendRequisitionService({
       client: requisitionClient,
     }),
     interviews: createInterviewService({ client: interviewClient }),
     offers: createOfferService({ client: offerClient }),
-    // Suggestions/report lookup and employee search remain on the onboarding adapter.
     orientations: createOrientationService({ client: orientationClient }),
-    employeeReport: createEmployeeReportService({ client }),
     probations: createProbationService({ client: probationClient }),
-    reports: createReportService({ client: onboardingClient }),
+    reports: createReportService({ client }),
   })
 }
 
-// The demo adapter cannot see the session, so the signed-in user's name is
-// passed to it for the server-assigned "scheduled by" and "prepared by"
-// values. The real API takes them from the session; this is a no-op for any
-// client without `identify`.
-export function identifyDemoUser(name, client = hrRecruitmentServices.onboardingClient) {
+// Kept for the shared form loader: the real API takes the signed-in user from
+// the session, so this is a no-op for any client without `identify`.
+export function identifyDemoUser(name, client = apiClient) {
   client.identify?.(typeof name === 'string' && name.trim() ? name.trim() : null)
 }
 
@@ -2204,10 +2075,7 @@ export const hrRecruitmentServices = createHrRecruitmentServices({
   requisitionClient: apiClient,
   interviewClient: apiClient,
   offerClient: apiClient,
-  onboardingClient: selectClient({ demo: hrRecruitmentConfig.demo }),
   probationClient: apiClient,
   orientationClient: apiClient,
 })
-// The onboarding screens show a "Demo data" badge while they use the demo adapter.
-export const hrRecruitmentDemo = hrRecruitmentConfig.demo
 export const attachmentsSupported = true

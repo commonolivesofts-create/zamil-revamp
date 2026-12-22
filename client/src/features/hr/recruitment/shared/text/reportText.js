@@ -3,7 +3,7 @@
 
 export const REPORT_TEXT = Object.freeze({
   title: 'Employee Report',
-  subtitle: 'Review contractor employee records by department and contract dates.',
+  subtitle: 'Review employee records by department and joining period.',
   breadcrumb: Object.freeze(['Human resources', 'Reports']),
   tools: Object.freeze({
     label: 'Report actions',
@@ -32,54 +32,6 @@ export const REPORT_TEXT = Object.freeze({
     THIS_YEAR: 'This year',
     LAST_12_MONTHS: 'Last 12 months',
     SINCE_2000: 'Since 2000',
-  }),
-  // The Employee report on the insight layout.
-  insight: Object.freeze({
-    heading: 'Employees',
-    empty: 'No employees match these filters.',
-    filters: Object.freeze({
-      department: 'Department',
-      contractor: 'Contractor',
-      from: 'Started from',
-      to: 'Ended by',
-    }),
-    dateOrder: 'The end date must be on or after the start date.',
-    overview: Object.freeze({
-      workforce: 'Workforce',
-      employees: 'contract employees',
-      active: 'Active',
-      inactive: 'Inactive',
-      activeShare: (share) => `${share}% active`,
-      departments: 'Top departments',
-      contractors: 'Top contractors',
-      more: (count) => `+${count} more`,
-    }),
-    breakdown: 'Started',
-    columns: Object.freeze({
-      number: 'Employee no.',
-      name: 'Employee name',
-      division: 'Division',
-      department: 'Department',
-      contractor: 'Contractor',
-      start: 'Start date',
-      end: 'End date',
-      status: 'Status',
-    }),
-    facts: Object.freeze({
-      iqamah: 'Iqamah',
-      section: 'Production section',
-      job: 'Job title',
-      boss: 'Direct boss',
-      place: 'Place',
-      replacement: 'Replacement',
-      rate: 'Rate',
-      ajeer: 'Ajeer',
-      sfda: 'SFDA',
-      blacklist: 'Blacklist',
-      remark: 'Remark',
-      yes: 'Yes',
-      no: 'No',
-    }),
   }),
   loading: 'report',
   kpis: Object.freeze({
@@ -159,9 +111,9 @@ export const REPORT_TEXT = Object.freeze({
   }),
   columns: Object.freeze({
     index: '#',
-    employeeNumber: 'Emp no',
+    employeeNumber: 'Emp No',
     name: 'Name',
-    birthDate: 'Birth date',
+    birthDate: 'Employee Birth Date',
     age: 'Age',
     nationality: 'Nationality',
     job: 'Job',
@@ -171,7 +123,7 @@ export const REPORT_TEXT = Object.freeze({
     startDate: 'Start',
     years: 'Years',
     endDate: 'End',
-    leavingReason: 'Leaving reason',
+    leavingReason: 'Leaving Reason',
   }),
   flags: Object.freeze({
     BIRTH_DATE: 'Birth date looks wrong',
@@ -206,5 +158,5 @@ export const REPORT_TEXT = Object.freeze({
   }),
 })
 
-// The Periodwise Employees report shares the report vocabulary above. The API returns only
+// The Employee report (CI3 HR report) shares the report vocabulary above. The API returns only
 // whether a national ID is on file, never the number.

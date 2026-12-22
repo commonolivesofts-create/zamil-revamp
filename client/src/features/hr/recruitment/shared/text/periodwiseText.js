@@ -5,8 +5,8 @@ import { REPORT_TEXT } from './reportText.js'
 
 export const PERIODWISE_TEXT = Object.freeze({
   ...REPORT_TEXT,
-  title: 'Periodwise Employees',
-  subtitle: 'Employees attached to a department at any point in a period, with KPIs and charts.',
+  title: 'Employee report',
+  subtitle: 'Periodwise Employee Under Department',
   table: Object.freeze({
     ...REPORT_TEXT.table,
     searchPlaceholder: 'Search name, emp no, job, department',

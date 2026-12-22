@@ -52,7 +52,6 @@ import {
   ProbationPage,
   ProbationReportPage,
   EmployeeReportPage,
-  PeriodwiseEmployeesPage,
   RecordChangePage,
   RecordChangeRequestsPage,
   TransferPage,
@@ -348,14 +347,9 @@ export const router = createBrowserRouter([
                     element: <ProbationPage />,
                   },
                   {
-                    path: 'hr/reports/contractor-employees',
+                    path: 'hr/reports/employee',
                     handle: { routeId: 'hr-employee-report' },
                     element: <EmployeeReportPage />,
-                  },
-                  {
-                    path: 'hr/reports/periodwise-employees',
-                    handle: { routeId: 'hr-periodwise-report' },
-                    element: <PeriodwiseEmployeesPage />,
                   },
                   {
                     path: 'hr/employee-services/record-change',

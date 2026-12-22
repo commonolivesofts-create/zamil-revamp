@@ -587,141 +587,21 @@ test('orientation service uses the employee setup, skills, list and draft save e
   assert.equal(record.lines[0].orientationDays, '1')
 })
 
-test('employee report service uses the contractor employee lookup and paginated list contracts', async () => {
-  const row = {
-    emp_id: '31',
-    employee_number: '4001',
-    employee_name: 'Sample Contractor Employee',
-    division: '300000003618177',
-    iqamah: 123456789,
-    department: 'Production',
-    prod_dep: '2',
-    direct_boss: 'Sample Manager',
-    direct_boss_id: '71',
-    job: '81',
-    job_title: 'Operator',
-    place: 'Plant',
-    replacement: null,
-    rate: 30,
-    start_date: '2026-01-01',
-    end_date: null,
-    status: 'Active',
-    ajeer: false,
-    sfda: true,
-    blacklist: false,
-    remark: null,
-    con_number: 500,
-    con_name: 'Sample Contractor',
-    creation_date: '2026-01-01T00:00:00Z',
-    updated_date: null,
-  }
-  const { fetchImpl, calls } = recordingFetch((url) => {
-    if (url.endsWith('/lookups/divisions'))
-      return success([{ value: '300000003618177', label: 'AAP BU' }])
-    if (url.endsWith('/lookups/departments'))
-      return success([
-        { value: 'ALL', label: 'ALL' },
-        { value: 'Production', label: 'Production' },
-      ])
-    if (url.endsWith('/lookups/contractors'))
-      return success([{ value: '500', label: 'Sample Contractor' }])
-    if (url.includes('/hr/contractor-employees?'))
-      return success([row], 200, {
-        pagination: {
-          page: 2,
-          limit: 50,
-          total: 51,
-          totalPages: 2,
-          hasNextPage: false,
-          hasPreviousPage: true,
-        },
-      })
-    throw new Error(`Unexpected request: ${url}`)
-  })
-  const services = createHrRecruitmentServices({
-    client: createApiClient({ baseUrl: '/api/v1', fetchImpl }),
-  })
-  const lookups = await services.employeeReport.getLookups()
-  assert.equal(lookups.contractors[0].value, '500')
-  const report = await services.employeeReport.list({
-    division: 'ALL',
-    department: 'Production',
-    contractorNumber: '500',
-    status: 'Active',
-    dateFrom: '2026-01-01',
-    dateTo: '2026-12-31',
-    page: 2,
-  })
-  assert.deepEqual(
-    [report.items[0].empId, report.items[0].contractorName, report.items[0].sfda],
-    ['31', 'Sample Contractor', true],
-  )
-  assert.deepEqual(report.pagination, {
-    page: 2,
-    limit: 50,
-    total: 51,
-    totalPages: 2,
-    hasNextPage: false,
-    hasPreviousPage: true,
-  })
-  assert.equal(
-    calls.at(-1).url,
-    '/api/v1/hr/contractor-employees?division=ALL&department=Production&contractor_number=500&status=Active&date_from=2026-01-01&date_to=2026-12-31&page=2&limit=50&sort=employee_number&order=asc',
-  )
-})
-
-test('employee report page always sends both dates, in order', async () => {
+test('employee report page is the CI3 HR employee master report, with no contractor data', async () => {
   const page = (
     await read('../src/features/hr/reports/employee-report/EmployeeReportPage.jsx')
   ).replace(/\s+/g, ' ')
-  // Blank dates are the legacy "Since 2000" period up to today; the API requires both.
-  assert.match(page, /dateFrom: dateFrom \|\| SINCE, dateTo: dateTo \|\| businessToday\(\)/)
-  assert.match(page, /dateTo: dateFrom && dateTo && dateTo < dateFrom \? I\.dateOrder : ''/)
-  assert.match(page, /<InsightReport [^>]*validate=\{validate\}/)
-  const insight = await read(`${FEATURE}shared/components/InsightReport.jsx`)
-  assert.match(
-    insight,
-    /const found = Object\.fromEntries\(\s*Object\.entries\(validate\?\.\(draft\) \?\? \{\}\)[\s\S]*?if \(Object\.keys\(found\)\.length\)/,
-  )
-})
-
-test('employee report service lists incomplete legacy rows and rejects malformed values', async () => {
-  const legacy = {
-    emp_id: null,
-    employee_number: null,
-    employee_name: 'Sample Contractor Employee',
-    status: null,
-    con_number: 500,
-  }
-  const listWith = (row) => {
-    const { fetchImpl } = recordingFetch(() =>
-      success([row], 200, {
-        pagination: {
-          page: 1,
-          limit: 50,
-          total: 1,
-          totalPages: 1,
-          hasNextPage: false,
-          hasPreviousPage: false,
-        },
-      }),
-    )
-    return createHrRecruitmentServices({
-      client: createApiClient({ baseUrl: '/api/v1', fetchImpl }),
-    }).employeeReport.list({ dateFrom: '2025-02-11', dateTo: '2026-02-11', page: 1 })
-  }
-  const report = await listWith(legacy)
-  assert.deepEqual(
-    [report.items[0].empId, report.items[0].employeeNumber, report.items[0].status],
-    ['', '', ''],
-  )
-  assert.equal((await listWith({ ...legacy, emp_id: '0' })).items[0].empId, '0')
-  for (const bad of [{ emp_id: '-1' }, { emp_id: '1.5' }, { status: 'Pending' }]) {
-    await assert.rejects(
-      listWith({ ...legacy, ...bad }),
-      (error) => error.code === 'INVALID_RESPONSE',
-    )
-  }
+  assert.match(page, /service\.periodwiseEmployees\(/)
+  assert.match(page, /service\.departments\(\{ signal \}\)/)
+  assert.equal(/contractor/i.test(page), false)
+  const text = await read('../src/features/hr/recruitment/shared/text/periodwiseText.js')
+  assert.match(text, /title: 'Employee report'/)
+  const service = await read('../src/features/hr/recruitment/shared/hrRecruitmentService.js')
+  assert.equal(/employeeReport\s*:/.test(service), false)
+  assert.equal(/contractor-employees/.test(service), false)
+  const registry = await read('../src/config/registry/modules/hrForms.module.js')
+  assert.match(registry, /id: 'hr-employee-report',\s*path: '\/hr\/reports\/employee'/)
+  assert.equal(/contractor-employees/.test(registry), false)
 })
 
 // ------------------------------------------------------------ static checks
@@ -1531,10 +1411,9 @@ test('report: contract, service request and the demo adapter', async () => {
   )
   assert.equal(page.rows.length, 2)
   assert.equal(typeof page.summary.total, 'number')
-  assert.equal(
-    page.rows.some((row) => 'nationalId' in row),
-    false,
-    'the contract has no national ID number',
+  assert.ok(
+    page.rows.every((row) => 'nationalId' in row),
+    'the contract carries the national ID as stored',
   )
 
   // The reader rejects duplicates, bad dates, unknown flags and a missing summary.
@@ -1638,20 +1517,19 @@ test('report: contract, service request and the demo adapter', async () => {
   )
 })
 
-test('report page: outside the flow, server rows and summary, column chooser, side panel and export', async () => {
+test('report page: outside the flow, server rows and CI3 employee columns, export', async () => {
   assert.equal(
     RECRUITMENT_FLOW.some((item) => item.path.includes('/reports/')),
     false,
     'the report is not part of the flow',
   )
   const page = (
-    await read('../src/features/hr/reports/employee-report/PeriodwiseEmployeesPage.jsx')
+    await read('../src/features/hr/reports/employee-report/EmployeeReportPage.jsx')
   ).replace(/\s+/g, ' ')
   assert.equal(/<FlowNav|<RecruitmentShell/.test(page), false)
-  assert.match(
-    page,
-    /<RecruitmentHeader title=\{T\.title\} subtitle=\{T\.subtitle\} breadcrumb=\{T\.breadcrumb\} demo=\{hrRecruitmentDemo\} \/>/,
-  )
+  assert.match(page, /<header className="zrv-ir-head">/, 'survey-style report header')
+  assert.match(page, /zrv-ir-head__actions/, 'report actions are in the header row')
+  assert.doesNotMatch(page, /hrRecruitmentDemo|demo=/, 'the report uses the real API, not demo data')
   assert.match(
     page,
     /service\.departments\(\{ signal \}\)/,
@@ -1668,33 +1546,20 @@ test('report page: outside the flow, server rows and summary, column chooser, si
     /runReport|summarise\(|filterRows|sortRows|groupCount|hrRecruitmentServices\.lookups/,
     'no client-side report computation',
   )
-  assert.doesNotMatch(page, /(row|open).nationalId/, 'no national ID value is shown')
   assert.match(
     page,
-    /aria-sort=\{\s*sort\.key === column\.key \? \(?sort\.direction > 0 \? 'ascending' : 'descending'\)? : column\.sort \? 'none' : undefined\s*\}/,
+    /\{ key: 'position', label: C\.position, sort: true \}/,
+    'Position is visible',
   )
   assert.match(
     page,
-    /\{ key: 'position', label: C\.position, sort: true, hidden: true \}/,
-    'Position hidden by default',
-  )
-  assert.match(page, /event\.key === 'Escape' && columnMenu/, 'Escape closes the column chooser')
-  assert.match(
-    page,
-    /<Dialog title=\{open\.name\} onClose=\{\(\) => setOpen\(null\)\}>/,
-    'the side panel is the shared dialog (focus trap, Escape)',
+    /\{ key: 'nationalId', label: C\.nationalId, show: \(row\) => row\.nationalId \?\? '' \}/,
+    'the national ID is shown as in CI3',
   )
   assert.match(
     page,
     /downloadCsv\(all, exportColumns\(all\)/,
     'CSV goes through the shared report export',
-  )
-  assert.match(
-    await readFile(
-      new URL('../src/features/hr/recruitment/shared/reportExport.js', import.meta.url),
-      'utf8',
-    ),
-    /new Blob\(\[withBom\(csv\)\], \{ type: ['"]text\/csv;charset=utf-8['"] \}\)/,
   )
   for (const key of [
     'employeeNumber',
@@ -1705,7 +1570,7 @@ test('report page: outside the flow, server rows and summary, column chooser, si
     'jobTitle',
     'departmentName',
     'position',
-    'hasNationalId',
+    'nationalId',
     'startDate',
     'years',
     'endDate',
@@ -1733,7 +1598,6 @@ const HR_SWITCHED_IDS = [
   'hr-probation-report',
   'hr-probation-record',
   'hr-employee-report',
-  'hr-periodwise-report',
 ]
 
 test('HR visibility switch: true, false, unset in development and unset in production', () => {
@@ -1806,17 +1670,9 @@ test('orientation, probation and employee report use backend HR permissions', ()
   }).find((route) => route.id === 'hr-employee-report')
   assert.equal(employeeReport.permission, 'HR.CONTRACTOR_EMPLOYEES:VIEW')
   assert.equal(employeeReport.implemented, true)
-  assert.equal(findAppRoute('/hr/reports/contractor-employees')?.id, 'hr-employee-report')
-  const periodwise = resolveNavigationEntries(registry.entries, {
-    [SWITCH]: 'true',
-  }).find((route) => route.id === 'hr-periodwise-report')
-  assert.equal(periodwise.permission, 'HR.PERIODWISE_EMPLOYEES:VIEW')
-  assert.equal(periodwise.implemented, true)
-  assert.equal(
-    findAppRoute('/hr/reports/periodwise-employees')?.id,
-    'hr-periodwise-report',
-    'each report link opens its own page',
-  )
+  assert.equal(findAppRoute('/hr/reports/employee')?.id, 'hr-employee-report')
+  assert.equal(findAppRoute('/hr/reports/contractor-employees'), null)
+  assert.equal(findAppRoute('/hr/reports/periodwise-employees'), null)
   const probation = resolveNavigationEntries(registry.entries, {
     [SWITCH]: 'true',
   }).find((route) => route.id === 'hr-probation')

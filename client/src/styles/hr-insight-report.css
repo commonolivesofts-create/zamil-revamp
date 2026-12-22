@@ -721,6 +721,14 @@
   border-radius: var(--ir-radius);
   background: var(--zrv-hr-glass);
 }
+/* A filter form inside its own card: the card already draws the frame, so the
+   fields carry no second border, nested radius or background. */
+.zrv-ir-filters--plain {
+  padding: 0 16px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
 .zrv-ir-field {
   display: flex;
   flex-direction: column;
