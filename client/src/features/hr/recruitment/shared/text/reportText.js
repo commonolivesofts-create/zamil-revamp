@@ -27,6 +27,8 @@ export const REPORT_TEXT = Object.freeze({
     quick: 'Quick periods',
     run: 'Run report',
     cancel: 'Cancel',
+    search: 'Search',
+    clearSearch: 'Clear search',
   }),
   ranges: Object.freeze({
     THIS_YEAR: 'This year',

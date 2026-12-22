@@ -2,7 +2,7 @@
 import { beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import * as repository from '../src/modules/hr/reports/employee-report/periodwiseEmployee.repository.js';
+import * as repository from '../src/modules/hr/reports/employee-report/employeeReport.repository.js';
 import { createAuthStore, testAuthConfig } from './helpers/authFakes.js';
 import { installRbac, signIn } from './helpers/rbacFakes.js';
 
@@ -105,7 +105,7 @@ const EMPLOYEES = [
   },
 ];
 
-// Same scope semantics as the SQL in periodwiseEmployee.repository.js.
+// Same scope semantics as the SQL in employeeReport.repository.js.
 function fakeRepository(calls) {
   return {
     async listScope(_connection, binds) {
@@ -143,7 +143,7 @@ function setup() {
   };
   const viewer = person('E-VIEW', 'Vera Example');
   const nobody = person('E-NONE', 'Nora Example');
-  const resource = rbac.addResource(rbac.addModule('HR'), 'CONTRACTOR_EMPLOYEES');
+  const resource = rbac.addResource(rbac.addModule('HR'), 'EMPLOYEE_REPORT');
   const role = rbac.addRole('EMPLOYEE_REPORT_VIEW_TEST');
   rbac.grant(role, rbac.addPermission(resource, 'VIEW'));
   rbac.assign(viewer, role);
@@ -157,14 +157,14 @@ function setup() {
       auditRepository: store.auditRepository,
       authorizationRepository: store.authorizationRepository,
       rbacRepository: store.rbacRepository,
-      periodwiseEmployeeRepository: fakeRepository(calls),
-      periodwiseToday: () => TODAY,
+      employeeReportRepository: fakeRepository(calls),
+      employeeReportToday: () => TODAY,
     },
   });
   return { store, viewer, nobody, app, calls };
 }
 
-describe('periodwise employees report API', () => {
+describe('employee report API', () => {
   let f;
   let viewer;
   let nobody;
@@ -176,7 +176,7 @@ describe('periodwise employees report API', () => {
   const get = (path, session = viewer) =>
     request(f.app).get(`${BASE}${path}`).set('Cookie', session.cookie);
 
-  it('requires a session and HR.CONTRACTOR_EMPLOYEES:VIEW on both routes', async () => {
+  it('requires a session and HR.EMPLOYEE_REPORT:VIEW on both routes', async () => {
     assert.equal((await request(f.app).get(`${BASE}?${PERIOD}`)).status, 401);
     for (const path of [`?${PERIOD}`, '/lookups/departments']) {
       const res = await get(path, nobody);
@@ -362,7 +362,7 @@ describe('periodwise employees report API', () => {
   });
 });
 
-describe('periodwise employees repository SQL', () => {
+describe('employee report repository SQL', () => {
   it('binds every value, selects the national ID and returns date-only strings', async () => {
     const statements = [];
     const connection = {

@@ -337,7 +337,7 @@ export const DEMO_EMPLOYEES = Object.freeze(
   ].map((item) => Object.freeze(item)),
 )
 
-// Periodwise Employees: a seeded (repeatable) set of fictional employees over
+// Employee report: a seeded (repeatable) set of fictional employees over
 // the demo departments, with leavers, missing national IDs, 60+ employees and
 // one implausible birth date so every flag and KPI has data.
 const REPORT_JOBS = Object.freeze({

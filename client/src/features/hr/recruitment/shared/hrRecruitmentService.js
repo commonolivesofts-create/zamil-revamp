@@ -1990,11 +1990,11 @@ export function createProbationService({ client }) {
   })
 }
 
-// Periodwise Employees: every employee attached to the department (or all departments) at any
+// Employee report: every employee attached to the department (or all departments) at any
 // point in [dateFrom, dateTo]. The server derives age, service and flags, pages the rows and
 // returns the KPIs and chart data of the full scope (period, department, status) as `summary`.
-const PERIODWISE_BASE = `${HR_REPORTS_BASE}/periodwise-employees`
-export const PERIODWISE_PAGE_SIZE = 25
+const EMPLOYEE_REPORT_BASE = `${HR_REPORTS_BASE}/periodwise-employees`
+export const EMPLOYEE_REPORT_PAGE_SIZE = 25
 const EXPORT_PAGE_SIZE = 100
 const EXPORT_MAX_PAGES = 200
 
@@ -2012,21 +2012,21 @@ export function createReportService({ client }) {
       sortBy: filters.sortBy,
       sortDir: filters.sortDir,
       page: filters.page ?? 1,
-      pageSize: filters.pageSize ?? PERIODWISE_PAGE_SIZE,
+      pageSize: filters.pageSize ?? EMPLOYEE_REPORT_PAGE_SIZE,
     })
-  const periodwiseEmployees = async (filters, { signal } = {}) =>
-    readReport(await client.get(PERIODWISE_BASE, { params: params(filters), signal }))
+  const employeeReport = async (filters, { signal } = {}) =>
+    readReport(await client.get(EMPLOYEE_REPORT_BASE, { params: params(filters), signal }))
   return Object.freeze({
-    periodwiseEmployees,
+    employeeReport,
     async departments({ signal } = {}) {
-      const { data } = await client.get(`${PERIODWISE_BASE}/lookups/departments`, { signal })
+      const { data } = await client.get(`${EMPLOYEE_REPORT_BASE}/lookups/departments`, { signal })
       return readReportDepartments(data)
     },
     // Every row of the filtered set (CSV export and printing); pages after the first are read a
     // few at a time.
     async allRows(filters, { signal } = {}) {
       const rows = await readAllPages(
-        (page) => periodwiseEmployees({ ...filters, page, pageSize: EXPORT_PAGE_SIZE }, { signal }),
+        (page) => employeeReport({ ...filters, page, pageSize: EXPORT_PAGE_SIZE }, { signal }),
         {
           itemsOf: (result) => result.rows,
           maxPages: EXPORT_MAX_PAGES,

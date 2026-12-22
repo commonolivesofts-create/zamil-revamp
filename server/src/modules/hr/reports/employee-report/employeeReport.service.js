@@ -1,10 +1,10 @@
 import { POOLS, withConnection as defaultWithConnection } from '../../../../database/oracle.js';
 import { cachedLookup } from '../../../../shared/cache/cachedLookup.js';
 import { utcTodayIso } from '../../../../shared/utils/date.js';
-import * as defaultRepository from './periodwiseEmployee.repository.js';
-import { AGE_BANDS } from './periodwiseEmployee.validation.js';
+import * as defaultRepository from './employeeReport.repository.js';
+import { AGE_BANDS } from './employeeReport.validation.js';
 
-// Report rules (formerly computed in the browser, client report/periodwiseModel.js).
+// Report rules (formerly computed in the browser, client employeeReportModel.js).
 export const RETIREMENT_AGE = 60;
 export const MINIMUM_AGE = 16;
 export const SAUDI = 'Saudi';
@@ -229,7 +229,7 @@ export function sortItems(items, sortBy, sortDir) {
     .map(([item]) => item);
 }
 
-export function createPeriodwiseEmployeeService({
+export function createEmployeeReportService({
   repository = defaultRepository,
   withConnection = defaultWithConnection,
   today = utcTodayIso,
@@ -255,7 +255,7 @@ export function createPeriodwiseEmployeeService({
       };
       const scope = await cachedLookup(
         scopeCache,
-        `periodwise:${day}:${JSON.stringify(filters)}`,
+        `employee-report:${day}:${JSON.stringify(filters)}`,
         () => read((connection) => repository.listScope(connection, filters)),
       );
       const items = scope.map((row) => deriveRow(row, query, day));

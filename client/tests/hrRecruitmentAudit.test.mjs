@@ -706,6 +706,7 @@ test('HR registry modules and resources match the Oracle catalogue exactly', asy
         TRANSFER_REQUESTS: 'Transfer Request Form',
         PERSONNEL_RECORD_CHANGES: 'Personnel Record Change',
         CONTRACTOR_EMPLOYEES: 'Employee report',
+        EMPLOYEE_REPORT: 'Employee report',
         PROBATION_EVALUATIONS: 'Probation Evaluation Form',
         ORIENTATION_TRAININGS: 'Orientation Training Form',
       },
@@ -725,6 +726,6 @@ test('HR registry modules and resources match the Oracle catalogue exactly', asy
   }
   const orientation = byCode.HR.resources.find((item) => item.code === 'ORIENTATION_TRAININGS')
   assert.ok(orientation.actions.includes('MANAGE_LINES'))
-  const periodwise = byCode.HR.resources.find((item) => item.code === 'PERIODWISE_EMPLOYEES')
-  assert.deepEqual([...periodwise.actions], ['VIEW'], 'the report is read-only')
+  const employeeReport = byCode.HR.resources.find((item) => item.code === 'EMPLOYEE_REPORT')
+  assert.deepEqual([...employeeReport.actions], ['VIEW'], 'the report is read-only')
 })

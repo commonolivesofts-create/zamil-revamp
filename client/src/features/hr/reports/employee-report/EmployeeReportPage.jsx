@@ -6,9 +6,9 @@ import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
 import { Feedback, ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { COMMON_TEXT } from '../../recruitment/shared/text/commonText.js'
-import { PERIODWISE_TEXT as T } from '../../recruitment/shared/text/periodwiseText.js'
+import { EMPLOYEE_REPORT_TEXT as T } from '../../recruitment/shared/text/employeeReportText.js'
 import {
-  PERIODWISE_PAGE_SIZE as PAGE_SIZE,
+  EMPLOYEE_REPORT_PAGE_SIZE as PAGE_SIZE,
   hrRecruitmentServices,
 } from '../../recruitment/shared/hrRecruitmentService.js'
 import { businessToday, enDate } from '../../recruitment/shared/hrFormat.js'
@@ -17,15 +17,16 @@ import { downloadCsv, printPdf } from '../../recruitment/shared/reportExport.js'
 import {
   ALL_DEPARTMENTS,
   csvFileName,
+  filterRows,
   quickRanges,
   validateParams,
-} from './periodwiseModel.js'
+} from './employeeReportModel.js'
 import '@/styles/hr-recruitment.css'
 import '@/styles/hr-insight-report.css'
 import '@/styles/report-table.css'
 
 // CI3 HR Employee report (reports/employee) over XX_DIGI_EMP_MASTER. The table columns and
-// periodwise scope match the CI3 screen; only the UI is modern.
+// employee-report scope matches the CI3 screen; only the UI is modern.
 const service = hrRecruitmentServices.reports
 const C = T.columns
 const COLUMNS = Object.freeze([
@@ -57,7 +58,7 @@ const COLUMNS = Object.freeze([
 const valueOf = (column, row) => (column.show ? column.show(row) : (row[column.key] ?? ''))
 
 export default function EmployeeReportPage() {
-  const departments = useResource('hr-periodwise-departments', (signal) =>
+  const departments = useResource('hr-employee-report-departments', (signal) =>
     service.departments({ signal }),
   )
   return (
@@ -86,6 +87,7 @@ function Report({ departments }) {
     department: ALL_DEPARTMENTS,
     from: quickRanges(today).SINCE_2000[0],
     to: today,
+    search: '',
   })
   const departmentName = (code) => departments.find((item) => item.code === code)?.name ?? code
   const [params, setParams] = useState(initial)
@@ -107,10 +109,17 @@ function Report({ departments }) {
     sortBy: sort.key,
     sortDir: sort.direction > 0 ? 'asc' : 'desc',
   }
+  const searching = Boolean(ran.search.trim())
   const report = useResource(
-    `hr-employee-report:${version}:${JSON.stringify(query)}:${page}`,
+    searching ? null : `hr-employee-report:${version}:${JSON.stringify(query)}:${page}`,
     (signal) =>
-      service.periodwiseEmployees({ ...query, page: page + 1, pageSize: PAGE_SIZE }, { signal }),
+      service.employeeReport({ ...query, page: page + 1, pageSize: PAGE_SIZE }, { signal }),
+    { keepPreviousData: true },
+  )
+  // When searching, load all rows once for the run so matches on any page are found.
+  const allReport = useResource(
+    searching ? `hr-employee-report-all:${version}:${JSON.stringify(query)}` : null,
+    (signal) => service.allRows(query, { signal }),
     { keepPreviousData: true },
   )
 
@@ -124,19 +133,34 @@ function Report({ departments }) {
     const found = validateParams(params)
     setErrors(found)
     if (Object.keys(found).length) return
-    setRan({ ...params })
+    setRan({ ...params, search: params.search.trim() })
     setVersion((value) => value + 1)
     setPage(0)
     setNotice(null)
   }
 
-  const loading = report.status === 'loading' || Boolean(report.refreshing) || Boolean(report.stale)
-  const ready = report.status === 'ready' && !loading
-  const rows = ready ? report.data.rows : []
-  const pagination = ready ? report.data.pagination : null
-  const total = pagination?.total ?? 0
-  const pages = Math.max(1, pagination?.totalPages ?? 1)
+  const activeReport = searching ? allReport : report
+  const loading =
+    activeReport.status === 'loading' ||
+    Boolean(activeReport.refreshing) ||
+    Boolean(activeReport.stale)
+  const ready = activeReport.status === 'ready' && !loading
+
+  let allMatched = []
+  if (ready) {
+    allMatched = searching
+      ? filterRows(allReport.data ?? [], { search: ran.search })
+      : (report.data?.rows ?? [])
+  }
+  const total = searching ? allMatched.length : (report.data?.pagination?.total ?? 0)
+  const pages = Math.max(
+    1,
+    searching ? Math.ceil(total / PAGE_SIZE) : (report.data?.pagination?.totalPages ?? 1),
+  )
   const current = Math.min(page, pages - 1)
+  const rows = searching
+    ? allMatched.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE)
+    : allMatched
   const view = printRows ?? rows
 
   const sortBy = (key) => {
@@ -163,7 +187,7 @@ function Report({ departments }) {
   }
   const exportCsv = async () => {
     try {
-      const all = await loadAll(T.exporting)
+      const all = searching ? allMatched : await loadAll(T.exporting)
       downloadCsv(all, exportColumns(all), csvFileName(ran).replace(/\.csv$/, ''))
       setNotice({ kind: 'success', message: T.exported(all.length), details: [] })
     } catch (error) {
@@ -172,7 +196,7 @@ function Report({ departments }) {
   }
   const exportPdf = async () => {
     try {
-      const all = await loadAll(T.exporting)
+      const all = searching ? allMatched : await loadAll(T.exporting)
       printPdf(all, exportColumns(all), T.title)
     } catch (error) {
       setNotice({ kind: 'error', message: error?.message || T.exportFailed, details: [] })
@@ -180,7 +204,7 @@ function Report({ departments }) {
   }
   const printAll = async () => {
     try {
-      const all = await loadAll(T.printing)
+      const all = searching ? allMatched : await loadAll(T.printing)
       flushSync(() => setPrintRows(all))
       window.print()
     } catch (error) {
@@ -326,6 +350,33 @@ function Report({ departments }) {
                 {errors.to}
               </small>
             )}
+          </label>
+          <label className="zrv-ir-field zrv-ir-field--search" htmlFor="er-search">
+            <span>{T.setup.search}</span>
+            <span className="zrv-ir-search">
+              <OrvexaIcon name="search" size={16} />
+              <input
+                id="er-search"
+                type="text"
+                value={params.search}
+                onChange={(event) => setParams((p) => ({ ...p, search: event.target.value }))}
+                placeholder="Search by emp no or name"
+                aria-label={T.setup.search}
+                autoComplete="off"
+                spellCheck={false}
+              />
+              {params.search ? (
+                <button
+                  type="button"
+                  className="zrv-ir-search__clear"
+                  onClick={() => setParams((p) => ({ ...p, search: '' }))}
+                  aria-label={T.setup.clearSearch}
+                  title={T.setup.clearSearch}
+                >
+                  <OrvexaIcon name="x" size={14} />
+                </button>
+              ) : null}
+            </span>
           </label>
           <div className="zrv-ir-filters__actions">
             <button type="submit" className="zrv-ir-btn zrv-ir-btn--primary">

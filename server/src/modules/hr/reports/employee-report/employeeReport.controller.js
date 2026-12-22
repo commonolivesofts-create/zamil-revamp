@@ -1,9 +1,9 @@
 import { sendPaginated, sendSuccess } from '../../../../shared/responses/apiResponse.js';
 
-export function createPeriodwiseEmployeeController({ periodwiseEmployeeService }) {
+export function createEmployeeReportController({ employeeReportService }) {
   return {
     async report(req, res) {
-      const { items, total, summary } = await periodwiseEmployeeService.report(req.query);
+      const { items, total, summary } = await employeeReportService.report(req.query);
       // The summary describes the whole scope, so it travels inside data next to this page's rows.
       sendPaginated(
         res,
@@ -12,7 +12,7 @@ export function createPeriodwiseEmployeeController({ periodwiseEmployeeService }
       );
     },
     async departments(_req, res) {
-      sendSuccess(res, await periodwiseEmployeeService.departments());
+      sendSuccess(res, await employeeReportService.departments());
     },
   };
 }

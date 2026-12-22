@@ -180,7 +180,7 @@ const PRE_REGISTRY_ROUTES = [
   },
 ]
 
-// HR forms use backend-owned resource permissions; the periodwise report
+// HR forms use backend-owned resource permissions; the employee report
 // remains session-only. All are switched by VITE_FEATURE_HR_RECRUITMENT.
 const HR = 'human-resources'
 const EMPLOYEE_SERVICES = 'hr-employee-services'
@@ -423,7 +423,7 @@ const HR_RECRUITMENT_ROUTES = [
     icon: 'users',
     section: HR,
     subgroup: 'hr-reports',
-    permission: 'HR.CONTRACTOR_EMPLOYEES:VIEW',
+    permission: 'HR.EMPLOYEE_REPORT:VIEW',
     requiresMfa: false,
     implemented: false,
     enabledBy: HR_SWITCH,

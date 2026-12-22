@@ -6,13 +6,13 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
 test('employee report is the CI3 HR employee master report with no contractor data', () => {
   const page = read('../src/features/hr/reports/employee-report/EmployeeReportPage.jsx')
-  const text = read('../src/features/hr/recruitment/shared/text/periodwiseText.js')
+  const text = read('../src/features/hr/recruitment/shared/text/employeeReportText.js')
   const registry = read('../src/config/registry/modules/hrForms.module.js')
   const router = read('../src/app/router.jsx')
   const service = read('../src/features/hr/recruitment/shared/hrRecruitmentService.js')
 
   // The CI3 reports/employee screen (XX_DIGI_EMP_MASTER) is the Employee report.
-  assert.match(page, /service\.periodwiseEmployees\(/)
+  assert.match(page, /service\.employeeReport\(/)
   assert.match(page, /TO_DEPARTMENT|departmentName/)
   assert.match(page, /className="zrv-ir-table zrv-report-table"/, 'the shared report table')
   assert.match(page, /className="zrv-hr zrv-hr--report zrv-ir"/, 'shares the insight-report tokens')
@@ -30,11 +30,11 @@ test('employee report is the CI3 HR employee master report with no contractor da
   for (const source of [page, text, router, service]) {
     assert.equal(/contractor/i.test(source), false)
   }
+  assert.match(registry, /code: 'EMPLOYEE_REPORT'[\s\S]*?id: 'hr-employee-report'/)
   assert.equal(/contractor-employees/.test(registry), false)
   assert.equal(/path: '\/hr\/reports\/periodwise-employees'/.test(registry), false)
   assert.equal(/hr\/reports\/periodwise-employees/.test(router), false)
   assert.equal(existsSync(new URL('../src/features/hr/reports/employee-report/EmployeeReportPage.jsx', import.meta.url)), true)
-  assert.equal(existsSync(new URL('../src/features/hr/reports/employee-report/PeriodwiseEmployeesPage.jsx', import.meta.url)), false)
   assert.equal(
     existsSync(new URL('../src/features/hr/reports/employee-report/EmployeeReportPrintSheet.jsx', import.meta.url)),
     false,

@@ -223,10 +223,14 @@ export default defineModule({
       ],
     },
     {
-      // Existing Employee report resource; also authorizes the CI3 HR Employee report API.
       code: 'CONTRACTOR_EMPLOYEES',
       name: 'Employee report',
       actions: ['VIEW', 'CREATE', 'UPDATE', 'DELETE'],
+    },
+    {
+      code: 'EMPLOYEE_REPORT',
+      name: 'Employee report',
+      actions: ['VIEW'],
       navigation: [
         {
           id: 'hr-employee-report',
@@ -239,12 +243,6 @@ export default defineModule({
           enabledBy: { env: 'VITE_FEATURE_HR_RECRUITMENT' },
         },
       ],
-    },
-    {
-      code: 'PERIODWISE_EMPLOYEES',
-      name: 'Periodwise Employees',
-      // Read-only report resource kept for the Oracle RBAC catalogue match; no menu entry.
-      actions: ['VIEW'],
     },
     {
       code: 'PROBATION_EVALUATIONS',

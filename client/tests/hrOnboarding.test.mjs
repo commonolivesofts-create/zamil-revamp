@@ -1,5 +1,5 @@
 // HR onboarding screens of the hr-recruitment feature: Orientation Schedule
-// (form 1101), Probation Evaluation (form 1064) and the Periodwise Employees
+// (form 1101), Probation Evaluation (form 1064) and the Employee Report
 // report. Business rules, response contracts, services over the shared API
 // client (mocked transport), the owner-approved in-memory demo adapter and
 // static checks of the JSX. No backend, Oracle or browser storage is used.
@@ -90,7 +90,7 @@ import {
   withBom,
   yearlyFlow,
   yearsBetween,
-} from '../src/features/hr/reports/employee-report/periodwiseModel.js'
+} from '../src/features/hr/reports/employee-report/employeeReportModel.js'
 import { createDemoReportRows } from '../src/features/hr/recruitment/shared/demo/demoData.js'
 import { SESSION_TOKEN, recordingFetch, success } from './helpers/http.mjs'
 
@@ -591,13 +591,13 @@ test('employee report page is the CI3 HR employee master report, with no contrac
   const page = (
     await read('../src/features/hr/reports/employee-report/EmployeeReportPage.jsx')
   ).replace(/\s+/g, ' ')
-  assert.match(page, /service\.periodwiseEmployees\(/)
+  assert.match(page, /service\.employeeReport\(/)
   assert.match(page, /service\.departments\(\{ signal \}\)/)
   assert.equal(/contractor/i.test(page), false)
-  const text = await read('../src/features/hr/recruitment/shared/text/periodwiseText.js')
+  const text = await read('../src/features/hr/recruitment/shared/text/employeeReportText.js')
   assert.match(text, /title: 'Employee report'/)
   const service = await read('../src/features/hr/recruitment/shared/hrRecruitmentService.js')
-  assert.equal(/employeeReport\s*:/.test(service), false)
+  assert.match(service, /employeeReport\s*[:,=]/)
   assert.equal(/contractor-employees/.test(service), false)
   const registry = await read('../src/config/registry/modules/hrForms.module.js')
   assert.match(registry, /id: 'hr-employee-report',\s*path: '\/hr\/reports\/employee'/)
@@ -686,7 +686,7 @@ test('fictional demo data: every demo person follows the "Sample …" pattern; n
         'common',
         'flow',
         'report',
-        'periodwise',
+        'employeeReport',
         'probation',
         'picker',
         'orientation',
@@ -1115,7 +1115,7 @@ test('probation page connects to backend supported fields', async () => {
   assert.match(text, /officialAr:/)
 })
 
-// ------------------------------------------------------------ periodwise employees report
+// ------------------------------------------------------------ employee report
 
 const PERIOD = Object.freeze({
   department: ALL_DEPARTMENTS,
@@ -1353,7 +1353,7 @@ test('report: parameters, quick ranges and CSV with a UTF-8 BOM', () => {
   assert.equal(withBom('a').length, 2)
   assert.equal(
     csvFileName({ department: 'ALL', from: '2026-01-01', to: '2026-06-30' }),
-    'periodwise_employees_ALL_2026-01-01_2026-06-30.csv',
+    'employee_report_ALL_2026-01-01_2026-06-30.csv',
   )
   assert.equal(PAGE_SIZE, 25)
 })
@@ -1394,7 +1394,7 @@ test('report: contract, service request and the demo adapter', async () => {
       csrfStore: createCsrfStore(),
     }),
   })
-  const page = await services.reports.periodwiseEmployees({
+  const page = await services.reports.employeeReport({
     dateFrom: '2026-01-01',
     dateTo: '2026-06-30',
     department: '103',
@@ -1461,7 +1461,7 @@ test('report: contract, service request and the demo adapter', async () => {
     departments.length > 0 && departments.every((item) => /^\d+$/.test(item.code)),
     'numeric codes like ORGANIZATION_ID',
   )
-  const all = await demo.reports.periodwiseEmployees({
+  const all = await demo.reports.employeeReport({
     dateFrom: PERIOD.from,
     dateTo: PERIOD.to,
     pageSize: 100,
@@ -1472,7 +1472,7 @@ test('report: contract, service request and the demo adapter', async () => {
     'the period rule',
   )
   const production = departments.find((item) => item.name === 'Production').code
-  const scoped = await demo.reports.periodwiseEmployees({
+  const scoped = await demo.reports.employeeReport({
     dateFrom: PERIOD.from,
     dateTo: PERIOD.to,
     department: production,
@@ -1484,7 +1484,7 @@ test('report: contract, service request and the demo adapter', async () => {
       scoped.rows.every((row) => row.departmentCode === production && row.active),
   )
   assert.equal(scoped.summary.total, scoped.rows.length, 'status and department scope the summary')
-  const flagged = await demo.reports.periodwiseEmployees({
+  const flagged = await demo.reports.employeeReport({
     dateFrom: PERIOD.from,
     dateTo: PERIOD.to,
     flagged: true,
@@ -1501,14 +1501,14 @@ test('report: contract, service request and the demo adapter', async () => {
   })
   assert.equal(every.length, all.summary.total, 'export and print load every page')
   await assert.rejects(
-    demo.reports.periodwiseEmployees({
+    demo.reports.employeeReport({
       dateFrom: '2026-07-01',
       dateTo: PERIOD.to,
     }),
     (error) => error.status === 400 && error.details[0].field === 'dateTo',
   )
   await assert.rejects(
-    demo.reports.periodwiseEmployees({
+    demo.reports.employeeReport({
       dateFrom: PERIOD.from,
       dateTo: PERIOD.to,
       department: 'PROD',
@@ -1537,7 +1537,7 @@ test('report page: outside the flow, server rows and CI3 employee columns, expor
   )
   assert.match(
     page,
-    /service\.periodwiseEmployees\(\{ \.\.\.query, page: page \+ 1, pageSize: PAGE_SIZE \}, \{ signal \}\)/,
+    /service\.employeeReport\(\{ \.\.\.query, page: page \+ 1, pageSize: PAGE_SIZE \}, \{ signal \}\)/,
     'rows and summary come from the API',
   )
   assert.match(page, /service\.allRows\(query\)/, 'export and print load every filtered row')
@@ -1668,7 +1668,7 @@ test('orientation, probation and employee report use backend HR permissions', ()
   const employeeReport = resolveNavigationEntries(registry.entries, {
     [SWITCH]: 'true',
   }).find((route) => route.id === 'hr-employee-report')
-  assert.equal(employeeReport.permission, 'HR.CONTRACTOR_EMPLOYEES:VIEW')
+  assert.equal(employeeReport.permission, 'HR.EMPLOYEE_REPORT:VIEW')
   assert.equal(employeeReport.implemented, true)
   assert.equal(findAppRoute('/hr/reports/employee')?.id, 'hr-employee-report')
   assert.equal(findAppRoute('/hr/reports/contractor-employees'), null)
