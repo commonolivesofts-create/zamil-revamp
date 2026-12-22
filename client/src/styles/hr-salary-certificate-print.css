@@ -1,6 +1,12 @@
-/* =========================================================
-   Salary Certificate — Approved Print Design
-   ========================================================= */
+@page {
+  size: A4 portrait;
+  margin: 4mm 7mm 5mm;
+}
+
+@page salary-certificate {
+  size: A4 portrait;
+  margin: 4mm 7mm 5mm;
+}
 
 @media screen {
   .zrv-hr-sc-print-cover {
@@ -8,192 +14,18 @@
   }
 }
 
-/* =========================================================
-   A4 Page Configuration
-   ========================================================= */
-
-@page salary-certificate {
-  size: A4 portrait;
-  margin: 8mm;
-
-  @bottom-center {
-    content: counter(page) ' / ' counter(pages);
-    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
-    font-size: 8pt;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: #507966;
-  }
-}
-
-/* =========================================================
-   Print Isolation
-   ========================================================= */
-
-@media print {
-  html:has(.zrv-hr-sc-print-cover),
-  body:has(.zrv-hr-sc-print-cover) {
-    page: salary-certificate !important;
-
-    display: block !important;
-    position: static !important;
-
-    width: auto !important;
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-
-    margin: 0 !important;
-    padding: 0 !important;
-
-    overflow: visible !important;
-    background: #fff !important;
-
-    visibility: visible !important;
-    opacity: 1 !important;
-
-    break-before: auto !important;
-    break-after: auto !important;
-  }
-
-  /* Hide unrelated application elements. */
-  body:has(.zrv-hr-sc-print-cover)
-    *:not(:has(.zrv-hr-sc-print-cover)):not(.zrv-hr-sc-print-cover):not(.zrv-hr-sc-print-cover *) {
-    display: none !important;
-  }
-
-  /* Preserve the printable document's parent hierarchy. */
-  body:has(.zrv-hr-sc-print-cover)
-    *:has(.zrv-hr-sc-print-cover),
-  body:has(.zrv-hr-sc-print-cover)
-    .zrv-hr-sc-print-cover {
-    display: block !important;
-    position: static !important;
-
-    width: auto !important;
-    min-width: 0 !important;
-    max-width: none !important;
-
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-
-    margin: 0 !important;
-    padding: 0 !important;
-
-    overflow: visible !important;
-    transform: none !important;
-    contain: none !important;
-
-    visibility: visible !important;
-    opacity: 1 !important;
-
-    background: #fff !important;
-
-    border: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    outline: 0 !important;
-
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-
-    page: salary-certificate !important;
-
-    break-before: auto !important;
-    break-after: auto !important;
-  }
-
-  /* Restore the dedicated print cover. */
-  body:has(.zrv-hr-sc-print-cover)
-    .zrv-hr-sc-print-cover {
-    width: 100% !important;
-    box-sizing: border-box !important;
-
-    break-inside: auto !important;
-  }
-
-  /* Restore the actual Salary Certificate document. */
-  body:has(.zrv-hr-sc-print-cover)
-    .zrv-hr-sc-print-cover
-    .zrv-hr-sc-print {
-    display: block !important;
-    position: static !important;
-
-    visibility: visible !important;
-    opacity: 1 !important;
-
-    width: 100% !important;
-    max-width: none !important;
-
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-
-    margin: 0 !important;
-
-    overflow: visible !important;
-    box-sizing: border-box !important;
-
-    page: salary-certificate !important;
-
-    break-before: auto !important;
-    break-after: auto !important;
-
-    print-color-adjust: exact !important;
-    -webkit-print-color-adjust: exact !important;
-  }
-
-  /* Restore printable content and disable animations. */
-  .zrv-hr-sc-print-cover *,
-  .zrv-hr-sc-print-cover *::before,
-  .zrv-hr-sc-print-cover *::after {
-    visibility: visible !important;
-
-    animation: none !important;
-    transition: none !important;
-  }
-
-  .zrv-hr-sc-print-cover .zrv-hr-sc-print,
-  .zrv-hr-sc-print-cover .zrv-hr-sc-print * {
-    opacity: 1 !important;
-  }
-}
-
-/* =========================================================
-   Document Theme
-   ========================================================= */
-
 .zrv-hr-sc-print {
-  --zrv-sc-emerald: #28634f;
-  --zrv-sc-green: #3d8b6d;
-  --zrv-sc-deep: #154b3b;
-  --zrv-sc-ink: #22332c;
-  --zrv-sc-muted: #5d7a6c;
-  --zrv-sc-sage: #a8bfb2;
-  --zrv-sc-mint: #e7f1eb;
-  --zrv-sc-line: #d9e6dd;
-
-  position: relative;
-
-  max-width: 820px;
-
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 275mm;
   margin: 0 auto;
-  padding: 18px 22px 6px;
-
-  border-top: 4px solid var(--zrv-sc-emerald);
-  border-radius: 0 0 18px 18px;
-
-  background: linear-gradient(
-    180deg,
-    #f4faf6,
-    #fff 240px
-  );
-
-  color: var(--zrv-sc-ink);
-
-  font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
-
+  color: #111;
+  background: #fff;
+  font-family: Arial, Tahoma, sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.24;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }
@@ -204,601 +36,333 @@
   box-sizing: border-box;
 }
 
-.zrv-hr-sc-print p,
 .zrv-hr-sc-print h1,
-.zrv-hr-sc-print h2 {
-  margin: 0;
-}
-
-.zrv-hr-sc-print dl {
-  margin: 0;
-}
-
+.zrv-hr-sc-print h2,
+.zrv-hr-sc-print p,
+.zrv-hr-sc-print dl,
 .zrv-hr-sc-print dd {
   margin: 0;
 }
 
-/* =========================================================
-   Corporate Branding
-   ========================================================= */
-
-.zrv-hr-sc-print__brandrow {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-
-  gap: 16px;
-}
-
-.zrv-hr-sc-print__brand {
-  display: flex;
-  flex-direction: column;
-
-  gap: 1px;
-}
-
-.zrv-hr-sc-print__brand-img {
-  display: block;
-
-  height: 34px;
-  width: auto;
-}
-
-.zrv-hr-sc-print__brand-main {
-  display: block;
-
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-
-  color: var(--zrv-sc-ink);
-}
-
-.zrv-hr-sc-print__brand-sub {
-  display: block;
-
-  font-size: 8.5px;
-  font-weight: 700;
-  letter-spacing: 0.42em;
-
-  color: var(--zrv-sc-muted);
-}
-
-/* =========================================================
-   Organization Information
-   ========================================================= */
-
-.zrv-hr-sc-print__org {
-  display: flex;
+.zrv-hr-sc-print__letterhead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 43mm minmax(0, 1fr);
   align-items: center;
-
-  gap: 7px;
-
-  text-align: end;
+  gap: 5mm;
+  min-height: 18mm;
+  color: #626b70;
 }
 
-.zrv-hr-sc-print__org-icon {
-  width: 30px;
-  height: 30px;
-
-  flex: none;
-}
-
-.zrv-hr-sc-print__org-main {
-  display: block;
-
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-
-  color: var(--zrv-sc-emerald);
-}
-
-.zrv-hr-sc-print__org-sub {
-  display: block;
-
-  font-size: 8px;
+.zrv-hr-sc-print__company-en,
+.zrv-hr-sc-print__company-ar {
+  font-family: 'Times New Roman', serif;
+  font-size: 11pt;
   font-weight: 700;
-  letter-spacing: 0.34em;
-
-  color: var(--zrv-sc-muted);
+  line-height: 1.15;
 }
 
-/* =========================================================
-   Document Title
-   ========================================================= */
-
-.zrv-hr-sc-print__titleblock {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  gap: 14px;
-
-  margin-top: 10px;
+.zrv-hr-sc-print__company-en {
+  text-align: left;
+  white-space: nowrap;
 }
 
-.zrv-hr-sc-print__title h1 {
-  font-size: 34px;
-  font-weight: 800;
-  line-height: 1.1;
-
-  color: var(--zrv-sc-deep);
+.zrv-hr-sc-print__company-ar {
+  text-align: right;
+  white-space: nowrap;
 }
 
-.zrv-hr-sc-print__title-rule {
+.zrv-hr-sc-print__logo {
   display: block;
-
-  width: 120px;
-  height: 4px;
-
-  margin-top: 7px;
-
-  border-radius: 3px;
-
-  background: linear-gradient(
-    90deg,
-    var(--zrv-sc-emerald),
-    var(--zrv-sc-sage)
-  );
-}
-
-[dir='rtl'] .zrv-hr-sc-print__title-rule {
-  background: linear-gradient(
-    270deg,
-    var(--zrv-sc-emerald),
-    var(--zrv-sc-sage)
-  );
-}
-
-.zrv-hr-sc-print__subtitle {
-  margin-top: 7px;
-
-  max-width: 360px;
-
-  font-size: 12px;
-  line-height: 1.5;
-
-  color: var(--zrv-sc-muted);
-}
-
-.zrv-hr-sc-print__illustration {
-  flex: 0 0 280px;
-
-  width: 280px;
+  width: 42mm;
   height: auto;
 }
 
-/* =========================================================
-   Section Headings
-   ========================================================= */
+.zrv-hr-sc-print__header-rule {
+  height: 2px;
+  margin-top: 1mm;
+  border-top: 2px solid #6b9148;
+  border-bottom: 1px solid #a6beb3;
+}
 
-.zrv-hr-sc-print__section-head {
+.zrv-hr-sc-print__date-row {
   display: flex;
-  align-items: center;
-
-  gap: 8px;
-
-  margin: 14px 0 2px;
-
-  color: var(--zrv-sc-emerald);
-
-  break-after: avoid;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8mm;
+  margin-top: 2mm;
+  font-size: 10pt;
 }
 
-.zrv-hr-sc-print__section-head h2 {
-  font-size: 14px;
+.zrv-hr-sc-print__date-row p {
+  white-space: nowrap;
+}
+
+.zrv-hr-sc-print h1 {
+  margin-top: 3mm;
+  color: #007966;
+  font-family: Arial, Tahoma, sans-serif;
+  font-size: 17pt;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  line-height: 1.1;
+  text-align: center;
 }
 
-.zrv-hr-sc-print__head-icon {
-  width: 19px;
-  height: 19px;
-
-  flex: none;
+.zrv-hr-sc-print__recipient {
+  margin-top: 3mm !important;
+  font-size: 10pt;
 }
 
-/* =========================================================
-   Label and Value Fields
-   ========================================================= */
-
-.zrv-hr-sc-print__field {
-  min-width: 0;
+.zrv-hr-sc-print__intro {
+  margin-top: 2mm !important;
+  font-size: 9.5pt;
 }
 
-.zrv-hr-sc-print__field dt {
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-
-  color: var(--zrv-sc-muted);
-}
-
-.zrv-hr-sc-print__field dd {
-  margin-top: 1px;
-
-  font-size: 13.5px;
-  font-weight: 700;
-
-  color: var(--zrv-sc-ink);
-
-  overflow-wrap: anywhere;
-}
-
-/* =========================================================
-   Employee Information
-   ========================================================= */
-
-.zrv-hr-sc-print__info {
-  display: flex;
-  align-items: stretch;
-
-  gap: 14px;
-
-  padding: 12px 16px;
-}
-
-.zrv-hr-sc-print__info-col {
-  display: grid;
-
-  flex: 1 1 0;
-
-  gap: 9px;
-
-  min-width: 0;
-
-  align-content: start;
-}
-
-.zrv-hr-sc-print__info-div {
-  flex: none;
-
-  width: 1px;
-
-  background: var(--zrv-sc-line);
-}
-
-/* =========================================================
-   Salary Table
-   ========================================================= */
-
-.zrv-hr-sc-print__salary-table {
-  overflow: hidden;
-}
-
-.zrv-hr-sc-print__salary {
-  width: 100%;
-
-  border-collapse: collapse;
-
-  font-size: 13px;
-}
-
-.zrv-hr-sc-print__salary th,
-.zrv-hr-sc-print__salary td {
-  padding: 7px 16px;
-}
-
-.zrv-hr-sc-print__salary thead th {
-  background: var(--zrv-sc-mint);
-
-  color: var(--zrv-sc-deep);
-
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-
-  text-align: start;
-}
-
-.zrv-hr-sc-print__salary tbody th {
-  font-weight: 600;
-
-  color: var(--zrv-sc-ink);
-
-  text-align: start;
-
-  border-top: 1px solid var(--zrv-sc-line);
-}
-
-.zrv-hr-sc-print__salary tbody tr:nth-child(even) th,
-.zrv-hr-sc-print__salary tbody tr:nth-child(even) td {
-  background: #f6faf8;
-}
-
-.zrv-hr-sc-print__salary td {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-
-  text-align: end;
-
-  border-top: 1px solid var(--zrv-sc-line);
-}
-
-.zrv-hr-sc-print__salary
-  .zrv-hr-sc-print__amount-col {
-  text-align: end;
-}
-
-.zrv-hr-sc-print__salary tfoot th,
-.zrv-hr-sc-print__salary tfoot td {
-  background: var(--zrv-sc-mint);
-
-  border-top: 2px solid var(--zrv-sc-sage);
-
-  font-size: 14.5px;
-  font-weight: 800;
-
-  color: var(--zrv-sc-deep);
-
-  text-align: start;
-}
-
-.zrv-hr-sc-print__salary tfoot td {
-  text-align: end;
-
-  font-variant-numeric: tabular-nums;
-}
-
-/* =========================================================
-   Date Information
-   ========================================================= */
-
-.zrv-hr-sc-print__dates {
-  display: flex;
-  align-items: stretch;
-
-  gap: 14px;
-
-  padding: 12px 16px;
-}
-
-.zrv-hr-sc-print__date-cell {
-  display: flex;
-
-  flex: 1 1 0;
-
-  align-items: center;
-
-  gap: 10px;
-
-  min-width: 0;
-}
-
-.zrv-hr-sc-print__date-cell small {
-  display: block;
-
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-
-  color: var(--zrv-sc-muted);
-}
-
-.zrv-hr-sc-print__date-cell b {
-  display: block;
-
-  margin-top: 1px;
-
-  font-size: 14.5px;
-  font-weight: 800;
-
-  color: var(--zrv-sc-ink);
-}
-
-.zrv-hr-sc-print__date-icon {
-  width: 26px;
-  height: 26px;
-
-  flex: none;
-}
-
-/* =========================================================
-   Certificate Information
-   ========================================================= */
-
-.zrv-hr-sc-print__meta {
-  display: grid;
-
-  grid-template-columns: 1.6fr 1fr 1.4fr 1fr;
-
-  gap: 10px 16px;
-
-  padding: 11px 16px;
-}
-
-/* =========================================================
-   Certificate Purpose and Official Notes
-   ========================================================= */
-
-.zrv-hr-sc-print__purpose {
-  padding: 11px 16px 12px;
-}
-
-.zrv-hr-sc-print__purpose p {
-  font-size: 12px;
-  line-height: 1.6;
-
-  color: var(--zrv-sc-ink);
-}
-
-.zrv-hr-sc-print__purpose p + p {
-  margin-top: 5px;
-}
-
-/* =========================================================
-   Document Footer
-   ========================================================= */
-
-.zrv-hr-sc-print__footer {
-  position: relative;
-
-  margin-top: 14px;
-
+.zrv-hr-sc-print__section {
+  margin-top: 2mm;
   break-inside: avoid;
 }
 
-.zrv-hr-sc-print__footer-wave {
-  display: block;
-
-  width: 100%;
-  height: 30px;
-}
-
-.zrv-hr-sc-print__footer-row {
+.zrv-hr-sc-print__section h2 {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-
-  gap: 12px;
-
-  margin-top: -15px;
-  padding: 0 12px;
-
-  color: #fff;
-
-  font-size: 9.5px;
-  line-height: 1.25;
+  justify-content: center;
+  min-height: 6.5mm;
+  padding: 0.8mm 2mm;
+  color: #101010;
+  background: #cce4da;
+  font-size: 10pt;
   font-weight: 700;
-  letter-spacing: 0.14em;
-
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  line-height: 1.1;
+  text-align: center;
 }
 
-/* =========================================================
-   Compact A4 Print Formatting
-   ========================================================= */
+.zrv-hr-sc-print__fields {
+  padding: 1.2mm 1mm 0;
+}
+
+.zrv-hr-sc-print__field {
+  display: grid;
+  grid-template-columns: 34% 5% 61%;
+  align-items: baseline;
+  min-height: 5.8mm;
+  font-size: 10.5pt;
+  line-height: 1.15;
+}
+
+.zrv-hr-sc-print__field dt {
+  font-weight: 700;
+  text-align: start;
+}
+
+.zrv-hr-sc-print__colon {
+  color: #007966;
+  text-align: center;
+}
+
+.zrv-hr-sc-print__field dd {
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.zrv-hr-sc-print__bilingual-value,
+.zrv-hr-sc-print__bilingual-lines {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.4mm;
+}
+
+.zrv-hr-sc-print__bilingual-value small,
+.zrv-hr-sc-print__bilingual-lines > span[lang='ar'] {
+  font-size: 8.5pt;
+}
+
+.zrv-hr-sc-print__salary {
+  padding: 1mm 1mm 0;
+}
+
+.zrv-hr-sc-print__salary-row {
+  display: grid;
+  grid-template-columns: 34% 5% 61%;
+  align-items: baseline;
+  min-height: 5.8mm;
+  font-size: 10.5pt;
+  line-height: 1.15;
+}
+
+.zrv-hr-sc-print__salary-row dt {
+  font-weight: 700;
+}
+
+.zrv-hr-sc-print__salary-row .zrv-hr-sc-print__colon {
+  color: #007966;
+  text-align: center;
+}
+
+.zrv-hr-sc-print__salary-row dd {
+  min-width: 0;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.zrv-hr-sc-print__total {
+  font-weight: 700;
+}
+
+.zrv-hr-sc-print__declaration {
+  margin-top: 5mm !important;
+  font-size: 8.5pt;
+  text-align: center;
+}
+
+.zrv-hr-sc-print__signature {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1mm;
+  margin-top: 30mm;
+  font-size: 9.5pt;
+  text-align: center;
+}
+
+.zrv-hr-sc-print__signature-rule {
+  display: block;
+  width: 32mm;
+  height: 0;
+  margin-bottom: 0.4mm;
+  border-top: 1px solid #111;
+}
+
+.zrv-hr-sc-print__signature strong {
+  font-size: 11pt;
+}
+
+.zrv-hr-sc-print__validity {
+  margin-top: 3mm !important;
+  color: #e52323;
+  font-size: 8.5pt;
+  text-align: center;
+}
+
+.zrv-hr-sc-print__footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1.05fr);
+  align-items: stretch;
+  gap: 2mm;
+  width: 112mm;
+  margin-left: auto;
+  margin-top: auto;
+  margin-right: 0;
+  padding-top: 2mm;
+  color: #666;
+  font-size: 6.6pt;
+  line-height: 1.25;
+}
+
+.zrv-hr-sc-print__footer-en,
+.zrv-hr-sc-print__footer-ar {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  text-align: right;
+}
+
+.zrv-hr-sc-print__footer-rule {
+  width: 1px;
+  background: #16864f;
+}
+
+.zrv-hr-sc-print__footer-ar {
+  font-family: Arial, Tahoma, sans-serif;
+}
+
+.zrv-hr-sc-print--bi .zrv-hr-sc-print__field dt,
+.zrv-hr-sc-print--bi .zrv-hr-sc-print__salary-row dt {
+  font-size: 9pt;
+  line-height: 1.1;
+}
+
+.zrv-hr-sc-print--bi .zrv-hr-sc-print__signature {
+  margin-top: 18mm;
+}
 
 @media print {
-  .zrv-hr-sc-print {
-    padding: 10px 4px 2px;
-
-    border-top-width: 3px;
-    border-radius: 0;
+  html:has(.zrv-hr-sc-print-cover),
+  body:has(.zrv-hr-sc-print-cover) {
+    page: salary-certificate !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    visibility: visible !important;
+    opacity: 1 !important;
   }
 
-  .zrv-hr-sc-print__brand-main {
-    font-size: 13px;
+  body:has(.zrv-hr-sc-print-cover)
+    *:not(:has(.zrv-hr-sc-print-cover)):not(.zrv-hr-sc-print-cover):not(.zrv-hr-sc-print-cover *) {
+    display: none !important;
   }
 
-  .zrv-hr-sc-print__brand-sub {
-    font-size: 7.5px;
+  body:has(.zrv-hr-sc-print-cover) *:has(.zrv-hr-sc-print-cover),
+  body:has(.zrv-hr-sc-print-cover) .zrv-hr-sc-print-cover {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    contain: none !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    background: #fff !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    outline: 0 !important;
+    page: salary-certificate !important;
   }
 
-  .zrv-hr-sc-print__org-icon {
-    width: 24px;
-    height: 24px;
+  body:has(.zrv-hr-sc-print-cover) .zrv-hr-sc-print-cover {
+    width: 100% !important;
+    box-sizing: border-box !important;
   }
 
-  .zrv-hr-sc-print__org-main {
-    font-size: 10.5px;
+  body:has(.zrv-hr-sc-print-cover) .zrv-hr-sc-print {
+    display: flex !important;
+    position: static !important;
+    width: 100% !important;
+    height: 275mm !important;
+    min-height: 275mm !important;
+    max-height: 275mm !important;
+    max-width: none !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    page: salary-certificate !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+    break-inside: avoid !important;
+    break-after: avoid-page !important;
   }
 
-  .zrv-hr-sc-print__org-sub {
-    font-size: 7px;
-  }
-
-  .zrv-hr-sc-print__titleblock {
-    margin-top: 7px;
-
-    gap: 10px;
-  }
-
-  .zrv-hr-sc-print__title h1 {
-    font-size: 27px;
-  }
-
-  .zrv-hr-sc-print__title-rule {
-    margin-top: 5px;
-  }
-
-  .zrv-hr-sc-print__subtitle {
-    margin-top: 5px;
-
-    font-size: 11px;
-  }
-
-  .zrv-hr-sc-print__illustration {
-    flex-basis: 230px;
-
-    width: 230px;
-  }
-
-  .zrv-hr-sc-print__section-head {
-    margin-top: 10px;
-  }
-
-  .zrv-hr-sc-print__section-head h2 {
-    font-size: 12.5px;
-  }
-
-  .zrv-hr-sc-print__info {
-    padding: 9px 13px;
-
-    gap: 12px;
-  }
-
-  .zrv-hr-sc-print__info-col {
-    gap: 7px;
-  }
-
-  .zrv-hr-sc-print__field dt {
-    font-size: 10px;
-  }
-
-  .zrv-hr-sc-print__field dd {
-    font-size: 12px;
-  }
-
-  .zrv-hr-sc-print__salary {
-    font-size: 12px;
-  }
-
-  .zrv-hr-sc-print__salary th,
-  .zrv-hr-sc-print__salary td {
-    padding: 5px 13px;
-  }
-
-  .zrv-hr-sc-print__salary tfoot th,
-  .zrv-hr-sc-print__salary tfoot td {
-    font-size: 13px;
-  }
-
-  .zrv-hr-sc-print__dates {
-    padding: 9px 13px;
-  }
-
-  .zrv-hr-sc-print__date-cell b {
-    font-size: 13px;
-  }
-
-  .zrv-hr-sc-print__meta {
-    padding: 8px 13px;
-  }
-
-  .zrv-hr-sc-print__purpose {
-    padding: 8px 13px 9px;
-  }
-
-  .zrv-hr-sc-print__purpose p {
-    font-size: 11px;
-  }
-
-  .zrv-hr-sc-print__footer {
-    margin-top: 10px;
-  }
-
-  .zrv-hr-sc-print__footer-wave {
-    height: 24px;
-  }
-
-  .zrv-hr-sc-print__footer-row {
-    margin-top: -12px;
-
-    font-size: 8.5px;
-    line-height: 1.2;
-
-    padding: 0 10px;
+  .zrv-hr-sc-print-cover *,
+  .zrv-hr-sc-print-cover *::before,
+  .zrv-hr-sc-print-cover *::after {
+    visibility: visible !important;
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
   }
 }
