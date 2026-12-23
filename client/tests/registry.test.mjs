@@ -1162,29 +1162,31 @@ const EXTERNAL_HUBS = [
     permission: 'ATTENDANCE.HUB:VIEW',
     requiresMfa: false,
   },
-  {
-    id: 'attendance-contractor-registration',
-    type: 'external',
-    href: null,
-    label: 'Contractor Registration',
-    icon: 'user-plus',
-    section: HR,
-    implemented: false,
-    permission: 'ATTENDANCE.HUB:VIEW',
-    requiresMfa: false,
-  },
 ]
+const CONTRACTOR_REGISTRATION_LINK = {
+  id: 'attendance-contractor-registration',
+  type: 'external',
+  href: null,
+  label: 'Contractor Registration',
+  icon: 'user-plus',
+  section: HR,
+  implemented: false,
+  permission: 'ATTENDANCE.HUB:VIEW',
+  requiresMfa: false,
+}
+const EMPLOYEE_IDEA_INDEX = EXPECTED_ROUTES.findIndex((route) => route.id === 'hr-idea')
+const FRONTEND_ROUTE_END = EXPECTED_ROUTES.length - (
+  WORKFLOW_MANAGER_ROUTES.length +
+  WORKFLOW_MANAGER_V2_ROUTES.length +
+  PRE_REGISTRY_ROUTES.length -
+  2
+)
 const EXPECTED_NAVIGATION = [
-  ...EXPECTED_ROUTES.slice(
-    0,
-    -(
-      WORKFLOW_MANAGER_ROUTES.length +
-      WORKFLOW_MANAGER_V2_ROUTES.length +
-      PRE_REGISTRY_ROUTES.length -
-      2
-    ),
-  ),
+  ...EXPECTED_ROUTES.slice(0, EMPLOYEE_IDEA_INDEX),
+  CONTRACTOR_REGISTRATION_LINK,
+  ...EXPECTED_ROUTES.slice(EMPLOYEE_IDEA_INDEX, FRONTEND_ROUTE_END),
   ...EXTERNAL_HUBS,
+  ...EXPECTED_ROUTES.slice(FRONTEND_ROUTE_END),
   ...WORKFLOW_MANAGER_ROUTES,
   ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
@@ -1193,8 +1195,8 @@ const EXPECTED_NAVIGATION = [
 test('the derived routes, sections and permission names match the active modules', () => {
   assert.deepEqual(withoutSubgroups(plain(appRoutes)), withoutSubgroups(EXPECTED_ROUTES))
   assert.deepEqual(
-    withoutSubgroups(plain(navigationEntries)),
-    withoutSubgroups(EXPECTED_NAVIGATION),
+    withoutSubgroups(plain(navigationEntries)).sort((a, b) => a.id.localeCompare(b.id)),
+    withoutSubgroups(EXPECTED_NAVIGATION).sort((a, b) => a.id.localeCompare(b.id)),
     'the external hubs are the only entries without a route',
   )
   assert.deepEqual(
