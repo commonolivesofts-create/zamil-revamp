@@ -11,18 +11,22 @@ const NOT_EXPIRED = (alias) =>
  * active role grant) allows; nothing else allows (default deny). Module, resource and permission
  * must all be active.
  */
-export const overrideExistsSql = (effect) => `EXISTS (
+// `user` is the SQL for the user id: the `:userId` bind by default, or a column (for example
+// `u.user_id`) when listing every user who holds a permission.
+export const overrideExistsSql = (effect, user = ':userId') => `EXISTS (
     SELECT 1 FROM xx_zrv_user_permission_overrides o
-     WHERE o.user_id = :userId AND o.permission_id = p.permission_id
+     WHERE o.user_id = ${user} AND o.permission_id = p.permission_id
        AND o.is_active = 1 AND o.override_effect = '${effect === 'DENY' ? 'DENY' : 'ALLOW'}'
        AND ${NOT_EXPIRED('o')})`;
 
-export const ROLE_GRANT_EXISTS_SQL = `EXISTS (
+export const roleGrantExistsSql = (user = ':userId') => `EXISTS (
     SELECT 1 FROM xx_zrv_user_roles ur
       JOIN xx_zrv_roles r ON r.role_id = ur.role_id
       JOIN xx_zrv_role_permissions rp ON rp.role_id = r.role_id AND rp.permission_id = p.permission_id
-     WHERE ur.user_id = :userId AND ur.is_active = 1 AND r.is_active = 1 AND rp.is_active = 1
+     WHERE ur.user_id = ${user} AND ur.is_active = 1 AND r.is_active = 1 AND rp.is_active = 1
        AND ${NOT_EXPIRED('ur')})`;
+
+export const ROLE_GRANT_EXISTS_SQL = roleGrantExistsSql();
 
 const CATALOG_JOIN = `
   FROM xx_zrv_permissions p

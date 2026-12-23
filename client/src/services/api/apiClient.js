@@ -1,6 +1,11 @@
 // Relative imports keep this module loadable by the Node-native tests.
 import { apiConfig } from '../../config/apiConfig.js'
-import { emitApiActivity, emitApiUnavailable, emitApiUnauthorized, clearGlobalApiUnavailable } from './apiEvents.js'
+import {
+  emitApiActivity,
+  emitApiUnavailable,
+  emitApiUnauthorized,
+  clearGlobalApiUnavailable,
+} from './apiEvents.js'
 import { csrfStore as defaultCsrfStore } from './csrfStore.js'
 import { toast } from '../../components/feedback/toastStore.js'
 
@@ -14,7 +19,9 @@ const MAX_DETAILS = 50
 // Form pages often load several independent reads on entry. Give short server
 // restarts and transient gateway failures time to recover before showing the
 // connection screen, while keeping retries bounded and cancellable.
-const READ_RETRY_DELAYS_MS = [200, 500, 1000, 2000]
+// An API restart reconnecting its Oracle pools takes several seconds, so reads back off for
+// about 15 s in total before a page shows the connection error.
+const READ_RETRY_DELAYS_MS = [250, 500, 1000, 1500, 2500, 4000, 5000]
 
 function isRetryableReadError(error) {
   return (
@@ -255,7 +262,13 @@ async function parseSuccess(response, responseType) {
   return result(body.data, readPagination(response, body, requestId), requestId)
 }
 
+// Accepts the standard `[{ field, message }]` list, and the `{ fields: { name: message } }`
+// object some modules (Training Hub) send, normalised to the same list.
 function readDetails(details) {
+  const fields = details?.fields
+  if (!Array.isArray(details) && fields && typeof fields === 'object' && !Array.isArray(fields)) {
+    details = Object.entries(fields).map(([field, message]) => ({ field, message }))
+  }
   if (!Array.isArray(details)) return []
   return details
     .filter((item) => item && typeof item.field === 'string' && typeof item.message === 'string')

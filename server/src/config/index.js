@@ -122,6 +122,43 @@ const envSchema = Joi.object({
   // Reference lookups and data-dictionary facts shared by every user (0 disables it).
   LOOKUP_CACHE_TTL_MS: Joi.number().integer().min(0).max(3600000).default(300000),
   LOOKUP_CACHE_MAX_ENTRIES: Joi.number().integer().min(1).max(10000).default(500),
+  // TrainingHub merged module (/api/v1/training-hub). Off until cutover; the standalone hub keeps
+  // running meanwhile. The TH_* tables are owned by the TrainingHub schema and read through grants.
+  TRAINING_HUB_MODULE_ENABLED: Joi.boolean().default(false),
+  TRAINING_HUB_DB_SCHEMA: Joi.string()
+    .trim()
+    .uppercase()
+    .pattern(/^[A-Z][A-Z0-9_$#]{0,127}$/)
+    .empty('')
+    .default(null),
+  // Background jobs (nightly Fusion employee sync, approval reminders). Enable on ONE instance.
+  TRAINING_HUB_JOBS_ENABLED: Joi.boolean().default(false),
+  // Employee source: mock (no import), live (BIP report over SOAP) or sql (a SELECT on the main
+  // Oracle pool). Credentials are required only by the mode that uses them and are never logged.
+  TRAINING_HUB_FUSION_MODE: Joi.string().valid('mock', 'live', 'sql').default('mock'),
+  TRAINING_HUB_FUSION_BASE_URL: Joi.string()
+    .uri({ scheme: ['https', 'http'] })
+    .empty('')
+    .when('TRAINING_HUB_FUSION_MODE', { is: 'live', then: Joi.required() }),
+  TRAINING_HUB_FUSION_USER: Joi.string()
+    .empty('')
+    .when('TRAINING_HUB_FUSION_MODE', { is: 'live', then: Joi.required() }),
+  TRAINING_HUB_FUSION_PASSWORD: Joi.string()
+    .empty('')
+    .when('TRAINING_HUB_FUSION_MODE', { is: 'live', then: Joi.required() }),
+  TRAINING_HUB_FUSION_EMPLOYEE_REPORT: Joi.string()
+    .empty('')
+    .default('/Custom/TrainingHub/TH_HCM_EMPLOYEES.xdo'),
+  TRAINING_HUB_FUSION_EMPLOYEE_REPORT_FALLBACK: Joi.string()
+    .empty('')
+    .default('/Custom/ExpenseHub/EH_HCM_EMPLOYEES.xdo'),
+  TRAINING_HUB_FUSION_SYNC_HOUR: Joi.number().integer().min(0).max(23).default(2),
+  TRAINING_HUB_FUSION_SYNC_MAX_DROP: Joi.number().min(0).max(1).default(0.2),
+  TRAINING_HUB_EMPLOYEE_SQL: Joi.string()
+    .empty('')
+    .pattern(/^\s*(select|with)\b/i)
+    .message('TRAINING_HUB_EMPLOYEE_SQL must be a SELECT')
+    .when('TRAINING_HUB_FUSION_MODE', { is: 'sql', then: Joi.required() }),
 
   ORACLE_USER: requiredOutsideTest(Joi.string()),
   ORACLE_PASSWORD: requiredOutsideTest(Joi.string()),
@@ -440,6 +477,22 @@ export function loadConfig(env) {
     lookups: Object.freeze({
       cacheTtlMs: value.LOOKUP_CACHE_TTL_MS,
       cacheMaxEntries: value.LOOKUP_CACHE_MAX_ENTRIES,
+    }),
+    trainingHub: Object.freeze({
+      enabled: value.TRAINING_HUB_MODULE_ENABLED,
+      dbSchema: value.TRAINING_HUB_DB_SCHEMA,
+      jobsEnabled: value.TRAINING_HUB_JOBS_ENABLED,
+      fusion: Object.freeze({
+        mode: value.TRAINING_HUB_FUSION_MODE,
+        baseUrl: value.TRAINING_HUB_FUSION_BASE_URL?.replace(/\/+$/, '') ?? null,
+        user: value.TRAINING_HUB_FUSION_USER ?? null,
+        password: value.TRAINING_HUB_FUSION_PASSWORD ?? null,
+        employeeReport: value.TRAINING_HUB_FUSION_EMPLOYEE_REPORT,
+        employeeReportFallback: value.TRAINING_HUB_FUSION_EMPLOYEE_REPORT_FALLBACK,
+        syncHour: value.TRAINING_HUB_FUSION_SYNC_HOUR,
+        maxDrop: value.TRAINING_HUB_FUSION_SYNC_MAX_DROP,
+        employeeSql: value.TRAINING_HUB_EMPLOYEE_SQL ?? null,
+      }),
     }),
     sickLeave: Object.freeze({
       hrResourceKey: value.SICK_LEAVE_HR_RESOURCE_KEY || null,

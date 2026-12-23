@@ -43,8 +43,10 @@ try {
 // Background work started by requests (anonymous self-service recovery) is tracked here so a
 // graceful shutdown can let it finish before the database pools close.
 const backgroundTasks = new Set();
+// Stop functions of in-process schedulers (e.g. TrainingHub jobs), run first on shutdown.
+const stopHooks = [];
 
-const app = createApp(config, { api: { backgroundTasks } });
+const app = createApp(config, { api: { backgroundTasks, stopHooks } });
 const server = app.listen(config.port, config.http.host, (error) => {
   if (error) {
     logger.fatal({ err: error }, 'HTTP server failed to start');
@@ -66,6 +68,7 @@ async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   logger.info({ signal }, 'Graceful shutdown started');
+  for (const stop of stopHooks) stop();
 
   process.exit(
     await shutdownGracefully({

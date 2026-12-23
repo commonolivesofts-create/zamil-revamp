@@ -36,7 +36,7 @@ export default defineModule({
       code: 'CLAIMS',
       name: 'Claims of a business unit',
       description:
-        'Every expense report and receipt of the business units in the user\'s scope (Finance).',
+        "Every expense report and receipt of the business units in the user's scope (Finance).",
       actions: ['VIEW'],
     },
     {

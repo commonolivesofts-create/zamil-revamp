@@ -647,7 +647,14 @@ test('sidebar: personal status change and ideas appear in Employee Services only
   const hrGroup = NAVIGATION_GROUPS.find((group) => group.id === 'human-resources')
   assert.deepEqual(
     hrGroup.subgroups.map((item) => item.id),
-    ['hr-recruitment', 'hr-talent-management', 'hr-employee-services', 'hr-letters', 'hr-reports'],
+    [
+      'hr-recruitment',
+      'hr-talent-management',
+      'hr-training-hub',
+      'hr-employee-services',
+      'hr-letters',
+      'hr-reports',
+    ],
   )
   const allOn = Object.fromEntries(FORMS.map((form) => [form.env, 'true']))
   const permissions = FORMS.map((form) => form.permission)
@@ -703,6 +710,7 @@ test('sidebar: HR pages use sub-groups and both hub links are standalone after R
       [
         'hr-recruitment',
         'hr-talent-management',
+        'hr-training-hub',
         'hr-employee-services',
         'hr-letters',
         'hr-reports',
@@ -811,11 +819,7 @@ test('source: no browser storage, no *Data.js or demo imports in production path
     assert.doesNotMatch(text, /localStorage|sessionStorage|indexedDB/, path)
     if (!path.includes('/demo/')) {
       // The prototype's data modules (rewardData.js, ideaData.js) and any demo data file.
-      assert.doesNotMatch(
-        text,
-        /(reward|idea|[Dd]emo)Data\.js'/,
-        `${path}: no demo data module`,
-      )
+      assert.doesNotMatch(text, /(reward|idea|[Dd]emo)Data\.js'/, `${path}: no demo data module`)
       assert.doesNotMatch(
         text,
         /from '[^']*\/demo\/(?!(reward|idea)DemoClient\.js)/,
@@ -839,4 +843,37 @@ test('source: no browser storage, no *Data.js or demo imports in production path
       `${form}: demo only through its switch`,
     )
   }
+})
+
+test('the standalone Training Hub links give way to the merged module while it is switched on', () => {
+  const hubLinks = [
+    'training-hub-job-skill-matrix',
+    'training-hub-catalog',
+    'training-hub-team-skills',
+    'training-hub',
+  ]
+  const base = { VITE_EXTERNAL_TRAINING_HUB: 'https://hub.example.com/' }
+  const implemented = (env) =>
+    resolveNavigationEntries(registry.entries, env)
+      .filter((item) => hubLinks.includes(item.id) || item.id === 'th-catalog')
+      .filter((item) => item.implemented)
+      .map((item) => item.id)
+      .sort()
+
+  for (const id of hubLinks) {
+    assert.deepEqual(
+      registry.entries.find((item) => item.id === id).replacedBy,
+      { env: 'VITE_FEATURE_TRAINING_HUB_MODULE' },
+      `${id} is replaced by the merged module`,
+    )
+  }
+  // Merged module on: only the in-app pages, never a link out.
+  assert.deepEqual(implemented({ ...base, VITE_FEATURE_TRAINING_HUB_MODULE: 'true' }), [
+    'th-catalog',
+  ])
+  // Merged module off: the standalone hub's links, no in-app pages.
+  assert.deepEqual(
+    implemented({ ...base, VITE_FEATURE_TRAINING_HUB_MODULE: 'false' }),
+    [...hubLinks].sort(),
+  )
 })

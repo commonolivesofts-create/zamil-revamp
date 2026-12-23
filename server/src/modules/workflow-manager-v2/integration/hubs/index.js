@@ -72,7 +72,8 @@ const emptyQuerySchema = Joi.object({});
  * (session, rate limit), so a hub cannot fake them.
  */
 function asClientError(error) {
-  const status = error?.httpStatus;
+  // The standalone hub's errors carry `httpStatus`; the in-process module throws AppError.
+  const status = error instanceof AppError ? error.statusCode : error?.httpStatus;
   if (
     Number.isInteger(status) &&
     status >= 400 &&
@@ -80,7 +81,7 @@ function asClientError(error) {
     status !== 401 &&
     status !== 429
   ) {
-    return new AppError(error.httpStatus, error.code, error.message, error.details);
+    return new AppError(status, error.code, error.message, error.details);
   }
   return error;
 }

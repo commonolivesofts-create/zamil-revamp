@@ -1781,6 +1781,8 @@ test('HR visibility switch: true, false, unset in development and unset in produ
           'VITE_FEATURE_HR_WARNING_LETTER',
           'VITE_FEATURE_HR_TOURIST_VISA',
           'VITE_FEATURE_HR_BUSINESS_VISA_LETTER',
+          // Training Hub merged module (registry.test.mjs), not an HR form switch.
+          'VITE_FEATURE_TRAINING_HUB_MODULE',
           // Workflow Manager V2 (wf2.test.mjs), not an HR switch.
           'VITE_FEATURE_WORKFLOW_MANAGER_V2',
         ].includes(entry.enabledBy.env),

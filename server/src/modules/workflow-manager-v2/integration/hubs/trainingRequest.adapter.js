@@ -1,4 +1,6 @@
 import Joi from 'joi';
+import { config } from '../../../../config/index.js';
+import { createTrainingHubWorkflowV2 } from '../../../training-hub/domain/workflowV2.js';
 import { createHubEntryLoader } from './hubContext.js';
 
 const positiveId = Joi.number().integer().positive().required();
@@ -11,11 +13,22 @@ export const loadTrainingHub = createHubEntryLoader({
 });
 
 /**
+ * The in-process TrainingHub module (server/src/modules/training-hub), used once
+ * TRAINING_HUB_MODULE_ENABLED is on; the standalone hub's bundle otherwise.
+ */
+export function selectTrainingHubLoader(appConfig = config) {
+  if (!appConfig.trainingHub?.enabled) return loadTrainingHub;
+  let module;
+  return async () =>
+    (module ??= createTrainingHubWorkflowV2({ schema: appConfig.trainingHub.dbSchema ?? null }));
+}
+
+/**
  * TRAINING_REQUEST: TrainingHub creates the request and Workflow Manager V2 approves it
  * (docs/workflow-manager-v2/guides/22-TRAINING-REQUEST-WORKFLOW.md). The hub keeps its rules —
  * who may request for whom, seats, the session lock, notifications — in its own code.
  */
-export function createTrainingRequestAdapter({ load = loadTrainingHub } = {}) {
+export function createTrainingRequestAdapter({ load = selectTrainingHubLoader() } = {}) {
   return Object.freeze({
     formCode: 'TRAINING_REQUEST',
     moduleCode: 'TRAINING_HUB',
