@@ -3,6 +3,8 @@ import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
 import { ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { RecruitmentHeader } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
+import useAuth from '@/features/auth/useAuth.js'
+import { setSharedLoadOwner } from '../sharedLoad.js'
 import { TrainingHubContext } from '../TrainingHubContext.js'
 import { invalidateMe, loadMe } from '../trainingHubMe.js'
 import { TH_BREADCRUMB } from '../thFormat.js'
@@ -32,7 +34,12 @@ export default function ThPage({
   skeleton = 'table',
   children,
 }) {
-  const me = useResource('training-hub:me', loadMe, { preserveDataOnError: true })
+  const { user } = useAuth()
+  // Shared Training Hub loads belong to this user; keyed by user so a new sign-in refetches.
+  setSharedLoadOwner(user?.id)
+  const me = useResource(`training-hub:me:${user?.id ?? ''}`, loadMe, {
+    preserveDataOnError: true,
+  })
   const { reload } = me
   const reloadMe = useCallback(() => {
     invalidateMe()

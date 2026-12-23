@@ -62,6 +62,10 @@ export function memoryStore(data) {
     async tx(fn) {
       return fn();
     },
+    /** Row locks (tests read `data.locks` to check the order of locking). */
+    async lock(name, where) {
+      (data.locks ??= []).push([name, where]);
+    },
     /** People holding each permission (tests set `data.holders: [{ personId, permission }]`). */
     async permissionHolders(keys) {
       return (data.holders ?? []).filter((h) => keys.includes(h.permission));

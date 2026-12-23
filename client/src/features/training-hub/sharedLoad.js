@@ -6,11 +6,18 @@ import { ApiError } from '../../services/api/apiClient.js'
  * must not cancel the load the next page is waiting on. Each caller's signal only stops its wait.
  * A failed load is dropped from the cache so the next caller retries.
  */
+// The signed-in user the shared loads belong to (set by ThPage). A cached load made for another
+// user (sign-out, then a different sign-in in the same tab) is never served.
+let currentOwner = null
+export function setSharedLoadOwner(owner) {
+  currentOwner = owner ?? null
+}
+
 export function sharedLoader(fetch, maxAgeMs) {
   let cached = null
   const load = (signal, { now = Date.now, fetch: run = fetch } = {}) => {
-    if (!cached || now() - cached.at >= maxAgeMs) {
-      const entry = { at: now(), promise: run() }
+    if (!cached || cached.owner !== currentOwner || now() - cached.at >= maxAgeMs) {
+      const entry = { at: now(), owner: currentOwner, promise: run() }
       cached = entry
       entry.promise.catch(() => {
         if (cached === entry) cached = null

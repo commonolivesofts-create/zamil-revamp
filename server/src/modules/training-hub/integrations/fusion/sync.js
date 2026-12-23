@@ -2,6 +2,7 @@
 // deactivate people missing from a full extract, and refuse an extract that would deactivate
 // too many (a broken report must not empty the directory).
 import { audit, invalidateDirectory, nowIso, today } from '../../domain/context.js';
+import { invalid } from '../../trainingHub.errors.js';
 
 /** Ids per batched UPDATE: under Oracle's 1000-item IN list, so each batch is one IN. */
 const SYNC_BATCH = 900;
@@ -31,8 +32,25 @@ const SYNC_COLUMNS = [
  * @param {{ fetchEmployees(asOf: string): Promise<object> }} source
  * @param {{ force?: boolean, maxDrop: number }} opts
  */
+/** A RUNNING run older than this was interrupted (process stopped mid-sync). */
+export const STALE_RUN_MS = 30 * 60_000;
+
 export async function syncEmployees(ctx, source, { force = false, maxDrop }) {
   const startedAt = nowIso(ctx);
+  // One sync at a time: close runs left RUNNING by an interrupted process, refuse a second
+  // sync while one is genuinely in progress (manual vs nightly).
+  const running = await ctx.store.find('syncRuns', { kind: 'EMPLOYEES', statusCode: 'RUNNING' });
+  for (const old of running) {
+    if (Date.parse(startedAt) - Date.parse(old.startedAt) >= STALE_RUN_MS) {
+      await ctx.store.update(
+        'syncRuns',
+        { id: old.id, statusCode: 'RUNNING' },
+        { statusCode: 'FAILED', finishedAt: startedAt, message: 'Interrupted before it finished' },
+      );
+    } else {
+      throw invalid('An employee sync is already running. Try again in a few minutes.');
+    }
+  }
   const run = await ctx.store.insert('syncRuns', {
     kind: 'EMPLOYEES',
     statusCode: 'RUNNING',

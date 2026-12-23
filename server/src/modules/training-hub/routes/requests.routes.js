@@ -1,5 +1,6 @@
 // Requests & approvals, delegations (the hub's routes.ts, same paths and response shapes inside
 // the `data` envelope). Function permissions are checked in the domain, exactly as the hub did.
+import { createRateLimiter } from '../../../middleware/rateLimit.js';
 import { sendSuccess } from '../../../shared/responses/apiResponse.js';
 import { can } from '../domain/context.js';
 import * as requests from '../domain/requests.js';
@@ -20,7 +21,9 @@ import {
  * Registers this slice's routes on the TrainingHub router.
  * @param {{ router, read, write, handle }} slice
  */
-export function registerRequestRoutes({ router, read, write, handle }) {
+export function registerRequestRoutes({ router, read, write, handle, bulkRateLimit }) {
+  // Each bulk call decides up to 100 requests (one transaction each): a few a minute is plenty.
+  const bulkLimit = createRateLimiter(bulkRateLimit ?? { max: 10, windowMs: 60_000 });
   // Always refused (409): new submissions go through POST /workflow-v2/hubs/TRAINING_REQUEST.
   router.post(
     '/requests',
@@ -46,6 +49,7 @@ export function registerRequestRoutes({ router, read, write, handle }) {
   router.post(
     '/requests/bulk-approve',
     ...write({ body: bulkApproveSchema }),
+    bulkLimit,
     handle(async (req, res) => {
       sendSuccess(res, await requests.bulkApprove(req.trainingHub, req.body.ids));
     }),

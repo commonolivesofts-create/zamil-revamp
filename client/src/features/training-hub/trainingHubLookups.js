@@ -13,4 +13,4 @@ export function loadLookups(signal, { service, now } = {}) {
 export const invalidateLookups = lookups.invalidate
 
 /** Id → item maps for quick lookups in render. */
-export const byId = (items = [], key = 'id') => new Map(items.map((item) => [item[key], item]))
+export const byId = (items, key = 'id') => new Map((items ?? []).map((item) => [item[key], item]))

@@ -291,6 +291,20 @@ export function createTrainingHubStore({
       await exec(sql, binds);
     },
 
+    /**
+     * Locks the matching rows until the open transaction ends (SELECT … FOR UPDATE WAIT 5), so
+     * concurrent decisions on the same request, or seat changes in the same session, run one
+     * after the other and each re-reads what the previous one committed.
+     */
+    async lock(table, where) {
+      if (!als.getStore()) throw new Error('store.lock needs an open transaction');
+      const def = tableDef(table);
+      const binds = {};
+      const w = whereSql(table, where, binds);
+      if (!w) throw new Error('Refusing to lock a whole table');
+      await exec(`SELECT ${toSnake(def.pk)} FROM ${tableName(table)}${w} FOR UPDATE WAIT 5`, binds);
+    },
+
     /** Runs fn atomically: every store call inside commits together or not at all. */
     async tx(fn) {
       if (als.getStore()) return fn();

@@ -436,7 +436,8 @@ test('jobs: nightly sync once per Riyadh day at the sync hour; reminders 08–17
     clearInterval: () => (cleared = true),
   };
   const stop = startTrainingHubJobs({
-    store: memoryStore({ ...seed(), syncRuns: [] }),
+    // No employees yet, so the empty mock extract is a successful (not refused) sync.
+    store: memoryStore({ ...seed(), employees: [], syncRuns: [] }),
     config: { fusion: { syncHour: 2, maxDrop: 0.2 } },
     source: {
       fetchEmployees: async (asOf) => {
@@ -468,8 +469,40 @@ test('jobs: nightly sync once per Riyadh day at the sync hour; reminders 08–17
   now = new Date('2027-01-10T23:00:00.000Z'); // next Riyadh day, 02:00
   await stop.tick();
   assert.deepEqual(fetched, ['2027-01-10', '2027-01-11']);
-  stop();
+  await stop();
   assert.equal(cleared, true);
+});
+
+test('jobs: a failed nightly sync is retried within the hour; stop waits for a running job', async () => {
+  const now = new Date('2027-01-09T23:00:00.000Z'); // 02:00 Riyadh
+  let calls = 0;
+  let release;
+  const stop = startTrainingHubJobs({
+    store: memoryStore({ ...seed(), employees: [], syncRuns: [] }),
+    config: { fusion: { syncHour: 2, maxDrop: 0.2 } },
+    source: {
+      fetchEmployees: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error('Fusion down');
+        await new Promise((resolve) => (release = resolve));
+        return { rows: [], report: 'mock', skipped: 0 };
+      },
+    },
+    clock: () => now,
+    timers: { setInterval: () => ({}), clearInterval: () => {} },
+  });
+  await stop.tick(); // fails
+  const running = stop.tick(); // retried, still running
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(calls, 2, 'retried after the failure');
+  let stopped = false;
+  const stopping = stop().then(() => (stopped = true));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(stopped, false, 'stop waits for the running sync');
+  release();
+  await running;
+  await stopping;
+  assert.equal(stopped, true);
 });
 
 /* ------------------------------ config ------------------------------ */

@@ -68,7 +68,19 @@ async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   logger.info({ signal }, 'Graceful shutdown started');
-  for (const stop of stopHooks) stop();
+  // Let background jobs finish (bounded by the shutdown timeout) before the pools close.
+  await Promise.race([
+    Promise.allSettled(
+      stopHooks.map(async (stop) => {
+        try {
+          await stop();
+        } catch (error) {
+          logger.error({ err: error }, 'A background job failed to stop');
+        }
+      }),
+    ),
+    new Promise((resolve) => setTimeout(resolve, config.shutdownTimeoutMs).unref()),
+  ]);
 
   process.exit(
     await shutdownGracefully({

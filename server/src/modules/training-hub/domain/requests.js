@@ -211,8 +211,12 @@ export async function decide(ctx, id, input) {
   const dir = await directory(ctx);
   const actor = ctx.actor;
   await ctx.store.tx(async () => {
+    // Two approvers acting at once: the second waits here, then sees the step already decided.
+    await ctx.store.lock('requests', { id });
     const r = await ctx.store.one('requests', { id });
     if (!r) throw notFound('Request');
+    // Seat decisions in one session run one at a time (finalizeApprovedRequest counts seats).
+    if (!isNil(r.sessionId)) await ctx.store.lock('sessions', { id: r.sessionId });
     const step = await pendingStep(ctx, r);
     if (!(await canDecideStep(ctx, dir, actor, r, step))) {
       throw invalid('This request is no longer waiting for you');
@@ -375,6 +379,8 @@ export async function promoteWaitlist(ctx, sessionId) {
   const s = await settings(ctx);
   if (!settingFlag(s, 'WAITLIST_AUTO_PROMOTE')) return 0;
   return ctx.store.tx(async () => {
+    // Serialises with approvals in this session, so a promotion never takes a seat twice.
+    await ctx.store.lock('sessions', { id: sessionId });
     const session = await ctx.store.one('sessions', { id: sessionId });
     if (!session || session.statusCode !== 'SCHEDULED' || session.attendanceLockedAt) return 0;
     const reqs = await ctx.store.find('requests', { sessionId });
@@ -497,7 +503,7 @@ export async function getRequest(ctx, id) {
 /** Requester, nominator, trainer, anyone on the route, their managers, or REQUESTS:VIEW. */
 export async function canViewRequest(ctx, r) {
   const actor = ctx.actor;
-  if (isNil(actor)) return true;
+  if (isNil(actor)) return false;
   const dir = await directory(ctx);
   const steps = await ctx.store.find('approvalSteps', { requestId: r.id });
   const s = await ctx.store.one('sessions', { id: r.sessionId });

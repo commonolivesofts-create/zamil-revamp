@@ -136,8 +136,13 @@ const envSchema = Joi.object({
   // Employee source: mock (no import), live (BIP report over SOAP) or sql (a SELECT on the main
   // Oracle pool). Credentials are required only by the mode that uses them and are never logged.
   TRAINING_HUB_FUSION_MODE: Joi.string().valid('mock', 'live', 'sql').default('mock'),
+  // Basic-auth credentials ride on every call: plain http only outside production.
   TRAINING_HUB_FUSION_BASE_URL: Joi.string()
-    .uri({ scheme: ['https', 'http'] })
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.string().uri({ scheme: ['https'] }),
+      otherwise: Joi.string().uri({ scheme: ['https', 'http'] }),
+    })
     .empty('')
     .when('TRAINING_HUB_FUSION_MODE', { is: 'live', then: Joi.required() }),
   TRAINING_HUB_FUSION_USER: Joi.string()

@@ -284,6 +284,13 @@ test('local engine: manager approves, HR Lead approves, the seat is confirmed', 
   assert.ok(
     data.notifications.some((n) => n.personId === 1 && /seat is confirmed/.test(n.message)),
   );
+  // Each decision locks the request, then its session, before reading them (no double approval,
+  // no overbooking under concurrent decisions).
+  const sessionId = data.requests.find((r) => r.id === 500).sessionId;
+  assert.deepEqual(data.locks.slice(0, 2), [
+    ['requests', { id: 500 }],
+    ['sessions', { id: sessionId }],
+  ]);
 });
 
 test("legacy role steps: decided by REQUESTS:MANAGE (live) or a holder's delegate, nobody else", async () => {

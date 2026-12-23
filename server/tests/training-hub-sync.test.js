@@ -71,3 +71,27 @@ test('employee sync: inserts, updates changes, batches unchanged rows and deacti
   assert.equal(all.get(2001).syncedAt, at);
   assert.equal(all.get(3000).personNumber, 'E3000');
 });
+
+test('employee sync: closes runs left RUNNING by an interrupted process, refuses a concurrent one', async () => {
+  const store = memoryStore({
+    employees: [],
+    audit: [],
+    syncRuns: [
+      { id: 1, kind: 'EMPLOYEES', statusCode: 'RUNNING', startedAt: '2026-12-23T01:00:00.000Z' },
+    ],
+  });
+  const source = { fetchEmployees: async () => ({ rows: [], report: 'TEST', skipped: 0 }) };
+  const ctx = { store, actor: null, clock: () => new Date('2026-12-23T03:00:00Z') };
+  const result = await syncEmployees(ctx, source, { maxDrop: 0.5 });
+  assert.equal(result.statusCode, 'SUCCESS');
+  const stale = await store.one('syncRuns', { id: 1 });
+  assert.equal(stale.statusCode, 'FAILED');
+  assert.match(stale.message, /Interrupted/);
+
+  await store.insert('syncRuns', {
+    kind: 'EMPLOYEES',
+    statusCode: 'RUNNING',
+    startedAt: '2026-12-23T02:55:00.000Z',
+  });
+  await assert.rejects(syncEmployees(ctx, source, { maxDrop: 0.5 }), { code: 'INVALID_STATE' });
+});

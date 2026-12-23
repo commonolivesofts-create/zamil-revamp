@@ -35,9 +35,17 @@ export function startTrainingHubJobs({
     const day = riyadhDate(now);
     try {
       if (riyadhHour === config.fusion.syncHour && lastSyncDay !== day) {
+        // Marked done first so a slow sync never overlaps the next tick; a failed one is
+        // retried on the next tick within the sync hour.
         lastSyncDay = day;
-        const r = await syncEmployees(ctx(), source, { maxDrop: config.fusion.maxDrop });
-        log?.info({ status: r.statusCode }, `TrainingHub nightly employee sync: ${r.message}`);
+        try {
+          const r = await syncEmployees(ctx(), source, { maxDrop: config.fusion.maxDrop });
+          if (r.statusCode === 'FAILED') lastSyncDay = '';
+          log?.info({ status: r.statusCode }, `TrainingHub nightly employee sync: ${r.message}`);
+        } catch (error) {
+          lastSyncDay = '';
+          throw error;
+        }
       }
       const hourKey = `${day}T${riyadhHour}`;
       if (
@@ -56,9 +64,22 @@ export function startTrainingHubJobs({
     }
   };
 
-  const timer = timers.setInterval(() => void tick(), JOB_INTERVAL_MS);
+  // The tick in progress, so shutdown can let it finish before the pools close.
+  let running = null;
+  const run = () => {
+    if (running) return running;
+    running = tick().finally(() => {
+      running = null;
+    });
+    return running;
+  };
+  const timer = timers.setInterval(() => void run(), JOB_INTERVAL_MS);
   timer?.unref?.();
-  const stop = () => timers.clearInterval(timer);
-  stop.tick = tick;
+  /** Stops the schedule; resolves once a running job has finished. */
+  const stop = async () => {
+    timers.clearInterval(timer);
+    if (running) await running;
+  };
+  stop.tick = run;
   return stop;
 }

@@ -42,3 +42,15 @@ test('the shared load is cached while fresh, refetched when stale, and a failure
   loader.invalidate()
   assert.equal(await loader.load(undefined, { now }), 4, 'invalidated: loaded again')
 })
+
+test('a shared load made for one user is never served to the next user in the same tab', async () => {
+  const { setSharedLoadOwner } = await import('../src/features/training-hub/sharedLoad.js')
+  let calls = 0
+  const loader = sharedLoader(async () => (calls += 1), 60_000)
+  setSharedLoadOwner(1)
+  assert.equal(await loader.load(), 1)
+  assert.equal(await loader.load(), 1, 'same user: cached')
+  setSharedLoadOwner(2)
+  assert.equal(await loader.load(), 2, 'another user: loaded again')
+  setSharedLoadOwner(null)
+})

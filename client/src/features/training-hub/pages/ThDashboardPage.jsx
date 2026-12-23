@@ -97,7 +97,7 @@ function Dashboard() {
   // A figure: undefined while loading (shimmer), null when it cannot be measured (dash).
   const skillFigure = (pick) =>
     !mapped || skillsFailed ? null : summary === undefined ? undefined : pick(summary)
-  const readiness = skillFigure(() => mySkills.data.readiness)
+  const readiness = skillFigure(() => mySkills.data?.readiness ?? null)
 
   const resources = [mine, mySkills, upcoming, trainer, lookups]
   const busy = resources.some((r) => r.status === 'loading' || r.refreshing)
