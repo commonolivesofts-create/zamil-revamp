@@ -371,3 +371,31 @@ test('TrainingHub module is not mounted unless enabled', () => {
   );
   assert.deepEqual(mounted, ['/training-hub']);
 });
+
+test('directory warm-up retries until the pools are ready, then serves the cached copy', async () => {
+  const { warmDirectory, directory } =
+    await import('../src/modules/training-hub/domain/context.js');
+  const fakes = await import('./helpers/trainingHubFakes.js');
+  const base = fakes.memoryStore({
+    employees: [],
+    employeeExt: [],
+    positionJobs: [],
+    positions: [],
+  });
+  let finds = 0;
+  const waits = [];
+  const store = {
+    ...base,
+    find: async (...args) => {
+      finds += 1;
+      if (waits.length < 2) throw new Error('pool not ready');
+      return base.find(...args);
+    },
+  };
+  const ok = await warmDirectory({ store }, { wait: async (ms) => waits.push(ms) });
+  assert.equal(ok, true);
+  assert.deepEqual(waits, [5000, 5000], 'retried twice');
+  const before = finds;
+  await directory({ store });
+  assert.equal(finds, before, 'the next request uses the warmed copy');
+});

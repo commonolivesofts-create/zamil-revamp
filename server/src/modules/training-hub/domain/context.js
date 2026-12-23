@@ -50,14 +50,16 @@ export function normalizeBusinessUnitCode(value) {
 /* ----------------------------- Directory (cached) ----------------------------- */
 
 /**
- * Directory cache per store. Fresh for TTL_MS; after that the last good copy is still served (up
- * to MAX_STALE_MS) while one background refresh runs. invalidateDirectory() (after writes) drops
- * the copy, and its generation bump stops an older in-flight refresh from overwriting it.
+ * Directory cache per store. Fresh for TTL_MS; after that the last good copy is still served
+ * (up to MAX_STALE_MS) while one background refresh runs, so no page waits on a full reload
+ * (every employee, position and permission holder over the database link) after an idle period.
+ * invalidateDirectory() (after writes) drops the copy, and its generation bump stops an older
+ * in-flight refresh from overwriting it. warmDirectory() loads it when the module starts.
  */
 const cache = new WeakMap();
 const generations = new WeakMap();
 const TTL_MS = 60_000;
-const MAX_STALE_MS = 5 * 60_000;
+const MAX_STALE_MS = 24 * 60 * 60_000;
 const generationOf = (store) => generations.get(store) ?? 0;
 
 export function invalidateDirectory(ctx) {
@@ -76,6 +78,31 @@ export function directory(ctx) {
   }
   return loadInto(store, now);
 }
+
+/**
+ * Loads the directory ahead of the first request (module start). The app is built before the
+ * database pools open, so a failed attempt is retried a few times; failures are only logged.
+ */
+export async function warmDirectory(ctx, { attempts = 4, delayMs = 5000, wait = sleep } = {}) {
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      await directory(ctx);
+      return true;
+    } catch (error) {
+      if (attempt === attempts) {
+        ctx.log?.warn(
+          { err: error },
+          'TrainingHub directory warm-up failed; first request loads it',
+        );
+        return false;
+      }
+      await wait(delayMs);
+    }
+  }
+  return false;
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms).unref?.());
 
 function loadInto(store, now) {
   const generation = generationOf(store);

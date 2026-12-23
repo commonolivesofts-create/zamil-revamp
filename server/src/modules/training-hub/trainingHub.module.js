@@ -10,6 +10,7 @@ import { createTrainingHubStore } from './data/trainingHub.store.js';
 import { sendReminders } from './domain/requests.js';
 import { createEmployeeSource } from './integrations/fusion/employees.js';
 import { configureTrainingHubIntegration } from './integrations/fusion/index.js';
+import { warmDirectory } from './domain/context.js';
 import { startTrainingHubJobs } from './trainingHub.jobs.js';
 import { createTrainingHubRouter } from './trainingHub.routes.js';
 
@@ -55,6 +56,11 @@ export function registerTrainingHubRoutes(router, appConfig, deps, shared) {
       });
       deps.stopHooks?.push(stop);
     }
+  }
+
+  // Load the directory now, so the first Training Hub page after a restart does not wait for it.
+  if (appConfig.trainingHub?.enabled && deps.warmTrainingHub !== false) {
+    void warmDirectory({ store, log: logger });
   }
 
   router.use(

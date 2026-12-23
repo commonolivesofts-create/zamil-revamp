@@ -36,7 +36,8 @@ export function createPool(name, db = config.database) {
     enableStatistics: db.enableStatistics,
     poolMin: pool.poolMin,
     poolMax: pool.poolMax,
-    poolIncrement: 1,
+    poolIncrement: pool.poolIncrement ?? 1,
+    poolTimeout: pool.poolTimeout ?? 60,
     queueMax: pool.queueMax,
     queueTimeout: pool.queueTimeout,
   });

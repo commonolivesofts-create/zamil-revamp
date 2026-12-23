@@ -76,6 +76,18 @@ const poolSchema = (prefix, defaults) => ({
     .min(1)
     .min(Joi.ref(`${prefix}_POOL_MIN`))
     .default(defaults.max),
+  // Seconds an idle connection above POOL_MIN is kept before the pool closes it. Opening one
+  // over the database link takes several seconds, so a short value makes the first page after a
+  // quiet minute wait for new connections (the driver default is 60).
+  [`${prefix}_POOL_TIMEOUT_S`]: Joi.number()
+    .integer()
+    .min(0)
+    .default(defaults.idleSeconds ?? 60),
+  // Connections opened at a time when the pool grows (a page fires several reads at once).
+  [`${prefix}_POOL_INCREMENT`]: Joi.number()
+    .integer()
+    .min(1)
+    .default(defaults.increment ?? 1),
   [`${prefix}_QUEUE_MAX`]: Joi.number().integer().min(0).default(defaults.queueMax),
   [`${prefix}_QUEUE_TIMEOUT_MS`]: Joi.number().integer().min(1).default(defaults.queueTimeoutMs),
   // Longest a single database round trip may run before the driver cancels it (0 = no limit).
@@ -177,6 +189,8 @@ const envSchema = Joi.object({
   ...poolSchema('ORACLE_LOW', {
     min: 1,
     max: 8,
+    increment: 2,
+    idleSeconds: 900,
     queueMax: 50,
     queueTimeoutMs: 10000,
     callTimeoutMs: 30000,
@@ -403,6 +417,8 @@ const poolConfig = (value, prefix) =>
     alias: value[`${prefix}_ALIAS`],
     poolMin: value[`${prefix}_POOL_MIN`],
     poolMax: value[`${prefix}_POOL_MAX`],
+    poolIncrement: value[`${prefix}_POOL_INCREMENT`],
+    poolTimeout: value[`${prefix}_POOL_TIMEOUT_S`],
     queueMax: value[`${prefix}_QUEUE_MAX`],
     queueTimeout: value[`${prefix}_QUEUE_TIMEOUT_MS`],
     callTimeoutMs: value[`${prefix}_CALL_TIMEOUT_MS`],
