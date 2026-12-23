@@ -31,7 +31,7 @@ export const NAVIGATION_GROUPS = Object.freeze([
         'hr-employee-services',
         'Employee Services',
         'briefcase-business',
-        'Personal status, transfers, leave, ideas and clearance',
+        'Personal status, transfers, contractor registration, leave, ideas and clearance',
         300,
       ),
       subgroup('hr-letters', 'Letters', 'mail', 'Salary certificates and letters', 400),

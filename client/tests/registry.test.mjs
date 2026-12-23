@@ -1130,6 +1130,17 @@ const EXTERNAL_HUBS = [
     requiresMfa: false,
   })),
   {
+    id: 'attendance-contractor-registration',
+    type: 'external',
+    href: null,
+    label: 'Contractor Registration',
+    icon: 'user-plus',
+    section: HR,
+    implemented: false,
+    permission: 'ATTENDANCE.HUB:VIEW',
+    requiresMfa: false,
+  },
+  {
     id: 'training-hub',
     type: 'external',
     href: null,
