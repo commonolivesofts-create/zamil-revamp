@@ -1112,8 +1112,20 @@ const EXPECTED_ROUTES = [
   ...PRE_REGISTRY_ROUTES.slice(2),
 ]
 const withoutSubgroups = (routes) => routes.map(({ subgroup, ...route }) => route)
+const CONTRACTOR_REGISTRATION_LINK = {
+  id: 'attendance-contractor-registration',
+  type: 'external',
+  href: null,
+  label: 'Contractor Registration',
+  icon: 'user-plus',
+  section: HR,
+  implemented: false,
+  permission: 'ATTENDANCE.HUB:VIEW',
+  requiresMfa: false,
+}
 // External hubs are navigation links only (no route); their address comes from the environment (unset in tests).
 const EXTERNAL_HUBS = [
+  CONTRACTOR_REGISTRATION_LINK,
   ...[
     ['training-hub-job-skill-matrix', 'Job skill matrix', 'grid-3x3'],
     ['training-hub-catalog', 'Training catalog', 'book-open'],
@@ -1163,30 +1175,17 @@ const EXTERNAL_HUBS = [
     requiresMfa: false,
   },
 ]
-const CONTRACTOR_REGISTRATION_LINK = {
-  id: 'attendance-contractor-registration',
-  type: 'external',
-  href: null,
-  label: 'Contractor Registration',
-  icon: 'user-plus',
-  section: HR,
-  implemented: false,
-  permission: 'ATTENDANCE.HUB:VIEW',
-  requiresMfa: false,
-}
-const EMPLOYEE_IDEA_INDEX = EXPECTED_ROUTES.findIndex((route) => route.id === 'hr-idea')
-const FRONTEND_ROUTE_END = EXPECTED_ROUTES.length - (
-  WORKFLOW_MANAGER_ROUTES.length +
-  WORKFLOW_MANAGER_V2_ROUTES.length +
-  PRE_REGISTRY_ROUTES.length -
-  2
-)
 const EXPECTED_NAVIGATION = [
-  ...EXPECTED_ROUTES.slice(0, EMPLOYEE_IDEA_INDEX),
-  CONTRACTOR_REGISTRATION_LINK,
-  ...EXPECTED_ROUTES.slice(EMPLOYEE_IDEA_INDEX, FRONTEND_ROUTE_END),
+  ...EXPECTED_ROUTES.slice(
+    0,
+    -(
+      WORKFLOW_MANAGER_ROUTES.length +
+      WORKFLOW_MANAGER_V2_ROUTES.length +
+      PRE_REGISTRY_ROUTES.length -
+      2
+    ),
+  ),
   ...EXTERNAL_HUBS,
-  ...EXPECTED_ROUTES.slice(FRONTEND_ROUTE_END),
   ...WORKFLOW_MANAGER_ROUTES,
   ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
@@ -1209,6 +1208,7 @@ test('the derived routes, sections and permission names match the active modules
       ({ id, href, implemented }) => ({ id, href, implemented }),
     ),
     [
+      { id: 'attendance-contractor-registration', href: null, implemented: false },
       { id: 'training-hub-job-skill-matrix', href: null, implemented: false },
       { id: 'training-hub-catalog', href: null, implemented: false },
       { id: 'training-hub-team-skills', href: null, implemented: false },
@@ -1250,7 +1250,7 @@ test('the derived routes, sections and permission names match the active modules
           id: EMPLOYEE_SERVICES,
           label: 'Employee Services',
           icon: 'briefcase-business',
-          description: 'Personal status, transfers, leave, ideas and clearance',
+          description: 'Personal status, transfers, contractor registration, leave, ideas and clearance',
           order: 300,
         },
         {
