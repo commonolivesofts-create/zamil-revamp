@@ -717,6 +717,11 @@ test('sidebar: HR pages use subgroups and external links follow the HR group ord
     externalHrLinks.map((item) => [item.id, item.subgroup, item.href]),
     [
       [
+        'attendance-contractor-registration',
+        'hr-employee-services',
+        { env: 'VITE_EXTERNAL_ATTENDANCE_SYSTEM', path: '/contractor' },
+      ],
+      [
         'training-hub-job-skill-matrix',
         'hr-talent-management',
         { env: 'VITE_EXTERNAL_TRAINING_HUB', path: '/jsm' },
@@ -730,11 +735,6 @@ test('sidebar: HR pages use subgroups and external links follow the HR group ord
         'training-hub-team-skills',
         'hr-talent-management',
         { env: 'VITE_EXTERNAL_TRAINING_HUB', path: '/team' },
-      ],
-      [
-        'attendance-contractor-registration',
-        'hr-employee-services',
-        { env: 'VITE_EXTERNAL_ATTENDANCE_SYSTEM', path: '/contractor' },
       ],
       ['training-hub', undefined, { env: 'VITE_EXTERNAL_TRAINING_HUB' }],
       ['expense-hub', undefined, { env: 'VITE_EXTERNAL_EXPENSE_HUB' }],
