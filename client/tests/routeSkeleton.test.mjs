@@ -20,7 +20,7 @@ test('every registered route resolves to a known skeleton archetype', () => {
 test('report pages load as report tables with page chrome', () => {
   assert.equal(variantOf('/hr/recruitment/requisition/report'), 'table')
   assert.equal(variantOf('/hr/reports/survey/responses'), 'table')
-  assert.equal(variantOf('/hr/reports/contractor-employees'), 'table')
+  assert.equal(variantOf('/hr/reports/employee'), 'table')
   assert.equal(variantOf('/hr/talent-management/transfer/report'), 'table')
 })
 

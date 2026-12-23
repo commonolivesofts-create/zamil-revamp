@@ -552,10 +552,10 @@ async function offer(api) {
   }
 }
 
-// ------------------------------------------------------------------ periodwise report (read only)
+// ------------------------------------------------------------------ employee report (read only)
 
-async function periodwise(api) {
-  const F = 'Periodwise';
+async function employeeReport(api) {
+  const F = 'Employee report';
   const base = '/hr/reports/periodwise-employees';
   const departments = await api('GET', `${base}/lookups/departments`);
   record(
@@ -563,7 +563,7 @@ async function periodwise(api) {
     'lookup departments',
     [200, 403],
     departments.status,
-    departments.status === 403 ? 'HR.PERIODWISE_EMPLOYEES:VIEW not registered/granted yet' : '',
+    departments.status === 403 ? 'HR.EMPLOYEE_REPORT:VIEW not registered/granted yet' : '',
   );
   if (departments.status !== 200) return;
   const query = { dateFrom: `${TODAY.slice(0, 4)}-01-01`, dateTo: TODAY, pageSize: 10 };
@@ -600,7 +600,7 @@ async function main() {
   const anonymous = await api('GET', '/hr/requisitions', { auth: false });
   record('All', 'negative: no session', 401, anonymous.status);
 
-  for (const run of [orientation, probation, requisition, interview, offer, periodwise]) {
+  for (const run of [orientation, probation, requisition, interview, offer, employeeReport]) {
     try {
       await run(api);
     } catch (error) {

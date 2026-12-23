@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { POOLS } from '../src/database/oracle.js';
-import { createPeriodwiseEmployeeService } from '../src/modules/hr/reports/employee-report/periodwiseEmployee.service.js';
+import { createEmployeeReportService } from '../src/modules/hr/reports/employee-report/employeeReport.service.js';
 import { createMonitorService } from '../src/modules/workflow-manager-v2/runtime/monitor.service.js';
 
 // Reporting reads run on the HIGH pool (reserved for analytical queries), so they never compete
@@ -17,7 +17,7 @@ const recordingPools = () => {
 
 test('the period-wise employees report reads on the HIGH pool', async () => {
   const { used, withConnection } = recordingPools();
-  const service = createPeriodwiseEmployeeService({
+  const service = createEmployeeReportService({
     withConnection,
     repository: { listScope: async () => [] },
     today: () => '2026-12-11',
@@ -52,7 +52,7 @@ test('the workflow monitor exports on HIGH but lists on LOW', async () => {
 test('period-wise paging re-uses the scope it just read instead of rescanning the period', async () => {
   const { createTtlCache } = await import('../src/shared/cache/ttlCache.js');
   const reads = [];
-  const service = createPeriodwiseEmployeeService({
+  const service = createEmployeeReportService({
     withConnection: async (_pool, work) => work({}),
     repository: {
       listScope: async (_connection, filters) => {

@@ -8,7 +8,6 @@ import {
 
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { utcTodayIso } from '../../../../shared/utils/date.js';
-import { escapeHtml } from '../../../../shared/utils/html.js';
 import { resolveHrActorId } from '../../shared/hrActor.js';
 import { businessUnitDisplay } from '../../shared/businessUnitDisplay.js';
 import { assertRecordAccess } from '../letterOwnership.js';
@@ -21,6 +20,7 @@ import {
 } from '../../shared/salaryCertificate.helpers.js';
 
 import { repository as defaultRepository } from './salaryCertificateAr.repository.js';
+import { renderSalaryCertificatePrint } from './salaryCertificatePrintTemplate.js';
 
 import { ascii } from './salaryCertificateAr.validation.js';
 
@@ -71,10 +71,6 @@ const snapshot = (employee) => {
     ...calculateSalaryBreakdown(employee, { normalize: ascii }),
   };
 };
-
-const safe = escapeHtml;
-
-const arabic = (s) => String(s ?? '').replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
 const actor = (auth) => resolveHrActorId(auth);
 
@@ -314,117 +310,6 @@ export function createSalaryCertificateService({
         })),
       ),
 
-    print: async (id, auth) => {
-      const r = await read(id, auth);
-
-      const a = (v) => safe(arabic(v));
-
-      const tr = (label, value) =>
-        `<tr>
-          <th>${safe(label)}</th>
-          <td>${a(value)}</td>
-        </tr>`;
-
-      return `
-<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8">
-  <title>شهادة الراتب</title>
-
-  <style>
-    @page {
-      size: A4;
-      margin: 10mm;
-    }
-
-    body {
-      font-family: Arial, sans-serif;
-      direction: rtl;
-      margin: 25mm auto;
-      max-width: 180mm;
-      color: #222;
-    }
-
-    h1 {
-      text-align: center;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 12px 0;
-    }
-
-    th, td {
-      border: 1px solid #aaa;
-      padding: 8px;
-      text-align: right;
-    }
-
-    th {
-      width: 43%;
-    }
-
-    .note {
-      color: #b22;
-      margin-top: 25px;
-    }
-  </style>
-</head>
-
-<body>
-  <h1>شهادة الراتب</h1>
-
-  <p>
-    الرقم المرجعي: ${a(r.refNo)}
-    التاريخ: ${a(r.certDate)}
-  </p>
-
-  <p>
-    <b>إلى</b> ${safe(r.toEmpName)}
-  </p>
-
-  <h2>المعلومات الشخصية</h2>
-
-  <table>
-    ${tr('الاسم', r.employeeName)}
-    ${tr('رقم الموظف', r.employeeNo)}
-    ${tr('الجنسية', r.nationality)}
-    ${tr('رقم الهوية', r.nationalIdentifier)}
-  </table>
-
-  <h2>معلومات الوظيفة</h2>
-
-  <table>
-    ${tr('المسمى الوظيفي', r.jobTitle)}
-    ${tr('تاريخ التعيين', r.joiningDate)}
-    ${tr('القسم', r.division)}
-  </table>
-
-  <h2>معلومات الراتب</h2>
-
-  <table>
-    ${tr('الراتب الأساسي', r.basicSalary)}
-    ${tr('بدل السكن', r.housingAllowance)}
-    ${tr('بدل المواصلات', r.transportAllowance)}
-    ${tr('بدل الاتصال', r.commAllowance)}
-    ${tr('بدل السيارة', r.carAllowance)}
-    ${tr('إجمالي الراتب (ريال سعودي)', r.totalSalary)}
-  </table>
-
-  <p>
-    ${safe(r.approvalName)}
-    —
-    ${safe(r.positionName)}
-  </p>
-
-  <p class="note">
-    هذه الشهادة صادرة بناءً على طلب الموظف
-    دون أي مسؤولية على الشركة تجاه الغير.
-  </p>
-</body>
-</html>`;
-    },
+    print: async (id, auth) => renderSalaryCertificatePrint(await read(id, auth), 'ar'),
   };
 }

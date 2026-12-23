@@ -13,7 +13,7 @@ import {
   Hint,
   Rank,
 } from '@/features/hr/recruitment/shared/components/InsightCards.jsx'
-import { toCsv, withBom } from '@/features/hr/reports/employee-report/periodwiseModel.js'
+import { toCsv, withBom } from '@/features/hr/reports/employee-report/employeeReportModel.js'
 import {
   EMPLOYEE_SERVICES_BREADCRUMB,
   ES_COMMON_TEXT as C,

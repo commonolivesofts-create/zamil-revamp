@@ -21,7 +21,7 @@ test('titleWords: one group per word; the animation index counts the spaces, as 
   assert.deepEqual(titleWords('Offer'), [{ text: 'Offer', start: 0 }])
   assert.deepEqual(titleWords(''), [{ text: '', start: 0 }])
   // The last character keeps the index it had when the title was split per character.
-  const title = 'Periodwise Employees'
+  const title = 'Employee report'
   const words = titleWords(title)
   const last = words.at(-1)
   assert.equal(last.start + last.text.length - 1, title.length - 1)

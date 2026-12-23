@@ -8,7 +8,6 @@ import {
 
 import { AppError } from '../../../../shared/errors/AppError.js';
 import { utcTodayIso } from '../../../../shared/utils/date.js';
-import { escapeHtml } from '../../../../shared/utils/html.js';
 import { resolveHrActorId } from '../../shared/hrActor.js';
 import { businessUnitDisplay } from '../../shared/businessUnitDisplay.js';
 import { assertRecordAccess } from '../letterOwnership.js';
@@ -21,6 +20,7 @@ import {
 } from '../../shared/salaryCertificate.helpers.js';
 
 import { repository as defaultRepository } from './salaryCertificateEnglish.repository.js';
+import { renderSalaryCertificatePrint } from './salaryCertificatePrintTemplate.js';
 
 const createAppError = (status, code, message) => new AppError(status, code, message);
 
@@ -69,8 +69,6 @@ const snapshot = (employee) => {
     ...calculateSalaryBreakdown(employee),
   };
 };
-
-const safe = escapeHtml;
 
 const actor = (auth) => resolveHrActorId(auth);
 
@@ -287,111 +285,6 @@ export function createSalaryCertificateEnglishService({
         })),
       ),
 
-    print: async (id, auth) => {
-      const r = await read(id, auth);
-
-      const cell = (label, val) => `<tr><th>${safe(label)}</th><td>${safe(val)}</td></tr>`;
-
-      return `<!doctype html>
-      <html lang="en">
-      <head>
-      <meta charset="utf-8">
-      <title>Salary Certificate</title>
-      <style>
-        @page { size: A4; margin: 10mm; }
-
-        body {
-          font: 14px Arial, sans-serif;
-          color: #222;
-          max-width: 180mm;
-          margin: 20mm auto;
-        }
-
-        h1 { text-align: center; }
-
-        table {
-          width: 100%;
-          border-collapse: collapse;
-          margin: 12px 0;
-        }
-
-        th, td {
-          border: 1px solid #bbb;
-          padding: 9px;
-          text-align: left;
-        }
-
-        th { width: 43%; }
-
-        .note {
-          color: #ae2020;
-          margin-top: 24px;
-        }
-
-        @media print {
-          body { margin: 0; }
-        }
-      </style>
-      </head>
-
-      <body>
-        <h1>Salary Certificate</h1>
-
-        <p>
-          Date: ${safe(r.certDate)}
-          &nbsp;
-          Ref No: ${safe(r.refNo)}
-        </p>
-
-        <p>To: ${safe(r.toEmpName)}</p>
-
-        <p>
-          This is to certify that the employee named
-          below is employed with our company.
-        </p>
-
-        <h2>Personal Information</h2>
-        <table>
-          ${cell('Name', r.employeeName)}
-          ${cell('Nationality', r.nationality)}
-          ${cell('ID / Passport No.', r.nationalIdentifier)}
-        </table>
-
-        <h2>Job Information</h2>
-        <table>
-          ${cell('Employee No.', r.employeeNo)}
-          ${cell('Job Title', r.jobTitle)}
-          ${cell('Joining Date', r.joiningDate)}
-          ${cell('Division', r.division)}
-        </table>
-
-        <h2>Salary Details (SAR)</h2>
-        <table>
-          ${cell('Basic Salary', r.basicSalary)}
-          ${cell('Housing Allowance', r.housingAllowance)}
-          ${cell('Transport Allowance', r.transportAllowance)}
-          ${cell('Communication Allowance', r.commAllowance)}
-          ${cell('Car Allowance', r.carAllowance)}
-          ${cell('Total Salary', r.totalSalary)}
-        </table>
-
-        <p>
-          Issued on employee request without liability
-          to third parties.
-        </p>
-
-        <p>
-          Authorized Signatory:
-          ${safe(r.approvalName)}
-          ${safe(r.positionName)}
-        </p>
-
-        <p class="note">
-          Valid for one month from the date of issue.
-          Any alterations invalidate this certificate.
-        </p>
-      </body>
-      </html>`;
-    },
+    print: async (id, auth) => renderSalaryCertificatePrint(await read(id, auth), 'en'),
   };
 }

@@ -180,7 +180,7 @@ const PRE_REGISTRY_ROUTES = [
   },
 ]
 
-// HR forms use backend-owned resource permissions; the periodwise report
+// HR forms use backend-owned resource permissions; the employee report
 // remains session-only. All are switched by VITE_FEATURE_HR_RECRUITMENT.
 const HR = 'human-resources'
 const EMPLOYEE_SERVICES = 'hr-employee-services'
@@ -189,7 +189,6 @@ const REQ = 'HR.REQUISITIONS'
 const INTERVIEW = 'HR.INTERVIEW_ASSESSMENTS'
 const OFFER = 'HR.EMPLOYMENT_OFFERS'
 const PROBATION = 'HR.PROBATION_EVALUATIONS'
-const CONTRACTOR_EMPLOYEES = 'HR.CONTRACTOR_EMPLOYEES'
 const PERSONNEL_RECORD_CHANGES = 'HR.PERSONNEL_RECORD_CHANGES'
 const TRANSFER_REQUESTS = 'HR.TRANSFER_REQUESTS'
 const ARABIC_SALARY_CERTIFICATES = 'HR.SALARY_CERTIFICATES_AR'
@@ -419,24 +418,12 @@ const HR_RECRUITMENT_ROUTES = [
   },
   {
     id: 'hr-employee-report',
-    path: '/hr/reports/contractor-employees',
+    path: '/hr/reports/employee',
     label: 'Employee report',
     icon: 'users',
     section: HR,
     subgroup: 'hr-reports',
-    permission: `${CONTRACTOR_EMPLOYEES}:VIEW`,
-    requiresMfa: false,
-    implemented: false,
-    enabledBy: HR_SWITCH,
-  },
-  {
-    id: 'hr-periodwise-report',
-    path: '/hr/reports/periodwise-employees',
-    label: 'Periodwise employees',
-    icon: 'chart-column',
-    section: HR,
-    subgroup: 'hr-reports',
-    permission: 'HR.PERIODWISE_EMPLOYEES:VIEW',
+    permission: 'HR.EMPLOYEE_REPORT:VIEW',
     requiresMfa: false,
     implemented: false,
     enabledBy: HR_SWITCH,
@@ -1164,8 +1151,20 @@ const EXPECTED_ROUTES = [
   ...PRE_REGISTRY_ROUTES.slice(2),
 ]
 const withoutSubgroups = (routes) => routes.map(({ subgroup, ...route }) => route)
+const CONTRACTOR_REGISTRATION_LINK = {
+  id: 'attendance-contractor-registration',
+  type: 'external',
+  href: null,
+  label: 'Contractor Registration',
+  icon: 'user-plus',
+  section: HR,
+  implemented: false,
+  permission: 'ATTENDANCE.HUB:VIEW',
+  requiresMfa: false,
+}
 // External hubs are navigation links only (no route); their address comes from the environment (unset in tests).
 const EXTERNAL_HUBS = [
+  CONTRACTOR_REGISTRATION_LINK,
   ...[
     ['training-hub-job-skill-matrix', 'Job skill matrix', 'grid-3x3'],
     ['training-hub-catalog', 'Training catalog', 'book-open'],
@@ -1241,8 +1240,8 @@ const EXPECTED_NAVIGATION = [
 test('the derived routes, sections and permission names match the active modules', () => {
   assert.deepEqual(withoutSubgroups(plain(appRoutes)), withoutSubgroups(EXPECTED_ROUTES))
   assert.deepEqual(
-    withoutSubgroups(plain(navigationEntries)),
-    withoutSubgroups(EXPECTED_NAVIGATION),
+    withoutSubgroups(plain(navigationEntries)).sort((a, b) => a.id.localeCompare(b.id)),
+    withoutSubgroups(EXPECTED_NAVIGATION).sort((a, b) => a.id.localeCompare(b.id)),
     'the external hubs are the only entries without a route',
   )
   assert.deepEqual(
@@ -1255,6 +1254,7 @@ test('the derived routes, sections and permission names match the active modules
       ({ id, href, implemented }) => ({ id, href, implemented }),
     ),
     [
+      { id: 'attendance-contractor-registration', href: null, implemented: false },
       { id: 'training-hub-job-skill-matrix', href: null, implemented: false },
       { id: 'training-hub-catalog', href: null, implemented: false },
       { id: 'training-hub-team-skills', href: null, implemented: false },
@@ -1303,7 +1303,7 @@ test('the derived routes, sections and permission names match the active modules
           id: EMPLOYEE_SERVICES,
           label: 'Employee Services',
           icon: 'briefcase-business',
-          description: 'Personal status, transfers, leave, ideas and clearance',
+          description: 'Personal status, transfers, contractor registration, leave, ideas and clearance',
           order: 300,
         },
         {

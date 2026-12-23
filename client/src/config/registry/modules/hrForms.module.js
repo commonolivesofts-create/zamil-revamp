@@ -226,33 +226,20 @@ export default defineModule({
       code: 'CONTRACTOR_EMPLOYEES',
       name: 'Employee report',
       actions: ['VIEW', 'CREATE', 'UPDATE', 'DELETE'],
+    },
+    {
+      code: 'EMPLOYEE_REPORT',
+      name: 'Employee report',
+      actions: ['VIEW'],
       navigation: [
         {
           id: 'hr-employee-report',
-          path: '/hr/reports/contractor-employees',
+          path: '/hr/reports/employee',
           title: 'Employee report',
           icon: 'users',
           group: 'human-resources',
           subgroup: 'hr-reports',
           order: 80,
-          enabledBy: { env: 'VITE_FEATURE_HR_RECRUITMENT' },
-        },
-      ],
-    },
-    {
-      code: 'PERIODWISE_EMPLOYEES',
-      name: 'Periodwise Employees',
-      // Read-only report: GET /hr/reports/periodwise-employees (and its departments lookup).
-      actions: ['VIEW'],
-      navigation: [
-        {
-          id: 'hr-periodwise-report',
-          path: '/hr/reports/periodwise-employees',
-          title: 'Periodwise employees',
-          icon: 'chart-column',
-          group: 'human-resources',
-          subgroup: 'hr-reports',
-          order: 81,
           enabledBy: { env: 'VITE_FEATURE_HR_RECRUITMENT' },
         },
       ],

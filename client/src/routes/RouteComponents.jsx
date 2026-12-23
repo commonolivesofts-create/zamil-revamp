@@ -110,9 +110,6 @@ export const ProbationReportPage = lazy(
 export const EmployeeReportPage = lazy(
   () => import('@/features/hr/reports/employee-report/EmployeeReportPage.jsx'),
 )
-export const PeriodwiseEmployeesPage = lazy(
-  () => import('@/features/hr/reports/employee-report/PeriodwiseEmployeesPage.jsx'),
-)
 
 // HR employee services.
 export const RecordChangePage = lazy(

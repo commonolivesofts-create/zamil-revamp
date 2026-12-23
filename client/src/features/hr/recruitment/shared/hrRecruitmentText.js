@@ -8,7 +8,7 @@
 export { COMMON_TEXT } from './text/commonText.js'
 export { FLOW_TEXT } from './text/flowText.js'
 export { REPORT_TEXT } from './text/reportText.js'
-export { PERIODWISE_TEXT } from './text/periodwiseText.js'
+export { EMPLOYEE_REPORT_TEXT } from './text/employeeReportText.js'
 export { PROBATION_TEXT } from './text/probationText.js'
 export { PICKER_TEXT } from './text/pickerText.js'
 export { ORIENTATION_TEXT } from './text/orientationText.js'
