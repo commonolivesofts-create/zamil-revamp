@@ -695,7 +695,7 @@ test('sidebar: personal status change and ideas appear in Employee Services only
   )
 })
 
-test('sidebar: HR pages use sub-groups and both hub links are standalone after Reports', async () => {
+test('sidebar: HR pages use subgroups and external links follow the HR group order', async () => {
   for (const entry of registry.entries.filter(
     (item) => item.section === 'human-resources' && item.type !== 'external',
   )) {
@@ -717,6 +717,11 @@ test('sidebar: HR pages use sub-groups and both hub links are standalone after R
     externalHrLinks.map((item) => [item.id, item.subgroup, item.href]),
     [
       [
+        'attendance-contractor-registration',
+        'hr-employee-services',
+        { env: 'VITE_EXTERNAL_ATTENDANCE_SYSTEM', path: '/contractor' },
+      ],
+      [
         'training-hub-job-skill-matrix',
         'hr-talent-management',
         { env: 'VITE_EXTERNAL_TRAINING_HUB', path: '/jsm' },
@@ -735,7 +740,7 @@ test('sidebar: HR pages use sub-groups and both hub links are standalone after R
       ['expense-hub', undefined, { env: 'VITE_EXTERNAL_EXPENSE_HUB' }],
       ['attendance-system', undefined, { env: 'VITE_EXTERNAL_ATTENDANCE_SYSTEM' }],
     ],
-    'hub links remain standalone and are ordered after the Reports subgroup',
+    'external links follow their subgroup and standalone navigation order',
   )
   const lastReportOrder = Math.max(
     ...registry.entries
@@ -749,7 +754,7 @@ test('sidebar: HR pages use sub-groups and both hub links are standalone after R
     registry.entries
       .filter((item) => item.subgroup === subgroup && item.nav !== false)
       .map((item) => item.id)
-  // The dashboard first (as in Recruitment), then the five forms.
+  // Employee service links follow their configured order.
   assert.deepEqual(listed('hr-talent-management'), [
     'hr-talent-dashboard',
     'hr-appraisal',
@@ -761,6 +766,7 @@ test('sidebar: HR pages use sub-groups and both hub links are standalone after R
   assert.deepEqual(listed('hr-employee-services'), [
     'hr-record-change',
     'hr-transfer',
+    'attendance-contractor-registration',
     'hr-idea',
     'hr-clearance',
     'hr-charter',

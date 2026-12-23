@@ -30,6 +30,16 @@ export default defineModule({
           group: 'human-resources',
           order: 998,
         },
+        {
+          id: 'attendance-contractor-registration',
+          type: 'external',
+          href: { env: 'VITE_EXTERNAL_ATTENDANCE_SYSTEM', path: '/contractor' },
+          title: 'Contractor Registration',
+          icon: 'user-plus',
+          group: 'human-resources',
+          subgroup: 'hr-employee-services',
+          order: 145,
+        },
       ],
     },
     {
