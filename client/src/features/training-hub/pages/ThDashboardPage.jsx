@@ -59,10 +59,11 @@ const GAUGE_LABELS = Object.freeze({
 })
 
 const greeting = (hour) => (hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening')
-const firstName = (name) =>
-  String(name ?? '')
-    .trim()
-    .split(/\s+/)[0] || 'there'
+// Fusion names come as "LAST, FIRST MIDDLE": greet by the first given name.
+const firstName = (name) => {
+  const [last, given] = String(name ?? '').split(',')
+  return (given ?? last).trim().split(/\s+/)[0] || 'there'
+}
 
 function Dashboard() {
   const { me, reloadMe } = useTrainingHub()
