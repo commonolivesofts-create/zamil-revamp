@@ -386,6 +386,9 @@ export const AttContractorsPage = lazy(
 export const AttContractorEmployeesPage = lazy(
   () => import('@/features/attendance/pages/AttContractorEmployeesPage.jsx'),
 )
+export const AttContractorSummaryPage = lazy(
+  () => import('@/features/attendance/pages/AttContractorSummaryPage.jsx'),
+)
 // Training Hub (merged module; routes exist only while VITE_FEATURE_TRAINING_HUB_MODULE is on).
 export const ThDashboardPage = lazy(
   () => import('@/features/training-hub/pages/ThDashboardPage.jsx'),

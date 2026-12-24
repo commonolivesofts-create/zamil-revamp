@@ -1214,6 +1214,14 @@ const ATTENDANCE_ROUTES = [
     'CONTRACTORS:VIEW',
     { enabledBy: { env: 'VITE_FEATURE_ATTENDANCE_CONTRACTORS' } },
   ),
+  // Read only: the module's switch, not the contractors one.
+  att(
+    'att-contractor-summary',
+    '/contractors/summary',
+    'Contractor Summary',
+    'chart-column',
+    'CONTRACTOR_SUMMARY:VIEW',
+  ),
 ]
 const EXPECTED_ROUTES = [
   PRE_REGISTRY_ROUTES[0],

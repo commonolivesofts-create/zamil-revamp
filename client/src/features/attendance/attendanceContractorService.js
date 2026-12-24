@@ -10,6 +10,9 @@ export const ATT_CONTRACTOR_REPORTS = Object.freeze({
   employees: '/contractor-employees',
 })
 
+/** The summary reads every punch of the date range: allow more than the default 15 s. */
+const SUMMARY_TIMEOUT_MS = 120_000
+
 const KNOWN = new Set(Object.values(ATT_CONTRACTOR_REPORTS))
 const reportPath = (path) => {
   if (!KNOWN.has(path)) throw new TypeError('Unknown Attendance contractor list')
@@ -38,6 +41,28 @@ export function createAttendanceContractorService(client = apiClient) {
     updateEmployee: (id, body) =>
       data(client.put(`${ATT_BASE}/contractor-employees/${seg(id)}`, body)),
     deleteEmployee: (id) => data(client.delete(`${ATT_BASE}/contractor-employees/${seg(id)}`)),
+
+    /** Contractor Summary filter lists: `{ departments, contractors, ebsAvailable, ebsMessage }`. */
+    summaryOptions: (signal) =>
+      data(client.get(`${ATT_BASE}/contractor-summary/options`, { signal })),
+    /** `{ filters, summary, stats, records, ebsAvailable, ebsMessage }` for the date range. */
+    runSummary: (filters, signal) =>
+      data(
+        client.post(
+          `${ATT_BASE}/contractor-summary/run`,
+          { filters },
+          { signal, timeout: SUMMARY_TIMEOUT_MS },
+        ),
+      ),
+    /** `format` 'csv' (the 11 CI3 columns) or 'xlsx' (the table of `view`), as a Blob. */
+    exportSummary: ({ filters, format, view }) =>
+      data(
+        client.post(
+          `${ATT_BASE}/contractor-summary/export`,
+          { filters, format, view },
+          { responseType: 'blob', timeout: SUMMARY_TIMEOUT_MS },
+        ),
+      ),
   })
 }
 

@@ -332,6 +332,17 @@ export default defineModule({
       name: 'Contractor Summary report',
       description: 'Contractor attendance summary.',
       actions: ['VIEW', 'EXPORT'],
+      navigation: [
+        // Read only (contractor tables + the ADW copy of the EBS punches, D4-B), so it follows the
+        // module's switch and not CONTRACTORS_SWITCH, which guards the pages that write.
+        page({
+          id: 'att-contractor-summary',
+          path: '/hr/attendance/contractors/summary',
+          title: 'Contractor Summary',
+          icon: 'chart-column',
+          order: 642,
+        }),
+      ],
     },
   ],
 })

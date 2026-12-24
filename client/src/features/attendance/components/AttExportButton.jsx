@@ -7,11 +7,20 @@ import { csvFileName, saveBlob } from '../attFormat.js'
 /**
  * The CI3 "Export" button: the server writes the CSV (same columns, header and file name as CI3)
  * for the filters the table shows. Hidden without the report's EXPORT permission; the API checks
- * it too. `fileName` (optional) names the download when CI3 did not use `<prefix>_<timestamp>`.
+ * it too. `fileName` (optional) names the download when CI3 did not use `<prefix>_<timestamp>`;
+ * `label`, `icon` and `disabled` are for pages with a second export (Contractor Summary's Excel files).
  *
- * @param {{ source: { exportCsv: () => Promise<Blob> }, permission: string, filePrefix: string, fileName?: () => string }} props
+ * @param {{ source: { exportCsv: () => Promise<Blob> }, permission: string, filePrefix?: string, fileName?: () => string, label?: string, icon?: string, disabled?: boolean }} props
  */
-export default function AttExportButton({ source, permission, filePrefix, fileName }) {
+export default function AttExportButton({
+  source,
+  permission,
+  filePrefix,
+  fileName,
+  label = 'Export CSV',
+  icon = 'download',
+  disabled = false,
+}) {
   const permissions = usePermissions()
   const [busy, setBusy] = useState(false)
   if (!permissions.can(permission)) return null
@@ -32,12 +41,13 @@ export default function AttExportButton({ source, permission, filePrefix, fileNa
     <button
       type="button"
       className="zrv-ir-btn zrv-ir-btn--utility"
-      title="Export CSV"
+      title={label}
+      aria-label={busy ? undefined : label}
       onClick={run}
-      disabled={busy}
+      disabled={busy || disabled}
     >
-      <OrvexaIcon name="download" size={16} />
-      <span className="zrv-ir-btn__label">{busy ? 'Exporting…' : 'Export CSV'}</span>
+      <OrvexaIcon name={icon} size={16} />
+      <span className="zrv-ir-btn__label">{busy ? 'Exporting…' : label}</span>
     </button>
   )
 }

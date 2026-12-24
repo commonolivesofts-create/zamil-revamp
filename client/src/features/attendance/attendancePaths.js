@@ -17,6 +17,7 @@ export const ATT_PATHS = Object.freeze({
   occasions: `${ATT_ROOT}/occasions`,
   contractors: `${ATT_ROOT}/contractors`,
   contractorEmployees: `${ATT_ROOT}/contractors/employees`,
+  contractorSummary: `${ATT_ROOT}/contractors/summary`,
   attendanceCard: `${ATT_ROOT}/attendance-card`,
   payrollFile: `${ATT_ROOT}/payroll-file`,
   interface: `${ATT_ROOT}/interface`,

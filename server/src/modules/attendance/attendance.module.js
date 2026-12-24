@@ -14,6 +14,7 @@ import {
   contractorListRepository,
   contractorRepository,
 } from './data/contractors.repository.js';
+import { contractorSummaryRepository } from './data/contractorSummary.repository.js';
 import { dailyAttendanceRepository } from './data/dailyAttendance.repository.js';
 import { cachedDashboardRepository, dashboardRepository } from './data/dashboard.repository.js';
 import { ebsSource } from './data/ebsSource.js';
@@ -52,6 +53,8 @@ export function createAttendanceServices(
     payroll: payrollRepository(db),
     manager: managerRepository(db, ebs),
     dailyAttendance: dailyAttendanceRepository(db, ebs),
+    // Read only, so not behind the contractors write switch below.
+    contractorSummary: contractorSummaryRepository(db, ebs),
     setup: Object.freeze({
       shifts: shiftRepository(db),
       shiftList: shiftListRepository(db),

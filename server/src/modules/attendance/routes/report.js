@@ -10,16 +10,22 @@ import { exportQuerySchema, listQuerySchema, validate } from '../attendance.vali
 /* ---- CSV (CI3 fputcsv: header row, "\n" line endings, optional BOM) ---- */
 
 /**
+ * Text a spreadsheet would run as a formula (= + - @ tab CR LF at the start) gets an apostrophe.
+ * A lone '-' (CI3's empty-value dash) cannot start a formula and is left as it is.
+ */
+export function formulaSafe(value) {
+  const raw = String(value);
+  return raw !== '-' && /^[=+\-@\t\r\n]/.test(raw) ? `'${raw}` : raw;
+}
+
+/**
  * One CSV cell, written like CI3's fputcsv so exported files stay byte-compatible: quoted only
- * when it contains a comma, quote, backslash or white space. Text a spreadsheet would run as a
- * formula (= + - @ tab CR LF at the start) gets an apostrophe; real numbers are left alone.
+ * when it contains a comma, quote, backslash or white space. Text goes through formulaSafe; real
+ * numbers are left alone.
  */
 export function csvCell(value) {
   if (value === null || value === undefined) return '';
-  const raw = String(value);
-  // A lone '-' (CI3's empty-value dash) cannot start a formula and is left as it is.
-  const guard = typeof value !== 'number' && raw !== '-' && /^[=+\-@\t\r\n]/.test(raw);
-  const text = guard ? `'${raw}` : raw;
+  const text = typeof value === 'number' ? String(value) : formulaSafe(value);
   return /[",\s\\]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 

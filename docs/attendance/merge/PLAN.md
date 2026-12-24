@@ -95,9 +95,11 @@ Target `client/src/features/attendance/`, HR look from day one (no second restyl
 - CI3 URL aliases → redirects; `PlannedPage` items stay hidden. Done for the built pages:
   `/hr/attendance/<ci3 path>` (`features/attendance/attendanceLegacyAliases.js`), each with its
   destination's routeId (same flag and permission); query strings dropped as in the standalone
-  app. `/contractor/form` and `/contractor/employees/form` follow the contractors switch. Pending:
-  `/contractor/summary_index` (Contractor Summary page, routes 55-57, not ported yet)
-- exceljs only in the lazy contractor-summary export chunk
+  app. `/contractor/form` and `/contractor/employees/form` follow the contractors switch.
+  `/contractor/summary_index` opens Contractor Summary (`/hr/attendance/contractors/summary`,
+  routes 55-57), which is read only and follows the module's own switch. Pending: none
+- Contractor Summary's Excel files are written by the server (exceljs is already a server
+  dependency); the client has no exceljs
 
 ## Phase 3 — Data layer & ops (3–4 days)
 - EBS per D4 (mirror tables + sync job on the server scheduler, or the sidecar)

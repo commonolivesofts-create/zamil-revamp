@@ -9,6 +9,7 @@ import { PERMISSIONS } from './attendance.constants.js';
 import { registerAlertRoutes } from './routes/alerts.routes.js';
 import { registerAttendanceCardRoutes } from './routes/attendanceCard.routes.js';
 import { registerContractorRoutes } from './routes/contractors.routes.js';
+import { registerContractorSummaryRoutes } from './routes/contractorSummary.routes.js';
 import { registerDailyAttendanceRoutes } from './routes/dailyAttendance.routes.js';
 import { registerDashboardRoutes } from './routes/dashboard.routes.js';
 import { registerLeaveRequestRoutes } from './routes/leaveRequests.routes.js';
@@ -53,6 +54,12 @@ export function createAttendanceRouter({
   if (services.manager) registerManagerRoutes({ router, manager: services.manager });
   if (services.dailyAttendance)
     registerDailyAttendanceRoutes({ router, authorize, daily: services.dailyAttendance });
+  if (services.contractorSummary)
+    registerContractorSummaryRoutes({
+      router,
+      authorize,
+      contractorSummary: services.contractorSummary,
+    });
 
   if (services.contractors)
     registerContractorRoutes({ router, authorize, contractors: services.contractors });

@@ -11,14 +11,18 @@ import { registry } from '../src/config/registry/index.js'
 
 const SWITCH = 'VITE_FEATURE_ATTENDANCE_MODULE'
 const CONTRACTORS_SWITCH = 'VITE_FEATURE_ATTENDANCE_CONTRACTORS'
-const switchOf = (routeId) => (routeId.startsWith('att-contractor') ? CONTRACTORS_SWITCH : SWITCH)
+// Contractor Summary is read only, so it follows the module's switch like the other reports.
+const switchOf = (routeId) =>
+  routeId.startsWith('att-contractor') && routeId !== 'att-contractor-summary'
+    ? CONTRACTORS_SWITCH
+    : SWITCH
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
 const routesWith = (env) =>
   resolveNavigationEntries(registry.entries, env).filter((entry) => entry.type !== 'external')
 
 // The standalone app's 18 CI3 aliases (attendance/apps/web/src/app/router.tsx), PHASE-0-BASELINE §5.
 const SAME_PATH = ['/absence', '/timesheet']
-const PENDING = ['/contractor/summary_index']
+const PENDING = []
 
 test('attendance aliases: every CI3 alias of the standalone app is ported, identical or pending', () => {
   const ported = ATT_CI3_ALIASES.map((item) => item.ci3Path)
@@ -47,6 +51,7 @@ test('attendance aliases: same destinations as the standalone app, on in-app pag
     '/function_feature': ATT_PATHS.functionFeature,
     '/contractor/form': ATT_PATHS.contractors,
     '/contractor/employees/form': ATT_PATHS.contractorEmployees,
+    '/contractor/summary_index': ATT_PATHS.contractorSummary,
   }
   assert.deepEqual(
     Object.fromEntries(ATT_CI3_ALIASES.map(({ ci3Path, to }) => [ci3Path, to])),

@@ -28,6 +28,8 @@ export const ATT_CI3_ALIASES = Object.freeze([
   // These two follow VITE_FEATURE_ATTENDANCE_CONTRACTORS, like the pages they open.
   alias('/contractor/form', ATT_PATHS.contractors, 'att-contractors'),
   alias('/contractor/employees/form', ATT_PATHS.contractorEmployees, 'att-contractor-employees'),
+  // Read-only report: follows VITE_FEATURE_ATTENDANCE_MODULE, not the contractors switch.
+  alias('/contractor/summary_index', ATT_PATHS.contractorSummary, 'att-contractor-summary'),
 ])
 
 /**

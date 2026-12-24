@@ -234,6 +234,8 @@ test('only pages backed by a working backend contract are implemented; no placeh
       // Attendance contractor pages, switched by VITE_FEATURE_ATTENDANCE_CONTRACTORS (D5).
       'att-contractors',
       'att-contractor-employees',
+      // Contractor Summary: read only, switched by VITE_FEATURE_ATTENDANCE_MODULE.
+      'att-contractor-summary',
       // Workflow Manager V2 (wf2.test.mjs), switched by VITE_FEATURE_WORKFLOW_MANAGER_V2.
       'wf2-worklist',
       'wf2-request',

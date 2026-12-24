@@ -79,6 +79,7 @@ import {
   AttOccasionsPage,
   AttContractorsPage,
   AttContractorEmployeesPage,
+  AttContractorSummaryPage,
   ThCatalogPage,
   ThCalendarPage,
   ThRequestsPage,
@@ -547,6 +548,11 @@ export const router = createBrowserRouter([
                     path: 'hr/attendance/contractors/employees',
                     handle: { routeId: 'att-contractor-employees' },
                     element: <AttContractorEmployeesPage />,
+                  },
+                  {
+                    path: 'hr/attendance/contractors/summary',
+                    handle: { routeId: 'att-contractor-summary' },
+                    element: <AttContractorSummaryPage />,
                   },
                   // Old CI3 attendance URLs under /hr/attendance (same flag and permission as
                   // the page each one opens).
