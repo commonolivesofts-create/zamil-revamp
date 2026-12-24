@@ -160,7 +160,7 @@ function LeaveReport({ period }) {
         validate={validate}
         numberOf={(r) => display(r.leaveType)}
         rowKey={(r) =>
-          `${r.empName ?? ''}-${r.leaveStartDate ?? ''}-${r.leaveEndDate ?? ''}-${r.leaveType ?? ''}`
+          `${r.empName ?? ''}-${r.leaveStartDate ?? ''}-${r.leaveEndDate ?? ''}-${r.leaveType ?? ''}-${r.approvalStatus ?? ''}`
         }
         summary={(r) => ({
           heading: display(r.empName),

@@ -10,7 +10,7 @@ import AttExportButton from '../components/AttExportButton.jsx'
 import AttPage from '../components/AttPage.jsx'
 import { ATT_BREADCRUMB, display, numberFormat } from '../attFormat.js'
 import {
-  dailyAttendanceFileName,
+  dailyAttendanceSource,
   dailyAttendanceToday,
   validateDailyAttendance,
   workHours,
@@ -38,53 +38,11 @@ const COLUMNS = [
   { key: 'workTime', label: 'Work Hours', render: (r) => workHours(r.workTime) },
 ]
 
-/**
- * The report source plus: the summary of a filter set (shared by the overview cards, taken from
- * the table's own response when it comes first), the filters of the shown table (export file
- * name) and the "biometric data not available" notice of the last table load.
- */
-function createSource(onNotice) {
-  const source = attReportSource(ATT_REPORTS.dailyAttendance, {
-    filterKeys: FILTER_KEYS,
-    search: false,
-  })
-  const summaries = new Map()
-  let applied = {}
-  const remember = (key, loading) => {
-    const picked = loading.then(
-      (page) => ({ summary: page.summary ?? {}, ebsAvailable: page.ebsAvailable !== false }),
-      (error) => {
-        summaries.delete(key)
-        throw error
-      },
-    )
-    summaries.set(key, picked)
-    return picked
-  }
-  const list = async (query, options) => {
-    const loading = source.list(query, options)
-    if ((query.limit ?? PAGE_SIZE) > 1) {
-      const key = JSON.stringify(source.filtersOf(query))
-      applied = source.filtersOf(query)
-      if (!summaries.has(key)) remember(key, loading).catch(() => {})
-    }
-    const page = await loading
-    if ((query.limit ?? PAGE_SIZE) > 1)
-      onNotice(page.ebsAvailable === false ? page.ebsMessage || EMPTY : null)
-    return page
-  }
-  const summary = (query) => {
-    const key = JSON.stringify(source.filtersOf(query))
-    return summaries.get(key) ?? remember(key, source.list({ ...query, page: 1, limit: 1 }))
-  }
-  return {
-    ...source,
-    list,
-    summary,
-    fileName: () => dailyAttendanceFileName(applied),
-    reset: () => summaries.clear(),
-  }
-}
+const createSource = (onNotice) =>
+  dailyAttendanceSource(
+    attReportSource(ATT_REPORTS.dailyAttendance, { filterKeys: FILTER_KEYS, search: false }),
+    { onNotice, fallbackNotice: EMPTY },
+  )
 
 const n = (value) => numberFormat(value ?? 0)
 

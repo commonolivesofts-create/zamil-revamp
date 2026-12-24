@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   dailyAttendanceFileName,
+  dailyAttendanceSource,
   dailyAttendanceToday,
   validateDailyAttendance,
   workHours,
@@ -70,7 +71,7 @@ test('daily attendance: registry page under DAILY_ATTENDANCE, route, lazy page a
   assert.match(page, /<AttPage title="Daily Attendance" bare>/)
   assert.match(page, /permission="ATTENDANCE\.DAILY_ATTENDANCE:EXPORT"/)
   assert.match(page, /ATT_REPORTS\.dailyAttendance/)
-  assert.match(page, /ebsAvailable === false/, 'shows the server notice when the mirror is missing')
+  assert.match(page, /onNotice/, 'shows the server notice when the mirror is missing')
   for (const label of [
     'Employee Code',
     'Employee Name',
@@ -84,4 +85,43 @@ test('daily attendance: registry page under DAILY_ATTENDANCE, route, lazy page a
   assert.match(page, /const PAGE_SIZE = 15/)
   // No direct EBS name or second palette in the client.
   assert.doesNotMatch(page, /XX_EBS_|ZPI\.|#[0-9a-f]{6}/i)
+})
+
+test('daily attendance: a cancelled table load does not fail the summary cards', async () => {
+  const calls = []
+  const base = {
+    filtersOf: ({ fromDate, toDate }) => ({ fromDate, toDate }),
+    list: async (query, { signal } = {}) => {
+      calls.push(query.limit)
+      await Promise.resolve()
+      if (signal?.aborted) throw Object.assign(new Error('cancelled'), { code: 'ABORTED' })
+      return { items: [], summary: { checkedIn: 4 }, ebsAvailable: true }
+    },
+  }
+  const query = { fromDate: '2026-12-24', toDate: '2026-12-24' }
+  const source = dailyAttendanceSource(base)
+  const controller = new AbortController()
+  const table = source.list({ ...query, limit: 15 }, { signal: controller.signal })
+  const cards = Promise.all([source.summary(query), source.summary(query)])
+  controller.abort()
+  await assert.rejects(table, { code: 'ABORTED' })
+  assert.deepEqual(
+    (await cards).map((card) => card.summary.checkedIn),
+    [4, 4],
+  )
+  assert.deepEqual(calls, [15, 1], 'both cards share one new request')
+})
+
+test('daily attendance: a real failure still reaches the cards, and the notice follows the table', async () => {
+  const notices = []
+  let answer = () => Promise.reject(Object.assign(new Error('down'), { code: 'NETWORK_ERROR' }))
+  const source = dailyAttendanceSource(
+    { filtersOf: () => ({}), list: () => answer() },
+    { onNotice: (notice) => notices.push(notice), fallbackNotice: 'none' },
+  )
+  await assert.rejects(source.summary({}), { code: 'NETWORK_ERROR' })
+  answer = async () => ({ items: [], ebsAvailable: false, ebsMessage: 'Punches not available' })
+  await source.list({ limit: 15 })
+  assert.equal((await source.summary({})).ebsAvailable, false)
+  assert.deepEqual(notices, ['Punches not available'])
 })

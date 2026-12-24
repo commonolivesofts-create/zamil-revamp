@@ -100,7 +100,7 @@ export default function AttAbsencePage() {
         }
         numberOf={(r) => `Emp # ${display(r.empNo)}`}
         rowKey={(r) =>
-          `${r.empNo ?? ''}-${r.leaveStartDate ?? ''}-${r.leaveEndDate ?? ''}-${r.leaveType ?? ''}`
+          `${r.empNo ?? ''}-${r.leaveStartDate ?? ''}-${r.leaveEndDate ?? ''}-${r.leaveType ?? ''}-${r.approvalStatus ?? ''}`
         }
         summary={(r) => ({
           heading: display(r.empName),
