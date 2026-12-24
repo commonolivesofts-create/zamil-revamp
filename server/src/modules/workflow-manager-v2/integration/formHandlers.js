@@ -19,6 +19,9 @@
  *     // transaction after V2's own checks and before anything is written; action is APPROVE or
  *     // REJECT. Throw an AppError to refuse: the approver sees it and nothing is saved.
  *     beforeDecision: async (connection, { recordKey, stageNo, action, actorUserId }) => void,
+ *     // Optional: mailboxes (from configuration) that also get the final APPROVED e-mail, besides
+ *     // the recipients of its template.
+ *     approvedCopyTo: ['team@example.com'],
  *   }
  *
  * Runtime execution is switched on per form (Go live) only when its handler — its own, or the
@@ -52,6 +55,15 @@ export function createFormHandlerRegistry(initial = []) {
     }
     if (handler.beforeDecision !== undefined && typeof handler.beforeDecision !== 'function') {
       throw new TypeError(`Form handler ${handler.formCode}: beforeDecision must be a function.`);
+    }
+    if (
+      handler.approvedCopyTo !== undefined &&
+      !(
+        Array.isArray(handler.approvedCopyTo) &&
+        handler.approvedCopyTo.every((address) => typeof address === 'string')
+      )
+    ) {
+      throw new TypeError(`Form handler ${handler.formCode}: approvedCopyTo must list addresses.`);
     }
     if (handlers.has(handler.formCode)) {
       throw new Error(`A form handler for ${handler.formCode} is already registered.`);

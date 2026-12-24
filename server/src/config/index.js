@@ -257,6 +257,8 @@ const envSchema = Joi.object({
     }),
     otherwise: email.valid(APPROVED_TEST_RECIPIENT, USER_CREATION_TEST_RECIPIENT).optional(),
   }),
+  // Mailbox that also gets the final approval e-mail of Trial and Validation requests.
+  QUALITY_FINAL_COPY_EMAIL: email.empty('').optional(),
   // New-account PASSWORD_SETUP messages can be sent to one fixed test mailbox.
   // This override is allowed only in development/test and still requires a verified TEST database.
   SMTP_USER_CREATION_TEST_OVERRIDE_ENABLED: Joi.boolean()
@@ -514,6 +516,7 @@ export function loadConfig(env) {
       testDatabaseName: value.SMTP_TEST_DATABASE_NAME ?? null,
       privilegedDeliveryEnabled: value.SMTP_PRIVILEGED_DELIVERY_ENABLED,
     }),
+    quality: Object.freeze({ finalCopyEmail: value.QUALITY_FINAL_COPY_EMAIL ?? null }),
     links: Object.freeze({
       baseUrl: value.AUTH_FRONTEND_BASE_URL ?? null,
       PASSWORD_SETUP: value.AUTH_PASSWORD_SETUP_PATH,

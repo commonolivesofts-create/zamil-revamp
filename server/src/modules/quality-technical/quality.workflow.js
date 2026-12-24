@@ -40,7 +40,12 @@ export const consumptionComplete = (lines) => {
 
 export function createQualityWorkflowHandler(
   form,
-  { repository = defaultRepository, runtime = null, holds = async () => false } = {},
+  {
+    repository = defaultRepository,
+    runtime = null,
+    holds = async () => false,
+    finalCopyEmail = null,
+  } = {},
 ) {
   const idOf = (key) => String(key?.HEADER_ID ?? '');
   const linesField = Object.values(fieldsOf(form)).find((field) => field.kind === 'lines');
@@ -68,6 +73,8 @@ export function createQualityWorkflowHandler(
       if (!(await repository.setStatus(connection, form, { id: idOf(key), status: stored })))
         throw new Error(`The ${form.noun.toLowerCase()} was not found.`);
     },
+    // The CI3 rule: the operations leaders' mailbox gets a copy of the final approval.
+    ...(form.finalCopy && finalCopyEmail && { approvedCopyTo: [finalCopyEmail] }),
     // The CI3 rule: Production approves only after the consumption report is complete.
     ...(form.consumptionLevel && {
       async beforeDecision(connection, { recordKey: key, stageNo, action }) {

@@ -63,6 +63,8 @@ export async function setupLiveForm({
   generic = false,
   // Optional form check run before an approver's decision is saved.
   beforeDecision,
+  // Optional mailboxes that also get the final approval e-mail.
+  approvedCopyTo,
 } = {}) {
   const applied = [];
   const handler = {
@@ -75,6 +77,7 @@ export async function setupLiveForm({
       applied.push(change);
     },
     ...(beforeDecision ? { beforeDecision } : {}),
+    ...(approvedCopyTo ? { approvedCopyTo } : {}),
   };
   const f = await setupWf2({
     roles: {

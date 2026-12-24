@@ -498,6 +498,15 @@ describe('Quality & Technical API', () => {
 });
 
 describe('Quality & Technical workflow handlers', () => {
+  it('copy the final approval of trials and validations to the configured mailbox', () => {
+    const copyOf = (form, finalCopyEmail) =>
+      createQualityWorkflowHandler(form, { finalCopyEmail }).approvedCopyTo;
+    assert.deepEqual(copyOf(TRIAL, 'ops@example.com'), ['ops@example.com']);
+    assert.deepEqual(copyOf(VALIDATION, 'ops@example.com'), ['ops@example.com']);
+    assert.equal(copyOf(TOOL_TRIAL, 'ops@example.com'), undefined);
+    assert.equal(copyOf(TRIAL, null), undefined);
+  });
+
   it('show a request to viewers and to its approvers only', async () => {
     const repository = createQualityRepository();
     const record = repository.add(TRIAL, { legacy: false });

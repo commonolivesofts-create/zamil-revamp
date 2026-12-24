@@ -199,6 +199,8 @@ export const TRIAL = Object.freeze({
   noun: 'Trial request',
   resource: 'TRIAL_REQUESTS',
   formCode: 'TRIAL_REQUESTS',
+  // The final approval is copied to the operations leaders' mailbox (QUALITY_FINAL_COPY_EMAIL).
+  finalCopy: true,
   table: 'XX_EXIST_TR',
   number: { column: 'SEQUENCE1', format: (division, id) => `${division} - ${id}` },
   version: null,
@@ -366,6 +368,8 @@ export const VALIDATION = Object.freeze({
   noun: 'Validation request',
   resource: 'VALIDATION_REQUESTS',
   formCode: 'VALIDATION_REQUESTS',
+  // The final approval is copied to the operations leaders' mailbox (QUALITY_FINAL_COPY_EMAIL).
+  finalCopy: true,
   table: 'XX_VAL',
   // The request a new version was made from.
   source: 'REF_HEADER_ID',

@@ -58,6 +58,7 @@ export function prepareWorkflowIntegration(appConfig, deps, shared) {
     registerQualityWorkflows({
       runtime: wf2Runtime,
       repository: deps.qualityRepository,
+      finalCopyEmail: appConfig.quality?.finalCopyEmail ?? null,
       holds: (userId, permission, options) =>
         authorizationService.holds(userId, permission, options),
     });

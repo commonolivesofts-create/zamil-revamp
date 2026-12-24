@@ -82,7 +82,7 @@ Allow Approve, Reject, Forward, Reassign and Request information on every level,
 
 | Old system | V2 |
 |---|---|
-| Final e-mail of Trial and Validation is copied to a group mailbox | Not possible: V2 sends only to employees, roles and approver lists. Use a role, or named employees, as CC of the *Request approved* template |
+| Final e-mail of Trial and Validation is copied to a group mailbox | Same. Set the mailbox in the server setting `QUALITY_FINAL_COPY_EMAIL`; without it, only the requester gets the e-mail. Tool trials are not copied, as before |
 | Decisions through links in the e-mail | Decisions in *My approvals*, after signing in |
 | Rejecting, forwarding or reassigning without a reason | A comment is required |
 | Delegation kept per form code | Delegations of Workflow Manager V2 (Guide 5). Old delegations are not copied |

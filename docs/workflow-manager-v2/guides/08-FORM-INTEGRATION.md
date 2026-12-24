@@ -61,6 +61,10 @@ Add `beforeDecision` when an approver must complete something on the form first:
 - `stageNo` is the level's position in the route, starting at 1. If you insert or remove a level in the workflow, change the check too.
 - Do not write to the database here. Forms without this function, and forms on the generic connection, work as before.
 
+### Optional: copy the final approval to a mailbox
+
+Add `approvedCopyTo: ['team@example.com']` when a group mailbox must also get the final approval e-mail. V2 sends it the same *Request approved* e-mail as the template's own recipients, as a separate message. Other events are not copied. Read the address from the configuration, never write it in the code.
+
 ## 2. Submit through V2 when the form is live
 
 In your existing submit endpoint, inside your transaction, after saving the record:

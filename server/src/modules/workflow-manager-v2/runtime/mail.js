@@ -139,11 +139,19 @@ export async function notifyLevelStarted(
   return ids;
 }
 
-/** Queues the final e-mail of a request (APPROVED / REJECTED / RETURNED). */
-export async function notifyFinished(c, mailer, { instance, event, stage, actor, comment, tasks }) {
+/**
+ * Queues the final e-mail of a request (APPROVED / REJECTED / RETURNED). `copyTo`: mailboxes that
+ * get their own copy besides the template's recipients.
+ */
+export async function notifyFinished(
+  c,
+  mailer,
+  { instance, event, stage, actor, comment, tasks, copyTo = [] },
+) {
   return mailer.enqueue(c, {
     instance,
     event,
+    copyTo,
     key: `request:${instance.instanceId}:${event}:${stage.stageId}`,
     people: {
       REQUESTER: requesterPeople(instance),
@@ -224,6 +232,7 @@ export function createMailer({
    * @param {string} p.event     template event (TASK_ASSIGNED, APPROVED, …)
    * @param {string} p.key       unique key of this occurrence (e.g. task:12:assigned)
    * @param {object} p.people    context recipients: { REQUESTER: [{userId|employeeNumber|email}], … }
+   * @param {string[]} [p.copyTo] mailboxes that get a copy besides the template's recipients
    * @param {object} p.values    context values (levelName, assignee, dueAt, actionName, …)
    * @returns {Promise<string[]>} the queued outbox ids
    */
@@ -261,7 +270,11 @@ export function createMailer({
     }
   }
 
-  async function build(c, { instance, event, key, people = {}, values = {}, memo = null }, ids) {
+  async function build(
+    c,
+    { instance, event, key, people = {}, values = {}, memo = null, copyTo = [] },
+    ids,
+  ) {
     const overrideSet = new Set(instance.snapshot?.emailOverrides ?? []);
     const globalTpl =
       !overrideSet.has(event) && templates.findGlobalByEvent
@@ -307,7 +320,7 @@ export function createMailer({
       runtimeContext(instance, values, linkBase, history, event),
       { eventCode: event },
     );
-    const recipients = [];
+    const recipients = copyTo.map((email) => ({ email }));
     for (const list of ['to', 'cc', 'bcc']) {
       for (const rule of version.config.recipients?.[list] ?? []) {
         if (rule.type === 'CONTEXT') recipients.push(...(people[rule.who] ?? []));

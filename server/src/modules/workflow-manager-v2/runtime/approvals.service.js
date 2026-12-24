@@ -403,6 +403,10 @@ export function createApprovalsService({
             // Closing the open tasks does not change who approved, so the list read after
             // this decision still names the prior approvers.
             tasks: allTasks ?? (await repository.listTasks(c, instance.instanceId)),
+            copyTo:
+              status === 'APPROVED'
+                ? resolveHandler(handlers, genericHandlers, instance.formCode)?.approvedCopyTo
+                : undefined,
           })),
         );
         await notifications.outcome(c, {

@@ -337,12 +337,17 @@ describe('V2 approvals portal (E2)', () => {
     ]);
   });
 
-  it('accepts only a function as beforeDecision', () => {
+  it('accepts only a function as beforeDecision and addresses as approvedCopyTo', () => {
     const handler = { formCode: 'PR', canView: async () => true, applyStatus: async () => {} };
     assert.throws(
       () => createFormHandlerRegistry([{ ...handler, beforeDecision: true }]),
       /beforeDecision must be a function/,
     );
+    for (const approvedCopyTo of ['ops@example.com', [null]])
+      assert.throws(
+        () => createFormHandlerRegistry([{ ...handler, approvedCopyTo }]),
+        /approvedCopyTo must list addresses/,
+      );
     assert.ok(createFormHandlerRegistry([handler]).has('PR'));
   });
 });

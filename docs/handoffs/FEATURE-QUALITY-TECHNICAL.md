@@ -141,8 +141,8 @@ Not attached.
 
 - Dashboard links open the full report; the shared report cannot be opened already filtered.
 - Not verified: other browsers, screen readers, the CSV and PDF export buttons of the reports.
-- The CI3 copy of the final e-mail to a group mailbox cannot be reproduced: V2 sends only to
-  employees, roles and approver lists.
+- The final approval e-mail of trials and validations is copied to the operations leaders only where
+  the server setting `QUALITY_FINAL_COPY_EMAIL` holds their mailbox. Set it in every environment.
 - Code 9 of the lists `XX_VALIDATION` and `XX_VALIDATION_MOLD` matches no employee, so level 9 is a
   named employee.
 
