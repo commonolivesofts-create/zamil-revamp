@@ -50,10 +50,14 @@ export const APPROVED_TARGETS = Object.freeze({
 export const SOURCE = 'REGISTRY_SYNC';
 export const USER_AGENT = 'zr-rbac-register';
 export const SECURITY_MODULE_CODE = SECURITY_MODULE.code;
-// Only the Workflow Manager (V1) and the separate Workflow Manager V2 may use the scoped
-// catalogue registration path. APPROVED_MODULE_SCOPE stays the original (V1) scope.
+// Only the Workflow Manager (V1), the separate Workflow Manager V2 and Attendance may use the
+// scoped catalogue registration path. APPROVED_MODULE_SCOPE stays the original (V1) scope.
 export const APPROVED_MODULE_SCOPE = 'WORKFLOW_MANAGER';
-export const APPROVED_MODULE_SCOPES = Object.freeze([APPROVED_MODULE_SCOPE, 'WORKFLOW_MANAGER_V2']);
+export const APPROVED_MODULE_SCOPES = Object.freeze([
+  APPROVED_MODULE_SCOPE,
+  'WORKFLOW_MANAGER_V2',
+  'ATTENDANCE',
+]);
 export const isApprovedModuleScope = (moduleCode) => APPROVED_MODULE_SCOPES.includes(moduleCode);
 
 // Constraints the comparison and the inserts rely on; each must exist, be ENABLED and VALIDATED.
