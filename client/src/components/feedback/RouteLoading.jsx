@@ -51,6 +51,14 @@ const RECRUITMENT_FORM_ROUTES = new Set([
   'hr-tourist-visa-record',
   'hr-warning-letter',
   'hr-warning-letter-record',
+  'qt-tool-trial',
+  'qt-tool-trial-record',
+  'qt-trial',
+  'qt-trial-record',
+  'qt-trial-consumption',
+  'qt-validation',
+  'qt-validation-record',
+  'qt-validation-consumption',
 ])
 
 const FLOW_STEP = Object.freeze({
@@ -127,7 +135,7 @@ export default function RouteLoading() {
 
   const variant = skeletonVariant(route)
 
-  const stats = route?.section === 'human-resources'
+  const stats = ['human-resources', 'quality-technical'].includes(route?.section)
 
   return (
     <div className="zrv-route-loading">

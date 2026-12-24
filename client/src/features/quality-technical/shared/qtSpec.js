@@ -1,0 +1,294 @@
+// The definition of a Quality & Technical form, and everything derived from it: the blank
+// form, validation, the request body, the response reader and the read-only description used
+// by the report drawer and the print sheet. One definition per form (see *Model.js), so the
+// screens cannot disagree about a field. Pure.
+//
+// field: { kind, label, required?, max?, hint?, placeholder?, options?, lookup?, filterBy?,
+//          readOnly?, compact?, imagesOnly? }
+// kinds: text, area, date, decimal, integer, choice (few options, cards), select, lookup
+//        (searchable), check (tick box), files, and the structured lines, codes, evidence
+//        and answers (rendered by the form's own component).
+import { enDate, isIsoDate } from '../../hr/recruitment/shared/hrFormat.js'
+import { numberError } from '../../hr/recruitment/shared/formValidation.js'
+import {
+  ID,
+  RECORD_STATUSES,
+  invalidResponse,
+  isoDate,
+  normalizeStatus,
+  text,
+} from '../../hr/employee-services/shared/formRecords.js'
+import { canEditSection } from './qtAccess.js'
+
+const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+const NUMERIC = Object.freeze(['decimal', 'integer'])
+const EMPTY = Object.freeze({
+  check: () => false,
+  files: () => [],
+  lines: () => [],
+  codes: () => [],
+  evidence: () => ({}),
+  answers: () => ({}),
+})
+export const YES_NO = Object.freeze([
+  Object.freeze({ value: 'Y', label: 'Yes', icon: 'check' }),
+  Object.freeze({ value: 'N', label: 'No', icon: 'x', tone: 'hold' }),
+])
+export const toOptions = (labels) =>
+  Object.freeze(labels.map((label) => Object.freeze({ value: label, label })))
+
+export function defineForm(spec) {
+  const sections = spec.steps.flatMap((step, index) =>
+    step.sections.map((section) => ({ ...section, step: index })),
+  )
+  const placed = sections.flatMap((section) => section.rows.flatMap((row) => row.names))
+  for (const name of placed)
+    if (!spec.fields[name]) throw new Error(`${spec.key}: unknown field "${name}"`)
+  for (const name of Object.keys(spec.fields))
+    if (placed.filter((item) => item === name).length !== 1)
+      throw new Error(`${spec.key}: "${name}" must be in exactly one section`)
+  return Object.freeze({ ...spec, sections: Object.freeze(sections) })
+}
+
+export const namesOf = (section) => section.rows.flatMap((row) => row.names)
+export const sectionOf = (spec, name) =>
+  spec.sections.find((section) => namesOf(section).includes(name))
+
+export const blankForm = (spec) => ({
+  ...Object.fromEntries(
+    Object.entries(spec.fields).map(([name, field]) => [name, EMPTY[field.kind]?.() ?? '']),
+  ),
+  ...spec.defaults?.(),
+})
+
+export function isFilled(field, value) {
+  if (field.kind === 'evidence')
+    return Object.values(value ?? {}).some((item) => item.remarks || item.files?.length)
+  if (field.kind === 'lines') return (value ?? []).some((line) => line.item)
+  if (Array.isArray(value)) return value.length > 0
+  if (isObject(value)) return Object.keys(value).length > 0
+  return typeof value === 'boolean' ? value : text(value).trim() !== ''
+}
+export const sectionStarted = (spec, section, form) =>
+  namesOf(section).some(
+    (name) => !spec.fields[name].readOnly && isFilled(spec.fields[name], form[name]),
+  )
+// Optional department sections count as done once something is recorded in them.
+export const sectionDone = (spec, section, form) => {
+  const required = namesOf(section).filter((name) => spec.fields[name].required)
+  return required.length
+    ? required.every((name) => isFilled(spec.fields[name], form[name]))
+    : sectionStarted(spec, section, form)
+}
+
+const PICKED = Object.freeze(['choice', 'select', 'lookup', 'date'])
+export function fieldError(field, value) {
+  if (field.readOnly) return ''
+  if (!isFilled(field, value)) {
+    if (!field.required) return ''
+    return `${PICKED.includes(field.kind) ? 'Choose' : 'Enter'} ${field.noun ?? `the ${field.label.toLowerCase()}`}.`
+  }
+  if (NUMERIC.includes(field.kind))
+    return numberError(value, { integer: field.kind === 'integer', decimals: 3 })
+  if (field.kind === 'date' && !isIsoDate(value)) return 'Enter a valid date.'
+  if (['text', 'area'].includes(field.kind) && value.length > maxOf(field))
+    return `Keep this within ${maxOf(field)} characters.`
+  return ''
+}
+export const maxOf = (field) => field.max ?? (field.kind === 'area' ? 2000 : 200)
+
+// Problems of the given sections, by field name. `spec.check` adds rules across fields.
+export function validateSections(spec, form, sections) {
+  const errors = {}
+  const names = sections.flatMap(namesOf)
+  for (const name of names) {
+    const error = fieldError(spec.fields[name], form[name])
+    if (error) errors[name] = error
+  }
+  for (const [name, error] of Object.entries(spec.check?.(form) ?? {}))
+    if (names.includes(name) && error) errors[name] ??= error
+  return errors
+}
+export const editableSections = (spec, status, role) =>
+  spec.sections.filter((section) => canEditSection(section, status, role))
+export const requestSections = (spec) =>
+  spec.sections.filter((section) => section.phase === 'request')
+export const firstStep = (spec, errors) =>
+  Math.min(...Object.keys(errors).map((name) => sectionOf(spec, name).step))
+
+// What an in-process record waits for: the first department with an empty section, results
+// that any department may still record (Validation), or the approval.
+export function waitingOn(spec, form, status) {
+  if (status !== 'INPROCESS') return ''
+  const next = spec.sections.find(
+    (section) => section.phase !== 'request' && !sectionStarted(spec, section, form),
+  )
+  return next ? (next.owner ?? 'RESULTS') : 'APPROVAL'
+}
+
+// ---- API shapes. File contents never leave the page in phase 1: names and sizes only.
+const files = (value) =>
+  (Array.isArray(value) ? value : []).map((file) => ({
+    fileName: text(file?.fileName),
+    sizeBytes: Number(file?.sizeBytes) || 0,
+  }))
+const numberOrNull = (value) => (text(value).trim() === '' ? null : Number(value))
+const LINE_NUMBERS = Object.freeze(['dosage', 'kg', 'actualKg'])
+
+const toWire = (field, value) => {
+  if (NUMERIC.includes(field.kind)) return numberOrNull(value)
+  if (field.kind === 'files') return files(value)
+  if (field.kind === 'lines')
+    return value.map(({ type, item, description, dosage, kg }) => ({
+      type,
+      item,
+      description,
+      dosage: numberOrNull(dosage),
+      kg: numberOrNull(kg),
+    }))
+  if (field.kind === 'evidence')
+    return Object.fromEntries(
+      Object.entries(value).map(([code, item]) => [
+        code,
+        { remarks: text(item.remarks).trim(), files: files(item.files) },
+      ]),
+    )
+  if (typeof value === 'string') return value.trim()
+  return structuredClone(value)
+}
+const readLine = (line) => ({
+  type: text(line?.type),
+  item: text(line?.item),
+  description: text(line?.description),
+  ...Object.fromEntries(LINE_NUMBERS.map((name) => [name, text(line?.[name])])),
+  comments: text(line?.comments),
+})
+const fromWire = (field, value) => {
+  if (field.kind === 'files') return files(value)
+  if (field.kind === 'check') return value === true
+  if (field.kind === 'date') return isoDate(value)
+  if (field.kind === 'lines') return (Array.isArray(value) ? value : []).map(readLine)
+  if (field.kind === 'codes') return (Array.isArray(value) ? value : []).map(text)
+  if (field.kind === 'evidence')
+    return Object.fromEntries(
+      Object.entries(isObject(value) ? value : {}).map(([code, item]) => [
+        code,
+        { remarks: text(item?.remarks), files: files(item?.files) },
+      ]),
+    )
+  if (field.kind === 'answers') return isObject(value) ? structuredClone(value) : {}
+  return text(value)
+}
+
+export function formBody(spec, form) {
+  const source = spec.prepare?.(form) ?? form
+  return Object.fromEntries(
+    Object.entries(spec.fields).map(([name, field]) => [name, toWire(field, source[name])]),
+  )
+}
+
+export function readMeta(data) {
+  const id = text(data?.id)
+  const status = normalizeStatus(data?.status)
+  if (!ID.test(id) || !RECORD_STATUSES.includes(status) || !text(data?.number))
+    throw invalidResponse('record')
+  return {
+    id,
+    number: text(data.number),
+    version: Number(data.version) || 1,
+    latest: data.latest !== false,
+    status,
+    createdBy: text(data.createdBy),
+    createdAt: isoDate(data.createdAt),
+    updatedAt: isoDate(data.updatedAt),
+    waitingOn: text(data.waitingOn),
+  }
+}
+// { id, number, version, status, …, form, consumption }
+export const readRecord = (spec, data) =>
+  Object.freeze({
+    ...readMeta(data),
+    form: Object.fromEntries(
+      Object.entries(spec.fields).map(([name, field]) => [name, fromWire(field, data[name])]),
+    ),
+    consumption: (Array.isArray(data.consumption) ? data.consumption : []).map((row) => ({
+      code: text(row?.code),
+      description: text(row?.description),
+      quantity: text(row?.quantity),
+      remarks: text(row?.remarks),
+    })),
+  })
+
+export const reference = (record) =>
+  `${record.number}${record.version > 1 ? ` · v${record.version}` : ''}`
+
+// ---- Read-only description (drawer and print sheet).
+export function optionsOf(field, form, lookups) {
+  if (field.options) return field.options
+  const list = lookups?.[field.lookup] ?? []
+  const unit = field.filterBy && form?.[field.filterBy]
+  return field.filterBy ? list.filter((item) => !item.unit || item.unit === unit) : list
+}
+export function displayValue(field, value, lookups) {
+  if (field.kind === 'check') return value ? 'Yes' : 'No'
+  if (!isFilled(field, value)) return ''
+  if (field.kind === 'date') return enDate(value)
+  if (field.kind === 'files') return value.map((file) => file.fileName).join(', ')
+  return (
+    (field.options ?? lookups?.[field.lookup] ?? []).find((item) => item.value === value)?.label ??
+    text(value)
+  )
+}
+const STRUCTURED = Object.freeze(['lines', 'codes', 'evidence', 'answers'])
+
+// [{ key, title, icon, tone, facts, texts, tables }] in form order. `spec.tables(form)`
+// describes the structured fields: { fieldName: [{ title, columns, rows }] }.
+export function describe(spec, form, lookups) {
+  const tables = spec.tables?.(form, lookups) ?? {}
+  return spec.sections.map((section) => {
+    const names = namesOf(section).filter((name) => !spec.hides?.(name, form))
+    const labelled = (kinds) =>
+      names
+        .filter((name) => kinds(spec.fields[name].kind))
+        .map((name) => [
+          spec.labelOf?.(name, form) ?? spec.fields[name].label,
+          displayValue(spec.fields[name], form[name], lookups),
+        ])
+    return {
+      key: section.key,
+      title: section.title,
+      icon: section.icon,
+      tone: section.tone,
+      facts: labelled((kind) => kind !== 'area' && !STRUCTURED.includes(kind)),
+      texts: labelled((kind) => kind === 'area').filter(([, value]) => value),
+      tables: names.flatMap((name) => tables[name] ?? []).filter((table) => table.rows.length),
+    }
+  })
+}
+
+// The heading of a record: { title, sub, facts: [[label, value]] }.
+export function headlineOf(spec, form, lookups) {
+  const show = (name) => displayValue(spec.fields[name], form[name], lookups)
+  const { title, sub, facts } = spec.headline(form, show)
+  return { title, sub, facts: facts.map((name) => [spec.fields[name].label, show(name)]) }
+}
+
+// What was used in the trial, once recorded: { title, columns, rows } or null.
+export function consumptionTable({ form, consumption }) {
+  const lines = (form.materials instanceof Array ? form.materials : []).filter(
+    (line) => line.actualKg || line.comments,
+  )
+  const [quantity, rows] = consumption.length
+    ? ['Quantity', consumption.map((row) => [row.code, row.description, row.quantity, row.remarks])]
+    : [
+        'Actual KG',
+        lines.map((line) => [line.item, line.description, line.actualKg, line.comments]),
+      ]
+  return rows.length
+    ? {
+        title: 'Material consumption',
+        columns: ['Material', 'Description', quantity, 'Remarks'],
+        rows,
+      }
+    : null
+}

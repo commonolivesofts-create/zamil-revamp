@@ -10,6 +10,7 @@ import commonModule from './modules/common.module.js'
 import securityAdministrationModule from './modules/securityAdministration.module.js'
 import hrFormsModule from './modules/hrForms.module.js'
 import hrEmployeeServicesModule from './modules/hrEmployeeServices.module.js'
+import qualityTechnicalModule from './modules/qualityTechnical.module.js'
 import workflowManagerModule from './modules/workflowManager.module.js'
 import workflowManagerV2Module from './modules/workflowManagerV2.module.js'
 import trainingHubModule from './modules/trainingHub.module.js'
@@ -21,6 +22,7 @@ export const registeredModules = Object.freeze([
   securityAdministrationModule,
   hrFormsModule,
   hrEmployeeServicesModule,
+  qualityTechnicalModule,
   workflowManagerModule,
   workflowManagerV2Module,
   trainingHubModule,

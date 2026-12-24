@@ -1,0 +1,297 @@
+import { useId, useState } from 'react'
+import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+import { fieldProps } from '@/features/security-administration/adminForms.js'
+import {
+  ChoiceCards,
+  FileDrop,
+  HrField,
+  SearchableLookup,
+} from '@/features/hr/recruitment/shared/components/RecruitmentInputs.jsx'
+import { maxOf, optionsOf } from './qtSpec.js'
+
+const FILE_TEXT = Object.freeze({
+  title: 'Attach files',
+  hint: 'Drop files here or click to browse',
+  uploadNote: 'Demo: only the file name is kept; nothing is uploaded.',
+  remove: (name) => `Remove ${name}`,
+  size: (kb) => `${kb} KB`,
+})
+const IMAGE = /\.(jpe?g|png|gif)$/i
+
+// Small toggle buttons: one choice (choosing it again clears it) or, with `multi`, several.
+export function Chips({
+  label,
+  options,
+  value,
+  onChange,
+  multi = false,
+  error,
+  hideLabel,
+  required,
+}) {
+  const id = useId()
+  const isOn = (code) => (multi ? value.includes(code) : value === code)
+  const choose = (code) => {
+    if (multi) onChange(isOn(code) ? value.filter((item) => item !== code) : [...value, code])
+    else onChange(isOn(code) ? '' : code)
+  }
+  return (
+    <div className={error ? 'zrv-hr-is-bad' : undefined}>
+      <span className={hideLabel ? 'zrv-hr-sr' : 'zrv-hr-label'} id={`${id}-label`}>
+        {label}
+        {required && (
+          <i className="zrv-hr-req" aria-hidden="true">
+            *
+          </i>
+        )}
+      </span>
+      <div
+        className="zrv-qt-chips"
+        role="group"
+        aria-labelledby={`${id}-label`}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+      >
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            className={`zrv-qt-chip${option.tone ? ` zrv-qt-is-${option.tone}` : ''}`}
+            aria-pressed={isOn(option.value)}
+            onClick={() => choose(option.value)}
+          >
+            {isOn(option.value) && <OrvexaIcon name="check" size={13} />}
+            {option.label}
+          </button>
+        ))}
+      </div>
+      {error && (
+        <small id={`${id}-error`} className="zrv-auth-field-error">
+          {error}
+        </small>
+      )}
+    </div>
+  )
+}
+
+// One-line attachment control for rows with many of them.
+export function FileButton({ label, files, onChange, hideLabel = false }) {
+  const id = useId()
+  return (
+    <div className="zrv-qt-files" role="group" aria-labelledby={`${id}-label`}>
+      <span id={`${id}-label`} className={hideLabel ? 'zrv-hr-sr' : 'zrv-hr-label'}>
+        {label}
+      </span>
+      <div className="zrv-qt-files__row">
+        <label className="zrv-qt-files__add">
+          <OrvexaIcon name="paperclip" size={14} />
+          <span>Attach</span>
+          <input
+            type="file"
+            multiple
+            className="zrv-hr-sr"
+            aria-label={`Attach files: ${label}`}
+            onChange={(event) => {
+              const added = [...event.target.files].map((file) => ({
+                fileName: file.name,
+                sizeBytes: file.size,
+              }))
+              event.target.value = ''
+              onChange([...files, ...added])
+            }}
+          />
+        </label>
+        {files.map((file, index) => (
+          <span key={`${file.fileName}-${index}`} className="zrv-qt-files__item">
+            <span title={file.fileName}>{file.fileName}</span>
+            <button
+              type="button"
+              aria-label={FILE_TEXT.remove(file.fileName)}
+              onClick={() => onChange(files.filter((_, position) => position !== index))}
+            >
+              <OrvexaIcon name="x" size={12} />
+            </button>
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function FilesField({ field, value, onChange, disabled }) {
+  const [refused, setRefused] = useState(false)
+  if (field.compact) return <FileButton label={field.label} files={value} onChange={onChange} />
+  const accept = (files) => {
+    const kept = field.imagesOnly ? files.filter((file) => IMAGE.test(file.fileName)) : files
+    setRefused(kept.length < files.length)
+    onChange(kept)
+  }
+  return (
+    <div role="group" aria-label={field.label}>
+      <span className="zrv-hr-label">{field.label}</span>
+      <FileDrop
+        files={value}
+        onChange={accept}
+        onRemove={(file) => onChange(value.filter((item) => item !== file))}
+        canRemoveSaved={!disabled}
+        disabled={disabled}
+        text={field.imagesOnly ? { ...FILE_TEXT, title: 'Attach images' } : FILE_TEXT}
+      />
+      {refused && (
+        <small className="zrv-auth-field-error" role="alert">
+          Only JPG, PNG or GIF images can be attached here.
+        </small>
+      )}
+    </div>
+  )
+}
+
+// The control of one plain field. Structured kinds come from the form's own components.
+export function QtField({
+  name,
+  field,
+  label = field.label,
+  form,
+  lookups,
+  error,
+  disabled,
+  onChange,
+}) {
+  const id = `qt-${name}`
+  const value = form[name]
+  const update = (event) => onChange(name, event.target.value)
+  const frame = {
+    id,
+    label,
+    required: field.required,
+    hint: field.hint,
+    error,
+    lengthUnit: 'characters',
+  }
+  const input = {
+    ...fieldProps(id, { error, hint: field.hint }),
+    'aria-required': field.required || undefined,
+    value,
+    onChange: update,
+    placeholder: field.placeholder,
+  }
+  if (field.kind === 'files')
+    return (
+      <FilesField
+        field={field}
+        value={value}
+        disabled={disabled}
+        onChange={(next) => onChange(name, next)}
+      />
+    )
+  if (field.kind === 'choice') {
+    const iconic = field.options.length < 4 && field.options[0].value !== 'Y'
+    return iconic ? (
+      <ChoiceCards
+        compact
+        label={
+          <>
+            {label}
+            {field.required && (
+              <i className="zrv-hr-req" aria-hidden="true">
+                *
+              </i>
+            )}
+          </>
+        }
+        options={field.options.map((option) => ({ ...option, title: option.label }))}
+        value={value}
+        error={error}
+        onChange={(next) => onChange(name, next)}
+      />
+    ) : (
+      <Chips
+        label={label}
+        required={field.required}
+        options={field.options}
+        value={value}
+        error={error}
+        onChange={(next) => onChange(name, next)}
+      />
+    )
+  }
+  if (field.kind === 'check')
+    return (
+      <label className="zrv-qt-check">
+        <input
+          id={id}
+          type="checkbox"
+          checked={value}
+          onChange={(event) => onChange(name, event.target.checked)}
+        />
+        <span>{label}</span>
+      </label>
+    )
+  if (field.kind === 'lookup')
+    return (
+      <HrField {...frame}>
+        <SearchableLookup
+          id={id}
+          value={value}
+          // A saved value that left the list still shows.
+          customValue={value}
+          options={optionsOf(field, form, lookups).map((item) => ({
+            code: item.value,
+            name: item.label,
+          }))}
+          onChange={(option) => onChange(name, option.code)}
+          onClear={() => onChange(name, '')}
+          placeholder={
+            field.filterBy && !form[field.filterBy]
+              ? `Choose the ${field.filterBy} first`
+              : undefined
+          }
+          noResults={
+            field.filterBy && !form[field.filterBy]
+              ? `Choose the ${field.filterBy} first`
+              : 'No matching options'
+          }
+          error={error}
+          disabled={disabled}
+          required={field.required}
+        />
+      </HrField>
+    )
+  if (field.kind === 'select')
+    return (
+      <HrField {...frame}>
+        <select {...input} className="ux-select zrv-hr-input">
+          <option value="">Select</option>
+          {field.options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </HrField>
+    )
+  if (field.kind === 'area')
+    return (
+      <HrField {...frame} wide>
+        <textarea
+          {...input}
+          className="ux-textarea zrv-hr-input"
+          rows={3}
+          maxLength={maxOf(field)}
+        />
+      </HrField>
+    )
+  const numeric = { decimal: 'decimal', integer: 'numeric' }[field.kind]
+  return (
+    <HrField {...frame}>
+      <input
+        {...input}
+        className="ux-input zrv-hr-input"
+        type={field.kind === 'date' ? 'date' : 'text'}
+        inputMode={numeric}
+        maxLength={numeric || field.kind === 'date' ? undefined : maxOf(field)}
+        readOnly={field.readOnly}
+      />
+    </HrField>
+  )
+}

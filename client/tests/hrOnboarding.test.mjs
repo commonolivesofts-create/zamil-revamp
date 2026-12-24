@@ -1645,6 +1645,8 @@ test('HR visibility switch: true, false, unset in development and unset in produ
           'VITE_FEATURE_HR_WARNING_LETTER',
           'VITE_FEATURE_HR_TOURIST_VISA',
           'VITE_FEATURE_HR_BUSINESS_VISA_LETTER',
+          // Quality & Technical (qualityTechnical.test.mjs), not an HR switch.
+          'VITE_FEATURE_QUALITY_TECHNICAL',
           // Workflow Manager V2 (wf2.test.mjs), not an HR switch.
           'VITE_FEATURE_WORKFLOW_MANAGER_V2',
         ].includes(entry.enabledBy.env),

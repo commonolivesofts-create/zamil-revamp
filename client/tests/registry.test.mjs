@@ -857,6 +857,106 @@ const HR_SALARY_CERTIFICATE_ROUTES = [
     nav: false,
   },
 ]
+// Quality & Technical, phase 1: session-only behind its own switch, no permissions yet.
+const QT = {
+  section: 'quality-technical',
+  implemented: false,
+  enabledBy: { env: 'VITE_FEATURE_QUALITY_TECHNICAL' },
+}
+const QUALITY_TECHNICAL_ROUTES = [
+  {
+    id: 'qt-dashboard',
+    path: '/quality-technical/dashboard',
+    label: 'Quality dashboard',
+    icon: 'layout-dashboard',
+    ...QT,
+  },
+  {
+    id: 'qt-tool-trial',
+    path: '/quality-technical/tool-trial',
+    label: 'New Tool Trial Request',
+    icon: 'wrench',
+    ...QT,
+  },
+  {
+    id: 'qt-tool-trial-report',
+    path: '/quality-technical/tool-trial/report',
+    label: 'New Tool Trial Request report',
+    icon: 'chart-column',
+    ...QT,
+    nav: false,
+  },
+  {
+    id: 'qt-tool-trial-record',
+    path: '/quality-technical/tool-trial/:recordId',
+    label: 'New Tool Trial Request',
+    icon: 'wrench',
+    ...QT,
+    nav: false,
+  },
+  {
+    id: 'qt-trial',
+    path: '/quality-technical/trial',
+    label: 'Trial Request Form',
+    icon: 'flask-conical',
+    ...QT,
+  },
+  {
+    id: 'qt-trial-report',
+    path: '/quality-technical/trial/report',
+    label: 'Trial Request Form report',
+    icon: 'chart-column',
+    ...QT,
+    nav: false,
+  },
+  {
+    id: 'qt-trial-record',
+    path: '/quality-technical/trial/:recordId',
+    label: 'Trial Request Form',
+    icon: 'flask-conical',
+    ...QT,
+    nav: false,
+  },
+  {
+    id: 'qt-trial-consumption',
+    path: '/quality-technical/trial/:recordId/consumption',
+    label: 'Material consumption report',
+    icon: 'package',
+    ...QT,
+    nav: false,
+  },
+  {
+    id: 'qt-validation',
+    path: '/quality-technical/validation',
+    label: 'Validation Request Form',
+    icon: 'clipboard-check',
+    ...QT,
+  },
+  {
+    id: 'qt-validation-report',
+    path: '/quality-technical/validation/report',
+    label: 'Validation Request Form report',
+    icon: 'chart-column',
+    ...QT,
+    nav: false,
+  },
+  {
+    id: 'qt-validation-record',
+    path: '/quality-technical/validation/:recordId',
+    label: 'Validation Request Form',
+    icon: 'clipboard-check',
+    ...QT,
+    nav: false,
+  },
+  {
+    id: 'qt-validation-consumption',
+    path: '/quality-technical/validation/:recordId/consumption',
+    label: 'Material consumption report',
+    icon: 'package',
+    ...QT,
+    nav: false,
+  },
+]
 // Workflow Manager M1: backend WORKFLOW_MANAGER permissions, no MFA requirement, no switch.
 const WF = 'WORKFLOW_MANAGER'
 const wf = { section: 'workflow-manager' }
@@ -1107,6 +1207,7 @@ const EXPECTED_ROUTES = [
   ...HR_CHARTER_ROUTES,
   HR_SURVEY_FORM_ROUTE,
   ...HR_SALARY_CERTIFICATE_ROUTES,
+  ...QUALITY_TECHNICAL_ROUTES,
   ...WORKFLOW_MANAGER_ROUTES,
   ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
@@ -1179,6 +1280,7 @@ const EXPECTED_NAVIGATION = [
   ...EXPECTED_ROUTES.slice(
     0,
     -(
+      QUALITY_TECHNICAL_ROUTES.length +
       WORKFLOW_MANAGER_ROUTES.length +
       WORKFLOW_MANAGER_V2_ROUTES.length +
       PRE_REGISTRY_ROUTES.length -
@@ -1186,6 +1288,7 @@ const EXPECTED_NAVIGATION = [
     ),
   ),
   ...EXTERNAL_HUBS,
+  ...QUALITY_TECHNICAL_ROUTES,
   ...WORKFLOW_MANAGER_ROUTES,
   ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
@@ -1269,6 +1372,7 @@ test('the derived routes, sections and permission names match the active modules
         },
       ],
     },
+    { id: 'quality-technical', label: 'Quality & Technical', icon: 'flask-conical' },
     { id: 'finance', label: 'Finance', icon: 'wallet-cards' },
     { id: 'workflow-manager', label: 'Workflow Manager', icon: 'workflow' },
     {
@@ -1343,6 +1447,7 @@ test('the derived routes, sections and permission names match the active modules
       SA,
       'HR',
       'HR_EMPLOYEE_SERVICES',
+      'QUALITY_TECHNICAL',
       WF,
       WF2,
       'TRAINING_HUB',

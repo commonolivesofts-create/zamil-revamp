@@ -1,0 +1,411 @@
+/* Quality & Technical: what the shared HR form and report styles do not cover. */
+.zrv-qt-section + .zrv-qt-section {
+  margin-top: 22px;
+}
+.zrv-qt-fs {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.zrv-qt-fs > * + *,
+.zrv-qt-stack > * + * {
+  margin-top: 14px;
+}
+.zrv-hr-grid.zrv-hr-is-5 {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+}
+.zrv-qt-note {
+  display: inline-flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 100px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.zrv-qt-clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* demo role switcher */
+.zrv-qt-role {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px dashed color-mix(in srgb, var(--amber) 60%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--amber) 8%, transparent);
+  font-size: 13px;
+}
+.zrv-qt-role label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 700;
+}
+.zrv-qt-role select.zrv-hr-input {
+  width: auto;
+  min-width: 150px;
+  min-height: 36px;
+  padding-block: 5px;
+}
+.zrv-qt-role__note {
+  flex: 1 1 200px;
+  color: var(--muted);
+}
+
+/* toggle chips */
+.zrv-qt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.zrv-qt-chip {
+  --c: var(--zrv-hr-accent);
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  min-height: 34px;
+  padding: 5px 13px;
+  border: 1px solid var(--line);
+  border-radius: 100px;
+  background: var(--zrv-hr-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.zrv-qt-chip.zrv-qt-is-hold {
+  --c: var(--amber);
+}
+.zrv-qt-chip:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--c) 50%, var(--line));
+}
+.zrv-qt-chip[aria-pressed='true'] {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 18%, var(--surface-solid));
+}
+.zrv-qt-chip:focus-visible,
+.zrv-qt-files__add:focus-within,
+.zrv-qt-line__remove:focus-visible {
+  outline: 2px solid var(--zrv-hr-accent);
+  outline-offset: 2px;
+}
+.zrv-hr-is-bad .zrv-qt-chip {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+}
+.zrv-qt-fs:disabled :is(.zrv-qt-chip, .zrv-hr-choice, .zrv-qt-files__add) {
+  cursor: default;
+}
+.zrv-qt-fs:disabled :is(.zrv-qt-chip, .zrv-hr-choice):not([aria-pressed='true']) {
+  opacity: 0.55;
+}
+.zrv-qt-check {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.zrv-qt-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--zrv-hr-accent);
+}
+
+/* read-only sections offer nothing to change */
+.zrv-qt-fs:disabled
+  :is(.zrv-hr-search-select__clear, .zrv-qt-files__add, .zrv-qt-files__item button),
+.zrv-qt-fs:disabled :is(.zrv-qt-line__remove, .zrv-qt-lines header button, .zrv-hr-drop),
+.zrv-qt-fs:disabled .zrv-hr-drop + .zrv-admin-hint {
+  display: none;
+}
+
+/* compact attachments */
+.zrv-qt-files,
+.zrv-qt-files__row {
+  min-width: 0;
+}
+.zrv-qt-files__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.zrv-qt-files__add,
+.zrv-qt-files__item {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.zrv-qt-files__add {
+  position: relative;
+  min-height: 42px;
+  padding: 6px 12px;
+  border-style: dashed;
+  font-weight: 600;
+  cursor: pointer;
+}
+.zrv-qt-files__item {
+  padding: 4px 4px 4px 10px;
+  background: var(--surface-2);
+}
+.zrv-qt-files__item > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zrv-qt-files__item button,
+.zrv-qt-line__remove {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.zrv-qt-files__item button:hover:not(:disabled),
+.zrv-qt-line__remove:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+.zrv-qt-line__remove:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* trial: remarks per test */
+.zrv-qt-evidence {
+  display: grid;
+  gap: 8px;
+  margin-block-end: 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-qt-evidence li {
+  display: grid;
+  grid-template-columns: minmax(120px, 200px) minmax(0, 1fr) minmax(110px, auto);
+  gap: 8px 12px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+/* trial: material lines */
+.zrv-qt-lines section + section {
+  margin-top: 16px;
+}
+.zrv-qt-lines header,
+.zrv-qt-checklist header {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.zrv-qt-lines h3,
+.zrv-qt-checklist h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.zrv-qt-lines header .zrv-hr-btn {
+  min-height: 32px;
+  padding: 4px 11px;
+  font-size: 12.5px;
+}
+.zrv-qt-line {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) 96px 96px 30px;
+  gap: 6px 10px;
+  align-items: end;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.zrv-qt-line + .zrv-qt-line {
+  margin-top: 6px;
+}
+.zrv-qt-line label {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.zrv-qt-line .zrv-hr-input {
+  width: 100%;
+}
+.zrv-qt-line > .zrv-auth-field-error {
+  grid-column: 1 / -1;
+}
+.zrv-qt-line__remove {
+  margin-bottom: 8px;
+}
+
+/* validation: checklists */
+.zrv-qt-checklist {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.zrv-qt-checklist header span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.zrv-qt-checklist ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zrv-qt-checklist li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.zrv-qt-checklist__n {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: right;
+}
+.zrv-qt-checklist p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.zrv-qt-checklist .zrv-qt-chips {
+  gap: 6px;
+}
+.zrv-qt-checklist .zrv-qt-chip {
+  min-height: 30px;
+  padding: 3px 11px;
+}
+
+/* tables: drawer, consumption, dashboard */
+.zrv-qt-tablewrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.zrv-qt-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text);
+  font-size: 13px;
+}
+.zrv-qt-table caption {
+  padding: 0 0 6px;
+  font-weight: 700;
+  text-align: left;
+}
+.zrv-qt-table :is(th, td) {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.zrv-qt-table thead th {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.zrv-qt-table--edit td {
+  vertical-align: middle;
+}
+.zrv-qt-table--edit .zrv-hr-input {
+  min-width: 90px;
+  width: 100%;
+}
+.zrv-qt-table--counts :is(td, thead th:not(:first-child)) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.zrv-qt-table--counts tbody th a {
+  color: inherit;
+}
+
+@media (max-width: 760px) {
+  .zrv-hr-esf-sectionhead:has(.zrv-qt-note) {
+    flex-wrap: wrap;
+  }
+  .zrv-qt-line {
+    grid-template-columns: 1fr 1fr 30px;
+  }
+  .zrv-qt-line > div:nth-child(-n + 2) {
+    grid-column: 1 / -1;
+  }
+  .zrv-qt-evidence li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .zrv-qt-checklist li {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+  .zrv-qt-checklist li > div {
+    grid-column: 2;
+  }
+  .zrv-qt-table--edit thead {
+    display: none;
+  }
+  .zrv-qt-table--edit :is(tbody, tr, td) {
+    display: block;
+  }
+  .zrv-qt-table--edit tr {
+    margin-bottom: 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .zrv-qt-table--edit td {
+    padding: 4px 0;
+    border: 0;
+  }
+  .zrv-qt-table--edit td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+}
+
+/* dashboard: the rankings beside each other while there is room */
+.zrv-qt-ranks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--rd-gap);
+  align-items: start;
+}
+.zrv-qt-ranks > :first-child {
+  grid-row: span 2;
+}
+@media (max-width: 760px) {
+  .zrv-qt-ranks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
