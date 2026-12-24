@@ -1,0 +1,133 @@
+{
+  "A_before": {
+    "banner": "TODAY AT ZAMIL PLASTIC\n\nBirthday for ZAID\n\nWishing you a wonderful year of happiness and success from your Zamil family.",
+    "wishesButton": "View team wishes (2)",
+    "overlayPresent": false,
+    "heroRect": {
+      "x": 99.359375,
+      "y": 231.25,
+      "w": 1293.28125,
+      "h": 755.546875
+    }
+  },
+  "B_popup": {
+    "title": "Today is Zaid's Birthday!",
+    "name": "SAYYED, ZAID",
+    "role": "IT supervisor",
+    "dept": "IT Department",
+    "wish": "Let's make their day special by sending them a warm birthday wish.",
+    "buttons": [
+      "",
+      "Skip",
+      "Wish Zaid Now"
+    ]
+  },
+  "B_dismissed": {
+    "popup": false,
+    "reopen": "Today's celebration",
+    "skipKeys": [
+      [
+        "zrv-birthday-celebration-skipped:2493",
+        "2026-12-24"
+      ]
+    ]
+  },
+  "B_reopened": true,
+  "B_composer": {
+    "title": "Send a Birthday Wish",
+    "value": "Happy Birthday Zaid! Test wish 2026-12-24T10:40:21.706Z",
+    "sendDisabled": false
+  },
+  "B_sendResponses": [
+    {
+      "url": "http://127.0.0.1:7382/api/v1/hr/birthday-wishes/send",
+      "status": 200
+    }
+  ],
+  "B_afterSend": {
+    "popup": false,
+    "wishModal": false,
+    "errorText": null,
+    "reopen": "Today's celebration"
+  },
+  "A_overlayDelayMs": 637,
+  "A_wish": {
+    "inline": true,
+    "notice": "A\nAl Qallaf, Alnawar sent you a birthday wish!\n\n“Happy Birthday Zaid! Test wish 2026-12-24T10:40:21.706Z”\n\nView Wishes",
+    "noticeRole": "status",
+    "counts": {
+      "petals": 20,
+      "confetti": 24,
+      "stars": 12,
+      "fireworks": 4,
+      "particles": 18
+    },
+    "animations": {
+      "petal": "wish-petal-fall",
+      "confetti": "wish-confetti-fall",
+      "firework": "wish-firework-burst"
+    },
+    "stageRect": {
+      "x": 569,
+      "y": 448,
+      "w": 199,
+      "h": 185
+    },
+    "greetingRect": {
+      "x": 99,
+      "y": 231,
+      "w": 652,
+      "h": 756
+    },
+    "bookRect": {
+      "x": 779,
+      "y": 143,
+      "w": 614,
+      "h": 620
+    },
+    "headingRect": {
+      "x": 99,
+      "y": 475,
+      "w": 350,
+      "h": 43
+    },
+    "wishTextRect": {
+      "x": 99,
+      "y": 527,
+      "w": 440,
+      "h": 53
+    },
+    "detailsRect": {
+      "x": 99,
+      "y": 666,
+      "w": 610,
+      "h": 37
+    },
+    "bookStackRect": {
+      "x": 794,
+      "y": 279,
+      "w": 454,
+      "h": 495
+    },
+    "heroRect": {
+      "x": 99,
+      "y": 231,
+      "w": 1293,
+      "h": 756
+    },
+    "wishesButton": "View team wishes (3)",
+    "isPersonalBirthday": true
+  },
+  "duplicateCheck": "{\"success\":false,\"error\":\"Duplicate wish already sent today\"}",
+  "A_after": {
+    "overlay": false,
+    "wishesButton": "View team wishes (3)"
+  },
+  "frames": 170,
+  "errorsA": [],
+  "errorsB": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+  ],
+  "sendAt": 1798108823689
+}
