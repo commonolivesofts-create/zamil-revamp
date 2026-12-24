@@ -22,7 +22,9 @@ function getPreviewType() {
   try {
     const params = new URLSearchParams(window.location.search)
     const preview = params.get('birthdayPreview')
-    return ['colleague', 'personal', 'multiple', 'birthday', 'anniversary'].includes(preview) ? preview : ''
+    return ['colleague', 'personal', 'multiple', 'birthday', 'anniversary'].includes(preview)
+      ? preview
+      : ''
   } catch {
     return ''
   }
@@ -104,38 +106,203 @@ function firstNameOf(fullName) {
     name = text.split(/\s+/)[0] || text
   }
   if (name === name.toUpperCase() && name.length > 1) {
-    name = name
-      .toLowerCase()
-      .replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
+    name = name.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
   }
   return name
 }
 
+function celebrationKindOf(person) {
+  const raw = String(
+    person?.celebrationType || person?.celebrationKind || person?.occasion || 'birthday',
+  ).toLowerCase()
+  return raw.includes('anniversary') ? 'anniversary' : 'birthday'
+}
+
+function celebrationDetailsFor(person) {
+  const record = person || {}
+  const shortName = firstNameOf(record.fullName)
+  const pronoun = record.pronoun || 'their'
+  const objectPronoun = record.objectPronoun || 'them'
+  const jobTitle = record.jobTitle || record.designation || 'Designation'
+  const department = record.department || 'Department'
+  const kind = celebrationKindOf(record)
+  const rawYears = Number(record.anniversaryYears ?? record.yearsOfService ?? record.years ?? 0)
+  const years = Number.isFinite(rawYears) && rawYears > 0 ? rawYears : 0
+  const yearsLabel = years ? `${years} year${years === 1 ? '' : 's'}` : ''
+
+  if (kind === 'anniversary') {
+    return {
+      shortName,
+      pronoun,
+      objectPronoun,
+      jobTitle,
+      department,
+      kind,
+      typeLabel: years ? `${yearsLabel} work anniversary` : 'Work anniversary',
+      title: years
+        ? `Today is ${shortName}'s ${yearsLabel} Work Anniversary!`
+        : `Today is ${shortName}'s Work Anniversary!`,
+      message: `Let's make ${pronoun} day special by sending ${objectPronoun} a warm anniversary wish.`,
+    }
+  }
+
+  return {
+    shortName,
+    pronoun,
+    objectPronoun,
+    jobTitle,
+    department,
+    kind: 'birthday',
+    typeLabel: 'Birthday',
+    title: `Today is ${shortName}'s Birthday!`,
+    message: `Let's make ${pronoun} day special by sending ${objectPronoun} a warm birthday wish.`,
+  }
+}
+
 function wishGreeting(person) {
   const name = firstNameOf(person?.fullName)
+  if (celebrationKindOf(person) === 'anniversary') {
+    return `Happy Work Anniversary, ${name}! Wishing you continued success and a wonderful year ahead.`
+  }
   return `Happy Birthday, ${name}! Wishing you happiness, good health, success and a wonderful year ahead.`
 }
 
+function slideTitleId(person, index) {
+  return `colleague-celebration-title-${person?.employeeNumber || `slide-${index}`}`
+}
+
+function colleagueKey(person, index) {
+  return person?.employeeNumber || `${person?.fullName || 'colleague'}-${index}`
+}
+
+function ColleagueArtwork() {
+  return (
+    <div className="colleague-celebration__art" aria-hidden="true">
+      <FireworksArt className="colleague-celebration__fireworks" />
+      <div className="colleague-celebration__confetti">
+        {Array.from({ length: 10 }, (_, i) => (
+          <span
+            key={i}
+            className="colleague-confetti-piece"
+            style={{
+              left: `${8 + i * 8.6}%`,
+              animationDelay: `${(i * 0.57) % 4.6}s`,
+              animationDuration: `${4.8 + (i % 3) * 0.9}s`,
+              '--confetti-drift': `${(i % 2 ? 1 : -1) * (10 + i * 2)}px`,
+              background: i % 3 === 0 ? '#195541' : i % 3 === 1 ? '#c9a34d' : '#e8d49a',
+            }}
+          />
+        ))}
+      </div>
+      <div className="colleague-celebration__cake">
+        <CakeArt />
+      </div>
+      <div className="colleague-celebration__gift">
+        <GiftBoxArt />
+      </div>
+      <span className="colleague-sparkle colleague-sparkle--1">
+        <SparkleIcon />
+      </span>
+      <span className="colleague-sparkle colleague-sparkle--2">
+        <SparkleIcon />
+      </span>
+      <span className="colleague-sparkle colleague-sparkle--3">
+        <SparkleIcon />
+      </span>
+      <span className="colleague-sparkle colleague-sparkle--4">
+        <SparkleIcon />
+      </span>
+    </div>
+  )
+}
+
+function ColleagueSlide({ person, index, total, isActive }) {
+  const details = celebrationDetailsFor(person)
+  return (
+    <div
+      className={`colleague-celebration__body colleague-celebration__slide${isActive ? ' is-active' : ''}`}
+      role="group"
+      aria-roledescription="slide"
+      aria-label={`${index + 1} of ${total}: ${details.typeLabel} for ${person.fullName}`}
+      aria-hidden={isActive ? undefined : true}
+      inert={!isActive}
+      data-celebration-type={details.kind}
+    >
+      <ColleagueArtwork />
+
+      <div className="colleague-celebration__content">
+        <div className="colleague-celebration__person">
+          <span className="colleague-celebration__avatar">
+            <ProfileAvatar profile={person} />
+          </span>
+          <div className="colleague-celebration__identity">
+            <h3 className="colleague-celebration__name">{person.fullName}</h3>
+            <p className="colleague-celebration__role">{details.jobTitle}</p>
+            <p className="colleague-celebration__dept">{details.department}</p>
+          </div>
+        </div>
+
+        <div className="colleague-celebration__greeting">
+          <h2 id={slideTitleId(person, index)} className="colleague-celebration__title">
+            {details.title}
+          </h2>
+          <p className="colleague-celebration__wish">{details.message}</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function ColleagueCelebrationCard({
-  person,
+  people,
   index,
-  total,
+  onNavigate,
+  onSelect,
   onWish,
   onSkip,
   onClose,
 }) {
-  const shortName = firstNameOf(person.fullName)
-  const pronoun = person.pronoun || 'their'
-  const objectPronoun = person.objectPronoun || 'them'
-  const jobTitle = person.jobTitle || person.designation || 'Designation'
-  const department = person.department || 'Department'
+  const touchStartRef = useRef(null)
+  const total = people.length
+  const current = people[index] || null
+  if (!current) return null
+  const multiple = total > 1
+  const currentDetails = celebrationDetailsFor(current)
+
+  const handleTouchStart = (event) => {
+    if (!multiple || event.touches.length !== 1) {
+      touchStartRef.current = null
+      return
+    }
+    touchStartRef.current = {
+      x: event.touches[0].clientX,
+      y: event.touches[0].clientY,
+    }
+  }
+
+  const handleTouchEnd = (event) => {
+    const start = touchStartRef.current
+    touchStartRef.current = null
+    if (!start || !multiple) return
+    const touch = event.changedTouches?.[0]
+    if (!touch) return
+    const deltaX = touch.clientX - start.x
+    const deltaY = touch.clientY - start.y
+    if (Math.abs(deltaX) < 42) return
+    if (Math.abs(deltaX) <= Math.abs(deltaY) * 1.2) return
+    onNavigate(deltaX < 0 ? 1 : -1)
+  }
+
+  const handleTouchCancel = () => {
+    touchStartRef.current = null
+  }
 
   return (
     <div
       className="colleague-celebration"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="colleague-celebration-title"
+      aria-labelledby={slideTitleId(current, index)}
     >
       <header className="colleague-celebration__head">
         <span className="colleague-celebration__kicker">
@@ -151,71 +318,80 @@ function ColleagueCelebrationCard({
         </button>
       </header>
 
-      <div className="colleague-celebration__body">
-        <div className="colleague-celebration__art" aria-hidden="true">
-          <FireworksArt className="colleague-celebration__fireworks" />
-          <div className="colleague-celebration__confetti">
-            {Array.from({ length: 10 }, (_, i) => (
-              <span
-                key={i}
-                className="colleague-confetti-piece"
-                style={{
-                  left: `${8 + i * 8.6}%`,
-                  animationDelay: `${(i * 0.57) % 4.6}s`,
-                  animationDuration: `${4.8 + (i % 3) * 0.9}s`,
-                  '--confetti-drift': `${(i % 2 ? 1 : -1) * (10 + i * 2)}px`,
-                  background: i % 3 === 0 ? '#195541' : i % 3 === 1 ? '#c9a34d' : '#e8d49a',
-                }}
-              />
-            ))}
-          </div>
-          <div className="colleague-celebration__cake">
-            <CakeArt />
-          </div>
-          <div className="colleague-celebration__gift">
-            <GiftBoxArt />
-          </div>
-          <span className="colleague-sparkle colleague-sparkle--1">
-            <SparkleIcon />
-          </span>
-          <span className="colleague-sparkle colleague-sparkle--2">
-            <SparkleIcon />
-          </span>
-          <span className="colleague-sparkle colleague-sparkle--3">
-            <SparkleIcon />
-          </span>
-          <span className="colleague-sparkle colleague-sparkle--4">
-            <SparkleIcon />
-          </span>
-        </div>
+      <div className="colleague-celebration__sr-only" aria-live="polite">
+        {multiple ? `Slide ${index + 1} of ${total}: ${current.fullName}` : ''}
+      </div>
 
-        <div className="colleague-celebration__content">
-          {total > 1 && (
-            <span className="colleague-celebration__counter" aria-live="polite">
-              Celebration {index + 1} of {total}
-            </span>
+      <div
+        className="colleague-celebration__carousel-area"
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Celebrating our colleagues"
+      >
+        <div className="colleague-celebration__carousel">
+          {multiple && (
+            <button
+              type="button"
+              className="colleague-celebration__nav colleague-celebration__nav--prev"
+              onClick={() => onNavigate(-1)}
+              aria-label="Previous celebration"
+            >
+              <OrvexaIcon name="chevron-left" size={16} />
+            </button>
           )}
 
-          <div className="colleague-celebration__person">
-            <span className="colleague-celebration__avatar">
-              <ProfileAvatar profile={person} />
-            </span>
-            <div className="colleague-celebration__identity">
-              <h3 className="colleague-celebration__name">{person.fullName}</h3>
-              <p className="colleague-celebration__role">{jobTitle}</p>
-              <p className="colleague-celebration__dept">{department}</p>
+          <div
+            className="colleague-celebration__viewport"
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchCancel}
+          >
+            <div
+              className="colleague-celebration__track"
+              style={{ transform: `translate3d(-${index * 100}%, 0, 0)` }}
+            >
+              {people.map((person, slideIndex) => (
+                <ColleagueSlide
+                  key={colleagueKey(person, slideIndex)}
+                  person={person}
+                  index={slideIndex}
+                  total={total}
+                  isActive={slideIndex === index}
+                />
+              ))}
             </div>
           </div>
 
-          <div className="colleague-celebration__greeting">
-            <h2 id="colleague-celebration-title" className="colleague-celebration__title">
-              Today is {shortName}'s Birthday!
-            </h2>
-            <p className="colleague-celebration__wish">
-              Let's make {pronoun} day special by sending {objectPronoun} a warm birthday wish.
-            </p>
-          </div>
+          {multiple && (
+            <button
+              type="button"
+              className="colleague-celebration__nav colleague-celebration__nav--next"
+              onClick={() => onNavigate(1)}
+              aria-label="Next celebration"
+            >
+              <OrvexaIcon name="chevron-right" size={16} />
+            </button>
+          )}
         </div>
+
+        {multiple && (
+          <div
+            className="colleague-celebration__pagination"
+            role="group"
+            aria-label="Celebration pagination"
+          >
+            {people.map((person, slideIndex) => (
+              <button
+                key={colleagueKey(person, slideIndex)}
+                type="button"
+                className={`colleague-celebration__dot${slideIndex === index ? ' is-active' : ''}`}
+                onClick={() => onSelect(slideIndex)}
+                aria-label={`Show celebration for ${person.fullName}`}
+                aria-current={slideIndex === index ? 'true' : undefined}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       <footer className="colleague-celebration__actions">
@@ -223,7 +399,7 @@ function ColleagueCelebrationCard({
           Skip
         </button>
         <button type="button" className="colleague-btn colleague-btn--primary" onClick={onWish}>
-          <OrvexaIcon name="heart" size={16} /> Wish {shortName} Now
+          <OrvexaIcon name="heart" size={16} /> Wish {currentDetails.shortName} Now
         </button>
       </footer>
     </div>
@@ -291,7 +467,11 @@ export function WishComposer({
                 Next Celebration <OrvexaIcon name="arrow-right" size={15} />
               </button>
             ) : (
-              <button type="button" className="colleague-btn colleague-btn--primary" onClick={onDone}>
+              <button
+                type="button"
+                className="colleague-btn colleague-btn--primary"
+                onClick={onDone}
+              >
                 Done
               </button>
             )}
@@ -457,6 +637,26 @@ export default function BirthdayCelebration({ profile }) {
     if (!preview) markSkippedToday(viewerNumber)
   }, [preview, viewerNumber])
 
+  const navigateSlide = useCallback(
+    (delta) => {
+      setIndex((value) => {
+        const total = people.length
+        if (total <= 1) return value
+        return (value + delta + total) % total
+      })
+    },
+    [people.length],
+  )
+
+  const selectSlide = useCallback(
+    (nextIndex) => {
+      const total = people.length
+      if (total <= 1 || !Number.isInteger(nextIndex)) return
+      setIndex(((nextIndex % total) + total) % total)
+    },
+    [people.length],
+  )
+
   const goNext = useCallback(() => {
     setWishOpen(false)
     setMessage('')
@@ -534,17 +734,30 @@ export default function BirthdayCelebration({ profile }) {
   useEffect(() => {
     if (!open || !current) return undefined
     const onKeyDown = (event) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      if (wishOpen) {
-        handleCancelWish()
-      } else {
-        handleSkip()
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        if (wishOpen) {
+          handleCancelWish()
+        } else {
+          handleSkip()
+        }
+        return
+      }
+      if (wishOpen || people.length <= 1) return
+      const target = event.target
+      const tagName = target && target.tagName ? target.tagName : ''
+      if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') return
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        navigateSlide(-1)
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        navigateSlide(1)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, current, wishOpen, handleCancelWish, handleSkip])
+  }, [open, current, wishOpen, people.length, handleCancelWish, handleSkip, navigateSlide])
 
   if (previewType === 'personal') {
     return null
@@ -596,9 +809,10 @@ export default function BirthdayCelebration({ profile }) {
           />
         ) : (
           <ColleagueCelebrationCard
-            person={current}
+            people={people}
             index={index}
-            total={people.length}
+            onNavigate={navigateSlide}
+            onSelect={selectSlide}
             onWish={handleWish}
             onSkip={handleSkip}
             onClose={closeAll}
