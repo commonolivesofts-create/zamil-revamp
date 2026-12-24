@@ -180,6 +180,9 @@ const envSchema = Joi.object({
   // Attendance merged module (/api/v1/attendance). Off until cutover; the standalone attendance/
   // app keeps serving users meanwhile. XX_DIGI_* tables are read on the main pools.
   ATTENDANCE_MODULE_ENABLED: Joi.boolean().default(false),
+  // Contractor routes write the ADW-owned contractor tables (decision D5): off until the DDL and
+  // the one-time copy from EBS are done, because until then EBS holds the master data.
+  ATTENDANCE_CONTRACTORS_ENABLED: Joi.boolean().default(false),
   ATTENDANCE_DB_SCHEMA: Joi.string()
     .trim()
     .uppercase()
@@ -539,6 +542,7 @@ export function loadConfig(env) {
     }),
     attendance: Object.freeze({
       enabled: value.ATTENDANCE_MODULE_ENABLED,
+      contractorsEnabled: value.ATTENDANCE_CONTRACTORS_ENABLED,
       dbSchema: value.ATTENDANCE_DB_SCHEMA,
       ebsSource: value.ATTENDANCE_EBS_SOURCE,
     }),

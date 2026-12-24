@@ -13,6 +13,7 @@ export const ATT_REPORTS = Object.freeze({
   timesheet: '/timesheet',
   alerts: '/alerts',
   leaveRequests: '/leave-requests',
+  dailyAttendance: '/daily-attendance',
 })
 
 const KNOWN_REPORTS = new Set(Object.values(ATT_REPORTS))

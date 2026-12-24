@@ -11,6 +11,11 @@ import { defineModule } from '../defineModule.js'
 // The standalone app's links: hidden while the merged module below is switched on, so the sidebar
 // never shows both.
 const REPLACED_BY = Object.freeze({ env: 'VITE_FEATURE_ATTENDANCE_MODULE' })
+// Contractors have their own switch (decision D5): the in-app pages write the ADW-owned contractor
+// tables, which go live only after their DDL and the one-time copy from EBS
+// (server/database-changes/20261224_attendance_contractors_adw). Until then the standalone app's
+// Contractor Registration link stays, even with the rest of the module switched on.
+const CONTRACTORS_SWITCH = Object.freeze({ env: 'VITE_FEATURE_ATTENDANCE_CONTRACTORS' })
 
 // The merged module (Phase 2 of the Attendance merge): the same pages as React routes in this
 // app, on /api/v1/attendance. Switched by VITE_FEATURE_ATTENDANCE_MODULE; at cutover also unset
@@ -54,7 +59,7 @@ export default defineModule({
           group: 'human-resources',
           subgroup: 'hr-employee-services',
           order: 145,
-          replacedBy: REPLACED_BY,
+          replacedBy: CONTRACTORS_SWITCH,
         },
         // Manager View: HUB:VIEW plus "manages someone" (checked by the server, 403 otherwise).
         page({
@@ -108,8 +113,7 @@ export default defineModule({
     {
       code: 'SHIFTS',
       name: 'Shifts and sub shifts',
-      description:
-        'Shift setup. MANAGE adds, changes and deletes shifts and their weekly details; EXPORT downloads the list.',
+      description: 'Shift setup. MANAGE adds, changes and deletes shifts and their weekly details.',
       actions: ['VIEW', 'MANAGE', 'EXPORT'],
       navigation: [
         page({
@@ -148,8 +152,7 @@ export default defineModule({
     {
       code: 'TIMETABLES',
       name: 'Timetables',
-      description:
-        'Employee timetables. MANAGE adds, changes and deletes them; EXPORT downloads the list.',
+      description: 'Employee timetables. MANAGE adds, changes and deletes them.',
       actions: ['VIEW', 'MANAGE', 'EXPORT'],
       navigation: [
         page({
@@ -164,8 +167,7 @@ export default defineModule({
     {
       code: 'OCCASIONS',
       name: 'Occasions',
-      description:
-        'Public holidays and occasions. MANAGE adds, changes and deletes them; EXPORT downloads the list.',
+      description: 'Public holidays and occasions. MANAGE adds, changes and deletes them.',
       actions: ['VIEW', 'MANAGE', 'EXPORT'],
       navigation: [
         page({
@@ -182,6 +184,17 @@ export default defineModule({
       name: 'Daily Attendance report',
       description: 'Punches of every employee for a day (EBS).',
       actions: ['VIEW', 'EXPORT'],
+      navigation: [
+        // Reads the ADW copy of the EBS biometric tables (D4-B); shows a "not available" notice
+        // until that copy exists.
+        page({
+          id: 'att-daily-attendance',
+          path: '/hr/attendance/daily-attendance',
+          title: 'Daily Attendance',
+          icon: 'fingerprint',
+          order: 605,
+        }),
+      ],
     },
     {
       code: 'ALERTS',
@@ -294,6 +307,25 @@ export default defineModule({
       name: 'Contractors and contractor employees',
       description: 'MANAGE adds, changes and deletes contractors and their employees.',
       actions: ['VIEW', 'MANAGE', 'EXPORT'],
+      navigation: [
+        page({
+          id: 'att-contractors',
+          path: '/hr/attendance/contractors',
+          title: 'Contractors',
+          icon: 'hard-hat',
+          order: 640,
+          exact: true,
+          enabledBy: CONTRACTORS_SWITCH,
+        }),
+        page({
+          id: 'att-contractor-employees',
+          path: '/hr/attendance/contractors/employees',
+          title: 'Contractor Employees',
+          icon: 'users',
+          order: 641,
+          enabledBy: CONTRACTORS_SWITCH,
+        }),
+      ],
     },
     {
       code: 'CONTRACTOR_SUMMARY',

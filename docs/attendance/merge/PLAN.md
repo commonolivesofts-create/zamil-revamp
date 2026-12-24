@@ -92,14 +92,50 @@ Target `client/src/features/attendance/`, HR look from day one (no second restyl
 - `lib/api.ts` + TanStack Query → `attendanceService.js` on the main `apiClient` + `useResource`
 - Routes in `router.jsx`/`RouteComponents.jsx` (lazy), registry entries internal with
   `enabledBy`, external links `replacedBy`
-- CI3 URL aliases → redirects; `PlannedPage` items stay hidden
+- CI3 URL aliases → redirects; `PlannedPage` items stay hidden. Done for the built pages:
+  `/hr/attendance/<ci3 path>` (`features/attendance/attendanceLegacyAliases.js`), each with its
+  destination's routeId (same flag and permission); query strings dropped as in the standalone
+  app. `/contractor/form` and `/contractor/employees/form` follow the contractors switch. Pending:
+  `/contractor/summary_index` (Contractor Summary page, routes 55-57, not ported yet)
 - exceljs only in the lazy contractor-summary export chunk
 
 ## Phase 3 — Data layer & ops (3–4 days)
 - EBS per D4 (mirror tables + sync job on the server scheduler, or the sidecar)
 - Contractors per D5 (DDL in `server/database-changes/`, one-time copy script)
+  - Built, off by default: `ATTENDANCE_CONTRACTORS_ENABLED` (server) and
+    `VITE_FEATURE_ATTENDANCE_CONTRACTORS` (client). Turn on only after the DDL and the copy
 - oracledb 6 → 26 checks (dates, numbers, LOBs), pool sizing for the heavier processing/payroll SQL
   (HIGH pool for exports and the dashboard), preflight script `db:attendance-preflight`
+
+### Preflight (`npm run db:attendance-preflight`, from `server/`)
+Read-only (single SELECTs only, enforced in the script) on the LOW pool: the 9 `XX_DIGI_*` tables
+(`SELECT 1 … WHERE 1=0` with the `ATTENDANCE_DB_SCHEMA` prefix) and, for another owner, the
+INSERT/UPDATE/DELETE grants on the written ones (WARN); the 10 tables of `data/ebsSource.js`
+(`XX_EBS_*` mirror missing = WARN until the mirror exists; `XX_CONTRACTOR_INFO` /
+`XX_CON_EMPLOYEE_INFO` missing = FAIL); every key of `attendance.constants.js` registered and
+active in Security Administration (missing = FAIL, inactive = WARN). Exit code 1 on any FAIL.
+First TEST run (2026-12-24, `zpadwtest_tp`, user XXZP): 9/9 tables readable, both contractor
+tables readable, 8 mirror tables missing (WARN), **FAIL**: `SHIFTS:EXPORT`, `TIMETABLES:EXPORT`,
+`OCCASIONS:EXPORT` not registered yet (`npm run db:rbac-register -- --target=TEST --module=ATTENDANCE`).
+
+### Pool sizing
+Attendance adds no pool of its own (D3): lists, setup and writes use LOW; the dashboard (one
+lookup, then 10 queries at once) and every export use HIGH. The dashboard's 60 s cache shares one
+in-flight load between users, so one load is the peak, but with HIGH at 2 connections it alone
+queues 8 requests, and a dashboard plus two exports can exceed `ORACLE_HIGH_QUEUE_MAX=10` (NJS-076).
+Recommended for TEST/production (environment only, see `server/.env.example`):
+
+| Setting | Code default | Recommended | Why |
+|---|---|---|---|
+| `ORACLE_LOW_POOL_MIN` / `_MAX` | 1 / 8 | 12 / 12 | Training Hub and attendance lists now share LOW; opening a connection takes 1.5–5 s |
+| `ORACLE_HIGH_POOL_MIN` | 0 | 1 | the first dashboard after a quiet period does not wait for a new connection |
+| `ORACLE_HIGH_POOL_MAX` | 2 | 3 | the ADW high service runs about 3 statements at a time; more connections only queue in the database |
+| `ORACLE_HIGH_QUEUE_MAX` | 10 | 20 | room for a dashboard load (8 queued) plus exports |
+
+Code defaults stay as they are: they are development sizes, the module is off by default, and
+TEST/production set their pool sizes in their own `.env` (the local TEST `.env` has LOW 10/10 and
+HIGH max 5: above ADW's limit the extra HIGH connections only wait in the database). Watch the
+pool statistics (`ORACLE_POOL_STATISTICS`) during UAT and adjust.
 
 ## Phase 4 — Verification (~1 week)
 - Phase 0 checklist flow by flow; golden processing outputs identical to the standalone app

@@ -7,11 +7,11 @@ import { csvFileName, saveBlob } from '../attFormat.js'
 /**
  * The CI3 "Export" button: the server writes the CSV (same columns, header and file name as CI3)
  * for the filters the table shows. Hidden without the report's EXPORT permission; the API checks
- * it too.
+ * it too. `fileName` (optional) names the download when CI3 did not use `<prefix>_<timestamp>`.
  *
- * @param {{ source: { exportCsv: () => Promise<Blob> }, permission: string, filePrefix: string }} props
+ * @param {{ source: { exportCsv: () => Promise<Blob> }, permission: string, filePrefix: string, fileName?: () => string }} props
  */
-export default function AttExportButton({ source, permission, filePrefix }) {
+export default function AttExportButton({ source, permission, filePrefix, fileName }) {
   const permissions = usePermissions()
   const [busy, setBusy] = useState(false)
   if (!permissions.can(permission)) return null
@@ -19,7 +19,7 @@ export default function AttExportButton({ source, permission, filePrefix }) {
   const run = async () => {
     setBusy(true)
     try {
-      saveBlob(await source.exportCsv(), csvFileName(filePrefix))
+      saveBlob(await source.exportCsv(), fileName?.() ?? csvFileName(filePrefix))
       toast.success('Export downloaded.')
     } catch (error) {
       toast.error(error?.message || 'The export could not be downloaded. Please try again.')

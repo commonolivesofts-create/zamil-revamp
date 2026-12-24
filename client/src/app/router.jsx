@@ -1,6 +1,6 @@
 import AccountLockoutsPage from '../pages/AccountLockoutsPage.jsx'
 import AuditDashboardPage from '../pages/AuditDashboardPage.jsx'
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, Navigate } from 'react-router'
 import {
   AppRouteAccess,
   GuestOnlyRoute,
@@ -71,11 +71,14 @@ import {
   AttAlertsPage,
   AttLeaveRequestsPage,
   AttManagerPage,
+  AttDailyAttendancePage,
   AttShiftsPage,
   AttSubShiftsPage,
   AttShiftWeekPage,
   AttTimetablePage,
   AttOccasionsPage,
+  AttContractorsPage,
+  AttContractorEmployeesPage,
   ThCatalogPage,
   ThCalendarPage,
   ThRequestsPage,
@@ -143,6 +146,7 @@ import {
   RouteContentErrorBoundary,
 } from '@/routes/RouteComponents.jsx'
 import { LegacyEmployeeServicesRedirect } from '@/routes/LegacyEmployeeServicesRedirect.jsx'
+import { attendanceLegacyRoutes } from '@/features/attendance/attendanceLegacyAliases.js'
 
 // Centralized route table. Application pages are declared in
 // config/appNavigation.js and guarded by AppRouteAccess. Template demo entries
@@ -480,6 +484,11 @@ export const router = createBrowserRouter([
                     element: <AttManagerPage />,
                   },
                   {
+                    path: 'hr/attendance/daily-attendance',
+                    handle: { routeId: 'att-daily-attendance' },
+                    element: <AttDailyAttendancePage />,
+                  },
+                  {
                     path: 'hr/attendance/attendance-card',
                     handle: { routeId: 'att-attendance-card' },
                     element: <AttAttendanceCardPage />,
@@ -529,6 +538,19 @@ export const router = createBrowserRouter([
                     handle: { routeId: 'att-occasions' },
                     element: <AttOccasionsPage />,
                   },
+                  {
+                    path: 'hr/attendance/contractors',
+                    handle: { routeId: 'att-contractors' },
+                    element: <AttContractorsPage />,
+                  },
+                  {
+                    path: 'hr/attendance/contractors/employees',
+                    handle: { routeId: 'att-contractor-employees' },
+                    element: <AttContractorEmployeesPage />,
+                  },
+                  // Old CI3 attendance URLs under /hr/attendance (same flag and permission as
+                  // the page each one opens).
+                  ...attendanceLegacyRoutes((to) => <Navigate to={to} replace />),
                   {
                     path: 'hr/training-hub',
                     handle: { routeId: 'th-dashboard' },

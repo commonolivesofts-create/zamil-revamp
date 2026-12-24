@@ -352,6 +352,9 @@ export const AttLeaveRequestsPage = lazy(
   () => import('@/features/attendance/pages/AttLeaveRequestsPage.jsx'),
 )
 export const AttManagerPage = lazy(() => import('@/features/attendance/pages/AttManagerPage.jsx'))
+export const AttDailyAttendancePage = lazy(
+  () => import('@/features/attendance/pages/AttDailyAttendancePage.jsx'),
+)
 export const AttAttendanceCardPage = lazy(
   () => import('@/features/attendance/pages/AttAttendanceCardPage.jsx'),
 )
@@ -376,6 +379,12 @@ export const AttTimetablePage = lazy(
 )
 export const AttOccasionsPage = lazy(
   () => import('@/features/attendance/pages/AttOccasionsPage.jsx'),
+)
+export const AttContractorsPage = lazy(
+  () => import('@/features/attendance/pages/AttContractorsPage.jsx'),
+)
+export const AttContractorEmployeesPage = lazy(
+  () => import('@/features/attendance/pages/AttContractorEmployeesPage.jsx'),
 )
 // Training Hub (merged module; routes exist only while VITE_FEATURE_TRAINING_HUB_MODULE is on).
 export const ThDashboardPage = lazy(

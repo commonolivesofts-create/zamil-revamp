@@ -8,6 +8,8 @@ import { createRequireCsrfToken } from '../../middleware/csrf.js';
 import { PERMISSIONS } from './attendance.constants.js';
 import { registerAlertRoutes } from './routes/alerts.routes.js';
 import { registerAttendanceCardRoutes } from './routes/attendanceCard.routes.js';
+import { registerContractorRoutes } from './routes/contractors.routes.js';
+import { registerDailyAttendanceRoutes } from './routes/dailyAttendance.routes.js';
 import { registerDashboardRoutes } from './routes/dashboard.routes.js';
 import { registerLeaveRequestRoutes } from './routes/leaveRequests.routes.js';
 import { registerManagerRoutes } from './routes/manager.routes.js';
@@ -49,6 +51,11 @@ export function createAttendanceRouter({
   if (services.leave) registerLeaveRequestRoutes({ router, authorize, leave: services.leave });
   // POST /manager/decision is not registered (D6): see routes/manager.routes.js.
   if (services.manager) registerManagerRoutes({ router, manager: services.manager });
+  if (services.dailyAttendance)
+    registerDailyAttendanceRoutes({ router, authorize, daily: services.dailyAttendance });
+
+  if (services.contractors)
+    registerContractorRoutes({ router, authorize, contractors: services.contractors });
 
   if (services.attendanceCard)
     registerAttendanceCardRoutes({ router, authorize, attendanceCard: services.attendanceCard });

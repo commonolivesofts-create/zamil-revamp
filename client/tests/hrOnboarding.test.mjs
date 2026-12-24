@@ -1649,6 +1649,8 @@ test('HR visibility switch: true, false, unset in development and unset in produ
           'VITE_FEATURE_TRAINING_HUB_MODULE',
           // Attendance merged module (registry.test.mjs), not an HR form switch.
           'VITE_FEATURE_ATTENDANCE_MODULE',
+          // Attendance contractor pages (decision D5: own cutover), registry.test.mjs.
+          'VITE_FEATURE_ATTENDANCE_CONTRACTORS',
           // Workflow Manager V2 (wf2.test.mjs), not an HR switch.
           'VITE_FEATURE_WORKFLOW_MANAGER_V2',
         ].includes(entry.enabledBy.env),

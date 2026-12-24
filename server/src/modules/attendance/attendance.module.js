@@ -8,6 +8,13 @@ import { absenceRepository } from './data/absences.repository.js';
 import { alertsRepository } from './data/alerts.repository.js';
 import { attendanceCardRepository } from './data/attendanceCard.repository.js';
 import { createAttendanceDb } from './data/attendance.db.js';
+import {
+  conEmployeeListRepository,
+  conEmployeeRepository,
+  contractorListRepository,
+  contractorRepository,
+} from './data/contractors.repository.js';
+import { dailyAttendanceRepository } from './data/dailyAttendance.repository.js';
 import { cachedDashboardRepository, dashboardRepository } from './data/dashboard.repository.js';
 import { ebsSource } from './data/ebsSource.js';
 import { employeeRepository } from './data/employees.repository.js';
@@ -28,9 +35,13 @@ import { timetableListRepository, timetableRepository } from './data/timetables.
  * The attendance services over one db handle. The dashboard is wrapped in its 60 s cache;
  * `dashboard.invalidate()` is for the processing run (a later slice).
  * @param {ReturnType<typeof createAttendanceDb>} db
- * @param {{ ebsSource?: string, schema?: string|null }} [options]
+ * @param {{ ebsSource?: string, schema?: string|null, contractors?: boolean }} [options]
+ *   `contractors`: ATTENDANCE_CONTRACTORS_ENABLED; without it the contractor routes do not exist.
  */
-export function createAttendanceServices(db, { ebsSource: mode = 'adw', schema = null } = {}) {
+export function createAttendanceServices(
+  db,
+  { ebsSource: mode = 'adw', schema = null, contractors = false } = {},
+) {
   const ebs = ebsSource(mode, schema);
   return Object.freeze({
     db,
@@ -40,6 +51,7 @@ export function createAttendanceServices(db, { ebsSource: mode = 'adw', schema =
     processing: processingRepository(db),
     payroll: payrollRepository(db),
     manager: managerRepository(db, ebs),
+    dailyAttendance: dailyAttendanceRepository(db, ebs),
     setup: Object.freeze({
       shifts: shiftRepository(db),
       shiftList: shiftListRepository(db),
@@ -49,6 +61,15 @@ export function createAttendanceServices(db, { ebsSource: mode = 'adw', schema =
       occasions: occasionRepository(db),
       occasionList: occasionListRepository(db),
     }),
+    // ADW-owned contractor tables (decision D5), named through ebsSource.
+    contractors: contractors
+      ? Object.freeze({
+          contractors: contractorRepository(db, ebs),
+          contractorList: contractorListRepository(db, ebs),
+          employees: conEmployeeRepository(db, ebs),
+          employeeList: conEmployeeListRepository(db, ebs),
+        })
+      : null,
     employees: employeeRepository(db),
     absences: absenceRepository(db),
     timesheet: timesheetRepository(db),
@@ -78,7 +99,11 @@ export function registerAttendanceRoutes(router, appConfig, deps, shared) {
         poolName: POOLS.LOW,
         reportPoolName: POOLS.HIGH,
       }),
-      { ebsSource: appConfig.attendance?.ebsSource ?? 'adw', schema },
+      {
+        ebsSource: appConfig.attendance?.ebsSource ?? 'adw',
+        schema,
+        contractors: appConfig.attendance?.contractorsEnabled === true,
+      },
     );
 
   router.use(

@@ -120,6 +120,7 @@ test('attendance config: off by default, adw source, schema checked', () => {
     { ...loadConfig(env()).attendance },
     {
       enabled: false,
+      contractorsEnabled: false,
       dbSchema: null,
       ebsSource: 'adw',
     },
@@ -131,7 +132,10 @@ test('attendance config: off by default, adw source, schema checked', () => {
       ATTENDANCE_EBS_SOURCE: '',
     }),
   ).attendance;
-  assert.deepEqual({ ...on }, { enabled: true, dbSchema: 'XXZP', ebsSource: 'adw' });
+  assert.deepEqual(
+    { ...on },
+    { enabled: true, contractorsEnabled: false, dbSchema: 'XXZP', ebsSource: 'adw' },
+  );
   assert.throws(() => loadConfig(env({ ATTENDANCE_DB_SCHEMA: 'x; drop' })), /ATTENDANCE_DB_SCHEMA/);
   assert.throws(
     () => loadConfig(env({ ATTENDANCE_EBS_SOURCE: 'ebs' })),

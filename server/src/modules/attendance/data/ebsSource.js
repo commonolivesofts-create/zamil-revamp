@@ -37,3 +37,16 @@ export function ebsSource(mode = 'adw', schema = null) {
     ),
   });
 }
+
+/**
+ * True when `error` (or one of its causes) is ORA-00942: a mirror table that does not exist yet.
+ * Until the DBA creates the XX_EBS_* copies and their sync job (PHASE-0-BASELINE.md, open item 1),
+ * the EBS pages answer with a clear "not available" state instead of a 500.
+ */
+export function isMissingMirror(error) {
+  for (let current = error, depth = 0; current && depth < 5; depth += 1) {
+    if (current.code === 'ORA-00942' || current.errorNum === 942) return true;
+    current = current.cause;
+  }
+  return false;
+}

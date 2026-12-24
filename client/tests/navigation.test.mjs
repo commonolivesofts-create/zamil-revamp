@@ -218,6 +218,7 @@ test('only pages backed by a working backend contract are implemented; no placeh
       'att-absence',
       'att-timesheet',
       'att-alerts',
+      'att-daily-attendance',
       'att-leave-requests',
       'att-manager',
       'att-shifts',
@@ -230,6 +231,9 @@ test('only pages backed by a working backend contract are implemented; no placeh
       'att-payroll-file',
       'att-interface',
       'att-function-feature',
+      // Attendance contractor pages, switched by VITE_FEATURE_ATTENDANCE_CONTRACTORS (D5).
+      'att-contractors',
+      'att-contractor-employees',
       // Workflow Manager V2 (wf2.test.mjs), switched by VITE_FEATURE_WORKFLOW_MANAGER_V2.
       'wf2-worklist',
       'wf2-request',
@@ -270,6 +274,7 @@ test('only pages backed by a working backend contract are implemented; no placeh
           'VITE_FEATURE_WORKFLOW_MANAGER_V2',
           'VITE_FEATURE_TRAINING_HUB_MODULE',
           'VITE_FEATURE_ATTENDANCE_MODULE',
+          'VITE_FEATURE_ATTENDANCE_CONTRACTORS',
         ].includes(route.enabledBy?.env),
       ),
     'the HR onboarding and employee services pages are unavailable only because their switch is off',

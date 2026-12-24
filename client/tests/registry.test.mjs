@@ -1162,6 +1162,13 @@ const ATTENDANCE_ROUTES = [
   att('att-timesheet', '/timesheet', 'Timesheet', 'clock', 'TIMESHEET:VIEW'),
   att('att-alerts', '/alerts-exceptions', 'Alerts & exceptions', 'triangle-alert', 'ALERTS:VIEW'),
   att(
+    'att-daily-attendance',
+    '/daily-attendance',
+    'Daily Attendance',
+    'fingerprint',
+    'DAILY_ATTENDANCE:VIEW',
+  ),
+  att(
     'att-leave-requests',
     '/leave-requests',
     'Leave Requests',
@@ -1194,6 +1201,19 @@ const ATTENDANCE_ROUTES = [
   att('att-payroll-file', '/payroll-file', 'Payroll File', 'banknote', 'PAYROLL_FILE:VIEW'),
   att('att-interface', '/interface', 'Attendance Interface', 'upload', 'ATTENDANCE_CARD:UPLOAD'),
   att('att-function-feature', '/function-feature', 'Function & Features', 'layers', 'HUB:VIEW'),
+  // Contractors: own switch (decision D5, ADW-owned tables go live after their DDL and copy).
+  att('att-contractors', '/contractors', 'Contractors', 'hard-hat', 'CONTRACTORS:VIEW', {
+    exact: true,
+    enabledBy: { env: 'VITE_FEATURE_ATTENDANCE_CONTRACTORS' },
+  }),
+  att(
+    'att-contractor-employees',
+    '/contractors/employees',
+    'Contractor Employees',
+    'users',
+    'CONTRACTORS:VIEW',
+    { enabledBy: { env: 'VITE_FEATURE_ATTENDANCE_CONTRACTORS' } },
+  ),
 ]
 const EXPECTED_ROUTES = [
   PRE_REGISTRY_ROUTES[0],
@@ -1225,7 +1245,8 @@ const CONTRACTOR_REGISTRATION_LINK = {
   implemented: false,
   permission: 'ATTENDANCE.HUB:VIEW',
   requiresMfa: false,
-  replacedBy: { env: 'VITE_FEATURE_ATTENDANCE_MODULE' },
+  // Replaced by the in-app Contractors pages, which have their own switch (D5).
+  replacedBy: { env: 'VITE_FEATURE_ATTENDANCE_CONTRACTORS' },
 }
 // External hubs are navigation links only (no route); their address comes from the environment (unset in tests).
 const EXTERNAL_HUBS = [
