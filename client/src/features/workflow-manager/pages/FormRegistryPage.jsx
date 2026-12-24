@@ -28,6 +28,7 @@ import {
   readFormFilters,
 } from '../workflowManagerModel.js'
 import { workflowManagerService } from '../workflowManagerService.js'
+import { EmptyTableRow } from '@/components/feedback/EmptyState.jsx'
 
 // Registered forms (GET /workflow-manager/forms, FORM_REGISTRY:VIEW) with the
 // backend's search, module/status filters, sorting and pagination. Filters
@@ -231,11 +232,11 @@ export default function FormRegistryPage() {
                   </thead>
                   <tbody>
                     {!items.length && (
-                      <tr>
-                        <td colSpan={6} className="zrv-admin-state">
-                          No forms on this page. Use Previous to go back.
-                        </td>
-                      </tr>
+                      <EmptyTableRow
+                        colSpan={6}
+                        title="No forms on this page"
+                        text="Use Previous to go back."
+                      />
                     )}
                     {items.map((form) => (
                       <tr key={form.formId} className={form.isActive ? undefined : 'is-inactive'}>

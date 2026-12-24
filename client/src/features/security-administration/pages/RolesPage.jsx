@@ -26,6 +26,7 @@ import {
 } from '../components/AdminUi.jsx'
 
 import RoleFormDialog from '../components/RoleFormDialog.jsx'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 // Convert Oracle codes to readable UI labels.
 const humanize = (value) =>
@@ -268,9 +269,12 @@ export default function RolesPage() {
                       aria-busy={roles.refreshing || undefined}
                     >
                       {visibleRoles.length === 0 && (
-                        <p className="zrv-admin-state">
-                          No roles match the current filters on this page.
-                        </p>
+                        <EmptyState
+                          kind="filtered"
+                          variant="compact"
+                          title="No roles match the current filters on this page"
+                          text="Change the filters or try another page."
+                        />
                       )}
 
                       {visibleRoles.map((role) => (
@@ -379,7 +383,11 @@ export default function RolesPage() {
               }
             >
               {!selected ? (
-                <p className="zrv-admin-state">Select a role to see its details.</p>
+                <EmptyState
+                  icon="shield-check"
+                  title="No role selected"
+                  text="Select a role to see its details."
+                />
               ) : (
                 <>
                   {/* ROLE INFORMATION */}
@@ -565,7 +573,12 @@ export default function RolesPage() {
                               })}
                             </div>
                           ) : (
-                            <p className="zrv-admin-state">No permissions match your search.</p>
+                            <EmptyState
+                              kind="filtered"
+                              variant="compact"
+                              title="No permissions match your search"
+                              text="Check the spelling or try a different search."
+                            />
                           )
                         }}
                       </ResourceState>

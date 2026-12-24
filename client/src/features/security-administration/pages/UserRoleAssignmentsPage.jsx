@@ -23,6 +23,7 @@ import {
   ResourceState,
 } from '../components/AdminUi.jsx'
 import EffectivePermissions from '../components/EffectivePermissions.jsx'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 function AssignRoleDialog({ userId, subject, assignedIds, action, onClose, onDone }) {
   const roles = useResource('roles:all', (signal) => securityAdminService.listAllRoles({ signal }))
@@ -94,9 +95,11 @@ function AssignRoleDialog({ userId, subject, assignedIds, action, onClose, onDon
                 </select>
               </Field>
             ) : (
-              <p className="zrv-admin-state" role="status">
-                Every active role is already assigned to this account.
-              </p>
+              <EmptyState
+                variant="compact"
+                icon="circle-check"
+                title="Every active role is already assigned to this account"
+              />
             )
           }
         </ResourceState>

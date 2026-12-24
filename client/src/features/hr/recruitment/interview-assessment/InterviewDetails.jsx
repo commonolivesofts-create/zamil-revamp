@@ -101,7 +101,7 @@ export function InterviewDetails({ row }) {
     <ResourceState
       resource={record}
       label="assessment details"
-      empty="No saved assessment details are available."
+      notFound="No saved assessment details are available."
       isEmpty={() => false}
     >
       {(detail) => {

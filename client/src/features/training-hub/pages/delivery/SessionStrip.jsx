@@ -2,6 +2,7 @@ import { useDeferredValue, useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { fmtDate, plural } from '../../thFormat.js'
 import { StatusPill } from './deliveryKit.jsx'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 /** More sessions than this and the picker offers a search. */
 const SEARCH_FROM = 6
@@ -80,9 +81,12 @@ export default function SessionStrip({ sessions, selected, onSelect, status }) {
           })}
         </div>
       ) : (
-        <p className="th-ds-sessions__none" role="status">
-          No session matches “{query.trim()}”.
-        </p>
+        <EmptyState
+          kind="filtered"
+          variant="compact"
+          title={`No session matches “${query.trim()}”`}
+          text="Check the spelling or try a different search."
+        />
       )}
     </section>
   )

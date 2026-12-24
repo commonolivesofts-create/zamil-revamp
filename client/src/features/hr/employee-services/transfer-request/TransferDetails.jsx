@@ -77,7 +77,7 @@ export function TransferDetails({ row }) {
     <ResourceState
       resource={record}
       label="transfer details"
-      empty="No saved transfer details are available."
+      notFound="No saved transfer details are available."
       isEmpty={() => false}
     >
       {({ detail, lookups }) => {

@@ -19,6 +19,7 @@ import {
   hasCost,
   returnedCount,
 } from './clearanceModel.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 const service = clearanceService
 const LOADING_SECTIONS = Object.freeze([
@@ -83,7 +84,7 @@ export function ClearanceDetails({ row }) {
     <ResourceState
       resource={record}
       label="clearance details"
-      empty="No saved clearance details are available."
+      notFound="No saved clearance details are available."
       isEmpty={() => false}
     >
       {(detail) => {
@@ -331,9 +332,10 @@ export function ClearanceDetails({ row }) {
                   })}
                 </div>
               ) : (
-                <p className="zrv-ir-detail-note">
-                  No department returned items or sign-offs are recorded yet.
-                </p>
+                <EmptyState
+                  variant="compact"
+                  title="No department returned items or sign-offs are recorded yet"
+                />
               )}
             </DetailSection>
           </>

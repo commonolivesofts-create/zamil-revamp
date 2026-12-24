@@ -9,6 +9,7 @@ import { LIFECYCLE_LABELS } from '../sourceMappingModel.js'
 import { formReadiness } from '../smartMappingModel.js'
 import { LIFECYCLE_TONES } from '../workflowManagerModel.js'
 import '@/styles/workflow-manager.css'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 export { ActiveBadge }
 
@@ -144,9 +145,12 @@ export function ActivationDialog({ item, entity, label, pending, feedback, onCon
 export function VersionTable({ versions, caption, sourceColumn = false, technical = false }) {
   if (!versions.length) {
     return (
-      <p className="zrv-admin-state" role="status">
-        No versions yet. A version is created when this data is prepared for workflows.
-      </p>
+      <EmptyState
+        variant="compact"
+        icon="history"
+        title="No versions yet"
+        text="A version is created when this data is prepared for workflows."
+      />
     )
   }
   return (

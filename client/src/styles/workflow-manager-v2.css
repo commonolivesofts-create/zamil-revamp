@@ -1703,43 +1703,6 @@ a.zrv-wf2-stat:focus-visible {
   vertical-align: middle;
 }
 
-/* empty state (inside ResourceState's status paragraph) */
-.zrv-wf2-page .zrv-admin-state:has(.zrv-wf2-empty) {
-  padding: 28px 16px;
-  border: 1px dashed var(--line);
-  border-radius: 14px;
-  background: var(--wf2-soft);
-}
-.zrv-wf2-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  text-align: center;
-}
-.zrv-wf2-empty__icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  margin-bottom: 4px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--wf2-accent) 12%, transparent);
-  color: var(--wf2-accent-text);
-}
-.zrv-wf2-empty b {
-  color: var(--text);
-  font-size: 14px;
-}
-.zrv-wf2-empty__text {
-  max-width: 52ch;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-.zrv-wf2-empty__action {
-  margin-top: 8px;
-}
-
 .zrv-wf2-fine {
   color: var(--wf2-fine);
   font-size: 12px;
@@ -3663,11 +3626,6 @@ a.zrv-wf2-stat:focus-visible {
   color: var(--muted);
   font-size: 12px;
   font-weight: 650;
-}
-.zrv-wf2-colsel__empty {
-  padding: 10px;
-  color: var(--muted);
-  font-size: 12px;
 }
 .zrv-wf2-keymark {
   display: inline-grid;
@@ -7130,11 +7088,6 @@ html.dark .zrv-wf2-guide__title {
   color: var(--primary-text);
   font-weight: 700;
 }
-.zrv-wf2-select__none {
-  padding: 8px;
-  color: var(--muted);
-  font-size: 12px;
-}
 .zrv-wf2-opbar {
   grid-column: 1 / -1;
   display: flex;
@@ -9437,12 +9390,6 @@ html.dark .zrv-wf2-guide__title {
   flex: none;
   margin-top: 1px;
   color: var(--mint-text, var(--primary-text));
-}
-.zrv-wf2-tplmap__empty {
-  margin: 4px 0;
-  color: var(--muted);
-  font-size: 12px;
-  text-align: center;
 }
 .zrv-wf2-tplgroup {
   display: flex;

@@ -8,6 +8,7 @@ import { describeWf2Failure } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 import { issueTone, issuesAt, useAllIssues } from './designIssues.js'
 import { IssueList } from './Issues.jsx'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 const EMPLOYEE_FIELD_TYPES = ['STRING', 'NUMBER']
 const EMPLOYEE_IDLE = { status: 'idle', items: [], error: null }
@@ -122,7 +123,7 @@ function EmployeePicker({ onPick, disabled }) {
               {text.trim().length < 2 && <p className="zrv-admin-hint">Type at least two characters to find a person.</p>}
               {state.status === 'loading' && <p className="zrv-wf2-epick__status"><span className="zrv-wf2-picker__spin" /> Searching…</p>}
               {state.status === 'error' && <p className="zrv-auth-field-error" role="alert">The search failed. Try again.</p>}
-              {state.status === 'ready' && !state.items.length && <p className="zrv-admin-hint" role="status">No current employee matches “{text.trim()}”.</p>}
+              {state.status === 'ready' && !state.items.length && <EmptyState kind="filtered" variant="inline" title={`No current employee matches “${text.trim()}”`} />}
               {state.status === 'ready' && state.items.length > 0 && (
                 <ul className="zrv-wf2-epick__results" aria-label="Employees">
                   {state.items.map((person) => (

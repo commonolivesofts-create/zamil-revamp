@@ -23,6 +23,8 @@ import '@/styles/hr-recruitment.css'
 import '@/styles/hr-insight-report.css'
 import '@/styles/report-table.css'
 import '@/styles/hr-recruitment-responsive.css'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
+import { emptyCopy, withoutFilterClaim } from '@/components/feedback/emptyStateCopy.js'
 
 const PAGE_SIZE = 15
 // Slightly longer than the CSS close animation so the panel finishes gliding
@@ -334,6 +336,12 @@ export function InsightReport({
     },
     { keepPreviousData: true },
   )
+  // Reset returns to `resetQuery ?? initial` and keeps the required keys, so filters count as
+  // applied only when Reset would really change something.
+  const base = { ...(resetQuery ?? initial), ...only(query, required) }
+  const filtered = Object.keys({ ...base, ...query }).some(
+    (key) => (query[key] ?? '') !== (base[key] ?? ''),
+  )
   const hasGlobalDataFailure =
     requiredDataFailure ||
     [records, overview, breakdown].some(
@@ -393,6 +401,39 @@ export function InsightReport({
     }
     refresh()
   }
+  // Three different facts: this page of the list is past its end, the filters match nothing, or
+  // there is nothing in the list at all.
+  const emptyState = () => {
+    if (typeof empty !== 'string') return empty
+    if (records.data?.pagination?.total > 0)
+      return (
+        <EmptyState
+          role={null}
+          title={T.pastEnd}
+          text={T.pastEndHelp}
+          action={
+            <button type="button" className="zrv-ir-btn" onClick={() => setPage(1)}>
+              <OrvexaIcon name="chevron-left" size={15} />
+              {T.firstPage}
+            </button>
+          }
+        />
+      )
+    if (!filtered)
+      return <EmptyState role={null} {...emptyCopy(withoutFilterClaim(empty), 'empty')} />
+    return (
+      <EmptyState
+        role={null}
+        {...emptyCopy(empty, 'filtered')}
+        action={
+          <button type="button" className="zrv-ir-btn" onClick={reset}>
+            <OrvexaIcon name="rotate-ccw" size={15} />
+            {T.clearFilters}
+          </button>
+        }
+      />
+    )
+  }
   const setDraftValue = (key) => (event) => {
     setDraft((current) => ({ ...current, [key]: event.target.value }))
     setErrors((current) => ({ ...current, [key]: undefined }))
@@ -412,9 +453,8 @@ export function InsightReport({
   }
   const reset = () => {
     setErrors({})
-    const base = resetQuery ?? initial
-    setDraft(only(base, fieldKeys))
-    setQuery({ ...base, ...only(query, required) })
+    setDraft(only(resetQuery ?? initial, fieldKeys))
+    setQuery(base)
     setPage(1)
   }
   const exportColumns = columns
@@ -793,7 +833,7 @@ export function InsightReport({
               <ResourceState
                 resource={records}
                 label={heading.toLowerCase()}
-                empty={empty}
+                empty={emptyState()}
                 isEmpty={(data) => !data.items.length}
                 loadingVariant="table"
                 skeletonColumns={columns.length + (rowSelection ? 1 : 0)}

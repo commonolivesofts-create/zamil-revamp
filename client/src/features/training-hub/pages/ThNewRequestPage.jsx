@@ -39,6 +39,8 @@ import {
   useLookups,
   useSubmitRequest,
 } from './requester/requesterShared.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
+import { emptyCopy } from '@/components/feedback/emptyStateCopy.js'
 
 const TITLE = 'New training request'
 const PAGE = 20
@@ -435,13 +437,16 @@ function NewRequest() {
                 )}
               </>
             ) : (
-              <p className="zrv-admin-state" role="status">
-                {query
-                  ? 'No session matches this search.'
-                  : onlyEligible && catalog.data?.length
-                    ? 'No eligible sessions right now. Show all sessions to see why each one is closed.'
-                    : 'No upcoming sessions are scheduled.'}
-              </p>
+              <EmptyState
+                variant="compact"
+                {...emptyCopy(
+                  query
+                    ? 'No session matches this search.'
+                    : onlyEligible && catalog.data?.length
+                      ? 'No eligible sessions right now. Show all sessions to see why each one is closed.'
+                      : 'No upcoming sessions are scheduled.',
+                )}
+              />
             )}
             {errors.session && (
               <small id="th-new-session-error" className="zrv-auth-field-error" role="alert">

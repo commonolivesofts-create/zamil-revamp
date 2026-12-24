@@ -67,7 +67,7 @@ export function RewardDetails({ row }) {
     <ResourceState
       resource={record}
       label="nomination details"
-      empty="No saved nomination details are available."
+      notFound="No saved nomination details are available."
       isEmpty={() => false}
     >
       {(detail) => {

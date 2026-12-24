@@ -3,6 +3,7 @@ import { ConfirmDialog } from '@/features/security-administration/components/Adm
 import { apiClient } from '@/services/api/apiClient.js'
 import '@/styles/report-table.css'
 import '@/styles/security-user-accounts.css'
+import { EmptyTableRow } from '@/components/feedback/EmptyState.jsx'
 
 export default function AccountLockoutsPage() {
   const [items, setItems] = useState([])
@@ -110,11 +111,20 @@ export default function AccountLockoutsPage() {
                   </td>
                 </tr>
               ) : items.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="zrv-admin-state">
-                    {error || 'No accounts are currently locked.'}
-                  </td>
-                </tr>
+                <EmptyTableRow
+                  colSpan={7}
+                  {...(error
+                    ? {
+                        kind: 'error',
+                        title: 'The locked accounts could not be loaded',
+                        role: null,
+                      }
+                    : {
+                        icon: 'shield-check',
+                        title: 'No accounts are currently locked',
+                        text: 'An account appears here when it is locked.',
+                      })}
+                />
               ) : (
                 items.map((item) => (
                   <tr key={item.userId}>

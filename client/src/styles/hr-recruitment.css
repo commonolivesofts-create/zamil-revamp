@@ -4582,11 +4582,6 @@
   border-radius: 50%;
   background: var(--danger);
 }
-.zrv-hr-rp-empty {
-  padding: 30px !important;
-  color: var(--zrv-hr-fine);
-  text-align: center;
-}
 .zrv-hr-rp-drawer .zrv-dialog-backdrop {
   justify-content: flex-end;
   padding: 0;

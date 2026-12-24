@@ -35,6 +35,7 @@ import ApproverEditor from './ApproverEditor.jsx'
 import ConditionBuilder from './ConditionBuilder.jsx'
 import { IssueList } from './Issues.jsx'
 import { issueTone, issuesAt, useAllIssues } from './designIssues.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 // The editing steps of the workflow designer. `design` = { designMode, config, bindings } and
 // `onChange(nextDesign)`; `ctx` carries lookups (forms, roles, resolvers) and readOnly.
@@ -1127,7 +1128,7 @@ export function ApprovalStep({ design, onChange, ctx }) {
   const fieldSuggestions = config.fields
     .filter((field) => ['NUMBER', 'DATE', 'STRING'].includes(field.type))
     .slice(0, 3)
-  if (!route) return <p className="zrv-admin-hint">No approval path yet. Add one below.</p>
+  if (!route) return <EmptyState variant="compact" title="No approval path yet" text="Add one below." />
   // One route with no condition is the server's representation of a simple approval — no paths.
   const simple = config.routes.length === 1 && !config.routes[0].condition
   const makeSimple = () => {

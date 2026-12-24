@@ -4,8 +4,10 @@ import { announceFeedback, showsInlineFeedback } from '@/components/feedback/act
 import { toast } from '@/components/feedback/toastStore.js'
 import { DialogErrorContext } from '@/components/ui/DialogErrorContext.jsx'
 import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
+import { emptyCopy } from '@/components/feedback/emptyStateCopy.js'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
-import { describeFailure } from '../adminFeedback.js'
+import { describeFailure, isRouteUnavailable } from '../adminFeedback.js'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 import { isApiUnavailableOwner } from '@/services/api/apiEvents.js'
 import '@/styles/security-admin.css'
@@ -153,10 +155,24 @@ export function Feedback({ feedback, onDismiss }) {
   )
 }
 
+// `content` is the message of the screen (one or two sentences) or its own <EmptyState role={null} />.
+function EmptyContent({ content, kind }) {
+  if (typeof content === 'string' || content === null || content === undefined)
+    return <EmptyState {...emptyCopy(content, kind)} />
+  return (
+    <div className="zrv-empty-slot" role="status">
+      {content}
+    </div>
+  )
+}
+
 // Loading, error (with retry) and empty states of a useResource() result.
 // Renders children only when data is ready and not empty.
 // A paginated result ({ items, pagination }) is empty only when the whole
 // result is; a page past the end still renders, with its pagination.
+// A 404 means "this record does not exist" only where the caller loads one record and says so
+// with `notFound`. For a list, or when the API does not know the route at all, a 404 is a failure
+// to load and is shown as one: it never claims that there are no records.
 const defaultIsEmpty = (data) => {
   if (Array.isArray(data)) return data.length === 0
   if (data?.pagination) return data.pagination.total === 0
@@ -191,12 +207,13 @@ export function ResourceState({
       />
     )
   // A record that does not exist is not retried.
-  if (resource.status === 'error' && resource.error?.status === 404) {
-    return (
-      <p className="zrv-admin-state" role="status">
-        {notFound || empty}
-      </p>
-    )
+  if (
+    resource.status === 'error' &&
+    resource.error?.status === 404 &&
+    notFound &&
+    !isRouteUnavailable(resource.error)
+  ) {
+    return <EmptyContent content={notFound} kind="missing" />
   }
   if (resource.status === 'error') {
     // A current resource should never surface an abort as a user-facing
@@ -220,24 +237,21 @@ export function ResourceState({
     }
     const failure = describeFailure(resource.error)
     return (
-      <div className="zrv-admin-state zrv-admin-state--error" role="alert">
-        <p>
-          The {label} could not be loaded. {failure.message}
-        </p>
-        {!failure.sessionEnded && (
-          <button type="button" className="btn-secondary" onClick={resource.reload}>
-            Retry
-          </button>
-        )}
-      </div>
+      <EmptyState
+        kind="error"
+        title={`Could not load ${label}`}
+        text={failure.message}
+        action={
+          !failure.sessionEnded && (
+            <button type="button" className="btn-secondary" onClick={resource.reload}>
+              Retry
+            </button>
+          )
+        }
+      />
     )
   }
-  if (isEmpty(resource.data))
-    return (
-      <p className="zrv-admin-state" role="status">
-        {empty}
-      </p>
-    )
+  if (isEmpty(resource.data)) return <EmptyContent content={empty} />
   return children(resource.data)
 }
 

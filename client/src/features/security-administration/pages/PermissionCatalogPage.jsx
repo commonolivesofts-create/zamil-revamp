@@ -32,6 +32,7 @@ import {
 } from '../components/AdminUi.jsx'
 
 import CatalogFormDialog from '../components/CatalogFormDialog.jsx'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 const ENTITY_LABELS = Object.freeze({
   module: 'module',
@@ -441,11 +442,11 @@ export default function PermissionCatalogPage() {
                   )}
 
                   {!modules.length && (
-                    <div className="zrv-pc-empty">
-                      <OrvexaIcon name="search-x" />
-
-                      <p>No catalog entry matches your search or filters.</p>
-                    </div>
+                    <EmptyState
+                      kind="filtered"
+                      title="No catalog entry matches your search or filters"
+                      text="Try a different search or change the filters."
+                    />
                   )}
 
                   <div className="zrv-pc-modules">
@@ -563,7 +564,7 @@ export default function PermissionCatalogPage() {
                               )}
 
                               {!module.resources.length && (
-                                <p className="zrv-pc-empty-resource">No resources available.</p>
+                                <EmptyState variant="compact" title="No resources available" />
                               )}
 
                               <div className="zrv-pc-resources">

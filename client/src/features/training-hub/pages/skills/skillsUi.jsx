@@ -9,6 +9,7 @@ import { ReportPager } from '@/features/hr/recruitment/shared/components/ReportP
 import { LEVEL_LABEL } from '../../thFormat.js'
 import '@/styles/hr-insight-report.css'
 import '@/styles/report-table.css'
+import SharedEmptyState from '@/components/feedback/EmptyState.jsx'
 
 /** The body of a skills page: HR report spacing and the insight-card tokens. */
 export function SkillsFrame({ children }) {
@@ -108,16 +109,14 @@ export function FilterSelect({ label, value, onChange, children }) {
 /** Empty / no-match state inside a card, with an optional action. */
 export function EmptyState({ icon = 'inbox', title, children, action }) {
   return (
-    <div className="th-hs-empty" role="status">
-      <span className="zrv-hr-bubble" aria-hidden="true">
-        <OrvexaIcon name={icon} size={18} />
-      </span>
-      <div>
-        <b>{title}</b>
-        {children && <p>{children}</p>}
-      </div>
-      {action}
-    </div>
+    <SharedEmptyState
+      variant="compact"
+      kind={icon === 'search-x' ? 'filtered' : 'empty'}
+      icon={icon}
+      title={title}
+      text={children}
+      action={action}
+    />
   )
 }
 

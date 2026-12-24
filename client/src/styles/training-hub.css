@@ -179,15 +179,6 @@ a.th-kpi:focus-visible {
 
 /* ==== Skills pages: My skills, Team skills, Job Skills Matrix, Reports (ThSkillsPage,
    ThTeamPage, ThJsmPage, ThReportsPage, pages/skills/*). Prefix th-sk-. ==== */
-.th-sk-empty {
-  display: grid;
-  gap: 4px;
-  padding: 16px 0;
-}
-.th-sk-empty p {
-  margin: 0;
-  color: var(--muted);
-}
 .th-sk-kpi__sub {
   color: var(--muted);
   font-size: 0.78rem;
@@ -456,30 +447,6 @@ a.th-kpi:focus-visible {
 }
 .th-hs-critical {
   color: var(--danger-text);
-}
-
-/* Empty state inside a card */
-.th-hs-empty {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 4px 16px 16px;
-  padding: 16px 18px;
-  border: 1px dashed var(--line);
-  border-radius: 16px;
-  background: var(--zrv-hr-soft);
-}
-.th-hs-empty b {
-  display: block;
-  font-size: 14px;
-}
-.th-hs-empty p {
-  margin: 2px 0 0;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-.th-hs-empty > :last-child:not(div, span) {
-  margin-inline-start: auto;
 }
 
 /* Notes (info / warning / problem) on the HR note */
@@ -1867,14 +1834,6 @@ a.th-kpi:focus-visible {
 .th-ds-session .zrv-hr-pill {
   padding: 2px 8px;
   font-size: 11.5px;
-}
-.th-ds-sessions__none {
-  margin: 0;
-  padding: 14px 16px;
-  border: 1px dashed var(--line-strong);
-  border-radius: 14px;
-  color: var(--muted);
-  font-size: 13px;
 }
 
 /* Neutral HR pill */

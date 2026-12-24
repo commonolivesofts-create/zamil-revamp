@@ -118,7 +118,13 @@ export default function Wf2MonitorPage() {
           </>
         }
       >
-        <ResourceState resource={requests} label="requests" loadingVariant="table" empty={<EmptyState icon="search-x" title="No request matches" text="Requests appear here once a live form is submitted." />}>
+        <ResourceState resource={requests} label="requests" loadingVariant="table" empty={
+          filters.search || filters.status || filters.formId || filters.overdue ? (
+            <EmptyState icon="search-x" title="No request matches" text="Change the search or filters to see more." />
+          ) : (
+            <EmptyState title="No requests yet" text="Requests appear here once a live form is submitted." />
+          )
+        }>
           {({ items, pagination }) => (
             <>
               <div className="ux-table-wrap">

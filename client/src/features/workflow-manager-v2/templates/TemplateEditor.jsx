@@ -28,6 +28,7 @@ import {
   summarizeRecipients,
   usedPlaceholderInfos,
 } from './templateBuilderModel.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 const FIXED_TYPES = ['EMPLOYEE', 'ROLE', 'LOOKUP_LIST']
 const LISTS = [
@@ -960,11 +961,15 @@ export default function TemplateEditor({
             )}
 
             {(paletteTab === 'components' ? componentGroups : placeholderGroups).length === 0 ? (
-              <p className="zrv-wf2-tplmap__empty">
-                {paletteTab === 'components'
-                  ? `No components match “${searchQuery}”.`
-                  : `No variables match “${searchQuery}”.`}
-              </p>
+              <EmptyState
+                kind="filtered"
+                variant="compact"
+                title={
+                  paletteTab === 'components'
+                    ? `No components match “${searchQuery}”`
+                    : `No variables match “${searchQuery}”`
+                }
+              />
             ) : (
               (paletteTab === 'components' ? componentGroups : placeholderGroups).map((group) => (
                 <section key={group.id} className="zrv-wf2-tplgroup">

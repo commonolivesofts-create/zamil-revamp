@@ -7,6 +7,7 @@ import { Badge } from '@/features/security-administration/components/AdminUi.jsx
 import { showFailure } from '../useWf2Action.js'
 import { LIFECYCLE_LABELS, LIFECYCLE_TONES, formJourney, readinessOf } from '../wf2Model.js'
 import '@/styles/workflow-manager-v2.css'
+import SharedEmptyState from '@/components/feedback/EmptyState.jsx'
 
 // Small presentational pieces shared by the Workflow Manager V2 pages.
 
@@ -294,19 +295,16 @@ export function RowOpen({ to, label }) {
   )
 }
 
-/**
- * Empty list content. Rendered inside ResourceState's status paragraph, so only phrasing
- * elements are used (spans, links, buttons).
- */
+/** Empty list content: the shared empty state inside ResourceState's own live region. */
 export function EmptyState({ icon = 'inbox', title, text, action }) {
   return (
-    <span className="zrv-wf2-empty">
-      <span className="zrv-wf2-empty__icon" aria-hidden="true">
-        <OrvexaIcon name={icon} />
-      </span>
-      <b>{title}</b>
-      {text && <span className="zrv-wf2-empty__text">{text}</span>}
-      {action && <span className="zrv-wf2-empty__action">{action}</span>}
-    </span>
+    <SharedEmptyState
+      kind={icon === 'search-x' ? 'filtered' : 'empty'}
+      icon={icon}
+      title={title}
+      text={text}
+      action={action}
+      role={null}
+    />
   )
 }

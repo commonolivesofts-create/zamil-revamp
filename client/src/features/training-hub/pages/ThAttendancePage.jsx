@@ -36,6 +36,7 @@ import {
   ThState,
 } from './delivery/deliveryKit.jsx'
 import { initialsOf } from './delivery/initials.js'
+import { EmptyTableRow } from '@/components/feedback/EmptyState.jsx'
 
 const MARKS = Object.freeze(['PRESENT', 'LATE', 'ABSENT'])
 const MARK_TONE = Object.freeze({ PRESENT: 'ok', LATE: 'warn', ABSENT: 'bad' })
@@ -512,11 +513,12 @@ function AttendanceTable({ rows, markOf, canMark, disabled, onMark }) {
               )
             })}
             {!page.items.length && (
-              <tr>
-                <td colSpan={4} className="zrv-hr-rp-empty">
-                  No learner matches this search.
-                </td>
-              </tr>
+              <EmptyTableRow
+                colSpan={4}
+                kind="filtered"
+                title="No learner matches this search"
+                text="Check the spelling or try a different search."
+              />
             )}
           </tbody>
         </table>
@@ -759,11 +761,12 @@ function ResultsTable({ rows, exam, practical, disabled, onPractical }) {
               )
             })}
             {!page.items.length && (
-              <tr>
-                <td colSpan={exam.hasPractical ? 4 : 3} className="zrv-hr-rp-empty">
-                  No learner matches this search.
-                </td>
-              </tr>
+              <EmptyTableRow
+                colSpan={exam.hasPractical ? 4 : 3}
+                kind="filtered"
+                title="No learner matches this search"
+                text="Check the spelling or try a different search."
+              />
             )}
           </tbody>
         </table>

@@ -21,6 +21,7 @@ import {
   ResourceState,
 } from '../components/AdminUi.jsx'
 import AccountLinkDialog from '../components/AccountLinkDialog.jsx'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 const yesNo = (value) => (value === null || value === undefined ? null : value ? 'Yes' : 'No')
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
@@ -134,7 +135,7 @@ export default function UserAccountDetailPage() {
       <ResourceState
         resource={detail}
         label="account"
-        empty="The account was not found."
+        notFound="The account was not found."
         loadingVariant="detail"
       >
         {(account) => (
@@ -190,9 +191,10 @@ export default function UserAccountDetailPage() {
                     ]}
                   />
                 ) : (
-                  <p className="zrv-admin-state">
-                    No employee-master record was found for this account.
-                  </p>
+                  <EmptyState
+                    variant="compact"
+                    title="No employee-master record was found for this account"
+                  />
                 )}
               </Panel>
 
@@ -261,7 +263,7 @@ export default function UserAccountDetailPage() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="zrv-admin-state">No roles are assigned.</p>
+                  <EmptyState variant="compact" icon="shield-check" title="No roles are assigned" />
                 )}
               </Panel>
 
@@ -329,7 +331,7 @@ export default function UserAccountDetailPage() {
                     </table>
                   </HorizontalTableScroll>
                 ) : (
-                  <p className="zrv-admin-state">The account has no active sessions.</p>
+                  <EmptyState variant="compact" title="The account has no active sessions" />
                 )}
               </Panel>
 

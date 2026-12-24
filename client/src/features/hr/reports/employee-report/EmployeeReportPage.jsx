@@ -23,6 +23,8 @@ import {
 import '@/styles/hr-recruitment.css'
 import '@/styles/hr-insight-report.css'
 import '@/styles/report-table.css'
+import { EmptyTableRow } from '@/components/feedback/EmptyState.jsx'
+import { emptyCopy } from '@/components/feedback/emptyStateCopy.js'
 
 // CI3 HR Employee report (reports/employee) over XX_DIGI_EMP_MASTER. The table columns and
 // employee-report scope matches the CI3 screen; only the UI is modern.
@@ -466,11 +468,10 @@ function Report({ departments }) {
                       </tr>
                     ))}
                     {!view.length && (
-                      <tr>
-                        <td colSpan={COLUMNS.length} className="zrv-hr-rp-empty">
-                          {total ? T.table.empty : T.table.noData}
-                        </td>
-                      </tr>
+                      <EmptyTableRow
+                        colSpan={COLUMNS.length}
+                        {...emptyCopy(total ? T.table.empty : T.table.noData)}
+                      />
                     )}
                   </tbody>
                 </table>
