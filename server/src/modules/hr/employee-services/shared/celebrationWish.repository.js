@@ -39,11 +39,14 @@ export async function getReceivedWishes(connection, recipientEmpNo) {
   );
 
   return result.rows.map((row) => ({
-    wishId: row.WISH_ID != null ? String(row.WISH_ID) : null,
+    wishId: row.WISH_ID !== null && row.WISH_ID !== undefined ? String(row.WISH_ID) : null,
     wishType: row.WISH_TYPE,
     message: row.WISH_MESSAGE,
     sentAt: row.SENT_AT,
-    senderEmployeeNumber: row.SENDER_EMP_NO != null ? String(row.SENDER_EMP_NO) : null,
+    senderEmployeeNumber:
+      row.SENDER_EMP_NO !== null && row.SENDER_EMP_NO !== undefined
+        ? String(row.SENDER_EMP_NO)
+        : null,
     senderFullName: row.SENDER_FULL_NAME ?? 'Unknown',
     senderEmail: row.SENDER_EMAIL ?? null,
   }));

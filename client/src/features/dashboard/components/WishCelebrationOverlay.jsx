@@ -4,14 +4,10 @@ import { createPortal } from 'react-dom'
 import '@/styles/birthday-celebration.css'
 
 export default function WishCelebrationOverlay({ wish, onViewWishes, inline = false }) {
-  const [visible, setVisible] = useState(Boolean(wish))
+  const [visible, setVisible] = useState(true)
 
   useEffect(() => {
-    if (!wish) {
-      setVisible(false)
-      return undefined
-    }
-    setVisible(true)
+    if (!wish) return undefined
     const timer = setTimeout(() => setVisible(false), 7000)
     return () => clearTimeout(timer)
   }, [wish])

@@ -118,7 +118,7 @@ export function createBirthdayWishesService({
 
     if (!withConnection) return [];
 
-    let employees = [];
+    let employees;
     try {
       employees = await withConnection(POOLS.LOW, (connection) =>
         findEmployeesWithBirthday(connection, todayIso),
@@ -134,8 +134,7 @@ export function createBirthdayWishesService({
       .split(',')
       .map((value) => value.trim())
       .filter(Boolean);
-    const testMode =
-      process.env.NODE_ENV !== 'production' && forcedNumbers.length > 0;
+    const testMode = process.env.NODE_ENV !== 'production' && forcedNumbers.length > 0;
     if (testMode) {
       try {
         const forced = await withConnection(POOLS.LOW, (connection) =>

@@ -44,8 +44,16 @@ import {
 } from '@/features/dashboard/dashboardExperience.js'
 
 const CELEBRATION_SOCIAL_LINKS = [
-  { name: 'LinkedIn', network: 'LinkedIn', href: 'https://www.linkedin.com/company/zamil-plastic-industries-co' },
-  { name: 'Facebook', network: 'Facebook', href: 'https://www.facebook.com/ZamilPlasticIndustriesCo/' },
+  {
+    name: 'LinkedIn',
+    network: 'LinkedIn',
+    href: 'https://www.linkedin.com/company/zamil-plastic-industries-co',
+  },
+  {
+    name: 'Facebook',
+    network: 'Facebook',
+    href: 'https://www.facebook.com/ZamilPlasticIndustriesCo/',
+  },
   { name: 'X', network: 'X', href: 'https://x.com/zamilplastic?lang=en' },
 ]
 
@@ -648,8 +656,9 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
 
   const { updateProfileImage, removeProfileImage } = useAuth()
 
-  const employeeOfMonth = useResource(profile?.isPreview ? null : 'dashboard-employee-of-month', (signal) =>
-    rewardService.spotlight({ signal }),
+  const employeeOfMonth = useResource(
+    profile?.isPreview ? null : 'dashboard-employee-of-month',
+    (signal) => rewardService.spotlight({ signal }),
   )
 
   const [imageBusy, setImageBusy] = useState(false)
@@ -708,7 +717,7 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
     }
 
     return { birthday, anniversary: anniversaryYears > 0, anniversaryYears }
-  }, [profile, isPreview])
+  }, [profile, isPreview, previewMode])
 
   const isPersonalBirthdayToday = celebration.birthday || celebration.anniversary
 
@@ -760,7 +769,7 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
   const [showWishesModal, setShowWishesModal] = useState(false)
   const [receivedWishes, setReceivedWishes] = useState([])
   const [wishCelebrationQueue, setWishCelebrationQueue] = useState([])
-  const [activeWishCelebration, setActiveWishCelebration] = useState(null)
+  const activeWishCelebration = wishCelebrationQueue[0] ?? null
 
   useEffect(() => {
     if (!isPersonalBirthdayToday) return
@@ -811,7 +820,9 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
     const seen = new Set()
     let initial = true
     const keyOf = (w) =>
-      w.wishId ? `id:${w.wishId}` : `${w.senderFullName || ''}|${w.senderEmployeeNumber || ''}|${w.sentAt || ''}`
+      w.wishId
+        ? `id:${w.wishId}`
+        : `${w.senderFullName || ''}|${w.senderEmployeeNumber || ''}|${w.sentAt || ''}`
     const poll = async () => {
       try {
         const wishes = await birthdayWishesService.getReceivedWishes(profile.employeeNumber)
@@ -842,19 +853,12 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
     }
   }, [isPersonalBirthdayToday, isPreview, profile?.employeeNumber])
 
-  // Process the wish celebration queue one wish at a time.
-  useEffect(() => {
-    if (activeWishCelebration) return undefined
-    if (wishCelebrationQueue.length === 0) return undefined
-    const next = wishCelebrationQueue[0]
-    setWishCelebrationQueue((q) => q.slice(1))
-    setActiveWishCelebration(next)
-  }, [activeWishCelebration, wishCelebrationQueue])
-
-  // Clear the active celebration after 7s so the next wish can play.
+  // Advance the wish celebration queue after each 7s animation.
   useEffect(() => {
     if (!activeWishCelebration) return undefined
-    const timer = setTimeout(() => setActiveWishCelebration(null), 7000)
+    const timer = setTimeout(() => {
+      setWishCelebrationQueue((q) => q.slice(1))
+    }, 7000)
     return () => clearTimeout(timer)
   }, [activeWishCelebration])
 
@@ -1072,7 +1076,10 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
       {isPersonalBirthdayToday && (
         <div className="birthday-page-particles" aria-hidden="true">
           {Array.from({ length: 18 }, (_, index) => (
-            <span key={index} className={`birthday-page-particle birthday-page-particle--${index + 1}`} />
+            <span
+              key={index}
+              className={`birthday-page-particle birthday-page-particle--${index + 1}`}
+            />
           ))}
         </div>
       )}
@@ -1097,7 +1104,10 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
             </div>
             <div className="birthday-confetti-container" aria-hidden="true">
               {Array.from({ length: 12 }, (_, index) => (
-                <span key={index} className={`birthday-confetti-piece birthday-confetti-piece--${index + 1}`} />
+                <span
+                  key={index}
+                  className={`birthday-confetti-piece birthday-confetti-piece--${index + 1}`}
+                />
               ))}
             </div>
           </>
@@ -1115,18 +1125,14 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
             <span>GOOD WORK STARTS WITH ONE MOVE</span>
           </div>
 
-          <div
-            className={`hero-profile${isPersonalBirthdayToday ? ' birthday-hero-profile' : ''}`}
-          >
+          <div className={`hero-profile${isPersonalBirthdayToday ? ' birthday-hero-profile' : ''}`}>
             <div
               className={`hero-profile-photo-wrap${
                 imageBusy || imageTarget ? ' is-uploading' : ''
               }${isPersonalBirthdayToday ? ' birthday-golden-frame' : ''}`}
               aria-busy={imageBusy || Boolean(imageTarget)}
             >
-              {isPersonalBirthdayToday && (
-                <LaurelFrame />
-              )}
+              {isPersonalBirthdayToday && <LaurelFrame />}
 
               <ProfileAvatar
                 profile={heroProfile}
@@ -1170,7 +1176,7 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
                 </span>
               )}
 
-                            <h1
+              <h1
                 className="kinetic-heading gateway-heading hero-profile-name"
                 aria-label={isPersonalBirthdayToday ? celebrationCopy.heading : name}
                 data-zrv-view-title
@@ -1341,6 +1347,13 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
 
         {isPersonalBirthdayToday && (
           <WishCelebrationOverlay
+            key={
+              activeWishCelebration
+                ? activeWishCelebration.wishId ||
+                  activeWishCelebration.sentAt ||
+                  activeWishCelebration.message
+                : 'idle'
+            }
             wish={activeWishCelebration}
             onViewWishes={() => setShowWishesModal(true)}
             inline
@@ -1375,7 +1388,10 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
 
       {/* Quick Links */}
 
-      <div className={`section-line section-quick${isPersonalBirthdayToday ? ' celebration-section' : ''}`} id="quickStart">
+      <div
+        className={`section-line section-quick${isPersonalBirthdayToday ? ' celebration-section' : ''}`}
+        id="quickStart"
+      >
         {isPersonalBirthdayToday && (
           <div className="section-celebration" aria-hidden="true">
             <span className="birthday-balloons birthday-balloons--section-left">
@@ -1458,7 +1474,9 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
 
       {/* Employee of the Month */}
 
-      <div className={`section-line section-intelligence${isPersonalBirthdayToday ? ' celebration-section' : ''}`}>
+      <div
+        className={`section-line section-intelligence${isPersonalBirthdayToday ? ' celebration-section' : ''}`}
+      >
         {isPersonalBirthdayToday && (
           <div className="section-celebration" aria-hidden="true">
             <span className="birthday-balloons birthday-balloons--section-left">

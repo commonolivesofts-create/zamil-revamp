@@ -39,10 +39,12 @@ export async function findEmployeesByNumbers(connection, employeeNumbers) {
   const numbers = (employeeNumbers || []).map((n) => String(n).trim()).filter(Boolean);
   if (numbers.length === 0) return [];
   const binds = {};
-  const placeholders = numbers.map((n, i) => {
-    binds[`n${i}`] = n;
-    return `:n${i}`;
-  }).join(', ');
+  const placeholders = numbers
+    .map((n, i) => {
+      binds[`n${i}`] = n;
+      return `:n${i}`;
+    })
+    .join(', ');
   const result = await rows(
     connection,
     `SELECT
