@@ -8,9 +8,22 @@
 // `npm run db:rbac-register -- --target=TEST --module=TRAINING_HUB` (docs/server/rbac-hubs.md).
 import { defineModule } from '../defineModule.js'
 
+// Links out to the standalone hub. Hidden while the merged module below is switched on, so the
+// sidebar never shows both (or the standalone hub's links next to the in-app pages).
 const hub = (entry) => ({
   type: 'external',
   group: 'human-resources',
+  replacedBy: { env: 'VITE_FEATURE_TRAINING_HUB_MODULE' },
+  ...entry,
+})
+
+// The merged module (Phase 2 of the TrainingHub merge): the same pages as React routes in this
+// app, on /api/v1/training-hub. Switched by VITE_FEATURE_TRAINING_HUB_MODULE; at cutover also
+// unset VITE_EXTERNAL_TRAINING_HUB so the standalone hub's links disappear.
+const page = (entry) => ({
+  group: 'human-resources',
+  subgroup: 'hr-training-hub',
+  enabledBy: { env: 'VITE_FEATURE_TRAINING_HUB_MODULE' },
   ...entry,
 })
 
@@ -58,6 +71,107 @@ export default defineModule({
           icon: 'graduation-cap',
           order: 510,
         }),
+        page({
+          id: 'th-dashboard',
+          path: '/hr/training-hub',
+          title: 'Training dashboard',
+          icon: 'layout-dashboard',
+          order: 400,
+          exact: true,
+        }),
+        page({
+          id: 'th-catalog',
+          path: '/hr/training-hub/catalog',
+          title: 'Training catalog',
+          icon: 'book-open',
+          order: 401,
+        }),
+        page({
+          id: 'th-calendar',
+          path: '/hr/training-hub/calendar',
+          title: 'Training calendar',
+          icon: 'calendar-days',
+          order: 402,
+        }),
+        page({
+          id: 'th-requests',
+          path: '/hr/training-hub/requests',
+          title: 'My training requests',
+          icon: 'clipboard-list',
+          order: 403,
+        }),
+        page({
+          id: 'th-request-new',
+          path: '/hr/training-hub/requests/new',
+          title: 'New training request',
+          icon: 'file-plus',
+          order: 404,
+          hidden: true,
+        }),
+        page({
+          id: 'th-request',
+          path: '/hr/training-hub/requests/:requestId',
+          title: 'Training request',
+          icon: 'clipboard-list',
+          order: 405,
+          hidden: true,
+        }),
+        page({
+          id: 'th-skills',
+          path: '/hr/training-hub/skills',
+          title: 'My skills',
+          icon: 'gauge',
+          order: 406,
+        }),
+        page({
+          id: 'th-assessments',
+          path: '/hr/training-hub/assessments',
+          title: 'My assessments',
+          icon: 'clipboard-check',
+          order: 407,
+        }),
+        page({
+          id: 'th-approvals',
+          path: '/hr/training-hub/approvals',
+          title: 'Training approvals',
+          icon: 'inbox',
+          order: 408,
+        }),
+        page({
+          id: 'th-team',
+          path: '/hr/training-hub/team',
+          title: 'Team skills',
+          icon: 'users',
+          order: 409,
+        }),
+        page({
+          id: 'th-jsm',
+          path: '/hr/training-hub/jsm',
+          title: 'Job skill matrix',
+          icon: 'grid-3x3',
+          order: 410,
+        }),
+        page({
+          id: 'th-attendance',
+          path: '/hr/training-hub/attendance',
+          title: 'Trainer: attendance',
+          icon: 'user-check',
+          order: 411,
+        }),
+        page({
+          id: 'th-exams',
+          path: '/hr/training-hub/exams',
+          title: 'Trainer: exams',
+          icon: 'list-checks',
+          order: 412,
+        }),
+        page({
+          id: 'th-reports',
+          path: '/hr/training-hub/reports',
+          title: 'Training reports',
+          icon: 'chart-column',
+          order: 415,
+        }),
       ],
     },
     {
@@ -72,12 +186,31 @@ export default defineModule({
       description:
         'Skills library, settings, eligibility rules, approval workflow, job mapping and employee positions. MANAGE changes them.',
       actions: ['VIEW', 'MANAGE'],
+      navigation: [
+        page({
+          id: 'th-setup',
+          path: '/hr/training-hub/setup',
+          title: 'Training setup',
+          icon: 'settings',
+          order: 414,
+        }),
+      ],
     },
     {
       code: 'SESSIONS',
       name: 'Training sessions',
       description: 'Schedule, edit and cancel sessions, and run any session as its trainer.',
       actions: ['MANAGE'],
+      navigation: [
+        page({
+          id: 'th-sessions',
+          path: '/hr/training-hub/sessions',
+          title: 'Training sessions',
+          icon: 'presentation',
+          order: 413,
+          requiredAction: 'MANAGE',
+        }),
+      ],
     },
     {
       code: 'POSITIONS',
@@ -116,6 +249,15 @@ export default defineModule({
       name: 'Audit log',
       description: 'The Training Hub audit log.',
       actions: ['VIEW'],
+      navigation: [
+        page({
+          id: 'th-audit',
+          path: '/hr/training-hub/audit',
+          title: 'Training audit log',
+          icon: 'scroll-text',
+          order: 416,
+        }),
+      ],
     },
     {
       code: 'INTEGRATION',

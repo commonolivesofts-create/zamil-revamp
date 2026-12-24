@@ -198,6 +198,8 @@ describe('Oracle configuration', () => {
       alias: 'example_low',
       poolMin: 1,
       poolMax: 8,
+      poolIncrement: 2,
+      poolTimeout: 900,
       queueMax: 50,
       queueTimeout: 10000,
       callTimeoutMs: 30000,

@@ -1094,6 +1094,44 @@ const ORIENTATION_ACTIVITIES_ROUTE = {
   implemented: false,
   enabledBy: HR_SWITCH,
 }
+// Training Hub merged module (TrainingHub merge, Phase 2): React routes on /api/v1/training-hub
+// behind VITE_FEATURE_TRAINING_HUB_MODULE (unset in these tests, so not implemented).
+const th = (id, path, label, icon, permission = 'HUB:VIEW', extra = {}) => ({
+  id,
+  path: `/hr/training-hub${path}`,
+  label,
+  icon,
+  section: HR,
+  subgroup: 'hr-training-hub',
+  permission: `TRAINING_HUB.${permission}`,
+  requiresMfa: false,
+  implemented: false,
+  enabledBy: { env: 'VITE_FEATURE_TRAINING_HUB_MODULE' },
+  ...extra,
+})
+const TRAINING_HUB_ROUTES = [
+  th('th-dashboard', '', 'Training dashboard', 'layout-dashboard', 'HUB:VIEW', { exact: true }),
+  th('th-catalog', '/catalog', 'Training catalog', 'book-open'),
+  th('th-calendar', '/calendar', 'Training calendar', 'calendar-days'),
+  th('th-requests', '/requests', 'My training requests', 'clipboard-list'),
+  th('th-request-new', '/requests/new', 'New training request', 'file-plus', 'HUB:VIEW', {
+    nav: false,
+  }),
+  th('th-request', '/requests/:requestId', 'Training request', 'clipboard-list', 'HUB:VIEW', {
+    nav: false,
+  }),
+  th('th-skills', '/skills', 'My skills', 'gauge'),
+  th('th-assessments', '/assessments', 'My assessments', 'clipboard-check'),
+  th('th-approvals', '/approvals', 'Training approvals', 'inbox'),
+  th('th-team', '/team', 'Team skills', 'users'),
+  th('th-jsm', '/jsm', 'Job skill matrix', 'grid-3x3'),
+  th('th-attendance', '/attendance', 'Trainer: attendance', 'user-check'),
+  th('th-exams', '/exams', 'Trainer: exams', 'list-checks'),
+  th('th-sessions', '/sessions', 'Training sessions', 'presentation', 'SESSIONS:MANAGE'),
+  th('th-setup', '/setup', 'Training setup', 'settings', 'SETUP:VIEW'),
+  th('th-reports', '/reports', 'Training reports', 'chart-column'),
+  th('th-audit', '/audit', 'Training audit log', 'scroll-text', 'AUDIT:VIEW'),
+]
 const EXPECTED_ROUTES = [
   PRE_REGISTRY_ROUTES[0],
   NOTIFICATIONS_ROUTE,
@@ -1107,6 +1145,7 @@ const EXPECTED_ROUTES = [
   ...HR_CHARTER_ROUTES,
   HR_SURVEY_FORM_ROUTE,
   ...HR_SALARY_CERTIFICATE_ROUTES,
+  ...TRAINING_HUB_ROUTES,
   ...WORKFLOW_MANAGER_ROUTES,
   ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
@@ -1140,6 +1179,7 @@ const EXTERNAL_HUBS = [
     implemented: false,
     permission: 'TRAINING_HUB.HUB:VIEW',
     requiresMfa: false,
+    replacedBy: { env: 'VITE_FEATURE_TRAINING_HUB_MODULE' },
   })),
   {
     id: 'training-hub',
@@ -1151,6 +1191,7 @@ const EXTERNAL_HUBS = [
     implemented: false,
     permission: 'TRAINING_HUB.HUB:VIEW',
     requiresMfa: false,
+    replacedBy: { env: 'VITE_FEATURE_TRAINING_HUB_MODULE' },
   },
   {
     id: 'expense-hub',
@@ -1179,13 +1220,18 @@ const EXPECTED_NAVIGATION = [
   ...EXPECTED_ROUTES.slice(
     0,
     -(
+      TRAINING_HUB_ROUTES.length +
       WORKFLOW_MANAGER_ROUTES.length +
       WORKFLOW_MANAGER_V2_ROUTES.length +
       PRE_REGISTRY_ROUTES.length -
       2
     ),
   ),
-  ...EXTERNAL_HUBS,
+  // Sorted by order: the Talent Management hub links (300s), Training Hub pages (400s), then the
+  // standalone hub links (500+).
+  ...EXTERNAL_HUBS.slice(0, 3),
+  ...TRAINING_HUB_ROUTES,
+  ...EXTERNAL_HUBS.slice(3),
   ...WORKFLOW_MANAGER_ROUTES,
   ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
@@ -1245,6 +1291,13 @@ test('the derived routes, sections and permission names match the active modules
           icon: 'layers',
           description: 'Performance, recognition and skills',
           order: 200,
+        },
+        {
+          id: 'hr-training-hub',
+          label: 'Training Hub',
+          icon: 'graduation-cap',
+          description: 'Training requests, skills and sessions',
+          order: 250,
         },
         {
           id: EMPLOYEE_SERVICES,
@@ -1726,6 +1779,45 @@ test('an env external destination can open a page under its base URL', () => {
       path,
     )
   }
+})
+
+test('replacedBy hides an external entry while the in-app module that replaces it is on', () => {
+  const external = {
+    id: 'hub',
+    type: 'external',
+    href: { env: 'VITE_EXTERNAL_HUB' },
+    replacedBy: { env: 'VITE_FEATURE_HUB_MODULE' },
+    title: 'Hub',
+    icon: 'circle',
+    group: 'g',
+    order: 1,
+  }
+  const { entries } = buildRegistry([moduleWith([external])], GROUPS)
+  const hub = (env) =>
+    resolveNavigationEntries(entries, { VITE_EXTERNAL_HUB: 'https://hub.example.com/', ...env })[0]
+  assert.equal(hub({ VITE_FEATURE_HUB_MODULE: 'true' }).implemented, false)
+  assert.equal(hub({ VITE_FEATURE_HUB_MODULE: 'false' }).implemented, true)
+  assert.equal(hub({ DEV: true }).implemented, false, 'unset: follows the module switch (dev on)')
+  assert.equal(hub({ DEV: false }).implemented, true, 'unset: production keeps the link')
+  assert.throws(
+    () => moduleWith([{ ...external, replacedBy: { env: 'VITE_EXTERNAL_HUB' } }]),
+    /replacedBy\.env must name a VITE_FEATURE_\* variable|enabledBy\.env must name/,
+  )
+  assert.throws(
+    () =>
+      moduleWith([
+        {
+          id: 'page',
+          path: '/page',
+          replacedBy: { env: 'VITE_FEATURE_HUB_MODULE' },
+          title: 'Page',
+          icon: 'circle',
+          group: 'g',
+          order: 1,
+        },
+      ]),
+    /replacedBy applies to external entries only/,
+  )
 })
 
 test('external entries are permission-filtered, hidden when unresolved and never routed or matched', async () => {

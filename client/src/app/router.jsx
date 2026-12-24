@@ -1,5 +1,5 @@
-import AccountLockoutsPage from '../pages/AccountLockoutsPage.jsx';
-import AuditDashboardPage from '../pages/AuditDashboardPage.jsx';
+import AccountLockoutsPage from '../pages/AccountLockoutsPage.jsx'
+import AuditDashboardPage from '../pages/AuditDashboardPage.jsx'
 import { createBrowserRouter } from 'react-router'
 import {
   AppRouteAccess,
@@ -59,6 +59,23 @@ import {
   AppraisalPage,
   AppraisalReportPage,
   RewardPage,
+  ThDashboardPage,
+  ThCatalogPage,
+  ThCalendarPage,
+  ThRequestsPage,
+  ThNewRequestPage,
+  ThRequestDetailPage,
+  ThSkillsPage,
+  ThAssessmentsPage,
+  ThApprovalsPage,
+  ThTeamPage,
+  ThJsmPage,
+  ThAttendancePage,
+  ThExamsPage,
+  ThSessionsPage,
+  ThSetupPage,
+  ThReportsPage,
+  ThAuditPage,
   RewardReportPage,
   IdeaPage,
   IdeaReportPage,
@@ -410,6 +427,91 @@ export const router = createBrowserRouter([
                     path: 'hr/talent-management/reward-nomination/:nominationId',
                     handle: { routeId: 'hr-reward-record' },
                     element: <RewardPage />,
+                  },
+                  {
+                    path: 'hr/training-hub',
+                    handle: { routeId: 'th-dashboard' },
+                    element: <ThDashboardPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/catalog',
+                    handle: { routeId: 'th-catalog' },
+                    element: <ThCatalogPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/calendar',
+                    handle: { routeId: 'th-calendar' },
+                    element: <ThCalendarPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/requests',
+                    handle: { routeId: 'th-requests' },
+                    element: <ThRequestsPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/requests/new',
+                    handle: { routeId: 'th-request-new' },
+                    element: <ThNewRequestPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/requests/:requestId',
+                    handle: { routeId: 'th-request' },
+                    element: <ThRequestDetailPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/skills',
+                    handle: { routeId: 'th-skills' },
+                    element: <ThSkillsPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/assessments',
+                    handle: { routeId: 'th-assessments' },
+                    element: <ThAssessmentsPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/approvals',
+                    handle: { routeId: 'th-approvals' },
+                    element: <ThApprovalsPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/team',
+                    handle: { routeId: 'th-team' },
+                    element: <ThTeamPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/jsm',
+                    handle: { routeId: 'th-jsm' },
+                    element: <ThJsmPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/attendance',
+                    handle: { routeId: 'th-attendance' },
+                    element: <ThAttendancePage />,
+                  },
+                  {
+                    path: 'hr/training-hub/exams',
+                    handle: { routeId: 'th-exams' },
+                    element: <ThExamsPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/sessions',
+                    handle: { routeId: 'th-sessions' },
+                    element: <ThSessionsPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/setup',
+                    handle: { routeId: 'th-setup' },
+                    element: <ThSetupPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/reports',
+                    handle: { routeId: 'th-reports' },
+                    element: <ThReportsPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/audit',
+                    handle: { routeId: 'th-audit' },
+                    element: <ThAuditPage />,
                   },
                   {
                     path: 'hr/employee-services/ideas',

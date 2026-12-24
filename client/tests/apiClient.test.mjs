@@ -112,7 +112,7 @@ test('GET retries transient failures and returns the recovered lookup response',
 test('a transient read failure exhausts its bounded retries before surfacing', async () => {
   const unavailable = setup(() => new Response('', { status: 503 }))
   await assert.rejects(unavailable.client.get('/hr/appraisals/12733'), { status: 503 })
-  assert.equal(unavailable.calls.length, 5)
+  assert.equal(unavailable.calls.length, 8, "1 try + 7 backoff retries (~15 s)")
 })
 
 test('GET retry can be disabled when a caller owns the retry policy', async () => {

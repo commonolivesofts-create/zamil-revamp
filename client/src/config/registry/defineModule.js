@@ -19,6 +19,10 @@
 // `enabledBy` (internal entries only): { env: 'VITE_FEATURE_<NAME>' }, a public
 // build-time switch resolved by config/appNavigation.js; while it is off the
 // entry is treated as not implemented (never routed, listed or searchable).
+// `replacedBy` (external entries only): { env: 'VITE_FEATURE_<NAME>' }, the switch of the
+// in-app module that replaces this external destination; while that switch is on the
+// external entry is not implemented (never listed or searchable), so the sidebar shows the
+// in-app pages instead of a link out.
 import { isStandardAction } from './actions.js'
 
 const CODE = /^[A-Z][A-Z0-9_]*$/
@@ -157,6 +161,7 @@ const ENTRY_KEYS = [
   'hidden',
   'implemented',
   'enabledBy',
+  'replacedBy',
   'exact',
 ]
 
@@ -211,9 +216,12 @@ function normalizeEntry(where, entry, resource) {
     normalized.path = entry.path
     if (entry.enabledBy !== undefined)
       normalized.enabledBy = normalizeEnabledBy(`${at} enabledBy`, entry.enabledBy)
+    if (entry.replacedBy !== undefined) fail(at, 'replacedBy applies to external entries only')
   } else {
     if (entry.path !== undefined) fail(at, 'an external entry has an href, not a path')
     if (entry.enabledBy !== undefined) fail(at, 'enabledBy applies to internal entries only')
+    if (entry.replacedBy !== undefined)
+      normalized.replacedBy = normalizeEnabledBy(`${at} replacedBy`, entry.replacedBy)
     if (entry.hidden === true) fail(at, 'an external entry cannot be hidden; omit it instead')
     normalized.href = normalizeHref(`${at} href`, entry.href)
   }
@@ -403,6 +411,7 @@ export function buildRegistry(modules, groups) {
       ...((permission || entry.requiresMfa) && { requiresMfa: entry.requiresMfa }),
       implemented: entry.implemented,
       ...(entry.enabledBy && { enabledBy: entry.enabledBy }),
+      ...(entry.replacedBy && { replacedBy: entry.replacedBy }),
       ...(entry.hidden && { nav: false }),
       // Highlighted in the sidebar only on its own path, not on the pages below it.
       ...(entry.exact && { exact: true }),

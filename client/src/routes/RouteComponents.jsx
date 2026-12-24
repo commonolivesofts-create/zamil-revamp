@@ -86,7 +86,9 @@ export const InterviewSuggestionsPage = lazy(
 export const InterviewComparisonPage = lazy(
   () => import('@/features/hr/recruitment/interview-assessment/InterviewComparisonPage.jsx'),
 )
-export const OfferPage = lazy(() => import('@/features/hr/recruitment/employment-offer/OfferPage.jsx'))
+export const OfferPage = lazy(
+  () => import('@/features/hr/recruitment/employment-offer/OfferPage.jsx'),
+)
 export const OfferReportPage = lazy(
   () => import('@/features/hr/recruitment/employment-offer/OfferReportPage.jsx'),
 )
@@ -114,7 +116,8 @@ export const RecordChangePage = lazy(
   () => import('@/features/hr/employee-services/personal-status-change/RecordChangePage.jsx'),
 )
 export const RecordChangeRequestsPage = lazy(
-  () => import('@/features/hr/employee-services/personal-status-change/RecordChangeRequestsPage.jsx'),
+  () =>
+    import('@/features/hr/employee-services/personal-status-change/RecordChangeRequestsPage.jsx'),
 )
 export const TransferPage = lazy(
   () => import('@/features/hr/employee-services/transfer-request/TransferPage.jsx'),
@@ -134,7 +137,9 @@ export const RewardPage = lazy(
 export const RewardReportPage = lazy(
   () => import('@/features/hr/talent-management/reward-nomination/RewardReportPage.jsx'),
 )
-export const IdeaPage = lazy(() => import('@/features/hr/employee-services/share-an-idea/IdeaPage.jsx'))
+export const IdeaPage = lazy(
+  () => import('@/features/hr/employee-services/share-an-idea/IdeaPage.jsx'),
+)
 export const IdeaReportPage = lazy(
   () => import('@/features/hr/employee-services/share-an-idea/IdeaReportPage.jsx'),
 )
@@ -190,8 +195,7 @@ export const BusinessVisaLetterPage = lazy(
   () => import('@/features/hr/letters/business-visa-letter/BusinessVisaLetterPage.jsx'),
 )
 export const BusinessVisaLetterReportPage = lazy(
-  () =>
-    import('@/features/hr/letters/business-visa-letter/BusinessVisaLetterReportPage.jsx'),
+  () => import('@/features/hr/letters/business-visa-letter/BusinessVisaLetterReportPage.jsx'),
 )
 export const WorkflowOverviewPage = lazy(
   () => import('@/features/workflow-manager/pages/WorkflowOverviewPage.jsx'),
@@ -332,3 +336,33 @@ export function RouteContentErrorBoundary() {
   }
   return <GlobalErrorScreen inline onRetry={retry} />
 }
+// Training Hub (merged module; routes exist only while VITE_FEATURE_TRAINING_HUB_MODULE is on).
+export const ThDashboardPage = lazy(
+  () => import('@/features/training-hub/pages/ThDashboardPage.jsx'),
+)
+export const ThCatalogPage = lazy(() => import('@/features/training-hub/pages/ThCatalogPage.jsx'))
+export const ThCalendarPage = lazy(() => import('@/features/training-hub/pages/ThCalendarPage.jsx'))
+export const ThRequestsPage = lazy(() => import('@/features/training-hub/pages/ThRequestsPage.jsx'))
+export const ThNewRequestPage = lazy(
+  () => import('@/features/training-hub/pages/ThNewRequestPage.jsx'),
+)
+export const ThRequestDetailPage = lazy(
+  () => import('@/features/training-hub/pages/ThRequestDetailPage.jsx'),
+)
+export const ThSkillsPage = lazy(() => import('@/features/training-hub/pages/ThSkillsPage.jsx'))
+export const ThAssessmentsPage = lazy(
+  () => import('@/features/training-hub/pages/ThAssessmentsPage.jsx'),
+)
+export const ThApprovalsPage = lazy(
+  () => import('@/features/training-hub/pages/ThApprovalsPage.jsx'),
+)
+export const ThTeamPage = lazy(() => import('@/features/training-hub/pages/ThTeamPage.jsx'))
+export const ThJsmPage = lazy(() => import('@/features/training-hub/pages/ThJsmPage.jsx'))
+export const ThAttendancePage = lazy(
+  () => import('@/features/training-hub/pages/ThAttendancePage.jsx'),
+)
+export const ThExamsPage = lazy(() => import('@/features/training-hub/pages/ThExamsPage.jsx'))
+export const ThSessionsPage = lazy(() => import('@/features/training-hub/pages/ThSessionsPage.jsx'))
+export const ThSetupPage = lazy(() => import('@/features/training-hub/pages/ThSetupPage.jsx'))
+export const ThReportsPage = lazy(() => import('@/features/training-hub/pages/ThReportsPage.jsx'))
+export const ThAuditPage = lazy(() => import('@/features/training-hub/pages/ThAuditPage.jsx'))
