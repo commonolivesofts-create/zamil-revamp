@@ -1,7 +1,8 @@
+import { useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { SearchableLookup } from '@/features/hr/recruitment/shared/components/RecruitmentInputs.jsx'
-import { lookupOptions } from '../shared/qtSpec.js'
-import { Chips, FileButton } from '../shared/QtInputs.jsx'
+import { lookupOptions, remarksError } from '../shared/qtSpec.js'
+import { Chips, FileButton, NumberInput } from '../shared/QtInputs.jsx'
 import {
   INSPECTIONS,
   LAB_TESTS,
@@ -20,7 +21,6 @@ const TYPE_NAME = Object.freeze({
   Recycle: 'Recycle',
   IL: 'IL',
 })
-const NUMBER = /^\d*(\.\d*)?$/
 
 export function TestsField({ name, form, onChange }) {
   const pick = (options, label) => (
@@ -41,7 +41,7 @@ export function TestsField({ name, form, onChange }) {
 }
 
 // Remarks and files of the trial reason and of every required test.
-export function EvidenceField({ name, form, onChange }) {
+export function EvidenceField({ name, form, disabled, onChange }) {
   const update = (code, changes) => {
     const current = form[name][code] ?? { remarks: '', files: [] }
     onChange(name, { ...form[name], [code]: { ...current, ...changes } })
@@ -50,6 +50,8 @@ export function EvidenceField({ name, form, onChange }) {
     <ul className="zrv-qt-evidence" aria-label="Remarks and attachments">
       {evidenceRows(form).map((row) => {
         const item = form[name][row.value] ?? { remarks: '', files: [] }
+        const error = disabled ? '' : remarksError(item.remarks)
+        const errorId = `qt-remarks-${row.value}-error`
         return (
           <li key={row.value}>
             <b>{row.label}</b>
@@ -57,9 +59,12 @@ export function EvidenceField({ name, form, onChange }) {
               className="ux-input zrv-hr-input"
               aria-label={`Remarks: ${row.label}`}
               placeholder="Remarks"
-              maxLength={500}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? errorId : undefined}
               value={item.remarks}
-              onChange={(event) => update(row.value, { remarks: event.target.value })}
+              onChange={(event) =>
+                update(row.value, { remarks: event.target.value.replaceAll('\t', ' ') })
+              }
             />
             <FileButton
               hideLabel
@@ -67,6 +72,11 @@ export function EvidenceField({ name, form, onChange }) {
               files={item.files}
               onChange={(files) => update(row.value, { files })}
             />
+            {error && (
+              <small id={errorId} className="zrv-auth-field-error">
+                {error}
+              </small>
+            )}
           </li>
         )
       })}
@@ -76,18 +86,23 @@ export function EvidenceField({ name, form, onChange }) {
 
 export function MaterialLines({ name, form, lookups, error, disabled, onChange }) {
   const lines = form[name]
-  // Line problems show once a save was refused.
-  const problems = error ? lineErrors(lines) : []
+  // Wrong values show at once, a missing item once its line was left (or a save was refused).
+  const problems = disabled ? [] : lineErrors(lines)
+  const [current, setCurrent] = useState(-1)
+  const [typed, setTyped] = useState({})
   const update = (index, changes) =>
     onChange(
       name,
       lines.map((line, position) => (position === index ? { ...line, ...changes } : line)),
     )
-  const number = (index, key) => (event) => {
-    if (NUMBER.test(event.target.value)) update(index, { [key]: event.target.value })
-  }
+  const known = problems.some((line) => Object.values(line).includes(error))
   return (
     <div className="zrv-qt-lines">
+      {error && !known && (
+        <small className="zrv-auth-field-error" role="alert">
+          {error}
+        </small>
+      )}
       {!form.division && (
         <p className="zrv-admin-hint">Choose the division first to list its materials.</p>
       )}
@@ -108,10 +123,37 @@ export function MaterialLines({ name, form, lookups, error, disabled, onChange }
             const id = `qt-line-${index}`
             const position = lines.slice(0, index + 1).filter((item) => item.type === type).length
             const label = `${TYPE_NAME[type]} ${position}`
-            const problem = problems[index]
+            const own = problems[index] ?? {}
+            const found = {
+              ...own,
+              item: current === index && !error ? '' : own.item,
+              ...(typed.index === index && typed.message && { [typed.key]: typed.message }),
+            }
+            const problem = Object.values(found).find(Boolean)
+            const cell = (key) => ({
+              id: `${id}-${key}`,
+              className: 'ux-input zrv-hr-input',
+              'aria-invalid': found[key] ? true : undefined,
+              'aria-describedby': found[key] ? `${id}-error` : undefined,
+            })
+            const number = (key) => (
+              <NumberInput
+                {...cell(key)}
+                value={line[key]}
+                onChange={(value) => update(index, { [key]: value })}
+                onProblem={(message) => setTyped({ index, key, message })}
+              />
+            )
             const options = lookupOptions(lookups, 'items', { unit: form.division, type })
             return (
-              <div key={index} className="zrv-qt-line">
+              <div
+                key={index}
+                className="zrv-qt-line"
+                onFocus={() => setCurrent(index)}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setCurrent(-1)
+                }}
+              >
                 <div className="zrv-qt-line__item">
                   <label htmlFor={id}>{label}</label>
                   <SearchableLookup
@@ -127,38 +169,27 @@ export function MaterialLines({ name, form, lookups, error, disabled, onChange }
                     }
                     onClear={() => update(index, { item: '', description: '' })}
                     disabled={disabled || !form.division}
-                    error={problem}
+                    error={found.item}
                   />
                 </div>
                 <div>
                   <label htmlFor={`${id}-description`}>Description</label>
                   <input
-                    id={`${id}-description`}
-                    className="ux-input zrv-hr-input"
+                    {...cell('description')}
                     maxLength={200}
                     value={line.description}
-                    onChange={(event) => update(index, { description: event.target.value })}
+                    onChange={(event) =>
+                      update(index, { description: event.target.value.replaceAll('\t', ' ') })
+                    }
                   />
                 </div>
                 <div>
                   <label htmlFor={`${id}-dosage`}>Dosage %</label>
-                  <input
-                    id={`${id}-dosage`}
-                    className="ux-input zrv-hr-input"
-                    inputMode="decimal"
-                    value={line.dosage}
-                    onChange={number(index, 'dosage')}
-                  />
+                  {number('dosage')}
                 </div>
                 <div>
                   <label htmlFor={`${id}-kg`}>KG</label>
-                  <input
-                    id={`${id}-kg`}
-                    className="ux-input zrv-hr-input"
-                    inputMode="decimal"
-                    value={line.kg}
-                    onChange={number(index, 'kg')}
-                  />
+                  {number('kg')}
                 </div>
                 <button
                   type="button"

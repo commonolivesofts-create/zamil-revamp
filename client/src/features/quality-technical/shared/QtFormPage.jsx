@@ -25,12 +25,16 @@ import { QT_BREADCRUMB, consumptionPath, permissionOf, reportPath } from './qtCo
 import { editableKeys, ownerName, sectionNote, waitingText } from './qtAccess.js'
 import {
   blankForm,
+  fieldFailure,
   firstStep,
   headlineOf,
+  liveErrors,
   reference,
   requestSections,
   sectionDone,
+  sectionOf,
   sectionsOf,
+  serverFields,
   validateSections,
 } from './qtSpec.js'
 import { FileContext } from './fileContext.js'
@@ -81,12 +85,14 @@ function QtEditor({ spec, service, renderers, lookups, initial }) {
   const navigate = useNavigate()
   const { user } = useAuth()
   const permissions = usePermissions()
-  const [errors, setErrors] = useState({})
+  // What the user has been through: see liveErrors.
+  const [checks, setChecks] = useState({ attempted: [], left: [] })
   const [dialog, setDialog] = useState(null)
   const editor = useRecruitmentForm({
     basePath: spec.path,
     idKey: 'id',
     stepCount: spec.steps.length,
+    validationFields: useMemo(() => serverFields(spec), [spec]),
     record: initial,
     initialForm: initial?.form ?? {
       ...blankForm(spec),
@@ -102,6 +108,7 @@ function QtEditor({ spec, service, renderers, lookups, initial }) {
   const keys = editableKeys(spec, record, access)
   const editable = sectionsOf(spec, keys)
   const locked = editable.length === 0
+  const errors = { ...editor.fieldErrors, ...liveErrors(spec, form, editable, checks) }
   const canSubmit = access.canUpdate && (record ? record.canSubmit : access.canCreate)
   const isDraft = !record || record.status === 'DRAFT' || record.status === 'REJECTED'
   const doneOf = (section) => sectionDone(spec, section, form)
@@ -134,21 +141,17 @@ function QtEditor({ spec, service, renderers, lookups, initial }) {
     const next = { ...form, [name]: value, ...spec.react?.(name, value, form, lookups) }
     Object.assign(next, spec.derive?.(next, lookups))
     editor.patch(next)
-    // Shown problems disappear as soon as they are solved.
-    if (Object.keys(errors).length) {
-      const left = validateSections(spec, next, spec.sections)
-      setErrors((current) =>
-        Object.fromEntries(
-          Object.entries(current).flatMap(([key]) =>
-            key !== name && left[key] ? [[key, left[key]]] : [],
-          ),
-        ),
-      )
-    }
+  }
+  const leaveField = (name) => {
+    if (spec.fields[name] && !checks.left.includes(name))
+      setChecks((current) => ({ ...current, left: [...current.left, name] }))
   }
   const valid = (sections) => {
     const found = validateSections(spec, form, sections)
-    setErrors(found)
+    setChecks((current) => ({
+      ...current,
+      attempted: [...new Set([...current.attempted, ...sections.map((section) => section.key)])],
+    }))
     if (!Object.keys(found).length) return true
     editor.reject(firstStep(spec, found), 'Review the highlighted fields.')
     return false
@@ -168,7 +171,13 @@ function QtEditor({ spec, service, renderers, lookups, initial }) {
   const run = async (operation, success) => {
     let last = null
     const outcome = await editor.perform(
-      ({ saved }) => operation(saved, (value) => (last = value)),
+      async ({ saved }) => {
+        try {
+          return await operation(saved, (value) => (last = value))
+        } catch (error) {
+          throw fieldFailure(error)
+        }
+      },
       { success },
     )
     // A new record moves to its own page and is loaded there.
@@ -197,7 +206,11 @@ function QtEditor({ spec, service, renderers, lookups, initial }) {
     )
   }
   const askSubmit = () => {
-    if (valid([...new Set([...requestSections(spec), ...editable])])) setDialog({ kind: 'submit' })
+    if (!valid([...new Set([...requestSections(spec), ...editable])])) return
+    // Only a submission needs this, so it does not mark the field: a draft can still be saved.
+    const missing = spec.submitCheck?.(form)
+    if (missing) editor.reject(sectionOf(spec, missing.name).step, missing.message)
+    else setDialog({ kind: 'submit' })
   }
   const submit = () => {
     setDialog(null)
@@ -364,6 +377,7 @@ function QtEditor({ spec, service, renderers, lookups, initial }) {
                 disabled={pending || !keys.includes(section.key)}
                 note={sectionNote(section, record, keys)}
                 onChange={change}
+                onLeave={leaveField}
               />
             ))}
         </FileContext.Provider>
@@ -396,9 +410,27 @@ function QtEditor({ spec, service, renderers, lookups, initial }) {
   )
 }
 
-function QtSection({ spec, section, form, lookups, errors, renderers, disabled, note, onChange }) {
+function QtSection({
+  spec,
+  section,
+  form,
+  lookups,
+  errors,
+  renderers,
+  disabled,
+  note,
+  onChange,
+  onLeave,
+}) {
+  // One handler for every control: inputs carry the field's id, groups of buttons its name.
+  const onBlur = ({ target, relatedTarget }) => {
+    const group = target.closest('[data-qt-field]')
+    if (group) {
+      if (!group.contains(relatedTarget)) onLeave(group.dataset.qtField)
+    } else if (target.id.startsWith('qt-')) onLeave(target.id.slice(3))
+  }
   return (
-    <section className="zrv-hr-esf-section zrv-qt-section">
+    <section className="zrv-hr-esf-section zrv-qt-section" onBlur={onBlur}>
       <div className="zrv-hr-esf-sectionhead">
         <h2 tabIndex={-1}>{section.title}</h2>
         {note && (

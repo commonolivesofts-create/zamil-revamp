@@ -19,8 +19,8 @@ const text = (max) =>
     .max(max, 'utf8')
     .pattern(max >= 200 ? LINES : TEXT)
     .allow('', null);
-const number = (integer) => {
-  const schema = Joi.number().min(0).max(999999999);
+const number = (integer, max = 999999999) => {
+  const schema = Joi.number().min(0).max(max);
   return (integer ? schema.integer() : schema.precision(3)).strict().allow(null);
 };
 const date = isoDateSchema({ pattern: STRICT_DATE_ONLY_PATTERN }).allow('', null);
@@ -79,7 +79,7 @@ function fieldSchema(field) {
               .required(),
             item: text(199),
             description: text(500),
-            dosage: number(false),
+            dosage: number(false, 100),
             kg: number(false),
           }),
         );

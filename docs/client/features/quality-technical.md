@@ -57,7 +57,17 @@ contract: `client/tests/helpers/qualityApiFake.mjs`.
   `request` and `open` sections are editable.
 - **Saving** sends only the answers of the editable sections. Files follow in separate requests.
   If a file fails, the record stays saved and the message names the file.
-- **Files.** Documents, spreadsheets, presentations, text files and images up to 10 MB; quality
+- **Live validation.** A value that cannot be right (letters in a number, more than 3 decimals, too
+  long in bytes, dosage over 100 %) shows its problem at once. An empty required field, a date and
+  a rule across two fields show it when the user leaves the field; the message disappears as soon
+  as it is solved. Save, Submit and Continue show everything, open the right step and focus the
+  first problem. Problems named by the server appear beside their field. See `liveErrors`.
+- **Date rules.** A trial date or quality received date cannot be in the future; the department
+  manager date cannot be before the originator date. These are checked on the page only.
+- **Before submitting.** A tool trial needs at least one material, because Production must record
+  what was used and the lines are fixed by then. The trial change "Other" needs its comment.
+- **Files.** Documents, spreadsheets, presentations, text files and images up to 10 MB, not empty, at most 20 per
+  field; quality
   images of the tool trial must be images.
 - **Approval.** An in-process record shows its approval level, who it waits for and a link to the
   approval request. Approvers fill their section here, then decide in the approval request.

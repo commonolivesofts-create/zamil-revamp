@@ -2,7 +2,7 @@
 // Limits follow the stored columns; server/src/modules/quality-technical/quality.forms.js is
 // the server's copy and a test compares the two.
 import { DIVISIONS, QT_PATHS } from '../shared/qtConfig.js'
-import { defineForm, toOptions } from '../shared/qtSpec.js'
+import { defineForm, notBefore, notFuture, toOptions } from '../shared/qtSpec.js'
 
 export const CHANGES = Object.freeze([
   { value: 'MOLD', label: 'Mold modified' },
@@ -78,7 +78,11 @@ export const TRIAL = defineForm({
     ...(form.changes.includes('OTHER') && !form.changeComment.trim()
       ? { changeComment: 'Describe the other change.' }
       : {}),
+    managerDate: notBefore(form.managerDate, form.originatorDate, 'the originator date'),
+    specReceivedDate: notFuture(form.specReceivedDate),
+    trialDate: notFuture(form.trialDate),
   }),
+  checkAfter: { labSamples: 'customerSamples' },
   tables: (form) => ({
     changes: [
       {
@@ -98,7 +102,7 @@ export const TRIAL = defineForm({
       required: true,
       options: toOptions(['High', 'Normal']),
     },
-    technician: short('Task assigned to', 200, { required: true, noun: 'who the task is for' }),
+    technician: short('Task assigned to', 200, { required: true }),
     trialOwner: short('Trial / owner requested by', 200),
     productCode: {
       kind: 'lookup',

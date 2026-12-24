@@ -93,20 +93,20 @@ Scripts: `server/database-changes/20261224_quality_technical/` (`00-precheck`, `
 ## 8. Authentication, permissions and approvals
 
 Permission module `QUALITY_TECHNICAL`: `DASHBOARD` (VIEW), and `TOOL_TRIAL_REQUESTS`,
-`TRIAL_REQUESTS`, `VALIDATION_REQUESTS` (VIEW, CREATE, UPDATE each). Gate G2. Previewed on TEST with
-`npm run db:rbac-register -- --target=TEST` (from `server/`): 15 records are missing for this module.
-They cannot be applied yet: the script refuses while the catalogue has conflicts (six older ones, none
-in this module), and it accepts `--module` only for the two workflow modules.
+`TRIAL_REQUESTS`, `VALIDATION_REQUESTS` (VIEW, CREATE, UPDATE each). Gate G2. Registered with SQL
+scripts because `db:rbac-register` refuses while the catalogue has six older conflicts (none in
+this module).
 
 Approvals run in Workflow Manager V2. Set-up, routes and differences from CI3:
 [Guide 23](../workflow-manager-v2/guides/23-QUALITY-TECHNICAL-WORKFLOWS.md).
 
 | Step on TEST | State on 2026-12-24 |
 |---|---|
-| Accounts of the nine approvers | Active. They have no role yet |
-| Permissions registered and roles granted | Not done |
-| Forms, mappings and workflows in V2 | Not created. A read-only preview through the V2 services shows 0 errors |
-| Go live | Not done |
+| Permissions | `20261224_quality_technical_permissions` run; granted to `SUPER_ADMINISTRATOR` |
+| Approver role | `20261224_quality_technical_approver_role` run: `QUALITY_TECHNICAL_APPROVER`, 8 permissions, no CREATE |
+| The nine approvers | Active accounts, all with the approver role |
+| Forms, mappings and workflows in V2 | Published: `QT_TOOL_TRIAL`, `QT_TRIAL`, `QT_VALIDATION` |
+| Go live | All three forms are live |
 
 Workflow engine change (additive, for review): an optional `beforeDecision` function in a form's
 handler can refuse Approve or Reject before anything is saved. Forms without it are unaffected.
@@ -120,16 +120,16 @@ handler can refuse Approve or Reject before anything is saved. Forms without it 
 
 ## 10. Validation and test evidence
 
-The browser and print checks ran against a stubbed API. Create, update, consumption, new version and list ran on TEST through the service in rolled-back transactions. Submitting, approving and file uploads are not verified on TEST yet. The permissions were registered on TEST on 24 December 2026 with `server/database-changes/20261224_quality_technical_permissions` and granted to `SUPER_ADMINISTRATOR` only.
+The browser and print checks ran against a stubbed API. Create, update, consumption, new version and list ran on TEST through the service in rolled-back transactions. Submit to final approval also ran there against the published workflows, rolled back: all six routes, wrong person refused, sections per level, the consumption rule, reject and resubmit, redo and new version. Not verified on TEST: file uploads, e-mail delivery and the pages with a real sign-in.
 
 | Check | Command / method | Result |
 |---|---|---|
 | Frontend lint | `npm run lint` | Passed |
-| Frontend tests | `npm test` files, run in two halves | 783 tests: 781 passed, 0 failed, 2 todo (both were there before) |
-| Server tests | all 129 test files, run in two halves | 1,532 tests: 1,526 passed, 0 failed, 6 todo |
+| Frontend tests | `npm test` files, run in two halves | 785 tests: 783 passed, 0 failed, 2 todo (both were there before) |
+| Server tests | all 129 test files, run in two halves | 1,535 tests: 1,529 passed, 0 failed, 6 todo |
 | Frontend build | `vite build` | Passed |
 | `verify-production.mjs` | | Not run |
-| Browser verification | Headless Chrome, stubbed sign-in | All forms, reports, dashboard, consumption, dark mode, 390 px width, print sheets of all three forms, one keyboard check; no console errors |
+| Browser verification | Headless Chrome, stubbed sign-in | All forms, reports, dashboard, consumption, dark mode, 390 px width, print sheets of all three forms, one keyboard check; live validation; server failures 403, 404, 409 and 500; no console errors |
 | Workflow engine, phase 2 | `tests/wf2-*.test.js` | 186 passed, 0 failed |
 | Server lint, phase 2 | `npm run lint` | Passed |
 
@@ -149,7 +149,7 @@ Not attached.
 ## 13. Follow-up work
 
 - Confirm: the meaning of "cost" for Raw Material and Master Batch, and the two tool temperatures.
-- Give the approvers a role with `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` and the form permissions.
+- Decide who may create requests: only `SUPER_ADMINISTRATOR` holds CREATE now.
 - Decide who receives a copy of the final e-mail, and whether every Validation level may reject.
 - Before Production: compare the table definitions, then repeat the set-up there.
 

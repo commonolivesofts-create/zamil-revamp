@@ -21,16 +21,23 @@ import { QUALITY_MODULE, approvalCycles, recordKey } from './quality.workflow.js
 
 const EDITABLE = ['DRAFT', 'REJECTED'];
 const MAX_FILE_NAME_BYTES = 200;
+const MAX_FILES = 20;
+const IMAGE = /\.(jpe?g|png|gif)$/i;
 
 const invalid = (details) =>
   new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', details);
 const conflict = (code, message) => new AppError(409, code, message);
 
-/** What CREATED_BY stores: the employee number, or the user id for an account without one. */
+/**
+ * What CREATED_BY stores: the employee number. Null for an account without a numeric one: its
+ * user id could be another person's employee number, so it never stands in for it.
+ */
 export const creatorIdOf = (actor) =>
-  String(
-    BigInt(/^\d{1,18}$/.test(actor.employeeNumber ?? '') ? actor.employeeNumber : actor.userId),
-  );
+  /^\d{1,18}$/.test(actor.employeeNumber ?? '') ? String(BigInt(actor.employeeNumber)) : null;
+const isCreator = (record, actor) => {
+  const me = creatorIdOf(actor);
+  return me !== null && !record.legacy && record.creatorId === me;
+};
 
 // Rules across fields, checked with the required fields before a request is submitted.
 const SUBMIT_CHECKS = Object.freeze({
@@ -40,7 +47,12 @@ const SUBMIT_CHECKS = Object.freeze({
       : []),
     ...samplesCheck(fields),
   ],
-  trial: (fields) => samplesCheck(fields),
+  trial: (fields) => [
+    ...samplesCheck(fields),
+    ...(fields.changes.includes('OTHER') && !fields.changeComment
+      ? [{ field: 'changeComment', message: 'Describe the other change' }]
+      : []),
+  ],
 });
 function samplesCheck(fields) {
   return Number(fields.labSamples) + Number(fields.customerSamples) > 0
@@ -118,7 +130,7 @@ export function createQualityService({
   /** What the actor may do with a record now. Permissions are checked separately. */
   async function accessOf(connection, actor, record) {
     const { approval, levels } = await approvalOf(connection, actor, record);
-    const creator = !record.legacy && record.creatorId === creatorIdOf(actor);
+    const creator = isCreator(record, actor);
     const allowed = (section) => {
       if (EDITABLE.includes(record.status)) return creator && section.phase !== 'department';
       if (record.status !== 'INPROCESS' || section.phase === 'request') return false;
@@ -255,6 +267,9 @@ export function createQualityService({
       const lines = await repository.listLines(connection, fields[linesName], record.id);
       if (lines.some((line) => !line.item && (line.dosage || line.kg)))
         problems.push({ field: linesName, message: 'Choose the item for every material line' });
+      // The lines are fixed after the submission, and Production cannot approve without one.
+      else if (form.consumptionLevel && !lines.some((line) => line.item))
+        problems.push({ field: linesName, message: 'Add at least one material' });
     }
     return problems;
   }
@@ -304,8 +319,13 @@ export function createQualityService({
       );
       // The request number starts with the division.
       if (!body.division) throw invalid([{ field: 'division', message: 'Choose the division' }]);
+      const actorId = creatorIdOf(actor);
+      if (!actorId)
+        throw conflict(
+          'EMPLOYEE_NUMBER_REQUIRED',
+          'Your account has no employee number, so you cannot create requests. Ask the administrator.',
+        );
       return write(async (connection) => {
-        const actorId = creatorIdOf(actor);
         const uuid = randomUUID();
         const values = withTotals({
           ...body,
@@ -345,7 +365,7 @@ export function createQualityService({
     async submit(actor, id) {
       const submitted = await write(async (connection) => {
         const record = await lock(connection, id);
-        if (record.creatorId !== creatorIdOf(actor))
+        if (!isCreator(record, actor))
           throw new AppError(403, 'NOT_REQUESTER', 'Only the requester can submit this request');
         if (!EDITABLE.includes(record.status))
           throw conflict(
@@ -441,24 +461,28 @@ export function createQualityService({
                 : 'This file type is not allowed',
           },
         ]);
+      const definition = fields[field];
       const fileName = file.originalname;
+      if (definition.images && !IMAGE.test(fileName))
+        throw invalid([{ field: 'file', message: 'Only JPG, PNG or GIF images are allowed here' }]);
       if (Buffer.byteLength(fileName) > MAX_FILE_NAME_BYTES || /\p{Cc}/u.test(fileName))
         throw invalid([{ field: 'file', message: 'Shorten the file name and try again' }]);
       await scanUploadedFile(file.buffer ?? (await readFile(file.path)), { fileName });
 
+      const fileCode =
+        definition.kind === 'files' ? definition.code : `${definition.prefix}${code}`;
       const uuid = randomUUID();
       const staged = await stageUploads(storage, [file]);
       try {
         await write(async (connection) => {
           const record = await lock(connection, id);
           assertSections([field], (await accessOf(connection, actor, record)).editable);
-          const definition = fields[field];
-          await repository.insertFile(connection, {
-            uuid,
-            id,
-            code: definition.kind === 'files' ? definition.code : `${definition.prefix}${code}`,
-            fileName,
-          });
+          const attached = await repository.listFiles(connection, form, id);
+          if (attached.filter((item) => item.code === fileCode).length >= MAX_FILES)
+            throw invalid([
+              { field: 'file', message: `At most ${MAX_FILES} files can be attached here` },
+            ]);
+          await repository.insertFile(connection, { uuid, id, code: fileCode, fileName });
         });
       } catch (error) {
         await discardUploads(storage, staged);

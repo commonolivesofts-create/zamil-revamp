@@ -19,7 +19,7 @@ const pick = (column, values, extra) => ({ kind: 'pick', column, values, ...extr
 const yesNo = (column) => pick(column, ['Y', 'N']);
 // Several tick boxes, one 'yes' column each: { CODE: 'COLUMN' }.
 const codes = (columns) => ({ kind: 'codes', columns });
-const files = (code) => ({ kind: 'files', code });
+const files = (code, extra) => ({ kind: 'files', code, ...extra });
 // Filled by the server; a value sent by the page is ignored.
 const SERVER = { server: true };
 const REQUIRED = { required: true };
@@ -174,7 +174,7 @@ export const TOOL_TRIAL = Object.freeze({
       level: 3,
       fields: {
         qualityComments: text('QUALITY_COMMENT', 2000),
-        qualityImages: files('TTRNEW-QUALITY'),
+        qualityImages: files('TTRNEW-QUALITY', { images: true }),
       },
     },
     {

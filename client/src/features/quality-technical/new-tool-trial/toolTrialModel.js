@@ -1,7 +1,7 @@
 // New Tool Trial Request (CI3 views/New_Trial/new_trial.php, workflow type TTRNEW).
 import { DIVISIONS, QT_PATHS } from '../shared/qtConfig.js'
-import { numberError } from '../../hr/recruitment/shared/formValidation.js'
-import { defineForm, toOptions } from '../shared/qtSpec.js'
+import { textLimitError } from '../../hr/recruitment/shared/formValidation.js'
+import { decimalError, defineForm, notFuture, toOptions } from '../shared/qtSpec.js'
 
 export const TRIAL_REASONS = toOptions([
   'Mold Modified',
@@ -72,12 +72,15 @@ export function trialCost(form, products = []) {
 export const costLabel = (form) =>
   WEIGHED.includes(form.productType) ? 'Total weight (KG)' : 'Cost'
 
-export function lineErrors(lines) {
-  return lines.map((line) => {
-    if (!line.item && (line.dosage || line.kg)) return 'Choose the item for this line.'
-    return numberError(line.dosage, { max: 100 }) || numberError(line.kg, { decimals: 3 })
-  })
-}
+// The problems of each line, by cell. `item` is reported once the line was left.
+export const lineErrors = (lines) =>
+  lines.map((line) => ({
+    item: !line.item && (line.dosage || line.kg) ? 'Choose the item for this line.' : '',
+    description: textLimitError(line.description, 500, 'Description'),
+    dosage: decimalError(line.dosage, { max: 100 }),
+    kg: decimalError(line.kg),
+  }))
+const firstProblem = (errors) => errors.flatMap((line) => Object.values(line)).find(Boolean)
 
 export const TOOL_TRIAL = defineForm({
   key: 'qt-tool-trial',
@@ -126,7 +129,8 @@ export const TOOL_TRIAL = defineForm({
       const product = lookups.products.find((item) => item.value === value)
       return {
         productDescription: product?.description ?? '',
-        standardWeight: String(product?.weight ?? ''),
+        // The item master holds more decimals than the form.
+        standardWeight: product?.weight ? String(Number(product.weight.toFixed(3))) : '',
       }
     }
     if (name === 'trialReason' && value) return { otherReason: '' }
@@ -143,7 +147,8 @@ export const TOOL_TRIAL = defineForm({
     ),
   }),
   check(form) {
-    const problem = lineErrors(form.materials).find(Boolean)
+    const problem = firstProblem(lineErrors(form.materials))
+    const early = notFuture(form.trialDate)
     return {
       ...(problem ? { materials: problem } : {}),
       ...(!form.trialReason && !form.otherReason.trim()
@@ -152,8 +157,19 @@ export const TOOL_TRIAL = defineForm({
       ...(Number(totalSamples(form)) <= 0 && form.labSamples !== '' && form.customerSamples !== ''
         ? { labSamples: 'Request at least one sample.' }
         : {}),
+      ...(early ? { trialDate: early } : {}),
     }
   },
+  // The other reason is typed in the next field; both sample counts make the total.
+  checkAfter: { trialReason: 'otherReason', labSamples: 'customerSamples' },
+  // The lines are fixed once submitted, and Production cannot approve without one.
+  submitCheck: (form) =>
+    form.materials.some((line) => line.item)
+      ? null
+      : {
+          name: 'materials',
+          message: 'Add at least one material before you submit: Production records what was used.',
+        },
   tables: (form) => ({
     tests: [
       {

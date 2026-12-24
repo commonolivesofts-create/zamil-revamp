@@ -7,6 +7,7 @@ import {
   HrField,
   SearchableLookup,
 } from '@/features/hr/recruitment/shared/components/RecruitmentInputs.jsx'
+import { normalizeDigits } from '@/features/hr/recruitment/shared/formValidation.js'
 import { FileContext } from './fileContext.js'
 import { ACCEPT, acceptFiles } from './qtFiles.js'
 import { lookupOptions, maxOf } from './qtSpec.js'
@@ -18,6 +19,55 @@ const FILE_TEXT = Object.freeze({
   remove: (name) => `Remove ${name}`,
   size: (kb) => `${kb} KB`,
 })
+
+const DECIMAL = /^\d*(\.\d*)?$/
+const INTEGER = /^\d*$/
+// An input for numbers: Arabic digits become Latin ones, anything else is refused with a
+// reason (`onProblem`, '' once it is solved) instead of being dropped silently.
+export function NumberInput({ integer = false, value, onChange, onProblem, ...props }) {
+  return (
+    <input
+      {...props}
+      type="text"
+      inputMode={integer ? 'numeric' : 'decimal'}
+      autoComplete="off"
+      value={value}
+      onChange={(event) => {
+        const next = normalizeDigits(event.target.value).trim()
+        if (!(integer ? INTEGER : DECIMAL).test(next)) {
+          onProblem(
+            integer
+              ? 'Use digits only; letters are not accepted.'
+              : 'Use digits and a decimal point only.',
+          )
+          return
+        }
+        onProblem('')
+        onChange(next)
+      }}
+      onBlur={() => onProblem('')}
+    />
+  )
+}
+// The shared field checks numbers to two decimals; these forms store three. It leaves a
+// component of its own alone and shows the problem it is given.
+function NumberField({ frame, input, field, onValue }) {
+  const [typed, setTyped] = useState('')
+  const error = typed || frame.error
+  return (
+    <HrField {...frame} error={error}>
+      <NumberInput
+        {...input}
+        {...fieldProps(input.id, { error, hint: field.hint })}
+        className="ux-input zrv-hr-input"
+        integer={field.kind === 'integer'}
+        readOnly={field.readOnly}
+        onChange={onValue}
+        onProblem={setTyped}
+      />
+    </HrField>
+  )
+}
 
 // A file name: a download link once it is saved. A link still works in a read-only section.
 function FileName({ file }) {
@@ -145,9 +195,9 @@ export function FileButton({ label, files, onChange, hideLabel = false }) {
                 file,
               }))
               event.target.value = ''
-              const { kept, problem: refused } = acceptFiles(added)
+              const { kept, problem: refused } = acceptFiles([...files, ...added])
               setProblem(refused)
-              if (kept.length) onChange([...files, ...kept])
+              if (kept.length > files.length) onChange(kept)
             }}
           />
         </label>
@@ -177,9 +227,9 @@ function FilesField({ field, value, onChange, disabled }) {
       <FileDrop
         files={value.filter((file) => file.file)}
         onChange={(pending) => {
-          const { kept, problem: refused } = acceptFiles(pending, field.imagesOnly)
+          const { kept, problem: refused } = acceptFiles([...saved, ...pending], field.imagesOnly)
           setProblem(refused)
-          onChange([...saved, ...kept])
+          onChange(kept)
         }}
         disabled={disabled}
         text={field.imagesOnly ? { ...FILE_TEXT, title: 'Attach images' } : FILE_TEXT}
@@ -216,18 +266,20 @@ export function QtField({
 }) {
   const id = `qt-${name}`
   const value = form[name]
-  const update = (event) => onChange(name, event.target.value)
+  // A tab, for example pasted from a spreadsheet, is not text.
+  const update = (event) => onChange(name, event.target.value.replaceAll('\t', ' '))
   const frame = {
     id,
     label,
     required: field.required,
     hint: field.hint,
     error,
-    lengthUnit: 'characters',
   }
   const input = {
     ...fieldProps(id, { error, hint: field.hint }),
     'aria-required': field.required || undefined,
+    // Also tells the shared field to leave a read-only section unchecked.
+    disabled,
     value,
     onChange: update,
     placeholder: field.placeholder,
@@ -243,7 +295,7 @@ export function QtField({
     )
   if (field.kind === 'choice') {
     const iconic = field.options.length < 4 && field.options[0].value !== 'Y'
-    return iconic ? (
+    const choice = iconic ? (
       <ChoiceCards
         compact
         label={
@@ -271,6 +323,7 @@ export function QtField({
         onChange={(next) => onChange(name, next)}
       />
     )
+    return <div data-qt-field={name}>{choice}</div>
   }
   if (field.kind === 'check')
     return (
@@ -345,15 +398,22 @@ export function QtField({
         />
       </HrField>
     )
-  const numeric = { decimal: 'decimal', integer: 'numeric' }[field.kind]
+  if (['decimal', 'integer'].includes(field.kind))
+    return (
+      <NumberField
+        frame={frame}
+        input={input}
+        field={field}
+        onValue={(next) => onChange(name, next)}
+      />
+    )
   return (
     <HrField {...frame}>
       <input
         {...input}
         className="ux-input zrv-hr-input"
         type={field.kind === 'date' ? 'date' : 'text'}
-        inputMode={numeric}
-        maxLength={numeric || field.kind === 'date' ? undefined : maxOf(field)}
+        maxLength={field.kind === 'date' ? undefined : maxOf(field)}
         readOnly={field.readOnly}
       />
     </HrField>

@@ -1,5 +1,6 @@
 // Rows of the material consumption report. Pure.
-import { numberError } from '../../hr/recruitment/shared/formValidation.js'
+import { textLimitError } from '../../hr/recruitment/shared/formValidation.js'
+import { decimalError, remarksError } from './qtSpec.js'
 
 export const EMPTY_ROW = Object.freeze({ code: '', description: '', quantity: '', remarks: '' })
 
@@ -11,11 +12,33 @@ export const consumptionRows = (record, fixed) =>
       ? record.consumption
       : [EMPTY_ROW]
 
-// One error per row; blank free rows are ignored.
+// The problems of a row by cell; blank free rows are ignored. A missing value is only a
+// problem once the row was left, so `missing` holds those apart.
 export const isBlankRow = (row) => !Object.values(row).some((value) => value.trim())
-export function rowError(row, fixed) {
-  if (fixed) return numberError(row.actualKg, { decimals: 3 })
-  if (isBlankRow(row)) return ''
-  if (!row.code.trim()) return 'Enter the material code.'
-  return row.quantity ? numberError(row.quantity, { decimals: 3 }) : 'Enter the quantity used.'
+export function rowErrors(row, fixed) {
+  if (fixed)
+    return {
+      wrong: {
+        actualKg: decimalError(row.actualKg),
+        comments: textLimitError(row.comments, 500, 'Comments'),
+      },
+      missing: {},
+    }
+  if (isBlankRow(row)) return { wrong: {}, missing: {} }
+  return {
+    wrong: {
+      code: textLimitError(row.code, 199, 'Material code'),
+      description: textLimitError(row.description, 200, 'Description'),
+      quantity: decimalError(row.quantity),
+      remarks: remarksError(row.remarks),
+    },
+    missing: {
+      code: row.code.trim() ? '' : 'Enter the material code.',
+      quantity: row.quantity.trim() ? '' : 'Enter the quantity used.',
+    },
+  }
+}
+export const hasProblem = (row, fixed) => {
+  const { wrong, missing } = rowErrors(row, fixed)
+  return [...Object.values(wrong), ...Object.values(missing)].some(Boolean)
 }

@@ -3,6 +3,7 @@ import { beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { TOOL_TRIAL, TRIAL, VALIDATION } from '../src/modules/quality-technical/quality.forms.js';
+import { creatorIdOf } from '../src/modules/quality-technical/quality.service.js';
 import { createQualityWorkflowHandler } from '../src/modules/quality-technical/quality.workflow.js';
 import { createAuthStore, testAuthConfig } from './helpers/authFakes.js';
 import { createQualityRepository, createQualityRuntime } from './helpers/qualityFakes.js';
@@ -265,6 +266,28 @@ describe('Quality & Technical API', () => {
     assert.deepEqual(ok(await f.get(path)).editable, ['technical']);
   });
 
+  it('refuses a submission that could not be approved or is not explained', async () => {
+    const fieldsOf = async (path, body) => {
+      const { id } = ok(await f.send('post', path, body), 201);
+      const response = await f.send('post', `${path}/${id}/submit`);
+      refused(response, 400, 'VALIDATION_ERROR');
+      return response.body.error.details.map((item) => item.field);
+    };
+    // Production needs a material line for the consumption report.
+    assert.deepEqual(await fieldsOf('/tool-trials', { ...TOOL, materials: [] }), ['materials']);
+    assert.deepEqual(await fieldsOf('/trials', { ...TRIAL_BODY, changes: ['OTHER'] }), [
+      'changeComment',
+    ]);
+    const over = [{ type: 'RM', item: 'RM100', description: '', dosage: 101, kg: 1 }];
+    refused(await f.send('post', '/tool-trials', { ...TOOL, materials: over }), 400);
+  });
+
+  it('never takes a user id for an employee number', () => {
+    assert.equal(creatorIdOf({ userId: '7001', employeeNumber: '07001' }), '7001');
+    for (const employeeNumber of [undefined, null, '', 'A7001'])
+      assert.equal(creatorIdOf({ userId: '7001', employeeNumber }), null);
+  });
+
   it('keeps production from approving before the consumption report is complete', async () => {
     const { id } = ok(await f.send('post', '/tool-trials', TOOL), 201);
     ok(await f.send('post', `/tool-trials/${id}/submit`));
@@ -410,6 +433,26 @@ describe('Quality & Technical API', () => {
     ok(await f.send('delete', `${path}/${added.fileId}`));
     assert.equal(f.disk.size, 0);
     refused(await f.get(`${path}/${added.fileId}`), 404);
+  });
+
+  it('takes images only for quality images and at most 20 files per field', async () => {
+    const { id } = ok(await f.send('post', '/tool-trials', TOOL), 201);
+    const path = `/tool-trials/${id}/files`;
+    const image = await f.upload(path, { field: 'qualityImages', name: 'a.txt', content: 'x' });
+    refused(image, 400, 'VALIDATION_ERROR');
+    assert.match(image.body.error.details[0].message, /images/);
+    for (let i = 0; i < 20; i += 1)
+      f.repository.state.files.push({
+        form: 'tool-trial',
+        id,
+        uuid: `f${i}`,
+        code: 'TTRNEW-ATTACH',
+        fileName: 'a.txt',
+      });
+    const last = await f.upload(path, { field: 'attachments', name: 'b.txt', content: 'x' });
+    refused(last, 400, 'VALIDATION_ERROR');
+    assert.match(last.body.error.details[0].message, /20 files/);
+    assert.equal(f.disk.size, 0);
   });
 
   it('shows records of the old application read-only', async () => {

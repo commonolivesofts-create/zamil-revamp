@@ -52,6 +52,12 @@
   min-width: 0;
 }
 
+/* problems, also outside a shared field: lines, remarks and tables */
+:is(.zrv-qt-section, .zrv-qt-table--edit) .zrv-auth-field-error {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
 /* toggle chips */
 .zrv-qt-chips {
   display: flex;
@@ -210,6 +216,9 @@
   border: 1px solid var(--line);
   border-radius: 12px;
   font-size: 13px;
+}
+.zrv-qt-evidence li > .zrv-auth-field-error {
+  grid-column: 1 / -1;
 }
 
 /* trial: material lines */

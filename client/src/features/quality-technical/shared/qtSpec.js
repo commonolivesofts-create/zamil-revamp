@@ -8,8 +8,8 @@
 // kinds: text, area, date, decimal, integer, choice (few options, cards), select, lookup
 //        (searchable), check (tick box), files, and the structured lines, codes, evidence
 //        and answers (rendered by the form's own component).
-import { enDate, isIsoDate } from '../../hr/recruitment/shared/hrFormat.js'
-import { numberError } from '../../hr/recruitment/shared/formValidation.js'
+import { businessToday, enDate, isIsoDate } from '../../hr/recruitment/shared/hrFormat.js'
+import { numberError, textLimitError } from '../../hr/recruitment/shared/formValidation.js'
 import {
   ID,
   RECORD_STATUSES,
@@ -80,22 +80,40 @@ export const sectionDone = (spec, section, form) => {
     : sectionStarted(spec, section, form)
 }
 
-const PICKED = Object.freeze(['choice', 'select', 'lookup', 'date'])
+// The largest number the server stores.
+const MAX_NUMBER = 999999999
+const MAX_REMARKS = 500
+const FIRST_DATE = '2000-01-01'
 export function fieldError(field, value) {
   if (field.readOnly) return ''
   if (!isFilled(field, value)) {
     if (!field.required) return ''
-    return `${PICKED.includes(field.kind) ? 'Choose' : 'Enter'} ${field.noun ?? `the ${field.label.toLowerCase()}`}.`
+    // The wording of the shared HR fields, which show it as soon as a field is left empty.
+    return `Complete ${field.label.toLowerCase()}.`
   }
   if (NUMERIC.includes(field.kind))
-    return numberError(value, { integer: field.kind === 'integer', decimals: 3 })
-  if (field.kind === 'date' && !isIsoDate(value)) return 'Enter a valid date.'
+    return decimalError(value, { integer: field.kind === 'integer' })
+  if (field.kind === 'date' && (!isIsoDate(value) || value < FIRST_DATE))
+    return 'Enter a valid date.'
   // The server counts bytes: an Arabic letter takes two.
-  if (['text', 'area'].includes(field.kind) && bytesOf(value) > maxOf(field))
-    return `Keep this within ${maxOf(field)} characters (Arabic letters count as two).`
+  if (['text', 'area'].includes(field.kind))
+    return textLimitError(value, maxOf(field), field.label, { multiline: field.kind === 'area' })
+  if (field.kind === 'evidence')
+    return (
+      Object.values(value)
+        .map(({ remarks }) => remarksError(remarks))
+        .find(Boolean) ?? ''
+    )
   return ''
 }
-const bytesOf = (value) => new TextEncoder().encode(value.trim()).length
+export const decimalError = (value, options) =>
+  numberError(value, { decimals: 3, max: MAX_NUMBER, ...options })
+export const remarksError = (value, max = MAX_REMARKS) => textLimitError(value, max, 'Remarks')
+// Rules for dates of something that already happened, and for two dates in order.
+export const notFuture = (value) =>
+  isIsoDate(value) && value > businessToday() ? 'This date cannot be in the future.' : ''
+export const notBefore = (value, first, label) =>
+  isIsoDate(value) && isIsoDate(first) && value < first ? `Choose ${label} or a later date.` : ''
 export const maxOf = (field) => field.max ?? (field.kind === 'area' ? 2000 : 200)
 
 // Problems of the given sections, by field name. `spec.check` adds rules across fields.
@@ -110,6 +128,50 @@ export function validateSections(spec, form, sections) {
     if (names.includes(name) && error) errors[name] ??= error
   return errors
 }
+
+// The problems to show while the user works, of the sections they may edit. `attempted` holds
+// the sections a Save, Submit or Continue was refused for: everything shows there. Elsewhere
+// a value that cannot be right shows at once, and an empty required field, a date or a rule
+// across fields once the user left it (`left`; `spec.checkAfter` names the field to wait for).
+export function liveErrors(spec, form, sections, { attempted, left }) {
+  const found = validateSections(spec, form, sections)
+  return Object.fromEntries(
+    Object.entries(found).filter(([name, error]) => {
+      if (attempted.includes(sectionOf(spec, name).key)) return true
+      const field = spec.fields[name]
+      const own = fieldError(field, form[name]) === error
+      if (left.includes(own ? name : (spec.checkAfter?.[name] ?? name))) return true
+      if (!own || field.kind === 'date' || !isFilled(field, form[name])) return false
+      // "12." is a number still being typed.
+      return !NUMERIC.includes(field.kind) || !form[name].endsWith('.')
+    }),
+  )
+}
+// Where the page shows a problem the server names (see useRecruitmentForm).
+export const serverFields = (spec) =>
+  Object.fromEntries(
+    Object.entries(spec.fields).map(([name, { label }]) => [
+      name,
+      { key: name, label, step: sectionOf(spec, name).step },
+    ]),
+  )
+// The server names a value inside a field ("materials.0.kg"): keep the field. Other refusals
+// (a locked section) explain themselves in their message, not beside a field.
+export function fieldFailure(error) {
+  if (Array.isArray(error?.details))
+    error.details =
+      error.code === 'VALIDATION_ERROR'
+        ? error.details.map((item) => ({
+            ...item,
+            field: text(item?.field)
+              .replace(/^body\./, '')
+              .split('.')[0],
+            message: text(item?.message),
+          }))
+        : []
+  return error
+}
+
 export const sectionsOf = (spec, keys) =>
   spec.sections.filter((section) => keys.includes(section.key))
 export const requestSections = (spec) =>

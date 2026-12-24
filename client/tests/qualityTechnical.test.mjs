@@ -24,10 +24,13 @@ import {
   consumptionTable,
   defineForm,
   describe,
+  fieldFailure,
   formBody,
+  liveErrors,
   lookupOptions,
   readRecord,
   requestSections,
+  serverFields,
   validateSections,
 } from '../src/features/quality-technical/shared/qtSpec.js'
 import {
@@ -36,7 +39,11 @@ import {
   waitingOptions,
 } from '../src/features/quality-technical/shared/qtAccess.js'
 import { acceptFiles, fileChanges } from '../src/features/quality-technical/shared/qtFiles.js'
-import { consumptionRows, rowError } from '../src/features/quality-technical/shared/consumption.js'
+import {
+  consumptionRows,
+  hasProblem,
+  rowErrors,
+} from '../src/features/quality-technical/shared/consumption.js'
 import { permissionOf } from '../src/features/quality-technical/shared/qtConfig.js'
 import { QT_FORMS } from '../src/features/quality-technical/shared/qtForms.js'
 import { createQualityService } from '../src/features/quality-technical/shared/qtService.js'
@@ -106,6 +113,58 @@ test('required fields, numbers and lengths are validated per section', () => {
     assert.ok(found[name], name)
 })
 
+test('live validation: wrong values at once, empty required fields after leaving them', () => {
+  const sections = requestSections(TRIAL)
+  const live = (changes, { attempted = [], left = [] } = {}, spec = TRIAL, of = sections) =>
+    liveErrors(spec, { ...blankForm(spec), ...changes }, of, { attempted, left })
+  assert.deepEqual(live({}), {})
+  assert.deepEqual(live({}, { left: ['customerName'] }), {
+    customerName: 'Complete customer name.',
+  })
+  // Gone as soon as it is solved.
+  assert.deepEqual(live({ customerName: 'A' }, { left: ['customerName'] }), {})
+  assert.equal(Object.keys(live({}, { attempted: ['product'] })).length, 8)
+
+  // Three decimals are stored; "12." is still being typed until the field is left.
+  assert.deepEqual(live({ cost: '1.234' }), {})
+  assert.ok(live({ cost: '1.2345' }).cost)
+  assert.ok(live({ cost: '1000000000' }).cost)
+  assert.equal(live({ cost: '12.' }).cost, undefined)
+  assert.ok(live({ cost: '12.' }, { left: ['cost'] }).cost)
+  // 100 bytes: 51 Arabic letters are too long.
+  assert.ok(live({ customerName: 'ش'.repeat(51) }).customerName)
+
+  const dates = { originatorDate: '2026-02-02', managerDate: '2026-02-01' }
+  assert.deepEqual(live(dates), {})
+  assert.match(live(dates, { left: ['managerDate'] }).managerDate, /originator date/)
+  assert.ok(live({ originatorDate: '0202-01-01' }, { left: ['originatorDate'] }).originatorDate)
+  const future = { trialDate: '2999-01-01' }
+  assert.ok(validateSections(TRIAL, { ...blankForm(TRIAL), ...future }, TRIAL.sections).trialDate)
+  assert.ok(TOOL_TRIAL.check({ ...blankForm(TOOL_TRIAL), ...future }).trialDate)
+
+  // A rule across two fields waits for the second one.
+  const tool = requestSections(TOOL_TRIAL)
+  const reason = (left) => live({}, { left }, TOOL_TRIAL, tool).trialReason
+  assert.equal(reason(['trialReason']), undefined)
+  assert.ok(reason(['trialReason', 'otherReason']))
+  assert.ok(
+    live({ evidence: { VISUAL: { remarks: 'ش'.repeat(251), files: [] } } }, {}, TOOL_TRIAL, tool)
+      .evidence,
+  )
+  // Sections the user may not edit are never marked.
+  assert.deepEqual(live({ rmUsed: 'x' }), {})
+})
+
+test('a problem named by the server lands on its field, other refusals keep their message', () => {
+  const failure = (code, field) =>
+    fieldFailure({ code, details: [{ field, message: 'm' }] }).details
+  assert.deepEqual(failure('VALIDATION_ERROR', 'materials.0.kg'), [
+    { field: 'materials', message: 'm' },
+  ])
+  assert.deepEqual(failure('SECTION_LOCKED', 'machine'), [])
+  assert.equal(serverFields(TOOL_TRIAL).materials.step, 2)
+})
+
 test('tool trial: samples, cost and reason rules', () => {
   const form = {
     ...blankForm(TOOL_TRIAL),
@@ -125,6 +184,11 @@ test('tool trial: samples, cost and reason rules', () => {
   assert.ok(TOOL_TRIAL.check(form).trialReason)
   assert.equal(TOOL_TRIAL.check({ ...form, otherReason: 'Audit' }).trialReason, undefined)
   assert.ok(TOOL_TRIAL.check({ ...form, labSamples: '0', customerSamples: '0' }).labSamples)
+  const lookups = { products: [{ value: 'P', weight: 0.0123 * 1000 + 0.00001 }] }
+  assert.equal(TOOL_TRIAL.react('productCode', 'P', form, lookups).standardWeight, '12.3')
+  assert.equal(TOOL_TRIAL.submitCheck(form).name, 'materials')
+  const materials = [{ type: 'RM', item: 'RM1' }]
+  assert.equal(TOOL_TRIAL.submitCheck({ ...form, materials }), null)
 })
 
 test('tool trial: the first material line of each type stays', () => {
@@ -140,7 +204,7 @@ test('tool trial: the first material line of each type stays', () => {
     { item: '', dosage: '', kg: '5' },
     { item: 'A', dosage: '101', kg: '' },
   ])
-  assert.ok(noItem && tooMuch)
+  assert.ok(noItem.item && !noItem.kg && tooMuch.dosage && !tooMuch.item)
 })
 
 test('a body holds the answers of the given sections only, never files or server fields', () => {
@@ -263,6 +327,11 @@ test('files: types and size are checked before the upload', () => {
   assert.equal(acceptFiles([upload('a.exe')]).kept.length, 0)
   assert.match(acceptFiles([large, upload('c.txt')]).problem, /10 MB/)
   assert.ok(acceptFiles([upload('a.pdf')], true).problem)
+  assert.match(acceptFiles([{ ...upload('a.pdf'), sizeBytes: 0 }]).problem, /empty/)
+  assert.ok(acceptFiles([upload('pdf')]).problem)
+  assert.ok(acceptFiles([upload(`${'ش'.repeat(100)}.pdf`)]).problem)
+  const many = acceptFiles(Array.from({ length: 21 }, (_, i) => upload(`${i}.pdf`)))
+  assert.deepEqual([many.kept.length, /20 files/.test(many.problem)], [20, true])
   // A saved file is never refused.
   assert.equal(acceptFiles([{ fileId: '1', fileName: 'old.tif' }]).kept.length, 1)
 })
@@ -350,9 +419,11 @@ test('consumption: actual quantities survive a later save of the form', async ()
     const open = await first(other, { status: 'INPROCESS' })
     assert.deepEqual((await other.saveConsumption(open.id, [row])).consumption, [row])
   }
-  assert.ok(rowError({ ...row, code: '' }, false))
-  assert.ok(rowError({ ...row, quantity: '' }, false))
-  assert.equal(rowError(row, false), '')
+  assert.ok(rowErrors({ ...row, code: '' }, false).missing.code)
+  assert.ok(rowErrors({ ...row, quantity: '' }, false).missing.quantity)
+  assert.ok(rowErrors({ ...row, code: 'x'.repeat(200) }, false).wrong.code)
+  assert.ok(hasProblem({ actualKg: '1.2345', comments: '' }, true))
+  assert.equal(hasProblem(row, false), false)
 })
 
 test('dashboard figures agree with each other and leave out forms the user cannot view', async () => {

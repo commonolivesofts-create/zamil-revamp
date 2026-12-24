@@ -104,7 +104,6 @@ export const VALIDATION = defineForm({
     equipment: {
       kind: 'choice',
       label: 'Validation equipment',
-      noun: 'the equipment to validate',
       required: true,
       options: EQUIPMENT_OPTIONS,
     },

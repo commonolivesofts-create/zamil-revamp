@@ -16,11 +16,11 @@ import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
 import '@/styles/quality-technical.css'
 import { QT_BREADCRUMB, permissionOf, reportPath } from './qtConfig.js'
-import { EMPTY_ROW, consumptionRows, isBlankRow, rowError } from './consumption.js'
+import { EMPTY_ROW, consumptionRows, hasProblem, isBlankRow, rowErrors } from './consumption.js'
+import { NumberInput } from './QtInputs.jsx'
 import { headlineOf, reference } from './qtSpec.js'
 
 const TITLE = 'Material consumption report'
-const NUMBER = /^\d*(\.\d*)?$/
 
 export default function QtConsumptionPage({ spec, service }) {
   const { recordId } = useParams()
@@ -53,6 +53,9 @@ function ConsumptionEditor({ spec, service, record: initial, lookups }) {
   const fixed = spec.consumption === 'lines'
   const [leaving, setLeaving] = useState(null)
   const [checked, setChecked] = useState(false)
+  // The row being typed in: what it still misses shows once it was left.
+  const [current, setCurrent] = useState(-1)
+  const [typed, setTyped] = useState({})
   const recordPath = `${spec.path}/${initial.id}`
   const editor = useRecruitmentForm({
     basePath: spec.path,
@@ -72,7 +75,7 @@ function ConsumptionEditor({ spec, service, record: initial, lookups }) {
     })
   const save = () => {
     setChecked(true)
-    if (rows.some((row) => rowError(row, fixed))) {
+    if (rows.some((row) => hasProblem(row, fixed))) {
       editor.reject(0, 'Review the highlighted fields.')
       return
     }
@@ -94,27 +97,50 @@ function ConsumptionEditor({ spec, service, record: initial, lookups }) {
     )
   }
   const leave = (path) => (dirty ? setLeaving(path) : navigate(path))
-  const cell = (row, index, key, label, { numeric = false, error } = {}) => (
-    <td data-label={label}>
-      <input
-        className="ux-input zrv-hr-input"
-        aria-label={`${label}, line ${index + 1}`}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `qt-use-${index}` : undefined}
-        inputMode={numeric ? 'decimal' : undefined}
-        maxLength={numeric ? 15 : 200}
-        value={row[key]}
-        onChange={(event) => {
-          if (!numeric || NUMBER.test(event.target.value)) update(index, key, event.target.value)
-        }}
-      />
-      {error && (
-        <small id={`qt-use-${index}`} className="zrv-auth-field-error">
-          {error}
-        </small>
-      )}
-    </td>
-  )
+  const errorOf = (row, index, key) => {
+    if (locked) return ''
+    if (typed.message && typed.index === index && typed.key === key) return typed.message
+    const { wrong, missing } = rowErrors(row, fixed)
+    return wrong[key] || (checked || current !== index ? missing[key] : '')
+  }
+  const cell = (row, index, key, label, numeric = false) => {
+    const error = errorOf(row, index, key)
+    const errorId = `qt-use-${index}-${key}`
+    const props = {
+      className: 'ux-input zrv-hr-input',
+      'aria-label': `${label}, line ${index + 1}`,
+      'aria-invalid': error ? true : undefined,
+      'aria-describedby': error ? errorId : undefined,
+      value: row[key],
+    }
+    return (
+      <td data-label={label}>
+        {numeric ? (
+          <NumberInput
+            {...props}
+            onChange={(value) => update(index, key, value)}
+            onProblem={(message) => setTyped({ index, key, message })}
+          />
+        ) : (
+          <input
+            {...props}
+            onChange={(event) => update(index, key, event.target.value.replaceAll('\t', ' '))}
+          />
+        )}
+        {error && (
+          <small id={errorId} className="zrv-auth-field-error">
+            {error}
+          </small>
+        )}
+      </td>
+    )
+  }
+  const focus = (index) => ({
+    onFocus: () => setCurrent(index),
+    onBlur: (event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setCurrent(-1)
+    },
+  })
   const columns = fixed
     ? ['Type', 'Item', 'Description', 'Dosage %', 'Planned KG', 'Actual KG', 'Comments']
     : ['Material code', 'Description', 'Quantity', 'Remarks', '']
@@ -181,28 +207,21 @@ function ConsumptionEditor({ spec, service, record: initial, lookups }) {
                 </thead>
                 <tbody>
                   {rows.map((row, index) => {
-                    const error = checked ? rowError(row, fixed) : ''
-                    const codeMissing = !fixed && error && !row.code.trim()
                     return fixed ? (
-                      <tr key={index}>
+                      <tr key={index} {...focus(index)}>
                         <td data-label="Type">{row.type}</td>
                         <td data-label="Item">{row.item}</td>
                         <td data-label="Description">{row.description || '—'}</td>
                         <td data-label="Dosage %">{row.dosage || '—'}</td>
                         <td data-label="Planned KG">{row.kg || '—'}</td>
-                        {cell(row, index, 'actualKg', 'Actual KG', { numeric: true, error })}
+                        {cell(row, index, 'actualKg', 'Actual KG', true)}
                         {cell(row, index, 'comments', 'Comments')}
                       </tr>
                     ) : (
-                      <tr key={index}>
-                        {cell(row, index, 'code', 'Material code', {
-                          error: codeMissing ? error : '',
-                        })}
+                      <tr key={index} {...focus(index)}>
+                        {cell(row, index, 'code', 'Material code')}
                         {cell(row, index, 'description', 'Description')}
-                        {cell(row, index, 'quantity', 'Quantity', {
-                          numeric: true,
-                          error: codeMissing ? '' : error,
-                        })}
+                        {cell(row, index, 'quantity', 'Quantity', true)}
                         {cell(row, index, 'remarks', 'Remarks')}
                         <td>
                           <button
