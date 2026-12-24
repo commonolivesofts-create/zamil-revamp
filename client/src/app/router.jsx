@@ -60,6 +60,11 @@ import {
   AppraisalReportPage,
   RewardPage,
   ThDashboardPage,
+  AttDashboardPage,
+  AttEmployeesPage,
+  AttAbsencePage,
+  AttTimesheetPage,
+  AttAlertsPage,
   ThCatalogPage,
   ThCalendarPage,
   ThRequestsPage,
@@ -427,6 +432,31 @@ export const router = createBrowserRouter([
                     path: 'hr/talent-management/reward-nomination/:nominationId',
                     handle: { routeId: 'hr-reward-record' },
                     element: <RewardPage />,
+                  },
+                  {
+                    path: 'hr/attendance',
+                    handle: { routeId: 'att-dashboard' },
+                    element: <AttDashboardPage />,
+                  },
+                  {
+                    path: 'hr/attendance/employee-details',
+                    handle: { routeId: 'att-employee-details' },
+                    element: <AttEmployeesPage />,
+                  },
+                  {
+                    path: 'hr/attendance/absence',
+                    handle: { routeId: 'att-absence' },
+                    element: <AttAbsencePage />,
+                  },
+                  {
+                    path: 'hr/attendance/timesheet',
+                    handle: { routeId: 'att-timesheet' },
+                    element: <AttTimesheetPage />,
+                  },
+                  {
+                    path: 'hr/attendance/alerts-exceptions',
+                    handle: { routeId: 'att-alerts' },
+                    element: <AttAlertsPage />,
                   },
                   {
                     path: 'hr/training-hub',

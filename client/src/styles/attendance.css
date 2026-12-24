@@ -1,0 +1,108 @@
+/* Attendance (merged module): only what the HR (zrv-hr / zrv-ir) and Talent dashboard (td-)
+   classes do not cover. Theme variables only; every class is prefixed att-. */
+
+.att-page .att-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* CI3: punch outside the shift and absence without permission in red. */
+.att-text-danger {
+  color: var(--td-bad, #dc2626);
+  font-weight: 600;
+}
+
+/* Dashboard */
+.att-dash-ring {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.att-dash-ring small {
+  color: var(--td-sub);
+  max-width: 260px;
+}
+.att-empty {
+  margin: 0;
+  color: var(--td-mute);
+}
+.att-ok {
+  color: var(--td-good);
+}
+.att-warn {
+  color: var(--td-wait);
+}
+
+.att-checklist,
+.att-rank,
+.att-depts,
+.att-skel {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.att-checklist__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: var(--td-ink);
+  text-decoration: none;
+}
+a.att-checklist__row:hover,
+a.att-checklist__row:focus-visible {
+  background: var(--td-line);
+}
+.att-checklist__text {
+  display: grid;
+  min-width: 0;
+}
+.att-checklist__text small,
+.att-rank__name small {
+  color: var(--td-mute);
+}
+
+.att-rank li,
+.att-depts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  color: var(--td-ink);
+}
+.att-rank__name {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.att-depts {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px 24px;
+  margin-top: 12px;
+}
+.att-depts li > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.att-rank__bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--td-line);
+  overflow: hidden;
+}
+.att-rank__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--a, var(--td-brand));
+}

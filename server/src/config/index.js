@@ -177,6 +177,28 @@ const envSchema = Joi.object({
     .message('TRAINING_HUB_EMPLOYEE_SQL must be a SELECT')
     .when('TRAINING_HUB_FUSION_MODE', { is: 'sql', then: Joi.required() }),
 
+  // Attendance merged module (/api/v1/attendance). Off until cutover; the standalone attendance/
+  // app keeps serving users meanwhile. XX_DIGI_* tables are read on the main pools.
+  ATTENDANCE_MODULE_ENABLED: Joi.boolean().default(false),
+  ATTENDANCE_DB_SCHEMA: Joi.string()
+    .trim()
+    .uppercase()
+    .pattern(/^[A-Z][A-Z0-9_$#]{0,127}$/)
+    .empty('')
+    .default(null),
+  // EBS data comes from the ADW mirror tables only: a direct EBS connection needs Oracle Thick
+  // mode, which is process-wide and is never enabled in this server (decision D4-B).
+  ATTENDANCE_EBS_SOURCE: Joi.string()
+    .trim()
+    .lowercase()
+    .valid('adw')
+    .empty('')
+    .default('adw')
+    .messages({
+      'any.only':
+        'ATTENDANCE_EBS_SOURCE must be "adw": the main server reads EBS only through the ADW mirror tables (Thin mode); "ebs" is supported only by the standalone attendance app',
+    }),
+
   ORACLE_USER: requiredOutsideTest(Joi.string()),
   ORACLE_PASSWORD: requiredOutsideTest(Joi.string()),
   ORACLE_WALLET_DIR: requiredOutsideTest(Joi.string()),
@@ -514,6 +536,11 @@ export function loadConfig(env) {
         maxDrop: value.TRAINING_HUB_FUSION_SYNC_MAX_DROP,
         employeeSql: value.TRAINING_HUB_EMPLOYEE_SQL ?? null,
       }),
+    }),
+    attendance: Object.freeze({
+      enabled: value.ATTENDANCE_MODULE_ENABLED,
+      dbSchema: value.ATTENDANCE_DB_SCHEMA,
+      ebsSource: value.ATTENDANCE_EBS_SOURCE,
     }),
     sickLeave: Object.freeze({
       hrResourceKey: value.SICK_LEAVE_HR_RESOURCE_KEY || null,

@@ -212,6 +212,12 @@ test('only pages backed by a working backend contract are implemented; no placeh
       'th-setup',
       'th-reports',
       'th-audit',
+      // Attendance merged module, switched by VITE_FEATURE_ATTENDANCE_MODULE.
+      'att-dashboard',
+      'att-employee-details',
+      'att-absence',
+      'att-timesheet',
+      'att-alerts',
       // Workflow Manager V2 (wf2.test.mjs), switched by VITE_FEATURE_WORKFLOW_MANAGER_V2.
       'wf2-worklist',
       'wf2-request',
@@ -251,6 +257,7 @@ test('only pages backed by a working backend contract are implemented; no placeh
           'VITE_FEATURE_HR_SALARY_CERTIFICATE',
           'VITE_FEATURE_WORKFLOW_MANAGER_V2',
           'VITE_FEATURE_TRAINING_HUB_MODULE',
+          'VITE_FEATURE_ATTENDANCE_MODULE',
         ].includes(route.enabledBy?.env),
       ),
     'the HR onboarding and employee services pages are unavailable only because their switch is off',

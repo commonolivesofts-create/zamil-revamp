@@ -1132,6 +1132,36 @@ const TRAINING_HUB_ROUTES = [
   th('th-reports', '/reports', 'Training reports', 'chart-column'),
   th('th-audit', '/audit', 'Training audit log', 'scroll-text', 'AUDIT:VIEW'),
 ]
+// Attendance merged module (Attendance merge, Phase 2): React routes on /api/v1/attendance behind
+// VITE_FEATURE_ATTENDANCE_MODULE (unset in these tests, so not implemented).
+const att = (id, path, label, icon, permission, extra = {}) => ({
+  id,
+  path: `/hr/attendance${path}`,
+  label,
+  icon,
+  section: HR,
+  subgroup: 'hr-attendance',
+  permission: `ATTENDANCE.${permission}`,
+  requiresMfa: false,
+  implemented: false,
+  enabledBy: { env: 'VITE_FEATURE_ATTENDANCE_MODULE' },
+  ...extra,
+})
+const ATTENDANCE_ROUTES = [
+  att('att-dashboard', '', 'Attendance dashboard', 'layout-dashboard', 'DASHBOARD:VIEW', {
+    exact: true,
+  }),
+  att(
+    'att-employee-details',
+    '/employee-details',
+    'Employee details',
+    'id-card',
+    'EMPLOYEE_DETAILS:VIEW',
+  ),
+  att('att-absence', '/absence', 'Absence', 'calendar-x', 'ABSENCES:VIEW'),
+  att('att-timesheet', '/timesheet', 'Timesheet', 'clock', 'TIMESHEET:VIEW'),
+  att('att-alerts', '/alerts-exceptions', 'Alerts & exceptions', 'triangle-alert', 'ALERTS:VIEW'),
+]
 const EXPECTED_ROUTES = [
   PRE_REGISTRY_ROUTES[0],
   NOTIFICATIONS_ROUTE,
@@ -1146,6 +1176,7 @@ const EXPECTED_ROUTES = [
   HR_SURVEY_FORM_ROUTE,
   ...HR_SALARY_CERTIFICATE_ROUTES,
   ...TRAINING_HUB_ROUTES,
+  ...ATTENDANCE_ROUTES,
   ...WORKFLOW_MANAGER_ROUTES,
   ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
@@ -1161,6 +1192,7 @@ const CONTRACTOR_REGISTRATION_LINK = {
   implemented: false,
   permission: 'ATTENDANCE.HUB:VIEW',
   requiresMfa: false,
+  replacedBy: { env: 'VITE_FEATURE_ATTENDANCE_MODULE' },
 }
 // External hubs are navigation links only (no route); their address comes from the environment (unset in tests).
 const EXTERNAL_HUBS = [
@@ -1214,6 +1246,7 @@ const EXTERNAL_HUBS = [
     implemented: false,
     permission: 'ATTENDANCE.HUB:VIEW',
     requiresMfa: false,
+    replacedBy: { env: 'VITE_FEATURE_ATTENDANCE_MODULE' },
   },
 ]
 const EXPECTED_NAVIGATION = [
@@ -1221,6 +1254,7 @@ const EXPECTED_NAVIGATION = [
     0,
     -(
       TRAINING_HUB_ROUTES.length +
+      ATTENDANCE_ROUTES.length +
       WORKFLOW_MANAGER_ROUTES.length +
       WORKFLOW_MANAGER_V2_ROUTES.length +
       PRE_REGISTRY_ROUTES.length -
@@ -1232,6 +1266,7 @@ const EXPECTED_NAVIGATION = [
   ...EXTERNAL_HUBS.slice(0, 3),
   ...TRAINING_HUB_ROUTES,
   ...EXTERNAL_HUBS.slice(3),
+  ...ATTENDANCE_ROUTES,
   ...WORKFLOW_MANAGER_ROUTES,
   ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
@@ -1300,10 +1335,18 @@ test('the derived routes, sections and permission names match the active modules
           order: 250,
         },
         {
+          id: 'hr-attendance',
+          label: 'Attendance',
+          icon: 'calendar-clock',
+          description: 'Attendance overview, timesheets, absence and exceptions',
+          order: 275,
+        },
+        {
           id: EMPLOYEE_SERVICES,
           label: 'Employee Services',
           icon: 'briefcase-business',
-          description: 'Personal status, transfers, contractor registration, leave, ideas and clearance',
+          description:
+            'Personal status, transfers, contractor registration, leave, ideas and clearance',
           order: 300,
         },
         {

@@ -336,6 +336,18 @@ export function RouteContentErrorBoundary() {
   }
   return <GlobalErrorScreen inline onRetry={retry} />
 }
+// Attendance (merged module; routes exist only while VITE_FEATURE_ATTENDANCE_MODULE is on).
+export const AttDashboardPage = lazy(
+  () => import('@/features/attendance/pages/AttDashboardPage.jsx'),
+)
+export const AttEmployeesPage = lazy(
+  () => import('@/features/attendance/pages/AttEmployeesPage.jsx'),
+)
+export const AttAbsencePage = lazy(() => import('@/features/attendance/pages/AttAbsencePage.jsx'))
+export const AttTimesheetPage = lazy(
+  () => import('@/features/attendance/pages/AttTimesheetPage.jsx'),
+)
+export const AttAlertsPage = lazy(() => import('@/features/attendance/pages/AttAlertsPage.jsx'))
 // Training Hub (merged module; routes exist only while VITE_FEATURE_TRAINING_HUB_MODULE is on).
 export const ThDashboardPage = lazy(
   () => import('@/features/training-hub/pages/ThDashboardPage.jsx'),
