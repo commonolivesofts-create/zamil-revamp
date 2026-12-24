@@ -4,8 +4,8 @@
 // written only here and left out of the EBS -> ADW mirror sync). Their names come from ebsSource;
 // the EBS objects are never named. Ids are identity columns (RETURNING ... INTO), not MAX + 1
 // (server/database-changes/20261224_attendance_contractors_adw). Every write runs in db.tx();
-// read-then-write rules (unique contractor number, next employee number, delete refused while
-// employees remain) lock the rows they depend on first.
+// read-then-write rules (unique contractor number, next employee number, delete and
+// number change refused while employees remain) lock the rows they depend on first.
 import oracledb from 'oracledb';
 
 import { AppError } from '../../../shared/errors/AppError.js';
@@ -107,6 +107,19 @@ export function contractorRepository(db, ebs) {
    */
   const lockWriters = () => db.execute(`LOCK TABLE ${CONTRACTOR} IN SHARE ROW EXCLUSIVE MODE`);
 
+  /** Employees that only this contractor row's number links to (no other row shares the number). */
+  const dependentEmployees = async (conNumber, id) => {
+    const [row] = await db.query(
+      'low',
+      `SELECT COUNT(1) AS TOTAL FROM ${EMPLOYEE} e
+        WHERE e.CON_NUMBER = TO_NUMBER(:conNumber)
+          AND NOT EXISTS (SELECT 1 FROM ${CONTRACTOR} c
+                           WHERE c.CON_NUMBER = e.CON_NUMBER AND c.CON_ID <> :id)`,
+      { conNumber, id },
+    );
+    return num(row?.TOTAL) ?? 0;
+  };
+
   const numberTaken = async (conNumber, exceptId) => {
     const [row] = await db.query(
       'low',
@@ -173,11 +186,19 @@ export function contractorRepository(db, ebs) {
         const current = await lockById(id);
         // Checked only when the number changes: legacy rows that share a number stay editable
         // (CI3 refused every edit of them).
-        if (
-          !sameNumber(current.conNumber, input.conNumber) &&
-          (await numberTaken(input.conNumber, id))
-        )
-          throw fieldError('conNumber', DUPLICATE_NUMBER);
+        if (!sameNumber(current.conNumber, input.conNumber)) {
+          if (await numberTaken(input.conNumber, id))
+            throw fieldError('conNumber', DUPLICATE_NUMBER);
+          // Employees carry the contractor's number: changing it would orphan them (CI3 allowed it).
+          const employees = await dependentEmployees(current.conNumber, id);
+          if (employees > 0) {
+            throw new AppError(
+              409,
+              'INVALID_STATE',
+              `The Contractor Number cannot be changed: this contractor still has ${employees} employee${employees === 1 ? '' : 's'}. Delete or move ${employees === 1 ? 'that employee' : 'those employees'} first.`,
+            );
+          }
+        }
         const columns = [
           [
             'CON_NUMBER',
@@ -220,15 +241,7 @@ export function contractorRepository(db, ebs) {
         // Also serialises deletes of rows that share a legacy duplicate number.
         await lockWriters();
         const current = await lockById(id);
-        const [row] = await db.query(
-          'low',
-          `SELECT COUNT(1) AS TOTAL FROM ${EMPLOYEE} e
-            WHERE e.CON_NUMBER = TO_NUMBER(:conNumber)
-              AND NOT EXISTS (SELECT 1 FROM ${CONTRACTOR} c
-                               WHERE c.CON_NUMBER = e.CON_NUMBER AND c.CON_ID <> :id)`,
-          { conNumber: current.conNumber, id },
-        );
-        const employees = num(row?.TOTAL) ?? 0;
+        const employees = await dependentEmployees(current.conNumber, id);
         if (employees > 0) {
           throw new AppError(
             409,

@@ -662,3 +662,26 @@ test('contractor routes exist only with ATTENDANCE_CONTRACTORS_ENABLED', () => {
   assert.equal(createAttendanceServices(db).contractors, null);
   assert.ok(createAttendanceServices(db, { contractors: true }).contractors.contractors);
 });
+
+test('contractor number change is refused (409) while employees remain, allowed without', async () => {
+  let employees = 1;
+  const { db, statements, events } = scriptedDb(({ sql }) => {
+    if (sql.includes('XX_CON_EMPLOYEE_INFO e')) return { rows: [{ TOTAL: employees }] };
+    if (sql.startsWith('SELECT COUNT(1)')) return { rows: [{ TOTAL: 0 }] };
+    if (sql.startsWith('SELECT')) return { rows: [{ CON_ID: 11, CON_NUMBER: '30000' }] };
+    return { rowsAffected: 1 };
+  });
+  const repo = contractorRepository(db, ebs);
+  await assert.rejects(repo.update(11, { conNumber: '30001' }, '42'), (err) => {
+    assert.equal(err.statusCode, 409);
+    assert.match(err.message, /cannot be changed: this contractor still has 1 employee\. Delete/);
+    return true;
+  });
+  assert.ok(!statements.some((s) => s.sql.startsWith('UPDATE')));
+  assert.deepEqual(events, ['rollback']);
+
+  employees = 0;
+  assert.equal((await repo.update(11, { conNumber: '30001' }, '42')).changed, true);
+  assert.ok(statements.some((s) => s.sql.startsWith('UPDATE XX_CONTRACTOR_INFO')));
+  assert.deepEqual(events, ['rollback', 'commit']);
+});
