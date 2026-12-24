@@ -348,6 +348,35 @@ export const AttTimesheetPage = lazy(
   () => import('@/features/attendance/pages/AttTimesheetPage.jsx'),
 )
 export const AttAlertsPage = lazy(() => import('@/features/attendance/pages/AttAlertsPage.jsx'))
+export const AttLeaveRequestsPage = lazy(
+  () => import('@/features/attendance/pages/AttLeaveRequestsPage.jsx'),
+)
+export const AttManagerPage = lazy(() => import('@/features/attendance/pages/AttManagerPage.jsx'))
+export const AttAttendanceCardPage = lazy(
+  () => import('@/features/attendance/pages/AttAttendanceCardPage.jsx'),
+)
+export const AttPayrollFilePage = lazy(
+  () => import('@/features/attendance/pages/AttPayrollFilePage.jsx'),
+)
+export const AttInterfacePage = lazy(
+  () => import('@/features/attendance/pages/AttInterfacePage.jsx'),
+)
+export const AttFunctionFeaturePage = lazy(
+  () => import('@/features/attendance/pages/AttFunctionFeaturePage.jsx'),
+)
+export const AttShiftsPage = lazy(() => import('@/features/attendance/pages/AttShiftsPage.jsx'))
+export const AttSubShiftsPage = lazy(
+  () => import('@/features/attendance/pages/AttSubShiftsPage.jsx'),
+)
+export const AttShiftWeekPage = lazy(
+  () => import('@/features/attendance/pages/AttShiftWeekPage.jsx'),
+)
+export const AttTimetablePage = lazy(
+  () => import('@/features/attendance/pages/AttTimetablePage.jsx'),
+)
+export const AttOccasionsPage = lazy(
+  () => import('@/features/attendance/pages/AttOccasionsPage.jsx'),
+)
 // Training Hub (merged module; routes exist only while VITE_FEATURE_TRAINING_HUB_MODULE is on).
 export const ThDashboardPage = lazy(
   () => import('@/features/training-hub/pages/ThDashboardPage.jsx'),

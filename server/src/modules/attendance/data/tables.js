@@ -14,6 +14,7 @@ const ADW_TABLES = Object.freeze({
   timetable: 'XX_DIGI_TIMETABLE_PR',
   shift: 'XX_DIGI_SHIFT_PR',
   shiftDetail: 'XX_DIGI_SHIFT_PR_DTL',
+  pyrlFileAdj: 'XX_DIGI_ATT_PYRL_FILE_ADJ',
 });
 
 /** Normalises and checks the owning schema name (configuration, but still never trusted raw). */

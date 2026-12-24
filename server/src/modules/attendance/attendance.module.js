@@ -6,11 +6,23 @@ import {
 import { createAttendanceRouter } from './attendance.routes.js';
 import { absenceRepository } from './data/absences.repository.js';
 import { alertsRepository } from './data/alerts.repository.js';
+import { attendanceCardRepository } from './data/attendanceCard.repository.js';
 import { createAttendanceDb } from './data/attendance.db.js';
 import { cachedDashboardRepository, dashboardRepository } from './data/dashboard.repository.js';
 import { ebsSource } from './data/ebsSource.js';
 import { employeeRepository } from './data/employees.repository.js';
+import { leaveRequestsRepository } from './data/leaveRequests.repository.js';
+import { managerRepository } from './data/manager.repository.js';
+import { payrollRepository } from './data/payroll.repository.js';
+import { processingRepository } from './data/processing.repository.js';
+import { occasionListRepository, occasionRepository } from './data/occasions.repository.js';
+import {
+  shiftDetailListRepository,
+  shiftListRepository,
+  shiftRepository,
+} from './data/shifts.repository.js';
 import { timesheetRepository } from './data/timesheet.repository.js';
+import { timetableListRepository, timetableRepository } from './data/timetables.repository.js';
 
 /**
  * The attendance services over one db handle. The dashboard is wrapped in its 60 s cache;
@@ -19,9 +31,24 @@ import { timesheetRepository } from './data/timesheet.repository.js';
  * @param {{ ebsSource?: string, schema?: string|null }} [options]
  */
 export function createAttendanceServices(db, { ebsSource: mode = 'adw', schema = null } = {}) {
+  const ebs = ebsSource(mode, schema);
   return Object.freeze({
     db,
-    ebs: ebsSource(mode, schema),
+    ebs,
+    leave: leaveRequestsRepository(db),
+    attendanceCard: attendanceCardRepository(db),
+    processing: processingRepository(db),
+    payroll: payrollRepository(db),
+    manager: managerRepository(db, ebs),
+    setup: Object.freeze({
+      shifts: shiftRepository(db),
+      shiftList: shiftListRepository(db),
+      shiftWeekList: shiftDetailListRepository(db),
+      timetables: timetableRepository(db),
+      timetableList: timetableListRepository(db),
+      occasions: occasionRepository(db),
+      occasionList: occasionListRepository(db),
+    }),
     employees: employeeRepository(db),
     absences: absenceRepository(db),
     timesheet: timesheetRepository(db),
@@ -39,7 +66,7 @@ export function createAttendanceServices(db, { ebsSource: mode = 'adw', schema =
  */
 export function registerAttendanceRoutes(router, appConfig, deps, shared) {
   if (!appConfig.attendance?.enabled && !deps.attendanceServices) return null;
-  const { db = {}, authenticate, authorize, auditService } = shared;
+  const { db = {}, authenticate, authorize, authorizationService, auditService } = shared;
   const schema = appConfig.attendance?.dbSchema ?? null;
   const services =
     deps.attendanceServices ??
@@ -56,7 +83,13 @@ export function registerAttendanceRoutes(router, appConfig, deps, shared) {
 
   router.use(
     '/attendance',
-    createAttendanceRouter({ services, authenticate, authorize, auditService }),
+    createAttendanceRouter({
+      services,
+      authenticate,
+      authorize,
+      authorizationService,
+      auditService,
+    }),
   );
   return services;
 }

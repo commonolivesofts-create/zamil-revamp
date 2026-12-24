@@ -1080,6 +1080,8 @@ test('detail pages are guarded like their list but never listed or searchable', 
         'hr-warning-letter-record',
         'th-request-new',
         'th-request',
+        'att-shift-week-manage',
+        'att-shift-week',
       ].map((id) => [id, 'human-resources']),
       ...[
         'workflow-form-new',

@@ -56,6 +56,22 @@ export default defineModule({
           order: 145,
           replacedBy: REPLACED_BY,
         },
+        // Manager View: HUB:VIEW plus "manages someone" (checked by the server, 403 otherwise).
+        page({
+          id: 'att-manager',
+          path: '/hr/attendance/manager',
+          title: 'Manager View',
+          icon: 'users-round',
+          order: 607,
+        }),
+        // Function & Feature: static roadmap catalogue (CI3 /function_feature), HUB:VIEW only.
+        page({
+          id: 'att-function-feature',
+          path: '/hr/attendance/function-feature',
+          title: 'Function & Features',
+          icon: 'layers',
+          order: 633,
+        }),
       ],
     },
     {
@@ -79,6 +95,15 @@ export default defineModule({
       name: 'Leave & Requests',
       description: 'Leave requests of every employee.',
       actions: ['VIEW'],
+      navigation: [
+        page({
+          id: 'att-leave-requests',
+          path: '/hr/attendance/leave-requests',
+          title: 'Leave Requests',
+          icon: 'calendar-check',
+          order: 606,
+        }),
+      ],
     },
     {
       code: 'SHIFTS',
@@ -86,6 +111,39 @@ export default defineModule({
       description:
         'Shift setup. MANAGE adds, changes and deletes shifts and their weekly details; EXPORT downloads the list.',
       actions: ['VIEW', 'MANAGE', 'EXPORT'],
+      navigation: [
+        page({
+          id: 'att-shifts',
+          path: '/hr/attendance/shifts',
+          title: 'Shifts',
+          icon: 'clock',
+          order: 620,
+        }),
+        page({
+          id: 'att-sub-shifts',
+          path: '/hr/attendance/shift-details',
+          title: 'Sub Shifts',
+          icon: 'layers',
+          order: 621,
+          exact: true,
+        }),
+        page({
+          id: 'att-shift-week-manage',
+          path: '/hr/attendance/shift-details/manage',
+          title: 'Manage sub shifts',
+          icon: 'layers',
+          order: 622,
+          hidden: true,
+        }),
+        page({
+          id: 'att-shift-week',
+          path: '/hr/attendance/shift-details/:uuid',
+          title: 'Shift weekly times',
+          icon: 'layers',
+          order: 623,
+          hidden: true,
+        }),
+      ],
     },
     {
       code: 'TIMETABLES',
@@ -93,6 +151,15 @@ export default defineModule({
       description:
         'Employee timetables. MANAGE adds, changes and deletes them; EXPORT downloads the list.',
       actions: ['VIEW', 'MANAGE', 'EXPORT'],
+      navigation: [
+        page({
+          id: 'att-timetable',
+          path: '/hr/attendance/timetable',
+          title: 'Timetable',
+          icon: 'calendar-range',
+          order: 624,
+        }),
+      ],
     },
     {
       code: 'OCCASIONS',
@@ -100,6 +167,15 @@ export default defineModule({
       description:
         'Public holidays and occasions. MANAGE adds, changes and deletes them; EXPORT downloads the list.',
       actions: ['VIEW', 'MANAGE', 'EXPORT'],
+      navigation: [
+        page({
+          id: 'att-occasions',
+          path: '/hr/attendance/occasions',
+          title: 'Occasions',
+          icon: 'party-popper',
+          order: 625,
+        }),
+      ],
     },
     {
       code: 'DAILY_ATTENDANCE',
@@ -157,6 +233,25 @@ export default defineModule({
       name: 'Attendance Card',
       description: 'Attendance card report. UPLOAD imports punch files (Attendance Interface).',
       actions: ['VIEW', 'EXPORT', 'UPLOAD'],
+      navigation: [
+        page({
+          id: 'att-attendance-card',
+          path: '/hr/attendance/attendance-card',
+          title: 'Attendance Card',
+          icon: 'id-card',
+          order: 630,
+        }),
+        // CI3 showed Interface for UPLOAD or PROCESSING:RUN; the registry has no "any of", so the
+        // page needs UPLOAD and PROCESSING:RUN alone runs from the Attendance Card button.
+        page({
+          id: 'att-interface',
+          path: '/hr/attendance/interface',
+          title: 'Attendance Interface',
+          icon: 'upload',
+          order: 632,
+          requiredAction: 'UPLOAD',
+        }),
+      ],
     },
     {
       code: 'TIMESHEET',
@@ -178,6 +273,15 @@ export default defineModule({
       name: 'Payroll File',
       description: 'Payroll figures. ADJUST saves payroll adjustments.',
       actions: ['VIEW', 'EXPORT', 'ADJUST'],
+      navigation: [
+        page({
+          id: 'att-payroll-file',
+          path: '/hr/attendance/payroll-file',
+          title: 'Payroll File',
+          icon: 'banknote',
+          order: 631,
+        }),
+      ],
     },
     {
       code: 'PROCESSING',

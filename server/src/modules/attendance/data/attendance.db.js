@@ -7,6 +7,9 @@ import oracledb from 'oracledb';
 
 import { attendanceTables } from './tables.js';
 
+/** Rows per round trip for report-pool reads (exports). */
+const EXPORT_FETCH_ARRAY_SIZE = 1000;
+
 /**
  * @param {object} deps
  * @param {Function} deps.withConnection main `withConnection(poolName, work)`
@@ -34,7 +37,14 @@ export function createAttendanceDb({
    * @returns {Promise<Record<string, unknown>[]>}
    */
   async function query(pool, sql, binds = {}) {
-    const options = { outFormat: oracledb.OUT_FORMAT_OBJECT };
+    // Exports read thousands of rows on the report pool; the driver's default of 100 rows per
+    // round trip costs ~200 ms each over the VPN, so fetch in larger batches there.
+    const options = {
+      outFormat: oracledb.OUT_FORMAT_OBJECT,
+      ...(pool === 'high'
+        ? { fetchArraySize: EXPORT_FETCH_ARRAY_SIZE, prefetchRows: EXPORT_FETCH_ARRAY_SIZE + 1 }
+        : {}),
+    };
     const txConnection = als.getStore();
     const result = txConnection
       ? await txConnection.execute(sql, binds, options)
@@ -51,7 +61,19 @@ export function createAttendanceDb({
     return withTransaction(poolName, (connection) => als.run(connection, work));
   }
 
-  return Object.freeze({ tables, pools, query, tx });
+  /**
+   * One write statement on the current transaction's connection (rowsAffected, outBinds). Writes
+   * outside `tx` are refused: the main pools do not autocommit, so they would be lost.
+   * @param {string} sql
+   * @param {Record<string, unknown>} [binds]
+   */
+  async function execute(sql, binds = {}) {
+    const txConnection = als.getStore();
+    if (!txConnection) throw new Error('Attendance db: writes must run inside tx()');
+    return txConnection.execute(sql, binds, { outFormat: oracledb.OUT_FORMAT_OBJECT });
+  }
+
+  return Object.freeze({ tables, pools, query, execute, tx });
 }
 
 /* ---- row readers (the standalone app's db/oracle.ts) ---- */

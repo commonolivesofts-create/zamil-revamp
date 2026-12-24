@@ -12,6 +12,7 @@ export const ATT_REPORTS = Object.freeze({
   absences: '/absences',
   timesheet: '/timesheet',
   alerts: '/alerts',
+  leaveRequests: '/leave-requests',
 })
 
 const KNOWN_REPORTS = new Set(Object.values(ATT_REPORTS))
@@ -37,6 +38,11 @@ export function createAttendanceService(client = apiClient) {
     exportCsv: (path, body) =>
       client.post(`${reportPath(path)}/export`, body, { responseType: 'blob' }).then((r) => r.data),
     dashboard: (signal) => client.get(`${ATT_BASE}/dashboard`, { signal }).then((r) => r.data),
+    /** Leave Requests opening period: `{ fromDate, toDate }` (latest processed period). */
+    leaveRequestDefaults: (signal) =>
+      client.get(`${ATT_BASE}/leave-requests/defaults`, { signal }).then((r) => r.data),
+    /** Manager View: the signed-in line manager's team (403 for anyone without a team). */
+    managerView: (signal) => client.get(`${ATT_BASE}/manager`, { signal }).then((r) => r.data),
     shiftChoices: (signal) =>
       client.get(`${ATT_BASE}/shifts/choices`, { signal }).then((r) => r.data),
   })

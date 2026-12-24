@@ -106,3 +106,67 @@ a.att-checklist__row:focus-visible {
   border-radius: inherit;
   background: var(--a, var(--td-brand));
 }
+
+/* ---- Setup data: Shifts, Sub Shifts, Timetable, Occasions ---- */
+.att-row-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+.att-muted {
+  color: var(--td-mute);
+}
+.att-day-cell {
+  display: inline-flex;
+  flex-direction: column;
+  white-space: nowrap;
+}
+.att-day-cell small {
+  color: var(--td-mute);
+}
+.att-section {
+  margin-top: 16px;
+  padding: 18px 20px;
+}
+.zrv-hr-section-title {
+  margin: 0 0 12px;
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--td-ink);
+}
+.att-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px 20px;
+  margin: 0;
+}
+.att-facts dt {
+  font-size: 0.78rem;
+  color: var(--td-mute);
+}
+.att-facts dd {
+  margin: 2px 0 0;
+  color: var(--td-ink);
+}
+.att-week-table input {
+  min-width: 120px;
+}
+.att-form .zrv-dialog__actions {
+  margin-top: 16px;
+}
+.att-shift-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.att-shift-checks legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.att-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

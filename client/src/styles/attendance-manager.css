@@ -1,0 +1,92 @@
+/* Attendance Manager View: team table and approval queue in the HR frame. */
+.att-mgr {
+  display: grid;
+  gap: 16px;
+}
+.att-mgr__kpis {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.att-mgr__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+.att-mgr__card {
+  padding: 16px;
+}
+.att-mgr__note {
+  margin: 4px 0 12px;
+  color: var(--zrv-text-muted, #64748b);
+  font-size: 0.85rem;
+}
+.att-mgr__note--info {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--zrv-surface-muted, #f1f5f9);
+  color: var(--zrv-text, #1e293b);
+}
+.att-mgr__tablewrap {
+  overflow-x: auto;
+}
+.att-mgr__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.att-mgr__table th,
+.att-mgr__table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--zrv-border, #e2e8f0);
+  text-align: left;
+  vertical-align: middle;
+}
+.att-mgr__table th {
+  font-weight: 600;
+  color: var(--zrv-text-muted, #64748b);
+}
+.att-mgr__person {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.att-mgr__person small {
+  display: block;
+  color: var(--zrv-text-muted, #64748b);
+}
+.att-mgr__avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--zrv-surface-muted, #f1f5f9);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.att-mgr__approvals {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.att-mgr__approvals li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--zrv-border, #e2e8f0);
+  border-radius: 8px;
+}
+.att-mgr__approvals small {
+  display: block;
+  color: var(--zrv-text-muted, #64748b);
+}
+@media (max-width: 1100px) {
+  .att-mgr__grid,
+  .att-mgr__kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

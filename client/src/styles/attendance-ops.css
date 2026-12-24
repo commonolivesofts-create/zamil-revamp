@@ -1,0 +1,99 @@
+/* Attendance Card, Interface, Payroll File and Function & Feature (merged attendance module). */
+.att-span-all {
+  grid-column: 1 / -1;
+}
+.att-confirm {
+  border: 1px solid rgba(180, 120, 20, 0.35);
+  background: rgba(245, 180, 60, 0.12);
+  color: var(--td-ink, #12352a);
+}
+.att-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.att-mini-table {
+  margin-top: 12px;
+}
+.att-mini-table h3 {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.att-mini-table .zrv-ir-tablewrap {
+  max-height: 260px;
+  overflow: auto;
+}
+.att-process-result ul {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 0.85rem;
+}
+.att-job-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.att-job {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  align-items: flex-start;
+}
+.att-job h2 {
+  margin: 0 0 4px;
+  font-size: 1.02rem;
+}
+.att-feature-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin-top: 16px;
+}
+.att-feature-group {
+  margin-top: 16px;
+  padding: 18px 20px;
+}
+.att-feature-group h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1rem;
+}
+.att-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.att-feature-card {
+  padding: 14px;
+  border: 1px solid var(--td-line, rgba(13, 74, 56, 0.12));
+  border-radius: 12px;
+}
+.att-feature-card h3 {
+  margin: 8px 0 4px;
+  font-size: 0.92rem;
+}
+.att-feature-card p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--td-mute, #5c766a);
+}
+.att-feature-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.att-feature-card__benefit {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px !important;
+}

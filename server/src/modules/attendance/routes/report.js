@@ -17,7 +17,9 @@ import { exportQuerySchema, listQuerySchema, validate } from '../attendance.vali
 export function csvCell(value) {
   if (value === null || value === undefined) return '';
   const raw = String(value);
-  const text = typeof value !== 'number' && /^[=+\-@\t\r\n]/.test(raw) ? `'${raw}` : raw;
+  // A lone '-' (CI3's empty-value dash) cannot start a formula and is left as it is.
+  const guard = typeof value !== 'number' && raw !== '-' && /^[=+\-@\t\r\n]/.test(raw);
+  const text = guard ? `'${raw}` : raw;
   return /[",\s\\]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 

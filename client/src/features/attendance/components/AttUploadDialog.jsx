@@ -1,0 +1,213 @@
+// Upload Attendance File (CI3 mdl-upload-attendance): preview a CSV/XLSX export, confirm, then
+// import the valid rows into the attendance card. The same file is sent again for the import (the
+// server keeps nothing between the two calls). Limits are checked here and again on the server.
+import { useId, useState } from 'react'
+import { toast } from '@/components/feedback/toastStore.js'
+import { Badge, Dialog } from '@/features/security-administration/components/AdminUi.jsx'
+import { formatIsoDate } from '../attFormat.js'
+import { checkUploadFile } from '../attOps.js'
+import { attendanceOpsService, UPLOAD_ACCEPT } from '../attendanceOpsService.js'
+
+function MiniTable({ caption, head, rows, danger = false }) {
+  return (
+    <div className="att-mini-table">
+      <h3 className={danger ? 'att-text-danger' : undefined}>{caption}</h3>
+      <div className="zrv-ir-tablewrap">
+        <table className="zrv-ir-table zrv-report-table">
+          <caption className="zrv-hr-sr">{caption}</caption>
+          <thead>
+            <tr>
+              {head.map((h) => (
+                <th key={h} scope="col">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, i) => (
+              <tr key={i}>
+                {row.map((cell, j) => (
+                  <td key={j} data-label={head[j]}>
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+function ErrorTable({ errors, total }) {
+  if (!errors?.length) return null
+  return (
+    <MiniTable
+      caption={`Validation errors${total > errors.length ? ` (first ${errors.length} of ${total})` : ''}`}
+      head={['Row', 'Employee ID', 'Error']}
+      rows={errors.map((e) => [e.row, e.employeeId || '—', e.errors])}
+      danger
+    />
+  )
+}
+
+/**
+ * @param {{ onClose: () => void, onImported?: () => void, service?: object }} props
+ */
+export default function AttUploadDialog({ onClose, onImported, service = attendanceOpsService }) {
+  const id = useId().replace(/:/g, '')
+  const [file, setFile] = useState(null)
+  const [preview, setPreview] = useState(null)
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+  const [pending, setPending] = useState(null)
+  const [confirming, setConfirming] = useState(false)
+
+  const run = async (mode) => {
+    const problem = checkUploadFile(file)
+    if (problem) {
+      setError(problem)
+      return
+    }
+    if (mode === 'import' && !confirming) {
+      setConfirming(true)
+      return
+    }
+    setError('')
+    setConfirming(false)
+    setPending(mode)
+    try {
+      const data = await service.uploadCard(file, mode)
+      if (mode === 'preview') {
+        setResult(null)
+        setPreview(data)
+      } else {
+        setResult(data)
+        setPreview(null)
+        toast.success(data?.message || 'Attendance file imported successfully.')
+        onImported?.()
+      }
+    } catch (failure) {
+      setError(failure?.message || 'The file could not be processed. Please try again.')
+    } finally {
+      setPending(null)
+    }
+  }
+
+  const busy = pending !== null
+  return (
+    <Dialog
+      title="Upload Attendance File"
+      description="Load a biometric attendance export into the attendance card."
+      onClose={onClose}
+      busy={busy}
+      wide
+    >
+      <div className="zrv-hr att-form">
+        <p className="att-muted">
+          <b>Required columns:</b> Employee ID, Date, First Punch and Last Punch (First Name is
+          optional). Other columns such as Department, Weekday and Total Time are ignored. Supported
+          files: CSV and XLSX, up to 10 MB.
+        </p>
+        <div className="field zrv-admin-field">
+          <label htmlFor={`${id}-file`}>Attendance file</label>
+          <input
+            id={`${id}-file`}
+            type="file"
+            accept={UPLOAD_ACCEPT}
+            className="ux-input"
+            disabled={busy}
+            onChange={(event) => {
+              setFile(event.target.files?.[0] ?? null)
+              setPreview(null)
+              setResult(null)
+              setError('')
+              setConfirming(false)
+            }}
+          />
+        </div>
+        {error && (
+          <p className="zrv-admin-feedback zrv-admin-feedback--error" role="alert">
+            {error}
+          </p>
+        )}
+        {preview && (
+          <section aria-label="Preview">
+            <p className="att-badge-row" role="status">
+              <Badge tone="neutral">Rows: {preview.summary?.totalDataRows ?? 0}</Badge>
+              <Badge tone="good">Valid: {preview.summary?.validRows ?? 0}</Badge>
+              <Badge tone={preview.summary?.invalidRows ? 'bad' : 'neutral'}>
+                Invalid: {preview.summary?.invalidRows ?? 0}
+              </Badge>
+            </p>
+            {preview.rows?.length > 0 && (
+              <MiniTable
+                caption={`Valid rows${preview.summary.validRows > preview.rows.length ? ` (first ${preview.rows.length})` : ''}`}
+                head={['Row', 'Emp No', 'Name (file)', 'Date', 'Punch In', 'Punch Out']}
+                rows={preview.rows.map((r) => [
+                  r.row,
+                  r.empNo,
+                  r.empName || '—',
+                  formatIsoDate(r.attDate),
+                  r.punchIn,
+                  r.punchOut,
+                ])}
+              />
+            )}
+            <ErrorTable errors={preview.errors} total={preview.summary?.invalidRows ?? 0} />
+          </section>
+        )}
+        {result && (
+          <section aria-label="Import result">
+            <p className="zrv-admin-feedback zrv-admin-feedback--success" role="status">
+              {result.message} Inserted: {result.insertedRows}, Updated: {result.updatedRows},
+              Skipped (inactive or unknown employee): {result.skippedRows}, Invalid rows:{' '}
+              {result.invalidRows}.
+            </p>
+            {result.skipped?.length > 0 && (
+              <MiniTable
+                caption="Skipped rows"
+                head={['Row', 'Emp No', 'Reason']}
+                rows={result.skipped.map((s) => [s.row, s.empNo, s.message])}
+              />
+            )}
+            <ErrorTable errors={result.validationErrors} total={result.invalidRows} />
+          </section>
+        )}
+        {confirming && (
+          <p className="zrv-admin-feedback att-confirm" role="alert">
+            Import {preview?.summary?.validRows ?? 0} valid rows? Existing punches of the same
+            employee and day are replaced.
+          </p>
+        )}
+        <div className="zrv-dialog__actions">
+          <button type="button" className="btn-secondary" onClick={onClose} disabled={busy}>
+            Close
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => run('preview')}
+            disabled={busy || !file}
+          >
+            {pending === 'preview' ? 'Processing…' : 'Preview'}
+          </button>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => run('import')}
+            disabled={busy || !preview || !preview.summary?.validRows}
+          >
+            {pending === 'import'
+              ? 'Processing…'
+              : confirming
+                ? 'Yes, import'
+                : 'Import Attendance'}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  )
+}

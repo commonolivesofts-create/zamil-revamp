@@ -7,8 +7,14 @@ import { Router } from 'express';
 import { createRequireCsrfToken } from '../../middleware/csrf.js';
 import { PERMISSIONS } from './attendance.constants.js';
 import { registerAlertRoutes } from './routes/alerts.routes.js';
+import { registerAttendanceCardRoutes } from './routes/attendanceCard.routes.js';
 import { registerDashboardRoutes } from './routes/dashboard.routes.js';
+import { registerLeaveRequestRoutes } from './routes/leaveRequests.routes.js';
+import { registerManagerRoutes } from './routes/manager.routes.js';
+import { registerPayrollRoutes } from './routes/payroll.routes.js';
+import { registerProcessingRoutes } from './routes/processing.routes.js';
 import { registerListReportRoutes } from './routes/reports.routes.js';
+import { registerSetupRoutes } from './routes/setup.routes.js';
 
 /**
  * @param {object} deps
@@ -17,7 +23,13 @@ import { registerListReportRoutes } from './routes/reports.routes.js';
  * @param {Function} deps.authorize main `authorize(resource, action)`
  * @param {object} deps.auditService
  */
-export function createAttendanceRouter({ services, authenticate, authorize, auditService }) {
+export function createAttendanceRouter({
+  services,
+  authenticate,
+  authorize,
+  authorizationService,
+  auditService,
+}) {
   const router = Router();
   const csrf = createRequireCsrfToken({ auditService });
   const hub = PERMISSIONS.HUB_VIEW;
@@ -32,6 +44,22 @@ export function createAttendanceRouter({ services, authenticate, authorize, audi
   registerDashboardRoutes({ router, authorize, dashboard: services.dashboard });
   registerListReportRoutes({ router, authorize, repositories: services });
   registerAlertRoutes({ router, authorize, alerts: services.alerts });
+  if (services.setup)
+    registerSetupRoutes({ router, authorize, authorizationService, setup: services.setup });
+  if (services.leave) registerLeaveRequestRoutes({ router, authorize, leave: services.leave });
+  // POST /manager/decision is not registered (D6): see routes/manager.routes.js.
+  if (services.manager) registerManagerRoutes({ router, manager: services.manager });
+
+  if (services.attendanceCard)
+    registerAttendanceCardRoutes({ router, authorize, attendanceCard: services.attendanceCard });
+  if (services.processing)
+    registerProcessingRoutes({
+      router,
+      authorize,
+      processing: services.processing,
+      onProcessed: () => services.dashboard?.invalidate?.(),
+    });
+  if (services.payroll) registerPayrollRoutes({ router, authorize, payroll: services.payroll });
 
   return router;
 }
