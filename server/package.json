@@ -42,18 +42,24 @@
     "hr:live-crud": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/hr-live-crud.js"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@tesseract.js-data/eng": "^1.0.0",
     "compression": "^1.8.2",
     "csv-parse": "^7.0.3",
     "exceljs": "^4.4.0",
     "express": "^5.3.0",
     "helmet": "^8.3.0",
     "joi": "^18.2.9",
+    "jsqr": "^1.4.0",
     "multer": "^2.5.0",
     "nodemailer": "^10.1.7",
     "oracledb": "^26.0.0",
+    "pdfjs-dist": "^6.5.438",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
+    "sharp": "^0.35.6",
     "swagger-ui-express": "^5.0.1",
+    "tesseract.js": "^6.0.1",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
@@ -63,6 +69,7 @@
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.13.0",
     "prettier": "^3.9.10",
+    "qrcode": "^1.5.4",
     "supertest": "^7.3.1"
   },
   "overrides": {

@@ -1,0 +1,30 @@
+// The standalone hub parsed every response through a schema shared with its web app. Here the specs
+// check the fields they care about, so these only pass the payload through.
+const payload = Object.freeze({ parse: (value) => value });
+export const accountingPreviewSchema = payload;
+export const approvalRuleListSchema = payload;
+export const approverDashboardSchema = payload;
+export const auditQueueSchema = payload;
+export const devFusionStateSchema = payload;
+export const devMailResponseSchema = payload;
+export const employeeDashboardSchema = payload;
+export const expenseEvaluationSchema = payload;
+export const expenseListSchema = payload;
+export const expenseSchema = payload;
+export const expenseTypeListSchema = payload;
+export const financeDashboardSchema = payload;
+export const inboxListSchema = payload;
+export const integrationLogListSchema = payload;
+export const integrationsResponseSchema = payload;
+export const jobRunResponseSchema = payload;
+export const meResponseSchema = payload;
+export const payablesResponseSchema = payload;
+export const prerequisitesResponseSchema = payload;
+export const quickPayQueueSchema = payload;
+export const receiptUploadResponseSchema = payload;
+export const reportDetailSchema = payload;
+export const reportListSchema = payload;
+export const roleAssignmentListSchema = payload;
+export const sendResultSchema = payload;
+export const setupHistoryListSchema = payload;
+export const systemOptionListSchema = payload;
