@@ -120,7 +120,7 @@ handler can refuse Approve or Reject before anything is saved. Forms without it 
 
 ## 10. Validation and test evidence
 
-The browser and print checks ran against a stubbed API. Saving, submitting and approving on a real database are not verified yet.
+The browser and print checks ran against a stubbed API. Create, update, consumption, new version and list ran on TEST through the service in rolled-back transactions. Submitting, approving and file uploads are not verified on TEST yet. The permissions were registered on TEST on 24 December 2026 with `server/database-changes/20261224_quality_technical_permissions` and granted to `SUPER_ADMINISTRATOR` only.
 
 | Check | Command / method | Result |
 |---|---|---|
