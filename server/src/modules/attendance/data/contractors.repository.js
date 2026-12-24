@@ -280,8 +280,18 @@ export function contractorRepository(db, ebs) {
 
 /* --------------------------- contractor employees --------------------------- */
 
+/**
+ * DIVISION holds the Fusion business-unit id in ADW and the CI3 code in rows from EBS. Both forms
+ * are the same two divisions (as in Contractor Summary and the HR modules).
+ */
+const DIVISION_FORMS = Object.freeze([
+  Object.freeze(['300000003618177', 'IBM']),
+  Object.freeze(['300000003618190', 'Z3P']),
+]);
+
 const employeeColumns = `EMP_ID, DIVISION AS DIVISION_CODE,
-  DECODE(DIVISION, 'IBM', 'AAP', 'Z3P', 'PKG', DIVISION) AS DIVISION,
+  DECODE(DIVISION, 'IBM', 'AAP', '300000003618177', 'AAP', 'Z3P', 'PKG', '300000003618190', 'PKG',
+    DIVISION) AS DIVISION,
   TO_CHAR(CON_NUMBER) AS CON_NUMBER, CON_NAME, TO_CHAR(EMPLOYEE_NUMBER) AS EMPLOYEE_NUMBER,
   EMPLOYEE_NAME, TO_CHAR(IQAMAH) AS IQAMAH, DEPARTMENT, TO_CHAR(PROD_DEP) AS PROD_DEP, DIRECT_BOSS,
   TO_CHAR(DIRECT_BOSS_ID) AS DIRECT_BOSS_ID, TO_CHAR(JOB) AS JOB, JOB_TITLE, PLACE,
@@ -300,7 +310,12 @@ export const conEmployeeListSpec = (tables) => ({
   from: tables.conEmployeeInfo,
   select: employeeColumns,
   filters: {
-    division: exactUnlessAll('DIVISION'),
+    division: (value, b) => {
+      const forms = DIVISION_FORMS.find((pair) => pair.includes(value));
+      return forms
+        ? `DIVISION IN (${forms.map((form) => b.add(form)).join(', ')})`
+        : exactUnlessAll('DIVISION')(value, b);
+    },
     department: exactUnlessAll('DEPARTMENT'),
     status: (value, b) =>
       value.toUpperCase() === 'ALL'

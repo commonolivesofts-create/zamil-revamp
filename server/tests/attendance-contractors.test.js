@@ -685,3 +685,17 @@ test('contractor number change is refused (409) while employees remain, allowed 
   assert.ok(statements.some((s) => s.sql.startsWith('UPDATE XX_CONTRACTOR_INFO')));
   assert.deepEqual(events, ['rollback', 'commit']);
 });
+
+test('contractor employees: Fusion ids and CI3 codes are the same divisions', () => {
+  const spec = conEmployeeListSpec(ebs.tables);
+  assert.match(spec.select, /'300000003618177', 'AAP'/);
+  assert.match(spec.select, /'300000003618190', 'PKG'/);
+  const bindsFor = (division) =>
+    Object.values(
+      buildListSql(spec, { page: 1, limit: 30, search: '', filters: { division } }).countBinds,
+    );
+  assert.deepEqual(bindsFor('300000003618190'), ['300000003618190', 'Z3P']);
+  assert.deepEqual(bindsFor('IBM'), ['300000003618177', 'IBM']);
+  assert.deepEqual(bindsFor('OTHER'), ['OTHER']);
+  assert.deepEqual(bindsFor('ALL'), []);
+});

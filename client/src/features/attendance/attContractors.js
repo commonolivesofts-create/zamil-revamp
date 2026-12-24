@@ -15,10 +15,13 @@ export const CONTRACTOR_STATUS_OPTIONS = Object.freeze([
   { value: 'Active', label: 'Active' },
   { value: 'Inactive', label: 'Inactive' },
 ])
-/** Preserved division codes stored in XX_CON_EMPLOYEE_INFO and their current labels. */
+/**
+ * Divisions as XX_CON_EMPLOYEE_INFO stores them in ADW (Fusion business-unit ids). Rows with the
+ * CI3 codes IBM / Z3P are the same two divisions: the server labels and filters both forms.
+ */
 export const CONTRACTOR_DIVISIONS = Object.freeze([
-  { value: 'IBM', label: 'AAP BU' },
-  { value: 'Z3P', label: 'PKG BU' },
+  { value: '300000003618177', label: 'AAP BU' },
+  { value: '300000003618190', label: 'PKG BU' },
 ])
 export const CONTRACTOR_DEPARTMENTS = Object.freeze(
   ['Production', 'QC', 'Maintenance', 'W/H', 'Admin'].map((value) => ({ value, label: value })),
@@ -90,7 +93,7 @@ export function validateContractor(values) {
 /* ---- Contractor employees ---- */
 
 export const EMPTY_EMPLOYEE = Object.freeze({
-  division: 'IBM',
+  division: CONTRACTOR_DIVISIONS[0].value,
   conNumber: '',
   conName: '',
   status: '',
