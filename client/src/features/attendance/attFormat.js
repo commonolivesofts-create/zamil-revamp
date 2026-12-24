@@ -22,6 +22,40 @@ export function formatIsoDate(value) {
   return DATE_FORMAT.format(new Date(Date.UTC(+match[1], +match[2] - 1, +match[3])))
 }
 
+const MONTHS = Object.freeze([
+  'JAN',
+  'FEB',
+  'MAR',
+  'APR',
+  'MAY',
+  'JUN',
+  'JUL',
+  'AUG',
+  'SEP',
+  'OCT',
+  'NOV',
+  'DEC',
+])
+
+/**
+ * The day-first dates some attendance tables store as text ('27-12-26', '27-DEC-26') →
+ * '27 Dec 2026'. Two-digit years follow Oracle's RR mask, which the server reads them with (00–49
+ * is 20xx, 50–99 is 19xx). Anything that is not a real date is shown as stored.
+ */
+export function formatStoredDate(value) {
+  const text = String(value ?? '').trim()
+  if (!text) return '—'
+  const match = /^(\d{1,2})-(\d{1,2}|[a-z]{3})-(\d{4}|\d{2})$/i.exec(text)
+  if (!match) return text
+  const day = Number(match[1])
+  const month = /\d/.test(match[2]) ? Number(match[2]) - 1 : MONTHS.indexOf(match[2].toUpperCase())
+  const short = Number(match[3])
+  const year = match[3].length === 4 ? short : short + (short < 50 ? 2000 : 1900)
+  const date = new Date(Date.UTC(year, month, day))
+  if (month < 0 || date.getUTCMonth() !== month || date.getUTCDate() !== day) return text
+  return DATE_FORMAT.format(date)
+}
+
 /** "Monday" for a YYYY-MM-DD date (CI3 Attendance Day). */
 export function weekdayName(iso) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? '')

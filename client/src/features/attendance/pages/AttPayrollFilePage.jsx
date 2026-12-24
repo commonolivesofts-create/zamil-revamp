@@ -62,7 +62,7 @@ function AdjustmentDialog({ initial, onClose, onSaved }) {
       setFormError('Please correct the highlighted errors and try again.')
     }
   }
-  const number = (key, label, { readOnly = false, step = '0.01' } = {}) => (
+  const number = (key, label, { readOnly = false, step = '0.01', autoFocus = false } = {}) => (
     <HrField id={`att-pay-${key}`} label={label} error={errors[key]} required={!readOnly}>
       <input
         id={`att-pay-${key}`}
@@ -73,6 +73,7 @@ function AdjustmentDialog({ initial, onClose, onSaved }) {
         className="ux-input zrv-hr-input"
         disabled={pending}
         readOnly={readOnly}
+        data-autofocus={autoFocus || undefined}
         value={values[key] ?? ''}
         onChange={change(key)}
       />
@@ -88,6 +89,7 @@ function AdjustmentDialog({ initial, onClose, onSaved }) {
       formError={formError}
       onSubmit={submit}
       onClose={onClose}
+      columns={3}
     >
       <HrField id="att-pay-empName" label="Employee Name" wide>
         <input
@@ -97,7 +99,7 @@ function AdjustmentDialog({ initial, onClose, onSaved }) {
           {...bind('empName')}
         />
       </HrField>
-      {number('late', 'Late')}
+      {number('late', 'Late', { autoFocus: true })}
       {number('early', 'Early')}
       {number('totDelay', 'Total Delay', { readOnly: true })}
       {number('overtimeHrs', 'Overtime Hours')}
@@ -154,11 +156,29 @@ export default function AttPayrollFilePage() {
   const columns = [
     { key: 'empNo', label: 'Emp No', render: (r) => display(r.empNo) },
     { key: 'empName', label: 'Emp Name', render: (r) => <b>{display(r.empName)}</b> },
-    { key: 'late', label: 'Late', render: (r) => display(r.late) },
-    { key: 'early', label: 'Early', render: (r) => display(r.early) },
-    { key: 'totDelay', label: 'TOT_DELAY', render: (r) => display(r.totDelay) },
-    { key: 'overtimeHrs', label: 'Overtime hrs', render: (r) => hours(r.overtimeHrs) },
-    { key: 'absenceWo', label: 'Absence WO', render: (r) => display(r.absenceWo) },
+    { key: 'late', label: 'Late', width: 100, align: 'end', render: (r) => display(r.late) },
+    { key: 'early', label: 'Early', width: 100, align: 'end', render: (r) => display(r.early) },
+    {
+      key: 'totDelay',
+      label: 'TOT_DELAY',
+      width: 110,
+      align: 'end',
+      render: (r) => display(r.totDelay),
+    },
+    {
+      key: 'overtimeHrs',
+      label: 'Overtime hrs',
+      width: 120,
+      align: 'end',
+      render: (r) => hours(r.overtimeHrs),
+    },
+    {
+      key: 'absenceWo',
+      label: 'Absence WO',
+      width: 110,
+      align: 'end',
+      render: (r) => display(r.absenceWo),
+    },
     ...(canAdjust
       ? [
           {

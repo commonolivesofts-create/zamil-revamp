@@ -64,6 +64,11 @@ export default function AttAttendanceCardPage() {
         exportable={false}
         tools={
           <>
+            <AttExportButton
+              source={source}
+              permission="ATTENDANCE.ATTENDANCE_CARD:EXPORT"
+              filePrefix="attendance_card_data"
+            />
             {canProcess && (
               <button
                 type="button"
@@ -74,11 +79,6 @@ export default function AttAttendanceCardPage() {
                 <span className="zrv-ir-btn__label">Generate Attendance</span>
               </button>
             )}
-            <AttExportButton
-              source={source}
-              permission="ATTENDANCE.ATTENDANCE_CARD:EXPORT"
-              filePrefix="attendance_card_data"
-            />
           </>
         }
         numberOf={(r) => `Emp # ${display(r.empNo)}`}

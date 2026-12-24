@@ -25,6 +25,7 @@ import {
 import { ATT_BREADCRUMB, display, formatIsoDate } from '../attFormat.js'
 import { ATT_SETUP_REPORTS, attendanceSetupService } from '../attendanceSetupService.js'
 import { attReportSource } from '../attReportSource.js'
+import '@/styles/attendance-ops.css'
 
 const PAGE_SIZE = 30
 const MANAGE = 'ATTENDANCE.OCCASIONS:MANAGE'
@@ -257,8 +258,8 @@ export default function AttOccasionsPage() {
       label: 'Occasion Name',
       render: (r) => <b>{display(r.occasionName)}</b>,
     },
-    { key: 'fromDate', label: 'From Date', render: (r) => formatIsoDate(r.fromDate) },
-    { key: 'toDate', label: 'To Date', render: (r) => formatIsoDate(r.toDate) },
+    { key: 'fromDate', label: 'From Date', width: 92, render: (r) => formatIsoDate(r.fromDate) },
+    { key: 'toDate', label: 'To Date', width: 92, render: (r) => formatIsoDate(r.toDate) },
     { key: 'shiftNames', label: 'Shift', render: (r) => display(r.shiftNames) },
     { key: 'occasionType', label: 'Occasion Type', render: (r) => display(r.occasionType) },
     {
@@ -272,12 +273,18 @@ export default function AttOccasionsPage() {
       render: (r) => <YesNoBadge value={r.paidHoliday} />,
     },
     { key: 'isActive', label: 'Is Active', render: (r) => <YesNoBadge value={r.isActive} /> },
-    { key: 'createdAt', label: 'Created At', render: (r) => formatDateTime(r.createdAt) },
+    {
+      key: 'createdAt',
+      label: 'Created At',
+      width: 150,
+      render: (r) => formatDateTime(r.createdAt),
+    },
     ...(canManage
       ? [
           {
             key: 'actions',
             label: 'Action',
+            width: 80,
             render: (r) => (
               <AttRowActions
                 label={`occasion ${r.occasionName ?? ''}`}

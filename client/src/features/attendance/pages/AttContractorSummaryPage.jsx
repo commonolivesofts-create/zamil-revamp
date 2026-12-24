@@ -25,7 +25,7 @@ import {
   tablePage,
   validateSummaryFilters,
 } from '../attContractorSummary.js'
-import { ATT_BREADCRUMB } from '../attFormat.js'
+import { ATT_BREADCRUMB, display, formatStoredDate } from '../attFormat.js'
 import { attendanceContractorService } from '../attendanceContractorService.js'
 import '@/styles/hr-insight-report.css'
 import '@/styles/report-table.css'
@@ -34,6 +34,14 @@ import '@/styles/attendance-contractor-summary.css'
 const EXPORT = 'ATTENDANCE.CONTRACTOR_SUMMARY:EXPORT'
 const PAGE_SIZE = 50
 const NO_NAMES = Object.freeze([])
+/** Whole-number columns: aligned like the amounts, which the Excel files format as decimals. */
+const COUNTS = new Set(['Total Employees'])
+
+/** Total cells that hold a figure; in the card layout they carry their column's name. */
+const isFigure = (cell) => cell !== '' && Number.isFinite(Number(cell))
+
+/** A record's cell on screen: a missing value is a dash and dates read as everywhere else. */
+const recordText = (cell, label) => (label === 'Date' ? formatStoredDate(cell) : display(cell))
 
 function printTable(title, table) {
   const view = window.open('', '_blank')
@@ -304,7 +312,13 @@ export default function AttContractorSummaryPage() {
             resource={run}
             label="contractor summary"
             isEmpty={(data) => data?.ebsAvailable === false}
-            empty={<EmptyState role={null} {...emptyCopy(run.data?.ebsMessage, 'empty')} />}
+            empty={
+              <EmptyState
+                role={null}
+                icon="fingerprint"
+                {...emptyCopy(run.data?.ebsMessage, 'empty')}
+              />
+            }
             loadingVariant="table"
             skeletonColumns={11}
             skeletonTableChrome={false}
@@ -331,7 +345,8 @@ export default function AttContractorSummaryPage() {
 function SummaryTable({ view, table, page: requested, onPage, busy }) {
   const { page, pages, rows } = tablePage(table.rows, requested, PAGE_SIZE)
   const start = (page - 1) * PAGE_SIZE
-  const amount = (index) => (table.amounts.includes(index) ? 'att-num' : undefined)
+  const amount = (index) =>
+    table.amounts.includes(index) || COUNTS.has(table.head[index]) ? 'att-num' : undefined
   return (
     <>
       <div
@@ -369,7 +384,7 @@ function SummaryTable({ view, table, page: requested, onPage, busy }) {
                       row.subtotal && !table.amounts.includes(index) ? undefined : table.head[index]
                     }
                   >
-                    {cellText(cell)}
+                    {row.subtotal ? cellText(cell) : recordText(cell, table.head[index])}
                   </td>
                 ))}
               </tr>
@@ -378,7 +393,11 @@ function SummaryTable({ view, table, page: requested, onPage, busy }) {
           <tfoot>
             <tr>
               {table.foot.map((cell, index) => (
-                <td key={table.head[index]} className={amount(index)}>
+                <td
+                  key={table.head[index]}
+                  className={amount(index)}
+                  data-label={isFigure(cell) ? table.head[index] : undefined}
+                >
                   {cellText(cell)}
                 </td>
               ))}

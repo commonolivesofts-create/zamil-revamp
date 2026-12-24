@@ -26,12 +26,17 @@ const FIELDS = [
   { key: 'joiningDate', label: 'Joining date', type: 'date' },
 ]
 const COLUMNS = [
-  { key: 'employeeNumber', label: 'Emp No', render: (r) => display(r.employeeNumber) },
+  { key: 'employeeNumber', label: 'Emp No', width: 84, render: (r) => display(r.employeeNumber) },
   { key: 'fullName', label: 'Employee Name', render: (r) => <b>{display(r.fullName)}</b> },
   { key: 'email', label: 'Email', render: (r) => display(r.email) },
   { key: 'jobTitle', label: 'Job Title', render: (r) => display(r.jobTitle) },
   { key: 'department', label: 'Department', render: (r) => display(r.department) },
-  { key: 'joiningDate', label: 'Joining Date', render: (r) => formatIsoDate(r.joiningDate) },
+  {
+    key: 'joiningDate',
+    label: 'Joining Date',
+    width: 112,
+    render: (r) => formatIsoDate(r.joiningDate),
+  },
 ]
 const NO_SORT = Object.freeze({ key: '', order: 'asc' })
 

@@ -11,6 +11,7 @@ import { InsightReport } from '@/features/hr/recruitment/shared/components/Insig
 import { HrField } from '@/features/hr/recruitment/shared/components/RecruitmentInputs.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import AttExportButton from '../components/AttExportButton.jsx'
+import AttFieldGroup from '../components/AttFieldGroup.jsx'
 import AttPage from '../components/AttPage.jsx'
 import {
   AttConfirmDelete,
@@ -32,6 +33,7 @@ import {
   validateEmployee,
   withCurrentOption,
 } from '../attContractors.js'
+import { focusFirstError } from '../attContractorsForm.js'
 import { useAttForm, useAttSave } from '../attSetup.js'
 import { ATT_BREADCRUMB, display, formatIsoDate } from '../attFormat.js'
 import {
@@ -59,7 +61,19 @@ const NO_OPTIONS = Object.freeze({
   productionDepartments: [],
   unavailable: [],
 })
-const MIRROR_HINT = 'This list is not available yet (EBS mirror tables pending).'
+const MIRROR_LISTS = Object.freeze({
+  productionDepartments: 'Production',
+  jobs: 'Job Title',
+  bosses: 'Direct Boss',
+})
+/** One line for the group: which lists are empty and why (undefined when all are there). */
+function mirrorNote(missing) {
+  const labels = Object.keys(MIRROR_LISTS)
+    .filter((key) => missing.has(key))
+    .map((key) => MIRROR_LISTS[key])
+  if (!labels.length) return undefined
+  return `Not available yet (EBS mirror tables pending): ${labels.join(', ')}. You can save without them.`
+}
 
 const createSource = () =>
   attReportSource(ATT_CONTRACTOR_REPORTS.employees, {
@@ -81,6 +95,7 @@ function EmployeeDialog({ row, options, onClose, onSaved }) {
     if (Object.keys(local).length) {
       form.setErrors(local)
       setFormError(CONTRACTOR_FORM_ERROR)
+      focusFirstError()
       return
     }
     setFormError('')
@@ -95,6 +110,7 @@ function EmployeeDialog({ row, options, onClose, onSaved }) {
     if (result.fields) {
       form.setErrors(result.fields)
       setFormError(CONTRACTOR_FORM_ERROR)
+      focusFirstError()
     }
   }
 
@@ -108,11 +124,12 @@ function EmployeeDialog({ row, options, onClose, onSaved }) {
       {...props}
     />
   )
-  const select = (key, list, { placeholder = 'Select', onPick, disabled = false } = {}) => (
+  const select = (key, list, { placeholder = 'Select', onPick, disabled = false, mirror } = {}) => (
     <select
       id={id(key)}
       className="ux-select zrv-hr-input"
       disabled={pending || disabled}
+      aria-describedby={mirror && missing.has(mirror) ? id('mirror') : undefined}
       value={values[key] ?? ''}
       onChange={(event) => (onPick ?? ((value) => set({ [key]: value })))(event.target.value)}
     >
@@ -143,118 +160,133 @@ function EmployeeDialog({ row, options, onClose, onSaved }) {
       onSubmit={submit}
       onClose={onClose}
     >
-      <HrField id={id('division')} label="Division" required error={errors.division}>
-        {select('division', CONTRACTOR_DIVISIONS)}
-      </HrField>
-      <HrField id={id('conNumber')} label="Contractor #" required error={errors.conNumber}>
-        {select('conNumber', contractorOptions, {
-          onPick: (conNumber) =>
-            set({ conNumber, ...(contractorPatch(options.contractors, conNumber) ?? {}) }),
-        })}
-      </HrField>
-      <HrField id={id('conName')} label="Contractor Name" error={errors.conName}>
-        {input('conName', { readOnly: true })}
-      </HrField>
-      <HrField id={id('status')} label="Status" required error={errors.status}>
-        {select('status', CONTRACTOR_STATUS_OPTIONS)}
-      </HrField>
-      <HrField id={id('rate')} label="Rate / Hour" error={errors.rate}>
-        {input('rate', { inputMode: 'decimal', maxLength: 20, placeholder: 'Enter rate per hour' })}
-      </HrField>
-      <HrField id={id('employeeNumber')} label="Employee #" error={errors.employeeNumber}>
-        {input('employeeNumber', { readOnly: true, placeholder: 'Assigned automatically' })}
-      </HrField>
-      <HrField
-        id={id('employeeName')}
-        label="Employee Name"
-        required
-        error={errors.employeeName}
-        lengthUnit="characters"
-      >
-        {input('employeeName', { maxLength: 200, placeholder: 'Enter employee name' })}
-      </HrField>
-      <HrField id={id('iqamah')} label="Iqamah" error={errors.iqamah} lengthUnit="characters">
-        {input('iqamah', { inputMode: 'numeric', maxLength: 20, placeholder: 'Enter Iqamah #' })}
-      </HrField>
-      <HrField id={id('department')} label="Department" error={errors.department}>
-        {select('department', CONTRACTOR_DEPARTMENTS, {
-          onPick: (department) =>
-            set(prodDepDisabled(department) ? { department, prodDep: '' } : { department }),
-        })}
-      </HrField>
-      <HrField
-        id={id('prodDep')}
-        label="Production"
-        error={errors.prodDep}
-        hint={missing.has('productionDepartments') ? MIRROR_HINT : undefined}
-      >
-        {select('prodDep', options.productionDepartments, { disabled: noProdDep })}
-      </HrField>
-      <HrField
-        id={id('job')}
-        label="Job Title"
-        error={errors.job}
-        hint={missing.has('jobs') ? MIRROR_HINT : undefined}
-      >
-        {select('job', options.jobs, {
-          onPick: (job) =>
-            set({ job, jobTitle: options.jobs.find((j) => j.value === job)?.label ?? '' }),
-        })}
-      </HrField>
-      <HrField
-        id={id('directBossId')}
-        label="Direct Boss"
-        error={errors.directBossId}
-        hint={missing.has('bosses') ? MIRROR_HINT : undefined}
-      >
-        {select('directBossId', bossOptions, {
-          onPick: (directBossId) =>
-            set({
-              directBossId,
-              directBoss: options.bosses.find((b) => b.value === directBossId)?.label ?? '',
-            }),
-        })}
-      </HrField>
-      <HrField id={id('place')} label="Place of Work" error={errors.place} lengthUnit="characters">
-        {input('place', { maxLength: 250, placeholder: 'Enter place of work' })}
-      </HrField>
-      <HrField id={id('replacement')} label="Replacement #" error={errors.replacement}>
-        {input('replacement', {
-          inputMode: 'numeric',
-          maxLength: 20,
-          placeholder: 'Enter replacement #',
-        })}
-      </HrField>
-      <HrField id={id('startDate')} label="Start Date" required error={errors.startDate}>
-        {input('startDate', { type: 'date' })}
-      </HrField>
-      <HrField id={id('endDate')} label="End Date" error={errors.endDate}>
-        {input('endDate', { type: 'date' })}
-      </HrField>
-      <fieldset className="zrv-hr-field zrv-hr-is-wide att-shift-checks" disabled={pending}>
-        <legend>Flags</legend>
-        {EMPLOYEE_FLAGS.map((flag) => (
-          <label key={flag.key} className="att-check">
-            <input
-              type="checkbox"
-              checked={values[flag.key] === 'on'}
-              onChange={(event) => set({ [flag.key]: event.target.checked ? 'on' : '' })}
-            />
-            {flag.label}
-          </label>
-        ))}
-      </fieldset>
-      <HrField id={id('remark')} label="Remark" wide error={errors.remark} lengthUnit="characters">
-        <textarea
+      <AttFieldGroup title="Contract">
+        <HrField id={id('division')} label="Division" required error={errors.division}>
+          {select('division', CONTRACTOR_DIVISIONS)}
+        </HrField>
+        <HrField id={id('conNumber')} label="Contractor #" required error={errors.conNumber}>
+          {select('conNumber', contractorOptions, {
+            onPick: (conNumber) =>
+              set({ conNumber, ...(contractorPatch(options.contractors, conNumber) ?? {}) }),
+          })}
+        </HrField>
+        <HrField id={id('conName')} label="Contractor Name" error={errors.conName}>
+          {input('conName', { readOnly: true, placeholder: 'Filled from Contractor #' })}
+        </HrField>
+        <HrField id={id('startDate')} label="Start Date" required error={errors.startDate}>
+          {input('startDate', { type: 'date' })}
+        </HrField>
+        <HrField id={id('endDate')} label="End Date" error={errors.endDate}>
+          {input('endDate', { type: 'date' })}
+        </HrField>
+        <HrField id={id('rate')} label="Rate / Hour" error={errors.rate}>
+          {input('rate', {
+            inputMode: 'decimal',
+            maxLength: 20,
+            placeholder: 'Enter rate per hour',
+          })}
+        </HrField>
+      </AttFieldGroup>
+      <AttFieldGroup title="Employee">
+        <HrField id={id('employeeNumber')} label="Employee #" error={errors.employeeNumber}>
+          {input('employeeNumber', { readOnly: true, placeholder: 'Assigned automatically' })}
+        </HrField>
+        <HrField
+          id={id('employeeName')}
+          label="Employee Name"
+          required
+          error={errors.employeeName}
+          lengthUnit="characters"
+        >
+          {input('employeeName', { maxLength: 200, placeholder: 'Enter employee name' })}
+        </HrField>
+        <HrField id={id('iqamah')} label="Iqamah" error={errors.iqamah} lengthUnit="characters">
+          {input('iqamah', { inputMode: 'numeric', maxLength: 20, placeholder: 'Enter Iqamah #' })}
+        </HrField>
+      </AttFieldGroup>
+      <AttFieldGroup title="Job" note={mirrorNote(missing)} noteId={id('mirror')}>
+        <HrField id={id('department')} label="Department" error={errors.department}>
+          {select('department', CONTRACTOR_DEPARTMENTS, {
+            onPick: (department) =>
+              set(prodDepDisabled(department) ? { department, prodDep: '' } : { department }),
+          })}
+        </HrField>
+        <HrField id={id('prodDep')} label="Production" error={errors.prodDep}>
+          {select('prodDep', options.productionDepartments, {
+            disabled: noProdDep,
+            mirror: 'productionDepartments',
+          })}
+        </HrField>
+        <HrField id={id('job')} label="Job Title" error={errors.job}>
+          {select('job', options.jobs, {
+            mirror: 'jobs',
+            onPick: (job) =>
+              set({ job, jobTitle: options.jobs.find((j) => j.value === job)?.label ?? '' }),
+          })}
+        </HrField>
+        <HrField id={id('directBossId')} label="Direct Boss" error={errors.directBossId}>
+          {select('directBossId', bossOptions, {
+            mirror: 'bosses',
+            onPick: (directBossId) =>
+              set({
+                directBossId,
+                directBoss: options.bosses.find((b) => b.value === directBossId)?.label ?? '',
+              }),
+          })}
+        </HrField>
+        <HrField
+          id={id('place')}
+          label="Place of Work"
+          error={errors.place}
+          lengthUnit="characters"
+        >
+          {input('place', { maxLength: 250, placeholder: 'Enter place of work' })}
+        </HrField>
+        <HrField id={id('replacement')} label="Replacement #" error={errors.replacement}>
+          {input('replacement', {
+            inputMode: 'numeric',
+            maxLength: 20,
+            placeholder: 'Enter replacement #',
+          })}
+        </HrField>
+      </AttFieldGroup>
+      <AttFieldGroup title="Status and remarks">
+        <HrField id={id('status')} label="Status" required error={errors.status}>
+          {select('status', CONTRACTOR_STATUS_OPTIONS)}
+        </HrField>
+        <fieldset className="zrv-hr-field att-con-flags" disabled={pending}>
+          <legend>Flags</legend>
+          <div>
+            {EMPLOYEE_FLAGS.map((flag) => (
+              <label key={flag.key} className="att-check">
+                <input
+                  type="checkbox"
+                  checked={values[flag.key] === 'on'}
+                  onChange={(event) => set({ [flag.key]: event.target.checked ? 'on' : '' })}
+                />
+                {flag.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <HrField
           id={id('remark')}
-          className="ux-input zrv-hr-input"
-          rows={3}
-          maxLength={1000}
-          placeholder="Enter remark"
-          disabled={pending}
-          {...bind('remark')}
-        />
-      </HrField>
+          label="Remark"
+          wide
+          error={errors.remark}
+          lengthUnit="characters"
+        >
+          <textarea
+            id={id('remark')}
+            className="ux-input zrv-hr-input"
+            rows={3}
+            maxLength={1000}
+            placeholder="Enter remark"
+            disabled={pending}
+            {...bind('remark')}
+          />
+        </HrField>
+      </AttFieldGroup>
     </AttFormDialog>
   )
 }

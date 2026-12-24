@@ -7,14 +7,14 @@ import { Badge } from '@/features/security-administration/components/AdminUi.jsx
 import { InsightReport } from '@/features/hr/recruitment/shared/components/InsightReport.jsx'
 import {
   Card,
+  Distribution,
   Donut,
-  Foot,
   Hero,
   Hint,
 } from '@/features/hr/recruitment/shared/components/InsightCards.jsx'
 import AttExportButton from '../components/AttExportButton.jsx'
 import AttPage from '../components/AttPage.jsx'
-import { ATT_BREADCRUMB, display, monthToDate, numberFormat } from '../attFormat.js'
+import { ATT_BREADCRUMB, display, monthToDate } from '../attFormat.js'
 import { ATT_REPORTS } from '../attendanceService.js'
 import { attReportSource } from '../attReportSource.js'
 
@@ -27,20 +27,20 @@ const ALERT_TYPES = Object.freeze([
     value: 'missing_occasion',
     label: 'Missing Occasion',
     summary: 'missingOccasion',
-    tone: 'progress',
+    tone: 'idle',
   },
   { value: 'high_overtime', label: 'High Overtime', summary: 'highOvertime', tone: 'mint' },
   {
     value: 'missing_timetable',
     label: 'Missing Timetable',
     summary: 'missingTimetable',
-    tone: 'ok',
+    tone: 'progress',
   },
 ])
 const ALERT_SEVERITIES = Object.freeze([
-  { value: 'high', label: 'High' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'low', label: 'Low' },
+  { value: 'high', label: 'High', tone: 'bad' },
+  { value: 'medium', label: 'Medium', tone: 'amber' },
+  { value: 'low', label: 'Low', tone: 'mint' },
 ])
 const SEVERITY_TONE = Object.freeze({ HIGH: 'bad', MEDIUM: 'warn' })
 const FIELDS = [
@@ -53,10 +53,16 @@ const FILTER_KEYS = FIELDS.map((f) => f.key)
 const NO_SORT = Object.freeze({ key: '', order: 'asc' })
 
 const COLUMNS = [
-  { key: 'exception', label: 'Exception', render: (r) => <b>{display(r.exceptionLabel)}</b> },
+  {
+    key: 'exception',
+    label: 'Exception',
+    width: 150,
+    render: (r) => <b>{display(r.exceptionLabel)}</b>,
+  },
   {
     key: 'severity',
     label: 'Severity',
+    width: 104,
     render: (r) => (
       <Badge tone={SEVERITY_TONE[String(r.severity ?? '').toUpperCase()] ?? 'good'}>
         {r.severity || '-'}
@@ -66,10 +72,14 @@ const COLUMNS = [
   {
     key: 'employee',
     label: 'Employee',
-    render: (r) => r.empName ?? 'Employee',
-    sub: (r) => `Emp # ${r.empNo ?? '-'}`,
+    render: (r) => (
+      <>
+        <b>{r.empName ?? 'Employee'}</b>
+        <small>Emp # {r.empNo ?? '-'}</small>
+      </>
+    ),
   },
-  { key: 'date', label: 'Date', render: (r) => display(r.attDateDisplay) },
+  { key: 'date', label: 'Date', width: 104, render: (r) => display(r.attDateDisplay) },
   { key: 'details', label: 'Details', render: (r) => display(r.details) },
 ]
 
@@ -98,8 +108,9 @@ function cards(source) {
   return [
     {
       key: 'total',
+      // The server counts the dates only (CI3 get_summary): a severity or type filter keeps these.
       load: ({ query }) => source.summary(query),
-      render: (data) => (
+      render: (data, { pick }) => (
         <Card
           index={0}
           icon="triangle-alert"
@@ -107,13 +118,18 @@ function cards(source) {
           theme="mint"
           aside={<Hint>{data?.generatedAt && `Generated ${data.generatedAt}`}</Hint>}
         >
-          <Hero value={data?.summary.total} unit="issues" />
-          <Foot>
-            {data &&
-              `High ${numberFormat(data.summary.high)} · Medium ${numberFormat(
-                data.summary.medium,
-              )} · Low ${numberFormat(data.summary.low)}`}
-          </Foot>
+          <Hero value={data ? (data.summary.total ?? 0) : undefined} unit="issues" />
+          <Distribution
+            total={data?.summary.total}
+            all={pick({ severity: '' }).onPick}
+            items={ALERT_SEVERITIES.map((s) => ({
+              key: s.value,
+              label: s.label,
+              tone: s.tone,
+              count: data ? (data.summary[s.value] ?? 0) : undefined,
+              ...pick({ severity: s.value }),
+            }))}
+          />
         </Card>
       ),
     },
@@ -123,7 +139,7 @@ function cards(source) {
       render: (data, { pick }) => (
         <Card index={1} icon="list-filter" label="By exception type" theme="amber" wide>
           <Donut
-            total={data?.summary.total}
+            total={data ? (data.summary.total ?? 0) : undefined}
             all={pick({ type: '' }).onPick}
             unit="issues"
             unitBelow
@@ -131,7 +147,7 @@ function cards(source) {
               key: t.value,
               label: t.label,
               tone: t.tone,
-              count: data?.summary[t.summary],
+              count: data ? (data.summary[t.summary] ?? 0) : undefined,
               ...pick({ type: t.value }),
             }))}
           />

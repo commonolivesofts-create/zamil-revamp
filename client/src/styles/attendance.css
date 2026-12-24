@@ -14,26 +14,200 @@
   font-weight: 600;
 }
 
-/* Dashboard */
+/* ---- Report pages (InsightReport, every `att-…` variant) ---- */
+/* The first column holds names and shift names as often as numbers: the application's own face
+   with tabular figures, not the reports' monospace ticket style. The drawer title follows it. */
+.zrv-ir[class*='zrv-hr--att-'] {
+  font-variant-numeric: tabular-nums;
+}
+.zrv-ir[class*='zrv-hr--att-'] .zrv-ir-num {
+  font: inherit;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-align: start;
+}
+.zrv-ir[class*='zrv-hr--att-'] .zrv-ir-drawer .zrv-dialog > h2 {
+  font: inherit;
+  font-size: 18px;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+/* One line for the subtitle when there is room; the actions stay beside the title. */
+.zrv-ir[class*='zrv-hr--att-'] .zrv-ir-head__title .zrv-hr-sub,
+.att-page .zrv-hr-sub {
+  max-width: 110ch;
+  text-wrap: pretty;
+}
+@media (min-width: 901px) {
+  .zrv-ir[class*='zrv-hr--att-'] .zrv-ir-head__title {
+    flex: 1 1 0;
+  }
+}
+/* Reports without overview cards: no empty row between the header and the table. */
+.zrv-ir[class*='zrv-hr--att-'] .zrv-ir-overview:empty {
+  display: none;
+}
+/* Table layout only; under 901px the rows are cards and keep their own alignment. */
+@media screen and (min-width: 901px) {
+  .zrv-ir[class*='zrv-hr--att-'] .zrv-ir-table td.zrv-ir-col--fit {
+    white-space: nowrap;
+  }
+  .zrv-ir[class*='zrv-hr--att-'] .zrv-ir-table :is(th, td):first-child {
+    padding-inline-start: 12px;
+  }
+  .zrv-ir[class*='zrv-hr--att-'] .zrv-ir-table .zrv-ir-col--end {
+    text-align: end;
+  }
+  .zrv-ir[class*='zrv-hr--att-'] .zrv-ir-table .zrv-ir-col--end + :not(.zrv-ir-col--end) {
+    padding-inline-start: 20px;
+  }
+  .zrv-ir[class*='zrv-hr--att-'] .zrv-ir-table .zrv-ir-col--end:last-child {
+    padding-inline-end: 16px;
+  }
+}
+
+/* Wide tables are record cards up to 1280px (hr-recruitment-responsive.css): card alignment. */
+@media screen and (min-width: 901px) and (max-width: 1280px) {
+  .zrv-ir.zrv-ir--fitted.zrv-ir--responsive[class*='zrv-hr--att-']
+    .zrv-ir-table.zrv-ir-table--wide
+    tbody
+    td {
+    padding-inline: 0;
+    text-align: start;
+    white-space: normal;
+  }
+}
+
+/* Alerts: two cards share the whole row, and every exception type is readable. */
+.zrv-hr--att-alerts .zrv-ir-tone--idle {
+  --ir-tone: var(--muted);
+  --ir-tone-text: var(--muted);
+}
+.zrv-hr--att-alerts .zrv-ir-legend {
+  grid-template-columns: auto repeat(3, minmax(0, 1fr));
+}
+.zrv-hr--att-alerts .zrv-ir-donut {
+  gap: 20px;
+}
+.zrv-hr--att-alerts .zrv-ir-donut__item span {
+  overflow: visible;
+  white-space: normal;
+}
+@media (min-width: 901px) {
+  .zrv-ir.zrv-hr--att-alerts .zrv-ir-overview {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  }
+}
+@media (min-width: 1181px) {
+  .zrv-hr--att-alerts .zrv-ir-donut__legend {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .zrv-ir.zrv-hr--att-alerts .zrv-ir-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .zrv-hr--att-alerts .zrv-ir-legend {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .zrv-hr--att-alerts .zrv-ir-legend__all {
+    grid-column: 1 / -1;
+  }
+  .zrv-hr--att-alerts .zrv-ir-donut__legend {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Daily Attendance: four equal facts, the last one with the longest footnote. */
+@media (min-width: 1181px) {
+  .zrv-ir.zrv-hr--att-daily .zrv-ir-overview {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr);
+  }
+}
+@media (max-width: 620px) {
+  .zrv-ir.zrv-hr--att-daily .zrv-ir-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.zrv-hr--att-daily .zrv-ir-ov__foot {
+  text-wrap: balance;
+}
+.zrv-ir .att-uncounted b {
+  background: none;
+  color: var(--muted);
+}
+
+/* ---- Dashboard (the Talent dashboard's td- blocks) ---- */
+/* Panel accents and series stay inside the theme: brand for every panel, the warm accent for
+   what needs attention. */
+.att-dash {
+  --td-mix-1: var(--td-appraisals);
+  --td-mix-2: var(--td-rewards);
+  --td-mix-3: color-mix(in srgb, var(--td-appraisals) 45%, var(--td-card));
+  --td-mix-4: color-mix(in srgb, var(--td-rewards) 45%, var(--td-card));
+  --td-mix-5: color-mix(in srgb, var(--td-appraisals) 45%, var(--td-ink));
+}
+.att-dash .td-masthead__hero {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.att-dash .td-masthead__intro > p:not(.td-masthead__stamp) {
+  max-width: 110ch;
+  text-wrap: pretty;
+}
+.att-dash .td-pulse {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr);
+}
+.att-dash .td-pulse li {
+  grid-template-rows: auto 1fr auto;
+}
 .att-dash-ring {
   display: grid;
   justify-items: center;
-  gap: 8px;
+  gap: 14px;
+  padding: 20px 24px;
+  border: 1px solid var(--td-hero-glass-line);
+  border-radius: 24px;
+  background: var(--td-hero-glass);
   text-align: center;
 }
-.att-dash-ring small {
-  color: var(--td-sub);
-  max-width: 260px;
+.att-dash-ring .att-dash-status {
+  max-width: 170px;
+  padding: 5px 12px;
+  border-radius: 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.35;
+  text-transform: none;
 }
-.att-empty {
-  margin: 0;
-  color: var(--td-mute);
+.att-dash .td-pill--watch {
+  color: color-mix(in srgb, var(--td-wait) 45%, var(--td-ink));
 }
 .att-ok {
   color: var(--td-good);
 }
 .att-warn {
   color: var(--td-wait);
+}
+
+/* A month of days: one date label in five, so none overlap. */
+.att-dash .td-trend svg > text:not(:nth-of-type(5n + 1)) {
+  display: none;
+}
+.att-dash .td-segments > .td-eyebrow {
+  display: none;
+}
+.att-dash .td-legend {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 6px;
+}
+.att-dash .td-legend span {
+  overflow: visible;
+  white-space: normal;
 }
 
 .att-checklist,
@@ -43,59 +217,73 @@
   list-style: none;
   margin: 0;
   padding: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.att-checklist,
+.att-skel {
   display: grid;
-  gap: 6px;
+  gap: 4px;
+}
+.att-checklist {
+  margin-inline: -10px;
 }
 .att-checklist__row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto 15px;
   gap: 10px;
   align-items: center;
-  padding: 8px 10px;
+  min-height: 44px;
+  padding: 6px 10px;
   border-radius: 10px;
   color: var(--td-ink);
   text-decoration: none;
 }
+a.att-checklist__row {
+  transition: background 0.2s var(--td-ease);
+}
 a.att-checklist__row:hover,
 a.att-checklist__row:focus-visible {
-  background: var(--td-line);
+  background: var(--td-card-soft);
+}
+.att-checklist__go {
+  color: var(--td-mute);
 }
 .att-checklist__text {
   display: grid;
   min-width: 0;
+  font-weight: 650;
 }
 .att-checklist__text small,
 .att-rank__name small {
   color: var(--td-mute);
+  font-size: 12px;
+  font-weight: 500;
 }
 
-.att-rank li,
-.att-depts li {
+.att-rank {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) auto;
-  gap: 10px;
-  align-items: center;
+  gap: 12px;
+}
+.att-rank li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: end;
   color: var(--td-ink);
 }
 .att-rank__name {
   display: grid;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 650;
+  overflow-wrap: anywhere;
 }
-.att-depts {
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 8px 24px;
-  margin-top: 12px;
-}
-.att-depts li > span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.att-rank .att-rank__bar {
+  grid-row: 2;
+  grid-column: 1 / -1;
 }
 .att-rank__bar {
-  height: 8px;
+  height: 6px;
   border-radius: 999px;
   background: var(--td-line);
   overflow: hidden;
@@ -105,6 +293,74 @@ a.att-checklist__row:focus-visible {
   height: 100%;
   border-radius: inherit;
   background: var(--a, var(--td-brand));
+}
+
+.att-dash-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 44px;
+}
+.att-depts {
+  columns: 3 300px;
+  column-gap: 36px;
+}
+.att-depts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 26px;
+  gap: 12px;
+  align-items: center;
+  padding-block: 5px;
+  break-inside: avoid;
+  color: var(--td-ink);
+  font-size: 13px;
+}
+.att-depts li b {
+  text-align: end;
+}
+
+@media (max-width: 1180px) {
+  .att-dash .td-pulse {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .att-dash .td-pulse li {
+    grid-column: span 2;
+  }
+  .att-dash .td-pulse li:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+@media (max-width: 760px) {
+  .att-dash .td-masthead__hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .att-dash .td-pulse {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .att-dash .td-pulse li:nth-child(n) {
+    grid-column: auto;
+  }
+  .att-dash .td-pulse li:last-child {
+    grid-column: 1 / -1;
+  }
+  .att-dash-ring {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    text-align: start;
+  }
+  /* The chart scales down with the card: larger, fewer labels stay readable. */
+  .att-dash .td-trend .td-trend__tick {
+    font-size: 19px;
+  }
+  .att-dash .td-trend svg > text {
+    transform: translateY(10px);
+  }
+  .att-dash .td-trend svg {
+    overflow: visible;
+  }
+  .att-dash .td-trend svg > text:not(:nth-of-type(10n + 1)) {
+    display: none;
+  }
 }
 
 /* ---- Setup data: Shifts, Sub Shifts, Timetable, Occasions ---- */

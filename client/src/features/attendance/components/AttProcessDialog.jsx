@@ -6,7 +6,7 @@ import { toast } from '@/components/feedback/toastStore.js'
 import { HrField } from '@/features/hr/recruitment/shared/components/RecruitmentInputs.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { fieldErrorsOf } from '../attSetup.js'
-import { AttFormDialog } from './AttSetupUi.jsx'
+import { AttFormDialog, AttNotice } from './AttSetupUi.jsx'
 import { formatIsoDate, payrollPeriodEndingThisMonth } from '../attFormat.js'
 import { validateProcess } from '../attOps.js'
 import { ALL, attendanceOpsService } from '../attendanceOpsService.js'
@@ -17,6 +17,21 @@ const Fact = ({ label, value }) => (
     <dd>{Number(value ?? 0).toLocaleString()}</dd>
   </div>
 )
+
+const MAX_ERRORS = 20
+/** The first errors of a run; says how many more there are. */
+function RunErrors({ items }) {
+  if (!items.length) return null
+  const more = items.length - MAX_ERRORS
+  return (
+    <ul className="att-text-danger">
+      {items.slice(0, MAX_ERRORS).map(({ key, text }) => (
+        <li key={key}>{text}</li>
+      ))}
+      {more > 0 && <li>{`and ${more.toLocaleString()} more`}</li>}
+    </ul>
+  )
+}
 
 /**
  * @param {{ onClose: () => void, onProcessed?: () => void, service?: object }} props
@@ -91,11 +106,24 @@ export default function AttProcessDialog({ onClose, onProcessed, service = atten
     <AttFormDialog
       title="Process Attendance"
       description="Choose department, employee and date range."
-      submitLabel={
-        pending ? 'Processing…' : confirming ? 'Yes, process attendance' : 'Process Attendance'
-      }
+      submitLabel={confirming ? 'Yes, process attendance' : 'Process Attendance'}
+      pendingLabel="Processing…"
+      cancelLabel={summary ? 'Close' : 'Cancel'}
       pending={pending}
       formError={formError}
+      notice={
+        pending ? (
+          <p className="zrv-admin-feedback" role="status">
+            Processing attendance. A whole department can take a few minutes; keep this window open.
+          </p>
+        ) : confirming ? (
+          <AttNotice tone="warn">
+            This recalculates and overwrites the timesheet of{' '}
+            {values.department === ALL ? 'every department' : values.department} ({selectedEmployee}
+            ) from {formatIsoDate(values.fromDate)} to {formatIsoDate(values.toDate)}. Continue?
+          </AttNotice>
+        ) : null
+      }
       onSubmit={submit}
       onClose={onClose}
     >
@@ -174,21 +202,9 @@ export default function AttProcessDialog({ onClose, onProcessed, service = atten
           onChange={(e) => set({ toDate: e.target.value })}
         />
       </HrField>
-      {confirming && (
-        <p className="zrv-admin-feedback att-confirm att-span-all" role="alert">
-          This recalculates and overwrites the timesheet of{' '}
-          {values.department === ALL ? 'every department' : values.department} ({selectedEmployee})
-          from {formatIsoDate(values.fromDate)} to {formatIsoDate(values.toDate)}. Continue?
-        </p>
-      )}
-      {pending && (
-        <p className="att-muted att-span-all" role="status">
-          Processing attendance. A whole department can take a few minutes; keep this window open.
-        </p>
-      )}
       {summary && (
         <div className="att-span-all att-process-result" role="status">
-          <p className="zrv-hr-section-title">Attendance process completed.</p>
+          <h3>Attendance process completed.</h3>
           <dl className="att-facts">
             <Fact label="Employees" value={summary.totalEmployees} />
             <Fact label="Processed Rows" value={summary.processedRows} />
@@ -196,22 +212,13 @@ export default function AttProcessDialog({ onClose, onProcessed, service = atten
             <Fact label="Updated Rows" value={summary.updatedRows} />
             {summary.errorRows > 0 && <Fact label="Error Rows" value={summary.errorRows} />}
           </dl>
-          {summary.employeeErrors?.length > 0 && (
-            <ul className="att-text-danger">
-              {summary.employeeErrors.slice(0, 20).map((message, i) => (
-                <li key={i}>{message}</li>
-              ))}
-            </ul>
-          )}
-          {summary.rowErrors?.length > 0 && (
-            <ul className="att-text-danger">
-              {summary.rowErrors.slice(0, 20).map((r) => (
-                <li key={`${r.employeeNumber}-${r.attendanceDate}`}>
-                  {r.employeeNumber} · {formatIsoDate(r.attendanceDate)}: {r.error}
-                </li>
-              ))}
-            </ul>
-          )}
+          <RunErrors items={(summary.employeeErrors ?? []).map((text, key) => ({ key, text }))} />
+          <RunErrors
+            items={(summary.rowErrors ?? []).map((r) => ({
+              key: `${r.employeeNumber}-${r.attendanceDate}`,
+              text: `${r.employeeNumber} · ${formatIsoDate(r.attendanceDate)}: ${r.error}`,
+            }))}
+          />
         </div>
       )}
     </AttFormDialog>

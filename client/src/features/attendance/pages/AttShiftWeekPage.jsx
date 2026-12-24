@@ -3,16 +3,21 @@
 // /hr/attendance/shift-details/manage (no shift yet) and /hr/attendance/shift-details/:uuid.
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { toast } from '@/components/feedback/toastStore.js'
 import usePermissions from '@/features/access/usePermissions.js'
+import { ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import AttPage from '../components/AttPage.jsx'
-import { StatusBadge } from '../components/AttSetupUi.jsx'
+import { AttNotice, StatusBadge } from '../components/AttSetupUi.jsx'
 import { fieldErrorsOf } from '../attSetup.js'
 import { display, formatIsoDate } from '../attFormat.js'
 import { ATT_PATHS } from '../attendancePaths.js'
 import { attendanceSetupService } from '../attendanceSetupService.js'
+import '@/styles/hr-insight-report.css'
+import '@/styles/report-table.css'
+import '@/styles/attendance-ops.css'
 
 const HHMM = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 const FIELDS = [
@@ -42,6 +47,26 @@ function weekErrors(days) {
   return errors
 }
 
+function ShiftFacts({ shift }) {
+  return (
+    <dl className="att-facts" aria-label="Shift header details">
+      {[
+        ['Shift Name', display(shift.shiftName)],
+        ['Status', <StatusBadge key="s" status={shift.status} />],
+        ['Start Date', formatIsoDate(shift.startDate)],
+        ['End Date', formatIsoDate(shift.endDate)],
+        ['Check In', display(shift.checkIn)],
+        ['Check Out', display(shift.checkOut)],
+      ].map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 function WeekEditor({ week, canManage }) {
   const [days, setDays] = useState(() =>
     week.days.map((d) => ({
@@ -66,6 +91,8 @@ function WeekEditor({ week, canManage }) {
     setErrors(local)
     if (Object.keys(local).length) {
       setFormError(FIX_ERRORS)
+      const [index, field] = Object.keys(local)[0].split('.')
+      document.getElementById(`att-day-${week.days[index].dayNo}-${field}`)?.focus()
       return
     }
     setFormError('')
@@ -91,104 +118,87 @@ function WeekEditor({ week, canManage }) {
   }
 
   return (
-    <>
-      <section className="zrv-hr-card att-section" aria-label="Shift header details">
-        <h2 className="zrv-hr-section-title">Shift Header Details</h2>
-        <dl className="att-facts">
-          {[
-            ['Shift Name', display(shift.shiftName)],
-            ['Status', <StatusBadge key="s" status={shift.status} />],
-            ['Start Date', formatIsoDate(shift.startDate)],
-            ['End Date', formatIsoDate(shift.endDate)],
-            ['Check In', display(shift.checkIn)],
-            ['Check Out', display(shift.checkOut)],
-          ].map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <form className="zrv-hr-card att-section" onSubmit={submit} noValidate>
-        <h2 className="zrv-hr-section-title">Shift Detail Rows</h2>
+    <form className="zrv-hr-card att-week" onSubmit={submit} noValidate>
+      <header className="att-panel__head">
+        <h2>Shift Detail Rows</h2>
         <p className="att-muted">
           {existed
             ? 'Existing records found for this shift. Saving will update them.'
             : 'No detail rows found for this shift. Saving will create 7 rows.'}
         </p>
-        <div className="zrv-ir-tablewrap">
-          <table className="zrv-ir-table zrv-report-table att-week-table">
-            <caption className="zrv-hr-sr">Weekday times for {shift.shiftName}</caption>
-            <thead>
-              <tr>
-                <th scope="col">#</th>
-                <th scope="col">Weekday</th>
-                {FIELDS.map(([, label]) => (
-                  <th key={label} scope="col">
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {week.days.map((day, index) => (
-                <tr key={day.dayNo}>
-                  <td data-label="#">{day.dayNo}</td>
-                  <th scope="row" data-label="Weekday">
-                    {day.weekdayName}
-                  </th>
-                  {FIELDS.map(([field, label]) => {
-                    const id = `att-day-${day.dayNo}-${field}`
-                    const error = errors[`${index}.${field}`]
-                    return (
-                      <td key={field} data-label={label}>
-                        <label htmlFor={id} className="zrv-hr-sr">
-                          {day.weekdayName} {label}
-                        </label>
-                        <input
-                          id={id}
-                          type="time"
-                          step={60}
-                          className="ux-input zrv-hr-input"
-                          value={days[index][field]}
-                          disabled={pending || !canManage}
-                          aria-invalid={error ? true : undefined}
-                          aria-describedby={error ? `${id}-error` : undefined}
-                          onChange={(event) => set(index, field, event.target.value)}
-                        />
-                        {error && (
-                          <small id={`${id}-error`} className="zrv-auth-field-error">
-                            {error}
-                          </small>
-                        )}
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {formError && (
-          <p className="zrv-admin-feedback zrv-admin-feedback--error" role="alert">
-            {formError}
-          </p>
-        )}
+      </header>
+      <table className="zrv-report-table att-week-table">
+        <caption className="zrv-hr-sr">Weekday times for {shift.shiftName}</caption>
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Weekday</th>
+            {FIELDS.map(([, label]) => (
+              <th key={label} scope="col">
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {week.days.map((day, index) => (
+            <tr key={day.dayNo}>
+              <td>{day.dayNo}</td>
+              <th scope="row">
+                {day.weekdayName}
+                {!days[index].punchIn && !days[index].punchOut && <small>Off</small>}
+              </th>
+              {FIELDS.map(([field, label]) => {
+                const id = `att-day-${day.dayNo}-${field}`
+                const error = errors[`${index}.${field}`]
+                return (
+                  <td key={field} data-label={label}>
+                    <label htmlFor={id} className="zrv-hr-sr">
+                      {day.weekdayName} {label}
+                    </label>
+                    <input
+                      id={id}
+                      type="time"
+                      step={60}
+                      className="ux-input zrv-hr-input"
+                      value={days[index][field]}
+                      disabled={pending || !canManage}
+                      aria-invalid={error ? true : undefined}
+                      aria-describedby={error ? `${id}-error` : undefined}
+                      onChange={(event) => set(index, field, event.target.value)}
+                    />
+                    {error && (
+                      <small id={`${id}-error`} className="zrv-auth-field-error">
+                        {error}
+                      </small>
+                    )}
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="att-week__foot">
+        {formError && <AttNotice>{formError}</AttNotice>}
         <div className="zrv-dialog__actions">
           <Link className="btn-secondary" to={ATT_PATHS.subShifts}>
             Cancel
           </Link>
           {canManage && (
-            <button type="submit" className="btn-primary" disabled={pending}>
+            <button
+              type="submit"
+              className="btn-primary"
+              disabled={pending}
+              aria-busy={pending || undefined}
+            >
               <OrvexaIcon name="save" size={16} />
               {pending ? 'Saving…' : existed ? 'Update Shift Details' : 'Save Shift Details'}
             </button>
           )}
         </div>
-      </form>
-    </>
+      </div>
+    </form>
   )
 }
 
@@ -215,53 +225,73 @@ export default function AttShiftWeekPage() {
         </Link>
       }
     >
-      <section className="zrv-hr-card att-section">
-        <div className="zrv-hr-grid zrv-hr-is-2">
-          <div className="zrv-hr-field">
-            <label htmlFor="att-shift-week-select">Shift name</label>
-            <select
-              id="att-shift-week-select"
-              className="ux-select zrv-hr-input"
-              value={uuid ?? ''}
-              disabled={choices.status === 'loading'}
-              onChange={(event) =>
-                navigate(
-                  event.target.value
-                    ? `${ATT_PATHS.subShifts}/${encodeURIComponent(event.target.value)}`
-                    : ATT_PATHS.subShiftsManage,
-                )
-              }
-            >
-              <option value="">Select Shift</option>
-              {shifts.map((shift) => (
-                <option key={shift.uuid} value={shift.uuid}>
-                  {shift.name}
-                  {shift.status && shift.status !== 'ACTIVE' ? ` (${shift.status})` : ''}
-                </option>
-              ))}
-            </select>
-          </div>
+      <section className="zrv-hr-card att-shift-pick" aria-label="Shift">
+        <div>
+          <label htmlFor="att-shift-week-select">Shift name</label>
+          <select
+            id="att-shift-week-select"
+            className="ux-select zrv-hr-input"
+            value={uuid ?? ''}
+            disabled={choices.status === 'loading'}
+            onChange={(event) =>
+              navigate(
+                event.target.value
+                  ? `${ATT_PATHS.subShifts}/${encodeURIComponent(event.target.value)}`
+                  : ATT_PATHS.subShiftsManage,
+              )
+            }
+          >
+            <option value="">Select Shift</option>
+            {shifts.map((shift) => (
+              <option key={shift.uuid} value={shift.uuid}>
+                {shift.name}
+                {shift.status && shift.status !== 'ACTIVE' ? ` (${shift.status})` : ''}
+              </option>
+            ))}
+          </select>
+          {choices.status === 'error' && (
+            <p className="att-shift-pick__error" role="alert">
+              The shift list could not be loaded.
+              <button type="button" className="zrv-ir-btn" onClick={choices.reload}>
+                Retry
+              </button>
+            </p>
+          )}
         </div>
+        {uuid && week.status === 'ready' && week.data && <ShiftFacts shift={week.data.shift} />}
       </section>
 
       {!uuid ? (
-        <p className="zrv-admin-state" role="status">
-          Please select a shift first. If detail rows already exist, they will be loaded. Otherwise,
-          empty Sunday to Saturday rows will be shown.
-        </p>
-      ) : week.status === 'error' ? (
-        <div className="zrv-admin-state zrv-admin-state--error" role="alert">
-          <p>{week.error?.message || 'Could not load the shift details.'}</p>
-          <button type="button" className="btn-secondary" onClick={week.reload}>
-            Retry
-          </button>
-        </div>
-      ) : week.status !== 'ready' || !week.data ? (
-        <p className="zrv-admin-state" role="status">
-          Loading shift details…
-        </p>
-      ) : (
+        <section className="zrv-hr-card" aria-label="Shift detail rows">
+          <EmptyState
+            icon="calendar-days"
+            title="Please select a shift first"
+            text="If detail rows already exist, they will be loaded. Otherwise, empty Sunday to Saturday rows will be shown."
+          />
+        </section>
+      ) : week.status === 'ready' && week.data ? (
         <WeekEditor key={week.data.shift.uuid} week={week.data} canManage={canManage} />
+      ) : (
+        <section className="zrv-hr-card" aria-label="Shift detail rows">
+          <ResourceState
+            resource={week}
+            label="shift details"
+            loadingVariant="table"
+            skeletonColumns={5}
+            skeletonRows={7}
+            skeletonTableChrome={false}
+            notFound={
+              <EmptyState
+                kind="missing"
+                role={null}
+                title="Shift not found"
+                text="It may have been deleted. Choose another shift above."
+              />
+            }
+          >
+            {() => null}
+          </ResourceState>
+        </section>
       )}
     </AttPage>
   )

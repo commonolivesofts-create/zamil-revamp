@@ -5,6 +5,8 @@ import { resolveNavigationEntries } from '../src/config/appNavigation.js'
 import { registry } from '../src/config/registry/index.js'
 import {
   contractorPatch,
+  EMPLOYEE_FLAGS,
+  EMPTY_EMPLOYEE,
   employeeBody,
   employeeToValues,
   prodDepDisabled,
@@ -39,7 +41,8 @@ test('attendance contractors: registry pages on CONTRACTORS:VIEW behind their ow
   // The rest of the module on, contractors still off: pages hidden, standalone link kept.
   const moduleOnly = byId({ [MODULE]: 'true', [CONTRACTORS]: 'false' })
   for (const [id] of PAGES) assert.equal(moduleOnly.get(id).implemented, false, id)
-  const link = (env) => byId({ VITE_EXTERNAL_ATTENDANCE_SYSTEM: 'https://attendance.example.com', ...env })
+  const link = (env) =>
+    byId({ VITE_EXTERNAL_ATTENDANCE_SYSTEM: 'https://attendance.example.com', ...env })
   assert.equal(
     link({ [MODULE]: 'true', [CONTRACTORS]: 'false' }).get('attendance-contractor-registration')
       .implemented,
@@ -147,4 +150,16 @@ test('attendance contractors: employee form behaviour (CI3)', () => {
     label: '300000003618177',
   })
   assert.equal(withCurrentOption(divisions, 'IBM'), divisions)
+})
+
+test('contractor employee form: every field of the record is in exactly one group', async () => {
+  const page = await read('../src/features/attendance/pages/AttContractorEmployeesPage.jsx')
+  const groups = page.split('<AttFieldGroup').slice(1)
+  assert.equal(groups.length, 4)
+  const fields = [...groups.join('').matchAll(/<HrField\s+id=\{id\('(\w+)'\)\}/g)].map((m) => m[1])
+  // jobTitle and directBoss follow their lists; the flags are drawn from EMPLOYEE_FLAGS.
+  const derived = new Set(['jobTitle', 'directBoss', ...EMPLOYEE_FLAGS.map((f) => f.key)])
+  const expected = Object.keys(EMPTY_EMPLOYEE).filter((key) => !derived.has(key))
+  assert.deepEqual(fields.sort(), expected.sort())
+  assert.match(groups.join(''), /EMPLOYEE_FLAGS\.map/)
 })

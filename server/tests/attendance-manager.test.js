@@ -121,7 +121,8 @@ test('buildManagerView: biometric mirror down -> ADW part still shown', async ()
   assert.equal(view.ebsAvailable, false);
   assert.equal(view.ebsMessage, EBS_UNAVAILABLE_MESSAGE);
   assert.doesNotMatch(view.ebsMessage, /ORA-/);
-  assert.equal(view.summary.absentToday, 2);
+  assert.equal(view.summary.absentToday, null); // unknown, not "everyone absent"
+  assert.equal(view.employees[0].todayStatus, null);
   assert.equal(view.employees[1].periodAbsenceDays, 2.5);
   assert.equal(warnings.length, 1);
 });

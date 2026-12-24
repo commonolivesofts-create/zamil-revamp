@@ -1,19 +1,22 @@
 // Upload Attendance File (CI3 mdl-upload-attendance): preview a CSV/XLSX export, confirm, then
 // import the valid rows into the attendance card. The same file is sent again for the import (the
 // server keeps nothing between the two calls). Limits are checked here and again on the server.
-import { useId, useState } from 'react'
+import { useState } from 'react'
+import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { toast } from '@/components/feedback/toastStore.js'
 import { Badge, Dialog } from '@/features/security-administration/components/AdminUi.jsx'
+import { AttNotice } from './AttSetupUi.jsx'
 import { formatIsoDate } from '../attFormat.js'
 import { checkUploadFile } from '../attOps.js'
 import { attendanceOpsService, UPLOAD_ACCEPT } from '../attendanceOpsService.js'
+import '@/styles/report-table.css'
 
 function MiniTable({ caption, head, rows, danger = false }) {
   return (
     <div className="att-mini-table">
       <h3 className={danger ? 'att-text-danger' : undefined}>{caption}</h3>
-      <div className="zrv-ir-tablewrap">
-        <table className="zrv-ir-table zrv-report-table">
+      <div className="att-mini-table__wrap" role="region" aria-label={caption} tabIndex={0}>
+        <table className="zrv-report-table">
           <caption className="zrv-hr-sr">{caption}</caption>
           <thead>
             <tr>
@@ -28,9 +31,7 @@ function MiniTable({ caption, head, rows, danger = false }) {
             {rows.map((row, i) => (
               <tr key={i}>
                 {row.map((cell, j) => (
-                  <td key={j} data-label={head[j]}>
-                    {cell}
-                  </td>
+                  <td key={j}>{cell}</td>
                 ))}
               </tr>
             ))}
@@ -57,13 +58,21 @@ function ErrorTable({ errors, total }) {
  * @param {{ onClose: () => void, onImported?: () => void, service?: object }} props
  */
 export default function AttUploadDialog({ onClose, onImported, service = attendanceOpsService }) {
-  const id = useId().replace(/:/g, '')
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(null)
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(null)
   const [confirming, setConfirming] = useState(false)
+  const [over, setOver] = useState(false)
+
+  const choose = (next) => {
+    setFile(next ?? null)
+    setPreview(null)
+    setResult(null)
+    setError('')
+    setConfirming(false)
+  }
 
   const run = async (mode) => {
     const problem = checkUploadFile(file)
@@ -106,33 +115,51 @@ export default function AttUploadDialog({ onClose, onImported, service = attenda
       wide
     >
       <div className="zrv-hr att-form">
-        <p className="att-muted">
-          <b>Required columns:</b> Employee ID, Date, First Punch and Last Punch (First Name is
-          optional). Other columns such as Department, Weekday and Total Time are ignored. Supported
-          files: CSV and XLSX, up to 10 MB.
-        </p>
-        <div className="field zrv-admin-field">
-          <label htmlFor={`${id}-file`}>Attendance file</label>
+        <dl className="att-upload-rules">
+          <dt>Required columns</dt>
+          <dd>Employee ID, Date, First Punch and Last Punch (First Name is optional)</dd>
+          <dt>Ignored</dt>
+          <dd>Other columns such as Department, Weekday and Total Time</dd>
+          <dt>Supported files</dt>
+          <dd>CSV and XLSX, up to 10 MB</dd>
+        </dl>
+        <label
+          className={`zrv-hr-drop att-drop${over ? ' zrv-hr-is-over' : ''}`}
+          aria-disabled={busy || undefined}
+          onDragEnter={(event) => {
+            event.preventDefault()
+            if (!busy) setOver(true)
+          }}
+          onDragOver={(event) => event.preventDefault()}
+          onDragLeave={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setOver(false)
+          }}
+          onDrop={(event) => {
+            event.preventDefault()
+            setOver(false)
+            if (!busy && event.dataTransfer.files[0]) choose(event.dataTransfer.files[0])
+          }}
+        >
+          <span className="zrv-hr-bubble">
+            <OrvexaIcon name={file ? 'file-text' : 'upload'} size={18} />
+          </span>
+          <span>
+            <b>{file ? file.name : 'Attendance file'}</b>
+            <small>
+              {file
+                ? 'Click or drop another file to replace it'
+                : 'Click to choose a file, or drop it here'}
+            </small>
+          </span>
           <input
-            id={`${id}-file`}
             type="file"
             accept={UPLOAD_ACCEPT}
-            className="ux-input"
+            className="zrv-hr-sr"
+            aria-label={file ? `Attendance file: ${file.name}` : 'Attendance file'}
             disabled={busy}
-            onChange={(event) => {
-              setFile(event.target.files?.[0] ?? null)
-              setPreview(null)
-              setResult(null)
-              setError('')
-              setConfirming(false)
-            }}
+            onChange={(event) => choose(event.target.files?.[0])}
           />
-        </div>
-        {error && (
-          <p className="zrv-admin-feedback zrv-admin-feedback--error" role="alert">
-            {error}
-          </p>
-        )}
+        </label>
         {preview && (
           <section aria-label="Preview">
             <p className="att-badge-row" role="status">
@@ -161,11 +188,11 @@ export default function AttUploadDialog({ onClose, onImported, service = attenda
         )}
         {result && (
           <section aria-label="Import result">
-            <p className="zrv-admin-feedback zrv-admin-feedback--success" role="status">
+            <AttNotice tone="success">
               {result.message} Inserted: {result.insertedRows}, Updated: {result.updatedRows},
               Skipped (inactive or unknown employee): {result.skippedRows}, Invalid rows:{' '}
               {result.invalidRows}.
-            </p>
+            </AttNotice>
             {result.skipped?.length > 0 && (
               <MiniTable
                 caption="Skipped rows"
@@ -176,36 +203,47 @@ export default function AttUploadDialog({ onClose, onImported, service = attenda
             <ErrorTable errors={result.validationErrors} total={result.invalidRows} />
           </section>
         )}
-        {confirming && (
-          <p className="zrv-admin-feedback att-confirm" role="alert">
-            Import {preview?.summary?.validRows ?? 0} valid rows? Existing punches of the same
-            employee and day are replaced.
-          </p>
-        )}
-        <div className="zrv-dialog__actions">
-          <button type="button" className="btn-secondary" onClick={onClose} disabled={busy}>
-            Close
-          </button>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => run('preview')}
-            disabled={busy || !file}
-          >
-            {pending === 'preview' ? 'Processing…' : 'Preview'}
-          </button>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => run('import')}
-            disabled={busy || !preview || !preview.summary?.validRows}
-          >
-            {pending === 'import'
-              ? 'Processing…'
-              : confirming
-                ? 'Yes, import'
-                : 'Import Attendance'}
-          </button>
+        <div className="att-form__foot">
+          {error && <AttNotice>{error}</AttNotice>}
+          {confirming && (
+            <AttNotice tone="warn">
+              Import {preview?.summary?.validRows ?? 0} valid rows? Existing punches of the same
+              employee and day are replaced.
+            </AttNotice>
+          )}
+          {/* The filled button is always the next step: preview, import, close. */}
+          <div className="zrv-dialog__actions">
+            <button
+              type="button"
+              className={result ? 'btn-primary' : 'btn-secondary'}
+              onClick={onClose}
+              disabled={busy}
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              className={preview || result ? 'btn-secondary' : 'btn-primary'}
+              onClick={() => run('preview')}
+              disabled={busy || !file}
+              aria-busy={pending === 'preview' || undefined}
+            >
+              {pending === 'preview' ? 'Processing…' : 'Preview'}
+            </button>
+            <button
+              type="button"
+              className={preview ? 'btn-primary' : 'btn-secondary'}
+              onClick={() => run('import')}
+              disabled={busy || !preview || !preview.summary?.validRows}
+              aria-busy={pending === 'import' || undefined}
+            >
+              {pending === 'import'
+                ? 'Processing…'
+                : confirming
+                  ? 'Yes, import'
+                  : 'Import Attendance'}
+            </button>
+          </div>
         </div>
       </div>
     </Dialog>

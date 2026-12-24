@@ -12,6 +12,7 @@ import { ATT_BREADCRUMB, display } from '../attFormat.js'
 import { ATT_PATHS } from '../attendancePaths.js'
 import { ATT_SETUP_REPORTS, attendanceSetupService } from '../attendanceSetupService.js'
 import { attReportSource } from '../attReportSource.js'
+import '@/styles/attendance-ops.css'
 
 const PAGE_SIZE = 20
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']

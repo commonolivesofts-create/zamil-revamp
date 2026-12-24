@@ -27,6 +27,7 @@ import { ATT_BREADCRUMB, display, formatIsoDate } from '../attFormat.js'
 import { ATT_PATHS } from '../attendancePaths.js'
 import { ATT_SETUP_REPORTS, attendanceSetupService } from '../attendanceSetupService.js'
 import { attReportSource } from '../attReportSource.js'
+import '@/styles/attendance-ops.css'
 
 const PAGE_SIZE = 30
 const MANAGE = 'ATTENDANCE.SHIFTS:MANAGE'
@@ -226,8 +227,8 @@ export default function AttShiftsPage() {
         </Link>
       ),
     },
-    { key: 'startDate', label: 'Start Date', render: (r) => formatIsoDate(r.startDate) },
-    { key: 'endDate', label: 'End Date', render: (r) => formatIsoDate(r.endDate) },
+    { key: 'startDate', label: 'Start Date', width: 92, render: (r) => formatIsoDate(r.startDate) },
+    { key: 'endDate', label: 'End Date', width: 92, render: (r) => formatIsoDate(r.endDate) },
     { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> },
     { key: 'checkIn', label: 'Check In', render: (r) => display(r.checkIn) },
     { key: 'checkOut', label: 'Check Out', render: (r) => display(r.checkOut) },
@@ -241,12 +242,18 @@ export default function AttShiftsPage() {
       label: 'Weekend OT Cap',
       render: (r) => display(r.weekendOvertimeCap),
     },
-    { key: 'createdAt', label: 'Created At', render: (r) => formatDateTime(r.createdAt) },
+    {
+      key: 'createdAt',
+      label: 'Created At',
+      width: 150,
+      render: (r) => formatDateTime(r.createdAt),
+    },
     ...(canManage
       ? [
           {
             key: 'actions',
             label: 'Action',
+            width: 80,
             render: (r) => (
               <AttRowActions
                 label={`shift ${r.shiftName ?? ''}`}

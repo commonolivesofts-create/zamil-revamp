@@ -4,6 +4,7 @@
 // exists the server answers `ebsAvailable: false` and the page shows its message instead of rows.
 // CSV (UTF-8 BOM, five CI3 columns, header-only when empty) from the server's export.
 import { useState } from 'react'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 import { InsightReport } from '@/features/hr/recruitment/shared/components/InsightReport.jsx'
 import { Card, Foot, Hero } from '@/features/hr/recruitment/shared/components/InsightCards.jsx'
 import AttExportButton from '../components/AttExportButton.jsx'
@@ -30,12 +31,18 @@ const REQUIRED = Object.freeze(['fromDate', 'toDate'])
 const NO_SORT = Object.freeze({ key: '', order: 'asc' })
 
 const COLUMNS = [
-  { key: 'empNo', label: 'Employee Code', render: (r) => display(r.empNo) },
+  { key: 'empNo', label: 'Employee Code', width: 130, render: (r) => display(r.empNo) },
   { key: 'empName', label: 'Employee Name', render: (r) => <b>{display(r.empName)}</b> },
-  { key: 'date', label: 'Attendance Date', render: (r) => display(r.attDateDisplay) },
-  { key: 'punchIn', label: 'Clock In', render: (r) => display(r.punchIn) },
-  { key: 'punchOut', label: 'Clock Out', render: (r) => display(r.punchOut) },
-  { key: 'workTime', label: 'Work Hours', render: (r) => workHours(r.workTime) },
+  { key: 'date', label: 'Attendance Date', width: 150, render: (r) => display(r.attDateDisplay) },
+  { key: 'punchIn', label: 'Clock In', width: 110, render: (r) => display(r.punchIn) },
+  { key: 'punchOut', label: 'Clock Out', width: 110, render: (r) => display(r.punchOut) },
+  {
+    key: 'workTime',
+    label: 'Work Hours',
+    width: 110,
+    align: 'end',
+    render: (r) => workHours(r.workTime),
+  },
 ]
 
 const createSource = (onNotice) =>
@@ -81,14 +88,30 @@ const TILES = Object.freeze([
   },
 ])
 
+/** Without the punches nothing was counted: a dash, never a zero. */
+const NotCounted = () => (
+  <>
+    <div className="zrv-ir-ov__hero att-uncounted">
+      <b aria-hidden="true">–</b>
+    </div>
+    <Foot>Not available</Foot>
+  </>
+)
+
 const cards = (source) =>
   TILES.map((tile, index) => ({
     key: tile.key,
     load: ({ query }) => source.summary(query),
     render: (data) => (
       <Card index={index} icon={tile.icon} label={tile.label} theme={tile.theme}>
-        <Hero value={data?.summary[tile.key]} unit="employees" />
-        {data && <Foot>{data.ebsAvailable ? tile.foot(data.summary) : 'Not available'}</Foot>}
+        {data && !data.ebsAvailable ? (
+          <NotCounted />
+        ) : (
+          <>
+            <Hero value={data ? (data.summary[tile.key] ?? 0) : undefined} unit="employees" />
+            {data && <Foot>{tile.foot(data.summary)}</Foot>}
+          </>
+        )}
       </Card>
     ),
   }))
@@ -110,7 +133,18 @@ export default function AttDailyAttendancePage() {
         list={source.list}
         onRefresh={source.reset}
         pageSize={PAGE_SIZE}
-        empty={notice ?? EMPTY}
+        empty={
+          notice && notice !== EMPTY ? (
+            <EmptyState
+              role={null}
+              icon="fingerprint"
+              title="Daily attendance is not available yet"
+              text={notice}
+            />
+          ) : (
+            EMPTY
+          )
+        }
         initial={initial}
         required={REQUIRED}
         fields={FIELDS}

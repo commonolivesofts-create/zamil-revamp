@@ -4,6 +4,7 @@
 // for the attendance rate, payroll checklist, leave mix, leaderboards and department headcount.
 import { useState } from 'react'
 import { Link } from 'react-router'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import {
@@ -16,22 +17,18 @@ import {
   Value,
 } from '@/features/hr/talent-management/talent-dashboard/TalentWidgets.jsx'
 import AttPage from '../components/AttPage.jsx'
+import { LOW_RATE, READY_COVERAGE, dashboardView, dayRate, shortDay } from '../attDashboard.js'
 import { ATT_BREADCRUMB, numberFormat } from '../attFormat.js'
 import { ATT_PATHS } from '../attendancePaths.js'
 import { attendanceService } from '../attendanceService.js'
 import '@/styles/hr-talent-dashboard.css'
 
-const READY_COVERAGE = 95
-const LOW_RATE = 70
-const MIX_TONES = Object.freeze(['matrix', 'rewards', 'catalog', 'team', 'appraisals', 'idle'])
+// Series colours of the leave mix: theme mixes defined on .att-dash (attendance.css).
+const MIX_TONES = Object.freeze(['mix-1', 'mix-2', 'mix-3', 'mix-4', 'mix-5', 'idle'])
+// A figure in a list: a dash when the server did not send it.
+const shown = (value, decimals) => (value === null ? '–' : numberFormat(value, decimals))
 const clock = (moment) =>
   new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(moment)
-
-/** Attendance rate of a processed day: present / (present + on leave + absent). */
-const dayRate = (r) => {
-  const scheduled = r.present + r.onLeave + r.absent
-  return scheduled === 0 ? 0 : (r.present / scheduled) * 100
-}
 
 export default function AttDashboardPage() {
   return (
@@ -50,16 +47,14 @@ function Dashboard() {
       preserveDataOnError: true,
     },
   )
-  const d = dash.data
+  const d = dashboardView(dash.data)
   const busy = dash.status === 'loading' || Boolean(dash.refreshing)
   const refresh = () => {
     setUpdatedAt(new Date())
     dash.reload()
   }
-  // A figure: undefined while loading (shimmer).
+  // A figure: undefined while loading (shimmer), null when it was not sent (dash).
   const fig = (pick) => (d ? pick(d) : undefined)
-  const trend = d?.trend ?? []
-  const days = Math.max(1, trend.length)
 
   const pulse = [
     { key: 'workforce', icon: 'users', label: 'Workforce', value: fig((x) => x.totalEmployees) },
@@ -67,7 +62,7 @@ function Dashboard() {
       key: 'present',
       icon: 'user-check',
       label: 'Present per day',
-      value: fig(() => trend.reduce((s, r) => s + r.present, 0) / days),
+      value: fig((x) => x.presentPerDay),
     },
     {
       key: 'overtime',
@@ -80,14 +75,14 @@ function Dashboard() {
       key: 'late',
       icon: 'alarm-clock',
       label: 'Late arrivals (h)',
-      value: fig((x) => x.exceptions.lateMinutes / 60),
+      value: fig((x) => x.lateHours),
       decimals: 1,
     },
     {
       key: 'absent',
       icon: 'user-x',
       label: 'Unauthorised absence (days)',
-      value: fig((x) => x.exceptions.absentDays),
+      value: fig((x) => x.absentDays),
     },
   ]
 
@@ -128,7 +123,7 @@ function Dashboard() {
             <p>
               Workforce attendance, overtime, absence and payroll readiness for the current payroll
               period
-              {d?.period.fromDate ? ` (${d.period.fromLabel} – ${d.period.toLabel})` : ''}.
+              {d?.period?.fromDate ? ` (${d.period.fromLabel} – ${d.period.toLabel})` : ''}.
             </p>
             <ul className="td-pulse" aria-label="Attendance at a glance">
               {pulse.map((item) => (
@@ -148,12 +143,18 @@ function Dashboard() {
             <p className="td-masthead__stamp" role="status">
               <i aria-hidden="true" />
               {busy ? 'Updating…' : `Updated ${clock(updatedAt)}`}
-              {d?.period.generatedAt ? ` · generated ${d.period.generatedAt}` : ''}
+              {d?.period?.generatedAt ? ` · generated ${d.period.generatedAt}` : ''}
             </p>
           </div>
           <div className="att-dash-ring">
-            <Ring value={fig((x) => x.process.coverage)} caption="processed" size={132} />
-            {d && <small>{d.process.statusText}</small>}
+            <Ring value={fig((x) => x.coverage)} caption="processed" size={148} />
+            {d?.statusText && (
+              <span
+                className={`td-pill td-pill--${d.coverage >= READY_COVERAGE ? 'good' : 'watch'} att-dash-status`}
+              >
+                {d.statusText}
+              </span>
+            )}
           </div>
         </div>
       </header>
@@ -168,13 +169,13 @@ function Dashboard() {
         </div>
       ) : (
         <div className="td-bento">
-          <RateCard trend={d ? trend : undefined} />
+          <RateCard trend={d?.trend} />
           <ChecklistCard d={d} />
           <LeaveMixCard rows={d?.absenceTypes} />
           <RankingCard
             id="overtime"
             icon="trending-up"
-            area="catalog"
+            area="appraisals"
             title="Overtime leaders"
             hint="Hours this period"
             rows={d?.topOvertime}
@@ -185,7 +186,7 @@ function Dashboard() {
           <RankingCard
             id="late"
             icon="clock-alert"
-            area="team"
+            area="rewards"
             title="Lateness watchlist"
             hint="Late minutes this period"
             rows={d?.topLate}
@@ -193,7 +194,11 @@ function Dashboard() {
             decimals={0}
             empty="No late arrivals this period."
           />
-          <DepartmentsCard rows={d?.departments} total={d?.totalEmployees} />
+          <DepartmentsCard
+            rows={d?.departments}
+            count={d?.departmentCount}
+            total={d?.totalEmployees}
+          />
         </div>
       )}
     </div>
@@ -219,10 +224,10 @@ function RateCard({ trend }) {
       }
     >
       {trend && trend.length === 0 ? (
-        <p className="att-empty">No processed days in this period yet.</p>
+        <CardEmpty>No processed days in this period yet.</CardEmpty>
       ) : (
         <TrendChart
-          labels={(trend ?? []).map((r) => r.label)}
+          labels={(trend ?? []).map(shortDay)}
           values={trend?.map((r) => Math.round(dayRate(r)))}
           caption="Attendance rate per processed day (%)"
         />
@@ -232,55 +237,56 @@ function RateCard({ trend }) {
 }
 
 function ChecklistCard({ d }) {
-  const lowDays = d ? d.trend.filter((r) => dayRate(r) < LOW_RATE).length : undefined
-  const ready = d ? d.process.coverage >= READY_COVERAGE : false
+  const ready = d ? d.coverage >= READY_COVERAGE : false
   const items = d
     ? [
         {
           key: 'processed',
           label: 'Attendance processed',
-          detail: `${d.process.processedEmployees} of ${d.process.assignedEmployees} employees`,
-          value: `${numberFormat(d.process.coverage, 1)}%`,
+          detail: `${shown(d.processedEmployees)} of ${shown(d.assignedEmployees)} employees`,
+          value: d.coverage === null ? '–' : `${numberFormat(d.coverage, 1)}%`,
           done: ready,
         },
         {
           key: 'timetables',
           label: 'Timetables assigned',
           detail: 'Active employees without a shift',
-          value: numberFormat(d.missingTimetableEmployees),
+          value: shown(d.missingTimetableEmployees),
           done: d.missingTimetableEmployees === 0,
         },
         {
           key: 'absence',
           label: 'Unauthorised absence reviewed',
           detail: 'Days absent without permission',
-          value: numberFormat(d.exceptions.absentDays),
-          done: d.exceptions.absentDays === 0,
+          value: shown(d.absentDays),
+          done: d.absentDays === 0,
           to: ATT_PATHS.alerts,
         },
         {
           key: 'low',
           label: 'Low-attendance days checked',
           detail: `Days below ${LOW_RATE}% attendance`,
-          value: numberFormat(lowDays),
-          done: lowDays === 0,
+          value: shown(d.lowDays),
+          done: d.lowDays === 0,
           to: ATT_PATHS.timesheet,
         },
         {
           key: 'blank',
           label: 'Blank punch employees',
           detail: 'CI3 figure (distinct supervisors)',
-          value: numberFormat(d.blankPunchEmployees),
+          value: shown(d.blankPunchEmployees),
           done: d.blankPunchEmployees === 0,
         },
       ]
     : null
   return (
-    <section className="td-card td-span-5" aria-labelledby="att-dash-checklist">
-      <header className="td-actions__head">
-        <span className="td-eyebrow">Before the payroll file</span>
-        <h2 id="att-dash-checklist">Payroll checklist</h2>
-      </header>
+    <AreaCard
+      area="appraisals"
+      icon="list-checks"
+      title="Payroll checklist"
+      hint="Before the payroll file"
+      className="td-span-5"
+    >
       {!items ? (
         <Skeleton rows={5} />
       ) : (
@@ -293,11 +299,15 @@ function ChecklistCard({ d }) {
                   size={18}
                   className={item.done ? 'att-ok' : 'att-warn'}
                 />
+                <span className="td-sr">{item.done ? 'Done:' : 'To do:'}</span>
                 <span className="att-checklist__text">
                   <span>{item.label}</span>
                   <small>{item.detail}</small>
                 </span>
                 <b>{item.value}</b>
+                {item.to && (
+                  <OrvexaIcon name="chevron-right" size={15} className="att-checklist__go" />
+                )}
               </>
             )
             return (
@@ -314,7 +324,7 @@ function ChecklistCard({ d }) {
           })}
         </ul>
       )}
-    </section>
+    </AreaCard>
   )
 }
 
@@ -329,14 +339,14 @@ function LeaveMixCard({ rows }) {
     : [{ key: 'loading', label: 'Loading', tone: 'idle', count: undefined }]
   return (
     <AreaCard
-      area="matrix"
+      area="appraisals"
       icon="calendar-x"
       title="Leave & absence mix"
       hint="Days by type, weekends excluded"
       className="td-span-4"
     >
       {rows && rows.length === 0 ? (
-        <p className="att-empty">No leave or absence this period.</p>
+        <CardEmpty>No leave or absence this period.</CardEmpty>
       ) : (
         <SegmentBar label="Days by type" parts={parts} />
       )}
@@ -351,12 +361,12 @@ function RankingCard({ id, icon, area, title, hint, rows, unit, decimals, empty 
       {!rows ? (
         <Skeleton rows={5} />
       ) : rows.length === 0 ? (
-        <p className="att-empty">{empty}</p>
+        <CardEmpty>{empty}</CardEmpty>
       ) : (
         <ol className="att-rank" aria-label={title}>
           {rows.map((r) => (
             <li key={`${id}-${r.empNo}`}>
-              <span className="att-rank__name" title={r.empName}>
+              <span className="att-rank__name">
                 {r.empName}
                 <small>Emp # {r.empNo}</small>
               </span>
@@ -374,7 +384,7 @@ function RankingCard({ id, icon, area, title, hint, rows, unit, decimals, empty 
   )
 }
 
-function DepartmentsCard({ rows, total }) {
+function DepartmentsCard({ rows, count, total }) {
   const top = rows?.[0]?.employeeCount || 0
   return (
     <AreaCard
@@ -385,12 +395,16 @@ function DepartmentsCard({ rows, total }) {
       to={ATT_PATHS.employees}
       className="td-span-12"
     >
-      <Stat label="Departments" value={rows?.length} note={total ? `${total} employees` : null} />
-      {rows && (
+      <div className="att-dash-stats">
+        <Stat label="Departments" value={count} />
+        <Stat label="Employees" value={total} />
+      </div>
+      {rows?.length === 0 && <CardEmpty>No departments to show.</CardEmpty>}
+      {rows?.length > 0 && (
         <ul className="att-depts">
           {rows.map((r) => (
             <li key={r.department}>
-              <span title={r.department}>{r.department || '—'}</span>
+              <span className="att-depts__name">{r.department || '—'}</span>
               <span className="att-rank__bar" aria-hidden="true">
                 <i style={{ width: `${top ? (r.employeeCount / top) * 100 : 0}%` }} />
               </span>
@@ -401,6 +415,11 @@ function DepartmentsCard({ rows, total }) {
       )}
     </AreaCard>
   )
+}
+
+/** Nothing to show in one card: the application's empty state, compact. */
+function CardEmpty({ children }) {
+  return <EmptyState variant="compact" title={children} />
 }
 
 function Skeleton({ rows }) {

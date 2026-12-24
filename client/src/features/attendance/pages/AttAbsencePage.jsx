@@ -6,7 +6,12 @@ import { Badge } from '@/features/security-administration/components/AdminUi.jsx
 import { InsightReport } from '@/features/hr/recruitment/shared/components/InsightReport.jsx'
 import AttExportButton from '../components/AttExportButton.jsx'
 import AttPage from '../components/AttPage.jsx'
-import { ATT_BREADCRUMB, display, payrollPeriodEndingThisMonth } from '../attFormat.js'
+import {
+  ATT_BREADCRUMB,
+  display,
+  formatStoredDate,
+  payrollPeriodEndingThisMonth,
+} from '../attFormat.js'
 import { ATT_REPORTS } from '../attendanceService.js'
 import { attReportSource } from '../attReportSource.js'
 
@@ -47,17 +52,34 @@ const FIELDS = [
   { key: 'leaveTo', label: 'Leave to', type: 'date' },
 ]
 const COLUMNS = [
-  { key: 'empNo', label: 'Emp No', render: (r) => display(r.empNo) },
+  { key: 'empNo', label: 'Emp No', width: 72, render: (r) => display(r.empNo) },
   { key: 'departmentName', label: 'Department', render: (r) => display(r.departmentName) },
   { key: 'empName', label: 'Employee Name', render: (r) => <b>{display(r.empName)}</b> },
   { key: 'position', label: 'Position', render: (r) => display(r.position) },
-  { key: 'leaveStartDate', label: 'Leave Start Date', render: (r) => display(r.leaveStartDate) },
-  { key: 'leaveEndDate', label: 'Leave End Date', render: (r) => display(r.leaveEndDate) },
-  { key: 'totalDays', label: 'Total Days', render: (r) => display(r.totalDays) },
+  {
+    key: 'leaveStartDate',
+    label: 'Leave Start Date',
+    width: 110,
+    render: (r) => formatStoredDate(r.leaveStartDate),
+  },
+  {
+    key: 'leaveEndDate',
+    label: 'Leave End Date',
+    width: 106,
+    render: (r) => formatStoredDate(r.leaveEndDate),
+  },
+  {
+    key: 'totalDays',
+    label: 'Total Days',
+    width: 82,
+    align: 'end',
+    render: (r) => display(r.totalDays),
+  },
   { key: 'leaveType', label: 'Leave Type', render: (r) => display(r.leaveType) },
   {
     key: 'approvalStatus',
     label: 'Approval Status',
+    width: 118,
     render: (r) => <Badge tone={statusTone(r.approvalStatus)}>{display(r.approvalStatus)}</Badge>,
   },
 ]
@@ -105,14 +127,14 @@ export default function AttAbsencePage() {
         summary={(r) => ({
           heading: display(r.empName),
           eyebrow: display(r.leaveType),
-          meta: `${display(r.leaveStartDate)} – ${display(r.leaveEndDate)}`,
+          meta: `${formatStoredDate(r.leaveStartDate)} – ${formatStoredDate(r.leaveEndDate)}`,
           facts: [
             ['Emp No', display(r.empNo)],
             ['Department', display(r.departmentName)],
             ['Position', display(r.position)],
             ['Leave type', display(r.leaveType)],
-            ['Leave start', display(r.leaveStartDate)],
-            ['Leave end', display(r.leaveEndDate)],
+            ['Leave start', formatStoredDate(r.leaveStartDate)],
+            ['Leave end', formatStoredDate(r.leaveEndDate)],
             ['Total days', display(r.totalDays)],
             ['Approval status', display(r.approvalStatus)],
           ],

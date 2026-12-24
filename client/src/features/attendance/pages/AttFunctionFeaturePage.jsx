@@ -1,6 +1,7 @@
 // Function & Feature (CI3 /function_feature): the attendance roadmap catalogue with search and
 // category / status / priority filters. Static content (no API); HUB:VIEW opens it.
 import { useDeferredValue, useId, useMemo, useState } from 'react'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { Badge } from '@/features/security-administration/components/AdminUi.jsx'
 import AttPage from '../components/AttPage.jsx'
@@ -10,10 +11,15 @@ import {
   filterFeatures,
   summarize,
 } from '../functionFeatureCatalogue.js'
+import '@/styles/hr-insight-report.css'
 import '@/styles/attendance-ops.css'
 
 const SUMMARY = summarize(FEATURE_GROUPS)
-const PRIORITY_TONE = Object.freeze({ high: 'bad', medium: 'warn', low: 'neutral' })
+const PRIORITY = Object.freeze({
+  high: 'High priority',
+  medium: 'Medium priority',
+  low: 'Low priority',
+})
 const CARDS = [
   ['Total features', SUMMARY.total, 'Across all attendance modules'],
   ['Available features', SUMMARY.existing, 'Already available or currently developed'],
@@ -30,49 +36,47 @@ export default function AttFunctionFeaturePage() {
   const set = (key) => (event) =>
     setFilters((current) => ({ ...current, [key]: event.target.value }))
 
+  const clear = () => setFilters(EMPTY_FEATURE_FILTERS)
+
   return (
     <AttPage
       title="Function & Features"
       subtitle="What the attendance system does today and what is proposed next."
     >
-      <section className="att-section zrv-ir-card" aria-label="Summary">
-        <dl className="att-facts">
+      <section className="zrv-hr-card att-ops" aria-label="Summary">
+        <dl className="att-totals">
           {CARDS.map(([label, value, note]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>
-                <b>{value}</b> <small className="att-muted">{note}</small>
-              </dd>
+              <dd>{value}</dd>
+              <dd>{note}</dd>
             </div>
           ))}
         </dl>
       </section>
 
       <form
-        className="att-feature-filters"
+        className="zrv-ir-filters att-ops"
         aria-label="Filter features"
         onSubmit={(e) => e.preventDefault()}
       >
-        <div className="field zrv-admin-field">
-          <label htmlFor={`${id}-search`}>Search</label>
-          <input
-            id={`${id}-search`}
-            type="search"
-            className="ux-input"
-            maxLength={100}
-            placeholder="Search features"
-            value={filters.search}
-            onChange={set('search')}
-          />
-        </div>
-        <div className="field zrv-admin-field">
-          <label htmlFor={`${id}-category`}>Category</label>
-          <select
-            id={`${id}-category`}
-            className="ux-select"
-            value={filters.category}
-            onChange={set('category')}
-          >
+        <label className="zrv-ir-field zrv-ir-field--search" htmlFor={`${id}-search`}>
+          <span>Search</span>
+          <span className="zrv-ir-search">
+            <OrvexaIcon name="search" size={16} />
+            <input
+              id={`${id}-search`}
+              type="search"
+              maxLength={100}
+              placeholder="Search features"
+              value={filters.search}
+              onChange={set('search')}
+            />
+          </span>
+        </label>
+        <label className="zrv-ir-field" htmlFor={`${id}-category`}>
+          <span>Category</span>
+          <select id={`${id}-category`} value={filters.category} onChange={set('category')}>
             <option value="">All categories</option>
             {FEATURE_GROUPS.map((group) => (
               <option key={group.key} value={group.key}>
@@ -80,79 +84,75 @@ export default function AttFunctionFeaturePage() {
               </option>
             ))}
           </select>
-        </div>
-        <div className="field zrv-admin-field">
-          <label htmlFor={`${id}-status`}>Status</label>
-          <select
-            id={`${id}-status`}
-            className="ux-select"
-            value={filters.status}
-            onChange={set('status')}
-          >
+        </label>
+        <label className="zrv-ir-field" htmlFor={`${id}-status`}>
+          <span>Status</span>
+          <select id={`${id}-status`} value={filters.status} onChange={set('status')}>
             <option value="">All statuses</option>
             <option value="existing">Available</option>
             <option value="new">Proposed</option>
           </select>
-        </div>
-        <div className="field zrv-admin-field">
-          <label htmlFor={`${id}-priority`}>Priority</label>
-          <select
-            id={`${id}-priority`}
-            className="ux-select"
-            value={filters.priority}
-            onChange={set('priority')}
-          >
+        </label>
+        <label className="zrv-ir-field" htmlFor={`${id}-priority`}>
+          <span>Priority</span>
+          <select id={`${id}-priority`} value={filters.priority} onChange={set('priority')}>
             <option value="">All priorities</option>
             <option value="high">High</option>
             <option value="medium">Medium</option>
             <option value="low">Low</option>
           </select>
+        </label>
+        <div className="zrv-ir-filters__actions">
+          <button type="button" className="zrv-ir-btn" onClick={clear}>
+            <OrvexaIcon name="rotate-ccw" size={15} />
+            Clear
+          </button>
         </div>
-        <button
-          type="button"
-          className="zrv-ir-btn"
-          onClick={() => setFilters(EMPTY_FEATURE_FILTERS)}
-        >
-          <OrvexaIcon name="rotate-ccw" size={15} />
-          Clear
-        </button>
       </form>
 
-      <p className="att-muted" role="status">
+      <p className="att-muted att-feature-count" role="status">
         {shown} {shown === 1 ? 'feature' : 'features'} shown
       </p>
       {groups.length === 0 ? (
-        <p className="att-empty" role="status">
-          No features match the selected filters.
-        </p>
+        <section className="zrv-hr-card" aria-label="Features">
+          <EmptyState
+            kind="filtered"
+            role={null}
+            title="No features match the selected filters"
+            text="Try another search or clear the filters."
+            action={
+              <button type="button" className="zrv-ir-btn" onClick={clear}>
+                <OrvexaIcon name="rotate-ccw" size={15} />
+                Clear filters
+              </button>
+            }
+          />
+        </section>
       ) : (
         groups.map((group) => (
-          <section
-            key={group.key}
-            className="zrv-ir-card att-feature-group"
-            aria-labelledby={`${id}-${group.key}`}
-          >
-            <h2 id={`${id}-${group.key}`}>
-              <OrvexaIcon name={group.icon} size={18} /> {group.title}
-            </h2>
-            <p className="att-muted">{group.description}</p>
-            <ul className="att-feature-grid">
+          <section key={group.key} className="zrv-hr-card" aria-labelledby={`${id}-${group.key}`}>
+            <header className="att-panel__head">
+              <h2 id={`${id}-${group.key}`}>{group.title}</h2>
+              <p className="att-muted">{group.description}</p>
+            </header>
+            <ul className="att-feature-list">
               {group.features.map((feature) => (
-                <li key={feature.title} className="att-feature-card">
-                  <div className="att-feature-card__badges">
+                <li key={feature.title} className="att-feature">
+                  <div>
+                    <h3>{feature.title}</h3>
+                    <p className="att-muted">{feature.description}</p>
+                  </div>
+                  <p className="att-feature__benefit">{feature.benefit}</p>
+                  <span>
                     <Badge tone={feature.status === 'existing' ? 'good' : 'neutral'}>
                       {feature.status === 'existing' ? 'Available' : 'Proposed'}
                     </Badge>
-                    <Badge tone={PRIORITY_TONE[feature.priority]}>
-                      {feature.priority.charAt(0).toUpperCase() + feature.priority.slice(1)}{' '}
-                      priority
-                    </Badge>
-                  </div>
-                  <h3>{feature.title}</h3>
-                  <p>{feature.description}</p>
-                  <p className="att-feature-card__benefit">
-                    <OrvexaIcon name="target" size={14} /> {feature.benefit}
-                  </p>
+                  </span>
+                  <span
+                    className={`att-feature__priority att-feature__priority--${feature.priority}`}
+                  >
+                    {PRIORITY[feature.priority]}
+                  </span>
                 </li>
               ))}
             </ul>

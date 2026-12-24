@@ -5,8 +5,8 @@ import {
   Badge,
   ConfirmDialog,
   Dialog,
-  DialogActions,
 } from '@/features/security-administration/components/AdminUi.jsx'
+import '@/styles/attendance-ops.css'
 
 /** ACTIVE / INACTIVE badge (CI3 status pill). */
 export function StatusBadge({ status }) {
@@ -43,7 +43,7 @@ export function AttRowActions({ label, onEdit, onDelete }) {
       </button>
       <button
         type="button"
-        className="zrv-ir-btn zrv-ir-btn--utility"
+        className="zrv-ir-btn zrv-ir-btn--utility att-row-actions__delete"
         title={`Delete ${label}`}
         aria-label={`Delete ${label}`}
         onClick={stop(onDelete)}
@@ -54,13 +54,38 @@ export function AttRowActions({ label, onEdit, onDelete }) {
   )
 }
 
-/** The add / edit dialog: an HR field grid, a form-level error and Cancel / Save. */
+const NOTICE = Object.freeze({
+  error: { className: 'zrv-admin-feedback--error', icon: 'circle-alert' },
+  success: { className: 'zrv-admin-feedback--success', icon: 'circle-check' },
+  warn: { className: 'att-notice--warn', icon: 'triangle-alert' },
+})
+
+/** A form-level message: error, success, or a warning to confirm. */
+export function AttNotice({ tone = 'error', children }) {
+  return (
+    <div
+      className={`zrv-admin-feedback ${NOTICE[tone].className}`}
+      role={tone === 'success' ? 'status' : 'alert'}
+    >
+      <OrvexaIcon name={NOTICE[tone].icon} className="zrv-admin-feedback__icon" />
+      <div>{children}</div>
+    </div>
+  )
+}
+
+/**
+ * The add / edit dialog: an HR field grid, a form-level error (or the page's own `notice`) and
+ * Cancel / Save, which stay in view while a long form scrolls.
+ */
 export function AttFormDialog({
   title,
   description,
   submitLabel,
+  pendingLabel = 'Saving…',
+  cancelLabel = 'Cancel',
   pending,
   formError,
+  notice = null,
   onSubmit,
   onClose,
   columns = 2,
@@ -77,18 +102,23 @@ export function AttFormDialog({
         }}
       >
         <div className={`zrv-hr-grid zrv-hr-is-${columns}`}>{children}</div>
-        {formError && (
-          <p className="zrv-admin-feedback zrv-admin-feedback--error" role="alert">
-            {formError}
-          </p>
-        )}
-        <DialogActions
-          onCancel={onClose}
-          pending={pending}
-          pendingLabel="Saving…"
-          confirmLabel={submitLabel}
-          submit
-        />
+        <div className="att-form__foot">
+          {formError && <AttNotice>{formError}</AttNotice>}
+          {notice}
+          <div className="zrv-dialog__actions">
+            <button type="button" className="btn-secondary" onClick={onClose} disabled={pending}>
+              {cancelLabel}
+            </button>
+            <button
+              type="submit"
+              className="btn-primary"
+              disabled={pending}
+              aria-busy={pending || undefined}
+            >
+              {pending ? pendingLabel : submitLabel}
+            </button>
+          </div>
+        </div>
       </form>
     </Dialog>
   )

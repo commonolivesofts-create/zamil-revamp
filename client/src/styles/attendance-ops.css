@@ -1,99 +1,588 @@
-/* Attendance Card, Interface, Payroll File and Function & Feature (merged attendance module). */
+/* Attendance setup and processing pages (Shifts, Sub Shifts, Timetable, Occasions, Attendance
+   Card, Payroll File, Interface, Function & Feature) and their dialogs. The pages are built on the
+   HR classes (zrv-hr-*, zrv-ir-*, zrv-report-table, zrv-dialog); these rules cover only what HR has
+   no equivalent for. Theme variables only. Prefix: att-. */
+
+/* ---- Text shared by the pages and dialogs ---- */
+.zrv-hr .att-muted {
+  color: var(--muted);
+}
+.zrv-hr .att-text-danger {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+.zrv-hr .att-facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.zrv-hr .att-facts dd {
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.att-ops {
+  --ir-radius: 22px;
+  --ir-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zrv-hr.att-page .att-head-actions {
+  margin-inline-start: auto;
+}
+.att-panel__head {
+  display: grid;
+  gap: 3px;
+  padding: 16px 20px 12px;
+}
+.att-panel__head h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 750;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.att-panel__head p {
+  margin: 0;
+  max-width: 75ch;
+  font-size: 13px;
+}
+
+/* ---- Row actions in the report tables ---- */
+.zrv-ir-btn.att-row-actions__delete:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+  color: var(--danger-text);
+}
+
+/* ---- Report tables: room for names; the page's own columns set the rest (width, align) ---- */
+@media (min-width: 901px) {
+  :is(.zrv-hr--att-card, .zrv-hr--att-payroll) .zrv-ir-col-empName {
+    min-width: 260px;
+  }
+}
+@media (min-width: 1281px) {
+  .zrv-hr--att-occasions .zrv-ir-col-occasionName {
+    min-width: 180px;
+  }
+  .zrv-hr--att-occasions .zrv-ir-col-occasionType {
+    min-width: 126px;
+  }
+}
+
+/* ---- Dialogs ---- */
+.zrv-dialog > h2 + .att-form {
+  margin-top: 16px;
+}
+.att-form {
+  --att-dialog-pad: clamp(18px, 3vw, 26px);
+}
+.att-form .zrv-auth-field-error {
+  display: block;
+  margin-top: 5px;
+  color: var(--danger-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.att-form .zrv-hr-input[readonly] {
+  background: var(--surface-2);
+}
 .att-span-all {
   grid-column: 1 / -1;
 }
-.att-confirm {
-  border: 1px solid rgba(180, 120, 20, 0.35);
-  background: rgba(245, 180, 60, 0.12);
-  color: var(--td-ink, #12352a);
+/* The message and the buttons stay in view while a long form or preview scrolls. */
+.att-form .att-form__foot {
+  position: sticky;
+  z-index: 3;
+  /* Chrome measures sticky offsets from inside the dialog's padding. */
+  bottom: calc(-1 * var(--att-dialog-pad));
+  display: grid;
+  gap: 12px;
+  margin: 4px calc(-1 * var(--att-dialog-pad)) calc(-1 * var(--att-dialog-pad));
+  padding: 14px var(--att-dialog-pad) 18px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-solid);
+}
+.att-form .att-form__foot > :is(.zrv-dialog__actions, .zrv-admin-feedback) {
+  margin: 0;
+}
+.att-form .zrv-dialog__actions button:disabled {
+  opacity: 0.5;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.att-form .zrv-dialog__actions button[aria-busy='true'] {
+  opacity: 0.75;
+  cursor: progress;
+}
+.zrv-admin-feedback.att-notice--warn {
+  border-color: color-mix(in srgb, var(--amber) 50%, var(--line));
+  background: color-mix(in srgb, var(--amber) 12%, var(--surface-solid));
+}
+.att-notice--warn .zrv-admin-feedback__icon {
+  color: var(--amber-text);
+}
+
+@media (max-width: 520px) {
+  .att-form .zrv-dialog__actions > button {
+    flex: 1 1 auto;
+    padding-inline: 12px;
+    white-space: nowrap;
+  }
+}
+
+/* Shift check list (Occasions) */
+.att-form .att-shift-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: 2px 14px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.att-form .att-shift-checks legend {
+  margin: 0 0 0 -6px;
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.att-form .att-shift-checks > :is(p, small) {
+  grid-column: 1 / -1;
+  margin: 4px 0;
+  font-size: 13px;
+}
+.att-form .att-check {
+  display: flex;
+  gap: 9px;
+  min-height: 34px;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+.att-check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+/* Upload: what the file must contain, the file itself, the preview tables */
+.att-upload-rules {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.att-upload-rules dt {
+  color: var(--muted);
+}
+.att-upload-rules dd {
+  margin: 0;
+  color: var(--text);
+}
+.att-drop.zrv-hr-drop {
+  position: relative;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+}
+.att-drop > span:nth-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+}
+.att-drop[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.att-form > section > .zrv-admin-feedback {
+  margin: 0;
 }
 .att-badge-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 12px 0;
+  margin: 0;
 }
 .att-mini-table {
-  margin-top: 12px;
+  margin-top: 14px;
 }
 .att-mini-table h3 {
   margin: 0 0 6px;
-  font-size: 0.9rem;
-  font-weight: 650;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
 }
-.att-mini-table .zrv-ir-tablewrap {
-  max-height: 260px;
+.att-mini-table__wrap {
+  max-height: 232px;
   overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.att-mini-table :is(th, td) {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+}
+.att-mini-table th {
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .att-mini-table table {
+    min-width: 520px;
+  }
+}
+
+/* Processing result */
+.att-process-result {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--mint) 40%, var(--line));
+  border-radius: 14px;
+}
+.att-process-result h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.att-process-result .att-facts {
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
 }
 .att-process-result ul {
-  margin: 10px 0 0;
-  padding-left: 18px;
-  font-size: 0.85rem;
-}
-.att-job-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
-  margin-top: 16px;
-}
-.att-job {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 20px;
-  align-items: flex-start;
-}
-.att-job h2 {
-  margin: 0 0 4px;
-  font-size: 1.02rem;
-}
-.att-feature-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: flex-end;
-  margin-top: 16px;
-}
-.att-feature-group {
-  margin-top: 16px;
-  padding: 18px 20px;
-}
-.att-feature-group h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  max-height: 160px;
   margin: 0;
-  font-size: 1rem;
+  padding-inline-start: 18px;
+  overflow: auto;
+  font-size: 12.5px;
+  line-height: 1.6;
 }
-.att-feature-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
-  margin: 12px 0 0;
+
+/* ---- Attendance Interface: the two jobs in the order they are done ---- */
+.att-jobs {
+  margin: 0;
   padding: 0;
   list-style: none;
 }
-.att-feature-card {
-  padding: 14px;
-  border: 1px solid var(--td-line, rgba(13, 74, 56, 0.12));
-  border-radius: 12px;
+.att-job {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 24px;
 }
-.att-feature-card h3 {
-  margin: 8px 0 4px;
-  font-size: 0.92rem;
+.att-job > .zrv-hr-bubble {
+  font-size: 15px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
 }
-.att-feature-card p {
+.att-job + .att-job {
+  border-top: 1px solid var(--line);
+}
+.att-job > .zrv-hr-bubble {
+  align-self: start;
+}
+.att-job h2 {
+  margin: 0 0 4px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 750;
+  line-height: 1.35;
+}
+.att-job p {
   margin: 0;
-  font-size: 0.85rem;
-  color: var(--td-mute, #5c766a);
+  max-width: 72ch;
+  font-size: 13.5px;
+  line-height: 1.55;
 }
-.att-feature-card__badges {
+.att-job__facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 10px 32px;
+  margin: 14px 0 0;
 }
-.att-feature-card__benefit {
+.att-job__facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.att-job__facts dd {
+  margin: 2px 0 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+}
+.att-job > .zrv-ir-btn {
+  min-width: 186px;
+}
+@media (max-width: 760px) {
+  .att-job {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 14px;
+    padding: 18px 16px;
+  }
+  .att-job > .zrv-ir-btn {
+    grid-column: 1 / -1;
+    min-height: 44px;
+  }
+}
+
+/* ---- Manage Sub Shifts ---- */
+.att-shift-pick {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px 32px;
+  padding: 16px 20px;
+}
+.att-shift-pick label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.att-shift-pick .att-facts {
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 12px 20px;
+}
+.att-shift-pick__error {
   display: flex;
-  gap: 6px;
-  margin-top: 8px !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  color: var(--danger-text);
+  font-size: 12.5px;
+}
+.att-week .att-week-table {
+  table-layout: fixed;
+  font-size: 13px;
+}
+.att-week .att-week-table thead th {
+  border-top: 1px solid var(--line);
+}
+.att-week .att-week-table :is(th, td) {
+  padding: 5px 12px;
+}
+.att-week .att-week-table :is(th, td):first-child {
+  width: 52px;
+  padding-inline-start: 20px;
+  color: var(--muted);
+}
+.att-week .att-week-table :is(th, td):nth-child(2) {
+  width: 200px;
+}
+.att-week .att-week-table tbody :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  background: none;
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+.att-week .att-week-table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+.att-week .att-week-table tbody tr:hover :is(th, td) {
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+}
+.att-week .att-week-table tbody th {
+  position: static;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.att-week .att-week-table tbody th small {
+  margin-inline-start: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.att-week .att-week-table input {
+  width: 100%;
+  min-width: 0;
+  max-width: 220px;
+  min-height: 38px;
+}
+.att-week .zrv-auth-field-error {
+  display: block;
+  margin-top: 4px;
+  color: var(--danger-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.att-week__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 14px 20px 16px;
+}
+.att-week__foot .zrv-admin-feedback {
+  flex: 1 1 320px;
+  margin: 0;
+}
+.att-week__foot .zrv-dialog__actions {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .att-shift-pick {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+  .att-panel__head {
+    padding-inline: 16px;
+  }
+  /* One block per day: the day, then its times side by side with their labels. */
+  .att-week .att-week-table,
+  .att-week .att-week-table tbody {
+    display: block;
+  }
+  .att-week .att-week-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .att-week .att-week-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 12px 16px 14px;
+    border-top: 1px solid var(--line);
+  }
+  .att-week .att-week-table tbody :is(th, td),
+  .att-week .att-week-table tbody tr:hover :is(th, td) {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .att-week .att-week-table tbody tr td:first-child,
+  .att-week .att-week-table tbody tr:hover td:first-child {
+    display: none;
+  }
+  .att-week .att-week-table tbody th {
+    grid-column: 1 / -1;
+  }
+  .att-week .att-week-table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .att-week .att-week-table input {
+    max-width: none;
+    min-height: 44px;
+  }
+  .att-week__foot {
+    padding-inline: 16px;
+  }
+  .att-week__foot .zrv-dialog__actions,
+  .att-week__foot .zrv-dialog__actions > * {
+    flex: 1 1 auto;
+  }
+}
+
+/* ---- Function & Features ---- */
+.att-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 16px 0;
+}
+.att-totals > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 0 20px;
+}
+.att-totals > div + div {
+  border-inline-start: 1px solid var(--line);
+}
+.att-totals dt {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.att-totals dd {
+  margin: 0;
+}
+.att-totals dd:nth-of-type(1) {
+  order: -1;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.att-totals dd:nth-of-type(2) {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+}
+.att-feature-count {
+  margin: 0;
+  font-size: 13px;
+}
+.att-feature-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.att-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 96px 110px;
+  align-items: start;
+  gap: 4px 24px;
+  padding: 11px 20px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.att-feature h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.att-feature p {
+  margin: 0;
+  text-wrap: pretty;
+}
+.att-feature__benefit {
+  color: var(--text);
+}
+.att-feature__priority {
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.att-feature__priority--high {
+  color: var(--text);
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  .att-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 0;
+  }
+  .att-totals > div {
+    padding-inline: 16px;
+  }
+  .att-totals > div:nth-child(3) {
+    border-inline-start: 0;
+  }
+  .att-feature {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 12px;
+    padding: 14px 16px;
+  }
+  .att-feature > :is(div, .att-feature__benefit) {
+    grid-column: 1 / -1;
+  }
 }

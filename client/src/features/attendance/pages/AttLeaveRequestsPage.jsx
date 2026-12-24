@@ -3,14 +3,15 @@
 // latest processed date (GET /attendance/leave-requests/defaults). 10 rows a page; no export (CI3
 // had none). Read only: decisions are made in the Manager View.
 import { useState } from 'react'
-import { Badge } from '@/features/security-administration/components/AdminUi.jsx'
+import { Badge, ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { InsightReport } from '@/features/hr/recruitment/shared/components/InsightReport.jsx'
 import { Card, Foot, Hero } from '@/features/hr/recruitment/shared/components/InsightCards.jsx'
 import AttPage from '../components/AttPage.jsx'
-import { ATT_BREADCRUMB, display } from '../attFormat.js'
+import { ATT_BREADCRUMB, display, formatStoredDate } from '../attFormat.js'
 import { ATT_REPORTS, attendanceService } from '../attendanceService.js'
 import { attReportSource } from '../attReportSource.js'
+import '@/styles/attendance-manager.css'
 
 const PAGE_SIZE = 10
 const FIELDS = [
@@ -36,8 +37,8 @@ const statusTone = (status) =>
 const COLUMNS = [
   { key: 'empName', label: 'Employee', render: (r) => <b>{display(r.empName)}</b> },
   { key: 'leaveType', label: 'Type', render: (r) => display(r.leaveType) },
-  { key: 'leaveStartDate', label: 'From', render: (r) => display(r.leaveStartDate) },
-  { key: 'leaveEndDate', label: 'To', render: (r) => display(r.leaveEndDate) },
+  { key: 'leaveStartDate', label: 'From', render: (r) => formatStoredDate(r.leaveStartDate) },
+  { key: 'leaveEndDate', label: 'To', render: (r) => formatStoredDate(r.leaveEndDate) },
   { key: 'totalDays', label: 'Days', render: (r) => r.totalDays ?? '0' },
   {
     key: 'approvalStatus',
@@ -94,8 +95,14 @@ const cards = (source) =>
         <Hero value={data?.summary[tile.key]} unit="requests" />
         {tile.key === 'total' && (
           <Foot>
-            {data?.period.fromLabel &&
-              `Selected Period: ${data.period.fromLabel} – ${data.period.toLabel}`}
+            {data?.period.fromLabel && (
+              <>
+                Selected Period:{' '}
+                <span className="att-nowrap">
+                  {data.period.fromLabel} – {data.period.toLabel}
+                </span>
+              </>
+            )}
           </Foot>
         )}
       </Card>
@@ -106,24 +113,15 @@ export default function AttLeaveRequestsPage() {
   const defaults = useResource('attendance:leave-requests:defaults', (signal) =>
     attendanceService.leaveRequestDefaults(signal),
   )
-  if (defaults.status === 'error') {
-    return (
-      <AttPage title="Leave Requests">
-        <div className="zrv-admin-state zrv-admin-state--error" role="alert">
-          <p>The leave requests could not be loaded.</p>
-          <button type="button" className="btn-secondary" onClick={defaults.reload}>
-            Retry
-          </button>
-        </div>
-      </AttPage>
-    )
-  }
   if (!defaults.data) {
     return (
       <AttPage title="Leave Requests">
-        <p className="zrv-admin-state" role="status">
-          Loading leave requests…
-        </p>
+        <ResourceState
+          resource={defaults}
+          label="leave requests"
+          loadingVariant="table"
+          skeletonColumns={COLUMNS.length}
+        />
       </AttPage>
     )
   }
@@ -165,12 +163,12 @@ function LeaveReport({ period }) {
         summary={(r) => ({
           heading: display(r.empName),
           eyebrow: display(r.leaveType),
-          meta: `${display(r.leaveStartDate)} – ${display(r.leaveEndDate)}`,
+          meta: `${formatStoredDate(r.leaveStartDate)} – ${formatStoredDate(r.leaveEndDate)}`,
           facts: [
             ['Employee', display(r.empName)],
             ['Leave type', display(r.leaveType)],
-            ['From', display(r.leaveStartDate)],
-            ['To', display(r.leaveEndDate)],
+            ['From', formatStoredDate(r.leaveStartDate)],
+            ['To', formatStoredDate(r.leaveEndDate)],
             ['Days', r.totalDays ?? '0'],
             ['Status', display(r.approvalStatus)],
           ],

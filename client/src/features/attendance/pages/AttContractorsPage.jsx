@@ -23,13 +23,15 @@ import {
   validateContractor,
   withCurrentOption,
 } from '../attContractors.js'
+import { focusFirstError } from '../attContractorsForm.js'
 import { useAttForm, useAttSave } from '../attSetup.js'
-import { ATT_BREADCRUMB, display, formatIsoDate } from '../attFormat.js'
+import { ATT_BREADCRUMB, display, formatIsoDate, formatStoredDate } from '../attFormat.js'
 import {
   ATT_CONTRACTOR_REPORTS,
   attendanceContractorService,
 } from '../attendanceContractorService.js'
 import { attReportSource } from '../attReportSource.js'
+import '@/styles/attendance-contractor-summary.css'
 
 const PAGE_SIZE = 30
 const MANAGE = 'ATTENDANCE.CONTRACTORS:MANAGE'
@@ -60,6 +62,7 @@ function ContractorDialog({ row, onClose, onSaved }) {
     if (Object.keys(local).length) {
       form.setErrors(local)
       setFormError(CONTRACTOR_FORM_ERROR)
+      focusFirstError()
       return
     }
     setFormError('')
@@ -73,6 +76,7 @@ function ContractorDialog({ row, onClose, onSaved }) {
     if (result.fields) {
       form.setErrors(result.fields)
       setFormError(CONTRACTOR_FORM_ERROR)
+      focusFirstError()
     }
   }
 
@@ -163,7 +167,7 @@ export default function AttContractorsPage() {
     { key: 'endDate', label: 'End Date', render: (r) => formatIsoDate(r.endDate) },
     { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> },
     { key: 'rate', label: 'Rate / Hour', render: (r) => display(r.rate) },
-    { key: 'createdDate', label: 'Created', render: (r) => display(r.createdDate) },
+    { key: 'createdDate', label: 'Created', render: (r) => formatStoredDate(r.createdDate) },
     ...(canManage
       ? [
           {
@@ -199,7 +203,6 @@ export default function AttContractorsPage() {
         columns={columns}
         cards={[]}
         defaultSort={NO_SORT}
-        denseTable
         exportable={false}
         reloadToken={reloadToken}
         tools={
@@ -222,7 +225,7 @@ export default function AttContractorsPage() {
           </>
         }
         numberOf={(r) => `Contractor # ${display(r.conNumber)}`}
-        rowKey={(r) => String(r.id)}
+        rowKey={(r) => `${r.id}-${r.conNumber}-${r.conName}`} // copied CI3 rows can share an id
         summary={(r) => ({
           heading: display(r.conName),
           eyebrow: `${formatIsoDate(r.startDate)} – ${formatIsoDate(r.endDate)}`,
@@ -231,8 +234,8 @@ export default function AttContractorsPage() {
             ['Contractor #', display(r.conNumber)],
             ['Status', display(r.status)],
             ['Rate / hour', display(r.rate)],
-            ['Created', display(r.createdDate)],
-            ['Updated', display(r.updatedDate)],
+            ['Created', formatStoredDate(r.createdDate)],
+            ['Updated', formatStoredDate(r.updatedDate)],
           ],
         })}
       />

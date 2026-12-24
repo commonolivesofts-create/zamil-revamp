@@ -34,27 +34,46 @@ const Punch = ({ value, late }) => (
 )
 
 const COLUMNS = [
-  { key: 'empNo', label: 'Emp #', render: (r) => display(r.empNo) },
+  { key: 'empNo', label: 'Emp #', width: 66, render: (r) => display(r.empNo) },
   { key: 'empName', label: 'Employee Name', render: (r) => <b>{display(r.empName)}</b> },
   { key: 'shift', label: 'Shift', render: (r) => display(r.shift) },
-  { key: 'attDate', label: 'Attendance Date', render: (r) => formatIsoDate(r.attDate) },
-  { key: 'day', label: 'Attendance Day', render: (r) => weekdayName(r.attDate) },
-  { key: 'checkIn', label: 'Check In', render: (r) => display(r.checkIn) },
+  {
+    key: 'attDate',
+    label: 'Attendance Date',
+    width: 84,
+    render: (r) => formatIsoDate(r.attDate),
+  },
+  { key: 'day', label: 'Attendance Day', width: 78, render: (r) => weekdayName(r.attDate) },
+  { key: 'checkIn', label: 'Check In', width: 48, render: (r) => display(r.checkIn) },
   {
     key: 'punchIn',
     label: 'Punch In',
+    width: 48,
     render: (r) => <Punch value={r.punchIn} late={isAfter(r.punchIn, r.checkIn)} />,
   },
-  { key: 'checkOut', label: 'Check Out', render: (r) => display(r.checkOut) },
+  { key: 'checkOut', label: 'Check Out', width: 50, render: (r) => display(r.checkOut) },
   {
     key: 'punchOut',
     label: 'Punch Out',
+    width: 50,
     render: (r) => <Punch value={r.punchOut} late={isAfter(r.checkOut, r.punchOut)} />,
   },
-  { key: 'totalMinutes', label: 'Total Minutes', render: (r) => display(r.totalMinutes) },
-  { key: 'early', label: 'Early', render: (r) => display(r.early) },
-  { key: 'late', label: 'Late', render: (r) => display(r.late) },
-  { key: 'overtime', label: 'Overtime', render: (r) => display(r.overtime) },
+  {
+    key: 'totalMinutes',
+    label: 'Total Minutes',
+    width: 60,
+    align: 'end',
+    render: (r) => display(r.totalMinutes),
+  },
+  { key: 'early', label: 'Early', width: 50, align: 'end', render: (r) => display(r.early) },
+  { key: 'late', label: 'Late', width: 50, align: 'end', render: (r) => display(r.late) },
+  {
+    key: 'overtime',
+    label: 'Overtime',
+    width: 66,
+    align: 'end',
+    render: (r) => display(r.overtime),
+  },
   {
     key: 'absence',
     label: 'Absence',
@@ -68,8 +87,14 @@ const COLUMNS = [
         display(r.absence)
       ),
   },
-  { key: 'totDelay', label: 'Delay', render: (r) => display(r.totDelay) },
-  { key: 'overtimeHrs', label: 'Total Overtime', render: (r) => display(r.overtimeHrs) },
+  { key: 'totDelay', label: 'Delay', width: 54, align: 'end', render: (r) => display(r.totDelay) },
+  {
+    key: 'overtimeHrs',
+    label: 'Total Overtime',
+    width: 76,
+    align: 'end',
+    render: (r) => display(r.overtimeHrs),
+  },
 ]
 
 const createSource = () =>

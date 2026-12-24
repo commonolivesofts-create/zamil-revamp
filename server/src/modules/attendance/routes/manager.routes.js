@@ -62,17 +62,21 @@ export async function buildManagerView(repo, team, { now = new Date(), log } = {
   const pending = new Map();
   for (const a of requests) pending.set(a.empNo, (pending.get(a.empNo) ?? 0) + 1);
 
+  const punchesKnown = ebs !== null;
   const summary = {
     teamSize: team.length,
-    presentToday: 0,
-    lateToday: 0,
-    absentToday: 0,
+    // Without punches nobody is known to be present or absent, so nothing is claimed.
+    presentToday: punchesKnown ? 0 : null,
+    lateToday: punchesKnown ? 0 : null,
+    absentToday: punchesKnown ? 0 : null,
     onLeaveToday: 0,
     pendingApprovals: approvals.length,
   };
   const employees = team.map((member) => {
-    const status = todayStatus(punches.get(member.empNo));
-    if (status.key === 'present') summary.presentToday++;
+    const status = punchesKnown ? todayStatus(punches.get(member.empNo)) : null;
+    if (!status) {
+      // unknown today
+    } else if (status.key === 'present') summary.presentToday++;
     else summary.absentToday++;
     return {
       empNo: member.empNo,
@@ -91,7 +95,7 @@ export async function buildManagerView(repo, team, { now = new Date(), log } = {
     summary,
     employees,
     approvals: requests,
-    ebsAvailable: ebs !== null,
+    ebsAvailable: punchesKnown,
     ebsMessage: ebs === null ? EBS_UNAVAILABLE_MESSAGE : null,
     decisionsEnabled: false,
   };

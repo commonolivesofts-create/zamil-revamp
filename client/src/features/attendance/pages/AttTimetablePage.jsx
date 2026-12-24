@@ -28,6 +28,7 @@ import {
 import { ATT_BREADCRUMB, display, formatIsoDate } from '../attFormat.js'
 import { ATT_SETUP_REPORTS, attendanceSetupService } from '../attendanceSetupService.js'
 import { attReportSource } from '../attReportSource.js'
+import '@/styles/attendance-ops.css'
 
 const PAGE_SIZE = 30
 const MANAGE = 'ATTENDANCE.TIMETABLES:MANAGE'
@@ -290,8 +291,8 @@ export default function AttTimetablePage() {
     { key: 'empNo', label: 'Emp No', render: (r) => display(r.empNo) },
     { key: 'empName', label: 'Emp Name', render: (r) => <b>{display(r.empName)}</b> },
     { key: 'shiftName', label: 'Shift', render: (r) => display(r.shiftName) },
-    { key: 'startDate', label: 'Start Date', render: (r) => formatIsoDate(r.startDate) },
-    { key: 'endDate', label: 'End Date', render: (r) => formatIsoDate(r.endDate) },
+    { key: 'startDate', label: 'Start Date', width: 92, render: (r) => formatIsoDate(r.startDate) },
+    { key: 'endDate', label: 'End Date', width: 92, render: (r) => formatIsoDate(r.endDate) },
     {
       key: 'overtimeAllowed',
       label: 'Overtime Allowed',
@@ -303,12 +304,18 @@ export default function AttTimetablePage() {
       render: (r) => <YesNoBadge value={r.excludeTimesheet} />,
     },
     { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> },
-    { key: 'createdAt', label: 'Created At', render: (r) => formatDateTime(r.createdAt) },
+    {
+      key: 'createdAt',
+      label: 'Created At',
+      width: 150,
+      render: (r) => formatDateTime(r.createdAt),
+    },
     ...(canManage
       ? [
           {
             key: 'actions',
             label: 'Action',
+            width: 80,
             render: (r) => (
               <AttRowActions
                 label={`timetable of ${r.empName ?? r.empNo ?? ''}`}

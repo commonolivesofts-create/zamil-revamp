@@ -175,6 +175,8 @@ function counter(list, counts, signal, requestGate) {
 //   required: keys that always keep a value (picking the active one again keeps it);
 //   fields: the form filters [{ key, label, type: search | select | date, options?, placeholder? }];
 //   columns: [{ key, label, sort?, render(row), sub?(row) }], the first one opens the summary;
+//     optional per column: width (px; the cell then stays on one line) and align: 'end' (numbers).
+//     Attendance variants (`att-…`) size every other column by its content;
 //   cards: [{ key, load({ query, today, count, countIn, omit }), render(data, ctx) }],
 //     ctx: { query, today, pick(patch) → { active, onPick } };
 //   groups: [{ key, title, tone, items: [{ key, label, patch }] }], or a function of today returning them;
@@ -522,7 +524,12 @@ export function InsightReport({
     (column, index) =>
       column.sort && columns.findIndex((candidate) => candidate.sort === column.sort) === index,
   )
+  // Attendance tables: columns without a width of their own are sized by their content.
+  const contentSized = variant?.startsWith('att-')
+  const cellClass = (column) =>
+    `${column.width ? ' zrv-ir-col--fit' : ''}${column.align === 'end' ? ' zrv-ir-col--end' : ''}`
   const fixedColumnWidth = (column) => {
+    if (column.width) return column.width
     if (column.key === 'ticket') return 130
     if (/^(status|outcome)$/.test(column.key)) return 100
     return 0
@@ -896,7 +903,9 @@ export function InsightReport({
                               style={{
                                 width: fixedColumnWidth(column)
                                   ? `${fixedColumnWidth(column)}px`
-                                  : `calc((100% - ${fixedWidth + (rowSelection ? 44 : 0)}px) * ${columnWeight(column) / totalWeight})`,
+                                  : contentSized
+                                    ? undefined
+                                    : `calc((100% - ${fixedWidth + (rowSelection ? 44 : 0)}px) * ${columnWeight(column) / totalWeight})`,
                               }}
                             />
                           ))}
@@ -918,6 +927,7 @@ export function InsightReport({
                               <th
                                 key={column.key}
                                 scope="col"
+                                className={cellClass(column).trim() || undefined}
                                 aria-sort={column.sort ? ariaSort(column.sort) : undefined}
                               >
                                 {column.sort ? (
@@ -974,7 +984,7 @@ export function InsightReport({
                                     </td>
                                   )
                                 })()}
-                              <td className={`zrv-ir-col-${first.key}`}>
+                              <td className={`zrv-ir-col-${first.key}${cellClass(first)}`}>
                                 <button
                                   type="button"
                                   className="zrv-ir-num"
@@ -990,7 +1000,7 @@ export function InsightReport({
                               {rest.map((column) => (
                                 <td
                                   key={column.key}
-                                  className={`zrv-ir-col-${column.key}`}
+                                  className={`zrv-ir-col-${column.key}${cellClass(column)}`}
                                   data-label={column.label}
                                 >
                                   {column.render(row)}
