@@ -59,12 +59,14 @@ describe('authenticated session', () => {
       assert.equal(res.body.data.session.mfaVerified, false);
       assert.equal(res.body.data.password.expired, false);
       assert.deepEqual(Object.keys(res.body.data.user).sort(), [
+        'dateOfBirth',
         'department',
         'email',
         'employeeNumber',
         'fullName',
         'id',
         'jobTitle',
+        'joiningDate',
         'username',
       ]);
     });

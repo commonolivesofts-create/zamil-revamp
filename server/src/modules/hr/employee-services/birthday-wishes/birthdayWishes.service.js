@@ -1,6 +1,9 @@
 import { logger } from '../../../../shared/logger/index.js';
+import { riyadhTodayIso } from '../../../../shared/utils/date.js';
+import { POOLS } from '../../../../database/oracle.js';
 import * as defaultRepository from './repository.js';
-import { findEmployeesWithBirthday } from '../birthday/repository.js';
+import { findEmployeesWithBirthday, findEmployeesByNumbers } from '../birthday/repository.js';
+import * as genericWishRepo from '../shared/celebrationWish.repository.js';
 import { DeliveryUnavailable } from '../../../notifications/delivery.js';
 import { buildWishEmailSubject, buildWishEmailHtml, buildWishEmailText } from './wishEmail.js';
 
@@ -20,12 +23,12 @@ export function createBirthdayWishesService({
     let sender, birthdayEmp;
     try {
       sender = (await withConnection)
-        ? withConnection(/* pool */ null, async (connection) =>
+        ? await withConnection(POOLS.LOW, async (connection) =>
             defaultRepository.findEmployee(connection, senderEmployeeNumber),
           )
         : defaultRepository.findEmployee(null, senderEmployeeNumber);
       birthdayEmp = (await withConnection)
-        ? withConnection(/* pool */ null, async (connection) =>
+        ? await withConnection(POOLS.LOW, async (connection) =>
             defaultRepository.findEmployee(connection, birthdayEmployeeNumber),
           )
         : defaultRepository.findEmployee(null, birthdayEmployeeNumber);
@@ -41,7 +44,7 @@ export function createBirthdayWishesService({
     let isDuplicate;
     try {
       isDuplicate = (await withConnection)
-        ? withConnection(/* pool */ null, async (connection) =>
+        ? await withConnection(POOLS.LOW, async (connection) =>
             defaultRepository.isWishSent(connection, birthdayEmployeeNumber, senderEmployeeNumber),
           )
         : defaultRepository.isWishSent(null, birthdayEmployeeNumber, senderEmployeeNumber);
@@ -87,7 +90,7 @@ export function createBirthdayWishesService({
     // Record wish in tracking table
     try {
       (await withTransaction)
-        ? withTransaction(/* pool */ null, async (connection) =>
+        ? await withTransaction(POOLS.LOW, async (connection) =>
             defaultRepository.recordWish(connection, {
               birthdayEmpNo: birthdayEmployeeNumber,
               senderEmpNo: senderEmployeeNumber,
@@ -111,20 +114,57 @@ export function createBirthdayWishesService({
   };
 
   const getTodayBirthdays = async (excludeEmpNo) => {
-    const today = now();
-    const y = today.getFullYear();
-    const m = String(today.getMonth() + 1).padStart(2, '0');
-    const d = String(today.getDate()).padStart(2, '0');
-    const todayIso = `${y}-${m}-${d}`;
+    const todayIso = riyadhTodayIso(now());
 
     if (!withConnection) return [];
 
+    let employees = [];
     try {
-      const employees = await withConnection(null, (connection) =>
+      employees = await withConnection(POOLS.LOW, (connection) =>
         findEmployeesWithBirthday(connection, todayIso),
       );
-      return employees.filter((e) => e.employeeNumber !== excludeEmpNo);
-    } catch {
+    } catch (error) {
+      logger.error({ err: error }, 'Failed to load today birthdays');
+      employees = [];
+    }
+
+    // TEST-only: allow forcing specific employees (e.g. Zaid) to be treated as
+    // today's birthday employees without changing production records.
+    const forcedNumbers = String(process.env.BIRTHDAY_TEST_FORCE_EMPLOYEE_NUMBERS || '')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean);
+    const testMode =
+      process.env.NODE_ENV !== 'production' && forcedNumbers.length > 0;
+    if (testMode) {
+      try {
+        const forced = await withConnection(POOLS.LOW, (connection) =>
+          findEmployeesByNumbers(connection, forcedNumbers),
+        );
+        const seen = new Set(employees.map((e) => String(e.employeeNumber)));
+        for (const employee of forced) {
+          if (!seen.has(String(employee.employeeNumber))) {
+            employees.push(employee);
+            seen.add(String(employee.employeeNumber));
+          }
+        }
+      } catch (error) {
+        logger.error({ err: error }, 'Failed to load forced birthday employees');
+      }
+    }
+
+    return employees.filter((e) => String(e.employeeNumber) !== String(excludeEmpNo));
+  };
+
+  const getReceivedWishes = async (empNo) => {
+    if (!withConnection) return [];
+    try {
+      const wishes = await withConnection(POOLS.LOW, (connection) =>
+        genericWishRepo.getReceivedWishes(connection, empNo),
+      );
+      return Array.isArray(wishes) ? wishes : [];
+    } catch (error) {
+      logger.error({ err: error }, 'Failed to load received wishes');
       return [];
     }
   };
@@ -132,5 +172,6 @@ export function createBirthdayWishesService({
   return {
     sendWish,
     getTodayBirthdays,
+    getReceivedWishes,
   };
 }

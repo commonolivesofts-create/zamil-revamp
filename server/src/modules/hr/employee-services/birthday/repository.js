@@ -1,4 +1,6 @@
 import { executeRows as rows } from '../../../../database/queryHelpers.js';
+import { CELEBRATION_TYPE } from '../celebrationTypes.js';
+import * as genericEmailRepo from '../shared/celebrationEmail.repository.js';
 
 const ACTIVE_EMPLOYEE = `E.CURRENT_EMP_FLAG = 'Y'`;
 
@@ -9,7 +11,9 @@ export async function findEmployeesWithBirthday(connection, todayDate) {
        E.EMPLOYEE_NUMBER,
        E.FULL_NAME,
        E.EMAIL_ADDRESS,
-       E.DATE_OF_BIRTH
+       E.DATE_OF_BIRTH,
+       E.JOB_TITLE,
+       E.DEPARTMENT
       FROM XX_DIGI_EMP_MASTER E
      WHERE ${ACTIVE_EMPLOYEE}
        AND E.DATE_OF_BIRTH IS NOT NULL
@@ -24,87 +28,80 @@ export async function findEmployeesWithBirthday(connection, todayDate) {
     fullName: row.FULL_NAME ?? null,
     emailAddress: row.EMAIL_ADDRESS ?? null,
     birthDate: row.DATE_OF_BIRTH ?? null,
+    jobTitle: row.JOB_TITLE ?? null,
+    department: row.DEPARTMENT ?? null,
   }));
 }
 
-export async function isBirthdayNotified(connection, employeeNumber, birthdayYear) {
-  const result = await connection.execute(
-    `SELECT COUNT(*) AS CNT
-       FROM XX_ZRV_EMP_BIRTHDAY_EMAILS
-      WHERE EMPLOYEE_NUMBER = :empNo
-        AND BIRTHDAY_YEAR = :year
-        AND STATUS = 'SENT'`,
-    { empNo: employeeNumber, year: birthdayYear },
+// Test-only helper: returns employee master rows for the given numbers regardless of birth date.
+// Used only when BIRTHDAY_TEST_FORCE_EMPLOYEE_NUMBERS is set in a non-production environment.
+export async function findEmployeesByNumbers(connection, employeeNumbers) {
+  const numbers = (employeeNumbers || []).map((n) => String(n).trim()).filter(Boolean);
+  if (numbers.length === 0) return [];
+  const binds = {};
+  const placeholders = numbers.map((n, i) => {
+    binds[`n${i}`] = n;
+    return `:n${i}`;
+  }).join(', ');
+  const result = await rows(
+    connection,
+    `SELECT
+       E.EMPLOYEE_NUMBER,
+       E.FULL_NAME,
+       E.EMAIL_ADDRESS,
+       E.DATE_OF_BIRTH,
+       E.JOB_TITLE,
+       E.DEPARTMENT
+      FROM XX_DIGI_EMP_MASTER E
+     WHERE ${ACTIVE_EMPLOYEE}
+       AND E.EMPLOYEE_NUMBER IN (${placeholders})
+     ORDER BY E.FULL_NAME`,
+    binds,
   );
 
-  return Number(result.rows[0].CNT) > 0;
+  return result.map((row) => ({
+    employeeNumber: row.EMPLOYEE_NUMBER ?? null,
+    fullName: row.FULL_NAME ?? null,
+    emailAddress: row.EMAIL_ADDRESS ?? null,
+    birthDate: row.DATE_OF_BIRTH ?? null,
+    jobTitle: row.JOB_TITLE ?? null,
+    department: row.DEPARTMENT ?? null,
+  }));
 }
 
-export async function markBirthdayNotified(connection, employeeNumber, birthdayYear, emailAddress) {
-  await connection.execute(
-    `MERGE INTO XX_ZRV_EMP_BIRTHDAY_EMAILS target
-     USING (
-       SELECT :empNo AS EMPLOYEE_NUMBER,
-              :year AS BIRTHDAY_YEAR
-       FROM DUAL
-     ) source
-     ON (
-       target.EMPLOYEE_NUMBER = source.EMPLOYEE_NUMBER
-       AND target.BIRTHDAY_YEAR = source.BIRTHDAY_YEAR
-     )
-     WHEN MATCHED THEN UPDATE SET
-       target.EMAIL_ADDRESS = :email,
-       target.STATUS = 'SENT',
-       target.ERROR_MESSAGE = NULL,
-       target.SENT_AT = SYSDATE
-     WHEN NOT MATCHED THEN INSERT (
-       EMPLOYEE_NUMBER, BIRTHDAY_YEAR, EMAIL_ADDRESS,
-       STATUS, SENT_AT, ERROR_MESSAGE
-     ) VALUES (
-       :empNo, :year, :email, 'SENT', SYSDATE, NULL
-     )`,
-    {
-      empNo: employeeNumber,
-      year: birthdayYear,
-      email: emailAddress,
-    },
+// Tracking delegated to the generic celebration-email repository (type-bound).
+export function isBirthdayNotified(connection, employeeNumber, birthdayYear) {
+  return genericEmailRepo.isNotified(
+    connection,
+    CELEBRATION_TYPE.BIRTHDAY,
+    employeeNumber,
+    birthdayYear,
   );
 }
 
-export async function markBirthdayFailed(
+export function markBirthdayNotified(connection, employeeNumber, birthdayYear, emailAddress) {
+  return genericEmailRepo.markNotified(
+    connection,
+    CELEBRATION_TYPE.BIRTHDAY,
+    employeeNumber,
+    birthdayYear,
+    emailAddress,
+  );
+}
+
+export function markBirthdayFailed(
   connection,
   employeeNumber,
   birthdayYear,
   emailAddress,
   errorMessage,
 ) {
-  await connection.execute(
-    `MERGE INTO XX_ZRV_EMP_BIRTHDAY_EMAILS target
-     USING (
-       SELECT :empNo AS EMPLOYEE_NUMBER,
-              :year AS BIRTHDAY_YEAR
-       FROM DUAL
-     ) source
-     ON (
-       target.EMPLOYEE_NUMBER = source.EMPLOYEE_NUMBER
-       AND target.BIRTHDAY_YEAR = source.BIRTHDAY_YEAR
-     )
-     WHEN MATCHED THEN UPDATE SET
-       target.EMAIL_ADDRESS = :email,
-       target.STATUS = 'FAILED',
-       target.ERROR_MESSAGE = :err,
-       target.SENT_AT = SYSDATE
-     WHEN NOT MATCHED THEN INSERT (
-       EMPLOYEE_NUMBER, BIRTHDAY_YEAR, EMAIL_ADDRESS,
-       STATUS, SENT_AT, ERROR_MESSAGE
-     ) VALUES (
-       :empNo, :year, :email, 'FAILED', SYSDATE, :err
-     )`,
-    {
-      empNo: employeeNumber,
-      year: birthdayYear,
-      email: emailAddress,
-      err: String(errorMessage ?? 'Unknown error').slice(0, 500),
-    },
+  return genericEmailRepo.markFailed(
+    connection,
+    CELEBRATION_TYPE.BIRTHDAY,
+    employeeNumber,
+    birthdayYear,
+    emailAddress,
+    errorMessage,
   );
 }

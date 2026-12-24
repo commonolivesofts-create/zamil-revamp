@@ -9,7 +9,6 @@ import { createProjectCharterRouter } from './project-charter/projectCharter.rou
 import { createProjectCharterService } from './project-charter/projectCharter.service.js';
 import { createTransferRequestRouter } from './transfer-request/transferRequest.routes.js';
 import { createTransferRequestService } from './transfer-request/transferRequest.service.js';
-import { createDiskStorage } from '../../../shared/storage/diskStorage.js';
 import { createBirthdayWishesService } from './birthday-wishes/birthdayWishes.service.js';
 import { createBirthdayWishesRouter } from './birthday-wishes/birthdayWishes.routes.js';
 import { findDatabaseName } from '../../notifications/databaseIdentity.repository.js';

@@ -2,7 +2,7 @@
 
 Auto-generated from the mounted Express application (`server/src/app.js`) and OpenAPI 3.1 specification (`server/docs/openapi/openapi.yaml`).
 
-- **Total HTTP Entry Points:** 455
+- **Total HTTP Entry Points:** 458
 - **OpenAPI Documented:** 430
 - **Explicitly Public (Unauthenticated in OpenAPI):** 11
 - **State-Changing (POST/PUT/PATCH/DELETE):** 229
@@ -75,6 +75,9 @@ Auto-generated from the mounted Express application (`server/src/app.js`) and Op
 | `POST` | `/api/v1/auth/password/setup` | Public | Yes | Yes |
 | `POST` | `/api/v1/auth/recovery/request` | Public | Yes | Yes |
 | `POST` | `/api/v1/auth/session/keepalive` | Session | Yes | Yes |
+| `GET` | `/api/v1/hr/birthday-wishes/received-wishes` | Check Router | No | No |
+| `POST` | `/api/v1/hr/birthday-wishes/send` | Check Router | No | Yes |
+| `GET` | `/api/v1/hr/birthday-wishes/today` | Check Router | No | No |
 | `GET` | `/api/v1/hr/business-visa-letters` | Session | Yes | No |
 | `POST` | `/api/v1/hr/business-visa-letters` | Session | Yes | Yes |
 | `DELETE` | `/api/v1/hr/business-visa-letters/{id}` | Session | Yes | Yes |

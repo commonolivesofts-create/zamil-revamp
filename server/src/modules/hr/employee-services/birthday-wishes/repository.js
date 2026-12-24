@@ -1,4 +1,6 @@
 import { executeRows as rows } from '../../../../database/queryHelpers.js';
+import { CELEBRATION_TYPE } from '../celebrationTypes.js';
+import * as genericWishRepo from '../shared/celebrationWish.repository.js';
 
 export async function findEmployee(connection, employeeNumber) {
   const result = await rows(
@@ -18,31 +20,22 @@ export async function findEmployee(connection, employeeNumber) {
   };
 }
 
-export async function isWishSent(connection, birthdayEmpNo, senderEmpNo) {
-  const result = await connection.execute(
-    `SELECT COUNT(*) AS CNT
-       FROM XX_ZRV_EMP_BIRTHDAY_WISHES
-      WHERE BIRTHDAY_EMP_NO = :bEmpNo
-        AND SENDER_EMP_NO = :sEmpNo
-        AND TRUNC(SENT_AT) = TRUNC(SYSDATE)`,
-    { bEmpNo: birthdayEmpNo, sEmpNo: senderEmpNo },
+// Tracking delegated to the generic celebration-wish repository (type-bound).
+export function isWishSent(connection, birthdayEmpNo, senderEmpNo) {
+  return genericWishRepo.isWishSent(
+    connection,
+    CELEBRATION_TYPE.BIRTHDAY,
+    birthdayEmpNo,
+    senderEmpNo,
   );
-
-  return Number(result.rows[0].CNT) > 0;
 }
 
-export async function recordWish(connection, wish) {
-  await connection.execute(
-    `INSERT INTO XX_ZRV_EMP_BIRTHDAY_WISHES
-       (BIRTHDAY_EMP_NO, SENDER_EMP_NO, WISH_MESSAGE, SENT_AT, STATUS, ERROR_MESSAGE)
-     VALUES
-       (:bEmpNo, :sEmpNo, :msg, SYSDATE, :status, :err)`,
-    {
-      bEmpNo: wish.birthdayEmpNo,
-      sEmpNo: wish.senderEmpNo,
-      msg: wish.message,
-      status: wish.status,
-      err: wish.errorMessage ?? null,
-    },
-  );
+export function recordWish(connection, wish) {
+  return genericWishRepo.recordWish(connection, CELEBRATION_TYPE.BIRTHDAY, {
+    recipientEmpNo: wish.birthdayEmpNo ?? wish.recipientEmpNo,
+    senderEmpNo: wish.senderEmpNo,
+    message: wish.message,
+    status: wish.status,
+    errorMessage: wish.errorMessage,
+  });
 }

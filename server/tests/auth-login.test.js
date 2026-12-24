@@ -108,6 +108,8 @@ describe('POST /api/v1/auth/login', () => {
         email: 'test.employee@example.invalid',
         jobTitle: 'Engineer',
         department: 'Engineering',
+        dateOfBirth: null,
+        joiningDate: null,
       });
       assert.equal(res.body.data.session.idleTimeoutSeconds, 1800);
       assert.equal(res.body.data.session.mfaVerified, false);
