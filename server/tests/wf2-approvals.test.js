@@ -14,6 +14,8 @@ import {
   stageOutcome,
 } from '../src/modules/workflow-manager-v2/runtime/decisionModel.js';
 import { defaultLevel } from '../src/modules/workflow-manager-v2/workflows/workflowModel.js';
+import { createFormHandlerRegistry } from '../src/modules/workflow-manager-v2/integration/formHandlers.js';
+import { AppError } from '../src/shared/errors/AppError.js';
 import { setupLiveForm } from './helpers/wf2Live.js';
 
 const vote = (outcome) => ({ status: outcome ? 'COMPLETED' : 'OPEN', outcome: outcome ?? null });
@@ -288,5 +290,59 @@ describe('V2 approvals portal (E2)', () => {
       'APPROVED',
       'the same decision succeeds once the form can apply it',
     );
+  });
+
+  it('lets the form refuse a decision before anything is saved', async () => {
+    const calls = [];
+    let refuse = true;
+    const { f, ok, submit, applied } = await setupLiveForm({
+      beforeDecision: async (connection, input) => {
+        assert.ok(connection, 'runs on the decision transaction');
+        calls.push(input);
+        if (refuse) throw new AppError(409, 'CONSUMPTION_MISSING', 'Enter the actual quantities.');
+      },
+    });
+    const { instanceId } = await submit(1);
+    const { myTask } = ok(await f.get(`/requests/${instanceId}`, 'mahmood'));
+    const decide = (body, taskId = myTask.taskId, as = 'mahmood') =>
+      f.send('post', `/tasks/${taskId}/decision`, { rowVersion: 1, ...body }, as);
+
+    // V2's own refusals come first; the form is not asked.
+    assert.equal((await decide({ action: 'APPROVE', rowVersion: 9 })).status, 409);
+    assert.equal((await decide({ action: 'REJECT' })).body.error.code, 'COMMENT_REQUIRED');
+    assert.equal(calls.length, 0);
+
+    const before = structuredClone(f.wf2.state());
+    const refused = await decide({ action: 'APPROVE' });
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.error.code, 'CONSUMPTION_MISSING');
+    assert.equal(refused.body.error.message, 'Enter the actual quantities.');
+    assert.deepEqual(structuredClone(f.wf2.state()), before, 'nothing saved');
+    assert.equal(applied.length, 1, 'only IN_PROCESS from the submission');
+
+    refuse = false;
+    ok(await decide({ action: 'APPROVE' }));
+    const second = ok(await f.get(`/requests/${instanceId}`, 'bader')).myTask;
+    ok(await decide({ action: 'REJECT', comment: 'No' }, second.taskId, 'bader'));
+    const call = (stageNo, action, as) => ({
+      recordKey: { ID: '1' },
+      stageNo,
+      action,
+      actorUserId: f.users[as].userId,
+    });
+    assert.deepEqual(calls, [
+      call(1, 'APPROVE', 'mahmood'),
+      call(1, 'APPROVE', 'mahmood'),
+      call(2, 'REJECT', 'bader'),
+    ]);
+  });
+
+  it('accepts only a function as beforeDecision', () => {
+    const handler = { formCode: 'PR', canView: async () => true, applyStatus: async () => {} };
+    assert.throws(
+      () => createFormHandlerRegistry([{ ...handler, beforeDecision: true }]),
+      /beforeDecision must be a function/,
+    );
+    assert.ok(createFormHandlerRegistry([handler]).has('PR'));
   });
 });

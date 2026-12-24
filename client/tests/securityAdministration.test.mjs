@@ -1082,6 +1082,7 @@ test('detail pages are guarded like their list but never listed or searchable', 
       ...[
         'qt-tool-trial-report',
         'qt-tool-trial-record',
+        'qt-tool-trial-consumption',
         'qt-trial-report',
         'qt-trial-record',
         'qt-trial-consumption',

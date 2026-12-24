@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import { Badge } from '@/features/security-administration/components/AdminUi.jsx'
+import usePermissions from '@/features/access/usePermissions.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
-import { COMMON_TEXT } from '@/features/hr/recruitment/shared/text/commonText.js'
 import { Rank, Skeleton } from '@/features/hr/recruitment/shared/components/InsightCards.jsx'
 import {
   AttentionList,
@@ -19,7 +18,7 @@ import '@/styles/quality-technical.css'
 import { toolTrialService } from '../new-tool-trial/toolTrialService.js'
 import { trialService } from '../trial-request/trialService.js'
 import { validationService } from '../validation-request/validationService.js'
-import { QT_BREADCRUMB, QT_DEMO, QT_PATHS, reportPath } from '../shared/qtConfig.js'
+import { QT_BREADCRUMB, permissionOf, reportPath } from '../shared/qtConfig.js'
 import { QT_FORMS } from '../shared/qtForms.js'
 import { inProcess, loadFigures } from './dashboardModel.js'
 
@@ -51,20 +50,55 @@ const ranked = (options, items) =>
   }))
 
 export default function QualityDashboardPage() {
+  const permissions = usePermissions()
+  const forms = QT_FORMS.filter((spec) => permissions.can(permissionOf(spec, 'VIEW')))
   const [round, setRound] = useState(0)
   const figures = useResource(
-    `qt-dashboard:${round}`,
+    forms.length ? `qt-dashboard:${round}:${forms.map((spec) => spec.key)}` : null,
     (signal) =>
       loadFigures(async (spec, filters) => {
         const page = await SERVICES[spec.key].list({ page: 1, limit: 1, ...filters }, { signal })
         return page.pagination.total
-      }),
+      }, forms),
     { keepPreviousData: true },
   )
   const { data } = figures
-  const passed = data?.results.find((item) => item.value === 'pass').count
-  const redo = data?.results.find((item) => item.value === 'redo').count
-  const trialFields = formOf('qt-trial').fields
+  const shows = (key) => forms.some((spec) => spec.key === key)
+  // Tool trials end in Pass or Redo, trial requests in Passed or Failed.
+  const outcomes = [...(data?.results ?? []), ...(data?.trials ?? [])]
+  const passed = outcomes.reduce((sum, item) => sum + (item.value === 'pass' ? item.count : 0), 0)
+  const decided = outcomes.reduce((sum, item) => sum + item.count, 0)
+  const cards = [
+    {
+      form: 'qt-tool-trial',
+      title: 'Tool trials by reason',
+      icon: 'wrench',
+      field: 'trialReason',
+      figures: data?.reasons,
+    },
+    {
+      form: 'qt-tool-trial',
+      title: 'Pass and redo',
+      icon: 'rotate-ccw',
+      hint: 'Tool trials with a technical result',
+      field: 'passRedo',
+      figures: data?.results,
+    },
+    {
+      form: 'qt-trial',
+      title: 'Trial results',
+      icon: 'flask-conical',
+      field: 'trialResult',
+      figures: data?.trials,
+    },
+    {
+      form: 'qt-validation',
+      title: 'Validations by equipment',
+      icon: 'clipboard-check',
+      field: 'equipment',
+      figures: data?.equipment,
+    },
+  ].filter((card) => shows(card.form))
   return (
     <div className="zrv-hr zrv-hr--qt-dashboard zrv-rd">
       <header className="zrv-rd-head">
@@ -80,11 +114,6 @@ export default function QualityDashboardPage() {
           <p className="zrv-rd-sub">Tool trials, trial requests and validations, all dates</p>
         </div>
         <div className="zrv-rd-head__tools">
-          {QT_DEMO && (
-            <span title={COMMON_TEXT.demoNote}>
-              <Badge tone="warn">{COMMON_TEXT.demoBadge}</Badge>
-            </span>
-          )}
           <button
             type="button"
             className="zrv-rd-icon"
@@ -96,7 +125,11 @@ export default function QualityDashboardPage() {
           </button>
         </div>
       </header>
-      {figures.status === 'error' ? (
+      {!forms.length ? (
+        <p className="zrv-admin-hint">
+          You do not have access to any Quality & Technical form yet. Ask an administrator.
+        </p>
+      ) : figures.status === 'error' ? (
         <Failure resource={figures} />
       ) : (
         <>
@@ -106,20 +139,22 @@ export default function QualityDashboardPage() {
               icon: 'hourglass',
               label: 'In process now',
               value: inProcess(data),
-              hint: 'Requests of all three forms',
+              hint: forms.map((spec) => spec.title).join(', '),
             }}
-            counters={QT_FORMS.map((spec, index) => ({
+            counters={forms.map((spec, index) => ({
               key: spec.key,
               label: `${spec.noun}s in process`,
               value: data?.forms[index].statuses.INPROCESS,
               ...LOOK[spec.key],
             }))}
-            gauge={{
-              label: 'Trials passed',
-              part: passed,
-              of: data ? passed + redo : undefined,
-              unit: 'trials with a result',
-            }}
+            {...((shows('qt-tool-trial') || shows('qt-trial')) && {
+              gauge: {
+                label: 'Trials passed',
+                part: data && passed,
+                of: data && decided,
+                unit: 'trials with a result',
+              },
+            })}
           />
           <div className="zrv-rd-grid">
             <div className="zrv-rd-span-8 zrv-rd-stack">
@@ -142,7 +177,7 @@ export default function QualityDashboardPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {QT_FORMS.map((spec, index) => (
+                      {forms.map((spec, index) => (
                         <tr key={spec.key}>
                           <th scope="row">
                             <Link to={reportPath(spec.path)}>{spec.title}</Link>
@@ -159,33 +194,19 @@ export default function QualityDashboardPage() {
                 </div>
               </Panel>
               <div className="zrv-qt-ranks">
-                <Panel
-                  title="Trials by reason"
-                  icon="flask-conical"
-                  to={reportPath(QT_PATHS.trial)}
-                >
-                  <Rank items={ranked(trialFields.trialReason.options, data?.reasons)} />
-                </Panel>
-                <Panel
-                  title="Pass and redo"
-                  icon="rotate-ccw"
-                  hint="Trials with a technical result"
-                  to={reportPath(QT_PATHS.trial)}
-                >
-                  <Rank items={ranked(trialFields.passRedo.options, data?.results)} />
-                </Panel>
-                <Panel
-                  title="Validations by equipment"
-                  icon="clipboard-check"
-                  to={reportPath(QT_PATHS.validation)}
-                >
-                  <Rank
-                    items={ranked(
-                      formOf('qt-validation').fields.equipment.options,
-                      data?.equipment,
-                    )}
-                  />
-                </Panel>
+                {cards.map((card) => (
+                  <Panel
+                    key={card.title}
+                    title={card.title}
+                    icon={card.icon}
+                    hint={card.hint}
+                    to={reportPath(formOf(card.form).path)}
+                  >
+                    <Rank
+                      items={ranked(formOf(card.form).fields[card.field].options, card.figures)}
+                    />
+                  </Panel>
+                ))}
               </div>
             </div>
             <Panel

@@ -1,7 +1,6 @@
 import { enDate } from '@/features/hr/recruitment/shared/hrFormat.js'
 import { STATUS_TEXT } from '@/features/hr/employee-services/shared/formRecords.js'
 import { consumptionTable, describe, reference } from './qtSpec.js'
-import { QT_DEMO } from './qtConfig.js'
 import { QtTable } from './QtTable.jsx'
 import '@/styles/quality-technical-print.css'
 
@@ -43,7 +42,6 @@ export default function QtPrintSheet({ spec, record, lookups }) {
             </div>
           </dl>
         </header>
-        {QT_DEMO && <p className="zrv-qt-print__demo">Demo data: not an official record</p>}
         {describe(spec, record.form, lookups).map((section) => (
           <section key={section.key}>
             <h2>{section.title}</h2>

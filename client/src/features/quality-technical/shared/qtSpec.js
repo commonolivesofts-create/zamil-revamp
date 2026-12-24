@@ -4,7 +4,7 @@
 // screens cannot disagree about a field. Pure.
 //
 // field: { kind, label, required?, max?, hint?, placeholder?, options?, lookup?, filterBy?,
-//          readOnly?, compact?, imagesOnly? }
+//          readOnly?, server? (filled by the server, never sent), compact?, imagesOnly? }
 // kinds: text, area, date, decimal, integer, choice (few options, cards), select, lookup
 //        (searchable), check (tick box), files, and the structured lines, codes, evidence
 //        and answers (rendered by the form's own component).
@@ -18,7 +18,6 @@ import {
   normalizeStatus,
   text,
 } from '../../hr/employee-services/shared/formRecords.js'
-import { canEditSection } from './qtAccess.js'
 
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 const NUMERIC = Object.freeze(['decimal', 'integer'])
@@ -91,10 +90,12 @@ export function fieldError(field, value) {
   if (NUMERIC.includes(field.kind))
     return numberError(value, { integer: field.kind === 'integer', decimals: 3 })
   if (field.kind === 'date' && !isIsoDate(value)) return 'Enter a valid date.'
-  if (['text', 'area'].includes(field.kind) && value.length > maxOf(field))
-    return `Keep this within ${maxOf(field)} characters.`
+  // The server counts bytes: an Arabic letter takes two.
+  if (['text', 'area'].includes(field.kind) && bytesOf(value) > maxOf(field))
+    return `Keep this within ${maxOf(field)} characters (Arabic letters count as two).`
   return ''
 }
+const bytesOf = (value) => new TextEncoder().encode(value.trim()).length
 export const maxOf = (field) => field.max ?? (field.kind === 'area' ? 2000 : 200)
 
 // Problems of the given sections, by field name. `spec.check` adds rules across fields.
@@ -109,26 +110,17 @@ export function validateSections(spec, form, sections) {
     if (names.includes(name) && error) errors[name] ??= error
   return errors
 }
-export const editableSections = (spec, status, role) =>
-  spec.sections.filter((section) => canEditSection(section, status, role))
+export const sectionsOf = (spec, keys) =>
+  spec.sections.filter((section) => keys.includes(section.key))
 export const requestSections = (spec) =>
   spec.sections.filter((section) => section.phase === 'request')
 export const firstStep = (spec, errors) =>
   Math.min(...Object.keys(errors).map((name) => sectionOf(spec, name).step))
 
-// What an in-process record waits for: the first department with an empty section, results
-// that any department may still record (Validation), or the approval.
-export function waitingOn(spec, form, status) {
-  if (status !== 'INPROCESS') return ''
-  const next = spec.sections.find(
-    (section) => section.phase !== 'request' && !sectionStarted(spec, section, form),
-  )
-  return next ? (next.owner ?? 'RESULTS') : 'APPROVAL'
-}
-
-// ---- API shapes. File contents never leave the page in phase 1: names and sizes only.
+// ---- API shapes. File contents travel separately (qtFiles.js, qtService.js).
 const files = (value) =>
   (Array.isArray(value) ? value : []).map((file) => ({
+    fileId: text(file?.fileId),
     fileName: text(file?.fileName),
     sizeBytes: Number(file?.sizeBytes) || 0,
   }))
@@ -137,7 +129,6 @@ const LINE_NUMBERS = Object.freeze(['dosage', 'kg', 'actualKg'])
 
 const toWire = (field, value) => {
   if (NUMERIC.includes(field.kind)) return numberOrNull(value)
-  if (field.kind === 'files') return files(value)
   if (field.kind === 'lines')
     return value.map(({ type, item, description, dosage, kg }) => ({
       type,
@@ -148,10 +139,7 @@ const toWire = (field, value) => {
     }))
   if (field.kind === 'evidence')
     return Object.fromEntries(
-      Object.entries(value).map(([code, item]) => [
-        code,
-        { remarks: text(item.remarks).trim(), files: files(item.files) },
-      ]),
+      Object.entries(value).map(([code, item]) => [code, { remarks: text(item.remarks).trim() }]),
     )
   if (typeof value === 'string') return value.trim()
   return structuredClone(value)
@@ -180,21 +168,34 @@ const fromWire = (field, value) => {
   return text(value)
 }
 
-export function formBody(spec, form) {
+// The answers of the given sections (every section when `keys` is left out).
+export function formBody(spec, form, keys = spec.sections.map((section) => section.key)) {
   const source = spec.prepare?.(form) ?? form
   return Object.fromEntries(
-    Object.entries(spec.fields).map(([name, field]) => [name, toWire(field, source[name])]),
+    sectionsOf(spec, keys)
+      .flatMap(namesOf)
+      .filter((name) => spec.fields[name].kind !== 'files' && !spec.fields[name].server)
+      .map((name) => [name, toWire(spec.fields[name], source[name])]),
   )
 }
 
+const readApproval = (value) =>
+  value
+    ? Object.freeze({
+        instanceId: text(value.instanceId),
+        levelNo: Number(value.levelNo) || 0,
+        levelName: text(value.levelName),
+        waitingOn: (Array.isArray(value.waitingOn) ? value.waitingOn : []).map(text),
+      })
+    : null
 export function readMeta(data) {
   const id = text(data?.id)
   const status = normalizeStatus(data?.status)
-  if (!ID.test(id) || !RECORD_STATUSES.includes(status) || !text(data?.number))
-    throw invalidResponse('record')
+  if (!ID.test(id) || !RECORD_STATUSES.includes(status)) throw invalidResponse('record')
   return {
     id,
-    number: text(data.number),
+    // Some records of the old application have no number.
+    number: text(data.number) || `#${id}`,
     version: Number(data.version) || 1,
     latest: data.latest !== false,
     status,
@@ -202,6 +203,12 @@ export function readMeta(data) {
     createdAt: isoDate(data.createdAt),
     updatedAt: isoDate(data.updatedAt),
     waitingOn: text(data.waitingOn),
+    legacy: data.legacy === true,
+    editable: (Array.isArray(data.editable) ? data.editable : []).map(text),
+    canSubmit: data.canSubmit === true,
+    canRevise: data.canRevise === true,
+    canConsume: data.canConsume === true,
+    approval: readApproval(data.approval),
   }
 }
 // { id, number, version, status, …, form, consumption }
@@ -223,21 +230,48 @@ export const reference = (record) =>
   `${record.number}${record.version > 1 ? ` · v${record.version}` : ''}`
 
 // ---- Read-only description (drawer and print sheet).
-export function optionsOf(field, form, lookups) {
-  if (field.options) return field.options
-  const list = lookups?.[field.lookup] ?? []
-  const unit = field.filterBy && form?.[field.filterBy]
-  return field.filterBy ? list.filter((item) => !item.unit || item.unit === unit) : list
+// Lookups can hold thousands of items, so each filtered list and label index is built once per
+// loaded lookup set, not on every keystroke.
+const prepared = new WeakMap()
+function prepare(lookups, key, build) {
+  if (!prepared.has(lookups)) prepared.set(lookups, new Map())
+  const cache = prepared.get(lookups)
+  if (!cache.has(key)) cache.set(key, build())
+  return cache.get(key)
 }
+// The options of one lookup for a business unit (and item type), as { code, name, detail }: `detail` is the item's
+// own description, `description` the same text when the label does not contain it.
+export function lookupOptions(lookups, name, { unit = '', type = '' } = {}) {
+  if (!lookups?.[name]) return []
+  return prepare(lookups, `${name}|${unit}|${type}`, () =>
+    lookups[name]
+      .filter(
+        (item) => (!unit || !item.unit || item.unit === unit) && (!type || item.type === type),
+      )
+      .map(({ value, label, description = '' }) => ({
+        code: value,
+        name: label,
+        detail: description ?? '',
+        ...(description && !label.includes(description) && { description }),
+      })),
+  )
+}
+const lookupLabel = (lookups, name, value) =>
+  lookups?.[name] &&
+  prepare(
+    lookups,
+    `${name}#labels`,
+    () => new Map(lookups[name].map((item) => [item.value, item.label])),
+  ).get(value)
 export function displayValue(field, value, lookups) {
   if (field.kind === 'check') return value ? 'Yes' : 'No'
   if (!isFilled(field, value)) return ''
   if (field.kind === 'date') return enDate(value)
   if (field.kind === 'files') return value.map((file) => file.fileName).join(', ')
-  return (
-    (field.options ?? lookups?.[field.lookup] ?? []).find((item) => item.value === value)?.label ??
-    text(value)
-  )
+  const label = field.lookup
+    ? lookupLabel(lookups, field.lookup, value)
+    : field.options?.find((item) => item.value === value)?.label
+  return label ?? text(value)
 }
 const STRUCTURED = Object.freeze(['lines', 'codes', 'evidence', 'answers'])
 

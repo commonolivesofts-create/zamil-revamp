@@ -15,7 +15,7 @@ import {
 } from '@/features/hr/recruitment/shared/components/InsightCards.jsx'
 import { STATUS_TEXT, STATUS_TONE } from '@/features/hr/employee-services/shared/formRecords.js'
 import '@/styles/quality-technical.css'
-import { QT_BREADCRUMB, QT_DEMO } from './qtConfig.js'
+import { QT_BREADCRUMB, permissionOf } from './qtConfig.js'
 import { waitingOptions, waitingText } from './qtAccess.js'
 import { displayValue, headlineOf, reference } from './qtSpec.js'
 import { QtDetails } from './QtDetails.jsx'
@@ -234,10 +234,13 @@ export default function QtReportPage({ spec, service }) {
           title={`${spec.title} report`}
           heading={`${spec.noun}s`}
           breadcrumb={QT_BREADCRUMB}
-          demo={QT_DEMO}
           resourceKey={`${spec.key}-report`}
           list={service.list}
-          create={{ path: spec.path, label: `New ${spec.noun.toLowerCase()}` }}
+          create={{
+            path: spec.path,
+            label: `New ${spec.noun.toLowerCase()}`,
+            permission: permissionOf(spec, 'CREATE'),
+          }}
           openLabel={`Open ${spec.noun.toLowerCase()}`}
           empty="No requests match these filters."
           resizableDrawer

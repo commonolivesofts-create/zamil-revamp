@@ -366,6 +366,40 @@ describe('API documentation', () => {
     }
   });
 
+  it('documents every Quality & Technical route with session security and CSRF on changes', () => {
+    const { paths } = loadOpenApiSpec();
+    const expected = [
+      ['get', ''],
+      ['post', ''],
+      ['get', '/lookups'],
+      ['get', '/{id}'],
+      ['put', '/{id}'],
+      ['post', '/{id}/submit'],
+      ['post', '/{id}/revisions'],
+      ['put', '/{id}/consumption'],
+      ['post', '/{id}/files'],
+      ['get', '/{id}/files/{fileId}'],
+      ['delete', '/{id}/files/{fileId}'],
+    ];
+    for (const form of ['tool-trials', 'trials', 'validations']) {
+      const base = `/api/v1/quality-technical/${form}`;
+      const documented = Object.entries(paths)
+        .filter(([path]) => path === base || path.startsWith(`${base}/`))
+        .flatMap(([path, item]) =>
+          Object.keys(item).map((method) => `${method} ${path.slice(base.length)}`),
+        );
+      assert.deepEqual(documented.sort(), expected.map((entry) => entry.join(' ')).sort());
+      for (const [method, path] of expected) {
+        const operation = paths[`${base}${path}`][method];
+        assert.ok(operation.security?.length, `${path} security`);
+        const csrf = (operation.parameters ?? []).some(
+          (p) => p.$ref === '#/components/parameters/CsrfToken',
+        );
+        assert.equal(csrf, method !== 'get', `${method} ${path} CSRF parameter`);
+      }
+    }
+  });
+
   it('documents every transfer-request route with session security and CSRF on changes', () => {
     const { paths } = loadOpenApiSpec();
     const base = '/api/v1/hr/transfer-requests';

@@ -44,6 +44,23 @@ Rules for `applyStatus`:
 
 Until a handler is registered, the form page's **Go live** stays unavailable.
 
+### Optional: check a decision before it is saved
+
+Add `beforeDecision` when an approver must complete something on the form first:
+
+```js
+  beforeDecision: async (connection, { recordKey, stageNo, action, actorUserId }) => {
+    if (action !== 'APPROVE' || stageNo !== 2) return
+    if (!(await isComplete(connection, recordKey)))
+      throw new AppError(409, 'CONSUMPTION_REQUIRED', 'Complete the consumption report, then approve.')
+  },
+```
+
+- V2 calls it for **Approve** and **Reject** only, inside the decision's transaction, after its own checks (task holder, stale task, required comment, open information request) and before anything is written.
+- Throw an `AppError` to refuse. The approver sees its message, and nothing is saved.
+- `stageNo` is the level's position in the route, starting at 1. If you insert or remove a level in the workflow, change the check too.
+- Do not write to the database here. Forms without this function, and forms on the generic connection, work as before.
+
 ## 2. Submit through V2 when the form is live
 
 In your existing submit endpoint, inside your transaction, after saving the record:

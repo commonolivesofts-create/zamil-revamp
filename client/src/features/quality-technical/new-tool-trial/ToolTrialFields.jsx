@@ -1,5 +1,6 @@
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { SearchableLookup } from '@/features/hr/recruitment/shared/components/RecruitmentInputs.jsx'
+import { lookupOptions } from '../shared/qtSpec.js'
 import { Chips, FileButton } from '../shared/QtInputs.jsx'
 import {
   INSPECTIONS,
@@ -10,7 +11,7 @@ import {
   evidenceRows,
   lineErrors,
   removeLine,
-} from './trialModel.js'
+} from './toolTrialModel.js'
 
 const TYPE_NAME = Object.freeze({
   RM: 'Raw material',
@@ -108,9 +109,7 @@ export function MaterialLines({ name, form, lookups, error, disabled, onChange }
             const position = lines.slice(0, index + 1).filter((item) => item.type === type).length
             const label = `${TYPE_NAME[type]} ${position}`
             const problem = problems[index]
-            const options = lookups.items.filter(
-              (item) => item.type === type && (!item.unit || item.unit === form.division),
-            )
+            const options = lookupOptions(lookups, 'items', { unit: form.division, type })
             return (
               <div key={index} className="zrv-qt-line">
                 <div className="zrv-qt-line__item">
@@ -119,11 +118,11 @@ export function MaterialLines({ name, form, lookups, error, disabled, onChange }
                     id={id}
                     value={line.item}
                     customValue={line.item}
-                    options={options.map((item) => ({ code: item.value, name: item.label }))}
+                    options={options}
                     onChange={(option) =>
                       update(index, {
                         item: option.code,
-                        description: options.find((item) => item.value === option.code).description,
+                        description: option.detail.slice(0, 200),
                       })
                     }
                     onClear={() => update(index, { item: '', description: '' })}

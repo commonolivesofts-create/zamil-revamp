@@ -194,11 +194,12 @@ test('only pages backed by a working backend contract are implemented; no placeh
       'hr-warning-letter',
       'hr-warning-letter-report',
       'hr-warning-letter-record',
-      // Quality & Technical phase 1 (qualityTechnical.test.mjs).
+      // Quality & Technical (qualityTechnical.test.mjs).
       'qt-dashboard',
       'qt-tool-trial',
       'qt-tool-trial-report',
       'qt-tool-trial-record',
+      'qt-tool-trial-consumption',
       'qt-trial',
       'qt-trial-report',
       'qt-trial-record',

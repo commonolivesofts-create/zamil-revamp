@@ -1,5 +1,5 @@
-import AccountLockoutsPage from '../pages/AccountLockoutsPage.jsx';
-import AuditDashboardPage from '../pages/AuditDashboardPage.jsx';
+import AccountLockoutsPage from '../pages/AccountLockoutsPage.jsx'
+import AuditDashboardPage from '../pages/AuditDashboardPage.jsx'
 import { createBrowserRouter } from 'react-router'
 import {
   AppRouteAccess,
@@ -61,6 +61,7 @@ import {
   RewardPage,
   RewardReportPage,
   QualityDashboardPage,
+  ToolTrialConsumptionPage,
   ToolTrialPage,
   ToolTrialReportPage,
   TrialPage,
@@ -439,6 +440,11 @@ export const router = createBrowserRouter([
                     path: 'quality-technical/tool-trial/:recordId',
                     handle: { routeId: 'qt-tool-trial-record' },
                     element: <ToolTrialPage />,
+                  },
+                  {
+                    path: 'quality-technical/tool-trial/:recordId/consumption',
+                    handle: { routeId: 'qt-tool-trial-consumption' },
+                    element: <ToolTrialConsumptionPage />,
                   },
                   {
                     path: 'quality-technical/trial',

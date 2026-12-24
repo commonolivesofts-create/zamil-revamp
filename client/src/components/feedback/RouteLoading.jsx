@@ -53,6 +53,7 @@ const RECRUITMENT_FORM_ROUTES = new Set([
   'hr-warning-letter-record',
   'qt-tool-trial',
   'qt-tool-trial-record',
+  'qt-tool-trial-consumption',
   'qt-trial',
   'qt-trial-record',
   'qt-trial-consumption',

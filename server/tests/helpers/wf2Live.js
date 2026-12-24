@@ -61,6 +61,8 @@ export async function setupLiveForm({
   delivery = fakeDelivery(),
   // true: no code handler — the form runs on the generic connection (its mapped status column).
   generic = false,
+  // Optional form check run before an approver's decision is saved.
+  beforeDecision,
 } = {}) {
   const applied = [];
   const handler = {
@@ -72,6 +74,7 @@ export async function setupLiveForm({
       if (handler.fail) throw new Error('form table locked');
       applied.push(change);
     },
+    ...(beforeDecision ? { beforeDecision } : {}),
   };
   const f = await setupWf2({
     roles: {

@@ -9,6 +9,7 @@ import {
 import { registerRequisitionWorkflow } from '../../modules/hr/recruitment/personnel-requisition/requisition.workflow.js';
 import { registerOrientationTrainingWorkflow } from '../../modules/hr/recruitment/orientation-training/orientationTraining.workflow.js';
 import { registerProbationEvaluationWorkflow } from '../../modules/hr/recruitment/probation-evaluation/probationEvaluation.workflow.js';
+import { registerQualityWorkflows } from '../../modules/quality-technical/quality.workflow.js';
 import {
   createHubWorkflowRouter,
   registerHubWorkflows,
@@ -51,6 +52,12 @@ export function prepareWorkflowIntegration(appConfig, deps, shared) {
     registerProbationEvaluationWorkflow({
       runtime: wf2Runtime,
       repository: deps.probationEvaluationRepository,
+      holds: (userId, permission, options) =>
+        authorizationService.holds(userId, permission, options),
+    });
+    registerQualityWorkflows({
+      runtime: wf2Runtime,
+      repository: deps.qualityRepository,
       holds: (userId, permission, options) =>
         authorizationService.holds(userId, permission, options),
     });

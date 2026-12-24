@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useContext, useId, useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { fieldProps } from '@/features/security-administration/adminForms.js'
 import {
@@ -7,16 +7,61 @@ import {
   HrField,
   SearchableLookup,
 } from '@/features/hr/recruitment/shared/components/RecruitmentInputs.jsx'
-import { maxOf, optionsOf } from './qtSpec.js'
+import { FileContext } from './fileContext.js'
+import { ACCEPT, acceptFiles } from './qtFiles.js'
+import { lookupOptions, maxOf } from './qtSpec.js'
 
 const FILE_TEXT = Object.freeze({
   title: 'Attach files',
   hint: 'Drop files here or click to browse',
-  uploadNote: 'Demo: only the file name is kept; nothing is uploaded.',
+  uploadNote: 'Files are uploaded when you save.',
   remove: (name) => `Remove ${name}`,
   size: (kb) => `${kb} KB`,
 })
-const IMAGE = /\.(jpe?g|png|gif)$/i
+
+// A file name: a download link once it is saved. A link still works in a read-only section.
+function FileName({ file }) {
+  const download = useContext(FileContext)
+  if (file.file) return <span title={file.fileName}>{file.fileName}</span>
+  if (!file.fileId || !download)
+    return (
+      <span title={file.fileId ? file.fileName : 'Not available: attached in the old application'}>
+        {file.fileName}
+      </span>
+    )
+  return (
+    <a
+      href={download.href(file)}
+      title={`Download ${file.fileName}`}
+      onClick={(event) => {
+        event.preventDefault()
+        download.open(file)
+      }}
+    >
+      {file.fileName}
+    </a>
+  )
+}
+function FileItems({ files, onChange }) {
+  return files.map((file, index) => (
+    <span key={`${file.fileName}-${index}`} className="zrv-qt-files__item">
+      <FileName file={file} />
+      <button
+        type="button"
+        aria-label={FILE_TEXT.remove(file.fileName)}
+        onClick={() => onChange(files.filter((_, position) => position !== index))}
+      >
+        <OrvexaIcon name="x" size={12} />
+      </button>
+    </span>
+  ))
+}
+const FileProblem = ({ problem }) =>
+  problem && (
+    <small className="zrv-auth-field-error" role="alert">
+      {problem}
+    </small>
+  )
 
 // Small toggle buttons: one choice (choosing it again clears it) or, with `multi`, several.
 export function Chips({
@@ -77,6 +122,7 @@ export function Chips({
 // One-line attachment control for rows with many of them.
 export function FileButton({ label, files, onChange, hideLabel = false }) {
   const id = useId()
+  const [problem, setProblem] = useState('')
   return (
     <div className="zrv-qt-files" role="group" aria-labelledby={`${id}-label`}>
       <span id={`${id}-label`} className={hideLabel ? 'zrv-hr-sr' : 'zrv-hr-label'}>
@@ -89,60 +135,71 @@ export function FileButton({ label, files, onChange, hideLabel = false }) {
           <input
             type="file"
             multiple
+            accept={ACCEPT}
             className="zrv-hr-sr"
             aria-label={`Attach files: ${label}`}
             onChange={(event) => {
               const added = [...event.target.files].map((file) => ({
                 fileName: file.name,
                 sizeBytes: file.size,
+                file,
               }))
               event.target.value = ''
-              onChange([...files, ...added])
+              const { kept, problem: refused } = acceptFiles(added)
+              setProblem(refused)
+              if (kept.length) onChange([...files, ...kept])
             }}
           />
         </label>
-        {files.map((file, index) => (
-          <span key={`${file.fileName}-${index}`} className="zrv-qt-files__item">
-            <span title={file.fileName}>{file.fileName}</span>
-            <button
-              type="button"
-              aria-label={FILE_TEXT.remove(file.fileName)}
-              onClick={() => onChange(files.filter((_, position) => position !== index))}
-            >
-              <OrvexaIcon name="x" size={12} />
-            </button>
-          </span>
-        ))}
+        <FileItems files={files} onChange={onChange} />
       </div>
+      <FileProblem problem={problem} />
     </div>
   )
 }
 
 function FilesField({ field, value, onChange, disabled }) {
-  const [refused, setRefused] = useState(false)
+  const [problem, setProblem] = useState('')
   if (field.compact) return <FileButton label={field.label} files={value} onChange={onChange} />
-  const accept = (files) => {
-    const kept = field.imagesOnly ? files.filter((file) => IMAGE.test(file.fileName)) : files
-    setRefused(kept.length < files.length)
-    onChange(kept)
-  }
+  const saved = value.filter((file) => !file.file)
   return (
     <div role="group" aria-label={field.label}>
       <span className="zrv-hr-label">{field.label}</span>
+      {saved.length > 0 && (
+        <div className="zrv-qt-files__row zrv-qt-files__saved">
+          <FileItems
+            files={saved}
+            onChange={(next) => onChange([...next, ...value.filter((file) => file.file)])}
+          />
+        </div>
+      )}
+      {disabled && !value.length && <p className="zrv-admin-hint">No files attached.</p>}
       <FileDrop
-        files={value}
-        onChange={accept}
-        onRemove={(file) => onChange(value.filter((item) => item !== file))}
-        canRemoveSaved={!disabled}
+        files={value.filter((file) => file.file)}
+        onChange={(pending) => {
+          const { kept, problem: refused } = acceptFiles(pending, field.imagesOnly)
+          setProblem(refused)
+          onChange([...saved, ...kept])
+        }}
         disabled={disabled}
         text={field.imagesOnly ? { ...FILE_TEXT, title: 'Attach images' } : FILE_TEXT}
       />
-      {refused && (
-        <small className="zrv-auth-field-error" role="alert">
-          Only JPG, PNG or GIF images can be attached here.
-        </small>
-      )}
+      <FileProblem problem={problem} />
     </div>
+  )
+}
+
+// Several tick options stored as codes.
+export function CodesField({ name, field, form, error, onChange }) {
+  return (
+    <Chips
+      multi
+      label={field.label}
+      options={field.options}
+      value={form[name]}
+      error={error}
+      onChange={(value) => onChange(name, value)}
+    />
   )
 }
 
@@ -235,10 +292,13 @@ export function QtField({
           value={value}
           // A saved value that left the list still shows.
           customValue={value}
-          options={optionsOf(field, form, lookups).map((item) => ({
-            code: item.value,
-            name: item.label,
-          }))}
+          options={
+            field.filterBy && !form[field.filterBy]
+              ? []
+              : lookupOptions(lookups, field.lookup, {
+                  unit: field.filterBy && form[field.filterBy],
+                })
+          }
           onChange={(option) => onChange(name, option.code)}
           onClear={() => onChange(name, '')}
           placeholder={
@@ -262,6 +322,10 @@ export function QtField({
       <HrField {...frame}>
         <select {...input} className="ux-select zrv-hr-input">
           <option value="">Select</option>
+          {/* A value of the old application that is no longer offered still shows. */}
+          {value && !field.options.some((option) => option.value === value) && (
+            <option value={value}>{value}</option>
+          )}
           {field.options.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}

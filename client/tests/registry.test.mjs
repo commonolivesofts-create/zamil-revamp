@@ -857,33 +857,38 @@ const HR_SALARY_CERTIFICATE_ROUTES = [
     nav: false,
   },
 ]
-// Quality & Technical, phase 1: session-only behind its own switch, no permissions yet.
-const QT = {
+// Quality & Technical: one resource per form and one for the dashboard, behind their switch.
+const qt = (resource) => ({
   section: 'quality-technical',
+  permission: `QUALITY_TECHNICAL.${resource}:VIEW`,
+  requiresMfa: false,
   implemented: false,
   enabledBy: { env: 'VITE_FEATURE_QUALITY_TECHNICAL' },
-}
+})
+const QT_TOOL = qt('TOOL_TRIAL_REQUESTS')
+const QT_TRIAL = qt('TRIAL_REQUESTS')
+const QT_VALIDATION = qt('VALIDATION_REQUESTS')
 const QUALITY_TECHNICAL_ROUTES = [
   {
     id: 'qt-dashboard',
     path: '/quality-technical/dashboard',
     label: 'Quality dashboard',
     icon: 'layout-dashboard',
-    ...QT,
+    ...qt('DASHBOARD'),
   },
   {
     id: 'qt-tool-trial',
     path: '/quality-technical/tool-trial',
     label: 'New Tool Trial Request',
     icon: 'wrench',
-    ...QT,
+    ...QT_TOOL,
   },
   {
     id: 'qt-tool-trial-report',
     path: '/quality-technical/tool-trial/report',
     label: 'New Tool Trial Request report',
     icon: 'chart-column',
-    ...QT,
+    ...QT_TOOL,
     nav: false,
   },
   {
@@ -891,7 +896,15 @@ const QUALITY_TECHNICAL_ROUTES = [
     path: '/quality-technical/tool-trial/:recordId',
     label: 'New Tool Trial Request',
     icon: 'wrench',
-    ...QT,
+    ...QT_TOOL,
+    nav: false,
+  },
+  {
+    id: 'qt-tool-trial-consumption',
+    path: '/quality-technical/tool-trial/:recordId/consumption',
+    label: 'Material consumption report',
+    icon: 'package',
+    ...QT_TOOL,
     nav: false,
   },
   {
@@ -899,14 +912,14 @@ const QUALITY_TECHNICAL_ROUTES = [
     path: '/quality-technical/trial',
     label: 'Trial Request Form',
     icon: 'flask-conical',
-    ...QT,
+    ...QT_TRIAL,
   },
   {
     id: 'qt-trial-report',
     path: '/quality-technical/trial/report',
     label: 'Trial Request Form report',
     icon: 'chart-column',
-    ...QT,
+    ...QT_TRIAL,
     nav: false,
   },
   {
@@ -914,7 +927,7 @@ const QUALITY_TECHNICAL_ROUTES = [
     path: '/quality-technical/trial/:recordId',
     label: 'Trial Request Form',
     icon: 'flask-conical',
-    ...QT,
+    ...QT_TRIAL,
     nav: false,
   },
   {
@@ -922,7 +935,7 @@ const QUALITY_TECHNICAL_ROUTES = [
     path: '/quality-technical/trial/:recordId/consumption',
     label: 'Material consumption report',
     icon: 'package',
-    ...QT,
+    ...QT_TRIAL,
     nav: false,
   },
   {
@@ -930,14 +943,14 @@ const QUALITY_TECHNICAL_ROUTES = [
     path: '/quality-technical/validation',
     label: 'Validation Request Form',
     icon: 'clipboard-check',
-    ...QT,
+    ...QT_VALIDATION,
   },
   {
     id: 'qt-validation-report',
     path: '/quality-technical/validation/report',
     label: 'Validation Request Form report',
     icon: 'chart-column',
-    ...QT,
+    ...QT_VALIDATION,
     nav: false,
   },
   {
@@ -945,7 +958,7 @@ const QUALITY_TECHNICAL_ROUTES = [
     path: '/quality-technical/validation/:recordId',
     label: 'Validation Request Form',
     icon: 'clipboard-check',
-    ...QT,
+    ...QT_VALIDATION,
     nav: false,
   },
   {
@@ -953,7 +966,7 @@ const QUALITY_TECHNICAL_ROUTES = [
     path: '/quality-technical/validation/:recordId/consumption',
     label: 'Material consumption report',
     icon: 'package',
-    ...QT,
+    ...QT_VALIDATION,
     nav: false,
   },
 ]
@@ -1353,7 +1366,8 @@ test('the derived routes, sections and permission names match the active modules
           id: EMPLOYEE_SERVICES,
           label: 'Employee Services',
           icon: 'briefcase-business',
-          description: 'Personal status, transfers, contractor registration, leave, ideas and clearance',
+          description:
+            'Personal status, transfers, contractor registration, leave, ideas and clearance',
           order: 300,
         },
         {

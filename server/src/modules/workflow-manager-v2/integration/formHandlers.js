@@ -15,6 +15,10 @@
  *     // WITHDRAWN (the requester pulled the request back) must make the record editable again
  *     // (its Draft value), whatever value the form keeps for an administrator's CANCELLED.
  *     applyStatus: async (connection, { recordKey, status, actorUserId, cycleNo }) => void,
+ *     // Optional: refuse an approver's decision on the form's own rules. Called inside V2's
+ *     // transaction after V2's own checks and before anything is written; action is APPROVE or
+ *     // REJECT. Throw an AppError to refuse: the approver sees it and nothing is saved.
+ *     beforeDecision: async (connection, { recordKey, stageNo, action, actorUserId }) => void,
  *   }
  *
  * Runtime execution is switched on per form (Go live) only when its handler — its own, or the
@@ -45,6 +49,9 @@ export function createFormHandlerRegistry(initial = []) {
       throw new TypeError(
         `Form handler ${handler.formCode} must implement canView and applyStatus.`,
       );
+    }
+    if (handler.beforeDecision !== undefined && typeof handler.beforeDecision !== 'function') {
+      throw new TypeError(`Form handler ${handler.formCode}: beforeDecision must be a function.`);
     }
     if (handlers.has(handler.formCode)) {
       throw new Error(`A form handler for ${handler.formCode} is already registered.`);

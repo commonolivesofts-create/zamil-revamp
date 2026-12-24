@@ -345,6 +345,16 @@ export function createApprovalsService({
         throw new AppError(403, 'NOT_YOUR_TASK', refusal.message);
       if (refusal) throw conflict(refusal.code, refusal.message);
 
+      // The form may refuse the decision (its error reaches the approver); nothing is saved yet.
+      if (action === 'APPROVE' || action === 'REJECT') {
+        await resolveHandler(handlers, genericHandlers, instance.formCode)?.beforeDecision?.(c, {
+          recordKey: instance.recordKey,
+          stageNo: stage.stageNo,
+          action,
+          actorUserId: actor.userId,
+        });
+      }
+
       const outcome = OUTCOME_OF[action];
       if (
         !(await repository.completeTask(c, taskId, {

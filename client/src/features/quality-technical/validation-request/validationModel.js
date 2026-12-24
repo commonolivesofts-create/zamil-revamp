@@ -1,8 +1,7 @@
 // Validation Request Form (CI3 views/new_val/val.php, form ZPI.TCN.FM.05).
 import { businessToday } from '../../hr/recruitment/shared/hrFormat.js'
-import { QT_PATHS } from '../shared/qtConfig.js'
+import { DIVISIONS, QT_PATHS } from '../shared/qtConfig.js'
 import { YES_NO, defineForm, toOptions } from '../shared/qtSpec.js'
-import { DIVISIONS } from '../trial-request/trialModel.js'
 import { STAGES, answerKey, checklistProgress, questionsOf } from './checklists.js'
 
 export const EQUIPMENT_OPTIONS = Object.freeze([
@@ -42,6 +41,7 @@ export const ANSWER_LABEL = Object.freeze({ Y: 'Yes', N: 'No', 'N/A': 'N/A' })
 export const VALIDATION = defineForm({
   key: 'qt-validation',
   base: '/quality-technical/validations',
+  resource: 'VALIDATION_REQUESTS',
   path: QT_PATHS.validation,
   title: 'Validation Request Form',
   noun: 'Validation request',
@@ -50,19 +50,17 @@ export const VALIDATION = defineForm({
   unitField: 'division',
   facet: 'equipment',
   filters: ['q', 'status', 'division', 'equipment', 'waitingOn'],
-  search: ['asset', 'customerName', 'description', 'machineType'],
   columns: ['division', 'equipment', 'priority', 'validationResult'],
   headline: (form, show) => ({
     title: form.description,
     sub: show('asset'),
     facts: ['equipment', 'priority', 'machineType', 'validationResult'],
   }),
-  consumption: true,
+  consumption: 'rows',
   revise: {
     label: 'New version',
     title: 'Create a new version?',
     body: 'This request was rejected. A new draft is created with the same request number and the next version, copying everything recorded so far.',
-    allowed: (record) => record.latest && record.status === 'REJECTED',
   },
   defaults: () => ({ requestDate: businessToday() }),
   react: (name) =>
@@ -120,7 +118,7 @@ export const VALIDATION = defineForm({
     },
     customerName: { kind: 'lookup', label: 'Customer name', lookup: 'customers' },
     machineType: { kind: 'lookup', label: 'M/C type', lookup: 'machines', filterBy: 'division' },
-    description: { kind: 'area', label: 'Validation description', required: true },
+    description: { kind: 'area', label: 'Validation description', required: true, max: 500 },
     partWeight: { kind: 'decimal', label: 'Part weight (g)' },
     sprueWeight: { kind: 'decimal', label: 'Sprue weight (g)' },
     shotWeight: { kind: 'decimal', label: 'Shot weight (g)' },
@@ -143,7 +141,7 @@ export const VALIDATION = defineForm({
     iqSafety: yesNo('All safety features are checked'),
     iqSafetyFiles: { kind: 'files', label: 'Safety check files', compact: true },
     iqAnswers: { kind: 'answers', label: 'IQ checklist' },
-    iqComments: { kind: 'area', label: 'Comments' },
+    iqComments: { kind: 'area', label: 'Comments', max: 500 },
     validationMachine: {
       kind: 'lookup',
       label: 'Machine number',
@@ -154,23 +152,25 @@ export const VALIDATION = defineForm({
     validationRemarks: { kind: 'text', label: 'Remarks' },
     oqComplete: yesNo('Checklist completed and attached'),
     oqAnswers: { kind: 'answers', label: 'OQ checklist' },
-    oqComments: { kind: 'area', label: 'Comments' },
+    oqComments: { kind: 'area', label: 'Comments', max: 500 },
     ...Object.fromEntries(
       PQ_CHECKS.flatMap(([key, label, remarks]) => [
         [key, yesNo(label)],
-        ...(remarks ? [[`${key}Remarks`, { kind: 'text', label: `${label} remarks` }]] : []),
+        ...(remarks
+          ? [[`${key}Remarks`, { kind: 'text', label: `${label} remarks`, max: 100 }]]
+          : []),
         [`${key}Files`, { kind: 'files', label: `${label} files`, compact: true }],
       ]),
     ),
     pqComplete: yesNo('Checklist completion'),
     pqAnswers: { kind: 'answers', label: 'PQ checklist' },
-    pqComments: { kind: 'area', label: 'Comments' },
+    pqComments: { kind: 'area', label: 'Comments', max: 500 },
     validationResult: yesNo('Validation result'),
     actualProductWeight: { kind: 'text', label: 'Actual product weight', max: 60 },
     actualSprueWeight: { kind: 'text', label: 'Actual sprue weight', max: 60 },
     actualCavities: { kind: 'text', label: 'Actual cavities', max: 60 },
     qcReport: { kind: 'files', label: 'QC report' },
-    resultComments: { kind: 'area', label: 'Comments' },
+    resultComments: { kind: 'area', label: 'Comments', max: 500 },
     resourceCode: { kind: 'text', label: 'Resource code', max: 60 },
     consumptionJobOrder: { kind: 'text', label: 'Material consumption JO', max: 60 },
     completionReport: { kind: 'files', label: 'Completion report' },

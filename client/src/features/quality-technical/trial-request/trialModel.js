@@ -1,201 +1,92 @@
-// Trial Request Form (CI3 views/New_Trial/new_trial.php, workflow type TTRNEW).
-import { QT_PATHS } from '../shared/qtConfig.js'
-import { numberError } from '../../hr/recruitment/shared/formValidation.js'
+// Trial Request Form (CI3 views/trial/trial.php, workflow type TTR, table XX_EXIST_TR).
+// Limits follow the stored columns; server/src/modules/quality-technical/quality.forms.js is
+// the server's copy and a test compares the two.
+import { DIVISIONS, QT_PATHS } from '../shared/qtConfig.js'
 import { defineForm, toOptions } from '../shared/qtSpec.js'
 
-// Business units after the IPP/FPP rename (docs/handoffs/BUSINESS-UNIT-RENAME.md).
-export const DIVISIONS = Object.freeze([
-  { value: 'AAP', label: 'AAP BU' },
-  { value: 'PKG', label: 'PKG BU' },
-])
-export const TRIAL_REASONS = toOptions([
-  'Mold Modified',
-  'Material Change',
-  'Colorant / Additive Change',
-  'Process Param. Changed',
-  'Packaging Change',
-  'Print / Artwork / IML Change',
-  'Alternate Supplier',
-])
-export const INSPECTIONS = Object.freeze([
-  { value: 'DIMENSIONAL', label: 'Dimensional' },
-  { value: 'FUNCTIONAL', label: 'Functional' },
-  { value: 'VISUAL', label: 'Visual' },
+export const CHANGES = Object.freeze([
+  { value: 'MOLD', label: 'Mold modified' },
+  { value: 'MATERIAL', label: 'Material change' },
+  { value: 'COLORANT', label: 'Colorant / additive change' },
+  { value: 'PROCESS', label: 'Process parameter changed' },
+  { value: 'PACKAGING', label: 'Packaging change' },
+  { value: 'PRINT', label: 'Print / artwork / IML change' },
+  { value: 'SUPPLIER', label: 'Alternate supplier' },
   { value: 'OTHER', label: 'Other' },
 ])
-export const LAB_TESTS = Object.freeze([
-  { value: 'ETEST', label: 'E Test (Color)' },
-  { value: 'DROP_TEST', label: 'Drop Test' },
-  { value: 'LEAK_TEST', label: 'Leak Test' },
-  { value: 'COMPRESSION_TEST', label: 'Compression Test' },
-  { value: 'IMPACT_TEST', label: 'Impact Test' },
-  { value: 'STATIC_TEST', label: 'Static Test' },
-  { value: 'LOAD_TEST', label: 'Load Test' },
-  { value: 'HANGING_TEST', label: 'Hanging Test' },
-  { value: 'WALL_TEST', label: 'Wall Thickness Test' },
-  { value: 'MFI_TEST', label: 'MFI Test' },
-  { value: 'PEEL_TEST', label: 'Peel Off Test' },
-  { value: 'GSM_TEST', label: 'GSM Test' },
+const LAB_TESTS = Object.freeze([
+  { value: '0', label: 'All tests (visual, dimensional and functional)' },
+  { value: '1', label: 'Only visual test' },
+  { value: '2', label: 'Only functional test' },
+  { value: '3', label: 'Only dimensional test' },
+  { value: '4', label: 'Other test (please specify)' },
 ])
-export const LINE_TYPES = Object.freeze(['RM', 'MB', 'Additive', 'Recycle', 'IL'])
-export const REASON = 'TRIAL_REASON'
-// As in CI3, "Other" has its own text and takes no remarks or files.
-export const evidenceRows = (form) => [
-  ...(form.trialReason ? [{ value: REASON, label: `Trial reason (${form.trialReason})` }] : []),
-  ...[...INSPECTIONS, ...LAB_TESTS].filter(
-    (test) => test.value !== 'OTHER' && form.tests.includes(test.value),
-  ),
-]
-
-export const blankLine = (type) => ({ type, item: '', description: '', dosage: '', kg: '' })
-export const addLine = (lines, type) => {
-  const last = lines.findLastIndex((line) => line.type === type)
-  return [...lines.slice(0, last + 1), blankLine(type), ...lines.slice(last + 1)]
-}
-// The first line of each type stays.
-export const canRemoveLine = (lines, index) =>
-  lines.findIndex((line) => line.type === lines[index]?.type) !== index
-export const removeLine = (lines, index) =>
-  canRemoveLine(lines, index) ? lines.filter((_, position) => position !== index) : lines
+const passFail = (label) => ({
+  kind: 'choice',
+  label,
+  options: [
+    { value: 'pass', label: 'Passed', icon: 'circle-check' },
+    { value: 'fail', label: 'Failed', icon: 'circle-x', tone: 'hold' },
+  ],
+})
+const machine = (label) => ({ kind: 'lookup', label, lookup: 'machines', filterBy: 'division' })
+const short = (label, max = 100, extra) => ({ kind: 'text', label, max, ...extra })
+const area = (label, max = 500) => ({ kind: 'area', label, max })
 
 export const totalSamples = (form) =>
   String((Number(form.labSamples) || 0) + (Number(form.customerSamples) || 0))
 
-const PRICED = Object.freeze(['Finished Good', 'Semi Finished Good', 'IML Label'])
-const WEIGHED = Object.freeze(['Raw Material', 'Master Batch'])
-// CI3's calculation: list price × samples, or for raw material and master batch
-// samples × standard weight in KG (a weight, not money, hence the label).
-export function trialCost(form, products = []) {
-  const samples = Number(totalSamples(form))
-  if (!form.productType || !(samples > 0)) return ''
-  if (WEIGHED.includes(form.productType))
-    return ((samples * (Number(form.standardWeight) || 0)) / 1000).toFixed(2)
-  if (!PRICED.includes(form.productType)) return ''
-  const price = products.find((item) => item.value === form.productCode)?.price
-  return price === undefined ? '' : (samples * price).toFixed(2)
-}
-export const costLabel = (form) =>
-  WEIGHED.includes(form.productType) ? 'Total weight (KG)' : 'Cost'
-
-export function lineErrors(lines) {
-  return lines.map((line) => {
-    if (!line.item && (line.dosage || line.kg)) return 'Choose the item for this line.'
-    return numberError(line.dosage, { max: 100 }) || numberError(line.kg, { decimals: 3 })
-  })
-}
-
 export const TRIAL = defineForm({
   key: 'qt-trial',
   base: '/quality-technical/trials',
+  resource: 'TRIAL_REQUESTS',
   path: QT_PATHS.trial,
   title: 'Trial Request Form',
   noun: 'Trial request',
   short: 'TRN',
   formCode: 'Trial request',
+  ownerField: 'requestedBy',
   unitField: 'division',
-  facet: 'trialReason',
-  filters: ['q', 'status', 'division', 'trialReason', 'passRedo', 'waitingOn'],
-  search: ['productCode', 'productDescription', 'customerName', 'trialOwner', 'jobOrder'],
-  columns: ['division', 'trialReason', 'trialOwner', 'passRedo'],
+  facet: 'trialResult',
+  filters: ['q', 'status', 'division', 'productType', 'trialResult', 'waitingOn'],
+  columns: ['division', 'productType', 'requestedBy', 'trialResult'],
   headline: (form) => ({
     title: form.productDescription || form.productCode,
     sub: form.customerName,
-    facts: ['trialReason', 'totalSamples', 'machine', 'passRedo'],
+    facts: ['productType', 'totalSamples', 'plannedMachine', 'trialResult'],
   }),
-  consumption: true,
-  revise: {
-    label: 'Redo trial',
-    title: 'Redo this trial?',
-    body: 'A new draft is created with the same TRN number and the next version. The request, material lines and recorded results are copied; the Pass / Redo answer starts empty.',
-    allowed: (record) =>
-      record.latest && record.status !== 'DRAFT' && record.form.passRedo === 'redo',
-  },
-  defaults: () => ({ materials: LINE_TYPES.map(blankLine), totalSamples: '0' }),
-  derive: (form, lookups) => ({
-    totalSamples: totalSamples(form),
-    cost: trialCost(form, lookups?.products),
-  }),
-  labelOf: (name, form) => (name === 'cost' ? costLabel(form) : undefined),
-  // Lists depend on the division; a picked product fills its description and weight.
+  consumption: 'rows',
+  defaults: () => ({ totalSamples: '0' }),
+  derive: (form) => ({ totalSamples: totalSamples(form) }),
   react(name, value, form, lookups) {
     if (name === 'division')
       return {
-        machine: '',
-        allottedMachine: '',
-        jobOrder: '',
         productCode: '',
         productDescription: '',
-        materials: form.materials.map((line) => ({ ...line, item: '', description: '' })),
+        jobOrder: '',
+        plannedMachine: '',
+        machine: '',
       }
-    if (name === 'productCode') {
-      const product = lookups.products.find((item) => item.value === value)
-      return {
-        productDescription: product?.description ?? '',
-        standardWeight: product ? String(product.weight) : '',
-      }
-    }
-    if (name === 'trialReason' && value) return { otherReason: '' }
-    return name === 'otherReason' && value ? { trialReason: '' } : {}
+    if (name !== 'productCode') return {}
+    const product = lookups.products.find((item) => item.value === value)
+    return { productDescription: product?.description ?? '' }
   },
-  hides: (name, form) => name === 'evidence' && !evidenceRows(form).length,
-  // Remarks of a test that is no longer required are not saved.
-  prepare: (form) => ({
-    ...form,
-    evidence: Object.fromEntries(
-      evidenceRows(form)
-        .filter((row) => form.evidence[row.value])
-        .map((row) => [row.value, form.evidence[row.value]]),
-    ),
+  check: (form) => ({
+    ...(Number(totalSamples(form)) <= 0 && form.labSamples !== '' && form.customerSamples !== ''
+      ? { labSamples: 'Request at least one sample.' }
+      : {}),
+    ...(form.changes.includes('OTHER') && !form.changeComment.trim()
+      ? { changeComment: 'Describe the other change.' }
+      : {}),
   }),
-  check(form) {
-    const problem = lineErrors(form.materials).find(Boolean)
-    return {
-      ...(problem ? { materials: problem } : {}),
-      ...(!form.trialReason && !form.otherReason.trim()
-        ? { trialReason: 'Choose the trial reason or describe another one.' }
-        : {}),
-      ...(Number(totalSamples(form)) <= 0 && form.labSamples !== '' && form.customerSamples !== ''
-        ? { labSamples: 'Request at least one sample.' }
-        : {}),
-    }
-  },
   tables: (form) => ({
-    tests: [
+    changes: [
       {
-        title: 'Tests required',
-        columns: ['Test'],
-        rows: [...INSPECTIONS, ...LAB_TESTS]
-          .filter((test) => form.tests.includes(test.value))
-          .map((test) => [test.label]),
-      },
-    ],
-    evidence: [
-      {
-        title: 'Remarks and attachments',
-        columns: ['For', 'Remarks', 'Files'],
-        rows: evidenceRows(form)
-          .map((row) => [row, form.evidence[row.value]])
-          .filter(([, item]) => item?.remarks || item?.files.length)
-          .map(([row, item]) => [
-            row.label,
-            item.remarks || '—',
-            item.files.map((file) => file.fileName).join(', ') || '—',
-          ]),
-      },
-    ],
-    materials: [
-      {
-        title: 'Material lines',
-        columns: ['Type', 'Item', 'Description', 'Dosage %', 'KG'],
-        rows: form.materials
-          .filter((line) => line.item)
-          .map((line) => [
-            line.type,
-            line.item,
-            line.description,
-            line.dosage || '—',
-            line.kg || '—',
-          ]),
+        title: 'Change category',
+        columns: ['Change'],
+        rows: CHANGES.filter((item) => form.changes.includes(item.value)).map((item) => [
+          item.label,
+        ]),
       },
     ],
   }),
@@ -207,19 +98,8 @@ export const TRIAL = defineForm({
       required: true,
       options: toOptions(['High', 'Normal']),
     },
-    machine: {
-      kind: 'lookup',
-      label: 'Machine',
-      required: true,
-      lookup: 'machines',
-      filterBy: 'division',
-    },
-    trialOwner: {
-      kind: 'text',
-      label: 'Trial owner',
-      readOnly: true,
-      placeholder: 'Filled from your account',
-    },
+    technician: short('Task assigned to', 200, { required: true, noun: 'who the task is for' }),
+    trialOwner: short('Trial / owner requested by', 200),
     productCode: {
       kind: 'lookup',
       label: 'Product code',
@@ -227,60 +107,78 @@ export const TRIAL = defineForm({
       lookup: 'products',
       filterBy: 'division',
     },
-    productDescription: { kind: 'text', label: 'Product description' },
+    productDescription: short('Product description', 1000),
     productType: {
       kind: 'select',
       label: 'Product type',
       required: true,
-      options: toOptions([...PRICED.slice(0, 2), ...WEIGHED, 'IML Label']),
+      options: toOptions([
+        'Finished Good',
+        'Semi Finished Good',
+        'Raw Material',
+        'Master Batch',
+        '1 ML Label',
+      ]),
     },
-    customerName: { kind: 'text', label: 'Customer name', required: true },
-    unitWeight: { kind: 'decimal', label: 'Unit weight (g)' },
-    standardWeight: { kind: 'decimal', label: 'Standard weight (g)' },
+    customerName: short('Customer name', 100, { required: true }),
+    jobOrder: { kind: 'lookup', label: 'Job order', lookup: 'jobOrders', filterBy: 'division' },
+    cost: { kind: 'decimal', label: 'Cost' },
+    consumptionWeight: { kind: 'decimal', label: 'Expected consumption weight (g)' },
     labSamples: { kind: 'integer', label: 'Samples for lab test', required: true },
     customerSamples: { kind: 'integer', label: 'Samples for customer approval', required: true },
-    totalSamples: { kind: 'integer', label: 'Total samples', readOnly: true },
-    cost: { kind: 'decimal', label: 'Cost', readOnly: true, placeholder: 'Calculated' },
+    totalSamples: { kind: 'integer', label: 'Total samples', readOnly: true, server: true },
     attachments: { kind: 'files', label: 'Attachments' },
-    trialReason: { kind: 'choice', label: 'Trial reason', options: TRIAL_REASONS },
-    otherReason: { kind: 'text', label: 'Other reason' },
-    tests: { kind: 'codes', label: 'Tests required' },
-    evidence: { kind: 'evidence', label: 'Remarks and attachments' },
-    reasonComments: { kind: 'area', label: 'Reason / comments' },
-    materials: { kind: 'lines', label: 'Material specification' },
-    plannedDate: { kind: 'date', label: 'Planned date of trial' },
-    allottedMachine: {
-      kind: 'lookup',
-      label: 'Allotted M/C number',
-      lookup: 'machines',
-      filterBy: 'division',
-    },
-    jobOrder: { kind: 'lookup', label: 'Job order', lookup: 'jobOrders', filterBy: 'division' },
-    planningComments: { kind: 'area', label: 'Comments' },
-    sprueWeight: {
-      kind: 'text',
-      label: 'Sprue weight',
-      max: 60,
-      hint: 'Not applicable for a full hot runner.',
-    },
-    existingCycleTime: { kind: 'text', label: 'Existing running cycle time', max: 60 },
+    changes: { kind: 'codes', label: 'Change category', options: CHANGES },
+    changeComment: area('Change category comment'),
+    labTestRequired: { kind: 'select', label: 'Quality lab test required', options: LAB_TESTS },
+    modificationDetails: area('Modification done / proposed changes and reason', 1000),
+    supportingDocuments: { kind: 'files', label: 'Supporting documents' },
+    requestedBy: short('Requestor', 100, {
+      readOnly: true,
+      server: true,
+      placeholder: 'Filled from your account',
+    }),
+    originatorDate: { kind: 'date', label: 'Originator date' },
+    managerDate: { kind: 'date', label: 'Department manager date' },
+    specMaterial: short('Material'),
+    specAssignee: short('Task assigned to'),
+    specReceivedDate: { kind: 'date', label: 'Quality received date' },
+    specStandardWeight: { kind: 'decimal', label: 'Standard weight (g)' },
+    specComments: area('Reason / comments'),
+    specFiles: { kind: 'files', label: 'Documents' },
+    plannedDate: { kind: 'date', label: 'Allotted date of trial' },
+    plannedMachine: machine('Allotted M/C number'),
+    planningComments: area('Comments'),
+    machine: machine('Machine'),
+    sprueWeight: short('Sprue weight', 100, { hint: 'Not applicable for a full hot runner mold.' }),
+    additiveGrade: short('MB / additive grade'),
+    existingCycleTime: short('Existing running cycle time'),
+    extraDayReason: short('Reason for an additional day', 200),
     samplesProduced: { kind: 'integer', label: 'Number of samples produced' },
-    actualProductWeight: { kind: 'text', label: 'Actual product weight', max: 60 },
+    rmUsed: { kind: 'decimal', label: 'Total RM used for trial' },
+    rmWaste: { kind: 'decimal', label: 'Total RM wastage (KG)' },
+    productionAssignee: short('Task assigned to', 200),
+    productWeight: short('Actual product weight'),
+    rmMaterial: short('Name of RM material'),
     trialDate: { kind: 'date', label: 'Trial date' },
+    additivePercent: short('MB / additive percentage'),
+    regrindPercent: short('Regrind percentage'),
+    cavities: { kind: 'integer', label: 'Number of cavities' },
     hoursTrialed: { kind: 'decimal', label: 'Total hours trialed' },
-    processDocuments: { kind: 'files', label: 'Process parameter documents' },
-    observations: { kind: 'area', label: 'Trial observation / feedback / comments' },
-    qualityComments: { kind: 'area', label: 'Quality comments' },
-    qualityImages: { kind: 'files', label: 'Quality images', imagesOnly: true },
-    passRedo: {
-      kind: 'choice',
-      label: 'Technical result',
-      options: [
-        { value: 'pass', label: 'Pass', icon: 'circle-check' },
-        { value: 'redo', label: 'Redo trial', icon: 'rotate-ccw', tone: 'hold' },
-      ],
-    },
-    technicalComments: { kind: 'area', label: 'Technical comments' },
+    mbUsed: { kind: 'decimal', label: 'Total MB used for trial' },
+    cycleTime: short('New cycle time (if applicable)'),
+    existingDocuments: { kind: 'files', label: 'Existing process parameter documents' },
+    newDocuments: { kind: 'files', label: 'New process parameter documents' },
+    observations: area('Trial observation / feedback / comments', 200),
+    visualResult: passFail('Visual inspection'),
+    visualInspection: area('Visual inspection remarks'),
+    dimensionalResult: passFail('Dimensional inspection'),
+    dimensionalInspection: area('Dimensional inspection remarks'),
+    functionalResult: passFail('Functional inspection'),
+    functionalInspection: area('Functional inspection remarks'),
+    qualityDocuments: { kind: 'files', label: 'Quality documents' },
+    trialResult: passFail('Trial result'),
+    resultComments: area('Comments'),
   },
   steps: [
     {
@@ -290,60 +188,54 @@ export const TRIAL = defineForm({
           key: 'product',
           title: 'Product details',
           icon: 'package',
-          owner: 'TECHNICAL',
           phase: 'request',
           rows: [
-            { cols: 4, names: ['division', 'priority', 'machine', 'trialOwner'] },
+            { cols: 4, names: ['division', 'priority', 'technician', 'trialOwner'] },
             {
               cols: 4,
               names: ['productCode', 'productDescription', 'productType', 'customerName'],
             },
-          ],
-        },
-        {
-          key: 'samples',
-          title: 'Weight, samples and cost',
-          icon: 'weight',
-          tone: 'mint',
-          owner: 'TECHNICAL',
-          phase: 'request',
-          rows: [
-            { cols: 3, names: ['unitWeight', 'standardWeight', 'labSamples'] },
-            { cols: 3, names: ['customerSamples', 'totalSamples', 'cost'] },
+            { cols: 3, names: ['jobOrder', 'cost', 'consumptionWeight'] },
+            { cols: 3, names: ['labSamples', 'customerSamples', 'totalSamples'] },
             { cols: 1, names: ['attachments'] },
           ],
         },
       ],
     },
     {
-      title: 'Reason & tests',
+      title: 'Changes',
       sections: [
         {
-          key: 'reason',
-          title: 'Trial reason and tests',
+          key: 'changes',
+          title: 'Change category and reason',
           icon: 'flask-conical',
           tone: 'amber',
-          owner: 'TECHNICAL',
           phase: 'request',
           rows: [
-            {
-              cols: 1,
-              names: ['trialReason', 'otherReason', 'tests', 'evidence', 'reasonComments'],
-            },
+            { cols: 1, names: ['changes', 'changeComment'] },
+            { cols: 4, names: ['labTestRequired', 'requestedBy', 'originatorDate', 'managerDate'] },
+            { cols: 1, names: ['modificationDetails', 'supportingDocuments'] },
           ],
         },
       ],
     },
     {
-      title: 'Materials',
+      title: 'Specification',
       sections: [
         {
-          key: 'materials',
-          title: 'Material specification',
+          key: 'specification',
+          title: 'Existing product specification',
           icon: 'layers',
-          owner: 'TECHNICAL',
-          phase: 'request',
-          rows: [{ cols: 1, names: ['materials'] }],
+          tone: 'mint',
+          owner: 'QUALITY',
+          phase: 'department',
+          rows: [
+            {
+              cols: 4,
+              names: ['specMaterial', 'specAssignee', 'specReceivedDate', 'specStandardWeight'],
+            },
+            { cols: 1, names: ['specComments', 'specFiles'] },
+          ],
         },
       ],
     },
@@ -358,7 +250,7 @@ export const TRIAL = defineForm({
           owner: 'PLANNING',
           phase: 'department',
           rows: [
-            { cols: 3, names: ['plannedDate', 'allottedMachine', 'jobOrder'] },
+            { cols: 2, names: ['plannedDate', 'plannedMachine'] },
             { cols: 1, names: ['planningComments'] },
           ],
         },
@@ -375,15 +267,20 @@ export const TRIAL = defineForm({
           owner: 'PRODUCTION',
           phase: 'department',
           rows: [
-            { cols: 3, names: ['sprueWeight', 'existingCycleTime', 'samplesProduced'] },
-            { cols: 3, names: ['actualProductWeight', 'trialDate', 'hoursTrialed'] },
-            { cols: 1, names: ['processDocuments', 'observations'] },
+            { cols: 3, names: ['machine', 'trialDate', 'productionAssignee'] },
+            { cols: 4, names: ['productWeight', 'sprueWeight', 'cavities', 'samplesProduced'] },
+            { cols: 3, names: ['existingCycleTime', 'cycleTime', 'hoursTrialed'] },
+            { cols: 3, names: ['rmMaterial', 'rmUsed', 'rmWaste'] },
+            { cols: 4, names: ['additiveGrade', 'additivePercent', 'mbUsed', 'regrindPercent'] },
+            { cols: 1, names: ['extraDayReason'] },
+            { cols: 2, names: ['existingDocuments', 'newDocuments'] },
+            { cols: 1, names: ['observations'] },
           ],
         },
       ],
     },
     {
-      title: 'Quality & technical',
+      title: 'Quality & result',
       sections: [
         {
           key: 'quality',
@@ -391,16 +288,21 @@ export const TRIAL = defineForm({
           icon: 'badge-check',
           owner: 'QUALITY',
           phase: 'department',
-          rows: [{ cols: 1, names: ['qualityComments', 'qualityImages'] }],
+          rows: [
+            { cols: 2, names: ['visualResult', 'visualInspection'] },
+            { cols: 2, names: ['dimensionalResult', 'dimensionalInspection'] },
+            { cols: 2, names: ['functionalResult', 'functionalInspection'] },
+            { cols: 1, names: ['qualityDocuments'] },
+          ],
         },
         {
-          key: 'technical',
-          title: 'Technical comment',
+          key: 'result',
+          title: 'Trial result',
           icon: 'clipboard-check',
           tone: 'mint',
           owner: 'TECHNICAL',
           phase: 'department',
-          rows: [{ cols: 1, names: ['passRedo', 'technicalComments'] }],
+          rows: [{ cols: 1, names: ['trialResult', 'resultComments'] }],
         },
       ],
     },

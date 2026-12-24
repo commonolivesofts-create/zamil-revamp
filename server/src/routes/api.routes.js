@@ -4,6 +4,7 @@ import { createActivityAuditMiddleware } from '../middleware/activityAudit.js';
 import { createCredentialedCors } from '../middleware/credentialedCors.js';
 import { createEmployeeDirectoryService } from '../modules/employee-directory/employeeDirectory.service.js';
 import { registerHrRoutes } from './registrars/hr.routes.js';
+import { registerQualityRoutes } from './registrars/quality.routes.js';
 import { registerSecurityRoutes } from './registrars/security.routes.js';
 import { prepareWorkflowIntegration } from './registrars/workflow.routes.js';
 
@@ -46,6 +47,7 @@ export function createApiRouter(appConfig, deps = {}) {
   const { wf2Runtime, mountWorkflowRoutes } = prepareWorkflowIntegration(appConfig, deps, shared);
 
   registerHrRoutes(router, appConfig, deps, { ...shared, wf2Runtime });
+  registerQualityRoutes(router, appConfig, deps, { ...shared, wf2Runtime });
   mountWorkflowRoutes(router);
 
   return router;

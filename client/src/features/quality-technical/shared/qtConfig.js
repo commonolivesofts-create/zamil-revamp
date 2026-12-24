@@ -1,13 +1,4 @@
-// Quality & Technical: routes, breadcrumb and data source.
-//
-// Phase 1 has no backend. The in-memory demo adapter is used in development builds only;
-// a production build always asks the API, so it can never show sample records. Visibility is
-// separate (VITE_FEATURE_QUALITY_TECHNICAL in the registry). `import.meta.env` is absent
-// under plain Node, which the native tests use.
-export const resolveQualityDemo = (values = {}) => values.DEV === true
-
-export const QT_DEMO = resolveQualityDemo(import.meta.env ?? {})
-
+// Quality & Technical: routes, breadcrumb and the business units.
 export const QT_BREADCRUMB = Object.freeze(['Quality & Technical'])
 
 export const QT_PATHS = Object.freeze({
@@ -18,3 +9,10 @@ export const QT_PATHS = Object.freeze({
 })
 export const reportPath = (path) => `${path}/report`
 export const consumptionPath = (path, id) => `${path}/${id}/consumption`
+export const permissionOf = (spec, action) => `QUALITY_TECHNICAL.${spec.resource}:${action}`
+
+// Business units after the IPP/FPP rename (docs/handoffs/BUSINESS-UNIT-RENAME.md).
+export const DIVISIONS = Object.freeze([
+  Object.freeze({ value: 'AAP', label: 'AAP BU' }),
+  Object.freeze({ value: 'PKG', label: 'PKG BU' }),
+])

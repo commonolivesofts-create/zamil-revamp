@@ -1,26 +1,27 @@
 # Quality & Technical
 
-Three request forms rebuilt from the CI3 PMFORM app, with a dashboard. **Phase 1 is frontend
-only**: records live in memory in development builds and are lost on reload. No API, permission,
-workflow, e-mail or file upload exists yet.
+Three request forms rebuilt from the CI3 PMFORM app, with a dashboard. The pages use the API under
+`/api/v1/quality-technical`; approvals run in Workflow Manager V2.
 
-| Page | Path (`/quality-technical/…`) | CI3 source | Number |
+| Page | Path (`/quality-technical/…`) | CI3 source | Permission resource |
 |---|---|---|---|
-| Dashboard | `dashboard` | New | |
-| New Tool Trial Request | `tool-trial` | `views/ttr.php`, `views/update.php` | `IM N001-26` (ZPI), `Z3P N001-26` |
-| Trial Request Form | `trial` | `views/New_Trial/new_trial.php` | `AAP - 0001` + version |
-| Validation Request Form | `validation` | `views/new_val/*.php` | `AAP-0001` + version |
+| Dashboard | `dashboard` | New | `DASHBOARD` (`VIEW` only) |
+| New Tool Trial Request | `tool-trial` | `views/New_Trial/new_trial.php` | `TOOL_TRIAL_REQUESTS` |
+| Trial Request Form | `trial` | `views/trial/trial.php` | `TRIAL_REQUESTS` |
+| Validation Request Form | `validation` | `views/new_val/*.php` | `VALIDATION_REQUESTS` |
 
-Each form also has `/report` and `/:recordId`; Trial and Validation have
-`/:recordId/consumption` (material consumption report).
+Each form also has `/report`, `/:recordId` and `/:recordId/consumption` (material consumption
+report).
 
-## Visibility and data source
+## Visibility and permissions
 
 - `VITE_FEATURE_QUALITY_TECHNICAL`: `true` shows the pages, `false` hides them, unset shows them
-  in development builds only.
-- The demo client is used only when `import.meta.env.DEV` is true. A production build always calls
-  the API, which does not exist yet, so do not switch the pages on in production in phase 1.
-- The module is `rbac: false`: in a development build every signed-in user can open the pages.
+  in development builds only. The value is read when the client is built.
+- All permissions belong to the module `QUALITY_TECHNICAL`. `VIEW` opens a form, its report and
+  its records; `CREATE` is needed for a new record and a new version; `UPDATE` for saving a saved
+  record, files, submission and consumption.
+- The dashboard has its own permission and shows only the forms the user may view. Give
+  `DASHBOARD:VIEW` together with `VIEW` of at least one form.
 
 ## How it is built
 
@@ -29,32 +30,44 @@ Code: `client/src/features/quality-technical/`. Styles: `quality-technical.css`,
 
 Each form has one definition (`toolTrialModel.js`, `trialModel.js`, `validationModel.js`): fields,
 steps, sections, owners and rules. The entry page, validation, request body, report drawer and
-print sheet all read it, so **to add or change a field, edit the definition only**. `defineForm`
-throws if a field is missing from the sections or placed twice.
+print sheet all read it. `defineForm` throws if a field is missing from the sections or placed
+twice.
+
+The server has its own definition, `server/src/modules/quality-technical/quality.forms.js`. **To
+add or change a field, edit both.** `client/tests/qualityTechnicalContract.test.mjs` fails when
+names, sections, phases, options, required fields or lengths differ.
 
 | File (`shared/`) | Purpose |
 |---|---|
-| `qtSpec.js` | Validation, API shapes, read-only description |
-| `qtAccess.js` | Which section can be edited, by status and department |
-| `qtService.js` | One service per form over the proposed endpoints |
+| `qtSpec.js` | Validation, API shapes, lookup options, read-only description |
+| `qtAccess.js` | Editable sections and the reason a section is read-only |
+| `qtFiles.js` | File rules and what a save must upload or delete |
+| `qtService.js` | One service per form over the API |
+| `RecordNote.jsx` | Approval level and approvers, or the old-application note |
 | `QtFormPage.jsx`, `QtReportPage.jsx`, `QtConsumptionPage.jsx` | The shared pages |
-| `demo/` | Demo client and fictional data |
 
 The pages reuse the HR `RecruitmentShell`, `RecruitmentLoader`, `RecruitmentInputs`,
-`InsightReport` and dashboard panels unchanged.
+`InsightReport` and dashboard panels unchanged. Tests use an in-memory API that follows the same
+contract: `client/tests/helpers/qualityApiFake.mjs`.
 
 ## Rules
 
-- **Status.** Draft and Rejected: the request sections can be edited. In process: the department
-  sections. Approved: read-only. Submit only moves the demo record to In process.
-- **Departments.** CI3 decided them by hard-coded employee names. Phase 1 uses a "Demo: acting as"
-  switch instead. Tool trial: Tool room, Production, Quality. Trial: Technical (request and
-  result), Planning, Production, Quality. Validation had no owners in CI3, so anyone fills IQ, OQ,
-  PQ and the results until approval.
-- **Redo trial.** Offered on the latest version when the technical result is Redo. It copies the
-  request as a draft with the same number and the next version. The Pass / Redo answer starts
-  empty; CI3 copied the old one.
-- **New version** (Validation). The same, for a rejected request.
+- **Who can edit what.** For a saved record the server decides: `editable` (section keys),
+  `canSubmit`, `canRevise` and `canConsume`. The page only shows the result. For a new record the
+  `request` and `open` sections are editable.
+- **Saving** sends only the answers of the editable sections. Files follow in separate requests.
+  If a file fails, the record stays saved and the message names the file.
+- **Files.** Documents, spreadsheets, presentations, text files and images up to 10 MB; quality
+  images of the tool trial must be images.
+- **Approval.** An in-process record shows its approval level, who it waits for and a link to the
+  approval request. Approvers fill their section here, then decide in the approval request.
+- **Old records.** Records of the old application can be viewed and printed, not changed. Their
+  files are listed by name only.
+- **Redo trial** (tool trial). Offered on the latest version when the technical result is Redo. It
+  creates a draft with the same number and the next version; Pass / Redo starts empty.
+- **New version** (validation). The same, for a rejected request. Trial requests have no versions.
+- **Consumption.** Tool trial: actual KG and comments per material line, needed before the
+  production approval. Trial and validation: a free list.
 - **Checklists.** The questions are CI3's wording. Answers are counted, never scored: for some
   questions "Yes" is the bad answer. Question counts:
 
@@ -69,22 +82,6 @@ The pages reuse the HR `RecruitmentShell`, `RecruitmentLoader`, `RecruitmentInpu
 | CI3 | Here |
 |---|---|
 | Divisions IPP / FPP | AAP / PKG (`docs/handoffs/BUSINESS-UNIT-RENAME.md`) |
-| "Cost" for Raw Material and Master Batch | "Total weight (KG)": the formula is samples × standard weight / 1000 |
-| Two unlabelled "Tool Temperature" boxes | "Tool temperature 1" and "2" |
-| Tool trial page titled "Validation Request Form" | "New Tool Trial Request" |
-
-## Proposed API (not agreed)
-
-Base paths `/api/v1/quality-technical/tool-trials`, `/trials`, `/validations`.
-
-| Method and path | Purpose |
-|---|---|
-| `GET /lookups` | Option lists |
-| `GET /` | Page of records: `page`, `pageSize`, `from`, `to` and the form's filters |
-| `POST /`, `GET /:id`, `PUT /:id` | Create, read, save |
-| `POST /:id/submit` | Submit |
-| `POST /:id/revisions` | Redo trial / new version |
-| `PUT /:id/consumption` | Save the consumption report |
-
-The backend must enforce the section, status and version rules itself; the page only hides what
-cannot be edited.
+| Tool trial "Cost" for Raw Material and Master Batch | "Total weight (KG)": the formula is samples × standard weight / 1000 |
+| Trial cost filled from the job order | Typed: the job order list has no cost |
+| Departments decided by hard-coded names | The approval level decides |

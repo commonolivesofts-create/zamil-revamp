@@ -86,7 +86,9 @@ export const InterviewSuggestionsPage = lazy(
 export const InterviewComparisonPage = lazy(
   () => import('@/features/hr/recruitment/interview-assessment/InterviewComparisonPage.jsx'),
 )
-export const OfferPage = lazy(() => import('@/features/hr/recruitment/employment-offer/OfferPage.jsx'))
+export const OfferPage = lazy(
+  () => import('@/features/hr/recruitment/employment-offer/OfferPage.jsx'),
+)
 export const OfferReportPage = lazy(
   () => import('@/features/hr/recruitment/employment-offer/OfferReportPage.jsx'),
 )
@@ -114,7 +116,8 @@ export const RecordChangePage = lazy(
   () => import('@/features/hr/employee-services/personal-status-change/RecordChangePage.jsx'),
 )
 export const RecordChangeRequestsPage = lazy(
-  () => import('@/features/hr/employee-services/personal-status-change/RecordChangeRequestsPage.jsx'),
+  () =>
+    import('@/features/hr/employee-services/personal-status-change/RecordChangeRequestsPage.jsx'),
 )
 export const TransferPage = lazy(
   () => import('@/features/hr/employee-services/transfer-request/TransferPage.jsx'),
@@ -143,6 +146,9 @@ export const ToolTrialPage = lazy(
 export const ToolTrialReportPage = lazy(
   () => import('@/features/quality-technical/new-tool-trial/ToolTrialReportPage.jsx'),
 )
+export const ToolTrialConsumptionPage = lazy(
+  () => import('@/features/quality-technical/new-tool-trial/ToolTrialConsumptionPage.jsx'),
+)
 export const TrialPage = lazy(
   () => import('@/features/quality-technical/trial-request/TrialPage.jsx'),
 )
@@ -161,7 +167,9 @@ export const ValidationReportPage = lazy(
 export const ValidationConsumptionPage = lazy(
   () => import('@/features/quality-technical/validation-request/ValidationConsumptionPage.jsx'),
 )
-export const IdeaPage = lazy(() => import('@/features/hr/employee-services/share-an-idea/IdeaPage.jsx'))
+export const IdeaPage = lazy(
+  () => import('@/features/hr/employee-services/share-an-idea/IdeaPage.jsx'),
+)
 export const IdeaReportPage = lazy(
   () => import('@/features/hr/employee-services/share-an-idea/IdeaReportPage.jsx'),
 )
@@ -217,8 +225,7 @@ export const BusinessVisaLetterPage = lazy(
   () => import('@/features/hr/letters/business-visa-letter/BusinessVisaLetterPage.jsx'),
 )
 export const BusinessVisaLetterReportPage = lazy(
-  () =>
-    import('@/features/hr/letters/business-visa-letter/BusinessVisaLetterReportPage.jsx'),
+  () => import('@/features/hr/letters/business-visa-letter/BusinessVisaLetterReportPage.jsx'),
 )
 export const WorkflowOverviewPage = lazy(
   () => import('@/features/workflow-manager/pages/WorkflowOverviewPage.jsx'),

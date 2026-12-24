@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
+import usePermissions from '@/features/access/usePermissions.js'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
@@ -14,7 +15,7 @@ import { STATUS_TEXT } from '@/features/hr/employee-services/shared/formRecords.
 import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
 import '@/styles/quality-technical.css'
-import { QT_BREADCRUMB, QT_DEMO, reportPath } from './qtConfig.js'
+import { QT_BREADCRUMB, permissionOf, reportPath } from './qtConfig.js'
 import { EMPTY_ROW, consumptionRows, isBlankRow, rowError } from './consumption.js'
 import { headlineOf, reference } from './qtSpec.js'
 
@@ -33,11 +34,7 @@ export default function QtConsumptionPage({ spec, service }) {
   if (resource.status !== 'ready')
     return (
       <div className={`zrv-hr zrv-hr--${spec.key}`}>
-        <RecruitmentHeader
-          title={TITLE}
-          breadcrumb={[...QT_BREADCRUMB, spec.title]}
-          demo={QT_DEMO}
-        />
+        <RecruitmentHeader title={TITLE} breadcrumb={[...QT_BREADCRUMB, spec.title]} />
         <ResourceState
           resource={resource}
           label="consumption report"
@@ -53,7 +50,7 @@ export default function QtConsumptionPage({ spec, service }) {
 
 function ConsumptionEditor({ spec, service, record: initial, lookups }) {
   const navigate = useNavigate()
-  const fixed = spec.fields.materials?.kind === 'lines'
+  const fixed = spec.consumption === 'lines'
   const [leaving, setLeaving] = useState(null)
   const [checked, setChecked] = useState(false)
   const recordPath = `${spec.path}/${initial.id}`
@@ -66,7 +63,8 @@ function ConsumptionEditor({ spec, service, record: initial, lookups }) {
   })
   const { record, form, dirty, pending } = editor
   const { rows } = form
-  const locked = record.status === 'APPROVED'
+  const permissions = usePermissions()
+  const locked = !record.canConsume || !permissions.can(permissionOf(spec, 'UPDATE'))
   const headline = headlineOf(spec, record.form, lookups)
   const update = (index, key, value) =>
     editor.patch({
@@ -129,7 +127,6 @@ function ConsumptionEditor({ spec, service, record: initial, lookups }) {
         singlePage
         breadcrumb={[...QT_BREADCRUMB, spec.title]}
         title={TITLE}
-        demo={QT_DEMO}
         tools={[
           { icon: 'arrow-left', label: 'Back to request', onClick: () => leave(recordPath) },
           { icon: 'chart-column', label: 'Report', onClick: () => leave(reportPath(spec.path)) },
@@ -160,6 +157,11 @@ function ConsumptionEditor({ spec, service, record: initial, lookups }) {
           <div className="zrv-hr-esf-sectionhead">
             <h2 tabIndex={-1}>Materials used</h2>
           </div>
+          {fixed && !locked && rows.length > 0 && (
+            <p className="zrv-admin-hint">
+              Every line needs its actual KG and comments before the production approval.
+            </p>
+          )}
           {rows.length === 0 ? (
             <p className="zrv-admin-hint">
               This request has no material lines yet. Add them in the Materials step first.

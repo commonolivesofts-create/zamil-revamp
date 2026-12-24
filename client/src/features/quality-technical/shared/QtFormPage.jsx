@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
+import usePermissions from '@/features/access/usePermissions.js'
 import useAuth from '@/features/auth/useAuth.js'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { recordFeedback } from '@/components/feedback/actionFeedback.js'
+import { toast } from '@/components/feedback/toastStore.js'
+import { apiConfig } from '@/config/apiConfig.js'
 import { ConfirmDialog } from '@/features/security-administration/components/AdminUi.jsx'
 import { useRecruitmentForm } from '@/features/hr/recruitment/shared/useRecruitmentForm.js'
 import { NewFormDialog } from '@/features/hr/recruitment/shared/components/RecruitmentDialogs.jsx'
@@ -13,27 +16,26 @@ import {
   RouteCard,
   Tilt,
 } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
-import { STATUS_TEXT, isEditable } from '@/features/hr/employee-services/shared/formRecords.js'
+import { STATUS_TEXT } from '@/features/hr/employee-services/shared/formRecords.js'
 import { NO_IDENTIFY } from '@/features/hr/employee-services/shared/noIdentify.js'
 import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
 import '@/styles/quality-technical.css'
-import { QT_BREADCRUMB, QT_DEMO, consumptionPath, reportPath } from './qtConfig.js'
-import { canEditSection, roleName, sectionNote, waitingText } from './qtAccess.js'
-import { useDemoRole } from './demoRole.js'
+import { QT_BREADCRUMB, consumptionPath, permissionOf, reportPath } from './qtConfig.js'
+import { editableKeys, ownerName, sectionNote, waitingText } from './qtAccess.js'
 import {
   blankForm,
-  editableSections,
   firstStep,
   headlineOf,
   reference,
   requestSections,
   sectionDone,
+  sectionsOf,
   validateSections,
-  waitingOn,
 } from './qtSpec.js'
+import { FileContext } from './fileContext.js'
 import { QtField } from './QtInputs.jsx'
-import { RoleSwitcher } from './RoleSwitcher.jsx'
+import { RecordNote } from './RecordNote.jsx'
 import QtPrintSheet from './QtPrintSheet.jsx'
 
 // The entry page of a Quality & Technical form, drawn from its definition. `renderers` maps
@@ -46,7 +48,6 @@ export default function QtFormPage({ spec, service, renderers = {} }) {
       flow={false}
       identify={NO_IDENTIFY}
       breadcrumb={QT_BREADCRUMB}
-      demo={QT_DEMO}
       title={spec.title}
       param="recordId"
       load={service.getById}
@@ -66,10 +67,20 @@ export default function QtFormPage({ spec, service, renderers = {} }) {
   )
 }
 
+// Opens a saved file in the browser's download list.
+function saveBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob)
+  const link = Object.assign(document.createElement('a'), { href: url, download: fileName })
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 function QtEditor({ spec, service, renderers, lookups, initial }) {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const role = useDemoRole()
+  const permissions = usePermissions()
   const [errors, setErrors] = useState({})
   const [dialog, setDialog] = useState(null)
   const editor = useRecruitmentForm({
@@ -79,20 +90,43 @@ function QtEditor({ spec, service, renderers, lookups, initial }) {
     record: initial,
     initialForm: initial?.form ?? {
       ...blankForm(spec),
-      ...(spec.fields.trialOwner && { trialOwner: user?.fullName ?? '' }),
+      // Shown until the server fills it on the first save.
+      ...(spec.ownerField && { [spec.ownerField]: user?.fullName ?? '' }),
     },
   })
   const { form, record, step, setStep, dirty, pending } = editor
-  const status = record?.status ?? 'NEW'
-  const owned = spec.sections.some((section) => section.owner)
-  const editable = editableSections(spec, status, role)
+  const access = {
+    canCreate: permissions.can(permissionOf(spec, 'CREATE')),
+    canUpdate: permissions.can(permissionOf(spec, 'UPDATE')),
+  }
+  const keys = editableKeys(spec, record, access)
+  const editable = sectionsOf(spec, keys)
   const locked = editable.length === 0
-  const canSubmit = !record || isEditable(record.status)
+  const canSubmit = access.canUpdate && (record ? record.canSubmit : access.canCreate)
+  const isDraft = !record || record.status === 'DRAFT' || record.status === 'REJECTED'
   const doneOf = (section) => sectionDone(spec, section, form)
   const doneSteps = spec.steps.map((_, index) =>
     spec.sections.filter((section) => section.step === index).every(doneOf),
   )
-  const waiting = record ? waitingOn(spec, form, record.status) : ''
+  const waiting = record?.waitingOn ?? ''
+  const recordId = record?.id
+  const files = useMemo(
+    () =>
+      recordId && {
+        href: (file) =>
+          `${apiConfig.baseUrl}${spec.base}/${recordId}/files/${encodeURIComponent(file.fileId)}`,
+        open: async (file) => {
+          try {
+            saveBlob(await service.downloadFile(recordId, file.fileId), file.fileName)
+          } catch (error) {
+            toast.error(error?.message || 'The file could not be downloaded.', {
+              title: 'Download failed',
+            })
+          }
+        },
+      },
+    [recordId, service, spec],
+  )
   const departments = spec.sections.filter((section) => section.phase === 'department')
   const headline = headlineOf(spec, form, lookups)
 
@@ -119,37 +153,75 @@ function QtEditor({ spec, service, renderers, lookups, initial }) {
     editor.reject(firstStep(spec, found), 'Review the highlighted fields.')
     return false
   }
-  const persist = async (saved) => {
-    const result = await service.save(editor.recordId, form)
+  // Saves the answers, then the files. `last` is what the server holds now, so a later failure
+  // (a file, the submission) never sends the same answers or files twice.
+  const persist = async (saved, remember) => {
+    const result = await service.save(editor.recordId, form, keys)
     saved(result)
-    return result
+    remember({ record: result, form: result.form, failed: [] })
+    const synced = await service.syncFiles(result.id, record?.form, form, keys)
+    if (!synced.record) return { record: result, form: result.form, failed: [] }
+    saved(synced.record)
+    remember(synced)
+    return synced
   }
+  const run = async (operation, success) => {
+    let last = null
+    const outcome = await editor.perform(
+      ({ saved }) => operation(saved, (value) => (last = value)),
+      { success },
+    )
+    // A new record moves to its own page and is loaded there.
+    if (last && record) {
+      editor.resetToSaved(last.record, last.record.form)
+      if (last.failed.length) editor.patch(last.form)
+    }
+    return outcome
+  }
+  const filesFailed = ({ record: saved, failed }) => ({
+    kind: 'warning',
+    title: 'Saved, but not every file',
+    message: `${spec.noun} ${reference(saved)} was saved, but ${failed.length === 1 ? 'one file was' : `${failed.length} files were`} not. ${record ? 'Check the attachments and save again.' : 'Attach the missing files again and save.'}`,
+    details: failed,
+  })
   const save = () => {
     if (locked || !valid(editable)) return
     const updated = Boolean(record)
-    editor.perform(({ saved }) => persist(saved), {
-      success: (result) =>
-        recordFeedback(spec.noun, reference(result), { updated, draft: result.status === 'DRAFT' }),
-    })
+    run(persist, (result) =>
+      result.failed.length
+        ? filesFailed(result)
+        : recordFeedback(spec.noun, reference(result.record), {
+            updated,
+            draft: result.record.status === 'DRAFT',
+          }),
+    )
   }
   const askSubmit = () => {
     if (valid([...new Set([...requestSections(spec), ...editable])])) setDialog({ kind: 'submit' })
   }
   const submit = () => {
     setDialog(null)
-    editor.perform(
-      async ({ saved }) => {
-        const current = !record || dirty ? await persist(saved) : record
-        const result = await service.submit(current.id)
-        saved(result)
+    run(
+      async (saved, remember) => {
+        let current = record
+        if (!record || dirty) {
+          const result = await persist(saved, remember)
+          if (result.failed.length) return result
+          current = result.record
+        }
+        const sent = await service.submit(current.id)
+        saved(sent)
+        const result = { record: sent, form: sent.form, failed: [] }
+        remember(result)
         return result
       },
-      {
-        success: (result) => ({
-          title: 'Submitted',
-          message: `${spec.noun} ${reference(result)} is now in process. No approval request was sent.`,
-        }),
-      },
+      (result) =>
+        result.failed.length
+          ? filesFailed(result)
+          : {
+              title: 'Submitted',
+              message: `${spec.noun} ${reference(result.record)} was sent for approval.`,
+            },
     )
   }
   const revise = async () => {
@@ -187,11 +259,16 @@ function QtEditor({ spec, service, renderers, lookups, initial }) {
       icon: 'rotate-ccw',
       label: `${spec.revise?.label}${saveFirst}`,
       onClick: () => setDialog({ kind: 'revise' }),
-      visible: Boolean(record && spec.revise?.allowed(record)),
+      visible: Boolean(spec.revise && record?.canRevise && access.canCreate),
       disabled: dirty,
     },
     { icon: 'chart-column', label: 'Report', onClick: () => leave(reportPath(spec.path)) },
-    { icon: 'file-plus', label: 'New', onClick: () => leave(spec.path) },
+    {
+      icon: 'file-plus',
+      label: 'New',
+      onClick: () => leave(spec.path),
+      visible: access.canCreate,
+    },
     { icon: 'house', label: 'Home', onClick: () => leave('/dashboard') },
   ]
   const done = spec.sections.filter(doneOf).length
@@ -203,9 +280,12 @@ function QtEditor({ spec, service, renderers, lookups, initial }) {
         compact
         breadcrumb={QT_BREADCRUMB}
         title={spec.title}
-        demo={QT_DEMO}
         tools={tools}
-        primary={{ label: canSubmit ? 'Save draft' : 'Save', icon: 'save', onClick: save }}
+        primary={{
+          label: isDraft ? 'Save draft' : 'Save',
+          icon: 'save',
+          onClick: save,
+        }}
         secondaryAction={
           canSubmit ? { label: 'Submit', icon: 'send', onClick: askSubmit } : undefined
         }
@@ -214,17 +294,7 @@ function QtEditor({ spec, service, renderers, lookups, initial }) {
         focusError={editor.focusError}
         feedback={editor.feedback}
         onDismissFeedback={editor.dismiss}
-        banner={
-          owned && QT_DEMO ? (
-            <RoleSwitcher
-              spec={spec}
-              role={role}
-              dirty={dirty}
-              target={editable[0]}
-              onGo={setStep}
-            />
-          ) : null
-        }
+        banner={record?.legacy || record?.approval ? <RecordNote record={record} /> : null}
         steps={spec.steps.map(({ title }, index) => [
           title,
           doneSteps[index]
@@ -237,7 +307,7 @@ function QtEditor({ spec, service, renderers, lookups, initial }) {
         onStep={setStep}
         doneSteps={doneSteps}
         onContinue={() => valid(editable.filter((section) => section.step === step))}
-        finalLabel={canSubmit ? 'Save draft' : 'Save'}
+        finalLabel={isDraft ? 'Save draft' : 'Save'}
         onFinal={save}
         side={
           <>
@@ -271,7 +341,7 @@ function QtEditor({ spec, service, renderers, lookups, initial }) {
                 title="Department sections"
                 steps={departments.map((section) => ({
                   code: section.key,
-                  label: roleName(section.owner),
+                  label: ownerName(section.owner),
                   note: `${section.title} · ${doneOf(section) ? 'recorded' : 'open'}`,
                 }))}
               />
@@ -279,22 +349,24 @@ function QtEditor({ spec, service, renderers, lookups, initial }) {
           </>
         }
       >
-        {spec.sections
-          .filter((section) => section.step === step)
-          .map((section) => (
-            <QtSection
-              key={section.key}
-              spec={spec}
-              section={section}
-              form={form}
-              lookups={lookups}
-              errors={errors}
-              renderers={renderers}
-              disabled={pending || !canEditSection(section, status, role)}
-              note={sectionNote(section, status, role)}
-              onChange={change}
-            />
-          ))}
+        <FileContext.Provider value={files || null}>
+          {spec.sections
+            .filter((section) => section.step === step)
+            .map((section) => (
+              <QtSection
+                key={section.key}
+                spec={spec}
+                section={section}
+                form={form}
+                lookups={lookups}
+                errors={errors}
+                renderers={renderers}
+                disabled={pending || !keys.includes(section.key)}
+                note={sectionNote(section, record, keys)}
+                onChange={change}
+              />
+            ))}
+        </FileContext.Provider>
       </RecruitmentShell>
       {record && <QtPrintSheet spec={spec} record={record} lookups={lookups} />}
       {dialog?.kind === 'leave' && (
@@ -303,7 +375,7 @@ function QtEditor({ spec, service, renderers, lookups, initial }) {
       {dialog?.kind === 'submit' && (
         <ConfirmDialog
           title={`Submit this ${spec.noun.toLowerCase()}?`}
-          description="The request moves to In process and the request sections become read-only. This is a demo: no approval request or e-mail is sent."
+          description="The request goes to the first approver and the request sections become read-only until the approval is finished or the request is returned."
           confirmLabel="Submit"
           pending={false}
           onConfirm={submit}
