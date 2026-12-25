@@ -106,6 +106,10 @@ test('only pages backed by a working backend contract are implemented; no placeh
       '/production-planning/material-recycle',
       '/production-planning/material-recycle/report',
       '/production-planning/material-recycle/:headerId',
+      '/production-planning/overtime-requisition',
+      '/production-planning/overtime-requisition/report',
+      '/production-planning/overtime-requisition/:headerId',
+      '/production-planning/overtime-register',
       // Workflow Manager M1: real /api/v1/workflow-manager contract.
       '/workflow-manager',
       '/workflow-manager/forms',

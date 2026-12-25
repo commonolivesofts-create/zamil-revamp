@@ -92,6 +92,9 @@ import {
   MaterialDisposalRecordPage,
   MaterialRecycleReportPage,
   MaterialRecycleRecordPage,
+  OvertimeRequisitionReportPage,
+  OvertimeRequisitionRecordPage,
+  OvertimeRegisterPage,
   SalaryCertificateReportPage,
   BusinessVisaPage,
   BusinessVisaReportPage,
@@ -662,6 +665,26 @@ export const router = createBrowserRouter([
                     path: 'production-planning/material-recycle/:headerId',
                     handle: { routeId: 'material-recycle-record' },
                     element: <MaterialRecycleRecordPage />,
+                  },
+                  {
+                    path: 'production-planning/overtime-requisition',
+                    handle: { routeId: 'overtime-requisition' },
+                    element: <OvertimeRequisitionRecordPage />,
+                  },
+                  {
+                    path: 'production-planning/overtime-requisition/report',
+                    handle: { routeId: 'overtime-requisition-report' },
+                    element: <OvertimeRequisitionReportPage />,
+                  },
+                  {
+                    path: 'production-planning/overtime-requisition/:headerId',
+                    handle: { routeId: 'overtime-requisition-record' },
+                    element: <OvertimeRequisitionRecordPage />,
+                  },
+                  {
+                    path: 'production-planning/overtime-register',
+                    handle: { routeId: 'overtime-register' },
+                    element: <OvertimeRegisterPage />,
                   },
                   {
                     path: 'hr/talent-management/salary-certificate/report',

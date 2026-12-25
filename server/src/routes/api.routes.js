@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { materialDisposalRoutes } from '../modules/production-planning/material-disposal/materialDisposal.routes.js';
 import { materialRecycleRoutes } from '../modules/production-planning/material-recycle/materialRecycle.routes.js';
+import { overtimeRequisitionRoutes } from '../modules/production-planning/overtime-requisition/overtimeRequisition.routes.js';
+import { overtimeRegisterRoutes } from '../modules/production-planning/overtime-register/overtimeRegister.routes.js';
 import { createOriginCheck } from '../middleware/csrf.js';
 import { createActivityAuditMiddleware } from '../middleware/activityAudit.js';
 import { createCredentialedCors } from '../middleware/credentialedCors.js';
@@ -58,6 +60,11 @@ export function createApiRouter(appConfig, deps = {}) {
     '/production-planning/material-recycle',
     materialRecycleRoutes({ ...shared, wf2Runtime }),
   );
+  router.use(
+    '/production-planning/overtime-requisition',
+    overtimeRequisitionRoutes({ ...shared, wf2Runtime }),
+  );
+  router.use('/production-planning/overtime-register', overtimeRegisterRoutes(shared));
   mountWorkflowRoutes(router);
 
   return router;

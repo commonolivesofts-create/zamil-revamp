@@ -3,7 +3,7 @@ import { defineModule } from '../defineModule.js'
 export default defineModule({
   code: 'PRODUCTION_PLANNING',
   name: 'Production & Planning',
-  description: 'Material disposal and recycling requests.',
+  description: 'Material disposal and recycling, overtime requisitions and the overtime register.',
   displayOrder: 0,
   resources: [
     {
@@ -69,6 +69,54 @@ export default defineModule({
           group: 'production-planning',
           order: 220,
           hidden: true,
+        },
+      ],
+    },
+    {
+      code: 'OVERTIME_REQUISITION',
+      name: 'Overtime Requisition Slip',
+      actions: ['VIEW', 'CREATE', 'UPDATE'],
+      navigation: [
+        {
+          id: 'overtime-requisition',
+          path: '/production-planning/overtime-requisition',
+          title: 'Overtime requisition',
+          icon: 'timer',
+          group: 'production-planning',
+          order: 300,
+        },
+        {
+          id: 'overtime-requisition-report',
+          path: '/production-planning/overtime-requisition/report',
+          title: 'Overtime requisition report',
+          icon: 'chart-column',
+          group: 'production-planning',
+          order: 310,
+          hidden: true,
+        },
+        {
+          id: 'overtime-requisition-record',
+          path: '/production-planning/overtime-requisition/:headerId',
+          title: 'Overtime requisition',
+          icon: 'timer',
+          group: 'production-planning',
+          order: 320,
+          hidden: true,
+        },
+      ],
+    },
+    {
+      code: 'OVERTIME_REGISTER',
+      name: 'Employee Overtime Register',
+      actions: ['VIEW'],
+      navigation: [
+        {
+          id: 'overtime-register',
+          path: '/production-planning/overtime-register',
+          title: 'Employee overtime register',
+          icon: 'clock',
+          group: 'production-planning',
+          order: 400,
         },
       ],
     },
