@@ -21,3 +21,19 @@ test('multiple lines cannot reuse the same stock pool', () => {
   assert.ok(issues[1])
   assert.deepEqual(issues.slice(2), ['', ''])
 })
+
+test('the recycle form has its own path, resource and CI3 sof types, and never skips QHSE', async () => {
+  const { MATERIAL_FORMS, TYPE_LABEL } =
+    await import('../src/features/production-planning/disposalDraft.js')
+  const { disposal, recycle } = MATERIAL_FORMS
+  assert.equal(recycle.base, '/production-planning/material-recycle')
+  assert.equal(recycle.resource, 'PRODUCTION_PLANNING.MATERIAL_RECYCLE')
+  assert.deepEqual([...recycle.types], ['crf-return', 'reject-material', 'npi', 'expired'])
+  assert.deepEqual([...recycle.skipsQhse], [])
+  assert.deepEqual([...disposal.skipsQhse], ['sell', 'dispose'])
+  assert.equal(
+    recycle.types.some((type) => disposal.types.includes(type)),
+    false,
+  )
+  for (const type of [...disposal.types, ...recycle.types]) assert.ok(TYPE_LABEL[type], type)
+})

@@ -90,6 +90,8 @@ import {
   SalaryCertificatePage,
   MaterialDisposalReportPage,
   MaterialDisposalRecordPage,
+  MaterialRecycleReportPage,
+  MaterialRecycleRecordPage,
   SalaryCertificateReportPage,
   BusinessVisaPage,
   BusinessVisaReportPage,
@@ -645,6 +647,21 @@ export const router = createBrowserRouter([
                     path: 'production-planning/material-disposal/:headerId',
                     handle: { routeId: 'material-disposal-record' },
                     element: <MaterialDisposalRecordPage />,
+                  },
+                  {
+                    path: 'production-planning/material-recycle',
+                    handle: { routeId: 'material-recycle' },
+                    element: <MaterialRecycleRecordPage />,
+                  },
+                  {
+                    path: 'production-planning/material-recycle/report',
+                    handle: { routeId: 'material-recycle-report' },
+                    element: <MaterialRecycleReportPage />,
+                  },
+                  {
+                    path: 'production-planning/material-recycle/:headerId',
+                    handle: { routeId: 'material-recycle-record' },
+                    element: <MaterialRecycleRecordPage />,
                   },
                   {
                     path: 'hr/talent-management/salary-certificate/report',

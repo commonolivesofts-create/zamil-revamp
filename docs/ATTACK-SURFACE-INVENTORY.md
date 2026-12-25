@@ -2,10 +2,10 @@
 
 Auto-generated from the mounted Express application (`server/src/app.js`) and OpenAPI 3.1 specification (`server/docs/openapi/openapi.yaml`).
 
-- **Total HTTP Entry Points:** 468
-- **OpenAPI Documented:** 436
+- **Total HTTP Entry Points:** 474
+- **OpenAPI Documented:** 442
 - **Explicitly Public (Unauthenticated in OpenAPI):** 11
-- **State-Changing (POST/PUT/PATCH/DELETE):** 233
+- **State-Changing (POST/PUT/PATCH/DELETE):** 235
 
 ## Sibling & Frontend Surfaces
 
@@ -281,6 +281,12 @@ Auto-generated from the mounted Express application (`server/src/app.js`) and Op
 | `PUT` | `/api/v1/production-planning/material-disposal/{headerId}` | Session | Yes | Yes |
 | `GET` | `/api/v1/production-planning/material-disposal/{headerId}/attachments/{attachmentId}` | Session | Yes | No |
 | `GET` | `/api/v1/production-planning/material-disposal/inventory` | Session | Yes | No |
+| `GET` | `/api/v1/production-planning/material-recycle` | Session | Yes | No |
+| `POST` | `/api/v1/production-planning/material-recycle` | Session | Yes | Yes |
+| `GET` | `/api/v1/production-planning/material-recycle/{headerId}` | Session | Yes | No |
+| `PUT` | `/api/v1/production-planning/material-recycle/{headerId}` | Session | Yes | Yes |
+| `GET` | `/api/v1/production-planning/material-recycle/{headerId}/attachments/{attachmentId}` | Session | Yes | No |
+| `GET` | `/api/v1/production-planning/material-recycle/inventory` | Session | Yes | No |
 | `GET` | `/api/v1/projects/charters` | Session | Yes | No |
 | `POST` | `/api/v1/projects/charters` | Session | Yes | Yes |
 | `DELETE` | `/api/v1/projects/charters/{headerId}` | Session | Yes | Yes |

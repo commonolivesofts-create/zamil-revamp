@@ -39,5 +39,38 @@ export default defineModule({
         },
       ],
     },
+    {
+      code: 'MATERIAL_RECYCLE',
+      name: 'Material Recycle (Re-grind) Form',
+      actions: ['VIEW', 'CREATE', 'UPDATE'],
+      navigation: [
+        {
+          id: 'material-recycle',
+          path: '/production-planning/material-recycle',
+          title: 'Material recycle request',
+          icon: 'recycle',
+          group: 'production-planning',
+          order: 200,
+        },
+        {
+          id: 'material-recycle-report',
+          path: '/production-planning/material-recycle/report',
+          title: 'Material recycle report',
+          icon: 'chart-column',
+          group: 'production-planning',
+          order: 210,
+          hidden: true,
+        },
+        {
+          id: 'material-recycle-record',
+          path: '/production-planning/material-recycle/:headerId',
+          title: 'Material recycle request',
+          icon: 'recycle',
+          group: 'production-planning',
+          order: 220,
+          hidden: true,
+        },
+      ],
+    },
   ],
 })

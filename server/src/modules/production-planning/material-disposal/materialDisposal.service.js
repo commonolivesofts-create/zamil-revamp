@@ -15,34 +15,35 @@ import {
 import { scanUploadedFile } from '../../../shared/storage/malwareScan.js';
 import { validateUploadFile } from '../../../shared/storage/uploadValidation.js';
 import * as defaultRepository from './materialDisposal.repository.js';
+import { DISPOSAL } from './materialForms.js';
 
-const TYPES = ['sell', 'dispose', 'quality dispose', 'qa-hold', 'qa-return'];
-const draftSchema = Joi.object({
-  type: Joi.string()
-    .valid(...TYPES)
-    .required(),
-  division: Joi.string().valid('AAP', 'PKG').required(),
-  lines: Joi.array()
-    .min(1)
-    .items(
-      Joi.object({
-        code: Joi.string().trim().min(1).max(500).required(),
-        subinventory: Joi.string().trim().min(1).max(100).required(),
-        quantity: Joi.number().positive().precision(6).required(),
-        remarks: Joi.string().trim().allow('').max(500),
-      }).unknown(false),
-    )
-    .required(),
-}).unknown(false);
+const draftSchema = (form) =>
+  Joi.object({
+    type: Joi.string()
+      .valid(...form.types)
+      .required(),
+    division: Joi.string().valid('AAP', 'PKG').required(),
+    lines: Joi.array()
+      .min(1)
+      .items(
+        Joi.object({
+          code: Joi.string().trim().min(1).max(500).required(),
+          subinventory: Joi.string().trim().min(1).max(100).required(),
+          quantity: Joi.number().positive().precision(6).required(),
+          remarks: Joi.string().trim().allow('').max(500),
+        }).unknown(false),
+      )
+      .required(),
+  }).unknown(false);
 
-function parseDraft(value) {
+function parseDraft(value, form) {
   let draft;
   try {
     draft = JSON.parse(value);
   } catch {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid material disposal draft.');
+    throw new AppError(400, 'VALIDATION_ERROR', `Invalid ${form.label.toLowerCase()} draft.`);
   }
-  const { error, value: result } = draftSchema.validate(draft, {
+  const { error, value: result } = draftSchema(form).validate(draft, {
     abortEarly: false,
     convert: true,
   });
@@ -90,10 +91,11 @@ export function createMaterialDisposalService({
   withConnection = defaultWithConnection,
   withTransaction = defaultWithTransaction,
   storage = createDiskStorage(),
+  form = DISPOSAL,
 } = {}) {
   return {
     async saveDraft(auth, id, rawDraft, files = []) {
-      const draft = parseDraft(rawDraft);
+      const draft = parseDraft(rawDraft, form);
       const uploaded = Array.isArray(files) ? files : [];
       await checkFiles(uploaded);
       const staged = await stageUploads(
@@ -116,9 +118,9 @@ export function createMaterialDisposalService({
           const owner = profile.OWNER_ID;
           let headerId;
           if (id) {
-            const existing = await repository.lockDraft(connection, owner, id);
+            const existing = await repository.lockDraft(connection, owner, id, form);
             if (!existing) {
-              throw new AppError(404, 'NOT_FOUND', 'Material disposal request not found.');
+              throw new AppError(404, 'NOT_FOUND', `${form.label} not found.`);
             }
             if (existing.status !== null && String(existing.status).trim() !== '') {
               throw new AppError(409, 'CONFLICT', 'Only an unsubmitted draft can be edited.');
@@ -129,6 +131,7 @@ export function createMaterialDisposalService({
               type: draft.type,
               division: draft.division,
               lines: verified.lines,
+              form,
             });
           } else {
             headerId = await repository.insertHeader(connection, {
@@ -137,6 +140,7 @@ export function createMaterialDisposalService({
               type: draft.type,
               division: draft.division,
               lines: verified.lines,
+              form,
             });
           }
           await repository.insertLines(connection, headerId, verified.lines);
@@ -146,7 +150,7 @@ export function createMaterialDisposalService({
             const attachmentId = await repository.insertAttachment(connection, headerId, fileName);
             pendingFiles.push({ staged: staged[index], attachmentId, fileName });
           }
-          return repository.detail(connection, owner, headerId);
+          return repository.detail(connection, owner, headerId, form);
         });
         await promoteUploads(storage, pendingFiles);
         return record;
@@ -160,7 +164,7 @@ export function createMaterialDisposalService({
       const record = await withConnection(POOLS.LOW, async (connection) => {
         const owner = await repository.legacyOwner(connection, auth.userId);
         if (!owner) throw new AppError(403, 'FORBIDDEN', 'Employee mapping unavailable.');
-        return repository.attachment(connection, owner, id, attachmentId);
+        return repository.attachment(connection, owner, id, attachmentId, form);
       });
       if (!record) throw new AppError(404, 'NOT_FOUND', 'Attachment not found.');
       return {

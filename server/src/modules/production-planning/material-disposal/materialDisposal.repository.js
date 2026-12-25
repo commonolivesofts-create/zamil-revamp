@@ -1,6 +1,7 @@
 import oracledb from 'oracledb';
 import { randomUUID } from 'node:crypto';
 import { executeRows } from '../../../database/queryHelpers.js';
+import { DISPOSAL, typeList } from './materialForms.js';
 
 // APP_BU_INFO.inventory in the active CI3 constants. BU IDs are not inventory IDs.
 const organizations = { AAP: '300000003595398', PKG: '300000003595383' };
@@ -113,7 +114,10 @@ async function verifiedLines(connection, { division, lines }) {
   return { lines: result };
 }
 
-export async function insertHeader(connection, { owner, profile, type, division, lines }) {
+export async function insertHeader(
+  connection,
+  { owner, profile, type, division, lines, form = DISPOSAL },
+) {
   const bookValue =
     Math.round(lines.reduce((total, line) => total + line.totalCost, 0) * 100) / 100;
   const result = await connection.execute(
@@ -122,7 +126,7 @@ export async function insertHeader(connection, { owner, profile, type, division,
         REVIEWED_BY, ATTRIBUTE4, ATTRIBUTE5, BOOK_VALUE, DIRECT_MANAGER_EMAIL, TYPE_OF_FORM)
      VALUES
        (:uuid, :type, :division, SYSDATE, :owner, :requester, :manager,
-        :email, :manager, :bookValue, :managerEmail, 'mdf')
+        :email, :manager, :bookValue, :managerEmail, :typeOfForm)
      RETURNING HEADER_ID INTO :headerId`,
     {
       uuid: randomUUID(),
@@ -134,6 +138,7 @@ export async function insertHeader(connection, { owner, profile, type, division,
       email: profile.REQUESTOR_EMAIL ?? '-',
       managerEmail: null,
       bookValue,
+      typeOfForm: form.typeOfForm,
       headerId: OUT_ID,
     },
   );
@@ -146,34 +151,35 @@ export async function insertHeader(connection, { owner, profile, type, division,
   return id;
 }
 
-export async function lockDraft(connection, owner, id) {
+export async function lockDraft(connection, owner, id, form = DISPOSAL) {
   const [row] = await executeRows(
     connection,
     `SELECT TO_CHAR(header_id) AS "id", reference_number AS "reference",
        form_type AS "type", division AS "businessUnit", request_status AS "status"
      FROM XXZP.XXZP_MDF_HEADER
      WHERE header_id = :id AND requested_by = :owner
-       AND form_type IN ('sell','dispose','quality dispose','qa-hold','qa-return')
+       AND form_type IN ${typeList(form)}
      FOR UPDATE`,
     { id, owner },
   );
   return row ?? null;
 }
 
-export async function updateHeader(connection, { id, type, division, lines }) {
+export async function updateHeader(connection, { id, type, division, lines, form = DISPOSAL }) {
   const bookValue =
     Math.round(lines.reduce((total, line) => total + line.totalCost, 0) * 100) / 100;
   await connection.execute(
     `UPDATE XXZP.XXZP_MDF_HEADER
      SET FORM_TYPE = :type, DIVISION = :division, BOOK_VALUE = :bookValue,
          REFERENCE_NUMBER = :reference,
-         TYPE_OF_FORM = 'mdf'
+         TYPE_OF_FORM = :typeOfForm
      WHERE HEADER_ID = :id AND REQUEST_STATUS IS NULL`,
     {
       id,
       type,
       division: businessUnits[division],
       bookValue,
+      typeOfForm: form.typeOfForm,
       reference: `${businessUnitNames[division]}-${id}`,
     },
   );
@@ -216,18 +222,17 @@ export async function insertAttachment(connection, headerId, fileName) {
   return result.outBinds.attachmentId[0];
 }
 
-const disposalTypes = `h.form_type IN
-  ('sell','dispose','quality dispose','qa-hold','qa-return')`;
-const scope = `h.requested_by = :owner AND ${disposalTypes}`;
+const ofForm = (form) => `h.form_type IN ${typeList(form)}`;
+const scope = (form) => `h.requested_by = :owner AND ${ofForm(form)}`;
 const header = `TO_CHAR(h.header_id) AS "id", h.reference_number AS "reference",
   h.form_type AS "type", h.requestor_name AS "requester",
   DECODE(h.division,300000003618177,'AAP',300000003618190,'PKG') AS "division",
   NVL(TRIM(h.request_status),'Draft') AS "status",
   TO_CHAR(h.filled_on,'YYYY-MM-DD') AS "created"`;
 
-export async function report(connection, owner, query) {
+export async function report(connection, owner, query, form = DISPOSAL) {
   const { page, limit, q, type, division, status, dateFrom, dateTo } = query;
-  const conditions = [scope];
+  const conditions = [scope(form)];
   const binds = { owner };
   if (q) {
     conditions.push(
@@ -279,8 +284,8 @@ export async function report(connection, owner, query) {
 }
 
 /** One request. `owner` null reads it for a verified workflow participant (no owner scope). */
-export async function detail(connection, owner, id) {
-  const where = owner === null ? disposalTypes : scope;
+export async function detail(connection, owner, id, form = DISPOSAL) {
+  const where = owner === null ? ofForm(form) : scope(form);
   const from = `FROM XXZP.XXZP_MDF_HEADER h WHERE ${where} AND h.header_id=:id`;
   const binds = owner === null ? { id } : { owner, id };
   const [record] = await executeRows(
@@ -327,14 +332,14 @@ export async function detail(connection, owner, id) {
   return { ...record, lines, history, attachments };
 }
 
-export async function attachment(connection, owner, id, attachmentId) {
+export async function attachment(connection, owner, id, attachmentId, form = DISPOSAL) {
   const [row] = await executeRows(
     connection,
     `SELECT a.file_name AS "fileName", a.header_id AS "id"
      FROM XXZP.XXZP_ALL_ATTACHMENTS a
      JOIN XXZP.XXZP_MDF_HEADER h ON h.header_id = a.form_header_id
      WHERE h.header_id = :id AND h.requested_by = :owner
-       AND h.form_type IN ('sell','dispose','quality dispose','qa-hold','qa-return')
+       AND h.form_type IN ${typeList(form)}
        AND a.header_id = :attachmentId AND a.form_name='MDF'`,
     { owner, id, attachmentId },
   );

@@ -1,10 +1,13 @@
 import { apiClient } from '@/services/api/apiClient.js'
 
-const BASE = '/production-planning/material-disposal'
-
-export async function downloadMaterialDisposalAttachment(headerId, attachmentId, fileName) {
+export async function downloadMaterialDisposalAttachment(
+  headerId,
+  attachmentId,
+  fileName,
+  base = '/production-planning/material-disposal',
+) {
   const { data } = await apiClient.get(
-    `${BASE}/${encodeURIComponent(headerId)}/attachments/${encodeURIComponent(attachmentId)}`,
+    `${base}/${encodeURIComponent(headerId)}/attachments/${encodeURIComponent(attachmentId)}`,
     { responseType: 'blob' },
   )
   const url = URL.createObjectURL(data)

@@ -23,10 +23,8 @@ import {
   Panel,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { downloadMaterialDisposalAttachment } from './materialDisposalService.js'
-import { DIVISION_LABEL } from './disposalDraft.js'
+import { DIVISION_LABEL, MATERIAL_FORMS, TYPE_LABEL, capitalize } from './disposalDraft.js'
 
-const base = '/production-planning/material-disposal'
-const types = ['sell', 'dispose', 'quality dispose', 'qa-hold', 'qa-return']
 const statuses = ['Draft', 'Inprocess', 'Accepted', 'Approved', 'Rejected']
 const select = (key, label, values) => ({
   key,
@@ -34,9 +32,14 @@ const select = (key, label, values) => ({
   type: 'select',
   options: values.map((value) => ({ value, label: value })),
 })
-const fields = [
+const fieldsFor = (form) => [
   { key: 'q', type: 'search', label: 'Search', placeholder: 'Reference or requester' },
-  select('type', 'Disposal type', types),
+  {
+    key: 'type',
+    label: form.typeLabel,
+    type: 'select',
+    options: form.types.map((value) => ({ value, label: TYPE_LABEL[value] })),
+  },
   {
     key: 'division',
     label: 'Division',
@@ -47,20 +50,16 @@ const fields = [
   { key: 'dateFrom', label: 'Created from', type: 'date' },
   { key: 'dateTo', label: 'Created to', type: 'date' },
 ]
-const initial = Object.fromEntries(fields.map(({ key }) => [key, '']))
+const FIELDS = Object.fromEntries(
+  Object.values(MATERIAL_FORMS).map((form) => [form.key, fieldsFor(form)]),
+)
+const initial = Object.fromEntries(FIELDS.disposal.map(({ key }) => [key, '']))
 const date = (value) => (value ? enDate(value) : '—')
 const column = (key, label, format = (value) => value ?? '—') => ({
   key,
   label,
   render: (row) => format(row[key]),
 })
-const TYPE_LABEL = {
-  sell: 'Sell',
-  dispose: 'Dispose',
-  'quality dispose': 'Quality dispose',
-  'qa-hold': 'QA hold',
-  'qa-return': 'QA return',
-}
 const STATUS_LABEL = { Accepted: 'Approved', Inprocess: 'In process' }
 const statusPill = (row) => (
   <Pill tone={row.status === 'Draft' ? 'warn' : row.status === 'Rejected' ? 'bad' : 'ok'}>
@@ -80,19 +79,24 @@ const columns = [
   column('lastAction', 'Last action'),
 ]
 
-async function list({ page, limit, ...filters }, { signal }) {
-  const params = { page, limit }
-  for (const { key } of fields) if (filters[key]) params[key] = filters[key]
-  const { data, pagination } = await apiClient.get(base, { params, signal })
-  return { items: data, pagination }
-}
+const lister =
+  ({ base, key: formKey }) =>
+  async ({ page, limit, ...filters }, { signal }) => {
+    const params = { page, limit }
+    for (const { key } of FIELDS[formKey]) if (filters[key]) params[key] = filters[key]
+    const { data, pagination } = await apiClient.get(base, { params, signal })
+    return { items: data, pagination }
+  }
+const LIST = Object.fromEntries(
+  Object.values(MATERIAL_FORMS).map((form) => [form.key, lister(form)]),
+)
 
 const PIPELINE = [
   ['Draft', 'draft', 'Draft'],
   ['Inprocess', 'progress', 'In process'],
   ['Accepted', 'ok', 'Approved'],
 ]
-const cards = [
+const cardsFor = (form) => [
   {
     key: 'pipeline',
     load: async ({ omit, count }) => {
@@ -146,13 +150,13 @@ const cards = [
     key: 'types',
     load: async ({ omit, count }) => {
       const rest = omit(['type'])
-      const counts = await Promise.all(types.map((type) => count({ ...rest, type })))
-      return types.map((type, index) => ({ type, count: counts[index] }))
+      const counts = await Promise.all(form.types.map((type) => count({ ...rest, type })))
+      return form.types.map((type, index) => ({ type, count: counts[index] }))
     },
     render: (data, { pick }) => (
-      <Card index={2} icon="package" label="By disposal type" theme="amber">
+      <Card index={2} icon={form.icon} label={`By ${form.typeLabel.toLowerCase()}`} theme="amber">
         <Rank
-          items={(data ?? types.map((type) => ({ type }))).map((item) => ({
+          items={(data ?? form.types.map((type) => ({ type }))).map((item) => ({
             key: item.type,
             label: TYPE_LABEL[item.type],
             count: item.count,
@@ -163,15 +167,19 @@ const cards = [
     ),
   },
 ]
+const CARDS = Object.fromEntries(
+  Object.values(MATERIAL_FORMS).map((form) => [form.key, cardsFor(form)]),
+)
 
-export function RequestDetail({ id, onEdit }) {
+export function RequestDetail({ form = MATERIAL_FORMS.disposal, id, onEdit }) {
+  const { base } = form
   const [downloading, setDownloading] = useState(null)
   const resource = useResource(
     id,
     async (signal) => (await apiClient.get(`${base}/${id}`, { signal })).data,
   )
   return (
-    <ResourceState resource={resource} label="Material disposal request">
+    <ResourceState resource={resource} label={capitalize(form.noun)}>
       {(record) => (
         <>
           <Panel
@@ -192,7 +200,7 @@ export function RequestDetail({ id, onEdit }) {
                 ['Created', date(record.created)],
                 ['Requester', record.requester],
                 ['Division', DIVISION_LABEL[record.division] ?? record.division],
-                ['Type', record.type],
+                ['Type', TYPE_LABEL[record.type] ?? record.type],
                 ['Status', record.status],
                 ['Direct manager', record.manager],
               ]}
@@ -231,7 +239,7 @@ export function RequestDetail({ id, onEdit }) {
                     onClick={async () => {
                       setDownloading(file.id)
                       try {
-                        await downloadMaterialDisposalAttachment(id, file.id, file.fileName)
+                        await downloadMaterialDisposalAttachment(id, file.id, file.fileName, base)
                       } catch (error) {
                         toast.error(error.message || 'The attachment could not be downloaded.')
                       } finally {
@@ -277,31 +285,33 @@ export function RequestDetail({ id, onEdit }) {
 }
 
 const NO_CARDS = []
-const CREATE = Object.freeze({
-  permission: 'PRODUCTION_PLANNING.MATERIAL_DISPOSAL:CREATE',
-  path: base,
-  label: 'New request',
-})
+const CREATE = Object.fromEntries(
+  Object.values(MATERIAL_FORMS).map((form) => [
+    form.key,
+    Object.freeze({ permission: `${form.resource}:CREATE`, path: form.base, label: 'New request' }),
+  ]),
+)
 
-// My material disposal requests; a request opens by its reference.
-export default function MaterialDisposalReportPage() {
+// My material disposal (or recycle) requests; a request opens by its reference.
+export default function MaterialDisposalReportPage({ form = MATERIAL_FORMS.disposal }) {
+  const { base } = form
   const navigate = useNavigate()
   const permissions = usePermissions()
-  const canEdit = permissions.can('PRODUCTION_PLANNING.MATERIAL_DISPOSAL:UPDATE')
-  const canCreate = permissions.can('PRODUCTION_PLANNING.MATERIAL_DISPOSAL:CREATE')
+  const canEdit = permissions.can(`${form.resource}:UPDATE`)
+  const canCreate = permissions.can(`${form.resource}:CREATE`)
   const open = (id) => navigate(`${base}/${encodeURIComponent(id)}`)
   // Whether the user has any request at all (unfiltered): a first-time user gets a
   // getting-started state instead of a row of zero-value stats.
-  const any = useResource('material-disposal-any', (signal) =>
-    list({ page: 1, limit: 1 }, { signal }).then((result) => result.pagination.total),
+  const any = useResource(`material-${form.key}-any`, (signal) =>
+    LIST[form.key]({ page: 1, limit: 1 }, { signal }).then((result) => result.pagination.total),
   )
   const none = any.status === 'success' && any.data === 0
   const empty = none ? (
     <span className="zrv-md-empty">
       <span className="zrv-md-empty__icon" aria-hidden="true">
-        <OrvexaIcon name="package" size={22} />
+        <OrvexaIcon name={form.icon} size={22} />
       </span>
-      <b className="zrv-md-empty__title">No disposal requests yet</b>
+      <b className="zrv-md-empty__title">No {form.plural} yet</b>
       <span className="zrv-md-empty__text">
         Requests you create appear here with their approval progress.
       </span>
@@ -323,18 +333,18 @@ export default function MaterialDisposalReportPage() {
   return (
     <InsightReport
       variant="material-disposal-report"
-      title="Material Disposal Form"
-      heading="My disposal requests"
-      breadcrumb={['Production & Planning', 'Material Disposal']}
-      resourceKey="material-disposal-report"
-      list={list}
-      create={CREATE}
+      title={form.title}
+      heading={`My ${form.plural}`}
+      breadcrumb={['Production & Planning', form.short]}
+      resourceKey={`material-${form.key}-report`}
+      list={LIST[form.key]}
+      create={CREATE[form.key]}
       openLabel="Open request"
       empty={empty}
       initial={initial}
-      fields={fields}
+      fields={FIELDS[form.key]}
       columns={columns}
-      cards={none ? NO_CARDS : cards}
+      cards={none ? NO_CARDS : CARDS[form.key]}
       exportable={false}
       defaultSort={{ key: '', order: '' }}
       numberOf={(row) => row.reference || row.id}
@@ -342,7 +352,7 @@ export default function MaterialDisposalReportPage() {
       pathOf={(row) => `${base}/${encodeURIComponent(row.id)}`}
       summary={(row) => ({
         heading: row.reference || `Request ${row.id}`,
-        eyebrow: 'Material disposal',
+        eyebrow: form.short,
         avatar: 'MD',
         meta: `${TYPE_LABEL[row.type] ?? row.type} · ${DIVISION_LABEL[row.division] ?? row.division}`,
         pill: statusPill(row),
@@ -360,7 +370,11 @@ export default function MaterialDisposalReportPage() {
       }
       resizableDrawer
       renderDetail={(row) => (
-        <RequestDetail id={row.id} onEdit={canEdit ? (record) => open(record.id) : null} />
+        <RequestDetail
+          form={form}
+          id={row.id}
+          onEdit={canEdit ? (record) => open(record.id) : null}
+        />
       )}
     />
   )

@@ -1083,6 +1083,8 @@ test('detail pages are guarded like their list but never listed or searchable', 
       ].map((id) => [id, 'human-resources']),
       ['material-disposal-report', 'production-planning'],
       ['material-disposal-record', 'production-planning'],
+      ['material-recycle-report', 'production-planning'],
+      ['material-recycle-record', 'production-planning'],
       ...[
         'workflow-form-new',
         'workflow-form',

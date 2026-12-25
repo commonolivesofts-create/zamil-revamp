@@ -1165,6 +1165,38 @@ const PRODUCTION_PLANNING_ROUTES = [
     implemented: true,
     nav: false,
   },
+  {
+    id: 'material-recycle',
+    path: '/production-planning/material-recycle',
+    label: 'Material recycle request',
+    icon: 'recycle',
+    section: 'production-planning',
+    permission: 'PRODUCTION_PLANNING.MATERIAL_RECYCLE:VIEW',
+    requiresMfa: false,
+    implemented: true,
+  },
+  {
+    id: 'material-recycle-report',
+    path: '/production-planning/material-recycle/report',
+    label: 'Material recycle report',
+    icon: 'chart-column',
+    section: 'production-planning',
+    permission: 'PRODUCTION_PLANNING.MATERIAL_RECYCLE:VIEW',
+    requiresMfa: false,
+    implemented: true,
+    nav: false,
+  },
+  {
+    id: 'material-recycle-record',
+    path: '/production-planning/material-recycle/:headerId',
+    label: 'Material recycle request',
+    icon: 'recycle',
+    section: 'production-planning',
+    permission: 'PRODUCTION_PLANNING.MATERIAL_RECYCLE:VIEW',
+    requiresMfa: false,
+    implemented: true,
+    nav: false,
+  },
 ]
 
 const EXPECTED_ROUTES = [

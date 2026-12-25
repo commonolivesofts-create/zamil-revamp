@@ -176,6 +176,12 @@ export const MaterialDisposalRecordPage = lazy(
 export const MaterialDisposalReportPage = lazy(
   () => import('@/features/production-planning/MaterialDisposalReportPage.jsx'),
 )
+export const MaterialRecycleRecordPage = lazy(
+  () => import('@/features/production-planning/MaterialRecycleRecordPage.jsx'),
+)
+export const MaterialRecycleReportPage = lazy(
+  () => import('@/features/production-planning/MaterialRecycleReportPage.jsx'),
+)
 export const SalaryCertificateReportPage = lazy(
   () => import('@/features/hr/letters/salary-certificate/SalaryCertificateReportPage.jsx'),
 )

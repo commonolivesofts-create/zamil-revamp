@@ -18,17 +18,21 @@ import {
 import * as repository from './materialDisposal.repository.js';
 import { createMaterialDisposalController } from './materialDisposal.controller.js';
 import { createMaterialDisposalService } from './materialDisposal.service.js';
+import { DISPOSAL } from './materialForms.js';
 
-const RESOURCE = 'PRODUCTION_PLANNING.MATERIAL_DISPOSAL';
-export const MATERIAL_DISPOSAL_FORM_CODE = 'MATERIAL_DISPOSAL';
+export const MATERIAL_DISPOSAL_FORM_CODE = DISPOSAL.formCode;
 
 /** True when the user requested or acted on this record's Workflow Manager V2 approval. */
-export async function isApprovalParticipant(runtime, connection, { userId, headerId }) {
+export async function isApprovalParticipant(
+  runtime,
+  connection,
+  { userId, headerId, formCode = MATERIAL_DISPOSAL_FORM_CODE },
+) {
   if (!runtime || userId === null || userId === undefined) return false;
   let cycles;
   try {
     cycles = await runtime.timeline(connection, {
-      formCode: MATERIAL_DISPOSAL_FORM_CODE,
+      formCode,
       recordKey: { HEADER_ID: String(headerId) },
     });
   } catch (error) {
@@ -57,20 +61,21 @@ const attachmentParams = Joi.object({
   attachmentId: positiveIdSchema.required(),
 });
 
-const query = Joi.object({
-  page: Joi.number().integer().min(1).max(1000000).default(1),
-  limit: Joi.number().integer().min(1).max(100).default(25),
-  q: Joi.string().trim().max(100),
-  type: Joi.string().valid('sell', 'dispose', 'quality dispose', 'qa-hold', 'qa-return'),
-  division: Joi.string().valid('AAP', 'PKG'),
-  status: Joi.string().valid('Draft', 'Inprocess', 'Accepted', 'Approved', 'Rejected'),
-  dateFrom: isoDateSchema(),
-  dateTo: isoDateSchema(),
-}).custom((value, helpers) =>
-  value.dateFrom && value.dateTo && value.dateFrom > value.dateTo
-    ? helpers.error('any.invalid')
-    : value,
-);
+const reportQuery = (form) =>
+  Joi.object({
+    page: Joi.number().integer().min(1).max(1000000).default(1),
+    limit: Joi.number().integer().min(1).max(100).default(25),
+    q: Joi.string().trim().max(100),
+    type: Joi.string().valid(...form.types),
+    division: Joi.string().valid('AAP', 'PKG'),
+    status: Joi.string().valid('Draft', 'Inprocess', 'Accepted', 'Approved', 'Rejected'),
+    dateFrom: isoDateSchema(),
+    dateTo: isoDateSchema(),
+  }).custom((value, helpers) =>
+    value.dateFrom && value.dateTo && value.dateFrom > value.dateTo
+      ? helpers.error('any.invalid')
+      : value,
+  );
 
 export function materialDisposalRoutes({
   authenticate,
@@ -78,8 +83,11 @@ export function materialDisposalRoutes({
   auditService,
   db,
   wf2Runtime = null,
-  service = createMaterialDisposalService(),
+  form = DISPOSAL,
+  service = createMaterialDisposalService({ form }),
 }) {
+  const RESOURCE = form.resource;
+  const query = reportQuery(form);
   const router = Router();
   router.use(
     authenticate,
@@ -122,7 +130,7 @@ export function materialDisposalRoutes({
   }).oxor('q', 'code');
   router.get(
     '/inventory',
-    authorize('PRODUCTION_PLANNING.MATERIAL_DISPOSAL', 'CREATE'),
+    authorize(RESOURCE, 'CREATE'),
     validate({ query: inventoryQuery }),
     async (req, res) => {
       const rows = await scoped(req.auth, (connection) =>
@@ -133,7 +141,7 @@ export function materialDisposalRoutes({
   );
   router.get('/', validate({ query }), async (req, res) => {
     const result = await scoped(req.auth, (connection, owner) =>
-      repository.report(connection, owner, req.query),
+      repository.report(connection, owner, req.query, form),
     );
     return sendPaginated(res, result.items, result);
   });
@@ -153,15 +161,16 @@ export function materialDisposalRoutes({
       const record = await scoped(
         req.auth,
         async (connection, owner) =>
-          (await repository.detail(connection, owner, headerId)) ??
+          (await repository.detail(connection, owner, headerId, form)) ??
           ((await isApprovalParticipant(wf2Runtime, connection, {
             userId: req.auth.userId,
             headerId,
+            formCode: form.formCode,
           }))
-            ? repository.detail(connection, null, headerId)
+            ? repository.detail(connection, null, headerId, form)
             : null),
       );
-      if (!record) throw new AppError(404, 'NOT_FOUND', 'Material disposal request not found.');
+      if (!record) throw new AppError(404, 'NOT_FOUND', `${form.label} not found.`);
       return sendSuccess(res, record);
     },
   );

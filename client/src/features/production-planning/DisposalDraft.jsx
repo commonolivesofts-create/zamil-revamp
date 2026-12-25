@@ -21,11 +21,9 @@ import '@/styles/hr-recruitment-responsive.css'
 import '@/styles/hr-employee-services.css'
 import '@/styles/hr-employee-services-forms.css'
 import '@/styles/material-disposal.css'
-import { DIVISION_LABEL, draftIssues, quantityProblem } from './disposalDraft.js'
+import { DIVISION_LABEL, MATERIAL_FORMS, draftIssues, quantityProblem } from './disposalDraft.js'
 import { downloadMaterialDisposalAttachment } from './materialDisposalService.js'
 
-const base = '/production-planning/material-disposal'
-const INVENTORY = `${base}/inventory`
 const MAX_FILES = 5
 const MAX_BYTES = 24 * 1024 * 1024
 const ALLOWED_EXTENSIONS = new Set([
@@ -44,7 +42,6 @@ const ALLOWED_EXTENSIONS = new Set([
   'xls',
   'xlsx',
 ])
-// Legacy MDFFlow: only Sell and Dispose skip the QHSE manager's approval.
 const TYPE_OPTIONS = {
   sell: { title: 'Sell', icon: 'badge-dollar-sign', desc: 'Sell the material' },
   dispose: { title: 'Dispose', icon: 'trash-2', desc: 'Dispose of the material' },
@@ -55,6 +52,10 @@ const TYPE_OPTIONS = {
   },
   'qa-hold': { title: 'QA hold', icon: 'circle-pause', desc: 'Held by QA · QHSE review' },
   'qa-return': { title: 'QA return', icon: 'undo-2', desc: 'Returned by QA · QHSE review' },
+  'crf-return': { title: 'CRF return', icon: 'undo-2', desc: 'Returned on a customer return form' },
+  'reject-material': { title: 'Reject material', icon: 'circle-x', desc: 'Rejected material' },
+  npi: { title: 'NPI', icon: 'archive', desc: 'Non-performing inventory' },
+  expired: { title: 'Expired material', icon: 'calendar-x', desc: 'Past its expiry date' },
 }
 const DIVISIONS = [
   { value: 'AAP', title: DIVISION_LABEL.AAP, icon: 'factory' },
@@ -76,7 +77,7 @@ const newLine = () => ({
   available: null,
 })
 
-function useInventory(division, code, search) {
+function useInventory(base, division, code, search) {
   const term = search.trim()
   // No search text browses the division's items in stock; typing narrows by code or description.
   const key = division ? JSON.stringify([division, code, term]) : null
@@ -89,7 +90,10 @@ function useInventory(division, code, search) {
       async () => {
         try {
           const params = code ? { division, code } : term ? { division, q: term } : { division }
-          const { data } = await apiClient.get(INVENTORY, { params, signal: controller.signal })
+          const { data } = await apiClient.get(`${base}/inventory`, {
+            params,
+            signal: controller.signal,
+          })
           if (!controller.signal.aborted) setResult({ key, rows: data })
         } catch {
           if (!controller.signal.aborted)
@@ -102,16 +106,16 @@ function useInventory(division, code, search) {
       window.clearTimeout(timeout)
       controller.abort()
     }
-  }, [division, code, term, key])
+  }, [base, division, code, term, key])
 
   return key && result?.key === key ? result : { rows: [], loading: Boolean(key) }
 }
 
-function MaterialLine({ line, index, division, update, remove, checked, error }) {
+function MaterialLine({ base, line, index, division, update, remove, checked, error }) {
   const id = useId()
   const [search, setSearch] = useState('')
-  const matches = useInventory(division, '', search)
-  const stock = useInventory(division, line.code, '')
+  const matches = useInventory(base, division, '', search)
+  const stock = useInventory(base, division, line.code, '')
   const items = matches.rows.map((item) => ({ ...item, name: item.code }))
   const selectedItem = line.code
     ? [{ code: line.code, name: line.code, description: line.description }]
@@ -305,7 +309,7 @@ function MaterialLine({ line, index, division, update, remove, checked, error })
   )
 }
 
-function ReviewList({ lines, division, type, record, attachments, files, onDownload }) {
+function ReviewList({ form, lines, division, type, record, attachments, files, onDownload }) {
   return (
     <>
       <StepHead
@@ -318,7 +322,7 @@ function ReviewList({ lines, division, type, record, attachments, files, onDownl
           <dd>{record?.reference || 'Assigned when saved'}</dd>
         </div>
         <div>
-          <dt>Disposal type</dt>
+          <dt>{form.typeLabel}</dt>
           <dd>{typeLabel(type)}</dd>
         </div>
         <div>
@@ -415,7 +419,8 @@ const snapshot = (type, division, lines, files) =>
     files.length,
   ])
 
-export default function DisposalDraft({ types, record, onClose }) {
+export default function DisposalDraft({ form = MATERIAL_FORMS.disposal, record, onClose }) {
+  const { base, types } = form
   const [type, setType] = useState(record?.type ?? '')
   const [division, setDivision] = useState(record?.division ?? '')
   const [files, setFiles] = useState([])
@@ -451,7 +456,7 @@ export default function DisposalDraft({ types, record, onClose }) {
   const existingAttachments = record?.attachments ?? []
   const fileCount = existingAttachments.length + files.length
   const readyLines = lineErrors.filter((error) => !error).length
-  const skipsQhse = type === 'sell' || type === 'dispose'
+  const skipsQhse = form.skipsQhse.includes(type)
 
   function checkStep(index) {
     setChecked(true)
@@ -499,7 +504,7 @@ export default function DisposalDraft({ types, record, onClose }) {
   async function download(file) {
     setDownloading(file.id)
     try {
-      await downloadMaterialDisposalAttachment(record.id, file.id, file.fileName)
+      await downloadMaterialDisposalAttachment(record.id, file.id, file.fileName, base)
     } catch (error) {
       problem(error.message || 'The attachment could not be downloaded.')
     } finally {
@@ -588,13 +593,17 @@ export default function DisposalDraft({ types, record, onClose }) {
       current="material-disposal"
       flow={false}
       compact
-      title={record ? 'Edit material disposal request' : 'New material disposal request'}
-      subtitle="List the material to sell or dispose of from current division stock."
-      breadcrumb={['Production & Planning', 'Material Disposal']}
+      title={`${record ? 'Edit' : 'New'} ${form.noun}`}
+      subtitle={
+        form.key === 'recycle'
+          ? 'List the material to recycle or re-grind from current division stock.'
+          : 'List the material to sell or dispose of from current division stock.'
+      }
+      breadcrumb={['Production & Planning', form.short]}
       tools={[{ icon: 'arrow-left', label: 'Back to report', onClick: close }]}
       primary={{ label: 'Save draft', icon: 'save', onClick: save }}
       pending={pending}
-      pendingMessage="Saving material disposal draft"
+      pendingMessage={`Saving ${form.noun} draft`}
       focusError={focusError}
       approvalReady={Boolean(record) && !dirty}
       feedback={feedback}
@@ -627,11 +636,11 @@ export default function DisposalDraft({ types, record, onClose }) {
             </div>
             <div className="zrv-hr-dark__who">
               <span className="zrv-hr-dark__av" aria-hidden="true">
-                <OrvexaIcon name={TYPE_OPTIONS[type]?.icon || 'package'} size={18} />
+                <OrvexaIcon name={TYPE_OPTIONS[type]?.icon || form.icon} size={18} />
               </span>
               <div>
                 <h3 className="zrv-hr-dark__title">
-                  {type ? `${typeLabel(type)} request` : 'Material disposal'}
+                  {type ? `${typeLabel(type)} request` : form.short}
                 </h3>
                 <div className="zrv-hr-dark__sub">
                   {division
@@ -685,14 +694,14 @@ export default function DisposalDraft({ types, record, onClose }) {
           />
           <RadioCards
             name="mdf-type"
-            label="Disposal type"
+            label={form.typeLabel}
             options={types.map((value) => ({ value, ...TYPE_OPTIONS[value] }))}
             value={type}
             onChange={(value) => {
               setType(value)
               setFeedback(null)
             }}
-            error={checked && !type ? 'Select a disposal type.' : ''}
+            error={checked && !type ? `Select a ${form.typeLabel.toLowerCase()}.` : ''}
           />
           <div className="zrv-hr-mt">
             <RadioCards
@@ -727,6 +736,7 @@ export default function DisposalDraft({ types, record, onClose }) {
           <div className="zrv-md-lines">
             {lines.map((line, index) => (
               <MaterialLine
+                base={base}
                 key={line.key}
                 line={line}
                 index={index}
@@ -802,6 +812,7 @@ export default function DisposalDraft({ types, record, onClose }) {
 
       {step === 3 && (
         <ReviewList
+          form={form}
           lines={lines}
           division={division}
           type={type}

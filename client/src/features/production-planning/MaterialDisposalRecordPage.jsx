@@ -8,23 +8,22 @@ import { ResourceState } from '@/features/security-administration/components/Adm
 import { RecruitmentShell } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import DisposalDraft from './DisposalDraft.jsx'
 import { RequestDetail } from './MaterialDisposalReportPage.jsx'
-
-const base = '/production-planning/material-disposal'
-const report = `${base}/report`
-const types = ['sell', 'dispose', 'quality dispose', 'qa-hold', 'qa-return']
+import { MATERIAL_FORMS, capitalize } from './disposalDraft.js'
 
 /**
- * One material disposal request. An unsubmitted draft opens in the editor; any other status is
+ * One material disposal or recycle request. An unsubmitted draft opens in the editor; any other status is
  * read-only. Both render under RecruitmentShell, which shows the Workflow Manager V2
  * "Submit for approval" action when the form is live for this record.
  */
-export default function MaterialDisposalRecordPage() {
+export default function MaterialDisposalRecordPage({ form = MATERIAL_FORMS.disposal }) {
+  const { base } = form
+  const report = `${base}/report`
   const { headerId } = useParams()
   const navigate = useNavigate()
   const permissions = usePermissions()
   const [version, setVersion] = useState(0)
-  const canEdit = permissions.can('PRODUCTION_PLANNING.MATERIAL_DISPOSAL:UPDATE')
-  const canCreate = permissions.can('PRODUCTION_PLANNING.MATERIAL_DISPOSAL:CREATE')
+  const canEdit = permissions.can(`${form.resource}:UPDATE`)
+  const canCreate = permissions.can(`${form.resource}:CREATE`)
   const resource = useResource(
     headerId ? `${headerId}:${version}` : null,
     async (signal) =>
@@ -34,7 +33,7 @@ export default function MaterialDisposalRecordPage() {
   if (!headerId)
     return canCreate ? (
       <DisposalDraft
-        types={types}
+        form={form}
         onClose={(saved) => {
           if (!saved) return navigate(report)
           toast.success(`Draft ${saved.reference} saved.`)
@@ -46,13 +45,13 @@ export default function MaterialDisposalRecordPage() {
     )
 
   return (
-    <ResourceState resource={resource} label="Material disposal request">
+    <ResourceState resource={resource} label={capitalize(form.noun)}>
       {(record) =>
         record.status === 'Draft' && record.isOwner && canEdit && !record.history.length ? (
           <DisposalDraft
             key={version}
             record={record}
-            types={types}
+            form={form}
             onClose={(saved) => {
               if (!saved) return navigate(report)
               toast.success(`Draft ${saved.reference} saved.`)
@@ -66,9 +65,9 @@ export default function MaterialDisposalRecordPage() {
             compact
             singlePage
             finalAction={false}
-            title={`Material disposal request ${record.reference || record.id}`}
+            title={`${capitalize(form.noun)} ${record.reference || record.id}`}
             subtitle={`Status: ${record.status}`}
-            breadcrumb={['Production & Planning', 'Material Disposal']}
+            breadcrumb={['Production & Planning', form.short]}
             tools={[
               { icon: 'arrow-left', label: 'Back to report', onClick: () => navigate(report) },
             ]}
@@ -78,7 +77,7 @@ export default function MaterialDisposalRecordPage() {
             doneSteps={[true]}
             approvalReady
           >
-            <RequestDetail id={record.id} />
+            <RequestDetail form={form} id={record.id} />
           </RecruitmentShell>
         )
       }
