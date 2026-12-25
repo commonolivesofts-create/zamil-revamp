@@ -60,7 +60,9 @@ that folder's `demo-data.json` and `mock-fusion.json` together to start again.
 
 ## Cutover checklist
 
-Nothing here has been run. Commands are from `server/`.
+Commands are from `server/`. **On TEST, steps 1–3 were done on 25 Dec 2026**: 29 tables, 7 triggers
+and the four roles (1 / 5 / 7 / 6 grants, no members yet) exist, and the contract passed 45 of 45.
+Step 4 onwards is open.
 
 1. On TEST, run `00-precheck.sql` and `01-migration.sql` of
    `database-changes/20261224_expensehub_tables` (29 tables, 7 triggers).
