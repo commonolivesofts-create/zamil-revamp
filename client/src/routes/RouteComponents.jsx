@@ -170,6 +170,27 @@ export const SurveyResponsesPage = lazy(
 export const SalaryCertificatePage = lazy(
   () => import('@/features/hr/letters/salary-certificate/SalaryCertificatePage.jsx'),
 )
+export const MaterialDisposalRecordPage = lazy(
+  () => import('@/features/production-planning/MaterialDisposalRecordPage.jsx'),
+)
+export const MaterialDisposalReportPage = lazy(
+  () => import('@/features/production-planning/MaterialDisposalReportPage.jsx'),
+)
+export const MaterialRecycleRecordPage = lazy(
+  () => import('@/features/production-planning/MaterialRecycleRecordPage.jsx'),
+)
+export const MaterialRecycleReportPage = lazy(
+  () => import('@/features/production-planning/MaterialRecycleReportPage.jsx'),
+)
+export const OvertimeRequisitionRecordPage = lazy(
+  () => import('@/features/production-planning/overtime/OvertimeRecordPage.jsx'),
+)
+export const OvertimeRequisitionReportPage = lazy(
+  () => import('@/features/production-planning/overtime/OvertimeReportPage.jsx'),
+)
+export const OvertimeRegisterPage = lazy(
+  () => import('@/features/production-planning/OvertimeRegisterPage.jsx'),
+)
 export const SalaryCertificateReportPage = lazy(
   () => import('@/features/hr/letters/salary-certificate/SalaryCertificateReportPage.jsx'),
 )

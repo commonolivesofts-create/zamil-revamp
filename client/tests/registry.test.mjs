@@ -1196,6 +1196,115 @@ const TRAINING_HUB_ROUTES = [
   ),
   th('th-audit', '/audit', 'Training audit log', 'scroll-text', 'AUDIT:VIEW'),
 ]
+const PRODUCTION_PLANNING_ROUTES = [
+  {
+    id: 'material-disposal',
+    path: '/production-planning/material-disposal',
+    label: 'Material disposal request',
+    icon: 'package',
+    section: 'production-planning',
+    permission: 'PRODUCTION_PLANNING.MATERIAL_DISPOSAL:VIEW',
+    requiresMfa: false,
+    implemented: true,
+  },
+  {
+    id: 'material-disposal-report',
+    path: '/production-planning/material-disposal/report',
+    label: 'Material disposal report',
+    icon: 'chart-column',
+    section: 'production-planning',
+    permission: 'PRODUCTION_PLANNING.MATERIAL_DISPOSAL:VIEW',
+    requiresMfa: false,
+    implemented: true,
+    nav: false,
+  },
+  {
+    id: 'material-disposal-record',
+    path: '/production-planning/material-disposal/:headerId',
+    label: 'Material disposal request',
+    icon: 'package',
+    section: 'production-planning',
+    permission: 'PRODUCTION_PLANNING.MATERIAL_DISPOSAL:VIEW',
+    requiresMfa: false,
+    implemented: true,
+    nav: false,
+  },
+  {
+    id: 'material-recycle',
+    path: '/production-planning/material-recycle',
+    label: 'Material recycle request',
+    icon: 'recycle',
+    section: 'production-planning',
+    permission: 'PRODUCTION_PLANNING.MATERIAL_RECYCLE:VIEW',
+    requiresMfa: false,
+    implemented: true,
+  },
+  {
+    id: 'material-recycle-report',
+    path: '/production-planning/material-recycle/report',
+    label: 'Material recycle report',
+    icon: 'chart-column',
+    section: 'production-planning',
+    permission: 'PRODUCTION_PLANNING.MATERIAL_RECYCLE:VIEW',
+    requiresMfa: false,
+    implemented: true,
+    nav: false,
+  },
+  {
+    id: 'material-recycle-record',
+    path: '/production-planning/material-recycle/:headerId',
+    label: 'Material recycle request',
+    icon: 'recycle',
+    section: 'production-planning',
+    permission: 'PRODUCTION_PLANNING.MATERIAL_RECYCLE:VIEW',
+    requiresMfa: false,
+    implemented: true,
+    nav: false,
+  },
+  {
+    id: 'overtime-requisition',
+    path: '/production-planning/overtime-requisition',
+    label: 'Overtime requisition',
+    icon: 'timer',
+    section: 'production-planning',
+    permission: 'PRODUCTION_PLANNING.OVERTIME_REQUISITION:VIEW',
+    requiresMfa: false,
+    implemented: true,
+  },
+  {
+    id: 'overtime-requisition-report',
+    path: '/production-planning/overtime-requisition/report',
+    label: 'Overtime requisition report',
+    icon: 'chart-column',
+    section: 'production-planning',
+    permission: 'PRODUCTION_PLANNING.OVERTIME_REQUISITION:VIEW',
+    requiresMfa: false,
+    implemented: true,
+    nav: false,
+  },
+  {
+    id: 'overtime-requisition-record',
+    path: '/production-planning/overtime-requisition/:headerId',
+    label: 'Overtime requisition',
+    icon: 'timer',
+    section: 'production-planning',
+    permission: 'PRODUCTION_PLANNING.OVERTIME_REQUISITION:VIEW',
+    requiresMfa: false,
+    implemented: true,
+    nav: false,
+  },
+  {
+    id: 'overtime-register',
+    path: '/production-planning/overtime-register',
+    label: 'Employee overtime register',
+    icon: 'clock',
+    section: 'production-planning',
+    permission: 'PRODUCTION_PLANNING.OVERTIME_REGISTER:VIEW',
+    requiresMfa: false,
+    implemented: true,
+  },
+]
+
 // Expense Hub merged module: React routes on /api/v1/expense-hub behind
 // VITE_FEATURE_EXPENSE_HUB_MODULE (unset in these tests, so not implemented).
 const eh = (id, path, label, icon, permission, extra = {}) => ({
@@ -1348,6 +1457,7 @@ const EXPECTED_ROUTES = [
   ...TRAINING_HUB_ROUTES,
   ...ATTENDANCE_ROUTES,
   ...EXPENSE_HUB_ROUTES,
+  ...PRODUCTION_PLANNING_ROUTES,
   ...WORKFLOW_MANAGER_ROUTES,
   ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
@@ -1427,6 +1537,7 @@ const EXPECTED_NAVIGATION = [
     0,
     -(
       TRAINING_HUB_ROUTES.length +
+      PRODUCTION_PLANNING_ROUTES.length +
       EXPENSE_HUB_ROUTES.length +
       ATTENDANCE_ROUTES.length +
       WORKFLOW_MANAGER_ROUTES.length +
@@ -1439,6 +1550,7 @@ const EXPECTED_NAVIGATION = [
   // standalone hub links (500+).
   ...EXTERNAL_HUBS.slice(0, 3),
   ...TRAINING_HUB_ROUTES,
+  ...PRODUCTION_PLANNING_ROUTES,
   ...EXTERNAL_HUBS.slice(3),
   ...ATTENDANCE_ROUTES,
   ...EXPENSE_HUB_ROUTES,
@@ -1547,6 +1659,20 @@ test('the derived routes, sections and permission names match the active modules
         },
       ],
     },
+    {
+      id: 'production-planning',
+      label: 'Production & Planning',
+      icon: 'factory',
+      subgroups: [
+        {
+          id: 'production-planning-forms',
+          label: 'Production & Planning',
+          icon: 'factory',
+          description: 'Material disposal and recycling, overtime requisitions and register',
+          order: 100,
+        },
+      ],
+    },
     { id: 'finance', label: 'Finance', icon: 'wallet-cards' },
     { id: 'workflow-manager', label: 'Workflow Manager', icon: 'workflow' },
     {
@@ -1626,6 +1752,7 @@ test('the derived routes, sections and permission names match the active modules
       'TRAINING_HUB',
       'EXPENSE_HUB',
       'ATTENDANCE',
+      'PRODUCTION_PLANNING',
     ],
   )
   assert.deepEqual(
