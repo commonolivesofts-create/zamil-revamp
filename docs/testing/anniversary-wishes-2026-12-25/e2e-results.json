@@ -1,0 +1,171 @@
+{
+  "A_personal": {
+    "url": "http://localhost:7382/dashboard",
+    "bodyClass": "birthday-celebration-mode",
+    "heading": "Happy 10th work anniversary, ZAID.",
+    "banner": "10 YEARS TODAY AT ZAMIL PLASTIC 10th work anniversary for ZAID Thank you for 10 years of dedication and excellence at Zamil Plastics.",
+    "wishesButton": "View team wishes",
+    "hasHeader": true,
+    "hasMedal": true,
+    "hasCake": false,
+    "hasHero": true
+  },
+  "A_colleaguePopup": {
+    "present": true,
+    "kicker": "CELEBRATING OUR COLLEAGUES",
+    "name": "Al Qallaf, Alnawar",
+    "title": "Today is Alnawar's Birthday!",
+    "message": "Let's make her day special by sending her a warm birthday wish.",
+    "buttons": [
+      "Skip",
+      "Wish Alnawar Now"
+    ]
+  },
+  "B_popup": {
+    "popupPresent": true,
+    "celebrationType": "anniversary",
+    "kicker": "TODAY AT ZAMIL PLASTIC",
+    "name": "TEST, EMPLOYEE",
+    "role": "IT supervisor",
+    "dept": "IT DEPARTMENT",
+    "tenure": "10 YEARS OF SERVICE",
+    "title": "Today is Zaid's 10th Work Anniversary!",
+    "message": "Let's congratulate him on completing 10 wonderful years at Zamil Plastic.",
+    "hasMedal": true,
+    "ribbons": 2,
+    "hasCake": false,
+    "buttons": [
+      "Skip",
+      "Send Anniversary Wish"
+    ],
+    "avatarSrc": "/profile-placeholder.png",
+    "avatarLoaded": true
+  },
+  "B_composer": {
+    "kicker": "ANNIVERSARY WISH",
+    "title": "Send an Anniversary Wish",
+    "recipient": "TEST, EMPLOYEE IT supervisor · IT Department",
+    "autofilledMessage": "Happy 10th Work Anniversary Zaid! Thank you for your wonderful years at Zamil Plastic. (E2E 2026-12-25T06:13:20.167Z)",
+    "presetGreeting": "Happy 10th Work Anniversary Zaid! Thank you for your wonderful years at Zamil Plastic. (E2E 2026-12-25T06:13:20.167Z)",
+    "textareaId": "anniversary-wish-message",
+    "typedLength": 117
+  },
+  "B_wishSent": {
+    "successVisible": true,
+    "title": "Wish Sent!",
+    "body": "Wish Sent! Your anniversary wish for Zaid has been sent. Done",
+    "buttons": [
+      "Done"
+    ],
+    "sentAt": 1798179201997,
+    "successAt": 1798179208898,
+    "requestMs": 6901
+  },
+  "A_overlayDelayMs": 9759,
+  "A_realTime": {
+    "url": "http://localhost:7382/dashboard",
+    "overlayPresent": true,
+    "notice": "A Al Qallaf, Alnawar sent you a work anniversary wish! “Happy 10th Work Anniversary Zaid! Thank you for your wonderful years at Zamil Plastic. (E2E 2026-12-25T06:13:20.167Z)” View Wishes",
+    "noticeRole": "status",
+    "counts": {
+      "petals": 20,
+      "confetti": 24,
+      "stars": 12,
+      "fireworks": 4,
+      "particles": 18
+    },
+    "animations": {
+      "petal": "wish-petal-fall",
+      "confetti": "wish-confetti-fall",
+      "firework": "wish-firework-burst",
+      "particle": "wish-particle-float"
+    },
+    "stageRect": {
+      "x": 579,
+      "y": 430,
+      "w": 202,
+      "h": 187
+    },
+    "greetingRect": {
+      "x": 100,
+      "y": 214,
+      "w": 665,
+      "h": 756
+    },
+    "heroRect": {
+      "x": 100,
+      "y": 214,
+      "w": 1319,
+      "h": 756
+    },
+    "wishesButton": "View team wishes (1)",
+    "personalBanner": "10 YEARS TODAY AT ZAMIL PLASTIC 10th work anniversary for ZAID Thank you for 10 years of dedication and excellence at Zamil Plastics."
+  },
+  "recording": {
+    "frames": 183,
+    "durationMs": 21096
+  },
+  "A_modal": {
+    "title": "Work Anniversary Wishes",
+    "recipient": "FOR TEST, EMPLOYEE",
+    "counter": "You received 1 wish",
+    "cards": [
+      {
+        "name": "AL QALLAF, ALNAWAR",
+        "message": "Happy 10th Work Anniversary Zaid! Thank you for your wonderful years at Zamil Plastic. (E2E 2026-12-25T06:13:20.167Z)",
+        "date": "Dec 25, 2026, 6:13 AM",
+        "className": "received-wish-card is-green is-anniversary",
+        "decorIcon": ""
+      }
+    ],
+    "headerIconClass": "",
+    "headerAnniversary": true
+  },
+  "A_afterModal": {
+    "modalOpen": false,
+    "wishesButton": "View team wishes (1)"
+  },
+  "B_afterDone": {
+    "popup": false,
+    "wishModal": false,
+    "reopenButton": "Today's celebration",
+    "skipKeys": [
+      [
+        "zrv-birthday-celebration-skipped:2493:anniversary",
+        "2026-12-25"
+      ]
+    ],
+    "normalDashboard": false,
+    "bodyClass": "birthday-celebration-mode",
+    "personalBirthdayDashboard": true
+  },
+  "regression_birthdayOnly": {
+    "banner": "TODAY AT ZAMIL PLASTIC Birthday for Alnawar Wishing you a wonderful year of happiness and success from your Zamil Plastic family.",
+    "hasCake": true,
+    "hasMedal": false,
+    "hero": true,
+    "popup": false,
+    "wishesButton": "View team wishes (24)"
+  },
+  "regression_combined": {
+    "banner": "3 YEARS TODAY AT ZAMIL PLASTIC Birthday & 3rd work anniversary for Alnawar Wishing you a wonderful year ahead and congratulations on 3 years of dedication at Zamil Plastics.",
+    "hasCake": true,
+    "hasMedal": true,
+    "hero": true,
+    "popup": false,
+    "wishesButton": "View team wishes (24)"
+  },
+  "regression_normal": {
+    "userName": "AL ESSA, SAAD AL ESSA, SAAD",
+    "hasBirthdayHeader": false,
+    "hasBirthdayBanner": false,
+    "hasCelebrationHero": false,
+    "bodyClass": "",
+    "colleaguePopup": true,
+    "normalDashboardMeta": true
+  },
+  "consoleErrors": {
+    "A": [],
+    "B": []
+  }
+}

@@ -3,6 +3,12 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { navigationSections } from '@/config/appNavigation.js'
 import { BOOK_PAGES } from '@/features/dashboard/dashboardExperience.js'
 import { shouldReduceMotion } from '@/features/dashboard/useDashboardMotion.js'
+import {
+  CornerRibbonArt,
+  FireworksArt,
+  SparkleIcon,
+} from '@/features/dashboard/components/CelebrationArtwork.jsx'
+
 
 const TURN_DURATION = 620
 
@@ -291,7 +297,13 @@ function LeafContents({
 // A stable default, so the memos below keep their identity when no pages are passed.
 const EMPTY_PAGES = Object.freeze([])
 
-function FolioBook({ onNavigate, hrPages = EMPTY_PAGES, onOpenPage }) {
+function FolioBook({
+  onNavigate,
+  hrPages = EMPTY_PAGES,
+  onOpenPage,
+  celebrating = false,
+  anniversaryYears = 0,
+}) {
   const [activeIndex, setActiveIndex] = useState(0)
 
   const [flip, setFlip] = useState(null)
@@ -592,6 +604,40 @@ function FolioBook({ onNavigate, hrPages = EMPTY_PAGES, onOpenPage }) {
           <div className="book-backplate second" aria-hidden="true" />
 
           <div className="book-backplate" aria-hidden="true" />
+
+          {celebrating && (
+            <>
+              <CornerRibbonArt className="birthday-corner-ribbon" />
+
+              {anniversaryYears > 0 && (
+                <div className="birthday-folio-seal" aria-hidden="true">
+                  <span className="birthday-folio-seal__years">{anniversaryYears}</span>
+                  <span className="birthday-folio-seal__label">Year{anniversaryYears === 1 ? '' : 's'}</span>
+                </div>
+              )}
+
+              {anniversaryYears > 0 && (
+                <>
+                  <div className="birthday-milestone-ribbon" aria-hidden="true">
+                    <span className="birthday-milestone-ribbon__fold birthday-milestone-ribbon__fold--l" />
+                    <span className="birthday-milestone-ribbon__face">MILESTONE CELEBRATION</span>
+                    <span className="birthday-milestone-ribbon__fold birthday-milestone-ribbon__fold--r" />
+                  </div>
+
+                  <div className="birthday-milestone-badge" aria-hidden="true">
+                    <span className="birthday-milestone-badge__fold" />
+                    <span className="birthday-milestone-badge__face">
+                      <SparkleIcon className="birthday-milestone-badge__sparkle" />
+                      Thank you for {anniversaryYears} great year{anniversaryYears === 1 ? '' : 's'}!
+                    </span>
+                  </div>
+                </>
+              )}
+
+              <FireworksArt className="birthday-fireworks birthday-fireworks--tr" aria-hidden="true" />
+              <FireworksArt className="birthday-fireworks birthday-fireworks--tl" aria-hidden="true" />
+            </>
+          )}
 
           {pages.map((page, index) => {
             const active = index === activeIndex

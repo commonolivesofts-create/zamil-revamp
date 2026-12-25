@@ -1,0 +1,167 @@
+{
+  "before_birthdayOnlyPopupApi_alnawar": {
+    "method": "GET",
+    "path": "/hr/birthday-wishes/today?exclude=2493",
+    "status": 200,
+    "body": {
+      "success": true,
+      "data": {
+        "employees": []
+      },
+      "meta": {
+        "requestId": "955d5280-14b9-49e8-93b3-cb2faada6b18"
+      }
+    }
+  },
+  "after_todayCelebrations_alnawar": {
+    "method": "GET",
+    "path": "/hr/birthday-wishes/today-celebrations?exclude=2493",
+    "status": 200,
+    "body": {
+      "success": true,
+      "data": {
+        "employees": [
+          {
+            "employeeNumber": "2172",
+            "fullName": "TEST, EMPLOYEE",
+            "emailAddress": "zaid.sayyed@zamilplastic.com",
+            "jobTitle": "IT supervisor",
+            "department": "IT Department",
+            "gender": "M",
+            "pronoun": "his",
+            "objectPronoun": "him",
+            "celebrationType": "WORK_ANNIVERSARY",
+            "joiningDate": "2016-12-25",
+            "anniversaryYears": 10,
+            "avatarUrl": "/api/v1/hr/birthday-wishes/avatar/2172"
+          }
+        ]
+      },
+      "meta": {
+        "requestId": "dc70881b-ab26-4542-8f21-fb053a332709"
+      }
+    }
+  },
+  "after_todayAnniversaries_alnawar": {
+    "method": "GET",
+    "path": "/hr/birthday-wishes/today-anniversaries?exclude=2493",
+    "status": 200,
+    "body": {
+      "success": true,
+      "data": {
+        "employees": [
+          {
+            "employeeNumber": "2172",
+            "fullName": "TEST, EMPLOYEE",
+            "emailAddress": "zaid.sayyed@zamilplastic.com",
+            "jobTitle": "IT supervisor",
+            "department": "IT Department",
+            "gender": "M",
+            "pronoun": "his",
+            "objectPronoun": "him",
+            "celebrationType": "WORK_ANNIVERSARY",
+            "joiningDate": "2016-12-25",
+            "anniversaryYears": 10,
+            "avatarUrl": "/api/v1/hr/birthday-wishes/avatar/2172"
+          }
+        ]
+      },
+      "meta": {
+        "requestId": "f9fd9285-1843-4bd1-867c-7029b94ecc25"
+      }
+    }
+  },
+  "after_receivedAnniversaryWishes_zaid": {
+    "method": "GET",
+    "path": "/hr/birthday-wishes/received-wishes?empNo=2172&type=WORK_ANNIVERSARY",
+    "status": 200,
+    "body": {
+      "success": true,
+      "data": {
+        "wishes": [
+          {
+            "wishId": "15",
+            "wishType": "WORK_ANNIVERSARY",
+            "message": "Happy 10th Work Anniversary Zaid! Thank you for your wonderful years at Zamil Plastic. (E2E 2026-12-25T06:13:20.167Z)",
+            "sentAt": "2026-12-25T00:43:27.000Z",
+            "senderEmployeeNumber": "2493",
+            "senderFullName": "Al Qallaf, Alnawar",
+            "senderEmail": "ALNAWAR.SHAKER@ZAMILPLASTIC.COM"
+          }
+        ]
+      },
+      "meta": {
+        "requestId": "cd21a610-a626-4496-83a5-6e6e1b9ab3dc"
+      }
+    }
+  },
+  "after_receivedBirthdayOnly_zaid": {
+    "method": "GET",
+    "path": "/hr/birthday-wishes/received-wishes?empNo=2172&type=BIRTHDAY",
+    "status": 200,
+    "body": {
+      "success": true,
+      "data": {
+        "wishes": [
+          {
+            "wishId": "9",
+            "wishType": "BIRTHDAY",
+            "message": "Happy Birthday, Zaid! Wishing you happiness, good health, success and a wonderful year ahead.",
+            "sentAt": "2026-12-24T06:43:11.000Z",
+            "senderEmployeeNumber": "1190",
+            "senderFullName": "AL ESSA, SAAD",
+            "senderEmail": "masked.sender@zamilplastic.com"
+          },
+          {
+            "wishId": "8",
+            "wishType": "BIRTHDAY",
+            "message": "Happy Birthday Zaid! Test wish 2026-12-24T10:40:21.706Z",
+            "sentAt": "2026-12-24T05:10:29.000Z",
+            "senderEmployeeNumber": "2493",
+            "senderFullName": "Al Qallaf, Alnawar",
+            "senderEmail": "ALNAWAR.SHAKER@ZAMILPLASTIC.COM"
+          },
+          {
+            "wishId": "4",
+            "wishType": "BIRTHDAY",
+            "message": "Happy Birthday, Zaid! Wishing you happiness, good health, success and a wonderful year ahead.",
+            "sentAt": "2026-12-23T04:20:17.000Z",
+            "senderEmployeeNumber": "1190",
+            "senderFullName": "AL ESSA, SAAD",
+            "senderEmail": "masked.sender@zamilplastic.com"
+          },
+          {
+            "wishId": "3",
+            "wishType": "BIRTHDAY",
+            "message": "Happy Birthday, Zaid! Wishing you happiness, good health, success and a wonderful year ahead.",
+            "sentAt": "2026-12-23T04:08:48.000Z",
+            "senderEmployeeNumber": "2493",
+            "senderFullName": "Al Qallaf, Alnawar",
+            "senderEmail": "ALNAWAR.SHAKER@ZAMILPLASTIC.COM"
+          }
+        ]
+      },
+      "meta": {
+        "requestId": "87b1f16d-46d4-468a-87b3-db279b1a668a"
+      }
+    }
+  },
+  "duplicateAnniversaryWish_rejected": {
+    "method": "POST",
+    "path": "/hr/birthday-wishes/send",
+    "status": 400,
+    "body": {
+      "success": false,
+      "error": "Duplicate anniversary wish already sent today"
+    }
+  },
+  "selfWish_rejected": {
+    "method": "POST",
+    "path": "/hr/birthday-wishes/send",
+    "status": 400,
+    "body": {
+      "success": false,
+      "error": "You cannot send a wish to yourself"
+    }
+  }
+}
