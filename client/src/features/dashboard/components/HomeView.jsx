@@ -1220,10 +1220,7 @@ export default function HomeView({
                 <strong>Pending Worklist</strong>
 
                 <small>
-                  Pending items{' '}
-                  <span aria-label="count unavailable">
-                    —
-                  </span>
+                  See what waits for you
                 </small>
               </span>
 

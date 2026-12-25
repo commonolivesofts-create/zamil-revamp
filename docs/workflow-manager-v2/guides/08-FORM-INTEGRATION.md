@@ -19,14 +19,14 @@ formHandlerRegistry.register({
 
   // May this user open this record under YOUR record and organization rules?
   // V2 calls it before showing the record to an approver (E2).
-  canView: async (connection, { userId, recordKey }) => { /* … */ return true },
+  canView: async (connection, { userId, employeeNumber, recordKey }) => { /* … */ return true },
 
   // Apply a workflow outcome to YOUR status column, inside V2's transaction.
   // status: IN_PROCESS | APPROVED | REJECTED | RETURNED | CANCELLED | WITHDRAWN
   // comment: the reason given with a decision, withdrawal or cancellation, else null.
   applyStatus: async (
     connection,
-    { recordKey, status, actorUserId, cycleNo, instanceId, comment },
+    { recordKey, status, actorUserId, actorEmployeeNumber, cycleNo, instanceId, comment },
   ) => {
     const stored = { IN_PROCESS: 'Inprocess', APPROVED: 'Approved', REJECTED: 'Rejected' }[status]
     if (!stored) throw new Error(`Personnel Requisition does not support ${status}`)
@@ -52,7 +52,7 @@ A handler may also act when an approval level starts, for example to run a check
 
 ```js
   onLevelStarted: async (connection, {
-    recordKey, instanceId, cycleNo, levelId, levelName, isLast, approverUserIds, actorUserId,
+    recordKey, instanceId, cycleNo, levelId, levelName, isLast, approverUserIds, actorUserId, actorEmployeeNumber,
   }) => { /* … */ },
 ```
 

@@ -65,7 +65,8 @@ of each of the 19 active accounts finds every approver except for 2395 and 2406,
 have no account. One test claim, `EH-AAP-2026-000001`
 (100 SAR, 2172), went through 1653, 2280, 1653 and the audit of 2502 to `READY_FOR_PAYMENT`; it was not sent to
 Payables and used the first AAP number. Each decision took 11 to 18 seconds from a developer PC, where every
-database round trip costs about 0.2 s: measure it on the deployed server. The setup (39 options, 5 approval and 5 audit
+database round trip costs about 0.2 s; since the round trips were cut it takes 5 to 7 seconds there (submitting 28 → 15,
+rolled-back runs of the whole claim). Measure it on the deployed server. The setup (39 options, 5 approval and 5 audit
 rules), 8 expense types, 170 people and 5 approver assignments were loaded once from the standalone
 app's `storage/dev-data.json`, with IPP / FPP written as AAP / PKG.
 The same file gave the chart of accounts (383 values) and 111 exchange rates up to 15 Oct 2026.

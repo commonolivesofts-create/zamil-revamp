@@ -3,6 +3,7 @@ import {
   withConnection as defaultWithConnection,
   withTransaction as defaultWithTransaction,
 } from '../../../database/oracle.js';
+import { batchWrites } from '../../../database/writeBatch.js';
 import { AppError } from '../../../shared/errors/AppError.js';
 import { logger as defaultLogger } from '../../../shared/logger/index.js';
 import * as defaultDictionary from '../mapping/dictionary.repository.js';
@@ -153,7 +154,9 @@ export function createSubmissionService({
     );
   }
 
-  async function submit(c, { formCode, eventCode = 'SUBMIT', recordKey, actorUserId }) {
+  async function submit(connection, { formCode, eventCode = 'SUBMIT', recordKey, actorUserId }) {
+    // Writes issued together go to the database in one round trip (writeBatch.js).
+    const c = batchWrites(connection);
     const at = clock();
     const form = await forms.findFormByCode(c, formCode);
     const handler = resolveHandler(handlers, genericHandlers, formCode);
@@ -291,9 +294,8 @@ export function createSubmissionService({
     const emails = {};
     const emailOverrides = Array.isArray(config.emailOverrides) ? config.emailOverrides : [];
     const overrideSet = new Set(emailOverrides);
-    const globalByEvent = templates.findGlobalPublishedByEvents
-      ? await templates.findGlobalPublishedByEvents(c)
-      : new Map();
+    const readGlobals = templates.findGlobalVersions ?? templates.findGlobalPublishedByEvents;
+    const globalByEvent = readGlobals ? await readGlobals(c) : new Map();
     const chosenCodes = [];
     const eventSources = {};
     for (const event of TEMPLATE_EVENTS) {
@@ -388,14 +390,19 @@ export function createSubmissionService({
       },
     });
     let activated = null;
-    for (const stage of stagesPlan.stages) {
+    const stageIds = await Promise.all(
+      stagesPlan.stages.map((stage) =>
+        repository.insertStage(c, {
+          instanceId,
+          ...stage,
+          activatedAt: stage.status === 'ACTIVE' ? at.toISOString() : null,
+          completedAt: stage.status === 'SKIPPED' ? at.toISOString() : null,
+        }),
+      ),
+    );
+    for (const [i, stage] of stagesPlan.stages.entries()) {
       const active = stage.status === 'ACTIVE';
-      const stageId = await repository.insertStage(c, {
-        instanceId,
-        ...stage,
-        activatedAt: active ? at.toISOString() : null,
-        completedAt: stage.status === 'SKIPPED' ? at.toISOString() : null,
-      });
+      const stageId = stageIds[i];
       if (stage.status === 'SKIPPED') {
         await history({
           stageId,
@@ -465,12 +472,23 @@ export function createSubmissionService({
       );
     }
     await history({ actionCode: 'STATUS_APPLIED', actorUserId, detail: { status: 'IN_PROCESS' } });
-    await log.flush();
+    await Promise.all([
+      log.flush(),
+      activated &&
+        notifications.levelStarted(c, {
+          instance: { instanceId },
+          stage: activated.stage,
+          tasks: activated.tasks,
+        }),
+    ]);
 
     // E-mails are queued in this (the form's) transaction; the form sends them after its commit.
     const request = await repository.findRequest(c, instanceId);
+    // The messages share the history and the choice of templates read above.
+    const memo = new Map([['globals', globalByEvent]]);
     const queuedEmails = [
       ...(await mailer.enqueue(c, {
+        memo,
         instance: request,
         event: 'SUBMITTED',
         key: `request:${instanceId}:SUBMITTED`,
@@ -483,16 +501,10 @@ export function createSubmissionService({
             tasks: activated.tasks,
             fyi: stagesPlan.fyi,
             accounts: delegations,
+            memo,
           })
         : []),
     ];
-    if (activated) {
-      await notifications.levelStarted(c, {
-        instance: request,
-        stage: activated.stage,
-        tasks: activated.tasks,
-      });
-    }
     logger.info(
       { event: 'WF2_SUBMITTED', formCode, instanceId, cycleNo: plan.cycleNo },
       'Workflow V2 request submitted',

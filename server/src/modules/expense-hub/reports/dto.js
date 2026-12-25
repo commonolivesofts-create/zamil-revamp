@@ -68,25 +68,33 @@ export function permissionsFor(auth, report, workflow, lineCount) {
   };
 }
 
-async function auditDto(r, report, workflow) {
+async function auditDto(r, report) {
   if (report.auditSelected !== 'Y') return null;
   const audit = await r.audits.getByReport(report.reportId);
   if (!audit) return null;
-  // An auditor without an ExpenseHub profile has no person id: the last decision names them.
-  const decidedBy = audit.outcome
-    ? workflow.cycles[0]?.stages.flatMap((s) => s.decisions).at(-1)?.name
-    : null;
   return {
     reasons: audit.reasons,
     outcome: audit.outcome,
     notes: audit.notes,
-    auditorName: (await personName(r, audit.auditorId)) ?? decidedBy ?? null,
+    auditorName: await personName(r, audit.auditorId),
     actedAt: audit.actedAt,
   };
 }
 
-/** @param {{ waitingOn: object|null, workflow: object }} approval the claim's workflowDto() */
-export async function reportDetail(r, report, auth, { waitingOn, workflow }) {
+/** An auditor without an ExpenseHub profile has no person id: the last decision names them. */
+function withAuditor(audit, workflow) {
+  if (!audit) return null;
+  const decidedBy = audit.outcome
+    ? workflow.cycles[0]?.stages.flatMap((s) => s.decisions).at(-1)?.name
+    : null;
+  return { ...audit, auditorName: audit.auditorName ?? decidedBy ?? null };
+}
+
+/**
+ * Reads the claim's own data and returns `(auth, approval) => the claim page`, so its approval can
+ * be read at the same time. `approval`: the claim's workflowDto(), `{ waitingOn, workflow }`.
+ */
+export async function reportDetail(r, report) {
   const lineRows = (await r.expenses.listByReport(report.reportId)).sort(
     (a, b) => (a.lineNo ?? 0) - (b.lineNo ?? 0),
   );
@@ -94,8 +102,13 @@ export async function reportDetail(r, report, auth, { waitingOn, workflow }) {
   const history = (await r.reportHistory.listFor('REPORT', report.reportId)).sort(
     (a, b) => b.at.localeCompare(a.at) || b.historyId - a.historyId,
   );
-  return {
-    ...(await reportSummary(r, report, waitingOn)),
+  const summary = await reportSummary(r, report, null);
+  const lines = await Promise.all(lineRows.map((l) => toExpenseDto(r, l)));
+  const audit = await auditDto(r, report);
+  const events = await Promise.all(history.map((h) => historyDto(r, h)));
+  return (auth, { waitingOn, workflow }) => ({
+    ...summary,
+    waitingOn,
     claimant: {
       personId: report.personId,
       personNumber: claimant?.personNumber ?? '',
@@ -105,8 +118,8 @@ export async function reportDetail(r, report, auth, { waitingOn, workflow }) {
     vatSar: formatSar(report.vatSar),
     cashSar: formatSar(report.cashSar),
     approvedAt: report.approvedAt,
-    lines: await Promise.all(lineRows.map((l) => toExpenseDto(r, l))),
-    audit: await auditDto(r, report, workflow),
+    lines,
+    audit: withAuditor(audit, workflow),
     fusion:
       report.fusionInvoiceNum || report.syncError
         ? {
@@ -118,7 +131,7 @@ export async function reportDetail(r, report, auth, { waitingOn, workflow }) {
           }
         : null,
     workflow,
-    history: await Promise.all(history.map((h) => historyDto(r, h))),
+    history: events,
     permissions: permissionsFor(auth, report, workflow, lineRows.length),
-  };
+  });
 }

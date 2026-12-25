@@ -77,6 +77,25 @@ export async function employeesByPersonId(connection, personId) {
 }
 
 /**
+ * The current employees from this person up the line of supervisors, in one round trip. A loop in
+ * the line ends it; so does someone who is not a current employee.
+ */
+export async function supervisorLine(connection, personId) {
+  const result = await rows(
+    connection,
+    `SELECT ${PERSON} FROM xx_digi_emp_master e
+      WHERE e.current_emp_flag = 'Y' AND e.person_id IN (
+              SELECT x.person_id FROM xx_digi_emp_master x
+               START WITH x.person_id = :personId AND x.current_emp_flag = 'Y'
+             CONNECT BY NOCYCLE x.person_id = PRIOR x.supervisor_id
+                    AND x.current_emp_flag = 'Y' AND LEVEL <= 10)`,
+    { personId },
+    FETCH,
+  );
+  return result.map(mapPerson);
+}
+
+/**
  * Active application users holding an active role (role members with an employee record), each
  * with the business units their assignment is limited to (`businessUnits`, null = every unit).
  */

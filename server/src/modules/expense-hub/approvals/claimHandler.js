@@ -67,13 +67,17 @@ export function createClaimHandler({
 }) {
   /**
    * Who acted. An approver may have no ExpenseHub profile: the history then keeps their name and
-   * no person id.
+   * no person id. `known`: their employee number, when the caller has it.
    */
-  async function actorOf(r, connection, userId) {
+  async function actorOf(r, connection, userId, known = null) {
+    const byNumber = (number) => (number ? r.employees.getByPersonNumber(number) : undefined);
+    const profile = userId ? await byNumber(known) : undefined;
+    if (profile) {
+      return { personId: profile.personId, employeeNumber: known, name: profile.fullName };
+    }
     const account = userId ? await accountOf(connection, userId) : null;
-    const employee = account?.employeeNumber
-      ? await r.employees.getByPersonNumber(account.employeeNumber)
-      : undefined;
+    const number = account?.employeeNumber;
+    const employee = number === known ? undefined : await byNumber(number);
     return {
       personId: employee?.personId ?? null,
       employeeNumber: account?.employeeNumber ?? null,
@@ -120,7 +124,11 @@ export function createClaimHandler({
     ...Object.fromEntries(REOPENED.map((status) => [status, 'DRAFT'])),
   };
 
-  async function applyStatus(r, connection, { recordKey, status, actorUserId, comment = null }) {
+  async function applyStatus(
+    r,
+    connection,
+    { recordKey, status, actorUserId, actorEmployeeNumber = null, comment = null },
+  ) {
     const report = await lockReport(r, reportIdOf(recordKey));
     const pending = IN_APPROVAL.includes(report.status);
     // Submitting set PENDING_APPROVAL before it started the request.
@@ -131,7 +139,7 @@ export function createClaimHandler({
         status: report.status,
       });
     }
-    const actor = await actorOf(r, connection, actorUserId);
+    const actor = await actorOf(r, connection, actorUserId, actorEmployeeNumber);
     const outcome = {
       at: clock().toISOString(),
       comment,
@@ -153,7 +161,7 @@ export function createClaimHandler({
     formCode: CLAIM_FORM_CODE,
 
     /** The rule of the claim page itself: an ExpenseHub user who may see this claim. */
-    canView(connection, { userId, recordKey }) {
+    canView(connection, { userId, employeeNumber = null, recordKey }) {
       return data.on(connection, async (r) => {
         const reportId = reportIdOf(recordKey);
         const report = reportId === null ? undefined : await r.reports.get(reportId);
@@ -162,7 +170,7 @@ export function createClaimHandler({
           await authorizationService.effectivePermissions(userId, { connection }),
         );
         if (!can(access, PERMISSIONS.HUB_VIEW)) return false;
-        const { personId } = await actorOf(r, connection, userId);
+        const { personId } = await actorOf(r, connection, userId, employeeNumber);
         return canViewReport({ ...access, personId }, report, () =>
           workflow.isParticipant(r, reportId, userId),
         );
@@ -177,7 +185,10 @@ export function createClaimHandler({
      * The last level is the audit (FR-AUD-01): when one of its approvers is an auditor for the
      * claim's business unit, the audit rules decide whether the claim needs a full audit.
      */
-    onLevelStarted(connection, { recordKey, levelName, isLast, approverUserIds, actorUserId }) {
+    onLevelStarted(
+      connection,
+      { recordKey, levelName, isLast, approverUserIds, actorUserId, actorEmployeeNumber = null },
+    ) {
       return data.on(
         connection,
         async (r) => {
@@ -188,7 +199,7 @@ export function createClaimHandler({
             connection,
           });
           if (!hasAuditor(holders, approverUserIds, report.businessUnit)) return;
-          const actor = await actorOf(r, connection, actorUserId);
+          const actor = await actorOf(r, connection, actorUserId, actorEmployeeNumber);
           await auditIfSelected(r, report.reportId, {
             levelName,
             actorId: actor.personId,

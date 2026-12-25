@@ -69,17 +69,16 @@ export function createNotificationsService({
   }
 
   async function levelStarted(c, { instance, stage, tasks }) {
-    const queued = [];
-    for (const task of tasks) {
-      queued.push(
-        await taskAssigned(c, {
+    const queued = await Promise.all(
+      tasks.map((task) =>
+        taskAssigned(c, {
           instance,
           stageId: stage.stageId,
           taskId: task.taskId,
           recipientUserId: task.holderUserId,
         }),
-      );
-    }
+      ),
+    );
     return queued.filter(Boolean);
   }
 

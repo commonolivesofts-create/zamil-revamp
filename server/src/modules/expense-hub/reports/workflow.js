@@ -5,10 +5,13 @@ import { selectForAudit } from '../domain/audit.js';
 import { transitionReport } from '../domain/integrity.js';
 import { enqueueEmail } from '../notifications/outbox.js';
 
-/** Report totals from its lines (FR-REP-01). Card and advances arrive in phases 2–3. */
-export async function recalcTotals(r, reportId, actorId) {
+/**
+ * Report totals from its lines (FR-REP-01): `knownLines` when the caller has just read them. Card
+ * and advances arrive in phases 2–3.
+ */
+export async function recalcTotals(r, reportId, actorId, knownLines = null) {
   const report = await r.reports.getOrThrow(reportId);
-  const lines = await r.expenses.listByReport(reportId);
+  const lines = knownLines ?? (await r.expenses.listByReport(reportId));
   const cash = lines.filter((l) => l.source === 'CASH');
   const card = lines.filter((l) => l.source === 'CARD');
   const cashSar = sumSar(cash.map((l) => l.approvedAmountSar));
@@ -68,15 +71,17 @@ export async function auditIfSelected(r, reportId, { levelName, actorId, at }) {
   // EH_AUDIT is one row per report: a resubmission re-opens it with the new reasons.
   const existing = await r.audits.getByReport(reportId);
   const fresh = { reasons, auditorId: null, outcome: null, notes: null, actedAt: null };
-  if (existing) await r.audits.update(existing.auditId, fresh, { actorId });
-  else await r.audits.insert({ reportId, ...fresh }, { actorId });
-
-  await transitionReport(r, reportId, 'PENDING_AUDIT', actorId, {
-    action: 'AUDIT_SELECTED',
-    at,
-    patch: { auditSelected: 'Y' },
-    detail: { reasons, stepName: levelName },
-  });
+  await Promise.all([
+    existing
+      ? r.audits.update(existing.auditId, fresh, { actorId })
+      : r.audits.insert({ reportId, ...fresh }, { actorId }),
+    transitionReport(r, reportId, 'PENDING_AUDIT', actorId, {
+      action: 'AUDIT_SELECTED',
+      at,
+      patch: { auditSelected: 'Y' },
+      detail: { reasons, stepName: levelName },
+    }),
+  ]);
 }
 
 /** Queues one claim email (FR-NTF-01) in the caller's transaction. */

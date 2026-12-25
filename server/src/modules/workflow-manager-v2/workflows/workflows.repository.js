@@ -1,5 +1,14 @@
 import oracledb from 'oracledb';
-import { flag, idOut, iso, rows, userName, UTC_NOW, yn } from '../forms/forms.repository.js';
+import {
+  flag,
+  idOut,
+  iso,
+  rows,
+  rowsWithText,
+  userName,
+  UTC_NOW,
+  yn,
+} from '../forms/forms.repository.js';
 import { sha256 } from '../mapping/mapping.service.js';
 
 /*
@@ -525,11 +534,13 @@ export async function pinBindingMappings(connection, versionId) {
 export async function publishedBindingsForForms(connection, formIds) {
   if (!formIds.length) return [];
   const binds = Object.fromEntries(formIds.map((formId, i) => [`f${i}`, formId]));
-  const result = await rows(
+  const result = await rowsWithText(
     connection,
-    `SELECT b.binding_id, b.form_id, f.form_code, f.form_name, b.event_code, b.scope_key, b.mapping_id,
-            b.field_map_json, v.workflow_id, v.workflow_version_id, v.version_no, v.effective_from,
-            v.effective_to, v.config_json, w.workflow_name
+    (
+      text,
+    ) => `SELECT b.binding_id, b.form_id, f.form_code, f.form_name, b.event_code, b.scope_key, b.mapping_id,
+            ${text.FIELD_MAP_JSON}, v.workflow_id, v.workflow_version_id, v.version_no, v.effective_from,
+            v.effective_to, ${text.CONFIG_JSON}, w.workflow_name
        FROM xx_zrv_wf2_bindings b
        JOIN xx_zrv_wf2_forms f ON f.form_id = b.form_id
        JOIN xx_zrv_wf2_workflow_versions v ON v.workflow_version_id = b.workflow_version_id
@@ -538,6 +549,7 @@ export async function publishedBindingsForForms(connection, formIds) {
         AND b.form_id IN (${formIds.map((_, i) => `:f${i}`).join(', ')})`,
     binds,
     BINDING_FETCH,
+    { FIELD_MAP_JSON: 'b.field_map_json', CONFIG_JSON: 'v.config_json' },
   );
   return result.map((row) => ({
     ...mapBinding(row),

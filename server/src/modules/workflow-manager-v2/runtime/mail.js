@@ -103,11 +103,10 @@ export const requesterPeople = (instance) =>
 export async function notifyLevelStarted(
   c,
   mailer,
-  { instance, stage, tasks, fyi = [], accounts },
+  // Every message of the level renders the same template and history: `memo` reads them once.
+  { instance, stage, tasks, fyi = [], accounts, memo = new Map() },
 ) {
   const ids = [];
-  // Every message of the level renders the same template and history: read them once.
-  const memo = new Map();
   for (const task of tasks) {
     const holder = await accounts.findAccount(c, task.holderUserId);
     ids.push(
@@ -117,7 +116,7 @@ export async function notifyLevelStarted(
         event: 'TASK_ASSIGNED',
         key: `task:${task.taskId}:assigned`,
         people: {
-          TASK_ASSIGNEES: [{ userId: task.holderUserId }],
+          TASK_ASSIGNEES: [{ userId: task.holderUserId, email: holder?.email ?? null }],
           REQUESTER: requesterPeople(instance),
         },
         values: { levelName: stage.levelName, assignee: holder?.fullName ?? '', dueAt: task.dueAt },
@@ -261,12 +260,23 @@ export function createMailer({
     }
   }
 
+  /** The active global template of an event, as published now; null when it has none. */
+  async function globalTemplate(c, event, memo) {
+    if (publishedCache && templates.findGlobalVersions) {
+      const versions = await once(memo, 'globals', () => templates.findGlobalVersions(c));
+      const chosen = versions.get(event);
+      if (!chosen) return null;
+      const id = chosen.templateVersionId;
+      return publishedVersion(publishedCache, `template:${id}`, () => templates.findVersion(c, id));
+    }
+    return templates.findGlobalByEvent
+      ? once(memo, `global:${event}`, () => templates.findGlobalByEvent(c, event))
+      : null;
+  }
+
   async function build(c, { instance, event, key, people = {}, values = {}, memo = null }, ids) {
     const overrideSet = new Set(instance.snapshot?.emailOverrides ?? []);
-    const globalTpl =
-      !overrideSet.has(event) && templates.findGlobalByEvent
-        ? await once(memo, `global:${event}`, () => templates.findGlobalByEvent(c, event))
-        : null;
+    const globalTpl = overrideSet.has(event) ? null : await globalTemplate(c, event, memo);
     const pin = instance.snapshot?.emails?.[event];
     let version = globalTpl;
     let templateVersionId = globalTpl?.templateVersionId ?? null;
@@ -324,9 +334,10 @@ export function createMailer({
       }
     }
     const at = clock().toISOString();
-    for (const address of [...new Set(await addressesOf(c, recipients))]) {
+    const addresses = [...new Set(await addressesOf(c, recipients))];
+    const queue = async (address) => {
       try {
-        ids.push(
+        return [
           await repository.insertOutbox(c, {
             instanceId: instance.instanceId,
             eventCode: event,
@@ -338,11 +349,17 @@ export function createMailer({
             html: message.html,
             at,
           }),
-        );
+        ];
       } catch (error) {
         if (!isUniqueViolation(error)) throw error; // already queued by an earlier, identical step
+        return [];
       }
-    }
+    };
+    // Together: one round trip however many people are told.
+    const queued = await Promise.allSettled(addresses.map(queue));
+    ids.push(...queued.flatMap((result) => result.value ?? []));
+    const failed = queued.find((result) => result.status === 'rejected');
+    if (failed) throw failed.reason;
   }
 
   /** Sends queued e-mails after commit. Never throws: failures stay on the row for a retry. */

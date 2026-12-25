@@ -3,7 +3,16 @@ import oracledb from 'oracledb';
 import { EhError } from '../../expenseHub.errors.js';
 import { assertWritable } from '../memory/table.js';
 import { mapOracleError } from './errors.js';
-import { Query, columnName, decodeRow, fetchInfoOf, mergeStatement, selectList } from './query.js';
+import {
+  Query,
+  canReturnRow,
+  columnName,
+  decodeRow,
+  fetchInfoOf,
+  mergeStatement,
+  returningRow,
+  selectList,
+} from './query.js';
 
 /** Longer than any ExpenseHub transaction, shorter than the pool's call timeout (30 s). */
 export const LOCK_WAIT_SECONDS = 15;
@@ -25,6 +34,11 @@ export class OracleContext {
   cache = new Map();
   /** Version of each row when this transaction first read it. */
   seen = new Map();
+  /**
+   * Rows this transaction locked, as they are now, by table and key. Nobody else can change them
+   * until it ends, so asking for one again needs no round trip.
+   */
+  locked = new Map();
 
   constructor({ connection, writable, prefix, now }) {
     this.connection = connection;
@@ -84,7 +98,7 @@ export class OracleTable {
    *   prefix for descending; lock: SELECT … FOR UPDATE until the transaction ends
    */
   async select(where, { order = this.def.key, limit, lock = false } = {}) {
-    if (lock) this.assertWritable();
+    if (lock) this.assertWritable({ changed: null });
     const q = new Query(this.def);
     const condition = where?.(q);
     const sql =
@@ -104,15 +118,21 @@ export class OracleTable {
   }
 
   /**
-   * Rows whose `props` equal `values`, ordered by primary key. Outside a transaction (and for
-   * reference tables always) calls made together become one IN query and repeated calls reuse its
-   * result, so mapping a list of rows does not cost a round trip per row.
+   * Rows whose `props` equal `values`, ordered by primary key. Calls made together become one IN
+   * query, so mapping a list of rows does not cost a round trip per row. Outside a transaction (and
+   * for reference tables always) repeated calls also reuse its result.
    */
   async lookup(props, values) {
-    if (this.ctx.writable && !this.def.reference) {
-      return this.select((q) => props.map((p, i) => q.eq(p, values[i])).join(' AND '));
-    }
     const { cache } = this.ctx;
+    if (this.ctx.writable && !this.def.reference) {
+      const scope = `${this.def.table}:${props.join()}`;
+      const id = JSON.stringify(values.map(String));
+      if (!cache.has(scope)) cache.set(scope, { waiting: null });
+      const entry = cache.get(scope);
+      entry.waiting ??= this.batch(entry, props);
+      entry.waiting.keys.set(id, values);
+      return structuredClone((await entry.waiting.rows).get(id) ?? []);
+    }
     const scope = `${this.def.table}:${props.join()}`;
     if (!cache.has(scope)) cache.set(scope, { found: new Map(), waiting: null });
     const entry = cache.get(scope);
@@ -152,11 +172,25 @@ export class OracleTable {
   async find(key) {
     const values = this.keyOf(key);
     if (values.some((v) => v === null || v === undefined)) return undefined;
+    const locked = this.ctx.locked.get(this.idOf(key));
+    if (locked) return structuredClone(locked);
     return (await this.lookup(this.def.key, values))[0];
   }
 
-  lock(key) {
-    return this.one((q) => this.whereKey(q, key), { lock: true });
+  /** The row, locked until the transaction ends. */
+  async lock(key) {
+    const id = this.idOf(key);
+    if (this.ctx.writable && this.ctx.locked.has(id)) {
+      this.ctx.assertOpen();
+      return structuredClone(this.ctx.locked.get(id));
+    }
+    const row = await this.one((q) => this.whereKey(q, key), { lock: true });
+    if (row) this.ctx.locked.set(id, structuredClone(row));
+    return row;
+  }
+
+  idOf(key) {
+    return `${this.def.table}:${this.keyOf(key).join('|')}`;
   }
 
   all() {
@@ -170,35 +204,78 @@ export class OracleTable {
 
   /** Inserts the given columns (others take their default) and returns the identity, if any. */
   async insert(row) {
-    this.assertWritable();
+    const { sql, binds, identity } = this.insertStatement(row);
+    if (!identity) {
+      await this.ctx.run(sql, binds);
+      return undefined;
+    }
+    const { outBinds } = await this.ctx.run(
+      `${sql} RETURNING ${this.column(identity)} INTO :newId`,
+      {
+        ...binds,
+        newId: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+      },
+    );
+    return outBinds.newId[0];
+  }
+
+  /** Inserts the row and returns it as the database has it. */
+  async insertAndRead(row) {
+    if (!canReturnRow(this.def, row)) {
+      const id = await this.insert(row);
+      return this.one((q) => this.whereKey(q, id ?? row));
+    }
+    const { sql, binds } = this.insertStatement(row);
+    const returned = returningRow(this.def, row);
+    const { outBinds } = await this.ctx.run(sql + returned.sql, { ...binds, ...returned.binds });
+    const inserted = returned.row(outBinds);
+    if (this.def.versioned) this.see(inserted, false);
+    return inserted;
+  }
+
+  insertStatement(row) {
+    this.assertWritable({ changed: null });
     const { identity } = this.def;
     const q = new Query(this.def);
     const fields = definedOf(row).filter(([prop, v]) => prop !== identity || v !== null);
     const names = fields.map(([prop]) => this.column(prop));
     const values = fields.map(([prop, v]) => q.value(prop, v));
-    let sql = `INSERT INTO ${this.name} (${names.join(', ')}) VALUES (${values.join(', ')})`;
-    const binds = q.binds;
-    if (identity) {
-      sql += ` RETURNING ${this.column(identity)} INTO :newId`;
-      binds.newId = { dir: oracledb.BIND_OUT, type: oracledb.NUMBER };
-    }
-    const { outBinds } = await this.ctx.run(sql, binds);
-    return identity ? outBinds.newId[0] : undefined;
+    const sql = `INSERT INTO ${this.name} (${names.join(', ')}) VALUES (${values.join(', ')})`;
+    return { sql, binds: q.binds, identity };
   }
 
   /** Writes the given columns; returns whether a row matched. `extra` adds a condition. */
-  async set(key, patch, { bump = false, extra } = {}) {
-    this.assertWritable();
+  async set(key, patch, options = {}) {
+    const statement = this.updateStatement(key, patch, options);
+    if (!statement) return Boolean(await this.one((q) => this.whereKey(q, key)));
+    return (await this.ctx.run(statement.sql, statement.binds)).rowsAffected > 0;
+  }
+
+  /** Writes the given columns and returns the row as it is now, or undefined if none matched. */
+  async setAndRead(key, patch, options = {}) {
+    if (!canReturnRow(this.def, patch)) {
+      return (await this.set(key, patch, options))
+        ? this.one((q) => this.whereKey(q, key))
+        : undefined;
+    }
+    const { sql, binds } = this.updateStatement(key, patch, options);
+    const returned = returningRow(this.def, patch);
+    const { rowsAffected, outBinds } = await this.ctx.run(sql + returned.sql, {
+      ...binds,
+      ...returned.binds,
+    });
+    return rowsAffected > 0 ? returned.row(outBinds) : undefined;
+  }
+
+  /** Null when the patch changes nothing. */
+  updateStatement(key, patch, { bump = false, extra } = {}) {
+    this.assertWritable({ changed: this.idOf(key) });
     const q = new Query(this.def);
     const sets = definedOf(patch).map(([prop, v]) => `${this.column(prop)} = ${q.value(prop, v)}`);
     if (bump) sets.push(`${this.column('version')} = ${this.column('version')} + 1`);
-    if (sets.length === 0) return Boolean(await this.one((k) => this.whereKey(k, key)));
+    if (sets.length === 0) return null;
     const where = [this.whereKey(q, key), extra?.(q)].filter(Boolean).join(' AND ');
-    const { rowsAffected } = await this.ctx.run(
-      `UPDATE ${this.name} SET ${sets.join(', ')} WHERE ${where}`,
-      q.binds,
-    );
-    return rowsAffected > 0;
+    return { sql: `UPDATE ${this.name} SET ${sets.join(', ')} WHERE ${where}`, binds: q.binds };
   }
 
   /** Refuses a primary key change and drops the key from the patch. */
@@ -239,19 +316,26 @@ export class OracleTable {
   }
 
   see(row, replace) {
-    const id = `${this.def.table}:${this.def.key.map((p) => row[p]).join('|')}`;
+    const id = this.idOf(Object.fromEntries(this.def.key.map((p) => [p, row[p]])));
     if (replace || !this.ctx.seen.has(id)) this.ctx.seen.set(id, row.version);
   }
 
   seenVersion(key) {
-    return this.ctx.seen.get(`${this.def.table}:${this.keyOf(key).join('|')}`);
+    return this.ctx.seen.get(this.idOf(key));
   }
 
-  /** Every write goes through here, so cached reads of the table are dropped first. */
-  assertWritable() {
+  /**
+   * Every write goes through here, so remembered reads of the table are dropped first. `changed`:
+   * the one locked row it changes (null: none); by default any row of the table.
+   */
+  assertWritable({ changed } = {}) {
     assertWritable(this.ctx, this.def.table);
-    for (const scope of this.ctx.cache.keys()) {
-      if (scope.startsWith(`${this.def.table}:`)) this.ctx.cache.delete(scope);
+    const ofTable = (id) => id.startsWith(`${this.def.table}:`);
+    const { cache, locked } = this.ctx;
+    for (const id of [...cache.keys()].filter(ofTable)) cache.delete(id);
+    if (changed) locked.delete(changed);
+    else if (changed === undefined) {
+      for (const id of [...locked.keys()].filter(ofTable)) locked.delete(id);
     }
   }
 }
@@ -284,7 +368,7 @@ export class OracleEntityRepo {
 
   async insert(row, { actorId }) {
     const now = this.ctx.now();
-    const id = await this.table.insert({
+    return this.table.insertAndRead({
       ...row,
       createdAt: now,
       createdBy: actorId,
@@ -292,7 +376,6 @@ export class OracleEntityRepo {
       updatedBy: actorId,
       version: 1,
     });
-    return this.table.one((q) => this.table.whereKey(q, id ?? row));
   }
 
   /**
@@ -304,22 +387,24 @@ export class OracleEntityRepo {
     const fields = table.withoutKey(key, patch);
     for (const prop of AUDIT_KEYS) delete fields[prop];
     const expected = opts.expectedVersion ?? table.seenVersion(key);
-    const updated = await table.set(
+    const wasLocked = this.ctx.locked.has(table.idOf(key));
+    const updated = await table.setAndRead(
       key,
       { ...fields, updatedAt: this.ctx.now(), updatedBy: opts.actorId },
       { bump: true, extra: expected === undefined ? undefined : (q) => q.eq('version', expected) },
     );
-    const row = await table.one((q) => table.whereKey(q, key));
-    if (!row) throw this.notFound(key);
     if (!updated) {
+      const row = await table.one((q) => table.whereKey(q, key));
+      if (!row) throw this.notFound(key);
       throw new EhError(
         'VERSION_CONFLICT',
         `${this.label} was changed by someone else. Reload and try again.`,
         { expected, actual: row.version },
       );
     }
-    table.see(row, true);
-    return row;
+    table.see(updated, true);
+    if (wasLocked) this.ctx.locked.set(table.idOf(key), structuredClone(updated));
+    return updated;
   }
 
   notFound(key) {

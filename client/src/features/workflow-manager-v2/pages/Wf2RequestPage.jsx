@@ -50,11 +50,16 @@ export default function Wf2RequestPage() {
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
   const [viewingAssessmentId, setViewingAssessmentId] = useState(null)
-  const transferred = (message) => {
+  // Every step answers with the request as it is now; it is read again only when it did not.
+  const changed = (outcome) =>
+    outcome?.status === 'success' && outcome.value?.instanceId === instanceId
+      ? request.replace(outcome.value)
+      : request.reload()
+  const transferred = (message, outcome) => {
     setTransfer(null)
     setAsking(false)
     if (message) action.setFeedback({ kind: 'success', message, details: [] })
-    request.reload()
+    changed(outcome)
   }
 
   return (
@@ -123,20 +128,20 @@ export default function Wf2RequestPage() {
                 disabled={action.pending}
                 onClick={async () => {
                   const outcome = await action.run(() => wf2Service.markFyiRead(r.instanceId))
-                  if (outcome.status !== 'ignored') request.reload()
+                  if (outcome.status !== 'ignored') changed(outcome)
                 }}
               >
                 Mark as read
               </button>
             </Callout>
           )}
-          <InformationPanel request={r} action={action} onChanged={() => request.reload()} />
+          <InformationPanel request={r} action={action} onChanged={changed} />
           {r.myTask && (
             <DecisionPanel
               key={`${r.myTask.taskId}:${r.myTask.rowVersion}`}
               task={r.myTask}
               action={action}
-              onDecided={() => request.reload()}
+              onDecided={changed}
               onAsk={() => setAsking(true)}
               onTransfer={() =>
                 setTransfer({
@@ -186,7 +191,7 @@ export default function Wf2RequestPage() {
                 )
                 if (outcome.status !== 'ignored') {
                   setCancelling(false)
-                  request.reload()
+                  changed(outcome)
                 }
               }}
             >
@@ -338,7 +343,7 @@ function DecisionPanel({ task, action, onDecided, onTransfer, onAsk }) {
     )
     setSending(null)
     setConfirming(null)
-    if (outcome.status === 'success' || outcome.status === 'unknown') onDecided()
+    if (outcome.status === 'success' || outcome.status === 'unknown') onDecided(outcome)
   }
 
   return (

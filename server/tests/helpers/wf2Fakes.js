@@ -1006,6 +1006,18 @@ export function installWf2(store) {
         .filter((p) => p.personId === personId)
         .map(resolvedPerson);
     },
+    async supervisorLine(_c, personId) {
+      const line = new Set();
+      for (let next = personId; next !== null && next !== undefined && !line.has(next);) {
+        const person = currentPeople().find((p) => p.personId === next);
+        if (!person) break;
+        line.add(next);
+        next = person.supervisorPersonId;
+      }
+      return currentPeople()
+        .filter((p) => line.has(p.personId))
+        .map(resolvedPerson);
+    },
     async roleMembers(_c, roleCode) {
       return currentPeople()
         .filter((p) => p.userId && (p.roles ?? []).includes(roleCode))
@@ -1214,6 +1226,18 @@ export function installWf2(store) {
       return (
         published.find((item) => item.eventCode === eventCode && item.config?.isGlobal === true) ??
         null
+      );
+    },
+    async findGlobalVersions(_c) {
+      return new Map(
+        [...(await templates.findGlobalPublishedByEvents(_c))].map(([event, item]) => [
+          event,
+          {
+            templateCode: item.templateCode,
+            templateVersionId: item.templateVersionId,
+            isActive: true,
+          },
+        ]),
       );
     },
     async findGlobalPublishedByEvents(_c) {
@@ -1661,6 +1685,21 @@ export function installWf2(store) {
       return t()
         .tasks.filter((x) => x.instanceId === instanceId)
         .map(taskView);
+    },
+    async lockRequestOfTask(_c, taskId) {
+      const task = t().tasks.find((x) => x.taskId === String(taskId));
+      const i = task && t().instances.find((x) => x.instanceId === task.instanceId);
+      return i ? requestView(i) : null;
+    },
+    async findProgress(_c, instanceId) {
+      const of = (list) => list.filter((x) => x.instanceId === instanceId);
+      return {
+        stages: of(t().stages)
+          .sort((a, b) => a.stageNo - b.stageNo)
+          .map((x) => structuredClone(x)),
+        tasks: of(t().tasks).map(taskView),
+        openRfis: of(t().rfis ?? []).filter((r) => r.status === 'OPEN').length,
+      };
     },
     async findTask(_c, taskId) {
       const task = t().tasks.find((x) => x.taskId === taskId);

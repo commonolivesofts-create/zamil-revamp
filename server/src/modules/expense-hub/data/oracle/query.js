@@ -42,6 +42,13 @@ const TYPES = {
   clob: { db: oracledb.CLOB, lob: true },
 };
 
+/** Longer text needs a temporary LOB, which costs three more round trips. */
+const MAX_TEXT_BYTES = 32767;
+const isShortText = (val) =>
+  val === null || (typeof val === 'string' && Buffer.byteLength(val, 'utf8') <= MAX_TEXT_BYTES);
+/** Room for any VARCHAR2(4000 CHAR) column in RETURNING. */
+const RETURNED_TEXT_BYTES = 16000;
+
 function columnOf(def, prop) {
   if (!Object.hasOwn(def.columns, prop)) throw new Error(`Unknown column ${def.table}.${prop}`);
   return def.columns[prop];
@@ -63,6 +70,48 @@ export function selectList(def) {
 export function fetchInfoOf(def) {
   const lobs = Object.entries(def.columns).filter(([, { type }]) => TYPES[type].lob);
   return Object.fromEntries(lobs.map(([prop]) => [prop, { type: oracledb.STRING }]));
+}
+
+/**
+ * Whether a write can return the row it wrote. RETURNING cannot fetch a LOB as text, so the LOB
+ * columns must be among the `written` values.
+ */
+export const canReturnRow = (def, written) =>
+  Object.entries(def.columns).every(
+    ([prop, { type }]) => !TYPES[type].lob || written[prop] !== undefined,
+  );
+
+/**
+ * `RETURNING … INTO …` for the row a statement writes, as the select list reads it; row() decodes
+ * the result. LOB columns come from the `written` values.
+ */
+export function returningRow(def, written) {
+  const columns = Object.entries(def.columns).filter(([, { type }]) => !TYPES[type].lob);
+  const lobs = Object.entries(def.columns)
+    .filter(([, { type }]) => TYPES[type].lob)
+    .map(([prop, { type }]) => [prop, encode(TYPES[type], written[prop])]);
+  const nameOf = (i) => `r${i + 1}`;
+  return {
+    sql:
+      ` RETURNING ${columns.map(([, { name, type }]) => TYPES[type].select?.(name) ?? name).join(', ')}` +
+      ` INTO ${columns.map((_, i) => `:${nameOf(i)}`).join(', ')}`,
+    binds: Object.fromEntries(
+      columns.map(([, { type }], i) => [
+        nameOf(i),
+        TYPES[type].db === oracledb.NUMBER
+          ? { dir: oracledb.BIND_OUT, type: oracledb.NUMBER }
+          : { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: RETURNED_TEXT_BYTES },
+      ]),
+    ),
+    row: (outBinds) =>
+      decodeRow(
+        def,
+        Object.fromEntries([
+          ...lobs,
+          ...columns.map(([prop], i) => [prop, outBinds[nameOf(i)]?.[0]]),
+        ]),
+      ),
+  };
 }
 
 export function decodeRow(def, raw) {
@@ -88,8 +137,7 @@ export class Query {
     const type = TYPES[columnOf(this.#def, prop).type];
     const name = `b${(this.#count += 1)}`;
     const val = encode(type, value);
-    // A null LOB is a plain null: the driver would otherwise create a temporary LOB for it.
-    this.binds[name] = { val, type: type.lob && val === null ? oracledb.STRING : type.db };
+    this.binds[name] = { val, type: type.lob && isShortText(val) ? oracledb.STRING : type.db };
     return type.bind ? type.bind(`:${name}`) : `:${name}`;
   }
 

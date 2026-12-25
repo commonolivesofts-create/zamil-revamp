@@ -406,6 +406,7 @@ describe('V2 form contract', () => {
         isLast: false,
         approverUserIds: [f.users.mahmood.userId],
         actorUserId: f.users.zaid.userId,
+        actorEmployeeNumber: null,
       },
       {
         ...common,
@@ -414,6 +415,7 @@ describe('V2 form contract', () => {
         isLast: true, // the third level is skipped: the chain of managers ended
         approverUserIds: [f.users.bader.userId],
         actorUserId: f.users.mahmood.userId,
+        actorEmployeeNumber: f.users.mahmood.employeeNumber,
       },
     ]);
     const skipped = f.wf2.state().actions.find((a) => a.actionCode === 'STAGE_SKIPPED');

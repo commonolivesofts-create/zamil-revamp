@@ -110,15 +110,20 @@ export class ReportService {
     return report;
   }
 
-  detail(auth, reportId) {
-    const { workflow } = this.deps;
-    return this.deps.data.read(async (r) => {
-      const report = await this.getVisible(r, auth, reportId);
-      const live = await workflow.isLive(r);
+  /**
+   * The claim page. Once the claim is known to be visible, its own data and its approval are read
+   * side by side, each on its own connection; neither waits for the other while it holds one.
+   */
+  async detail(auth, reportId) {
+    const { data, workflow } = this.deps;
+    const report = await data.read((r) => this.getVisible(r, auth, reportId));
+    const [compose, live, requests] = await Promise.all([
+      data.read((r) => reportDetail(r, report)),
+      data.read((r) => workflow.isLive(r)),
       // The number is given at the first submission, so without one there is no request to read.
-      const requests = report.reportNumber === null ? [] : await workflow.history(r, reportId);
-      return reportDetail(r, report, auth, workflowDto(requests, { live, userId: auth.userId }));
-    });
+      report.reportNumber === null ? [] : data.read((r) => workflow.history(r, reportId)),
+    ]);
+    return compose(auth, workflowDto(requests, { live, userId: auth.userId }));
   }
 
   // ─── Draft ────────────────────────────────────────────────────────────────
@@ -285,32 +290,46 @@ export class ReportService {
 
       // FR-REP-03: the server re-checks every line; any BLOCK stops the submit. Violations are
       // refreshed and then frozen (DRD EH_POLICY_VIOLATIONS).
+      // The lines are checked side by side, then written together: a long claim costs hardly more
+      // round trips than a short one.
+      const evaluated = await Promise.all(
+        lines.map(async (line) =>
+          evaluateExpense(r, personId, await this.inputOf(r, line), {
+            today,
+            expenseId: line.expenseId,
+          }),
+        ),
+      );
       const blocked = [];
-      for (const line of lines) {
-        const e = await evaluateExpense(r, personId, await this.inputOf(r, line), {
-          today,
-          expenseId: line.expenseId,
-        });
-        await r.policyViolations.replaceForExpense(
-          line.expenseId,
-          e.output.results
-            .filter((x) => x.level !== 'PASS')
-            .map((x) => ({
-              ruleCode: x.rule,
-              level: x.level,
-              message: x.message,
-            })),
+      const writes = [];
+      let adjusted = false;
+      for (const [i, line] of lines.entries()) {
+        const e = evaluated[i];
+        writes.push(
+          r.policyViolations.replaceForExpense(
+            line.expenseId,
+            e.output.results
+              .filter((x) => x.level !== 'PASS')
+              .map((x) => ({
+                ruleCode: x.rule,
+                level: x.level,
+                message: x.message,
+              })),
+          ),
         );
         // A new submission is audited afresh: earlier audit adjustments are undone (FR-REP-04).
         if (e.output.level !== line.policyLevel || line.approvedAmountSar !== line.amountSar) {
-          await r.expenses.update(
-            line.expenseId,
-            {
-              policyLevel: e.output.level,
-              approvedAmountSar: line.amountSar,
-              adjustmentReason: null,
-            },
-            { actorId: personId },
+          adjusted = true;
+          writes.push(
+            r.expenses.update(
+              line.expenseId,
+              {
+                policyLevel: e.output.level,
+                approvedAmountSar: line.amountSar,
+                adjustmentReason: null,
+              },
+              { actorId: personId },
+            ),
           );
         }
         if (e.output.level === 'BLOCK') {
@@ -321,13 +340,14 @@ export class ReportService {
           });
         }
       }
+      await Promise.all(writes);
       if (blocked.length) {
         throw new EhError('POLICY_BLOCK', 'Fix the blocked expenses before submitting.', {
           lines: blocked,
         });
       }
 
-      report = await recalcTotals(r, reportId, personId);
+      report = await recalcTotals(r, reportId, personId, adjusted ? null : lines);
       // OQ-19 proposal: EH-<BU>-<YYYY>-<6 digits>, gap-free, kept on resubmission.
       let reportNumber = report.reportNumber;
       if (!reportNumber) {

@@ -214,17 +214,16 @@ class Expenses extends OracleEntityRepo {
   }
   async findPossibleDuplicates(query) {
     const plain = (merchant) => (merchant ?? '').trim().toLowerCase();
-    const rows = await this.table.select(
-      (q) =>
-        `${q.eq('personId', query.personId)} AND ${q.eq('expenseDate', query.expenseDate)} AND ` +
-        q.eq('amountSar', query.amountSar),
+    const rows = await this.table.lookup(
+      ['personId', 'expenseDate', 'amountSar'],
+      [query.personId, query.expenseDate, query.amountSar],
     );
     return rows.filter(
       (r) => r.expenseId !== query.excludeExpenseId && plain(r.merchant) === plain(query.merchant),
     );
   }
   async findByReceiptHash(sha256) {
-    return this.table.select((q) => q.eq('receiptHash', sha256));
+    return this.table.lookup(['receiptHash'], [sha256]);
   }
   async delete(expenseId) {
     await this.table.remove(expenseId, this.label);
@@ -239,11 +238,12 @@ class PolicyViolations extends OracleLogRepo {
     return this.table.lookup(['expenseId'], [expenseId]);
   }
   async replaceForExpense(expenseId, rows) {
-    await this.table.deleteWhere((q) => q.eq('expenseId', expenseId));
     const createdAt = this.ctx.now();
-    const out = [];
-    for (const row of rows) out.push(await this.add({ ...row, expenseId, createdAt }));
-    return out;
+    const [, ...added] = await Promise.all([
+      this.table.deleteWhere((q) => q.eq('expenseId', expenseId)),
+      ...rows.map((row) => this.add({ ...row, expenseId, createdAt })),
+    ]);
+    return added;
   }
 }
 

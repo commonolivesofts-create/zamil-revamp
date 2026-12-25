@@ -114,7 +114,11 @@ function translate(sql) {
   return expressions(sql)
     .replace(/ FOR UPDATE WAIT \d+$/, '')
     .replace(/ FETCH FIRST (:\w+) ROWS ONLY$/, ' LIMIT $1')
-    .replace(/ RETURNING \w+ INTO :newId$/, '')
+    .replace(/ RETURNING (.+) INTO ([:\w, ]+)$/, (_, columns, names) => {
+      const binds = names.split(', ');
+      const list = columns.split(/, (?![^(]*\))/);
+      return ` RETURNING ${list.map((c, i) => `${c} AS ${binds[i].slice(1)}`).join(', ')}`;
+    })
     .replace(/ FROM dual$/i, '');
 }
 
@@ -148,7 +152,8 @@ function bindsFor(sql, binds) {
     assert.ok(value !== undefined && !Number.isNaN(value), `bind ${name}`);
     out[name] = value === '' ? null : value; // as Oracle stores it
   }
-  const used = new Set([...sql.matchAll(/:(\w+)/g)].map((m) => m[1]));
+  const text = sql.replace(/ RETURNING .+$/, '');
+  const used = new Set([...text.matchAll(/:(\w+)/g)].map((m) => m[1]));
   assert.deepEqual([...used].sort(), Object.keys(out).sort(), `binds of ${sql}`);
   return out;
 }
@@ -158,35 +163,64 @@ export function createSqliteOracle({ clock, schema = null } = {}) {
   const db = new DatabaseSync(':memory:');
   createSchema(db);
   const statements = [];
-  const send = (oracleSql, bindSets, many) => {
+  const send = (oracleSql, bindSets) => {
     const text = schema ? oracleSql.replaceAll(`${schema}.EH_`, 'EH_') : oracleSql;
     const sql = translate(text);
     try {
       const statement = db.prepare(sql);
       if (/^SELECT/.test(sql)) return { rows: statement.all(bindsFor(sql, bindSets[0])) };
-      let rowsAffected = 0;
-      let last;
-      for (const binds of bindSets) {
-        last = statement.run(bindsFor(sql, binds));
-        rowsAffected += Number(last.changes);
+      if (/ RETURNING /.test(sql)) {
+        const rows = statement.all(bindsFor(sql, bindSets[0]));
+        const names = Object.keys(bindSets[0]).filter((n) => bindSets[0][n]?.dir !== undefined);
+        const outBinds = Object.fromEntries(names.map((n) => [n, rows.map((row) => row[n])]));
+        return { rowsAffected: rows.length, outBinds };
       }
-      return {
-        rowsAffected,
-        ...(many ? {} : { outBinds: { newId: [Number(last.lastInsertRowid)] } }),
-      };
+      let rowsAffected = 0;
+      for (const binds of bindSets)
+        rowsAffected += Number(statement.run(bindsFor(sql, binds)).changes);
+      return { rowsAffected };
     } catch (error) {
       if (error.code !== 'ERR_SQLITE_ERROR') throw error;
       throw toOracleError(error);
     }
   };
+  /** Several writes sent as one PL/SQL block (database/writeBatch.js): all of them or none. */
+  const block = (text, binds) => {
+    const outBinds = {};
+    db.exec('SAVEPOINT block');
+    try {
+      const body = text.slice('BEGIN\n'.length, -'\nEND;'.length);
+      for (const [, sql, i] of body.matchAll(/([\s\S]+?);\n:n(\d+) := SQL%ROWCOUNT;(?:\n|$)/g)) {
+        const prefix = `s${i}_`;
+        const own = Object.entries(binds).filter(([name]) => name.startsWith(prefix));
+        const statement = {
+          sql: sql.replaceAll(`:${prefix}`, ':'),
+          binds: Object.fromEntries(own.map(([name, bind]) => [name.slice(prefix.length), bind])),
+        };
+        statements.push({ ...statement, options: {} });
+        const result = send(statement.sql, [statement.binds]);
+        outBinds[`n${i}`] = result.rowsAffected;
+        for (const [name, [value]] of Object.entries(result.outBinds ?? {})) {
+          outBinds[prefix + name] = value ?? null;
+        }
+      }
+      return { outBinds };
+    } catch (error) {
+      db.exec('ROLLBACK TO block');
+      throw error;
+    } finally {
+      db.exec('RELEASE block');
+    }
+  };
   const connection = {
     async execute(sql, binds = {}, options = {}) {
+      if (/^BEGIN\n/.test(sql)) return block(sql, binds);
       statements.push({ sql, binds, options });
-      return send(sql, [binds], false);
+      return send(sql, [binds]);
     },
     async executeMany(sql, rows, options = {}) {
       statements.push({ sql, binds: rows, options });
-      return send(sql, rows, true);
+      return send(sql, rows);
     },
   };
 

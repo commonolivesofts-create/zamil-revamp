@@ -11,20 +11,22 @@ import { nextStage } from '../runtime/decisionModel.js';
  *   {
  *     formCode: 'PERSONNEL_REQUISITION',
  *     // Is this user allowed to open this record under the form's own record/organization rules?
- *     canView: async (connection, { userId, recordKey }) => boolean,
+ *     // `employeeNumber` is the user's (null when unknown).
+ *     canView: async (connection, { userId, employeeNumber, recordKey }) => boolean,
  *     // Apply a workflow outcome to the form's own status (inside V2's transaction).
  *     // status is one of IN_PROCESS, APPROVED, REJECTED, RETURNED, CANCELLED, WITHDRAWN.
  *     // WITHDRAWN (the requester pulled the request back) must make the record editable again
  *     // (its Draft value), whatever value the form keeps for an administrator's CANCELLED.
+ *     // `actorEmployeeNumber` saves a look-up; it is null where V2 does not know it.
  *     // `comment` is the reason given with a decision, withdrawal or cancellation, else null.
  *     applyStatus: async (connection,
- *       { recordKey, status, actorUserId, cycleNo, instanceId, comment }) => void,
+ *       { recordKey, status, actorUserId, actorEmployeeNumber, cycleNo, instanceId, comment }) => void,
  *     // Optional. A level has just started, in the same transaction: at submission after
  *     // IN_PROCESS was applied, and when a decision starts the next level. `isLast`: no level
  *     // follows it. `approverUserIds`: the approvers the level names, before any delegation.
  *     // Like applyStatus, an error undoes the whole step.
  *     onLevelStarted: async (connection, { recordKey, instanceId, cycleNo, levelId, levelName,
- *       isLast, approverUserIds, actorUserId }) => void,
+ *       isLast, approverUserIds, actorUserId, actorEmployeeNumber }) => void,
  *   }
  *
  * Runtime execution is switched on per form (Go live) only when its handler — its own, or the
@@ -85,7 +87,7 @@ export const formHandlerRegistry = createFormHandlerRegistry([]);
 export async function levelStarted(
   c,
   handler,
-  { recordKey, instance, stages, stage, tasks, actorUserId },
+  { recordKey, instance, stages, stage, tasks, actorUserId, actorEmployeeNumber = null },
 ) {
   await handler?.onLevelStarted?.(c, {
     recordKey,
@@ -97,6 +99,7 @@ export async function levelStarted(
     isLast: nextStage(stages, stage.stageNo) === null,
     approverUserIds: [...new Set(tasks.map((task) => task.originalUserId))],
     actorUserId,
+    actorEmployeeNumber,
   });
 }
 

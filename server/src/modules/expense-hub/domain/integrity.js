@@ -29,21 +29,24 @@ export async function lockReport(repos, reportId) {
 export async function transitionReport(repos, reportId, to, actorId, options = {}) {
   const report = await lockReport(repos, reportId);
   assertTransition('REPORT', report.status, to);
-  const updated = await repos.reports.update(
-    reportId,
-    { ...options.patch, status: to },
-    { actorId, expectedVersion: report.version },
-  );
-  await repos.reportHistory.append({
-    entityType: 'REPORT',
-    entityId: reportId,
-    at: options.at,
-    actorId,
-    action: options.action ?? `STATUS_${to}`,
-    fromStatus: report.status,
-    toStatus: to,
-    detail: options.detail ?? null,
-  });
+  // Together: one round trip. When the update is refused, the transaction undoes both.
+  const [updated] = await Promise.all([
+    repos.reports.update(
+      reportId,
+      { ...options.patch, status: to },
+      { actorId, expectedVersion: report.version },
+    ),
+    repos.reportHistory.append({
+      entityType: 'REPORT',
+      entityId: reportId,
+      at: options.at,
+      actorId,
+      action: options.action ?? `STATUS_${to}`,
+      fromStatus: report.status,
+      toStatus: to,
+      detail: options.detail ?? null,
+    }),
+  ]);
   return updated;
 }
 
@@ -91,10 +94,12 @@ export async function recordAuditOutcome(repos, reportId, auditorId, outcome, { 
     actedAt: at,
   };
   return audit
-    ? repos.audits.update(audit.auditId, fields, {
-        actorId: auditorId,
-        expectedVersion: audit.version,
-      })
+    ? repos.audits.update(
+        audit.auditId,
+        // Written as it is: the store can then return the whole row without reading it again.
+        { reasons: audit.reasons, ...fields },
+        { actorId: auditorId, expectedVersion: audit.version },
+      )
     : repos.audits.insert({ reportId, reasons: [], ...fields }, { actorId: auditorId });
 }
 

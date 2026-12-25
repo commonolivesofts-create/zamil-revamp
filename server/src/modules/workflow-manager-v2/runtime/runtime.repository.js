@@ -1,5 +1,5 @@
 import oracledb from 'oracledb';
-import { idOut, iso, rows, userName, UTC_NOW } from '../forms/forms.repository.js';
+import { idOut, iso, rows, rowsWithText, userName, UTC_NOW } from '../forms/forms.repository.js';
 
 /*
  * Runtime tables (docs/db/migrations/2026-11-26-wf2-runtime-schema/): instances (cycles), stages,
@@ -262,8 +262,8 @@ const INSTANCE_FETCH = {
   MAPPING_ID: ID,
   REQUESTER_USER_ID: ID,
   SUBMITTED_BY: ID,
-  SNAPSHOT_JSON: CLOB,
 };
+const SNAPSHOT = { SNAPSHOT_JSON: 'i.snapshot_json' };
 const INSTANCE_COLUMNS = `i.instance_id, i.form_id, f.form_code, f.form_name, f.detail_route,
        i.cycle_no, i.event_code, i.status, i.previous_instance_id, i.workflow_version_id,
        i.mapping_id, i.route_id, i.current_stage_no, i.record_reference, i.record_key_json,
@@ -300,22 +300,47 @@ const mapInstance = (i, { snapshot = true } = {}) => ({
 
 /** One request (cycle); `forUpdate` locks it so decisions on it run one at a time. */
 export async function findRequest(connection, instanceId, { forUpdate = false } = {}) {
-  if (forUpdate) {
-    await connection.execute(
-      'SELECT instance_id FROM xx_zrv_wf2_instances WHERE instance_id = :instanceId FOR UPDATE WAIT 5',
-      { instanceId },
-    );
-  }
-  const [row] = await rows(
+  return oneRequest(connection, 'i.instance_id = :instanceId', { instanceId }, forUpdate);
+}
+
+/** The request a task belongs to, locked, so decisions on it run one at a time. */
+export async function lockRequestOfTask(connection, taskId) {
+  return oneRequest(
     connection,
-    `SELECT ${INSTANCE_COLUMNS}, i.snapshot_json
+    'i.instance_id = (SELECT k.instance_id FROM xx_zrv_wf2_tasks k WHERE k.task_id = :taskId)',
+    { taskId },
+    true,
+  );
+}
+
+// Waiting for the lock and reading are one statement: when the row changed while it waited, Oracle
+// runs the query again, so what is returned is always the locked state.
+async function oneRequest(connection, where, binds, forUpdate) {
+  const [row] = await rowsWithText(
+    connection,
+    (text) => `SELECT ${INSTANCE_COLUMNS}, ${text.SNAPSHOT_JSON}
        FROM xx_zrv_wf2_instances i JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
-      WHERE i.instance_id = :instanceId`,
-    { instanceId },
+      WHERE ${where}${forUpdate ? ' FOR UPDATE OF i.instance_id WAIT 5' : ''}`,
+    binds,
     INSTANCE_FETCH,
+    SNAPSHOT,
   );
   return row ? mapInstance(row) : null;
 }
+
+const mapStage = (s) => ({
+  stageId: s.STAGE_ID,
+  stageNo: s.STAGE_NO,
+  iterationNo: s.ITERATION_NO,
+  levelId: s.LEVEL_ID,
+  levelName: s.LEVEL_NAME,
+  mode: s.APPROVAL_MODE,
+  quorum: s.QUORUM ?? null,
+  status: s.STATUS,
+  activatedAt: iso(s.ACTIVATED_AT),
+  completedAt: iso(s.COMPLETED_AT),
+  rowVersion: s.ROW_VERSION,
+});
 
 export async function listStages(connection, instanceId) {
   const result = await rows(
@@ -326,19 +351,7 @@ export async function listStages(connection, instanceId) {
     { instanceId },
     { STAGE_ID: ID },
   );
-  return result.map((s) => ({
-    stageId: s.STAGE_ID,
-    stageNo: s.STAGE_NO,
-    iterationNo: s.ITERATION_NO,
-    levelId: s.LEVEL_ID,
-    levelName: s.LEVEL_NAME,
-    mode: s.APPROVAL_MODE,
-    quorum: s.QUORUM ?? null,
-    status: s.STATUS,
-    activatedAt: iso(s.ACTIVATED_AT),
-    completedAt: iso(s.COMPLETED_AT),
-    rowVersion: s.ROW_VERSION,
-  }));
+  return result.map(mapStage);
 }
 
 const TASK_COLUMNS = `t.task_id, t.instance_id, t.stage_id, t.original_user_id, t.original_number,
@@ -390,6 +403,49 @@ export async function listTasks(connection, instanceId) {
   return result.map(mapTask);
 }
 
+/**
+ * Where a request stands, in one round trip: its stages and tasks (as listStages and listTasks
+ * return them) and how many requests for information are open.
+ */
+export async function findProgress(connection, instanceId) {
+  const result = await rows(
+    connection,
+    `SELECT ${TASK_COLUMNS}, s.stage_id AS s_stage_id, s.stage_no, s.iteration_no, s.level_id,
+            s.level_name, s.approval_mode, s.quorum, s.status AS s_status, s.activated_at,
+            s.completed_at AS s_completed_at, s.row_version AS s_row_version,
+            (SELECT COUNT(*) FROM xx_zrv_wf2_rfis r
+              WHERE r.instance_id = s.instance_id AND r.status = 'OPEN') AS open_rfis
+       FROM xx_zrv_wf2_stages s
+       LEFT JOIN xx_zrv_wf2_tasks t ON t.stage_id = s.stage_id
+      WHERE s.instance_id = :instanceId
+      ORDER BY s.stage_no, s.iteration_no, t.task_id`,
+    { instanceId },
+    { ...TASK_FETCH, S_STAGE_ID: ID },
+  );
+  const stages = new Map();
+  for (const row of result) {
+    if (stages.has(row.S_STAGE_ID)) continue;
+    stages.set(
+      row.S_STAGE_ID,
+      mapStage({
+        ...row,
+        STAGE_ID: row.S_STAGE_ID,
+        STATUS: row.S_STATUS,
+        COMPLETED_AT: row.S_COMPLETED_AT,
+        ROW_VERSION: row.S_ROW_VERSION,
+      }),
+    );
+  }
+  return {
+    stages: [...stages.values()],
+    tasks: result
+      .filter((row) => row.TASK_ID !== null)
+      .map(mapTask)
+      .sort((a, b) => a.taskId - b.taskId),
+    openRfis: result[0]?.OPEN_RFIS ?? 0,
+  };
+}
+
 export async function findTask(connection, taskId) {
   const [row] = await rows(
     connection,
@@ -438,22 +494,24 @@ export async function listActions(connection, instanceId) {
 
 /** Every cycle of a record with its stages, tasks and history (oldest cycle first). */
 export async function recordTimeline(connection, formId, keyHash) {
-  const instances = await rows(
+  const instances = await rowsWithText(
     connection,
-    `SELECT ${INSTANCE_COLUMNS}, i.snapshot_json
+    (text) => `SELECT ${INSTANCE_COLUMNS}, ${text.SNAPSHOT_JSON}
        FROM xx_zrv_wf2_instances i JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
       WHERE i.form_id = :formId AND i.record_key_hash = :keyHash
       ORDER BY i.cycle_no`,
     { formId, keyHash },
     INSTANCE_FETCH,
+    SNAPSHOT,
   );
   const cycles = [];
   for (const row of instances) {
     const instance = mapInstance(row);
+    const { stages, tasks } = await findProgress(connection, instance.instanceId);
     cycles.push({
       ...instance,
-      stages: await listStages(connection, instance.instanceId),
-      tasks: await listTasks(connection, instance.instanceId),
+      stages,
+      tasks,
       actions: await listActions(connection, instance.instanceId),
     });
   }

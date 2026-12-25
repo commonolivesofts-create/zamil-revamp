@@ -13,6 +13,7 @@ import {
   withConnection as mainWithConnection,
   withTransaction as mainWithTransaction,
 } from '../../../../database/oracle.js';
+import { batchWrites } from '../../../../database/writeBatch.js';
 import { createOracleRepos } from './repos.js';
 import { ownerPrefix } from './schema.js';
 import { OracleContext } from './table.js';
@@ -35,7 +36,9 @@ export function createOracleDataLayer({ db = {}, schema = null, clock = () => ne
     const ctx = active.getStore();
     return ctx && !ctx.closed ? ctx : undefined;
   };
-  const run = async (connection, writable, fn) => {
+  const run = async (opened, writable, fn) => {
+    // Writes a service issues together go to the database in one round trip.
+    const connection = writable ? batchWrites(opened) : opened;
     const ctx = new OracleContext({ connection, writable, prefix, now });
     try {
       return await active.run(ctx, () => fn(createOracleRepos(ctx)));

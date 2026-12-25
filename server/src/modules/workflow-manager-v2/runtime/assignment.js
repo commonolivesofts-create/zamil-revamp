@@ -13,6 +13,9 @@ import { applyDelegation } from '../delegations/delegationModel.js';
  *     where the level keeps them out) is ignored too;
  *   - delegations never move tasks that already exist.
  */
+export const liveRules = (c, delegations, tasks) =>
+  tasks.length && delegations ? delegations.liveDelegations(c) : [];
+
 export async function assignTasks(
   c,
   {
@@ -26,15 +29,17 @@ export async function assignTasks(
     workflowId,
     at,
     mayHold = () => true,
+    // The live delegation rules, when the caller has read them (liveRules).
+    rules = null,
   },
 ) {
   const stamp = at.toISOString();
-  const rules = tasks.length && delegations ? await delegations.liveDelegations(c) : [];
-  const created = [];
+  const live = rules ?? (await liveRules(c, delegations, tasks));
+  const assigned = [];
   for (const planned of tasks) {
     let task = planned;
-    const applied = rules.length
-      ? applyDelegation(rules, planned.originalUserId, { formId, workflowId, at })
+    const applied = live.length
+      ? applyDelegation(live, planned.originalUserId, { formId, workflowId, at })
       : null;
     const holder = applied ? await delegations.findAccount(c, applied.holderUserId) : null;
     if (holder && mayHold(holder)) {
@@ -46,12 +51,17 @@ export async function assignTasks(
         allowedActions: planned.allowedActions.filter((a) => applied.allowedActions.includes(a)),
       };
     }
-    const taskId = await repository.insertTask(c, {
-      instanceId,
-      stageId,
-      ...task,
-      assignedAt: stamp,
-    });
+    assigned.push({ planned, task, applied });
+  }
+  // Together: one round trip however many people the level has.
+  const taskIds = await Promise.all(
+    assigned.map(({ task }) =>
+      repository.insertTask(c, { instanceId, stageId, ...task, assignedAt: stamp }),
+    ),
+  );
+  const created = [];
+  for (const [i, { planned, task, applied }] of assigned.entries()) {
+    const taskId = taskIds[i];
     await history({
       stageId,
       taskId,

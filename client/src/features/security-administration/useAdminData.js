@@ -20,7 +20,9 @@ import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 // different key (another user, role or filter) is never shown unless the caller
 // opts in with `keepPreviousData` (reports and dashboards keep their rows while
 // a filter, sort, page or refresh loads, with `refreshing` marked true).
-// Returns { status: idle | loading | ready | error, data, error, refreshing, reload }.
+// Returns { status: idle | loading | ready | error, data, error, refreshing, reload, replace }.
+// `replace(data)` shows data the server has just returned for this key (the answer to a change), so
+// it need not be read again; a load still under way is dropped, because it may be older.
 export function useResource(
   key,
   load,
@@ -78,14 +80,23 @@ export function useResource(
 
   const reload = useCallback(() => setVersion((value) => value + 1), [])
 
+  const replace = useCallback(
+    (data) => {
+      if (requestKey === null) return
+      request.cancel()
+      setResult({ base: key, requestKey, status: 'ready', data, error: null })
+    },
+    [key, requestKey, request],
+  )
+
   useEffect(() => subscribeApiRetry(reload), [reload])
 
   if (requestKey === null)
-    return { status: 'idle', data: null, error: null, refreshing: false, reload, resourceKey: key }
+    return { status: 'idle', data: null, error: null, refreshing: false, reload, replace, resourceKey: key }
   if (result.requestKey === requestKey)
-    return { ...result, refreshing: false, reload, resourceKey: key }
+    return { ...result, refreshing: false, reload, replace, resourceKey: key }
   if (result.base === key && result.status === 'ready')
-    return { ...result, refreshing: true, reload, resourceKey: key }
+    return { ...result, refreshing: true, reload, replace, resourceKey: key }
   if (result.base === key && preserveDataOnError && result.data !== null)
     return {
       ...result,
@@ -93,6 +104,7 @@ export function useResource(
       error: null,
       refreshing: true,
       reload,
+      replace,
       resourceKey: key,
     }
   // Opt-in: keep the last rows/cards visible while a different query key loads.
@@ -104,9 +116,10 @@ export function useResource(
       refreshing: true,
       stale: true,
       reload,
+      replace,
       resourceKey: key,
     }
-  return { status: 'loading', data: null, error: null, refreshing: false, reload, resourceKey: key }
+  return { status: 'loading', data: null, error: null, refreshing: false, reload, replace, resourceKey: key }
 }
 
 // Runs one state-changing operation at a time and reports its outcome.

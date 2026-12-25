@@ -405,11 +405,30 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
       if (!answers.has(key)) answers.set(key, repository[name](c, value));
       return answers.get(key);
     };
+    // Levels climb the line of supervisors one by one: the whole line is read at the first step.
+    const climbing = async (c, personId) => {
+      const line = await repository.supervisorLine(c, personId);
+      const key = (id) => `employeesByPersonId:${id}`;
+      for (const { personId: id } of line) {
+        if (String(id) !== String(personId) && !answers.has(key(id))) {
+          answers.set(
+            key(id),
+            line.filter((person) => person.personId === id),
+          );
+        }
+      }
+      return line.filter((person) => String(person.personId) === String(personId));
+    };
+    const byPersonId = (c, personId) => {
+      const key = `employeesByPersonId:${personId}`;
+      if (!answers.has(key)) answers.set(key, climbing(c, personId));
+      return answers.get(key);
+    };
     return createResolverEngine({
       repository: {
         ...repository,
         employeesByNumber: once('employeesByNumber'),
-        employeesByPersonId: once('employeesByPersonId'),
+        employeesByPersonId: repository.supervisorLine ? byPersonId : once('employeesByPersonId'),
       },
     });
   }
