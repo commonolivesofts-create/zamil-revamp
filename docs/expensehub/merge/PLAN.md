@@ -59,11 +59,12 @@ that folder's `demo-data.json` and `mock-fusion.json` together to start again.
 
 ## Cutover checklist
 
-Commands are from `server/`. **On TEST, steps 1–5 were done on 25 Dec 2026**, before E5 and E6 changed: 29 tables, 7 triggers
-and the four roles exist and the contract passed. After the change only `20261225_role_business_units` has run on TEST. Still to
-do there: register `EXPENSE_HUB.AUDIT:MANAGE`, run the roles script again, copy the assignments
-(`20261225_expensehub_central_access/01`), drop the five unused tables (`02`) and set up the workflow
-(step 5). The setup (39 options, 5 approval and 5 audit
+Commands are from `server/`. **On TEST, steps 1–5 are done (25 Dec 2026)**, including the change
+to Workflow Manager V2 and Security Administration: `EXPENSE_HUB.AUDIT:MANAGE` is registered, the five roles have their
+permissions, 1653 is the finance approver and 2502 the accountant for AAP and PKG, the five old tables and four
+options are gone, and `EXPENSE_CLAIM` is live. The preflight passes with nothing open. A simulated claim
+of each of the 19 active accounts finds every approver except for 2395 and 2406, whose managers (2457, 2515; 2223)
+have no account. No real claim has been sent yet. The setup (39 options, 5 approval and 5 audit
 rules), 8 expense types, 170 people and 5 approver assignments were loaded once from the standalone
 app's `storage/dev-data.json`, with IPP / FPP written as AAP / PKG.
 The same file gave the chart of accounts (383 values) and 111 exchange rates up to 15 Oct 2026.

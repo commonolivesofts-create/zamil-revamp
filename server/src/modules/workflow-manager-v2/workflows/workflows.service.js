@@ -444,6 +444,13 @@ export function createWorkflowsService({
       scopeValue: null,
     };
     let values = typed ? { ...typed } : {};
+    if (typed) {
+      // Typed values have no data mapping to name the scope: the organization field stands for it.
+      const organization = config.fields.find((field) => field.role === 'ORGANIZATION');
+      internal.scopeValue = organization
+        ? scopeValueOf({ type: 'FIELD', field: organization.key }, values)
+        : null;
+    }
     let record = null;
     if (formId) {
       const binding = version.bindings.find((b) => b.formId === formId);

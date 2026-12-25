@@ -343,6 +343,16 @@ describe('V2 role members limited to business units', () => {
       );
       assert.deepEqual(people(result.levels[0]), [f.users.bader.employeeNumber], action);
     }
+    // Typed values have no data mapping: the workflow's organization field names the unit.
+    const { config } = f.wf2.state().workflowVersions[0];
+    const unit = { key: 'unit', label: 'Business unit', type: 'STRING', role: 'ORGANIZATION' };
+    config.fields.push(unit);
+    for (const action of ['resolve', 'simulate']) {
+      const values = { requester: f.users.zaid.employeeNumber, unit: 'AAP' };
+      const result = ok(await f.send('post', `${base}/${action}`, { values }));
+      assert.deepEqual(people(result.levels[0]), [f.users.mahmood.employeeNumber], action);
+    }
+    config.fields.splice(config.fields.indexOf(unit), 1);
     await submit(1);
     assert.deepEqual(
       f.wf2.state().tasks.map((t) => t.holderUserId),
