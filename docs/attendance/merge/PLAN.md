@@ -106,6 +106,12 @@ Target `client/src/features/attendance/`, HR look from day one (no second restyl
 - Contractors per D5 (DDL in `server/database-changes/`, one-time copy script)
   - Built, off by default: `ATTENDANCE_CONTRACTORS_ENABLED` (server) and
     `VITE_FEATURE_ATTENDANCE_CONTRACTORS` (client). Turn on only after the DDL and the copy
+  - TEST, 2026-12-25: `01-migration.sql` run (primary keys, indexes; test rows with the duplicate
+    CON_ID 14 became 15 and 16) and both switches turned on. TEST holds 16 contractors and 2202
+    employees from an earlier copy. Production still needs the DDL, the one-time copy and the two
+    tables taken out of the EBS -> ADW sync before its switches go on
+  - Only the two administrator roles hold `CONTRACTORS` permissions on TEST: the ATTENDANCE_*
+    roles (`20261216_attendance_roles`) do not exist there yet
 - oracledb 6 → 26 checks (dates, numbers, LOBs), pool sizing for the heavier processing/payroll SQL
   (HIGH pool for exports and the dashboard), preflight script `db:attendance-preflight`
 

@@ -13,8 +13,8 @@ import { defineModule } from '../defineModule.js'
 const REPLACED_BY = Object.freeze({ env: 'VITE_FEATURE_ATTENDANCE_MODULE' })
 // Contractors have their own switch (decision D5): the in-app pages write the ADW-owned contractor
 // tables, which go live only after their DDL and the one-time copy from EBS
-// (server/database-changes/20261224_attendance_contractors_adw). Until then the standalone app's
-// Contractor Registration link stays, even with the rest of the module switched on.
+// (server/database-changes/20261224_attendance_contractors_adw). Until then (production; TEST is
+// done) the standalone app's Contractor Registration link stays, even with the rest of the module switched on.
 const CONTRACTORS_SWITCH = Object.freeze({ env: 'VITE_FEATURE_ATTENDANCE_CONTRACTORS' })
 
 // The merged module (Phase 2 of the Attendance merge): the same pages as React routes in this
