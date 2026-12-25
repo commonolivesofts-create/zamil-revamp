@@ -16,13 +16,7 @@ import { webLink } from './dev/devModel.js'
 import { FusionProblem, PickBar } from './payables/PayablesBits.jsx'
 import { amountCard } from './payables/amountCard.jsx'
 import SendDialog from './payables/SendDialog.jsx'
-import {
-  NO_PAYEE,
-  QUEUES,
-  cannotSend,
-  fusionStatusLabel,
-  matchPayable,
-} from './payables/payablesModel.js'
+import { QUEUES, cannotSend, fusionStatusLabel, matchPayable } from './payables/payablesModel.js'
 import { useUrlQueue } from './payables/useUrlQueue.js'
 import '@/styles/expense-hub-finance.css'
 
@@ -55,15 +49,15 @@ const PURPOSE = {
   label: 'Business purpose',
   sort: 'purpose',
   text: (row) =>
-    [row.purpose, row.status === 'READY_FOR_PAYMENT' && !row.payeeReady && NO_PAYEE, row.syncError]
+    [row.purpose, row.status === 'READY_FOR_PAYMENT' && cannotSend(row), row.syncError]
       .filter(Boolean)
       .join(' · '),
   render: (row) => (
     <>
       <span className="eh-ap-purpose">{row.purpose}</span>
-      {row.status === 'READY_FOR_PAYMENT' && !row.payeeReady && (
+      {row.status === 'READY_FOR_PAYMENT' && cannotSend(row) && (
         <span className="eh-ap-pills">
-          <EhPill tone="warn">{NO_PAYEE}</EhPill>
+          <EhPill tone="warn">{cannotSend(row)}</EhPill>
         </span>
       )}
       {row.syncError && <FusionProblem>{row.syncError}</FusionProblem>}
@@ -242,8 +236,8 @@ function Payables() {
                   <button
                     type="button"
                     className="zrv-ir-btn zrv-ir-btn--primary"
-                    disabled={!row.payeeReady}
-                    title={row.payeeReady ? undefined : NO_PAYEE}
+                    disabled={Boolean(cannotSend(row))}
+                    title={cannotSend(row) ?? undefined}
                     onClick={onlyThis(() => setSending({ retry: true, rows: [row] }))}
                     aria-label={`Send ${row.reportNumber} again`}
                   >

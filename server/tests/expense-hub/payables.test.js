@@ -219,6 +219,59 @@ describe('INT-08 send to Payables (FR-PAY-01/05)', () => {
   });
 });
 
+describe('nobody pays themselves', () => {
+  it('refuses a claim sent by its own claimant and still sends the others', async () => {
+    const ctx = await setup();
+    const other = await readyReport(ctx);
+    const own = await ctx.approveAll(
+      await ctx.submit(
+        '1007',
+        await ctx.draft('1007', [await ctx.expense('1007', '300', { receipt: true })]),
+      ),
+    );
+    expect(own.status).toBe('READY_FOR_PAYMENT');
+    expect((await item(ctx, own.reportId)).isOwn).toBe(true);
+    expect((await item(ctx, other.reportId)).isOwn).toBe(false);
+
+    const results = await send(ctx, [own.reportId, other.reportId]);
+    expect(results[0]).toMatchObject({ ok: false, error: expect.stringMatching(/your own claim/) });
+    expect(results[1]).toMatchObject({ ok: true });
+    const retried = await (
+      await finance(ctx)
+    )
+      .post(`/api/v1/payables/${own.reportId}/retry`)
+      .set(H)
+      .send({})
+      .expect(200);
+    expect(retried.body.items[0].ok).toBe(false);
+    expect(invoicesInMock(ctx, own.reportNumber)).toHaveLength(0);
+    // Still waiting for a colleague, not an error.
+    expect(await item(ctx, own.reportId)).toMatchObject({ queue: 'READY', syncError: null });
+  });
+
+  it('refuses a Quick Pay invoiced by the person it pays', async () => {
+    const ctx = await setup();
+    const agent = await finance(ctx);
+    const list = async () => (await agent.get('/api/v1/quick-pays').expect(200)).body.items;
+    const { quickPayId } = (await list()).find((i) => i.employeeName === 'Lama Al-Juhani');
+    await ctx.data.withTransaction(async (r) => {
+      const row = await r.quickPays.get(quickPayId);
+      await r.quickPays.upsertByFusionKey({ ...row, personId: ctx.pid('1007') });
+    });
+    const { body } = await agent
+      .post('/api/v1/quick-pays/invoice')
+      .set(H)
+      .send({ ids: [quickPayId] })
+      .expect(200);
+    expect(body.items[0]).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/your own Quick Pay/),
+    });
+    const row = (await list()).find((i) => i.quickPayId === quickPayId);
+    expect(row).toMatchObject({ status: 'NEW', invoiceNumber: null, isOwn: true });
+  });
+});
+
 describe('INT-09 status (INTEGRATION §6)', () => {
   it('cancelled in Fusion → back to ready with a flag; sending again creates a new invoice', async () => {
     const ctx = await setup();

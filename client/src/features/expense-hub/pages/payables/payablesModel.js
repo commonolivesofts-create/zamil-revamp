@@ -12,9 +12,13 @@ export const queueFrom = (value) => (PAYABLES_QUEUES.includes(value) ? value : '
 
 export const NO_PAYEE = 'Not set up as a supplier with a bank account in Payables'
 
+export const OWN_CLAIM = 'Your own claim: someone else in Finance must send it'
+export const OWN_QUICK_PAY = 'Your own Quick Pay: someone else in Finance must invoice it'
+
 /** Why a report cannot be sent to Payables, or null. */
 export function cannotSend(row) {
   if (row.status !== 'READY_FOR_PAYMENT') return 'Already sent to Payables'
+  if (row.isOwn) return OWN_CLAIM
   return row.payeeReady ? null : NO_PAYEE
 }
 
@@ -53,6 +57,7 @@ export const matchQuickPay = (row, query) =>
 export const isOpenQuickPay = (row) => ['NEW', 'INVOICE_REQUESTED', 'ERROR'].includes(row.status)
 export function cannotInvoice(row) {
   if (!isOpenQuickPay(row)) return `${QUICK_PAY_STATUS[row.status]?.label ?? row.status} already`
+  if (row.isOwn) return OWN_QUICK_PAY
   return row.payeeReady ? null : NO_PAYEE
 }
 

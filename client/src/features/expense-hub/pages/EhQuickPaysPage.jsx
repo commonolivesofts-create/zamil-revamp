@@ -15,7 +15,6 @@ import { FusionProblem, PickBar } from './payables/PayablesBits.jsx'
 import { amountCard } from './payables/amountCard.jsx'
 import SendDialog from './payables/SendDialog.jsx'
 import {
-  NO_PAYEE,
   QUICK_PAY_FILTERS,
   QUICK_PAY_STATUS,
   cannotInvoice,
@@ -35,7 +34,7 @@ const FIELDS = [
   },
 ]
 const statusLabel = (row) => QUICK_PAY_STATUS[row.status]?.label ?? row.status
-const lacksPayee = (row) => !row.payeeReady && isOpenQuickPay(row)
+const problemOf = (row) => (isOpenQuickPay(row) ? cannotInvoice(row) : null)
 const keyOf = (row) => row.quickPayId
 const amountOf = (row) => row.amountSar
 
@@ -65,7 +64,7 @@ const COLUMNS = [
         statusLabel(row),
         row.invoiceNumber,
         row.paymentRef,
-        lacksPayee(row) && NO_PAYEE,
+        problemOf(row),
         row.syncError ?? row.excludedReason,
       ]
         .filter(Boolean)
@@ -75,7 +74,7 @@ const COLUMNS = [
         <EhPill tone={QUICK_PAY_STATUS[row.status]?.tone}>{statusLabel(row)}</EhPill>
         {row.invoiceNumber && <small>Invoice {row.invoiceNumber}</small>}
         {row.paymentRef && <small>Payment {row.paymentRef}</small>}
-        {lacksPayee(row) && <small className="eh-ap-warn">{NO_PAYEE}</small>}
+        {problemOf(row) && <small className="eh-ap-warn">{problemOf(row)}</small>}
         {row.syncError ? (
           <FusionProblem>{row.syncError}</FusionProblem>
         ) : (
@@ -146,7 +145,7 @@ const summary = (row) => ({
     ],
     ...(row.excludedReason ? [['Why it is excluded', row.excludedReason]] : []),
     ...(row.syncError ? [['Message from Fusion', row.syncError]] : []),
-    ...(lacksPayee(row) ? [['Cannot be invoiced', NO_PAYEE]] : []),
+    ...(problemOf(row) ? [['Cannot be invoiced', problemOf(row)]] : []),
   ],
 })
 

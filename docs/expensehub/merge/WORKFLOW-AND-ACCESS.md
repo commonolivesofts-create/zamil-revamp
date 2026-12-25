@@ -40,6 +40,9 @@ before WF2 submit, so the handler treats `IN_PROCESS` on a `PENDING_APPROVAL` cl
 Nobody approves their own claim: every level of the workflow has `excludeRequester`, and the handler
 refuses `APPROVED`/`REJECTED` by the claimant as a second barrier.
 
+Nobody sends their own claim or Quick Pay to Payables either (decided 2026-12-25): the server refuses
+that one and still sends the others. The automatic `send-invoices` job is not affected.
+
 ## Contract A — Security Administration (platform)
 
 - `XX_ZRV_USER_ROLES.BUSINESS_UNITS VARCHAR2(200)` null = every business unit, else a comma list of

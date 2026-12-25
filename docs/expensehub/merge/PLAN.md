@@ -52,8 +52,6 @@ that folder's `demo-data.json` and `mock-fusion.json` together to start again.
 
 ## Open questions
 
-- A Finance AP user can send their own claim or Quick Pay to Payables, as in the standalone app.
-  Should that be refused?
 - The call log needs `SETUP:VIEW` while running a job needs `INTEGRATIONS:RUN`, so someone may run
   jobs without seeing the log. Kept as in the standalone app.
 
@@ -64,7 +62,10 @@ to Workflow Manager V2 and Security Administration: `EXPENSE_HUB.AUDIT:MANAGE` i
 permissions, 1653 is the finance approver and 2502 the accountant for AAP and PKG, the five old tables and four
 options are gone, and `EXPENSE_CLAIM` is live. The preflight passes with nothing open. A simulated claim
 of each of the 19 active accounts finds every approver except for 2395 and 2406, whose managers (2457, 2515; 2223)
-have no account. No real claim has been sent yet. The setup (39 options, 5 approval and 5 audit
+have no account. One test claim, `EH-AAP-2026-000001`
+(100 SAR, 2172), went through 1653, 2280, 1653 and the audit of 2502 to `READY_FOR_PAYMENT`; it was not sent to
+Payables and used the first AAP number. Each decision took 11 to 18 seconds from a developer PC, where every
+database round trip costs about 0.2 s: measure it on the deployed server. The setup (39 options, 5 approval and 5 audit
 rules), 8 expense types, 170 people and 5 approver assignments were loaded once from the standalone
 app's `storage/dev-data.json`, with IPP / FPP written as AAP / PKG.
 The same file gave the chart of accounts (383 values) and 111 exchange rates up to 15 Oct 2026.

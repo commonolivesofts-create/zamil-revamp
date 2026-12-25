@@ -94,6 +94,12 @@ async function findOrCreate(fusion, payload, ref) {
   return { invoice: await fusion.createInvoice(payload, ref), reused: false };
 }
 
+/**
+ * Nobody sends their own money: someone else in Finance must. `actorId` is null for the automatic
+ * job, which picks nothing itself, and for a sender without a profile, who can have no claim.
+ */
+const isOwn = (actorId, personId) => actorId !== null && actorId === personId;
+
 // ─── Expense reports ────────────────────────────────────────────────────────
 
 async function reportFailed(deps, reportId, error, actorId) {
@@ -131,6 +137,12 @@ export async function sendReportInvoice(deps, reportId, actorId) {
         return {
           kind: 'error',
           error: `The report is ${report.status}, not ready for payment.`,
+        };
+      }
+      if (isOwn(actorId, report.personId)) {
+        return {
+          kind: 'error',
+          error: 'You cannot send your own claim to payment. Someone else in Finance must do it.',
         };
       }
       if (report.netPayableSar === 0) return { kind: 'settle', report };
@@ -331,6 +343,12 @@ export async function sendQuickPayInvoice(deps, quickPayId, actorId) {
       if (row?.status === 'INVOICED' || row?.status === 'PAID') return { kind: 'done', row };
       if (row?.status === 'EXCLUDED')
         return { kind: 'error', error: 'This Quick Pay was excluded.' };
+      if (isOwn(actorId, qp.personId)) {
+        return {
+          kind: 'error',
+          error: 'You cannot invoice your own Quick Pay. Someone else in Finance must do it.',
+        };
+      }
       if (!row) {
         // OQ-19 proposal: QP-<BU>-<YYYY>-<6 digits>, gap-free.
         const prefix = `QP-${normalizeBusinessUnit(qp.businessUnit)}-${riyadhDate(deps.clock()).slice(0, 4)}`;

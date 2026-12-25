@@ -8,6 +8,8 @@ import { createPayablesService } from '../src/features/expense-hub/services/paya
 import { createDevService } from '../src/features/expense-hub/services/devService.js'
 import {
   NO_PAYEE,
+  OWN_CLAIM,
+  OWN_QUICK_PAY,
   QUEUES,
   cannotInvoice,
   cannotSend,
@@ -52,7 +54,10 @@ test('a report or Quick Pay that cannot be sent says why', () => {
   assert.equal(cannotSend({ ...report, payeeReady: false }), NO_PAYEE)
   assert.match(cannotSend({ ...report, status: 'INVOICED' }), /Already sent/)
 
+  assert.equal(cannotSend({ ...report, isOwn: true }), OWN_CLAIM)
+
   assert.equal(cannotInvoice({ status: 'NEW', payeeReady: true }), null)
+  assert.equal(cannotInvoice({ status: 'NEW', payeeReady: true, isOwn: true }), OWN_QUICK_PAY)
   assert.equal(cannotInvoice({ status: 'ERROR', payeeReady: true }), null)
   assert.equal(cannotInvoice({ status: 'NEW', payeeReady: false }), NO_PAYEE)
   assert.equal(cannotInvoice({ status: 'PAID', payeeReady: true }), 'Paid already')
