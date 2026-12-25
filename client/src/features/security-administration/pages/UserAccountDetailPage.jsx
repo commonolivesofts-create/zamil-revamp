@@ -6,7 +6,7 @@ import useAuth from '@/features/auth/useAuth.js'
 import usePermissions from '@/features/access/usePermissions.js'
 import RouteNotice from '@/pages/RouteNotice.jsx'
 import { describeReason, formatInstant } from '../adminFeedback.js'
-import { accountActions, displayName, isRecordId } from '../adminModel.js'
+import { accountActions, describeBusinessUnits, displayName, isRecordId } from '../adminModel.js'
 import { SECURITY_ACTIONS } from '../securityActions.js'
 import { securityAdminService } from '../securityAdminService.js'
 import { useAdminAction, useResource } from '../useAdminData.js'
@@ -254,6 +254,11 @@ export default function UserAccountDetailPage() {
                           activeLabel="Effective"
                           inactiveLabel="Not effective"
                         />
+                        {role.businessUnits && (
+                          <small className="zrv-admin-sub">
+                            Only for {describeBusinessUnits(role.businessUnits)}
+                          </small>
+                        )}
                         {role.expiresAt && (
                           <small className="zrv-admin-sub">
                             Expires {formatInstant(role.expiresAt)}

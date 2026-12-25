@@ -317,6 +317,7 @@ export function createMailer({
               await resolver.resolvePeople(c, [rule], {
                 values: instance.snapshot?.values ?? {},
                 fields: [],
+                scopeValue: instance.snapshot?.scopeValue ?? null,
               })
             ).people,
           );

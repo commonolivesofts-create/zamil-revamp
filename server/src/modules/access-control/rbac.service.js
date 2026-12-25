@@ -7,6 +7,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { ACTOR_TYPES, AUDIT_EVENTS, AUDIT_OUTCOMES } from '../audit/securityAudit.service.js';
 import { PRIVILEGE_CLASSIFICATION } from '../auth/auth.policy.js';
 import { permissionLabel } from './authorization.service.js';
+import { coversBusinessUnits } from './businessUnits.js';
 import * as defaultRepository from './rbac.repository.js';
 import { ADMINISTRATOR_ROLES } from './securityCatalog.js';
 
@@ -20,7 +21,8 @@ import { ADMINISTRATOR_ROLES } from './securityCatalog.js';
  *     SUPER_ADMINISTRATOR grants, accounts that hold a protected role, the security-administration
  *     module, and any security-administration permission (grants, roles containing them, overrides).
  *   - No overrides on Zaid's account; nobody changes their own roles or overrides.
- *   - No escalation: an actor can grant, assign (via a role) or ALLOW only permissions they hold.
+ *   - No escalation: an actor can grant, assign (via a role) or ALLOW only permissions they hold,
+ *     for the business units they hold them for.
  * Every change and its RBAC_* audit row commit in one transaction; refusals are audited as
  * ACCESS_DENIED independently of the request.
  */
@@ -129,6 +131,24 @@ export function createRbacService({
   }
 
   /**
+   * The first of `permissions` the actor does not hold for all of `businessUnits` (null = every
+   * unit), or undefined. Their permissions are read once, however many are passed on.
+   */
+  async function firstNotHeld(actor, permissions, businessUnits, connection = undefined) {
+    if (!permissions.length) return undefined;
+    const own = new Map(
+      (await authorizationService.effectivePermissions(actor.userId, { connection })).map((p) => [
+        permissionLabel(p),
+        p.businessUnits,
+      ]),
+    );
+    return permissions.find((permission) => {
+      const key = permissionLabel(permission);
+      return !own.has(key) || !coversBusinessUnits(own.get(key), businessUnits);
+    });
+  }
+
+  /**
    * Re-checks, inside the write transaction and under row locks, what the pre-checks read on
    * other connections: another administrator may have granted the role a new permission, made
    * the target privileged, or revoked the actor's own permission in between. Locking the role
@@ -138,7 +158,7 @@ export function createRbacService({
   async function recheck(
     c,
     actor,
-    { roleId = null, userId = null, permissions = [], roleGrants = false },
+    { roleId = null, userId = null, permissions = [], roleGrants = false, businessUnits = null },
   ) {
     if (roleId) await repository.lockRole(c, roleId);
     if (userId) {
@@ -153,14 +173,13 @@ export function createRbacService({
     const toCheck = roleGrants
       ? [...permissions, ...(await repository.listActiveRoleGrantKeys(c, roleId))]
       : permissions;
-    for (const permission of toCheck) {
-      const details = { permission: permissionLabel(permission) };
-      if (isSecurityModule(permission.moduleCode)) {
-        throw new Recheck('SUPER_ADMINISTRATOR_ONLY', details);
-      }
-      if (!(await authorizationService.holds(actor.userId, permission, { connection: c }))) {
-        throw new Recheck('PRIVILEGE_ESCALATION_FORBIDDEN', details);
-      }
+    const security = toCheck.find((p) => isSecurityModule(p.moduleCode));
+    if (security) {
+      throw new Recheck('SUPER_ADMINISTRATOR_ONLY', { permission: permissionLabel(security) });
+    }
+    const missing = await firstNotHeld(actor, toCheck, businessUnits, c);
+    if (missing) {
+      throw new Recheck('PRIVILEGE_ESCALATION_FORBIDDEN', { permission: permissionLabel(missing) });
     }
   }
 
@@ -205,19 +224,24 @@ export function createRbacService({
     return target;
   }
 
-  /** The actor may only pass on permissions they hold; security permissions are Zaid's alone. */
-  async function assertMayGrant(actor, permission, context, denial) {
+  /**
+   * The actor may only pass on permissions they hold, for business units they hold them for;
+   * security permissions are Zaid's alone.
+   */
+  async function assertMayGrant(actor, permissions, context, denial, businessUnits = null) {
     if (isZaid(actor)) return;
-    if (isSecurityModule(permission.moduleCode)) {
+    const security = permissions.find((p) => isSecurityModule(p.moduleCode));
+    if (security) {
       await refuse(actor, 'SUPER_ADMINISTRATOR_ONLY', context, {
         ...denial,
-        details: { permission: permissionLabel(permission) },
+        details: { permission: permissionLabel(security) },
       });
     }
-    if (!(await authorizationService.holds(actor.userId, permission))) {
+    const missing = await firstNotHeld(actor, permissions, businessUnits);
+    if (missing) {
       await refuse(actor, 'PRIVILEGE_ESCALATION_FORBIDDEN', context, {
         ...denial,
-        details: { permission: permissionLabel(permission) },
+        details: { permission: permissionLabel(missing) },
       });
     }
   }
@@ -697,7 +721,7 @@ export function createRbacService({
       // Security permissions on a non-protected role would create privileged users outside the
       // administrator hierarchy: Zaid only (assertMayGrant).
       const roleDenial = { target: { type: 'ROLE', id: roleId } };
-      await assertMayGrant(actor, permission, context, roleDenial);
+      await assertMayGrant(actor, [permission], context, roleDenial);
 
       const changed = await checkedChange(actor, context, roleDenial, async (c) => {
         await recheck(c, actor, { roleId, permissions: [permission] });
@@ -817,7 +841,13 @@ export function createRbacService({
       return read((c) => repository.listUserRoles(c, userId));
     },
 
-    async assignUserRole(actor, userId, roleId, { expiresAt = null }, context) {
+    async assignUserRole(
+      actor,
+      userId,
+      roleId,
+      { expiresAt = null, businessUnits = null },
+      context,
+    ) {
       const role = await loadRole(roleId);
       const denial = { target: { type: 'ROLE', id: roleId }, subjectUserId: userId };
       if (role.roleCode === SUPER) await refuse(actor, 'PROTECTED_ROLE', context, denial);
@@ -826,19 +856,26 @@ export function createRbacService({
       }
       const target = await loadTarget(actor, userId, context);
       if (!role.isActive) throw inactive('role');
+      if (businessUnits && !role.usesBusinessUnits) {
+        throw conflict('This role has no permissions that can be limited to business units.');
+      }
 
       // Assigning a role passes on all of its permissions: the actor must hold every one.
       const grants = await read((c) => repository.listActiveRoleGrantKeys(c, roleId));
-      for (const permission of grants) {
-        await assertMayGrant(actor, permission, context, denial);
-      }
+      await assertMayGrant(actor, grants, context, denial, businessUnits);
 
       await checkedChange(actor, context, denial, async (c) => {
-        await recheck(c, actor, { roleId, userId: target.userId, roleGrants: true });
+        await recheck(c, actor, {
+          roleId,
+          userId: target.userId,
+          roleGrants: true,
+          businessUnits,
+        });
         await repository.assignUserRole(c, {
           userId: target.userId,
           roleId,
           expiresAt,
+          businessUnits,
           actorUserId: actor.userId,
         });
         return {
@@ -846,11 +883,22 @@ export function createRbacService({
             eventCode: AUDIT_EVENTS.RBAC_ROLE_ASSIGNED,
             subjectUserId: target.userId,
             target: { type: 'ROLE', id: roleId },
-            details: { roleCode: role.roleCode, expiresAt: expiresAt?.toISOString() ?? null },
+            details: {
+              roleCode: role.roleCode,
+              expiresAt: expiresAt?.toISOString() ?? null,
+              businessUnits,
+            },
           },
         };
       });
-      return { userId: target.userId, roleId, roleCode: role.roleCode, assigned: true, expiresAt };
+      return {
+        userId: target.userId,
+        roleId,
+        roleCode: role.roleCode,
+        assigned: true,
+        expiresAt,
+        businessUnits,
+      };
     },
 
     async unassignUserRole(actor, userId, roleId, context) {
@@ -905,7 +953,7 @@ export function createRbacService({
       if (isSecurityModule(permission.moduleCode) && !isZaid(actor)) {
         await refuse(actor, 'SUPER_ADMINISTRATOR_ONLY', context, denial);
       }
-      if (effect === 'ALLOW') await assertMayGrant(actor, permission, context, denial);
+      if (effect === 'ALLOW') await assertMayGrant(actor, [permission], context, denial);
 
       await checkedChange(actor, context, denial, async (c) => {
         await recheck(c, actor, {
@@ -950,7 +998,7 @@ export function createRbacService({
       const current = (await read((c) => repository.listUserOverrides(c, target.userId))).find(
         (item) => item.permissionId === permissionId && item.isActive,
       );
-      if (current?.effect === 'DENY') await assertMayGrant(actor, permission, context, denial);
+      if (current?.effect === 'DENY') await assertMayGrant(actor, [permission], context, denial);
 
       const changed = await checkedChange(actor, context, denial, async (c) => {
         await recheck(c, actor, {

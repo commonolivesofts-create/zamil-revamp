@@ -25,9 +25,12 @@ export const STAGE_STATUS_LABELS = Object.freeze({
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
   RETURNED: 'Returned',
-  SKIPPED: 'Skipped (same approver)',
+  SKIPPED: 'Skipped',
   CANCELLED: 'Not needed',
 })
+/** Why a level was skipped, in words. */
+export const describeSkip = (reason) =>
+  reason === 'NO_SUPERVISOR' ? 'there is no such manager' : 'same approver as the level before'
 export const STAGE_STATUS_TONES = Object.freeze({
   PENDING: 'neutral',
   ACTIVE: 'warn',
@@ -88,7 +91,7 @@ export function describeAction(action) {
     case 'STAGE_ACTIVATED':
       return `Level started${level}`
     case 'STAGE_SKIPPED':
-      return `Level skipped: same approver as the level before${level}`
+      return `Level skipped: ${describeSkip(action.detail?.reason)}${level}`
     case 'TASK_ASSIGNED':
       return `Assigned to ${action.toName ?? 'an approver'}`
     case 'FYI_ADDED':

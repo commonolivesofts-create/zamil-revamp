@@ -1852,11 +1852,14 @@ paths:
       tags: [Access Control]
       summary: Assign a role to a user
       description: >-
-        Creates or re-activates the membership with an optional future expiry.
+        Creates or re-activates the membership with an optional future expiry and an optional
+        limit to business units; calling it again replaces both (a limit left out is removed).
         SUPER_ADMINISTRATOR is never assigned through the API; administrator roles
         and accounts holding them are managed only by the Super Administrator;
         nobody changes their own roles; other actors must hold every permission of
-        the role. Audited as RBAC_ROLE_ASSIGNED. Requires
+        the role, for every business unit they give it for. 409 when the role has nothing to
+        limit, and BUSINESS_UNITS_NOT_AVAILABLE when the database cannot store the limit yet.
+        Audited as RBAC_ROLE_ASSIGNED. Requires
         `SECURITY_ADMINISTRATION.USER_ROLES:ASSIGN` (re-evaluated in Oracle on every
         request; MFA-verified session required). Requires the `X-CSRF-Token` header.
       security:
@@ -15175,7 +15178,7 @@ paths:
       tags:
         - Workflow Manager V2
       summary: Approve, reject or return
-      description: Only the current holder of an OPEN task may decide, with an action both the task and its level allow, a comment where the level requires one, and the task row version they saw. Decisions on one request run one at a time. A level completes by its mode (any one / everyone / quorum) and rejection policy; the next level then starts with the people resolved at submission; the last approval approves the request. Final statuses are applied by the form in the same transaction. 403 NOT_YOUR_TASK; 409 TASK_CLOSED, REQUEST_CLOSED, ACTION_NOT_ALLOWED, COMMENT_REQUIRED, WAITING_FOR_INFORMATION, STALE_RECORD, STATUS_NOT_APPLIED, FORM_NOT_INTEGRATED. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` and the `X-CSRF-Token` header.
+      description: Only the current holder of an OPEN task may decide, with an action both the task and its level allow, a comment where the level requires one, and the task row version they saw. At a level that excludes the requester, the requester cannot decide. Decisions on one request run one at a time. A level completes by its mode (any one / everyone / quorum) and rejection policy; the next level then starts with the people resolved at submission; the last approval approves the request. Final statuses are applied by the form in the same transaction. 403 NOT_YOUR_TASK, OWN_REQUEST; 409 TASK_CLOSED, REQUEST_CLOSED, ACTION_NOT_ALLOWED, COMMENT_REQUIRED, WAITING_FOR_INFORMATION, STALE_RECORD, STATUS_NOT_APPLIED, FORM_NOT_INTEGRATED. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` and the `X-CSRF-Token` header.
       security:
         - sessionCookie: []
       parameters:
@@ -15280,7 +15283,7 @@ paths:
       tags:
         - Workflow Manager V2
       summary: Forward or reassign a task
-      description: 'Moves the same task at the same level to another person with an active account. FORWARD: the current holder, where the level allows it. REASSIGN: the holder where the level allows it, or an administrator (RECOVERY:MANAGE) for any open task, always with a comment. The old task closes as FORWARDED/REASSIGNED and the former holder loses it at once; the new holder keeps the original approver (acting on their behalf), the actions and the due times. Never while a request for information is open. 403 NOT_YOUR_TASK; 409 ACTION_NOT_ALLOWED, SAME_HOLDER, COMMENT_REQUIRED, WAITING_FOR_INFORMATION, TASK_CLOSED, REQUEST_CLOSED, STALE_RECORD. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` and the `X-CSRF-Token` header.'
+      description: 'Moves the same task at the same level to another person with an active account. FORWARD: the current holder, where the level allows it. REASSIGN: the holder where the level allows it, or an administrator (RECOVERY:MANAGE) for any open task, always with a comment. The old task closes as FORWARDED/REASSIGNED and the former holder loses it at once; the new holder keeps the original approver (acting on their behalf), the actions and the due times. Never while a request for information is open, nor to the requester at a level that excludes them. 403 NOT_YOUR_TASK, OWN_REQUEST; 409 ACTION_NOT_ALLOWED, SAME_HOLDER, COMMENT_REQUIRED, WAITING_FOR_INFORMATION, TASK_CLOSED, REQUEST_CLOSED, STALE_RECORD. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` and the `X-CSRF-Token` header.'
       security:
         - sessionCookie: []
       parameters:
@@ -19624,7 +19627,7 @@ components:
           pattern: ^[1-9][0-9]{0,18}$
     Wf2Approver:
       type: object
-      description: EMPLOYEE {employeeNumber, displayName?} · ROLE {roleCode} · REQUESTER · SUPERVISOR {depth 1–5, field} · EMPLOYEE_FROM_FIELD {field} · LOOKUP_LIST {lookupType}
+      description: EMPLOYEE {employeeNumber, displayName?} · ROLE {roleCode} · REQUESTER · SUPERVISOR {depth 1–5, field, optional?} · EMPLOYEE_FROM_FIELD {field} · LOOKUP_LIST {lookupType}
       required:
         - type
       properties:
@@ -19651,6 +19654,10 @@ components:
         field:
           type: string
           pattern: ^[a-z][a-zA-Z0-9]{0,39}$
+        optional:
+          type: boolean
+          default: false
+          description: SUPERVISOR only. When there is no manager at that depth, the rule names nobody and a level left without approvers is skipped, instead of refusing the submission.
         lookupType:
           type: string
     Wf2Condition:
@@ -19698,6 +19705,10 @@ components:
             - WHEN_APPROVAL_IMPOSSIBLE
         skipIfSameAsPrevious:
           type: boolean
+        excludeRequester:
+          type: boolean
+          default: false
+          description: Nobody approves their own request at this level. The requester is left out, their direct supervisor stands in when nobody else remains, and a requester who still holds the task (by delegation or transfer) is refused.
         approvers:
           type: array
           items:
@@ -20003,6 +20014,12 @@ components:
                   $ref: '#/components/schemas/Wf2Person'
               skipped:
                 type: boolean
+              skipReason:
+                enum:
+                  - SAME_AS_PREVIOUS
+                  - NO_SUPERVISOR
+                  - null
+                description: Why the level is skipped; null when it is not.
               issues:
                 type: array
                 items:
@@ -20157,7 +20174,7 @@ components:
           type: array
           items:
             type: object
-          description: Levels and people as resolved at submission.
+          description: Levels and people as resolved at submission; `skipReason` (SAME_AS_PREVIOUS, NO_SUPERVISOR or null) says why a level is skipped.
         stages:
           type: array
           items:
@@ -22757,6 +22774,9 @@ components:
           type: [string, 'null']
         isActive:
           type: boolean
+        usesBusinessUnits:
+          type: boolean
+          description: Whether an assignment of this role can be limited to business units.
         createdAt:
           type: string
           format: date-time
@@ -22949,6 +22969,15 @@ components:
               type: boolean
             viaOverride:
               type: boolean
+            businessUnits:
+              $ref: '#/components/schemas/BusinessUnitLimit'
+    BusinessUnitLimit:
+      type: [array, 'null']
+      description: >-
+        The business units it is limited to; null for every business unit. Only modules that work
+        with business units (ExpenseHub) have a limit.
+      items:
+        enum: [AAP, PKG, APP]
     MyPermissions:
       type: object
       properties:
@@ -22983,6 +23012,8 @@ components:
         expiresAt:
           type: [string, 'null']
           format: date-time
+        businessUnits:
+          $ref: '#/components/schemas/BusinessUnitLimit'
         effective:
           type: boolean
           description: Active, unexpired membership of an active role.
@@ -22994,6 +23025,15 @@ components:
           type: [string, 'null']
           format: date-time
           description: ISO 8601 instant in the future; null or absent for no expiry.
+        businessUnits:
+          type: [array, 'null']
+          minItems: 1
+          uniqueItems: true
+          items:
+            enum: [AAP, PKG, APP]
+          description: >-
+            The business units the role counts for; null or absent for every business unit. Only for
+            a role that grants something in a module that works with business units.
     UserOverride:
       allOf:
         - $ref: '#/components/schemas/PermissionKey'

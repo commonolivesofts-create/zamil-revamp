@@ -4,9 +4,10 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import HorizontalTableScroll from '@/components/ui/HorizontalTableScroll.jsx'
 import usePermissions from '@/features/access/usePermissions.js'
 import RouteNotice from '@/pages/RouteNotice.jsx'
-import { fieldProps, readFutureInstant } from '../adminForms.js'
+import { fieldProps, readFutureInstant, toLocalInput } from '../adminForms.js'
 import { formatInstant } from '../adminFeedback.js'
-import { isRecordId } from '../adminModel.js'
+import { describeBusinessUnits, isRecordId } from '../adminModel.js'
+import { BUSINESS_UNITS } from '../securityAdminContract.js'
 import { SECURITY_ACTIONS } from '../securityActions.js'
 import { securityAdminService } from '../securityAdminService.js'
 import useAccountSubject from '../useAccountSubject.js'
@@ -25,28 +26,49 @@ import {
 import EffectivePermissions from '../components/EffectivePermissions.jsx'
 import EmptyState from '@/components/feedback/EmptyState.jsx'
 
-function AssignRoleDialog({ userId, subject, assignedIds, action, onClose, onDone }) {
+// Assigns a role, or with `current` changes the expiry and business units of an assignment.
+function AssignRoleDialog({ userId, subject, current, assignedIds, action, onClose, onDone }) {
   const roles = useResource('roles:all', (signal) => securityAdminService.listAllRoles({ signal }))
-  const [roleId, setRoleId] = useState('')
-  const [expiry, setExpiry] = useState('')
+  const [roleId, setRoleId] = useState(current?.roleId ?? '')
+  const [expiry, setExpiry] = useState(toLocalInput(current?.expiresAt))
+  const [limited, setLimited] = useState(Boolean(current?.businessUnits))
+  const [units, setUnits] = useState(current?.businessUnits ?? [])
   const [error, setError] = useState(null)
-  const options = (roles.data?.items || []).filter(
-    (role) => role.isActive && !assignedIds.includes(role.roleId),
-  )
-  const role = options.find((item) => item.roleId === roleId)
+  const all = roles.data?.items || []
+  const options = all.filter((role) => role.isActive && !assignedIds.includes(role.roleId))
+  const role = (current ? all : options).find((item) => item.roleId === roleId)
+  const canLimit = Boolean(role?.usesBusinessUnits || (role && current?.businessUnits))
+
+  const toggleUnit = (unit) =>
+    setUnits((chosen) => BUSINESS_UNITS.filter((item) => (item === unit) !== chosen.includes(item)))
 
   const submit = async (event) => {
     event.preventDefault()
     const expiresAt = readFutureInstant(expiry)
-    setError(expiresAt.error || (role ? null : 'Choose a role.'))
-    if (expiresAt.error || !role) return
+    const businessUnits = canLimit && limited ? units : null
+    const problem =
+      (!role && 'Choose a role.') ||
+      expiresAt.error ||
+      (businessUnits?.length === 0 && 'Choose at least one business unit.') ||
+      null
+    setError(problem)
+    if (problem) return
     onDone(
       await action.run(
         () =>
-          securityAdminService.assignUserRole(userId, role.roleId, { expiresAt: expiresAt.value }),
+          securityAdminService.assignUserRole(userId, role.roleId, {
+            expiresAt: expiresAt.value,
+            businessUnits,
+          }),
         {
           success: (result) =>
-            `${role.roleCode} assigned to ${subject}${result.expiresAt ? ` until ${formatInstant(result.expiresAt)}` : ''}.`,
+            [
+              `${role.roleCode} ${current ? 'changed for' : 'assigned to'} ${subject}`,
+              result.businessUnits && `for ${describeBusinessUnits(result.businessUnits)} only`,
+              result.expiresAt && `until ${formatInstant(result.expiresAt)}`,
+            ]
+              .filter(Boolean)
+              .join(' ') + '.',
         },
       ),
     )
@@ -54,8 +76,12 @@ function AssignRoleDialog({ userId, subject, assignedIds, action, onClose, onDon
 
   return (
     <Dialog
-      title={`Assign a role to ${subject}`}
-      description="The account receives every permission of the role immediately. You can only assign roles whose permissions you hold yourself."
+      title={current ? `Change ${current.roleCode} for ${subject}` : `Assign a role to ${subject}`}
+      description={
+        current
+          ? 'The change applies immediately. You can only give access that you hold yourself.'
+          : 'The account receives every permission of the role immediately. You can only assign roles whose permissions you hold yourself.'
+      }
       onClose={onClose}
       busy={action.pending}
     >
@@ -68,7 +94,13 @@ function AssignRoleDialog({ userId, subject, assignedIds, action, onClose, onDon
           isEmpty={(data) => data.items.length === 0}
         >
           {(data) =>
-            options.length ? (
+            current ? (
+              !role && (
+                <p className="zrv-auth-field-error" role="alert">
+                  This role could not be found. Close the dialog and refresh the page.
+                </p>
+              )
+            ) : options.length ? (
               <Field
                 id="assign-role"
                 label="Role"
@@ -103,6 +135,43 @@ function AssignRoleDialog({ userId, subject, assignedIds, action, onClose, onDon
             )
           }
         </ResourceState>
+        {canLimit && (
+          <>
+            <Field
+              id="assign-units"
+              label="Business units"
+              hint="Limits only the ExpenseHub permissions of this role"
+            >
+              <select
+                {...fieldProps('assign-units', { hint: true })}
+                className="ux-select"
+                value={limited ? 'SOME' : 'ALL'}
+                onChange={(event) => setLimited(event.target.value === 'SOME')}
+                disabled={action.pending}
+              >
+                <option value="ALL">All business units</option>
+                <option value="SOME">Only the business units I choose</option>
+              </select>
+            </Field>
+            {limited && (
+              <fieldset className="zrv-admin-choices zrv-admin-choices--inline">
+                <legend>Limited to</legend>
+                {BUSINESS_UNITS.map((unit) => (
+                  <label key={unit} htmlFor={`assign-unit-${unit}`} className="zrv-admin-choice">
+                    <input
+                      id={`assign-unit-${unit}`}
+                      type="checkbox"
+                      checked={units.includes(unit)}
+                      onChange={() => toggleUnit(unit)}
+                      disabled={action.pending}
+                    />
+                    <span>{unit}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+          </>
+        )}
         <Field
           id="assign-expiry"
           label="Expires (optional)"
@@ -127,8 +196,8 @@ function AssignRoleDialog({ userId, subject, assignedIds, action, onClose, onDon
           submit
           onCancel={onClose}
           pending={action.pending}
-          confirmLabel="Assign role"
-          pendingLabel="Assigning…"
+          confirmLabel={current ? 'Save changes' : 'Assign role'}
+          pendingLabel={current ? 'Saving…' : 'Assigning…'}
           confirmDisabled={!role}
         />
       </form>
@@ -230,6 +299,7 @@ export default function UserRoleAssignmentsPage() {
                       <th scope="col">Role</th>
                       <th scope="col">Assignment</th>
                       <th scope="col">Role status</th>
+                      <th scope="col">Business units</th>
                       <th scope="col">Expires</th>
                       <th scope="col">Effective</th>
                       <th scope="col">
@@ -256,9 +326,19 @@ export default function UserRoleAssignmentsPage() {
                         <td>
                           <ActiveBadge active={item.roleActive} />
                         </td>
+                        <td>{describeBusinessUnits(item.businessUnits)}</td>
                         <td>{item.expiresAt ? formatInstant(item.expiresAt) : 'No end date'}</td>
                         <td>{item.effective ? 'Yes' : 'No'}</td>
                         <td>
+                          {canAssign && item.isActive && item.roleActive && (
+                            <button
+                              type="button"
+                              className="zrv-admin-link"
+                              onClick={() => open({ type: 'assign', role: item })}
+                            >
+                              Change<span className="sr-only"> {item.roleCode}</span>
+                            </button>
+                          )}{' '}
                           {canRevoke && item.isActive && (
                             <button
                               type="button"
@@ -284,6 +364,7 @@ export default function UserRoleAssignmentsPage() {
         <AssignRoleDialog
           userId={userId}
           subject={subject.label}
+          current={dialog.role}
           action={action}
           onClose={close}
           onDone={finish}

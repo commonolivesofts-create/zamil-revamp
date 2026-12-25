@@ -9,7 +9,7 @@ import * as defaultDictionary from '../mapping/dictionary.repository.js';
 import * as defaultMappings from '../mapping/mapping.repository.js';
 import { assembleRecord } from '../mapping/mappingModel.js';
 import * as defaultForms from '../forms/forms.repository.js';
-import { formHandlerRegistry, resolveHandler } from '../integration/formHandlers.js';
+import { formHandlerRegistry, levelStarted, resolveHandler } from '../integration/formHandlers.js';
 import { createGenericHandlers } from '../integration/genericHandler.js';
 import { createResolverEngine } from '../resolvers/resolverEngine.js';
 import * as defaultTemplates from '../templates/templates.repository.js';
@@ -20,6 +20,7 @@ import { selectRoute } from '../workflows/workflowModel.js';
 import * as defaultRepository from './runtime.repository.js';
 import * as defaultDelegations from '../delegations/delegations.repository.js';
 import { assignTasks } from './assignment.js';
+import { isExcludedRequester } from './decisionModel.js';
 import { createHistoryWriter } from './historyWriter.js';
 import { createMailer, notifyLevelStarted, requesterPeople } from './mail.js';
 import { createNotificationsService } from './notifications.service.js';
@@ -45,7 +46,8 @@ import {
  *   4. resolves every level to real people (no guessing — any blocking problem refuses);
  *   5. writes the cycle (pinned versions + snapshot), its stages, the first stage's tasks and
  *      FYI recipients, and the history;
- *   6. sets the form's own status to IN_PROCESS through the form's handler.
+ *   6. sets the form's own status to IN_PROCESS through the form's handler, and tells the handler
+ *      that the first level started (onLevelStarted, when it has that hook).
  * The caller commits or rolls back everything together. A double submission returns the running
  * cycle instead of creating a second (also enforced by ZWF2_UX_INS_ACTIVE).
  *
@@ -266,7 +268,7 @@ export function createSubmissionService({
         workflow: binding.workflowName,
       });
 
-    const ctx = { values, fields: config.fields, requesterNormalized: true };
+    const ctx = { values, fields: config.fields, scopeValue, requesterNormalized: true };
     const levels = await people.resolveRoute(c, route, ctx);
     const blocking = blockingIssues(levels);
     if (blocking.length) {
@@ -347,6 +349,7 @@ export function createSubmissionService({
         requesterNumber: requester?.employeeNumber ?? null,
         snapshot: snapshotOf({
           values,
+          scopeValue,
           reference,
           storedStatus: assembled.status?.stored ?? null,
           route: { id: route.id, name: route.name },
@@ -397,7 +400,7 @@ export function createSubmissionService({
         await history({
           stageId,
           actionCode: 'STAGE_SKIPPED',
-          detail: { level: stage.levelName, reason: 'SAME_AS_PREVIOUS' },
+          detail: { level: stage.levelName, reason: levels[stage.stageNo - 1].skipReason },
         });
       }
       if (!active) continue;
@@ -412,8 +415,17 @@ export function createSubmissionService({
         formId: form.formId,
         workflowId: binding.workflowId,
         at,
+        mayHold: (person) =>
+          !isExcludedRequester(
+            route.levels[stage.stageNo - 1],
+            {
+              requesterUserId: requester?.userId ?? null,
+              requesterNumber: requester?.employeeNumber ?? null,
+            },
+            person,
+          ),
       });
-      activated = { stage: { stageId, levelName: stage.levelName }, tasks: created };
+      activated = { stage: { stageId, ...stage }, tasks: created };
       for (const fyi of stagesPlan.fyi) {
         await repository.insertFyi(c, { instanceId, stageId, ...fyi, at: at.toISOString() });
         await history({
@@ -431,7 +443,19 @@ export function createSubmissionService({
         status: 'IN_PROCESS',
         actorUserId,
         cycleNo: plan.cycleNo,
+        instanceId,
+        comment: null,
       });
+      if (activated) {
+        await levelStarted(c, handler, {
+          recordKey: key.key,
+          instance: { instanceId, cycleNo: plan.cycleNo },
+          stages: stagesPlan.stages,
+          stage: activated.stage,
+          tasks: activated.tasks,
+          actorUserId,
+        });
+      }
     } catch (error) {
       logger.error({ err: error, formCode }, 'Workflow V2 form status not applied');
       return refuse(
@@ -526,9 +550,41 @@ export function createSubmissionService({
     return repository.recordTimeline(c, form.formId, key.hash);
   }
 
+  /** The record key as given (its own columns), in canonical form. */
+  const ownKey = (recordKey) => {
+    const key = canonicalKey(Object.keys(recordKey ?? {}), recordKey);
+    if (key.error) throw new TypeError(key.error);
+    return key;
+  };
+
+  /**
+   * The newest cycle of each record and who it waits on, in one round trip:
+   * Map(canonical key as JSON → cycle); records that were never submitted are not in it.
+   */
+  async function latestMany(c, { formCode, recordKeys }) {
+    const hashes = [...new Set(recordKeys.map((recordKey) => ownKey(recordKey).hash))];
+    if (!hashes.length) return new Map();
+    return new Map(
+      (await repository.latestCycles(c, { formCode, keyHashes: hashes })).map(
+        ({ recordKey, ...cycle }) => [ownKey(recordKey).json, cycle],
+      ),
+    );
+  }
+
   return {
     submit,
     timeline,
+    latestMany,
+    /** The newest cycle of one record, or null when it was never submitted. */
+    async latest(c, { formCode, recordKey }) {
+      const [cycle = null] = (await latestMany(c, { formCode, recordKeys: [recordKey] })).values();
+      return cycle;
+    },
+    /** The tasks of this form that a user holds now, oldest first. */
+    openTasks: (c, { formCode, userId }) => repository.listFormTasksFor(c, { formCode, userId }),
+    /** Is the user part of any cycle of the record (requester, approver, informed or asked)? */
+    isParticipant: (c, { formCode, recordKey, userId }) =>
+      repository.isRecordParticipant(c, { formCode, keyHash: ownKey(recordKey).hash, userId }),
     /** Sends the e-mails a submission queued; call it AFTER your transaction committed. */
     sendQueued: (result) => mailer.send(result?.queuedEmails ?? []),
     isLive,

@@ -257,8 +257,12 @@ export function createSecurityAdminService({ client }) {
       const { data } = await client.get(access(`/users/${segment(userId)}/roles`), { signal })
       return list(data, readUserRole)
     },
-    async assignUserRole(userId, roleId, { expiresAt = null } = {}) {
-      const body = expiresAt ? { expiresAt } : {}
+    // Also changes an existing assignment: the expiry and the limit given replace the stored ones.
+    async assignUserRole(userId, roleId, { expiresAt = null, businessUnits = null } = {}) {
+      const body = {
+        ...(expiresAt && { expiresAt }),
+        ...(businessUnits && { businessUnits }),
+      }
       const { data } = await client.put(
         access(`/users/${segment(userId)}/roles/${segment(roleId)}`),
         body,

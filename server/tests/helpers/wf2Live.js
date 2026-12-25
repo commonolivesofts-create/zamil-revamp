@@ -61,16 +61,26 @@ export async function setupLiveForm({
   delivery = fakeDelivery(),
   // true: no code handler — the form runs on the generic connection (its mapped status column).
   generic = false,
+  // A value: every record has this business unit, and it is the form's organization scope.
+  businessUnit = null,
+  // Role codes the workflow names (their members are added with addPerson).
+  roles = [],
 } = {}) {
   const applied = [];
+  const started = [];
   const handler = {
     formCode: 'PR',
     fail: false,
+    failLevel: null,
     hiddenFrom: [],
     canView: async (_c, { userId }) => !handler.hiddenFrom.includes(userId),
     applyStatus: async (_c, change) => {
       if (handler.fail) throw new Error('form table locked');
       applied.push(change);
+    },
+    onLevelStarted: async (_c, level) => {
+      if (handler.failLevel === level.levelName) throw new Error('form table locked');
+      started.push(level);
     },
   };
   const f = await setupWf2({
@@ -108,17 +118,20 @@ export async function setupLiveForm({
     person('bader', 503, null),
     person('carol', 504, 503),
   ].forEach((p) => f.wf2.addPerson(p));
+  roles.forEach((roleCode) => f.wf2.addRole({ roleCode, roleName: roleCode, memberCount: 1 }));
   f.wf2.addObject('XXZP_REQ', {
     columns: [
       { name: 'ID', dataType: 'NUMBER' },
       { name: 'REQUESTED_BY', dataType: 'NUMBER' },
       { name: 'STATUS', dataType: 'VARCHAR2' },
+      { name: 'BU', dataType: 'VARCHAR2' },
     ],
     uniqueKeys: [{ name: 'PK', kind: 'PRIMARY', columns: ['ID'] }],
     rows: [1, 2, 3, 4, 5].map((n) => ({
       ID: n,
       REQUESTED_BY: Number(numbers.zaid),
       STATUS: 'Draft',
+      BU: businessUnit,
     })),
   });
 
@@ -168,7 +181,19 @@ export async function setupLiveForm({
             type: 'NUMBER',
             role: 'REQUESTER',
           },
+          ...(businessUnit
+            ? [
+                {
+                  key: 'businessUnit',
+                  label: 'Business unit',
+                  source: 'main',
+                  column: 'BU',
+                  type: 'STRING',
+                },
+              ]
+            : []),
         ],
+        ...(businessUnit ? { scope: { type: 'FIELD', field: 'businessUnit' } } : {}),
         status: {
           column: 'STATUS',
           values: {
@@ -282,6 +307,7 @@ export async function setupLiveForm({
     numbers,
     handler,
     applied,
+    started,
     ok,
     submit,
     submission,

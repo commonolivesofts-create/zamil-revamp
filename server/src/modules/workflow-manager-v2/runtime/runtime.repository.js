@@ -460,6 +460,88 @@ export async function recordTimeline(connection, formId, keyHash) {
   return cycles;
 }
 
+// Oracle accepts at most 1,000 values in one IN list.
+const IN_LIST = 1000;
+
+/** The newest cycle of each of these records of a form, and who it waits on now. */
+export async function latestCycles(connection, { formCode, keyHashes }) {
+  const lists = [];
+  for (let from = 0; from < keyHashes.length; from += IN_LIST) {
+    const names = keyHashes.slice(from, from + IN_LIST).map((_, i) => `:h${from + i}`);
+    lists.push(`i.record_key_hash IN (${names.join(', ')})`);
+  }
+  const result = await rows(
+    connection,
+    `SELECT i.instance_id, i.record_key_json, i.cycle_no, i.status, i.row_version, i.submitted_at,
+            i.completed_at, s.level_name, s.activated_at, ${userName('t.holder_user_id')} AS holder_name
+       FROM xx_zrv_wf2_forms f
+       JOIN xx_zrv_wf2_instances i ON i.form_id = f.form_id
+       LEFT JOIN xx_zrv_wf2_stages s ON s.instance_id = i.instance_id
+            AND s.stage_no = i.current_stage_no
+            AND s.iteration_no = (SELECT MAX(s2.iteration_no) FROM xx_zrv_wf2_stages s2
+                                   WHERE s2.instance_id = i.instance_id
+                                     AND s2.stage_no = i.current_stage_no)
+       LEFT JOIN xx_zrv_wf2_tasks t ON t.instance_id = i.instance_id AND t.status = 'OPEN'
+      WHERE f.form_code = :formCode AND (${lists.join(' OR ')})
+        AND i.cycle_no = (SELECT MAX(x.cycle_no) FROM xx_zrv_wf2_instances x
+                           WHERE x.form_id = i.form_id AND x.record_key_hash = i.record_key_hash)
+      ORDER BY i.instance_id, t.task_id`,
+    { formCode, ...Object.fromEntries(keyHashes.map((hash, i) => [`h${i}`, hash])) },
+    { INSTANCE_ID: ID },
+  );
+  const cycles = new Map();
+  for (const row of result) {
+    if (!cycles.has(row.INSTANCE_ID)) {
+      cycles.set(row.INSTANCE_ID, {
+        recordKey: parse(row.RECORD_KEY_JSON, {}),
+        instanceId: row.INSTANCE_ID,
+        cycleNo: row.CYCLE_NO,
+        status: row.STATUS,
+        rowVersion: row.ROW_VERSION,
+        submittedAt: iso(row.SUBMITTED_AT),
+        completedAt: iso(row.COMPLETED_AT),
+        levelName: row.LEVEL_NAME ?? null,
+        waitingOn: [],
+        waitingSince: row.STATUS === 'IN_PROCESS' ? iso(row.ACTIVATED_AT) : null,
+      });
+    }
+    const { waitingOn } = cycles.get(row.INSTANCE_ID);
+    if (row.HOLDER_NAME && !waitingOn.includes(row.HOLDER_NAME)) waitingOn.push(row.HOLDER_NAME);
+  }
+  return [...cycles.values()];
+}
+
+/** The open tasks a user holds on requests of one form that are in approval, oldest first. */
+export async function listFormTasksFor(connection, { formCode, userId }) {
+  const result = await rows(
+    connection,
+    `SELECT t.task_id, t.row_version, t.instance_id, i.record_key_json, s.level_name,
+            t.assigned_at, t.due_at,
+            CASE WHEN EXISTS (SELECT 1 FROM xx_zrv_wf2_stages n
+                               WHERE n.instance_id = t.instance_id AND n.stage_no > s.stage_no
+                                 AND n.status = 'PENDING')
+                 THEN 'N' ELSE 'Y' END AS is_last
+       FROM xx_zrv_wf2_tasks t
+       JOIN xx_zrv_wf2_instances i ON i.instance_id = t.instance_id AND i.status = 'IN_PROCESS'
+       JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id AND f.form_code = :formCode
+       JOIN xx_zrv_wf2_stages s ON s.stage_id = t.stage_id
+      WHERE t.holder_user_id = :userId AND t.status = 'OPEN'
+      ORDER BY t.assigned_at, t.task_id`,
+    { formCode, userId },
+    { TASK_ID: ID, INSTANCE_ID: ID },
+  );
+  return result.map((row) => ({
+    taskId: row.TASK_ID,
+    rowVersion: row.ROW_VERSION,
+    instanceId: row.INSTANCE_ID,
+    recordKey: parse(row.RECORD_KEY_JSON, {}),
+    levelName: row.LEVEL_NAME,
+    isLast: row.IS_LAST === 'Y',
+    assignedAt: iso(row.ASSIGNED_AT),
+    dueAt: iso(row.DUE_AT),
+  }));
+}
+
 // --- decision writes --------------------------------------------------------------------------------
 /** Completes an OPEN task with an outcome (optimistic lock on ROW_VERSION). */
 export async function completeTask(connection, taskId, { outcome, actorUserId, rowVersion, at }) {
@@ -563,14 +645,15 @@ export async function isParticipant(connection, instanceId, userId) {
 
 /**
  * Whether the user requested, decided on, was informed of or was asked about any approval cycle
- * of this record (the generic form connection's access rule).
+ * of this record (the generic form connection's access rule). The form by its id or its code.
  */
-export async function isRecordParticipant(connection, { formId, keyHash, userId }) {
+export async function isRecordParticipant(connection, { formId, formCode, keyHash, userId }) {
   const [row] = await rows(
     connection,
     `SELECT CASE WHEN EXISTS (
               SELECT 1 FROM xx_zrv_wf2_instances i
-               WHERE i.form_id = :formId AND i.record_key_hash = :keyHash
+               WHERE i.form_id = ${formId ? ':formId' : '(SELECT f.form_id FROM xx_zrv_wf2_forms f WHERE f.form_code = :formCode)'}
+                 AND i.record_key_hash = :keyHash
                  AND (i.requester_user_id = :userId OR i.submitted_by = :userId
                    OR EXISTS (SELECT 1 FROM xx_zrv_wf2_tasks t
                                WHERE t.instance_id = i.instance_id
@@ -583,7 +666,7 @@ export async function isRecordParticipant(connection, { formId, keyHash, userId 
                                  AND (r.asked_to_user_id = :userId OR r.asked_by_user_id = :userId))))
             THEN 'Y' ELSE 'N' END AS yes
        FROM dual`,
-    { formId, keyHash, userId },
+    { ...(formId ? { formId } : { formCode }), keyHash, userId },
   );
   return row.YES === 'Y';
 }

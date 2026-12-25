@@ -8,10 +8,13 @@ import { ApiError, createApiClient } from '../src/services/api/apiClient.js'
 import { createCsrfStore } from '../src/services/api/csrfStore.js'
 import {
   readCatalog,
+  readEffectivePermissions,
   readPage,
+  readRole,
   readTokenIssued,
   readUserDetail,
   readUserListItem,
+  readUserRole,
 } from '../src/features/security-administration/securityAdminContract.js'
 import { createSecurityAdminService } from '../src/features/security-administration/securityAdminService.js'
 import {
@@ -24,6 +27,7 @@ import {
 } from '../src/features/security-administration/adminFeedback.js'
 import {
   accountActions,
+  describeBusinessUnits,
   filterCatalog,
   flattenCatalog,
   grantablePermissions,
@@ -35,6 +39,7 @@ import {
   checkJustification,
   checkSearch,
   readFutureInstant,
+  toLocalInput,
 } from '../src/features/security-administration/adminForms.js'
 import { SECURITY_ACTIONS } from '../src/features/security-administration/securityActions.js'
 import {
@@ -617,6 +622,53 @@ test('user roles: list, assign with an optional expiry, revoke, and effective pe
       ['GET', '/api/v1/access-control/users/105/effective-permissions'],
     ],
   )
+})
+
+test('a role assignment can be limited to business units, and the limit is read back', async () => {
+  const ctx = setup((url, init) =>
+    success({ userId: '105', roleId: '3', assigned: true, ...JSON.parse(init.body) }),
+  )
+  const limited = await ctx.service.assignUserRole('105', '3', { businessUnits: ['AAP', 'PKG'] })
+  assert.deepEqual(limited.businessUnits, ['AAP', 'PKG'])
+  assert.deepEqual(body(ctx.calls[0]), { businessUnits: ['AAP', 'PKG'] })
+  const unlimited = await ctx.service.assignUserRole('105', '3', { businessUnits: null })
+  assert.equal(unlimited.businessUnits, null)
+  assert.deepEqual(body(ctx.calls[1]), {}, 'no limit: every business unit')
+
+  const [assignment] = userDetail().roles
+  assert.equal(readUserRole(assignment).businessUnits, null)
+  assert.deepEqual(readUserRole({ ...assignment, businessUnits: ['APP'] }).businessUnits, ['APP'])
+  assert.throws(() => readUserRole({ ...assignment, businessUnits: ['XYZ'] }), {
+    code: 'INVALID_RESPONSE',
+  })
+  assert.throws(() => readUserRole({ ...assignment, businessUnits: 'AAP' }), {
+    code: 'INVALID_RESPONSE',
+  })
+
+  const permission = {
+    permissionId: '201',
+    moduleCode: 'EXPENSE_HUB',
+    resourceCode: 'REPORTS',
+    actionCode: 'VIEW',
+    viaRole: true,
+    viaOverride: false,
+  }
+  const [held] = readEffectivePermissions([{ ...permission, businessUnits: ['PKG'] }])
+  assert.deepEqual(held.businessUnits, ['PKG'])
+  assert.equal(readEffectivePermissions([permission])[0].businessUnits, null)
+
+  const role = { roleId: '3', roleCode: 'EH_PAYABLES', roleName: 'Payables', isActive: true }
+  assert.equal(readRole({ ...role, usesBusinessUnits: true }).usesBusinessUnits, true)
+  assert.equal(readRole(role).usesBusinessUnits, false)
+
+  assert.equal(describeBusinessUnits(null), 'All business units')
+  assert.equal(describeBusinessUnits(['AAP', 'APP']), 'AAP, APP')
+})
+
+test('changing an assignment starts from its stored expiry', () => {
+  assert.equal(toLocalInput(null), '')
+  const stored = '2027-01-01T09:30:00.000Z'
+  assert.equal(readFutureInstant(toLocalInput(stored), 0).value, stored)
 })
 
 test('permission catalog: read, create entries and activate/deactivate with the backend operations only', async () => {

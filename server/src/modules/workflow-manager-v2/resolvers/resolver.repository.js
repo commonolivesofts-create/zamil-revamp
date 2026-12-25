@@ -1,4 +1,9 @@
 import oracledb from 'oracledb';
+import {
+  EVERY_UNIT,
+  parseBusinessUnits,
+  withBusinessUnitColumn,
+} from '../../access-control/businessUnits.js';
 import { rows } from '../forms/forms.repository.js';
 
 /*
@@ -71,25 +76,37 @@ export async function employeesByPersonId(connection, personId) {
   return result.map(mapPerson);
 }
 
-/** Active application users holding an active role (role members with an employee record). */
+/**
+ * Active application users holding an active role (role members with an employee record), each
+ * with the business units their assignment is limited to (`businessUnits`, null = every unit).
+ */
 // TrainingHub roles (TRAINING_HUB_HR_LEAD and the others) are ordinary Zamil roles granted in
 // Security Administration (server/database-changes/20261216_traininghub_roles).
 export async function roleMembers(connection, roleCode) {
-  const result = await rows(
-    connection,
-    `SELECT ${PERSON} FROM xx_digi_emp_master e
-      WHERE e.current_emp_flag = 'Y'
-        AND e.employee_number IN (
-          SELECT u.employee_number FROM xx_zrv_users u
-            JOIN xx_zrv_user_roles ur ON ur.user_id = u.user_id AND ur.is_active = 1
-                 AND (ur.expires_at IS NULL OR ur.expires_at > SYSTIMESTAMP)
-            JOIN xx_zrv_roles r ON r.role_id = ur.role_id AND r.is_active = 1
-           WHERE r.role_code = :roleCode AND u.account_status = 'ACTIVE')
-      ORDER BY e.full_name`,
-    { roleCode },
-    FETCH,
+  const result = await withBusinessUnitColumn((withBusinessUnits) =>
+    rows(
+      connection,
+      `SELECT ${PERSON}, m.business_units
+         FROM xx_digi_emp_master e
+         JOIN (SELECT u.employee_number,
+                      LISTAGG(${withBusinessUnits ? `NVL(ur.business_units, '${EVERY_UNIT}')` : `'${EVERY_UNIT}'`}, ',')
+                        WITHIN GROUP (ORDER BY u.user_id) AS business_units
+                 FROM xx_zrv_users u
+                 JOIN xx_zrv_user_roles ur ON ur.user_id = u.user_id AND ur.is_active = 1
+                      AND (ur.expires_at IS NULL OR ur.expires_at > SYSTIMESTAMP)
+                 JOIN xx_zrv_roles r ON r.role_id = ur.role_id AND r.is_active = 1
+                WHERE r.role_code = :roleCode AND u.account_status = 'ACTIVE'
+                GROUP BY u.employee_number) m ON m.employee_number = e.employee_number
+        WHERE e.current_emp_flag = 'Y'
+        ORDER BY e.full_name`,
+      { roleCode },
+      FETCH,
+    ),
   );
-  return result.map(mapPerson);
+  return result.map((row) => ({
+    ...mapPerson(row),
+    businessUnits: parseBusinessUnits(row.BUSINESS_UNITS),
+  }));
 }
 
 /**

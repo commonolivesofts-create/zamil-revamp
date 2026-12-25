@@ -994,7 +994,26 @@ function ApprovalGraph({ design, onChange, ctx }) {
                     resolvers={ctx.resolvers}
                     readOnly={ctx.readOnly}
                     emptyText="Add at least one approver."
+                    canSkipLevel
                   />
+                  <label className="zrv-wf2-check zrv-wf2-align-start">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(level.excludeRequester)}
+                      disabled={ctx.readOnly}
+                      onChange={(event) =>
+                        setLevel(index, { excludeRequester: event.target.checked })
+                      }
+                    />
+                    <span>
+                      Nobody approves their own request at this level
+                      <br />
+                      <small>
+                        If the requester is the only approver, their direct supervisor approves
+                        instead.
+                      </small>
+                    </span>
+                  </label>
                   <div className="zrv-wf2-agraph__options">
                     <label>
                       How many must approve?

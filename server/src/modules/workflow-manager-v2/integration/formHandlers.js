@@ -1,3 +1,5 @@
+import { nextStage } from '../runtime/decisionModel.js';
+
 /*
  * Form handler registry — the integration contract between Workflow Manager V2 and a business
  * form module. A form team registers one handler per form code when its approval must do more
@@ -14,7 +16,15 @@
  *     // status is one of IN_PROCESS, APPROVED, REJECTED, RETURNED, CANCELLED, WITHDRAWN.
  *     // WITHDRAWN (the requester pulled the request back) must make the record editable again
  *     // (its Draft value), whatever value the form keeps for an administrator's CANCELLED.
- *     applyStatus: async (connection, { recordKey, status, actorUserId, cycleNo }) => void,
+ *     // `comment` is the reason given with a decision, withdrawal or cancellation, else null.
+ *     applyStatus: async (connection,
+ *       { recordKey, status, actorUserId, cycleNo, instanceId, comment }) => void,
+ *     // Optional. A level has just started, in the same transaction: at submission after
+ *     // IN_PROCESS was applied, and when a decision starts the next level. `isLast`: no level
+ *     // follows it. `approverUserIds`: the approvers the level names, before any delegation.
+ *     // Like applyStatus, an error undoes the whole step.
+ *     onLevelStarted: async (connection, { recordKey, instanceId, cycleNo, levelId, levelName,
+ *       isLast, approverUserIds, actorUserId }) => void,
  *   }
  *
  * Runtime execution is switched on per form (Go live) only when its handler — its own, or the
@@ -46,6 +56,9 @@ export function createFormHandlerRegistry(initial = []) {
         `Form handler ${handler.formCode} must implement canView and applyStatus.`,
       );
     }
+    if (handler.onLevelStarted !== undefined && typeof handler.onLevelStarted !== 'function') {
+      throw new TypeError(`Form handler ${handler.formCode}: onLevelStarted must be a function.`);
+    }
     if (handlers.has(handler.formCode)) {
       throw new Error(`A form handler for ${handler.formCode} is already registered.`);
     }
@@ -67,6 +80,25 @@ export function createFormHandlerRegistry(initial = []) {
  * it is intentionally empty until a form team wires a form.
  */
 export const formHandlerRegistry = createFormHandlerRegistry([]);
+
+/** Tells a form that one of its levels started (the optional `onLevelStarted` hook). */
+export async function levelStarted(
+  c,
+  handler,
+  { recordKey, instance, stages, stage, tasks, actorUserId },
+) {
+  await handler?.onLevelStarted?.(c, {
+    recordKey,
+    instanceId: instance.instanceId,
+    cycleNo: instance.cycleNo,
+    levelId: stage.levelId,
+    levelName: stage.levelName,
+    // Skipped levels after this one do not count: nobody decides after it.
+    isLast: nextStage(stages, stage.stageNo) === null,
+    approverUserIds: [...new Set(tasks.map((task) => task.originalUserId))],
+    actorUserId,
+  });
+}
 
 /**
  * The handler that drives a form: the one its module registered, otherwise the generic

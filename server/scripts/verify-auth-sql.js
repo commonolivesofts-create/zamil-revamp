@@ -612,6 +612,12 @@ try {
         if (list.length !== 0) throw new Error(`expected 0, got ${list.length}`);
         return '0 rows';
       },
+      'authorization.listPermissionHolders': async () => {
+        const list = await authorizationRepository.listPermissionHolders(connection, [
+          'SECURITY_ADMINISTRATION.ROLES:VIEW',
+        ]);
+        return `${list.length} holder(s)`;
+      },
       'rbac.findUser (0)': async () => String(await rbacRepository.findUser(connection, '0')),
       // The Super Administrator must be classified as privileged by the shared classification.
       'rbac.findUser (USER_ID 1) classification': async () => {

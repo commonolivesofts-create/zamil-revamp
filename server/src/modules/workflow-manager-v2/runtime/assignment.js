@@ -9,11 +9,24 @@ import { applyDelegation } from '../delegations/delegationModel.js';
  *   - the substitute may only take the actions both the level and every rule in the chain allow;
  *   - a substitute without an active account is ignored (the task stays with the approver), so a
  *     rule can never strand a task;
+ *   - a delegation that ends at someone who may not decide this request (`mayHold`: the requester,
+ *     where the level keeps them out) is ignored too;
  *   - delegations never move tasks that already exist.
  */
 export async function assignTasks(
   c,
-  { repository, delegations, history, instanceId, stageId, tasks, formId, workflowId, at },
+  {
+    repository,
+    delegations,
+    history,
+    instanceId,
+    stageId,
+    tasks,
+    formId,
+    workflowId,
+    at,
+    mayHold = () => true,
+  },
 ) {
   const stamp = at.toISOString();
   const rules = tasks.length && delegations ? await delegations.liveDelegations(c) : [];
@@ -23,7 +36,8 @@ export async function assignTasks(
     const applied = rules.length
       ? applyDelegation(rules, planned.originalUserId, { formId, workflowId, at })
       : null;
-    if (applied && (await delegations.findAccount(c, applied.holderUserId))) {
+    const holder = applied ? await delegations.findAccount(c, applied.holderUserId) : null;
+    if (holder && mayHold(holder)) {
       task = {
         ...planned,
         holderUserId: applied.holderUserId,

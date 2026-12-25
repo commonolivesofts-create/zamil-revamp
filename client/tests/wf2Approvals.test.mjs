@@ -133,6 +133,13 @@ test('worklist items and history sentences read like business text', () => {
     describeAction({ actionCode: 'STAGE_SKIPPED', detail: { level: 'HR' } }),
     'Level skipped: same approver as the level before — HR',
   )
+  assert.equal(
+    describeAction({
+      actionCode: 'STAGE_SKIPPED',
+      detail: { level: 'HR', reason: 'NO_SUPERVISOR' },
+    }),
+    'Level skipped: there is no such manager — HR',
+  )
   assert.equal(describeAction({ actionCode: 'SOMETHING_NEW' }), 'something new')
 })
 

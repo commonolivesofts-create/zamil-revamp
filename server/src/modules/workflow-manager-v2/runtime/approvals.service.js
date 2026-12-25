@@ -5,7 +5,7 @@ import {
 } from '../../../database/oracle.js';
 import { AppError } from '../../../shared/errors/AppError.js';
 import { logger as defaultLogger } from '../../../shared/logger/index.js';
-import { formHandlerRegistry, resolveHandler } from '../integration/formHandlers.js';
+import { formHandlerRegistry, levelStarted, resolveHandler } from '../integration/formHandlers.js';
 import { createGenericHandlers } from '../integration/genericHandler.js';
 import { conflict, isUniqueViolation, notFound, stale, withBusyMapping } from '../wf2.errors.js';
 import * as defaultWorkflows from '../workflows/workflows.repository.js';
@@ -20,6 +20,7 @@ import {
   transferRefusal,
   activation,
   decisionRefusal,
+  isExcludedRequester,
   nextStage,
   recordLink,
   stageOutcome,
@@ -186,9 +187,9 @@ export function createApprovalsService({
     if (mine) {
       const stage = stages.find((s) => s.stageId === mine.stageId);
       const design = designOf(levels, stage);
-      const decisions = DECISIONS.filter(
-        (a) => mine.allowedActions.includes(a) && design.actions.includes(a),
-      );
+      const decisions = isExcludedRequester(design, instance, actor)
+        ? []
+        : DECISIONS.filter((a) => mine.allowedActions.includes(a) && design.actions.includes(a));
       const transfers = TRANSFERS.filter(
         (a) => mine.allowedActions.includes(a) && design.actions.includes(a),
       );
@@ -252,7 +253,8 @@ export function createApprovalsService({
     };
   }
 
-  async function applyStatus(c, instance, status, actorUserId) {
+  /** Runs a step of the form's handler; when the form cannot do it, nothing is saved. */
+  async function formStep(instance, { status, actorUserId, failure }, step) {
     const handler = resolveHandler(handlers, genericHandlers, instance.formCode);
     // The exception is recorded once this transaction has rolled back (see decide()).
     const fail = (code, message) => {
@@ -270,25 +272,35 @@ export function createApprovalsService({
     };
     if (!handler) return fail('FORM_NOT_INTEGRATED', 'The form is not connected to V2 any more.');
     try {
-      await handler.applyStatus(c, {
-        recordKey: instance.recordKey,
-        status,
-        actorUserId,
-        cycleNo: instance.cycleNo,
-        // Lets a form attach its own follow-up notifications to this request.
-        instanceId: instance.instanceId,
-      });
+      await step(handler);
     } catch (error) {
       logger.error(
         { err: error, formCode: instance.formCode },
         'Workflow V2 form status not applied',
       );
-      return fail(
-        'STATUS_NOT_APPLIED',
-        `The form could not be set to ${status.toLowerCase().replace('_', ' ')}.`,
-      );
+      return fail('STATUS_NOT_APPLIED', failure);
     }
   }
+
+  const applyStatus = (c, instance, status, actorUserId, comment) =>
+    formStep(
+      instance,
+      {
+        status,
+        actorUserId,
+        failure: `The form could not be set to ${status.toLowerCase().replace('_', ' ')}.`,
+      },
+      (handler) =>
+        handler.applyStatus(c, {
+          recordKey: instance.recordKey,
+          status,
+          actorUserId,
+          cycleNo: instance.cycleNo,
+          // Lets a form attach its own follow-up notifications to this request.
+          instanceId: instance.instanceId,
+          comment: comment?.trim() || null,
+        }),
+    );
 
   async function recordingFailures(work) {
     try {
@@ -334,6 +346,7 @@ export function createApprovalsService({
         task,
         instance,
         actorUserId: actor.userId,
+        actorNumber: actor.employeeNumber,
         action,
         comment,
         design,
@@ -341,8 +354,8 @@ export function createApprovalsService({
         openRfi: (await repository.countOpenRfis(c, instance.instanceId)) > 0,
       });
       if (refusal?.code === 'STALE_RECORD') throw stale('task');
-      if (refusal?.code === 'NOT_YOUR_TASK')
-        throw new AppError(403, 'NOT_YOUR_TASK', refusal.message);
+      if (['NOT_YOUR_TASK', 'OWN_REQUEST'].includes(refusal?.code))
+        throw new AppError(403, refusal.code, refusal.message);
       if (refusal) throw conflict(refusal.code, refusal.message);
 
       const outcome = OUTCOME_OF[action];
@@ -376,7 +389,7 @@ export function createApprovalsService({
           completedAt: status === 'RETURNED' ? null : stamp,
         });
         await history({ actionCode, actorUserId: actor.userId });
-        await applyStatus(c, instance, status, actor.userId);
+        await applyStatus(c, instance, status, actor.userId, comment);
         await history({
           actionCode: 'STATUS_APPLIED',
           actorUserId: actor.userId,
@@ -439,11 +452,8 @@ export function createApprovalsService({
         return instance.instanceId;
       }
       // Activate the next level with the people resolved at submission.
-      const plan = activation(
-        designOf(levels, next),
-        instance.snapshot.levels[next.stageNo - 1],
-        at,
-      );
+      const nextDesign = designOf(levels, next);
+      const plan = activation(nextDesign, instance.snapshot.levels[next.stageNo - 1], at);
       await repository.updateStage(c, next.stageId, { status: 'ACTIVE', activatedAt: stamp });
       await repository.updateRequest(c, instance.instanceId, {
         status: 'IN_PROCESS',
@@ -464,6 +474,7 @@ export function createApprovalsService({
         formId: instance.formId,
         workflowId: instance.snapshot.versions?.workflowId ?? null,
         at,
+        mayHold: (person) => !isExcludedRequester(nextDesign, instance, person),
       });
       for (const f of plan.fyi) {
         await repository.insertFyi(c, {
@@ -478,6 +489,25 @@ export function createApprovalsService({
           toUserId: f.userId,
           detail: { employeeNumber: f.employeeNumber },
         });
+      }
+      if (resolveHandler(handlers, genericHandlers, instance.formCode)?.onLevelStarted) {
+        await formStep(
+          instance,
+          {
+            status: 'IN_PROCESS',
+            actorUserId: actor.userId,
+            failure: `The form could not start the level "${next.levelName}".`,
+          },
+          (handler) =>
+            levelStarted(c, handler, {
+              recordKey: instance.recordKey,
+              instance,
+              stages,
+              stage: next,
+              tasks: created,
+              actorUserId: actor.userId,
+            }),
+        );
       }
       await log.flush();
       queued.push(
@@ -526,6 +556,7 @@ export function createApprovalsService({
       const stages = await repository.listStages(c, instance.instanceId);
       const stage = stages.find((s) => s.stageId === task.stageId);
       const { levels } = await levelDesigns(c, instance);
+      const target = await delegations.findAccount(c, toUserId);
       const refusal = transferRefusal({
         task,
         instance,
@@ -535,14 +566,14 @@ export function createApprovalsService({
         design: designOf(levels, stage),
         rowVersion,
         toUserId,
+        toNumber: target?.employeeNumber,
         asAdmin,
         openRfi: (await repository.countOpenRfis(c, instance.instanceId)) > 0,
       });
       if (refusal?.code === 'STALE_RECORD') throw stale('task');
-      if (refusal?.code === 'NOT_YOUR_TASK')
-        throw new AppError(403, 'NOT_YOUR_TASK', refusal.message);
+      if (['NOT_YOUR_TASK', 'OWN_REQUEST'].includes(refusal?.code))
+        throw new AppError(403, refusal.code, refusal.message);
       if (refusal) throw conflict(refusal.code, refusal.message);
-      const target = await delegations.findAccount(c, toUserId);
       if (!target) {
         throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [
           {
@@ -898,7 +929,7 @@ export function createApprovalsService({
           comment: comment.trim(),
           detail: asAdmin && !own ? { byAdministrator: true } : null,
         });
-        await applyStatus(c, instance, outcome.status, actor.userId);
+        await applyStatus(c, instance, outcome.status, actor.userId, comment);
         await history({
           actionCode: 'STATUS_APPLIED',
           actorUserId: actor.userId,

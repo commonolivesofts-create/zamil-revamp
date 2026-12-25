@@ -185,7 +185,7 @@ export function describeApprover(rule, fields = [], roles = []) {
     case 'REQUESTER':
       return 'The requester'
     case 'SUPERVISOR':
-      return `${ORDINAL[rule.depth] ?? `Supervisor level ${rule.depth}`} of ${label(rule.field)}`
+      return `${ORDINAL[rule.depth] ?? `Supervisor level ${rule.depth}`} of ${label(rule.field)}${rule.optional ? ', if there is one' : ''}`
     case 'EMPLOYEE_FROM_FIELD':
       return `Employee in ${label(rule.field)}`
     case 'LOOKUP_LIST':
@@ -221,6 +221,7 @@ export function newLevel(levels, name = 'New level') {
     quorum: null,
     rejectionPolicy: 'FIRST_REJECTION',
     skipIfSameAsPrevious: true,
+    excludeRequester: false,
     approvers: [],
     fyi: [],
     actions: ['APPROVE', 'REJECT', 'RFI', 'FORWARD'],

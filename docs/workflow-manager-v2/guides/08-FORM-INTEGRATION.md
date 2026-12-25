@@ -22,8 +22,12 @@ formHandlerRegistry.register({
   canView: async (connection, { userId, recordKey }) => { /* … */ return true },
 
   // Apply a workflow outcome to YOUR status column, inside V2's transaction.
-  // status: IN_PROCESS | APPROVED | REJECTED | RETURNED | CANCELLED
-  applyStatus: async (connection, { recordKey, status, actorUserId, cycleNo }) => {
+  // status: IN_PROCESS | APPROVED | REJECTED | RETURNED | CANCELLED | WITHDRAWN
+  // comment: the reason given with a decision, withdrawal or cancellation, else null.
+  applyStatus: async (
+    connection,
+    { recordKey, status, actorUserId, cycleNo, instanceId, comment },
+  ) => {
     const stored = { IN_PROCESS: 'Inprocess', APPROVED: 'Approved', REJECTED: 'Rejected' }[status]
     if (!stored) throw new Error(`Personnel Requisition does not support ${status}`)
     const result = await connection.execute(
@@ -41,6 +45,21 @@ Rules for `applyStatus`:
 - **Use the connection you are given.** Never commit or roll back; V2's transaction (and yours) does that.
 - **Throw if the change cannot be made.** The whole submission or decision is then refused and nothing is saved. The refusal appears under *Runtime problems* as `STATUS_NOT_APPLIED`.
 - **Update only your own status column.**
+
+### Optional: `onLevelStarted`
+
+A handler may also act when an approval level starts, for example to run a check before Finance sees the record:
+
+```js
+  onLevelStarted: async (connection, {
+    recordKey, instanceId, cycleNo, levelId, levelName, isLast, approverUserIds, actorUserId,
+  }) => { /* … */ },
+```
+
+- V2 calls it in the same transaction: at submission after `applyStatus(…, 'IN_PROCESS')`, and when a decision starts the next level. A skipped level does not start, so it is not called for one.
+- `isLast` is true when no level follows it.
+- `approverUserIds` are the approvers the level names, **before** any delegation, so a rule based on them cannot be avoided by delegating.
+- Like `applyStatus`, an error undoes the whole submission or decision.
 
 Until a handler is registered, the form page's **Go live** stays unavailable.
 
@@ -110,6 +129,37 @@ const cycles = await workflowRuntime.timeline(connection, {
 //    snapshot: { levels: [...] } }]   // the original hierarchy, as resolved at submission
 ```
 
+## 4. Read the approval state for your own screens
+
+All four are read-only, run on the connection you pass, and take the record key with the mapping's key columns.
+
+```js
+// The newest cycle of one record, or null when it was never submitted.
+const cycle = await workflowRuntime.latest(connection, { formCode, recordKey })
+// { instanceId, cycleNo, status, rowVersion, submittedAt, completedAt,
+//   levelName, waitingOn: ['Name', …], waitingSince }
+
+// The same for a whole list in one query. The keys of the Map are the record keys as JSON with
+// text values and sorted columns, for example '{"ID":"1"}'. Records never submitted are absent.
+const cycles = await workflowRuntime.latestMany(connection, { formCode, recordKeys })
+
+// The tasks of this form that a user holds now, oldest first.
+const tasks = await workflowRuntime.openTasks(connection, { formCode, userId })
+// [{ taskId, rowVersion, instanceId, recordKey, levelName, isLast, assignedAt, dueAt }]
+
+// Is the user part of any cycle of the record (requester, approver, informed or asked)?
+// Useful in canView and when your own API decides who may open the record.
+const involved = await workflowRuntime.isParticipant(connection, { formCode, recordKey, userId })
+```
+
+Decisions are made only through V2's own API (`POST /api/v1/workflow-v2/tasks/{taskId}/decision` with the task's `rowVersion`), never by your module.
+
+## 5. Who approves: options that often matter for a form
+
+- **Skip this level when there is no such manager** (`optional` on a supervisor approver). A requester at the top of the hierarchy has no manager at that depth. With the option the level is skipped; without it the submission is refused. If every level would be skipped, the submission is refused.
+- **Nobody approves their own request at this level** (`excludeRequester` on a level). The requester is left out of the approvers; their direct supervisor stands in when nobody else remains. A delegation or transfer cannot bring the task back to the requester: the decision and the transfer answer 403 `OWN_REQUEST`.
+- **Roles limited to business units.** A role assignment can be limited to business units (AAP, PKG, APP) in Security Administration. When the form's data mapping has the business unit as its organization scope, a role approver resolves only to the members whose assignment covers the record's unit. Members without a limit always count, and a record without a scope value matches only them.
+
 ## Hub forms (TrainingHub, ExpenseHub, Attendance)
 
 A record that a hub creates but V2 approves is a **hub adapter** in
@@ -155,5 +205,6 @@ The administrator confirms this when switching the form on. The confirmation is 
 - [ ] Submit endpoint calls `isLive` and then `submit` inside the same transaction as the save, and `sendQueued(result)` after the commit.
 - [ ] Resubmit (if supported) sends `eventCode: 'RESUBMIT'`.
 - [ ] The form's detail page shows `timeline`.
+- [ ] If the handler has `onLevelStarted`, an error in it leaves the record as it was.
 - [ ] Legacy approval code disabled for this form when it is live.
 - [ ] Tested on TEST with the administrator: *Go live*, submit, and the request appears with the right first approver.

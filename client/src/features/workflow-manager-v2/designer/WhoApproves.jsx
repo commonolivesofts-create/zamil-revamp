@@ -7,6 +7,7 @@ import SampleKeyCombobox from '../components/SampleKeyCombobox.jsx'
 import { ACTION_LABELS, MODE_LABELS, TEMPLATE_EVENT_LABELS } from '../wf2DesignModel.js'
 import { fromLocalInput } from '../wf2DelegationModel.js'
 import { WF2, describeWf2Failure } from '../wf2Model.js'
+import { describeSkip } from '../wf2RuntimeModel.js'
 import { wf2Service } from '../wf2Service.js'
 import EmptyState from '@/components/feedback/EmptyState.jsx'
 
@@ -358,7 +359,7 @@ function ResolveResult({ result, simulated }) {
             <b>
               {level.levelName}{' '}
               {level.skipped && (
-                <Badge tone="neutral">Skipped — same approver as the previous level</Badge>
+                <Badge tone="neutral">Skipped: {describeSkip(level.skipReason)}</Badge>
               )}
             </b>
             <ul className="zrv-wf2-chips">

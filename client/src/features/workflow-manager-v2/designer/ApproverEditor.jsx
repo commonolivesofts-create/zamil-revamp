@@ -151,7 +151,7 @@ function EmployeePicker({ onPick, disabled }) {
 
 const employeeFieldOptions = (fields) => fields.filter((f) => EMPLOYEE_FIELD_TYPES.includes(f.type))
 
-function RuleInputs({ rule, onChange, fields, roles, readOnly, idPrefix, path }) {
+function RuleInputs({ rule, onChange, fields, roles, readOnly, idPrefix, path, canSkipLevel }) {
   const [lookupCheck, setLookupCheck] = useState({ pending: false, result: null, error: null })
   const lookupCheckRequest = useRef(0)
   const at = (field) => (path ? `${path}.${field}` : undefined)
@@ -215,22 +215,30 @@ function RuleInputs({ rule, onChange, fields, roles, readOnly, idPrefix, path })
       )
     case 'SUPERVISOR':
       return (
-        <span className="zrv-wf2-rule__inline">
-          <select className="ux-select" aria-label="Supervisor level" data-wf2-path={at('depth')} value={rule.depth} disabled={readOnly} onChange={(e) => onChange({ ...rule, depth: Number(e.target.value) })}>
-            {[1, 2, 3, 4, 5].map((depth) => (
-              <option key={depth} value={depth}>{describeApprover({ type: 'SUPERVISOR', depth, field: '' }).replace(/ of $/, '')}</option>
-            ))}
-          </select>
-          <span>of</span>
-          <SearchSelect
-            path={at('field')}
-            ariaLabel="Employee field"
-            value={rule.field}
-            disabled={readOnly}
-            options={employeeFieldOptions(fields).map((f) => ({ value: f.key, label: f.label }))}
-            onChange={(field) => onChange({ ...rule, field })}
-          />
-        </span>
+        <>
+          <span className="zrv-wf2-rule__inline">
+            <select className="ux-select" aria-label="Supervisor level" data-wf2-path={at('depth')} value={rule.depth} disabled={readOnly} onChange={(e) => onChange({ ...rule, depth: Number(e.target.value) })}>
+              {[1, 2, 3, 4, 5].map((depth) => (
+                <option key={depth} value={depth}>{describeApprover({ type: 'SUPERVISOR', depth, field: '' }).replace(/ of $/, '')}</option>
+              ))}
+            </select>
+            <span>of</span>
+            <SearchSelect
+              path={at('field')}
+              ariaLabel="Employee field"
+              value={rule.field}
+              disabled={readOnly}
+              options={employeeFieldOptions(fields).map((f) => ({ value: f.key, label: f.label }))}
+              onChange={(field) => onChange({ ...rule, field })}
+            />
+          </span>
+          {canSkipLevel && (
+            <label className="zrv-wf2-check">
+              <input type="checkbox" checked={Boolean(rule.optional)} disabled={readOnly} onChange={(e) => onChange({ ...rule, optional: e.target.checked })} />
+              Skip this level when there is no such manager
+            </label>
+          )}
+        </>
       )
     case 'EMPLOYEE_FROM_FIELD':
       return (
@@ -311,7 +319,8 @@ function RuleInputs({ rule, onChange, fields, roles, readOnly, idPrefix, path })
 }
 
 // A list of approver rules (approvers, FYI recipients) with type-specific inputs.
-export default function ApproverEditor({ label, path, rules, onChange, fields, roles, resolvers, readOnly, max = 20, emptyText, addLabel }) {
+// `canSkipLevel`: these are a level's approvers, so a missing manager may skip the level.
+export default function ApproverEditor({ label, path, rules, onChange, fields, roles, resolvers, readOnly, max = 20, emptyText, addLabel, canSkipLevel = false }) {
   const [type, setType] = useState('SUPERVISOR')
   const findings = useAllIssues()
   const listIssues = path ? issuesAt(findings, path) : []
@@ -349,7 +358,7 @@ export default function ApproverEditor({ label, path, rules, onChange, fields, r
                 <Badge tone={resolver?.kind === 'DYNAMIC' ? 'good' : 'neutral'}>{resolver?.kind === 'DYNAMIC' ? 'Dynamic' : 'Fixed'}</Badge>{' '}
                 {resolver?.label ?? rule.type}
               </span>
-              <RuleInputs rule={rule} onChange={(next) => update(index, next)} fields={fields} roles={roles} readOnly={readOnly} idPrefix={`${label}-${index}`} path={rulePath} />
+              <RuleInputs rule={rule} onChange={(next) => update(index, next)} fields={fields} roles={roles} readOnly={readOnly} idPrefix={`${label}-${index}`} path={rulePath} canSkipLevel={canSkipLevel} />
               <small className="zrv-wf2-rule__plain">{describeApprover(rule, fields, roles)}</small>
               <IssueList items={problems} />
               {!readOnly && (
