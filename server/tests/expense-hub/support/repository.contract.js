@@ -1,5 +1,6 @@
 // Repository contract (D-33, TRD §12): every data implementation must pass this suite unchanged.
-// Memory runs it now (memory.contract.test.ts); the Oracle store must pass it in M8.
+// Memory: data-memory-memory.contract.test.js. Oracle repositories: data-oracle-contract.test.js (on
+// SQLite) and scripts/expense-hub-contract.js (on the TEST database, nothing committed).
 import { parseSar } from '../../../src/modules/expense-hub/shared/index.js';
 
 import { describe, expect, it } from './spec.js';
@@ -475,6 +476,140 @@ export function describeRepositoryContract(name, makeDataLayer) {
           code: 'INVALID_STATE',
           details: { constraint: 'eh_advances_balance_ck' },
         });
+      });
+    });
+
+    describe('locks and claims', () => {
+      it('returns the current row, only inside a transaction', async () => {
+        const data = await makeDataLayer();
+        const t = await data.withTransaction((r) =>
+          r.expenseTypes.insert(expenseType('A'), SYSTEM),
+        );
+        expect(
+          await data.withTransaction((r) => r.expenseTypes.getForUpdate(t.typeId)),
+        ).toMatchObject({ typeCode: 'A', version: 1 });
+        expect(await data.withTransaction((r) => r.expenseTypes.getForUpdate(0))).toBeUndefined();
+        await expect(data.read((r) => r.expenseTypes.getForUpdate(t.typeId))).rejects.toThrow(
+          /outside withTransaction/,
+        );
+      });
+
+      it('claims work once, until it is released by its holder or expires', async () => {
+        const data = await makeDataLayer();
+        const claim = (maxAgeMs) =>
+          data.withTransaction((r) => r.locks.claim('SEND_REPORT:1', maxAgeMs));
+        const holder = await claim(60_000);
+        expect(holder).toEqual(expect.any(String));
+        expect(await claim(60_000)).toBeNull();
+        await data.withTransaction((r) => r.locks.release('SEND_REPORT:1', 'someone else'));
+        expect(await claim(60_000)).toBeNull();
+        await data.withTransaction((r) => r.locks.release('SEND_REPORT:1', holder));
+        expect(await claim(60_000)).toEqual(expect.any(String));
+        // Left behind by a crash: the next claim takes it over.
+        expect(await claim(0)).toEqual(expect.any(String));
+      });
+
+      it('gives a claim back when its transaction fails', async () => {
+        const data = await makeDataLayer();
+        await expect(
+          data.withTransaction(async (r) => {
+            await r.locks.claim('JOB:x', 60_000);
+            throw new Error('boom');
+          }),
+        ).rejects.toThrow('boom');
+        expect(await data.withTransaction((r) => r.locks.claim('JOB:x', 60_000))).toEqual(
+          expect.any(String),
+        );
+      });
+    });
+
+    describe('stored values', () => {
+      it('keeps halalas, long decimals, dates, instants, Arabic text and JSON exactly', async () => {
+        const data = await makeDataLayer();
+        const ids = await data.withTransaction(async (r) => {
+          const { claimant, typeId } = await basics(r);
+          const line = await r.expenses.insert(
+            expense(claimant, typeId, '1234567.89', {
+              fxRate: '4.06120001',
+              unitRateSar: '0.9050',
+              fxRateDate: '2026-02-28',
+              description: '\u063a\u062f\u0627\u0621 \u0639\u0645\u0644',
+            }),
+            SYSTEM,
+          );
+          const receipt = await r.receipts.insert(
+            {
+              expenseId: line.expenseId,
+              personId: claimant,
+              filePath: '2026/10/a.png',
+              originalName: 'a.png',
+              mime: 'image/png',
+              sizeBytes: 10,
+              sha256: 'a'.repeat(64),
+              ocrJson: { total: '1.10', lines: ['\u0634\u0627\u064a'], big: 'x'.repeat(40_000) },
+              qrJson: null,
+              qrValid: null,
+              qrErrors: null,
+              verifiedByAuditor: 'N',
+              source: 'UPLOAD',
+            },
+            SYSTEM,
+          );
+          const rep = await r.reports.insert(
+            report(claimant, { submittedAt: '2026-12-31T21:30:00.123Z' }),
+            SYSTEM,
+          );
+          return { line: line.expenseId, receipt: receipt.receiptId, rep: rep.reportId };
+        });
+        const [line, receipt, rep] = await data.read(async (r) => [
+          await r.expenses.get(ids.line),
+          await r.receipts.get(ids.receipt),
+          await r.reports.get(ids.rep),
+        ]);
+        expect(line).toMatchObject({
+          amount: 123456789,
+          vatSar: 0,
+          fxRate: '4.06120001',
+          unitRateSar: '0.9050',
+          expenseDate: '2026-10-12',
+          fxRateDate: '2026-02-28',
+          description: '\u063a\u062f\u0627\u0621 \u0639\u0645\u0644',
+          attendees: null,
+        });
+        expect(receipt.ocrJson.lines).toEqual(['\u0634\u0627\u064a']);
+        expect(receipt.ocrJson.big).toHaveLength(40_000);
+        expect(receipt.qrJson).toBeNull();
+        expect(rep.submittedAt).toBe('2026-12-31T21:30:00.123Z');
+      });
+
+      it('replaces mirror rows in bulk and lists the rates since a date', async () => {
+        const data = await makeDataLayer();
+        const rate = (rateDate, value, rateType = 'Corporate') => ({
+          fromCcy: 'EUR',
+          toCcy: 'SAR',
+          rateType,
+          rateDate,
+          rate: value,
+          syncedAt: SYNCED_AT,
+        });
+        await data.withTransaction(async (r) => {
+          await r.rates.upsertMany([]);
+          await r.rates.upsertMany([
+            rate('2026-10-01', '4.00000000'),
+            rate('2026-10-02', '4.10000000'),
+          ]);
+          await r.rates.upsertMany([
+            rate('2026-10-02', '4.20000000'),
+            rate('2026-10-03', '4.30000000'),
+            rate('2026-10-03', '9.00000000', 'Spot'),
+          ]);
+        });
+        const rows = await data.read((r) => r.rates.listSince('Corporate', '2026-10-02'));
+        expect(rows.map((x) => [x.rateDate, x.rate])).toEqual([
+          ['2026-10-02', '4.20000000'],
+          ['2026-10-03', '4.30000000'],
+        ]);
+        expect(await data.read((r) => r.rates.count())).toBe(4);
       });
     });
 

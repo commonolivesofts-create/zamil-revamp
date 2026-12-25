@@ -23,6 +23,12 @@ export class MemoryEntityRepo {
     return this.table.get(this.toKey(key));
   }
 
+  /** Oracle: SELECT … FOR UPDATE. Transactions already run one after the other here. */
+  async getForUpdate(key) {
+    this.table.assertWritable();
+    return this.get(key);
+  }
+
   async getOrThrow(key) {
     const row = await this.get(key);
     if (!row) throw new EhError('NOT_FOUND', `${this.label} not found`, { key });
@@ -97,6 +103,10 @@ export class MemoryMirrorRepo {
   async upsert(row) {
     const rowKey = this.def.key(row);
     return this.table.has(rowKey) ? this.table.replace(rowKey, row) : this.table.insert(row);
+  }
+
+  async upsertMany(rows) {
+    for (const row of rows) await this.upsert(row);
   }
 }
 

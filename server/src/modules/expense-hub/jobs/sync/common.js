@@ -31,3 +31,14 @@ export function sameMirrorRow(a, b) {
     );
   return content(a) === content(b);
 }
+
+/** How many incoming rows are new or different from the rows held. */
+export function countChanges(held, incoming, keyOf) {
+  const current = new Map(held.map((row) => [keyOf(row), row]));
+  let changed = 0;
+  for (const row of incoming) {
+    if (!sameMirrorRow(current.get(keyOf(row)), row)) changed += 1;
+    current.set(keyOf(row), row);
+  }
+  return changed;
+}

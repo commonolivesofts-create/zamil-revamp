@@ -13,7 +13,6 @@ import { toMe } from './auth/context.js';
 import { dashboardRoutes } from './dashboards/dashboards.routes.js';
 import { devRoutes } from './dev/dev.routes.js';
 import { createExpenseHubActor } from './expenseHub.actor.js';
-import { toClientError } from './expenseHub.errors.js';
 import { expenseRoutes } from './expenses/expenses.routes.js';
 import { payablesRoutes } from './payables/payables.routes.js';
 import { receiptRoutes } from './receipts/receipts.routes.js';
@@ -72,6 +71,5 @@ export function createExpenseHubRouter({
   if (config.devTools) {
     router.use(devRoutes({ data, config, fusionClient: s.fusionClient, jobs: s.jobs }));
   }
-  router.use((error, _req, _res, next) => next(toClientError(error)));
   return router;
 }

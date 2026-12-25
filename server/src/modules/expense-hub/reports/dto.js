@@ -1,5 +1,6 @@
 // Row ↔ API mapping for reports and approval steps (API §5–6; money as 2-decimal strings).
 import { formatSar, normalizeBusinessUnit } from '../shared/index.js';
+import { publicErrorText } from '../expenseHub.errors.js';
 import { toExpenseDto } from '../expenses/dto.js';
 import { currentCycle, personName } from './workflow.js';
 
@@ -67,6 +68,7 @@ function historyText(detail, key) {
 }
 
 async function historyDto(r, h) {
+  const comment = historyText(h.detail, 'comment');
   return {
     historyId: h.historyId,
     at: h.at,
@@ -74,7 +76,7 @@ async function historyDto(r, h) {
     action: h.action,
     fromStatus: h.fromStatus,
     toStatus: h.toStatus,
-    comment: historyText(h.detail, 'comment'),
+    comment: h.action === 'SEND_FAILED' ? publicErrorText(comment) : comment,
     stepName: historyText(h.detail, 'stepName'),
   };
 }
@@ -148,7 +150,7 @@ export async function reportDetail(r, report, auth) {
             status: report.fusionStatus,
             paymentRef: report.paymentRef,
             paidAt: report.paidAt,
-            syncError: report.syncError,
+            syncError: publicErrorText(report.syncError),
           }
         : null,
     // The stepper shows the latest submission; earlier cycles stay in the history.

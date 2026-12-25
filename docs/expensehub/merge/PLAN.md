@@ -38,19 +38,29 @@ Taken without the owner, who was away and asked for that. Each can still be chan
 |---|---|---|
 | 0 | Baseline: routes, permissions, tables, pages, tests | done |
 | 1 | Server module on the memory store, original specs ported | done |
-| 2 | Oracle data layer passing the same contract tests as the memory store; DDL, seed and preflight scripts | in progress |
+| 2 | Oracle data layer passing the same contract tests as the memory store; DDL, seed and preflight scripts | built; never run on Oracle (the DDL needs approval) |
 | 3 | Client module on the HR building blocks | in progress |
 | 4 | Security and concurrency review, design pass, full checks | |
 | 5 | Cutover (needs the owner and the DBA) | |
 
 ## Cutover checklist
 
-1. Run the DDL in `server/database-changes/20261224_expensehub_tables` on TEST (pre-check first).
-2. Register the `EXPENSE_HUB` catalogue in Security Administration and run
-   `server/database-changes/20261216_expensehub_roles`.
-3. `npm run db:expense-hub-preflight` must pass.
-4. Load the setup (expense types, rules, options, approval roles) and run the Fusion people sync.
-5. **Check the invoice and report number sequences.** The Fusion test pod already holds invoice
-   `EH-IPP-2026-000001`, and numbering would restart in new tables.
-6. Set `EXPENSE_HUB_FUSION_MODE=live` with the integration user, then turn both flags on.
-7. Run one claim from entry to paid. Then turn jobs on, on one server instance only.
+Nothing here has been run. Commands are from `server/`.
+
+1. On TEST, run `00-precheck.sql` and `01-migration.sql` of
+   `database-changes/20261224_expensehub_tables` (29 tables, 7 triggers).
+2. Run `database-changes/20261216_expensehub_roles`. The 10 permissions are registered on TEST; the
+   four roles are not. Another environment also needs `EXPENSE_HUB` in the approved registration
+   scopes (`scripts/lib/rbacRegistration.js`).
+3. While the tables are empty, run `scripts/expense-hub-contract.js --target=TEST`. It is the first
+   proof of the SQL, triggers and row locks on a real Oracle; it commits nothing.
+4. Load the setup with `scripts/expense-hub-seed-setup.js --target=TEST` (dry run), then `--apply`.
+5. `npm run db:expense-hub-preflight` must pass.
+6. **Set the document counters in `EH_DOC_SEQUENCES`.** Numbering starts at 1, the Fusion test pod
+   already holds invoice `EH-IPP-2026-000001`, and a send reuses an open invoice with the same
+   number and supplier.
+7. `npm run fusion:expense-hub-bip-check` (read-only), then set `EXPENSE_HUB_FUSION_MODE=live` with
+   the integration user and import people. A finance user needs an `EH_EMPLOYEES` row too.
+8. Receipts are on the server's disk: all instances must share `EXPENSE_HUB_RECEIPTS_DIR`, and it
+   must be backed up. Set `TRUST_PROXY_HOPS` correctly, because rate limits are per address.
+9. Turn both flags on and run one claim from entry to paid. Then turn jobs on.

@@ -2,11 +2,10 @@
 import { describe, expect, it } from './support/spec.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { MemoryDataLayer } from '../../src/modules/expense-hub/data/memory/store.js';
 import { seedDatabase } from '../../src/modules/expense-hub/data/seed/index.js';
 import { MockFusionClient } from '../../src/modules/expense-hub/integrations/fusion/mock/client.js';
 import { createExpenseHubServices } from '../../src/modules/expense-hub/expenseHub.services.js';
-import { testClock, testConfig, testLogger } from './support/test-utils.js';
+import { newStore, testClock, testConfig, testLogger } from './support/test-utils.js';
 
 const MOCK_DIR = path.resolve(
   import.meta.dirname,
@@ -14,7 +13,7 @@ const MOCK_DIR = path.resolve(
 );
 const fixture = (name) => readFileSync(path.join(MOCK_DIR, name), 'utf8');
 
-function setup(data = new MemoryDataLayer(), clock = testClock().clock) {
+function setup(data = newStore(), clock = testClock().clock) {
   const config = testConfig();
   const fusion = new MockFusionClient();
   const services = createExpenseHubServices({
@@ -29,7 +28,7 @@ function setup(data = new MemoryDataLayer(), clock = testClock().clock) {
 }
 
 async function seeded() {
-  const data = new MemoryDataLayer();
+  const data = newStore();
   await seedDatabase(data);
   return setup(data);
 }
@@ -144,7 +143,11 @@ describe('50 %-drop guard (INTEGRATION §2.5)', () => {
     );
     // Accountants, Finance AP and the administrator.
     expect(recipients.sort()).toEqual(['1005', '1006', '1007', '1009']);
-    expect(mail[0]?.payload).toMatchObject({ jobName: 'sync-coa', runId: run.runId });
+    expect(mail[0]?.payload).toMatchObject({
+      jobName: 'sync-coa',
+      runId: run.runId,
+      link: `${testConfig().appBaseUrl}/integrations`,
+    });
   });
 
   it('does not email a leaver whose scope was left behind', async () => {
@@ -210,7 +213,7 @@ describe('contract and transport failures', () => {
 describe('runner (TRD §7)', () => {
   it('skips a run while the previous one is still running', async () => {
     const t = testClock();
-    const { data, jobs } = setup(new MemoryDataLayer(), t.clock);
+    const { data, jobs } = setup(newStore(), t.clock);
     await data.withTransaction((r) =>
       r.jobRuns.insert({
         jobName: 'sync-coa',

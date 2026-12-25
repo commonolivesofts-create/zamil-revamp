@@ -5,7 +5,6 @@ export * from './calc.js';
 export * from './coa.js';
 export * from './constants.js';
 export * from './errors.js';
-export * from './modes.js';
 export * from './money.js';
 export * from './permissions.js';
 export * from './policy/engine.js';

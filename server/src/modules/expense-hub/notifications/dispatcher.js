@@ -2,6 +2,9 @@ import { renderTemplate } from './templates.js';
 
 export const MAX_ATTEMPTS = 5;
 
+/** A message claimed by an instance that crashed is sent again after this. */
+const SEND_CLAIM_MS = 15 * 60_000;
+
 /** OQ-26 A: which messages are also posted to the Finance Teams channel (once per event). */
 const CHANNEL_TEMPLATES = new Set(['SYNC_FAILED', 'REPORT_APPROVED']);
 
@@ -44,6 +47,7 @@ export class NotificationDispatcher {
       const posted = new Set();
       for (const row of queued) {
         const outcome = await this.deliver(row);
+        if (outcome === 'skipped') continue;
         result[outcome]++;
         if (outcome === 'sent') await this.postToChannel(row, posted);
       }
@@ -54,55 +58,59 @@ export class NotificationDispatcher {
     }
   }
 
-  async deliver(row) {
+  /**
+   * Sends one message. It is claimed first, so two instances never send the same one, and the
+   * claim is given back with the result. No database connection is held while the mail goes out.
+   */
+  async deliver({ notificationId }) {
     const { data, transport } = this.deps;
+    const lock = `NOTIFICATION:${notificationId}`;
+    const claimed = await data.withTransaction(async (r) => {
+      const row = await r.notifications.getForUpdate(notificationId);
+      if (row?.status !== 'QUEUED') return null;
+      const claim = await r.locks.claim(lock, SEND_CLAIM_MS);
+      return claim && { claim, row, person: await r.employees.get(row.recipientId) };
+    });
+    if (!claimed) return 'skipped';
+
+    const { claim, row, person } = claimed;
+    const finish = (patch) =>
+      data.withTransaction(async (r) => {
+        await r.notifications.update(notificationId, patch);
+        await r.locks.release(lock, claim);
+      });
+
     if (row.channel !== 'EMAIL') {
-      await data.withTransaction((r) =>
-        r.notifications.update(row.notificationId, {
-          status: 'FAILED',
-          errorText: `${row.channel} is phase 2 (OQ-27)`,
-        }),
-      );
+      await finish({ status: 'FAILED', errorText: `${row.channel} is phase 2 (OQ-27)` });
       return 'failed';
     }
-    const person = await data.read((r) => r.employees.get(row.recipientId));
     if (!person?.email) {
-      await data.withTransaction((r) =>
-        r.notifications.update(row.notificationId, {
-          status: 'FAILED',
-          errorText: 'No email address in Oracle HCM',
-        }),
-      );
+      await finish({ status: 'FAILED', errorText: 'No email address in Oracle HCM' });
       return 'failed';
     }
-    const rendered = renderTemplate(row.templateCode, row.payload, person.fullName);
+    const attempts = row.attempts + 1;
     try {
       await transport.send({
         templateCode: row.templateCode,
         to: { name: person.fullName, email: person.email },
-        ...rendered,
+        ...renderTemplate(row.templateCode, row.payload, person.fullName),
       });
     } catch (err) {
-      const attempts = row.attempts + 1;
       const failed = attempts >= MAX_ATTEMPTS;
-      await data.withTransaction((r) =>
-        r.notifications.update(row.notificationId, {
-          attempts,
-          status: failed ? 'FAILED' : 'QUEUED',
-          errorText: (err instanceof Error ? err.message : String(err)).slice(0, 1000),
-        }),
-      );
-      this.deps.logger.warn({ notificationId: row.notificationId, attempts }, 'email not sent');
+      await finish({
+        attempts,
+        status: failed ? 'FAILED' : 'QUEUED',
+        errorText: (err instanceof Error ? err.message : String(err)).slice(0, 1000),
+      });
+      this.deps.logger.warn({ notificationId, attempts }, 'email not sent');
       return failed ? 'failed' : 'retrying';
     }
-    await data.withTransaction((r) =>
-      r.notifications.update(row.notificationId, {
-        status: 'SENT',
-        attempts: row.attempts + 1,
-        sentAt: new Date().toISOString(),
-        errorText: null,
-      }),
-    );
+    await finish({
+      status: 'SENT',
+      attempts,
+      sentAt: new Date().toISOString(),
+      errorText: null,
+    });
     return 'sent';
   }
 

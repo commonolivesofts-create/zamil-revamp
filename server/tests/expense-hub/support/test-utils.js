@@ -16,6 +16,7 @@ import { createExpenseHubServices } from '../../../src/modules/expense-hub/expen
 import { MockFusionClient } from '../../../src/modules/expense-hub/integrations/fusion/mock/client.js';
 import { permissionsOfRoles } from '../../../src/modules/expense-hub/shared/index.js';
 
+import { createSqliteOracle } from './sqlite-oracle.js';
 import { AppError } from '../../../src/shared/errors/AppError.js';
 
 /** The standalone hub's CSRF header; harmless here, kept so its specs run unchanged. */
@@ -125,11 +126,17 @@ export function testClock(start = '2026-10-18T06:00:00.000Z') {
   };
 }
 
+/** EXPENSE_HUB_TEST_STORE=oracle runs the seeded specs on the Oracle repositories (SQLite). */
+export const newStore = () =>
+  process.env.EXPENSE_HUB_TEST_STORE === 'oracle'
+    ? createSqliteOracle().data
+    : new MemoryDataLayer();
+
 /** App on the 16-person demo seed, with a controllable mock Fusion. */
 export async function seededApp(options = {}) {
   const config = testConfig(options.config);
   if (options.receipts) config.receipts = { ...config.receipts, ...options.receipts };
-  const data = new MemoryDataLayer();
+  const data = options.data ?? newStore();
   await seedDatabase(data);
   const fusion = new MockFusionClient();
   const services = createExpenseHubServices({

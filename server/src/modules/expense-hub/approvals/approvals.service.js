@@ -1,5 +1,5 @@
 import { formatSar, normalizeBusinessUnit } from '../shared/index.js';
-import { decideStep, transitionReport } from '../domain/integrity.js';
+import { decideStep, lockReport, transitionReport } from '../domain/integrity.js';
 import { EhError } from '../expenseHub.errors.js';
 import {
   activateNext,
@@ -24,11 +24,14 @@ export class ApprovalService {
 
   /** A PENDING step assigned to the actor on a report in approval; others look not found. */
   async actionable(r, auth, stepId) {
-    const step = await r.approvalSteps.get(stepId);
-    if (!step || step.assignedTo !== auth.personId) {
-      throw new EhError('NOT_FOUND', 'This approval is not waiting for you.');
-    }
-    const report = await r.reports.getOrThrow(step.reportId);
+    const notMine = () => new EhError('NOT_FOUND', 'This approval is not waiting for you.');
+    const waiting = await r.approvalSteps.get(stepId);
+    if (waiting?.assignedTo !== auth.personId) throw notMine();
+    // Two decisions at once (double click, withdraw during approval) wait here; the step is read
+    // again under the report's lock, so the second one sees what the first did.
+    const report = await lockReport(r, waiting.reportId);
+    const step = await r.approvalSteps.getForUpdate(stepId);
+    if (step?.assignedTo !== auth.personId) throw notMine();
     if (step.status !== 'PENDING' || report.status !== 'PENDING_APPROVAL') {
       throw new EhError('INVALID_STATE', 'This approval has already been decided or withdrawn.', {
         stepStatus: step.status,

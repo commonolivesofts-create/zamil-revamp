@@ -2,13 +2,23 @@
 import jsQR from 'jsqr';
 import sharp from 'sharp';
 
+/** Above any phone photo (48-50 MP); a small file can unpack to far more than this. */
+export const MAX_INPUT_PIXELS = 64_000_000;
+/** What QR and OCR work on: a 12 MP photo, or an A4 page at 2.5 with room to spare. */
+const MAX_RASTER_PIXELS = 12_000_000;
+const MAX_CANVAS_SIDE = 10_000;
+const PDF_SCALE = 2.5;
+
+const open = (buffer) =>
+  sharp(buffer, { failOn: 'error', limitInputPixels: MAX_INPUT_PIXELS }).timeout({ seconds: 20 });
+
 /**
  * TRD §9: re-encode images so EXIF (incl. GPS) is dropped; the orientation is applied first so
  * the stored picture still looks right. PDFs are stored as uploaded.
  */
 export async function sanitize(buffer, mime) {
   if (mime === 'application/pdf') return buffer;
-  const image = sharp(buffer, { failOn: 'error' }).rotate();
+  const image = open(buffer).rotate();
   return mime === 'image/png'
     ? image.png().toBuffer()
     : image.jpeg({ quality: 90, mozjpeg: true }).toBuffer();
@@ -25,11 +35,19 @@ async function renderPdfFirstPage(buffer) {
     disableFontFace: true,
     useSystemFonts: false,
     verbosity: 0,
+    maxImageSize: MAX_INPUT_PIXELS,
   });
   try {
     const doc = await task.promise;
     const page = await doc.getPage(1);
-    const viewport = page.getViewport({ scale: 2.5 });
+    // The page size comes from the file, so it must not decide how much memory is taken.
+    const { width, height } = page.getViewport({ scale: 1 });
+    const scale = Math.min(
+      PDF_SCALE,
+      Math.sqrt(MAX_RASTER_PIXELS / (width * height)),
+      MAX_CANVAS_SIDE / Math.max(width, height),
+    );
+    const viewport = page.getViewport({ scale });
     const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
     const context = canvas.getContext('2d');
     context.fillStyle = '#ffffff';
@@ -45,7 +63,13 @@ async function renderPdfFirstPage(buffer) {
 export async function rasterize(buffer, mime) {
   try {
     if (mime === 'application/pdf') return await renderPdfFirstPage(buffer);
-    return await sharp(buffer).rotate().png().toBuffer();
+    const { width, height } = await open(buffer).metadata();
+    const shrink = Math.sqrt(MAX_RASTER_PIXELS / (width * height));
+    // The size applies after rotate(), where width and height may have changed places.
+    const box = Math.round(Math.max(width, height) * shrink);
+    const image = open(buffer).rotate();
+    if (shrink < 1) image.resize({ width: box, height: box, fit: 'inside' });
+    return await image.png().toBuffer();
   } catch {
     return null;
   }

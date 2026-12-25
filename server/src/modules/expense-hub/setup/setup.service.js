@@ -26,6 +26,19 @@ async function friendlyUnique(work, constraint, path, message) {
   }
 }
 
+/** The row as it is changed: the history records exactly what was replaced. */
+async function forUpdate(repo, key, label) {
+  const row = await repo.getForUpdate(key);
+  if (!row) throw new EhError('NOT_FOUND', `${label} not found`, { key });
+  return row;
+}
+
+/** assertChain() looks at all steps of a chain, so only one administrator changes it at a time. */
+const lockChain = (r, chainCode) => r.locks.acquire(`APPROVAL_CHAIN:${chainCode}`);
+
+/** The "already holds / covers" checks compare all rows of one person. */
+const lockAccess = (r, personId) => r.locks.acquire(`ACCESS:${personId}`);
+
 export class SetupService {
   deps;
   constructor(deps) {
@@ -89,7 +102,7 @@ export class SetupService {
 
   updateExpenseType(typeId, input, actorId) {
     return this.deps.data.withTransaction(async (r) => {
-      const before = await r.expenseTypes.getOrThrow(typeId);
+      const before = await forUpdate(r.expenseTypes, typeId, 'Expense type');
       await this.assertAccount(r, input.naturalAccount);
       const row = await r.expenseTypes.update(typeId, this.typeFields(input), {
         actorId,
@@ -104,7 +117,7 @@ export class SetupService {
 
   updateOption(key, optionValue, version, actorId) {
     return this.deps.data.withTransaction(async (r) => {
-      const before = await r.systemOptions.getOrThrow(key);
+      const before = await forUpdate(r.systemOptions, key, 'System option');
       const problem = validateOption(before, optionValue);
       if (problem) throw fieldError('optionValue', problem);
       const row = await r.systemOptions.update(
@@ -153,6 +166,7 @@ export class SetupService {
 
   createApprovalRule(input, actorId) {
     return this.deps.data.withTransaction(async (r) => {
+      await lockChain(r, input.chainCode);
       const row = await friendlyUnique(
         () =>
           r.approvalRules.insert(
@@ -178,7 +192,9 @@ export class SetupService {
 
   updateApprovalRule(ruleId, input, actorId) {
     return this.deps.data.withTransaction(async (r) => {
-      const before = await r.approvalRules.getOrThrow(ruleId);
+      const { chainCode } = await r.approvalRules.getOrThrow(ruleId);
+      await lockChain(r, chainCode);
+      const before = await forUpdate(r.approvalRules, ruleId, 'Approval rule');
       const row = await friendlyUnique(
         () =>
           r.approvalRules.update(ruleId, this.ruleFields(input), {
@@ -206,7 +222,7 @@ export class SetupService {
 
   updateAuditRule(code, input, actorId) {
     return this.deps.data.withTransaction(async (r) => {
-      const before = await r.auditRules.getOrThrow(code);
+      const before = await forUpdate(r.auditRules, code, 'Audit rule');
       if (code === 'TOTAL_GT' && (input.paramNumber === null || input.paramNumber < 0)) {
         throw fieldError('paramNumber', 'Enter the report total above which a report is audited');
       }
@@ -244,6 +260,7 @@ export class SetupService {
   createRoleAssignment(input, actorId) {
     this.assertNotSelf(actorId, input.personId);
     return this.deps.data.withTransaction(async (r) => {
+      await lockAccess(r, input.personId);
       const employee = await r.employees.get(input.personId);
       if (!employee || employee.active !== 'Y')
         throw fieldError('personId', 'Choose an active employee');
@@ -303,7 +320,7 @@ export class SetupService {
   /** Soft delete (DRD §1): the assignment ends yesterday, so it no longer applies today. */
   endRoleAssignment(assignmentId, actorId) {
     return this.deps.data.withTransaction(async (r) => {
-      const before = await r.roleAssignments.getOrThrow(assignmentId);
+      const before = await forUpdate(r.roleAssignments, assignmentId, 'Role assignment');
       this.assertNotSelf(actorId, before.personId);
       const today = this.today();
       if (!isCurrent(before, today) && before.startDate <= today) {
@@ -330,6 +347,7 @@ export class SetupService {
   createBuScope(input, actorId) {
     this.assertNotSelf(actorId, input.personId);
     return this.deps.data.withTransaction(async (r) => {
+      await lockAccess(r, input.personId);
       const employee = await r.employees.get(input.personId);
       if (!employee || employee.active !== 'Y')
         throw fieldError('personId', 'Choose an active employee');
@@ -355,7 +373,7 @@ export class SetupService {
 
   deleteBuScope(scopeId, actorId) {
     return this.deps.data.withTransaction(async (r) => {
-      const before = await r.buScopes.getOrThrow(scopeId);
+      const before = await forUpdate(r.buScopes, scopeId, 'Business-unit scope');
       this.assertNotSelf(actorId, before.personId);
       await r.buScopes.delete(scopeId);
       await recordSetupChange(r, 'EH_USER_BU_SCOPE', String(scopeId), actorId, before, null);

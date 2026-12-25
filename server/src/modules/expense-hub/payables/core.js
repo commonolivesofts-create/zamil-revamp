@@ -8,7 +8,8 @@ import {
   legacyBusinessUnitFor,
   normalizeBusinessUnit,
 } from '../shared/index.js';
-import { assertTransition, transitionReport } from '../domain/integrity.js';
+import { assertTransition, lockReport, transitionReport } from '../domain/integrity.js';
+import { publicErrorText } from '../expenseHub.errors.js';
 import { FusionError } from '../integrations/fusion/client.js';
 import { invoicePaymentCsv, parseRows } from '../integrations/fusion/contracts.js';
 import {
@@ -19,8 +20,18 @@ import {
 import { riyadhDate } from '../lib/dates.js';
 import { notifyClaim } from '../reports/workflow.js';
 
-/** One send per report / Quick Pay at a time in this process (double-click, job + Finance). */
-const inFlight = new Set();
+/**
+ * One send per report / Quick Pay at a time, on all server instances (double-click, job +
+ * Finance): the claim is taken under the row's lock and outlives the transaction, so no database
+ * connection is held while Fusion works. Longer than finding and creating an invoice can take with
+ * every retry timing out; after a crash the next send finds the invoice by its number.
+ */
+const SEND_CLAIM_MS = 30 * 60_000;
+
+/** Gives the claim back; if this fails it simply expires. */
+function releaseClaim(deps, lock, claim) {
+  return deps.data.withTransaction((r) => r.locks.release(lock, claim)).catch(() => undefined);
+}
 
 async function option(r, key, bu, fallback) {
   return (await r.systemOptions.resolve(key, bu))?.optionValue || fallback;
@@ -68,7 +79,8 @@ async function invoiceOptions(r, bu) {
   };
 }
 
-const message = (err) => (err instanceof Error ? err.message : String(err)).slice(0, 1000);
+const message = (err) =>
+  publicErrorText(err instanceof Error ? err.message : String(err)).slice(0, 1000);
 
 /**
  * INT-08 steps 1–2: reuse an open invoice with this number for this supplier (idempotency,
@@ -86,6 +98,9 @@ async function findOrCreate(fusion, payload, ref) {
 
 async function reportFailed(deps, reportId, error, actorId) {
   await deps.data.withTransaction(async (r) => {
+    const report = await lockReport(r, reportId);
+    // Sent, settled or returned in the meantime: the error no longer describes the report.
+    if (report.status !== 'READY_FOR_PAYMENT') return;
     await r.reports.update(reportId, { syncError: error }, { actorId });
     await r.reportHistory.append({
       entityType: 'REPORT',
@@ -102,13 +117,11 @@ async function reportFailed(deps, reportId, error, actorId) {
 
 /** FR-PAY-01: one READY_FOR_PAYMENT report → one Fusion Payables invoice. */
 export async function sendReportInvoice(deps, reportId, actorId) {
-  const lock = `REPORT:${reportId}`;
-  if (inFlight.has(lock))
-    return { id: reportId, ok: false, error: 'This report is already being sent.' };
-  inFlight.add(lock);
+  const lock = `SEND_REPORT:${reportId}`;
+  let claim = null;
   try {
-    const prepared = await deps.data.read(async (r) => {
-      const report = await r.reports.get(reportId);
+    const prepared = await deps.data.withTransaction(async (r) => {
+      const report = await r.reports.getForUpdate(reportId);
       if (!report) return { kind: 'error', error: 'Report not found.' };
       // Sending twice creates one invoice (FR-PAY-05).
       if (report.status === 'INVOICED' || report.status === 'PAID') {
@@ -172,7 +185,9 @@ export async function sendReportInvoice(deps, reportId, actorId) {
             )
           ).flat()
         : [];
-      return { kind: 'send', report, payload, receipts };
+      claim = await r.locks.claim(lock, SEND_CLAIM_MS);
+      if (!claim) return { kind: 'error', error: 'This report is already being sent.' };
+      return { kind: 'send', payload, receipts };
     });
 
     switch (prepared.kind) {
@@ -235,7 +250,7 @@ export async function sendReportInvoice(deps, reportId, actorId) {
     }
 
     await deps.data.withTransaction(async (r) => {
-      const current = await r.reports.getOrThrow(reportId);
+      const current = await lockReport(r, reportId);
       if (current.status !== 'READY_FOR_PAYMENT') return;
       const invoiced = await transitionReport(r, reportId, 'INVOICED', actorId, {
         action: 'SENT_TO_PAYABLES',
@@ -267,7 +282,7 @@ export async function sendReportInvoice(deps, reportId, actorId) {
       warnings,
     };
   } finally {
-    inFlight.delete(lock);
+    if (claim) await releaseClaim(deps, lock, claim);
   }
 }
 
@@ -286,6 +301,12 @@ async function qpHistory(r, row, action, from, actorId, at, detail = null) {
   });
 }
 
+/** Lock order: the Quick Pay, then its invoice row, read again under the lock. */
+async function lockQuickPayInvoice(r, { quickPayId, qpInvoiceId }) {
+  await r.quickPays.getForUpdate(quickPayId);
+  return r.quickPayInvoices.getForUpdate(qpInvoiceId);
+}
+
 async function setQpStatus(r, row, to, patch, actorId, at, action, detail) {
   if (row.status !== to) assertTransition('QUICK_PAY_INVOICE', row.status, to);
   const updated = await r.quickPayInvoices.update(
@@ -299,14 +320,12 @@ async function setQpStatus(r, row, to, patch, actorId, at, action, detail) {
 
 /** "Create invoice" for one Quick Pay: requests it (QP number) and sends it through INT-08. */
 export async function sendQuickPayInvoice(deps, quickPayId, actorId) {
-  const lock = `QUICK_PAY:${quickPayId}`;
-  if (inFlight.has(lock))
-    return { id: quickPayId, ok: false, error: 'This Quick Pay is already being sent.' };
-  inFlight.add(lock);
+  const lock = `SEND_QUICK_PAY:${quickPayId}`;
+  let claim = null;
   const at = () => deps.clock().toISOString();
   try {
     const prepared = await deps.data.withTransaction(async (r) => {
-      const qp = await r.quickPays.get(quickPayId);
+      const qp = await r.quickPays.getForUpdate(quickPayId);
       if (!qp) return { kind: 'error', error: 'Quick Pay not found.' };
       let row = await r.quickPayInvoices.getByQuickPay(quickPayId);
       if (row?.status === 'INVOICED' || row?.status === 'PAID') return { kind: 'done', row };
@@ -372,6 +391,8 @@ export async function sendQuickPayInvoice(deps, quickPayId, actorId) {
         },
         options: await invoiceOptions(r, qp.businessUnit),
       });
+      claim = await r.locks.claim(lock, SEND_CLAIM_MS);
+      if (!claim) return { kind: 'error', error: 'This Quick Pay is already being sent.' };
       return { kind: 'send', row, payload };
     });
 
@@ -387,7 +408,8 @@ export async function sendQuickPayInvoice(deps, quickPayId, actorId) {
     }
     const fail = async (error) => {
       await deps.data.withTransaction(async (r) => {
-        const row = await r.quickPayInvoices.getOrThrow(prepared.row.qpInvoiceId);
+        const row = await lockQuickPayInvoice(r, prepared.row);
+        if (row.status !== 'INVOICE_REQUESTED') return;
         await setQpStatus(r, row, 'ERROR', { syncError: error }, actorId, at(), 'SEND_FAILED', {
           comment: error,
         });
@@ -410,7 +432,7 @@ export async function sendQuickPayInvoice(deps, quickPayId, actorId) {
       );
     }
     await deps.data.withTransaction(async (r) => {
-      const row = await r.quickPayInvoices.getOrThrow(prepared.row.qpInvoiceId);
+      const row = await lockQuickPayInvoice(r, prepared.row);
       await setQpStatus(
         r,
         row,
@@ -434,13 +456,17 @@ export async function sendQuickPayInvoice(deps, quickPayId, actorId) {
       warnings: [],
     };
   } finally {
-    inFlight.delete(lock);
+    if (claim) await releaseClaim(deps, lock, claim);
   }
 }
 
 // ─── INT-09 poll (INTEGRATION §6) ───────────────────────────────────────────
 
 const PAID_WATCH_DAYS = 30;
+
+/** Still the invoice Fusion was asked about: not paid, cancelled or sent again meanwhile. */
+const sameInvoice = (row, target) =>
+  row.status === target.status && row.fusionInvoiceId === target.fusionInvoiceId;
 
 /** Payment date (business date) → timestamp at noon Riyadh. */
 const paidTimestamp = (date) => new Date(`${date}T12:00:00+03:00`).toISOString();
@@ -454,10 +480,9 @@ export async function pollInvoiceStatus(deps) {
         x.fusionInvoiceId !== null && (x.status === 'INVOICED' || (x.paidAt ?? '') >= watchFrom),
     );
     const quickPays = [];
-    for (const qp of await r.quickPays.list()) {
-      const row = await r.quickPayInvoices.getByQuickPay(qp.quickPayId);
+    for (const row of await r.quickPayInvoices.list()) {
       if (
-        row?.fusionInvoiceId &&
+        row.fusionInvoiceId &&
         (row.status === 'INVOICED' || (row.status === 'PAID' && (row.paidAt ?? '') >= watchFrom))
       ) {
         quickPays.push(row);
@@ -471,21 +496,21 @@ export async function pollInvoiceStatus(deps) {
   // A single invoice missing in Fusion is a Finance exception, not a reason to abort the whole
   // hourly poll: other reports still need their status updated. Keep systemic errors fatal.
   const missing = [];
-  const fetch = async (invoiceId, ref) => {
+  const fetch = async (target, refType, id) => {
+    const invoiceId = target.fusionInvoiceId;
+    const ref = { refType, refId: String(id) };
     try {
       invoices.set(invoiceId, await deps.fusion.getInvoice(invoiceId, ref));
     } catch (err) {
       if (err instanceof FusionError && err.httpStatus === 404) {
-        missing.push({ ref, invoiceId });
+        missing.push(target);
         return;
       }
       failures.push(`${ref.refType} ${ref.refId}: ${message(err)}`);
     }
   };
-  for (const report of targets.reports)
-    await fetch(report.fusionInvoiceId, { refType: 'REPORT', refId: String(report.reportId) });
-  for (const row of targets.quickPays)
-    await fetch(row.fusionInvoiceId, { refType: 'QUICK_PAY', refId: String(row.quickPayId) });
+  for (const report of targets.reports) await fetch(report, 'REPORT', report.reportId);
+  for (const row of targets.quickPays) await fetch(row, 'QUICK_PAY', row.quickPayId);
 
   let payments = [];
   if (invoices.size > 0) {
@@ -512,8 +537,8 @@ export async function pollInvoiceStatus(deps) {
       target.status === 'PAID',
     );
     const did = await deps.data.withTransaction(async (r) => {
-      const report = await r.reports.getOrThrow(target.reportId);
-      if (report.status !== target.status) return false;
+      const report = await lockReport(r, target.reportId);
+      if (!sameInvoice(report, target)) return false;
       return applyReportOutcome(r, deps, report, outcome, at);
     });
     if (did) changed++;
@@ -527,30 +552,25 @@ export async function pollInvoiceStatus(deps) {
       target.status === 'PAID',
     );
     const did = await deps.data.withTransaction(async (r) => {
-      const row = await r.quickPayInvoices.getOrThrow(target.qpInvoiceId);
-      if (row.status !== target.status) return false;
+      const row = await lockQuickPayInvoice(r, target);
+      if (!sameInvoice(row, target)) return false;
       return applyQuickPayOutcome(r, row, outcome, at);
     });
     if (did) changed++;
   }
 
-  for (const item of missing) {
-    const flag = `Invoice ${item.invoiceId} not found in Fusion`;
-    await deps.data.withTransaction(async (r) => {
-      if (item.ref.refType === 'REPORT') {
-        const report = await r.reports.get(Number(item.ref.refId));
-        if (report && report.syncError !== flag) {
-          await r.reports.update(report.reportId, { syncError: flag }, { actorId: null });
-          changed++;
-        }
-      } else {
-        const row = await r.quickPayInvoices.get(Number(item.ref.refId));
-        if (row && row.syncError !== flag) {
-          await r.quickPayInvoices.update(row.qpInvoiceId, { syncError: flag }, { actorId: null });
-          changed++;
-        }
-      }
+  for (const target of missing) {
+    const syncError = `Invoice ${target.fusionInvoiceId} not found in Fusion`;
+    const did = await deps.data.withTransaction(async (r) => {
+      const row = target.reportId
+        ? await lockReport(r, target.reportId)
+        : await lockQuickPayInvoice(r, target);
+      if (!sameInvoice(row, target) || row.syncError === syncError) return false;
+      if (target.reportId) await r.reports.update(row.reportId, { syncError }, { actorId: null });
+      else await r.quickPayInvoices.update(row.qpInvoiceId, { syncError }, { actorId: null });
+      return true;
     });
+    if (did) changed++;
   }
 
   if (failures.length)

@@ -49,9 +49,9 @@ export class ReportService {
     return `${this.deps.appBaseUrl}${path}`;
   }
 
-  /** Own report or NOT_FOUND. */
+  /** Own report, locked for this transaction, or NOT_FOUND. */
   async own(r, personId, reportId) {
-    const report = await r.reports.get(reportId);
+    const report = await r.reports.getForUpdate(reportId);
     if (!report || report.personId !== personId) throw new EhError('NOT_FOUND', 'Report not found');
     return report;
   }
@@ -79,9 +79,10 @@ export class ReportService {
 
   /** Lines must be the claimant's own and free (unreported, or already on this report). */
   async attachLines(r, report, expenseIds, actorId) {
-    const wanted = new Set(expenseIds);
+    // By id: two reports claiming the same lines wait for each other instead of deadlocking.
+    const wanted = new Set([...expenseIds].sort((a, b) => a - b));
     for (const id of wanted) {
-      const line = await r.expenses.get(id);
+      const line = await r.expenses.getForUpdate(id);
       if (
         !line ||
         line.personId !== actorId ||

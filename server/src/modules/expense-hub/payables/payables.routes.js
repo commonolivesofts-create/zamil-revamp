@@ -3,6 +3,7 @@ import { PERMISSIONS, QUICK_PAY_QUEUE_STATUSES } from '../shared/index.js';
 import { excludeSchema, sendRequestSchema } from '../validation/schemas.js';
 import { Router } from 'express';
 import Joi from 'joi';
+import { createRateLimiter } from '../../../middleware/rateLimit.js';
 import { sendSuccess } from '../../../shared/responses/apiResponse.js';
 import { oneOf, schema, urlId } from '../validation/request.js';
 import { authOf, requirePermission } from '../auth/rbac.js';
@@ -11,8 +12,9 @@ import { jobRunDto } from '../admin/admin.routes.js';
 const idParam = schema(Joi.object({ id: urlId() }));
 const qpQuery = schema(Joi.object({ status: oneOf(QUICK_PAY_QUEUE_STATUSES) }));
 
-export function payablesRoutes({ config, payables, quickPays }) {
+export function payablesRoutes({ config, payables, quickPays, refreshRateLimit }) {
   const router = Router();
+  const refreshLimit = createRateLimiter(refreshRateLimit ?? { max: 10, windowMs: 60_000 });
   const managePayables = requirePermission(PERMISSIONS.PAYABLES_MANAGE);
   const manageQuickPays = requirePermission(PERMISSIONS.QUICK_PAYS_MANAGE);
 
@@ -35,7 +37,7 @@ export function payablesRoutes({ config, payables, quickPays }) {
     sendSuccess(res, { items: await payables.send(authOf(req), [id]) });
   });
 
-  router.post('/payables/refresh-status', managePayables, async (_req, res) => {
+  router.post('/payables/refresh-status', managePayables, refreshLimit, async (_req, res) => {
     sendSuccess(res, jobRunDto(await payables.refreshStatus()));
   });
 

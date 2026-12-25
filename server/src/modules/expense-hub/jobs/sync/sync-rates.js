@@ -3,7 +3,7 @@
 import { addDays, riyadhDate } from '../../lib/dates.js';
 import { currencyRatesResponse } from '../../integrations/fusion/contracts.js';
 import { toRates } from '../../integrations/fusion/mappers.js';
-import { sameMirrorRow } from './common.js';
+import { countChanges } from './common.js';
 
 export const syncRates = {
   name: 'sync-rates',
@@ -31,11 +31,11 @@ export const syncRates = {
     const rates = toRates(parsed.data, now.toISOString()).filter((r) => r.rateType === rateType);
 
     return data.withTransaction(async (r) => {
-      let changed = 0;
-      for (const row of rates) {
-        if (!sameMirrorRow(await r.rates.get(row), row)) changed += 1;
-        await r.rates.upsert(row);
-      }
+      const keyOf = (row) => `${row.fromCcy}|${row.toCcy}|${row.rateDate}`;
+      const oldest = rates.map((row) => row.rateDate).sort()[0] ?? riyadhDate(now);
+      const held = await r.rates.listSince(rateType, oldest);
+      const changed = countChanges(held, rates, keyOf);
+      await r.rates.upsertMany(rates);
       return { rowsRead: rates.length, rowsChanged: changed };
     });
   },

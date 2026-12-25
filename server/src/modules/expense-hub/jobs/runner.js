@@ -1,3 +1,4 @@
+import { runWithRequestSignal } from '../../../shared/utils/requestContext.js';
 import { EhError } from '../expenseHub.errors.js';
 import { enqueueEmail } from '../notifications/outbox.js';
 import { jobByName } from './registry.js';
@@ -18,6 +19,8 @@ export class JobRunner {
 
     // Claim the run (or record a skip) atomically.
     const claim = await data.withTransaction(async (r) => {
+      // Without this two instances could both see "nothing running" and start the same job.
+      await r.locks.acquire(`JOB:${job.name}`);
       const last = await r.jobRuns.latest(job.name);
       const busy =
         last?.status === 'RUNNING' &&
@@ -39,7 +42,10 @@ export class JobRunner {
 
     try {
       const { data: d, fusion, clock: c, logger: l, files, appBaseUrl } = this.deps;
-      const result = await job.run({ data: d, fusion, clock: c, logger: l, files, appBaseUrl });
+      // A job started from the browser is not cancelled when that browser disconnects.
+      const result = await runWithRequestSignal(undefined, () =>
+        job.run({ data: d, fusion, clock: c, logger: l, files, appBaseUrl }),
+      );
       const done = await data.withTransaction((r) =>
         r.jobRuns.update(claim.runId, {
           status: 'OK',
@@ -80,7 +86,7 @@ export class JobRunner {
         interfaces,
         runId,
         error: error.slice(0, 500),
-        link: `${this.deps.appBaseUrl}/admin/integrations`,
+        link: `${this.deps.appBaseUrl}/integrations`,
       });
     }
   }

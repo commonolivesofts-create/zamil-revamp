@@ -2,7 +2,7 @@
 // Values missing from the full extract are disabled, never deleted (expense lines reference them).
 import { glSegmentValueCsv, parseRows } from '../../integrations/fusion/contracts.js';
 import { toCoaValues } from '../../integrations/fusion/mappers.js';
-import { assertNotShrunk, previousCount, sameMirrorRow } from './common.js';
+import { assertNotShrunk, countChanges, previousCount } from './common.js';
 
 export const syncCoa = {
   name: 'sync-coa',
@@ -19,20 +19,15 @@ export const syncCoa = {
     );
 
     return data.withTransaction(async (r) => {
-      let changed = 0;
-      const seen = new Set();
-      for (const row of values) {
-        seen.add(`${row.segment}|${row.value}`);
-        if (!sameMirrorRow(await r.coaValues.get(row), row)) changed += 1;
-        await r.coaValues.upsert(row);
-      }
-      for (const existing of await r.coaValues.list()) {
-        if (!seen.has(`${existing.segment}|${existing.value}`) && existing.enabled === 'Y') {
-          await r.coaValues.upsert({ ...existing, enabled: 'N', syncedAt: now });
-          changed += 1;
-        }
-      }
-      return { rowsRead: values.length, rowsChanged: changed };
+      const keyOf = (row) => `${row.segment}|${row.value}`;
+      const held = await r.coaValues.list();
+      const changed = countChanges(held, values, keyOf);
+      const seen = new Set(values.map(keyOf));
+      const gone = held
+        .filter((row) => !seen.has(keyOf(row)) && row.enabled === 'Y')
+        .map((row) => ({ ...row, enabled: 'N', syncedAt: now }));
+      await r.coaValues.upsertMany([...values, ...gone]);
+      return { rowsRead: values.length, rowsChanged: changed + gone.length };
     });
   },
 };

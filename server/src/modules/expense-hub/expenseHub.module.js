@@ -1,6 +1,5 @@
-import { withConnection as defaultWithConnection } from '../../database/oracle.js';
 import { logger as mainLogger } from '../../shared/logger/index.js';
-import { createMemoryDataLayer } from './data/index.js';
+import { createDataLayer } from './data/index.js';
 import { createExpenseHubRouter } from './expenseHub.routes.js';
 import { createExpenseHubServices } from './expenseHub.services.js';
 import { JOBS } from './jobs/registry.js';
@@ -29,6 +28,7 @@ export function registerExpenseHubRoutes(router, appConfig, deps, shared) {
   const config = appConfig.expenseHub;
   if (!config?.enabled) return null;
   const { db = {}, authenticate, authorize, authorizationService, auditService, delivery } = shared;
+  assertProductionSafe(config, appConfig.env);
   const logger = deps.expenseHubLogger ?? mainLogger;
   const data = deps.expenseHubData ?? createDataLayer(config, db, logger);
   const services = createExpenseHubServices({ config, data, logger, delivery });
@@ -36,6 +36,7 @@ export function registerExpenseHubRoutes(router, appConfig, deps, shared) {
   if (config.jobsEnabled) deps.stopHooks?.push(startExpenseHubJobs(services, logger));
   // The OCR worker is a child thread: stop it, or shutdown waits for it.
   deps.stopHooks?.push(() => services.receipts.close());
+  deps.stopHooks?.push(() => data.close?.());
 
   router.use(
     '/expense-hub',
@@ -52,10 +53,10 @@ export function registerExpenseHubRoutes(router, appConfig, deps, shared) {
   return services;
 }
 
-function createDataLayer(config, db, logger) {
-  if (config.dataMode === 'memory') {
-    return createMemoryDataLayer({ file: config.dataFile, logger });
+/** The configuration refuses this too; a second check, as demo data and dev screens go unnoticed. */
+function assertProductionSafe(config, env) {
+  if (env !== 'production') return;
+  if (config.devTools || config.devPersona || config.dataMode === 'memory') {
+    throw new Error('ExpenseHub demo data and dev tools are not allowed in production');
   }
-  void (db.withConnection ?? defaultWithConnection);
-  throw new Error('The ExpenseHub Oracle data layer is not wired yet');
 }

@@ -7,7 +7,6 @@ import {
   MISSING_PERMISSION,
   PERMISSIONS,
   businessUnitsMatch,
-  hasAnyCapability,
   hasAnyPermission,
   isApprover,
 } from '../shared/index.js';
@@ -22,21 +21,6 @@ export const requireAuth = (req, _res, next) => {
   }
   next();
 };
-
-/** Signed in and holding at least one of the capabilities. */
-export function requireCapability(...required) {
-  return (req, _res, next) => {
-    if (!req.expenseHub) {
-      next(new EhError('UNAUTHENTICATED', 'Please sign in.'));
-      return;
-    }
-    if (!hasAnyCapability(req.expenseHub.capabilities, required)) {
-      next(new EhError('FORBIDDEN', 'You do not have access to this.', { required }));
-      return;
-    }
-    next();
-  };
-}
 
 /** Signed in and holding at least one of the EXPENSE_HUB permissions; denials are logged. */
 export function requirePermission(...options) {

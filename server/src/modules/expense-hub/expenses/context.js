@@ -10,7 +10,7 @@ import {
 import { EhError } from '../expenseHub.errors.js';
 import { storedQr } from '../receipts/receipts.service.js';
 
-function fieldError(path, message) {
+export function fieldError(path, message) {
   return new EhError('VALIDATION', message, { issues: [{ path, message }] });
 }
 

@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import Joi from 'joi';
+import { createRateLimiter } from '../../../middleware/rateLimit.js';
 import { sendSuccess } from '../../../shared/responses/apiResponse.js';
 import { schema, urlId } from '../validation/request.js';
 import { authOf, canViewReceipt, requireAuth } from '../auth/rbac.js';
@@ -9,20 +10,36 @@ import { EhError } from '../expenseHub.errors.js';
 
 const idParam = schema(Joi.object({ id: urlId() }));
 
-export function receiptRoutes({ config, data, receipts }) {
+export function receiptRoutes({ config, data, receipts, uploadRateLimit }) {
   const router = Router();
   const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: config.receipts.maxUploadBytes, files: 1, fields: 5 },
+    limits: { fileSize: config.receipts.maxUploadBytes, files: 1, fields: 5, parts: 6 },
   }).single('file');
+  // Too large, several files, or a body that is not proper multipart: always the client's mistake.
+  const receiveFile = (req, res, next) =>
+    upload(req, res, (error) => {
+      if (!error) return next();
+      const maxMb = Math.floor(config.receipts.maxUploadBytes / (1024 * 1024));
+      return next(
+        new EhError(
+          'VALIDATION',
+          error.code === 'LIMIT_FILE_SIZE'
+            ? `The file is too large (maximum ${maxMb} MB).`
+            : 'Upload one receipt file.',
+        ),
+      );
+    });
+  // Each upload is decoded, scanned for a QR code and read by OCR.
+  const uploadLimit = createRateLimiter(uploadRateLimit ?? { max: 60, windowMs: 60_000 });
 
-  router.post('/receipts', requireAuth, upload, async (req, res) => {
+  router.post('/receipts', requireAuth, uploadLimit, receiveFile, async (req, res) => {
     if (!req.file) throw new EhError('VALIDATION', 'Choose a receipt file to upload.');
     const result = await receipts.upload(authOf(req).personId, req.file);
     sendSuccess(res, result, 201);
   });
 
-  router.get('/receipts/:id/file', requireAuth, async (req, res) => {
+  router.get('/receipts/:id/file', requireAuth, async (req, res, next) => {
     const auth = authOf(req);
     const { id } = idParam.parse(req.params);
     const receipt = await data.read(async (r) => {
@@ -41,7 +58,13 @@ export function receiptRoutes({ config, data, receipts }) {
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
     });
-    res.sendFile(receipts.absolutePath(receipt));
+    res.sendFile(receipts.absolutePath(receipt), { dotfiles: 'allow' }, (error) => {
+      if (!error || res.headersSent) return;
+      // The JSON error must not go out under the picture's headers.
+      res.removeHeader('Content-Type');
+      res.removeHeader('Content-Disposition');
+      next(new EhError('NOT_FOUND', 'Receipt file not found'));
+    });
   });
 
   return router;

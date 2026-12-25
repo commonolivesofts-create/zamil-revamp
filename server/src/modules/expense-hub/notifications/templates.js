@@ -1,3 +1,5 @@
+import { publicErrorText } from '../expenseHub.errors.js';
+
 const quote = (comment) => (comment ? ['', `“${comment}”`] : []);
 
 const TEMPLATES = {
@@ -9,7 +11,7 @@ const TEMPLATES = {
       '',
       `The ${payload.jobName} job (${payload.interfaces.join(', ')}) failed and made no changes.`,
       '',
-      `Error: ${payload.error}`,
+      `Error: ${publicErrorText(payload.error)}`,
       '',
       'ExpenseHub keeps using the data from the last successful sync. Check the integration monitor for the request and response.',
     ].join('\n'),

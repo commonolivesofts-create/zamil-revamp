@@ -1,5 +1,5 @@
 // Implements: API §1 error codes. One list for API and web.
-// INTERNAL and RATE_LIMITED are additions to the API.md list (unexpected errors, login rate limit).
+// INTERNAL and RATE_LIMITED are additions to the API.md list (unexpected errors, too many requests).
 
 export const ERROR_HTTP_STATUS = {
   VALIDATION: 400,

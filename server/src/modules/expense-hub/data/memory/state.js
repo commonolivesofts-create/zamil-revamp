@@ -31,10 +31,11 @@ export const TABLES = {
   integrationLog: 'EH_INTEGRATION_LOG',
   jobRuns: 'EH_JOB_RUNS',
   notifications: 'EH_NOTIFICATIONS',
+  locks: 'EH_LOCKS',
 };
 
 /** Oracle tables with no memory collection (sequences live in `sequences`). */
-export const ORACLE_ONLY_TABLES = ['EH_DOC_SEQUENCES', 'EH_SCHEMA_MIGRATIONS'];
+export const ORACLE_ONLY_TABLES = ['EH_DOC_SEQUENCES'];
 
 export function emptyState(createdAt) {
   const tables = Object.fromEntries(Object.keys(TABLES).map((name) => [name, {}]));

@@ -2,11 +2,11 @@
 // refuses the save (422 POLICY_BLOCK); WARN results are stored as violations (DRD: replaced on each
 // validation while the line is editable).
 import { parseSar } from '../shared/index.js';
-import { assertLineEditable } from '../domain/integrity.js';
+import { assertLineEditable, lockReport } from '../domain/integrity.js';
 import { riyadhDate } from '../lib/dates.js';
 import { EhError } from '../expenseHub.errors.js';
 import { recalcTotals } from '../reports/workflow.js';
-import { evaluateExpense } from './context.js';
+import { evaluateExpense, fieldError } from './context.js';
 import { editMode } from './dto.js';
 
 export class ExpenseService {
@@ -88,7 +88,12 @@ export class ExpenseService {
       }
     }
     if (receiptId) {
-      const receipt = await r.receipts.getOrThrow(receiptId);
+      const receipt = await r.receipts.getForUpdate(receiptId);
+      if (!receipt) throw new EhError('NOT_FOUND', 'Receipt not found');
+      // Taken by another expense since the policy check read it.
+      if (receipt.expenseId !== null && receipt.expenseId !== expense.expenseId) {
+        throw fieldError('receiptId', 'This receipt is not available');
+      }
       if (receipt.expenseId !== expense.expenseId) {
         await r.receipts.update(
           receiptId,
@@ -129,10 +134,24 @@ export class ExpenseService {
     return row;
   }
 
+  /** Own expense and its report, both locked: the report first, as every report action does. */
+  async ownForUpdate(r, personId, expenseId) {
+    const { reportId } = await this.own(r, personId, expenseId);
+    const report = reportId === null ? null : await lockReport(r, reportId);
+    const expense = await r.expenses.getForUpdate(expenseId);
+    if (!expense) throw new EhError('NOT_FOUND', 'Expense not found');
+    if (expense.reportId !== reportId) {
+      throw new EhError(
+        'VERSION_CONFLICT',
+        'Expense was changed by someone else. Reload and try again.',
+      );
+    }
+    return { expense, report };
+  }
+
   update(personId, expenseId, input) {
     return this.deps.data.withTransaction(async (r) => {
-      const current = await this.own(r, personId, expenseId);
-      const report = current.reportId ? await r.reports.getOrThrow(current.reportId) : null;
+      const { expense: current, report } = await this.ownForUpdate(r, personId, expenseId);
       const mode = editMode(report ?? undefined);
       if (mode === 'NONE') {
         throw new EhError(
@@ -174,7 +193,7 @@ export class ExpenseService {
   /** FR-CAP-09: only unreported expenses; the receipt file moves to _deleted/ (TRD §9). */
   async delete(personId, expenseId) {
     const moved = await this.deps.data.withTransaction(async (r) => {
-      const row = await this.own(r, personId, expenseId);
+      const { expense: row } = await this.ownForUpdate(r, personId, expenseId);
       if (row.reportId !== null) {
         throw new EhError(
           'INVALID_STATE',

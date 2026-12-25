@@ -8,7 +8,7 @@ Source: `expensehub/` (TypeScript: `apps/api`, `apps/web`, `packages/shared`).
 - **Fusion:** mock mode locally. A live test on 24 Oct 2026 created invoice `EH-IPP-2026-000001` in
   the test pod.
 
-## Routes (67, under `/api/v1/expense-hub`)
+## Routes (70, under `/api/v1/expense-hub`)
 
 Every route needs a Zamil session, `EXPENSE_HUB.HUB:VIEW` and an active Expense Hub employee. Every
 write needs the CSRF token.
@@ -64,6 +64,9 @@ write needs the CSRF token.
 | GET | `/reports/:id/accounting-preview` | HUB:VIEW + own / step / Finance row check | reports.routes.js |
 | PATCH | `/reports/:id` | HUB:VIEW + own / step / Finance row check | reports.routes.js |
 | DELETE | `/reports/:id` | HUB:VIEW + own / step / Finance row check | reports.routes.js |
+| POST | `/reports/:id/submit` | HUB:VIEW + own / step / Finance row check | reports.routes.js |
+| POST | `/reports/:id/withdraw` | HUB:VIEW + own / step / Finance row check | reports.routes.js |
+| POST | `/reports/:id/correct` | HUB:VIEW + own / step / Finance row check | reports.routes.js |
 | POST | `/reports/:id/reply-info` | HUB:VIEW + own / step / Finance row check | reports.routes.js |
 | GET | `/setup/prerequisites` | requirePermission | setup.routes.js |
 | GET | `/setup/expense-types` | `SETUP_VIEW`, `SETUP_MANAGE` | setup.routes.js |

@@ -3,7 +3,7 @@
 import { riyadhDate } from '../../lib/dates.js';
 import { apPayeeCsv, hcmEmployeeCsv, parseRows } from '../../integrations/fusion/contracts.js';
 import { toEmployees } from '../../integrations/fusion/mappers.js';
-import { assertNotShrunk, previousCount, sameMirrorRow } from './common.js';
+import { assertNotShrunk, countChanges, previousCount } from './common.js';
 
 export const syncHcm = {
   name: 'sync-hcm',
@@ -31,20 +31,14 @@ export const syncHcm = {
 
     // 3. Apply all-or-nothing.
     return data.withTransaction(async (r) => {
-      let changed = 0;
-      const seen = new Set();
-      for (const row of employees) {
-        seen.add(row.personId);
-        if (!sameMirrorRow(await r.employees.get(row.personId), row)) changed += 1;
-        await r.employees.upsert(row);
-      }
-      for (const existing of await r.employees.list()) {
-        if (!seen.has(existing.personId) && existing.active === 'Y') {
-          await r.employees.upsert({ ...existing, active: 'N', syncedAt: now.toISOString() });
-          changed += 1;
-        }
-      }
-      return { rowsRead: employees.length, rowsChanged: changed };
+      const held = await r.employees.list();
+      const changed = countChanges(held, employees, (row) => row.personId);
+      const seen = new Set(employees.map((row) => row.personId));
+      const gone = held
+        .filter((row) => !seen.has(row.personId) && row.active === 'Y')
+        .map((row) => ({ ...row, active: 'N', syncedAt: now.toISOString() }));
+      await r.employees.upsertMany([...employees, ...gone]);
+      return { rowsRead: employees.length, rowsChanged: changed + gone.length };
     });
   },
 };

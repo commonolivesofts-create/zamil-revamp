@@ -4,9 +4,11 @@ import { PERMISSIONS, JOB_NAMES } from '../shared/index.js';
 import { integrationLogQuerySchema, setupHistoryQuerySchema } from '../validation/schemas.js';
 import { Router } from 'express';
 import Joi from 'joi';
+import { createRateLimiter } from '../../../middleware/rateLimit.js';
 import { sendSuccess } from '../../../shared/responses/apiResponse.js';
 import { oneOf, schema } from '../validation/request.js';
 import { authOf, can, requirePermission } from '../auth/rbac.js';
+import { publicErrorText } from '../expenseHub.errors.js';
 import { JOBS } from '../jobs/registry.js';
 import { formatSchedule, nextRun } from '../jobs/scheduler.js';
 
@@ -51,7 +53,7 @@ export function jobRunDto(run) {
     status: run.status,
     rowsRead: run.rowsRead,
     rowsChanged: run.rowsChanged,
-    errorText: run.errorText,
+    errorText: publicErrorText(run.errorText),
     durationMs: run.endedAt ? Date.parse(run.endedAt) - Date.parse(run.startedAt) : null,
   };
 }
@@ -80,6 +82,7 @@ const jobParam = schema(Joi.object({ jobName: oneOf(JOB_NAMES).required() }));
 export function adminRoutes(deps) {
   const { config, data, jobs, clock } = deps;
   const router = Router();
+  const runLimit = createRateLimiter(deps.runRateLimit ?? { max: 10, windowMs: 60_000 });
   const viewer = requirePermission(PERMISSIONS.SETUP_VIEW);
   const runner = requirePermission(PERMISSIONS.INTEGRATIONS_RUN);
 
@@ -136,7 +139,7 @@ export function adminRoutes(deps) {
     sendSuccess(res, { items: rows.map(logDto) });
   });
 
-  router.post('/admin/jobs/:jobName/run', runner, async (req, res) => {
+  router.post('/admin/jobs/:jobName/run', runner, runLimit, async (req, res) => {
     const { jobName } = jobParam.parse(req.params);
     req.log.info({ jobName, by: authOf(req).personId }, 'job run on demand');
     const run = await jobs.run(jobName);

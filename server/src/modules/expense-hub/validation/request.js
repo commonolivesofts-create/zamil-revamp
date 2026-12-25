@@ -46,7 +46,10 @@ export const version = () => strictNumber().integer().positive().required();
 export const bool = () => Joi.boolean().strict();
 export const number = strictNumber;
 export const oneOf = (values) => Joi.string().valid(...values);
-export const queryBool = () => Joi.boolean().truthy('1').falsy('0');
+export const queryBool = () =>
+  Joi.boolean().truthy('1', 'yes', 'on', 'y', 'enabled').falsy('0', 'no', 'off', 'n', 'disabled');
+/** A JSON list only: Joi would also take the text "[1,2]". */
+export const idList = () => Joi.array().strict().items(id());
 
 const realDate = (value, helpers) => {
   const at = new Date(`${value}T00:00:00Z`);
@@ -60,9 +63,11 @@ export const isoDate = () =>
     .custom(realDate)
     .messages({ 'string.pattern.base': 'Enter a date', 'string.isoDate': 'Enter a valid date' });
 
-/** Trimmed text; '' and null both mean "not given" and are stored as null. */
-export const optionalText = (max) =>
-  Joi.string().trim().empty('').max(max).allow(null).default(null);
+/**
+ * Text that may be empty or null. The field itself must be sent: an update replaces the whole
+ * record, so a forgotten field would silently erase what was stored.
+ */
+export const optionalText = (max) => Joi.string().trim().max(max).allow('', null).required();
 export const pattern = (regex, message) =>
   Joi.string().trim().pattern(regex).messages({ 'string.pattern.base': message });
 

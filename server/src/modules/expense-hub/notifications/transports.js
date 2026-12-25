@@ -69,6 +69,8 @@ export function createTransport(config, logger, delivery) {
   return new MailTransport(delivery);
 }
 
+const TEAMS_TIMEOUT_MS = 10_000;
+
 /** Teams Workflows "post to a channel when a webhook request is received" — an Adaptive Card. */
 export class TeamsWebhookNotifier {
   url;
@@ -81,6 +83,8 @@ export class TeamsWebhookNotifier {
   async post(post) {
     const res = await this.fetchImpl(this.url, {
       method: 'POST',
+      // One hanging post would hold up the whole mail queue.
+      signal: AbortSignal.timeout(TEAMS_TIMEOUT_MS),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         type: 'message',

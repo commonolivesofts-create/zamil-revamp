@@ -10,7 +10,7 @@ import {
 import { financeBusinessUnits } from '../auth/rbac.js';
 import { JOBS } from '../jobs/registry.js';
 import { addDays, riyadhDate } from '../lib/dates.js';
-import { EhError } from '../expenseHub.errors.js';
+import { EhError, publicErrorText } from '../expenseHub.errors.js';
 
 const figure = (amounts) => ({
   count: amounts.length,
@@ -154,9 +154,10 @@ export class DashboardService {
       const by = (status) => reports.filter((x) => x.status === status);
 
       const qpPending = [];
+      const invoices = new Map((await r.quickPayInvoices.list()).map((x) => [x.quickPayId, x]));
       for (const qp of await r.quickPays.list()) {
         if (!units.some((unit) => businessUnitsMatch(unit, qp.businessUnit))) continue;
-        const row = await r.quickPayInvoices.getByQuickPay(qp.quickPayId);
+        const row = invoices.get(qp.quickPayId);
         if (!row || row.status === 'INVOICE_REQUESTED' || row.status === 'ERROR')
           qpPending.push(qp.amountSar);
       }
@@ -165,7 +166,11 @@ export class DashboardService {
       for (const job of JOBS) {
         const last = await r.jobRuns.latest(job.name);
         if (last?.status === 'ERROR')
-          failingJobs.push({ jobName: job.name, at: last.startedAt, error: last.errorText });
+          failingJobs.push({
+            jobName: job.name,
+            at: last.startedAt,
+            error: publicErrorText(last.errorText),
+          });
       }
 
       return {

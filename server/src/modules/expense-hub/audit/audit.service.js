@@ -33,7 +33,7 @@ export class AuditService {
 
   /** The report in audit and its open audit step — only for that step's assignee. */
   async auditable(r, auth, reportId) {
-    const report = await r.reports.get(reportId);
+    const report = await r.reports.getForUpdate(reportId);
     const step = report
       ? (await currentCycle(r, reportId)).find(
           (s) => s.status === 'PENDING' && s.isAuditStep === 'Y',

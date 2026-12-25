@@ -5,8 +5,10 @@ import { scanUploadedFile } from '../../../shared/storage/malwareScan.js';
 import { decodeZatcaQr } from '../shared/index.js';
 import { EhError } from '../expenseHub.errors.js';
 import { sniffMime } from './files.js';
-import { findQrText, rasterize, sanitize } from './image.js';
+import { ReceiptAnalyzer } from './analyzer.js';
+import { sanitize } from './image.js';
 import { parseReceiptText } from './parse-text.js';
+import { WorkQueue } from './workQueue.js';
 
 export const receiptUrl = (receiptId) => `/api/v1/expense-hub/receipts/${receiptId}/file`;
 
@@ -14,30 +16,40 @@ const EMPTY_OCR = { merchant: null, date: null, total: null, vat: null };
 
 export class ReceiptService {
   deps;
+  queue;
+  analyzer;
   constructor(deps) {
     this.deps = deps;
+    this.queue = deps.queue ?? new WorkQueue();
+    this.analyzer = deps.analyzer ?? new ReceiptAnalyzer();
   }
 
   async upload(personId, file) {
-    const { data, files, ocr, clock, logger } = this.deps;
     const mime = sniffMime(file.buffer);
     if (!mime) throw new EhError('VALIDATION', 'Upload a JPG, PNG or PDF receipt.');
 
     await scanUploadedFile(file.buffer, { fileName: file.originalname });
 
-    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const read = await this.queue.run(() => this.readReceipt(file.buffer, mime));
+    return this.store(personId, file, mime, read);
+  }
+
+  /** The cleaned file and what could be read from it. Reading never stops an upload. */
+  async readReceipt(buffer, mime) {
+    const { ocr, clock, logger } = this.deps;
     let stored;
     try {
-      stored = await sanitize(file.buffer, mime);
+      stored = await sanitize(buffer, mime);
     } catch {
       throw new EhError('VALIDATION', 'This image could not be read. Try another photo or a PDF.');
     }
-    const filePath = await files.save(stored, mime, clock());
 
     // QR first (exact), then OCR for whatever the QR did not supply (FR-CAP-03).
     const started = Date.now();
-    const png = await rasterize(stored, mime);
-    const qrText = png ? await findQrText(png) : null;
+    const { png, qrText } = await this.analyzer.analyze(stored, mime).catch((err) => {
+      logger.warn({ err: err.message }, 'receipt could not be analysed; stored without proposals');
+      return { png: null, qrText: null };
+    });
     const zatca = qrText ? decodeZatcaQr(qrText, clock()) : null;
     let ocrResult = { engine: ocr.name, text: '', fields: EMPTY_OCR };
     const qrComplete =
@@ -54,7 +66,13 @@ export class ReceiptService {
       { ms: Date.now() - started, qr: Boolean(zatca?.decoded), ocr: ocrResult.engine },
       'receipt analysed',
     );
+    return { stored, qrText, zatca, ocrResult };
+  }
 
+  async store(personId, file, mime, { stored, qrText, zatca, ocrResult }) {
+    const { data, files, clock } = this.deps;
+    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const filePath = await files.save(stored, mime, clock());
     const row = await data.withTransaction(async (r) => {
       const receipt = await r.receipts.insert(
         {
@@ -88,8 +106,8 @@ export class ReceiptService {
     return this.deps.files.resolve(receipt.filePath);
   }
 
-  close() {
-    return this.deps.ocr.close();
+  async close() {
+    await Promise.all([this.analyzer.close(), this.deps.ocr.close()]);
   }
 }
 

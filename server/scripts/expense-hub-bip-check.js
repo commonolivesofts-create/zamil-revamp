@@ -1,11 +1,10 @@
-// npm run fusion:bip-check [REPORT ...] [--invoice-ids=1,2] [--show-fields]
+// npm run fusion:expense-hub-bip-check -- [REPORT ...] [--invoice-ids=1,2] [--show-fields]
 // D-44: runs the ExpenseHub BIP reports in the Fusion pod (read-only) and checks each one against
 // its CSV contract. Prints counts, column names and contract problems only — never row data.
 // D-46: --show-fields lists the business leave request fields of EH_HCM_BUSINESS_TRIPS with how
 // often each is filled and up to 3 sample values, to find the one that holds the destination.
-import path from 'node:path';
-import { addDays, riyadhDate } from '../../../lib/dates.js';
-import { BIP_REPORTS } from '../client.js';
+import { addDays, riyadhDate } from '../src/modules/expense-hub/lib/dates.js';
+import { BIP_REPORTS } from '../src/modules/expense-hub/integrations/fusion/client.js';
 import {
   apPayeeCsv,
   businessTripCsv,
@@ -16,8 +15,8 @@ import {
   invoicePaymentCsv,
   parseRows,
   quickPayCsv,
-} from '../contracts.js';
-import { runBipReport } from './bip.js';
+} from '../src/modules/expense-hub/integrations/fusion/contracts.js';
+import { runBipReport } from '../src/modules/expense-hub/integrations/fusion/live/bip.js';
 
 const CONTRACTS = {
   EH_HCM_EMPLOYEES: hcmEmployeeCsv,
@@ -47,8 +46,6 @@ const EXTRA_COLUMNS_ALLOWED = new Set(['EH_HCM_BUSINESS_TRIPS']);
 
 const say = (line) => process.stdout.write(`${line}\n`);
 
-const root = path.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..');
-process.loadEnvFile(path.join(root, '.env'));
 const env = process.env;
 const args = process.argv.slice(2);
 const invoiceIds = args.find((a) => a.startsWith('--invoice-ids='))?.split('=')[1] ?? '0';
@@ -77,21 +74,21 @@ const PARAMS = {
   },
 };
 
-// --bi-user: run as the BI author account (FUSION_BI_USER) instead of the integration user.
+// --bi-user: run as the BI author account (EXPENSE_HUB_FUSION_BI_USER) instead of the integration user.
 const asBiUser = args.includes('--bi-user');
-const runUser = asBiUser ? env.FUSION_BI_USER : env.FUSION_USER;
-const runPassword = asBiUser ? env.FUSION_BI_PASSWORD : env.FUSION_PASSWORD;
-if (!env.FUSION_BASE_URL || !runUser || !runPassword) {
+const runUser = asBiUser ? env.EXPENSE_HUB_FUSION_BI_USER : env.EXPENSE_HUB_FUSION_USER;
+const runPassword = asBiUser ? env.EXPENSE_HUB_FUSION_BI_PASSWORD : env.EXPENSE_HUB_FUSION_PASSWORD;
+if (!env.EXPENSE_HUB_FUSION_BASE_URL || !runUser || !runPassword) {
   console.error(
-    `[bip-check] FUSION_BASE_URL and ${asBiUser ? 'FUSION_BI_USER / FUSION_BI_PASSWORD' : 'FUSION_USER / FUSION_PASSWORD'} must be set in .env`,
+    `[bip-check] EXPENSE_HUB_FUSION_BASE_URL and ${asBiUser ? 'EXPENSE_HUB_FUSION_BI_USER / EXPENSE_HUB_FUSION_BI_PASSWORD' : 'EXPENSE_HUB_FUSION_USER / EXPENSE_HUB_FUSION_PASSWORD'} must be set in .env`,
   );
   process.exit(1);
 }
 const conn = {
-  baseUrl: env.FUSION_BASE_URL,
+  baseUrl: env.EXPENSE_HUB_FUSION_BASE_URL,
   user: runUser,
   password: runPassword,
-  pathPrefix: env.FUSION_BIP_PATH_PREFIX ?? '/Custom/ExpenseHub',
+  pathPrefix: env.EXPENSE_HUB_FUSION_BIP_PATH_PREFIX ?? '/Custom/ExpenseHub',
 };
 
 let failed = 0;

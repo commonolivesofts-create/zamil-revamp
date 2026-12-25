@@ -15,11 +15,17 @@ export class EhError extends AppError {
   }
 }
 
-/** Router-level mapping of upload failures; everything else is left to the main error handler. */
-export function toClientError(error) {
-  if (error?.name !== 'MulterError') return error;
-  return new EhError(
-    'VALIDATION',
-    error.code === 'LIMIT_FILE_SIZE' ? 'The file is too large.' : 'Upload one receipt file.',
-  );
+/**
+ * A stored failure text (job run, invoice send) as users may read it: Fusion's own messages are
+ * useful to them; database and file errors only say how the server is built.
+ */
+export function publicErrorText(text) {
+  if (!text) return text;
+  if (/\b(?:ORA|NJS|DPI)-\d+/.test(text)) {
+    return 'A database error stopped this. Please tell the administrator.';
+  }
+  if (/\b(?:ENOENT|EACCES|EPERM|EISDIR)\b/.test(text)) {
+    return 'The file could not be read on the server.';
+  }
+  return text;
 }

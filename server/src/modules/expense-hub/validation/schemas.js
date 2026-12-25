@@ -7,7 +7,6 @@ import {
   APPROVAL_CHAINS,
   APPROVER_SOURCES,
   ASSIGNABLE_ROLES,
-  AUDIT_RULE_CODES,
   BUSINESS_UNITS,
   COA_SEGMENTS,
   CONDITION_TYPES,
@@ -20,6 +19,7 @@ import { INTEGRATION_LOG_STATUSES, REPORT_STATUSES } from '../shared/status.js';
 import {
   bool,
   id,
+  idList,
   isoDate,
   number,
   oneOf,
@@ -50,24 +50,27 @@ const expenseFields = {
   description: optionalText(500),
   attendees: optionalText(500),
   justification: optionalText(1000),
-  amount: sarAmount().allow(null).default(null),
-  currency: pattern(/^[A-Z]{3}$/, 'Choose a currency').required(),
+  amount: nullable(sarAmount()),
+  currency: Joi.string()
+    .pattern(/^[A-Z]{3}$/)
+    .required()
+    .messages({ 'string.pattern.base': 'Choose a currency' }),
   /** Mileage km (≤ 2 decimals). */
-  quantity: pattern(/^\d{1,6}(\.\d{1,2})?$/, 'Enter the kilometres')
-    .allow(null)
-    .default(null),
-  tripId: id().allow(null).default(null),
-  quickPayId: id().allow(null).default(null),
+  quantity: nullable(pattern(/^\d{1,6}(\.\d{1,2})?$/, 'Enter the kilometres')),
+  tripId: nullable(id()),
+  quickPayId: nullable(id()),
   costCenter: optionalText(30),
-  taxInvoice: bool().default(false),
-  receiptId: id().allow(null).default(null),
+  taxInvoice: bool().required(),
+  receiptId: nullable(id()),
 };
-export const expenseInputSchema = schema(Joi.object(expenseFields));
-export const expenseUpdateSchema = schema(Joi.object({ ...expenseFields, version: version() }));
+/** '' and null both mean "not given" and are stored as null. */
+const blankToNull = (value) =>
+  Object.fromEntries(Object.entries(value).map(([key, v]) => [key, v === '' ? null : v]));
+const expenseObject = (extra) => Joi.object({ ...expenseFields, ...extra }).custom(blankToNull);
+export const expenseInputSchema = schema(expenseObject());
+export const expenseUpdateSchema = schema(expenseObject({ version: version() }));
 /** Dry run (POST /expenses/validate); expenseId = the expense being edited. */
-export const expenseValidateSchema = schema(
-  Joi.object({ ...expenseFields, expenseId: id().allow(null) }),
-);
+export const expenseValidateSchema = schema(expenseObject({ expenseId: id().allow(null) }));
 
 // ─── Reports, approvals, audit (API §5–7) ───────────────────────────────────
 
@@ -80,7 +83,7 @@ const purpose = () => {
   });
 };
 const expenseIds = () =>
-  Joi.array().items(id()).min(1).max(200).messages({ 'array.min': 'Choose at least one expense' });
+  idList().min(1).max(200).messages({ 'array.min': 'Choose at least one expense' });
 export const reportCreateSchema = schema(
   Joi.object({ purpose: purpose(), expenseIds: expenseIds().required() }),
 );
@@ -107,12 +110,7 @@ export const lineAdjustSchema = schema(
 
 export const sendRequestSchema = schema(
   Joi.object({
-    ids: Joi.array()
-      .items(id())
-      .min(1)
-      .max(100)
-      .required()
-      .messages({ 'array.min': 'Choose at least one' }),
+    ids: idList().min(1).max(100).required().messages({ 'array.min': 'Choose at least one' }),
   }),
 );
 export const excludeSchema = schema(Joi.object({ reason: requiredText(500, 'Enter a reason') }));
@@ -228,7 +226,6 @@ export const auditRuleUpdateSchema = schema(
     version: version(),
   }),
 );
-export const auditRuleCode = () => oneOf(AUDIT_RULE_CODES).required();
 
 export const roleAssignmentCreateSchema = schema(
   Joi.object({

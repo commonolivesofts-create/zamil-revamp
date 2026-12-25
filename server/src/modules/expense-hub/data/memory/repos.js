@@ -1,4 +1,6 @@
-// Memory implementations of every repository in ports.ts, bound to one transaction context.
+// Memory implementations of every repository, bound to one transaction context. The interface was
+// designed in expensehub/apps/api/src/data/ports.ts; data/oracle/repos.js must behave the same.
+import { randomUUID } from 'node:crypto';
 import { businessUnitsMatch, legacyBusinessUnitFor } from '../../shared/index.js';
 import { EhError } from '../../expenseHub.errors.js';
 import { MemoryEntityRepo, MemoryMirrorRepo, withoutUndefined } from './base.js';
@@ -75,8 +77,16 @@ class QuickPays {
   async get(quickPayId) {
     return this.table.get(key(quickPayId));
   }
+  async getForUpdate(quickPayId) {
+    this.table.assertWritable();
+    return this.get(quickPayId);
+  }
   async list() {
     return this.table.all();
+  }
+  async listForUpdate() {
+    this.table.assertWritable();
+    return this.list();
   }
   async count() {
     return this.table.count();
@@ -117,6 +127,9 @@ class Rates extends MemoryMirrorRepo {
           r.rateDate <= onOrBefore,
       )
       .sort((a, b) => b.rateDate.localeCompare(a.rateDate))[0];
+  }
+  async listSince(rateType, since) {
+    return this.table.filter((r) => r.rateType === rateType && r.rateDate >= since);
   }
 }
 
@@ -705,6 +718,10 @@ class Notifications {
       identity: 'notificationId',
     });
   }
+  async getForUpdate(notificationId) {
+    this.table.assertWritable();
+    return this.table.get(key(notificationId));
+  }
   async insert(row) {
     return this.table.insert({ ...row, createdAt: this.ctx.now() });
   }
@@ -724,6 +741,41 @@ class Notifications {
       .all()
       .sort(byNumber((r) => -r.notificationId))
       .slice(0, limit);
+  }
+}
+
+/**
+ * Named locks for rules that no single row can guard (one run per job, a chain's steps, one send
+ * per invoice at a time).
+ *  - acquire: held by this transaction only, released when it ends;
+ *  - claim: kept after the commit, for work outside any transaction (a Fusion call, an e-mail).
+ *    Returns a token, or null while someone else holds a claim younger than `maxAgeMs`: a claim
+ *    left behind by a crash expires;
+ *  - release: gives a claim back; does nothing if it has been taken over meanwhile.
+ */
+class Locks {
+  ctx;
+  table;
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.table = new MemoryTable(ctx, { name: 'locks', key: (r) => r.lockKey });
+  }
+  async acquire(lockKey) {
+    this.table.assertWritable();
+    return this.table.get(lockKey) ?? { lockKey, holder: null, claimedAt: null };
+  }
+  async claim(lockKey, maxAgeMs) {
+    const row = await this.acquire(lockKey);
+    const age = Date.parse(this.ctx.now()) - Date.parse(row.claimedAt);
+    if (row.holder !== null && age < maxAgeMs) return null;
+    const next = { lockKey, holder: randomUUID(), claimedAt: this.ctx.now() };
+    if (this.table.has(lockKey)) this.table.replace(lockKey, next);
+    else this.table.insert(next);
+    return next.holder;
+  }
+  async release(lockKey, holder) {
+    this.table.assertWritable();
+    if (this.table.get(lockKey)?.holder === holder) this.table.remove(lockKey);
   }
 }
 
@@ -766,6 +818,7 @@ export function createMemoryRepos(ctx) {
     integrationLog: new IntegrationLog(ctx),
     jobRuns: new JobRuns(ctx),
     notifications: new Notifications(ctx),
+    locks: new Locks(ctx),
     sequences: new Sequences(ctx),
   };
 }

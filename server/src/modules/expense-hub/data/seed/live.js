@@ -41,13 +41,20 @@ const ICONS = [
 ];
 const iconFor = (name) => ICONS.find(([re]) => re.test(name))?.[1] ?? 'briefcase';
 
+/** What seedLiveSetup() loads, by repository. */
+export const SETUP_ROWS = {
+  systemOptions: SYSTEM_OPTIONS,
+  approvalRules: APPROVAL_RULES,
+  auditRules: AUDIT_RULES,
+};
+
 /** Options, approval rules and audit rules only — no demo people, no demo master data. */
 export async function seedLiveSetup(data) {
   await data.withTransaction(async (r) => {
     if ((await r.systemOptions.list()).length > 0) return;
-    for (const row of SYSTEM_OPTIONS) await r.systemOptions.insert(row, SYSTEM);
-    for (const row of APPROVAL_RULES) await r.approvalRules.insert(row, SYSTEM);
-    for (const row of AUDIT_RULES) await r.auditRules.insert(row, SYSTEM);
+    for (const [repo, rows] of Object.entries(SETUP_ROWS)) {
+      for (const row of rows) await r[repo].insert(row, SYSTEM);
+    }
   });
 }
 

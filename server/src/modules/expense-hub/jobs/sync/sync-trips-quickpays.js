@@ -9,7 +9,7 @@ import {
   toQuickPays,
   withDestination,
 } from '../../integrations/fusion/mappers.js';
-import { sameMirrorRow } from './common.js';
+import { countChanges, sameMirrorRow } from './common.js';
 
 export const TRIP_WINDOW_DAYS = 365;
 
@@ -67,38 +67,36 @@ export const syncTripsQuickPays = {
     );
 
     return data.withTransaction(async (r) => {
-      let changed = 0;
-      const seenTrips = new Set();
-      for (const row of trips) {
-        seenTrips.add(row.tripId);
-        if (!sameMirrorRow(await r.businessTrips.get(row.tripId), row)) changed += 1;
-        await r.businessTrips.upsert(row);
-      }
+      const heldTrips = await r.businessTrips.list();
+      let changed = countChanges(heldTrips, trips, (row) => row.tripId);
+      const seenTrips = new Set(trips.map((row) => row.tripId));
       // A trip inside the extract window that Fusion no longer sends was withdrawn; trips older
       // than the window simply left the extract and stay as they are.
-      for (const existing of await r.businessTrips.list()) {
-        if (
-          !seenTrips.has(existing.tripId) &&
-          existing.startDate >= windowStart &&
-          existing.approvalStatus === 'APPROVED'
-        ) {
-          await r.businessTrips.upsert({
-            ...existing,
-            approvalStatus: 'WITHDRAWN',
-            syncedAt: now.toISOString(),
-          });
-          changed += 1;
-        }
-      }
+      const withdrawn = heldTrips
+        .filter(
+          (row) =>
+            !seenTrips.has(row.tripId) &&
+            row.startDate >= windowStart &&
+            row.approvalStatus === 'APPROVED',
+        )
+        .map((row) => ({ ...row, approvalStatus: 'WITHDRAWN', syncedAt: now.toISOString() }));
+      await r.businessTrips.upsertMany([...trips, ...withdrawn]);
+      changed += withdrawn.length;
 
+      // Locked before their invoices are read: sending one locks it too, so an amount cannot
+      // change here while its invoice is being created.
+      const keyOf = (row) => `${row.payrollActionId}|${row.runResultId}`;
+      const held = new Map((await r.quickPays.listForUpdate()).map((row) => [keyOf(row), row]));
+      const sent = new Set((await r.quickPayInvoices.list()).map((row) => row.quickPayId));
       for (const row of quickPays) {
-        const existing = await r.quickPays.getByFusionKey(row.payrollActionId, row.runResultId);
+        const existing = held.get(keyOf(row));
         // INT-05b: a Quick Pay already sent to Payables is never updated.
-        if (existing && (await r.quickPayInvoices.getByQuickPay(existing.quickPayId))) continue;
+        if (existing && sent.has(existing.quickPayId)) continue;
         const content = existing && { ...existing };
         if (content) delete content.quickPayId;
-        if (!sameMirrorRow(content, row)) changed += 1;
-        await r.quickPays.upsertByFusionKey(row);
+        if (sameMirrorRow(content, row)) continue;
+        changed += 1;
+        held.set(keyOf(row), await r.quickPays.upsertByFusionKey(row));
       }
 
       return { rowsRead: trips.length + quickPays.length, rowsChanged: changed };

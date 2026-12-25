@@ -16,12 +16,19 @@ export function assertTransition(kind, from, to) {
   }
 }
 
+/** The report, locked until the transaction ends: every decision about a claim starts here. */
+export async function lockReport(repos, reportId) {
+  const report = await repos.reports.getForUpdate(reportId);
+  if (!report) throw new EhError('NOT_FOUND', 'Report not found');
+  return report;
+}
+
 /**
  * The only way a report changes status: checks the transition map, updates the report with
  * its optimistic lock and appends one history row — in the caller's transaction.
  */
 export async function transitionReport(repos, reportId, to, actorId, options = {}) {
-  const report = await repos.reports.getOrThrow(reportId);
+  const report = await lockReport(repos, reportId);
   assertTransition('REPORT', report.status, to);
   const updated = await repos.reports.update(
     reportId,

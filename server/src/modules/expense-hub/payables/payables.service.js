@@ -32,8 +32,9 @@ export class PayablesService {
         .filter((x) => units.some((unit) => businessUnitsMatch(unit, x.businessUnit)))
         .filter((x) => x.status !== 'PAID' || (x.paidAt ?? '') >= since);
       const items = [];
+      const employees = new Map((await r.employees.list()).map((e) => [e.personId, e]));
       for (const x of rows) {
-        const employee = await r.employees.get(x.personId);
+        const employee = employees.get(x.personId);
         items.push({
           reportId: x.reportId,
           reportNumber: x.reportNumber,
@@ -94,12 +95,14 @@ export class QuickPayService {
     const units = financeBusinessUnits(auth);
     return this.deps.data.read(async (r) => {
       const items = [];
+      const invoices = new Map((await r.quickPayInvoices.list()).map((x) => [x.quickPayId, x]));
+      const employees = new Map((await r.employees.list()).map((e) => [e.personId, e]));
       for (const qp of await r.quickPays.list()) {
         if (!units.some((unit) => businessUnitsMatch(unit, qp.businessUnit))) continue;
-        const row = await r.quickPayInvoices.getByQuickPay(qp.quickPayId);
+        const row = invoices.get(qp.quickPayId);
         const queueStatus = row?.status ?? 'NEW';
         if (status && queueStatus !== status) continue;
-        const employee = await r.employees.get(qp.personId);
+        const employee = employees.get(qp.personId);
         items.push({
           quickPayId: qp.quickPayId,
           employeeName: employee?.fullName ?? `#${qp.personId}`,
@@ -148,6 +151,8 @@ export class QuickPayService {
     await this.assertScope(auth, [quickPayId]);
     return this.deps.data.withTransaction(async (r) => {
       const at = this.deps.clock().toISOString();
+      // A send for the same Quick Pay locks it too, so it is either sent or excluded, never both.
+      await r.quickPays.getForUpdate(quickPayId);
       const existing = await r.quickPayInvoices.getByQuickPay(quickPayId);
       let row;
       if (!existing) {
