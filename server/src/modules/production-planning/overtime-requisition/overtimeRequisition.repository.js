@@ -173,7 +173,11 @@ export async function insertLines(connection, { headerId, division, profile, lin
   }
 }
 
-const DIVISION = `DECODE(h.division,'${businessUnits.AAP}','AAP','${businessUnits.PKG}','PKG')`;
+// Older CI3 rows store the payroll code instead of the BU id: IBM = AAP BU, Z3P = PKG BU (owner
+// confirmed). New rows store the BU id, as CI3 does today.
+const legacyDivisions = Object.freeze({ AAP: 'IBM', PKG: 'Z3P' });
+const DIVISION = `DECODE(h.division,'${businessUnits.AAP}','AAP','${legacyDivisions.AAP}','AAP',
+  '${businessUnits.PKG}','PKG','${legacyDivisions.PKG}','PKG')`;
 const HEADER = `TO_CHAR(h.header_id) AS "id", 'OTR-' || h.header_id AS "reference",
   h.request_from AS "from", h.requsted_to AS "to", h.creation_by AS "createdBy",
   TO_CHAR(h.creation_on,'YYYY-MM-DD') AS "created", NVL(TRIM(h.status),'Draft') AS "status",
@@ -191,8 +195,9 @@ export async function report(connection, viewer, query) {
     binds.q = q;
   }
   if (division) {
-    conditions.push('h.division = :division');
+    conditions.push('h.division IN (:division, :legacyDivision)');
     binds.division = businessUnits[division];
+    binds.legacyDivision = legacyDivisions[division];
   }
   if (status) {
     conditions.push("NVL(TRIM(h.status),'Draft') = :status");

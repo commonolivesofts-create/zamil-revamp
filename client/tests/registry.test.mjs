@@ -1439,6 +1439,15 @@ test('the derived routes, sections and permission names match the active modules
       id: 'production-planning',
       label: 'Production & Planning',
       icon: 'factory',
+      subgroups: [
+        {
+          id: 'production-planning-forms',
+          label: 'Production & Planning',
+          icon: 'factory',
+          description: 'Material disposal and recycling, overtime requisitions and register',
+          order: 100,
+        },
+      ],
     },
     { id: 'finance', label: 'Finance', icon: 'wallet-cards' },
     { id: 'workflow-manager', label: 'Workflow Manager', icon: 'workflow' },

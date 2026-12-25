@@ -106,6 +106,7 @@ test('list binds the session owner and upper-cased email and filters before pagi
     assert.equal(binds.email, 'SYNTHETIC.USER@EXAMPLE.TEST');
     assert.equal(binds.q, 'abc');
     assert.equal(binds.division, '300000003618177');
+    assert.equal(binds.legacyDivision, 'IBM', 'older CI3 rows store IBM for AAP BU');
     assert.equal(binds.status, 'Draft');
     assert.doesNotMatch(sql, /abc|Synthetic/);
   }

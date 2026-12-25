@@ -49,6 +49,16 @@ export const NAVIGATION_GROUPS = Object.freeze([
     id: 'production-planning',
     label: 'Production & Planning',
     icon: 'factory',
+    // One sub-group: the section button opens its flyout directly (like Security administration).
+    subgroups: Object.freeze([
+      subgroup(
+        'production-planning-forms',
+        'Production & Planning',
+        'factory',
+        'Material disposal and recycling, overtime requisitions and register',
+        100,
+      ),
+    ]),
   }),
   Object.freeze({ id: 'finance', label: 'Finance', icon: 'wallet-cards' }),
   Object.freeze({ id: 'workflow-manager', label: 'Workflow Manager', icon: 'workflow' }),
