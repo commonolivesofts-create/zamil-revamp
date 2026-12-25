@@ -62,6 +62,8 @@ export function toUserProfile(userId, employeeNumber, employee) {
     email: employee.email,
     jobTitle: employee.jobTitle,
     department: employee.department,
+    dateOfBirth: employee.dateOfBirth ?? null,
+    joiningDate: employee.joiningDate ?? null,
   };
 }
 

@@ -46,7 +46,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run lint && npm run format:check && npm test",
-    "hr:live-crud": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/hr-live-crud.js"
+    "hr:live-crud": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/hr-live-crud.js",
+    "hr:work-anniversary-emails": "node --env-file-if-exists=.env scripts/work-anniversary-emails.js",
+    "hr:birthday-emails": "node --env-file-if-exists=.env scripts/work-birthday-emails.js"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",
@@ -80,6 +82,10 @@
     "supertest": "^7.3.1"
   },
   "overrides": {
-    "minimatch": "^11.0.1"
+    "minimatch": "^11.0.1",
+    "exceljs": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    }
   }
 }

@@ -53,6 +53,8 @@ export function resolveProfile(user, status) {
     email: text(user?.email),
     jobTitle: text(user?.jobTitle),
     department: text(user?.department),
+    dateOfBirth: text(user?.dateOfBirth),
+    joiningDate: text(user?.joiningDate),
     avatarUrl: profileAvatarUrl(user) || profileImageEndpoint(user?.id),
     isPreview: false,
   }
