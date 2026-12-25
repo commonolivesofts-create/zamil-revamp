@@ -44,6 +44,11 @@ export class MemoryDataLayer {
     return this.active.run(ctx, () => fn(createMemoryRepos(ctx)));
   }
 
+  /** Oracle: repositories on the caller's connection. Here they join its transaction. */
+  on(_connection, fn, { write = false } = {}) {
+    return write ? this.withTransaction(fn) : this.read(fn);
+  }
+
   async ping() {
     return true;
   }

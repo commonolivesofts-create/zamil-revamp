@@ -1,25 +1,7 @@
-// The integrity triggers DB-01…DB-06 as the services meet them. Only on stores that have them: the
+// The integrity triggers DB-02…DB-06 as the services meet them. Only on stores that have them: the
 // Oracle repositories on SQLite (rewritten triggers) and on the TEST database (the real ones).
 import { describe, expect, it } from './spec.js';
-import { SYSTEM, SYNCED_AT, basics, expense, report } from './builders.js';
-
-const step = (reportId, assignedTo) => ({
-  reportId,
-  seq: 1,
-  stepName: 'Line manager',
-  ruleId: null,
-  isAuditStep: 'N',
-  assignedTo,
-  originalAssignee: null,
-  status: 'PENDING',
-  actedBy: null,
-  actedAt: null,
-  commentText: null,
-  pendingSince: SYNCED_AT,
-  remindedAt: null,
-  escalatedAt: null,
-  cycleNo: 1,
-});
+import { SYSTEM, basics, expense, report } from './builders.js';
 
 /** @param {(data: object, sql: string) => Promise<unknown>} execute runs raw SQL in a transaction */
 export function describeTriggerContract(name, makeDataLayer, execute) {
@@ -37,20 +19,6 @@ export function describeTriggerContract(name, makeDataLayer, execute) {
     });
 
   describe(`integrity triggers — ${name}`, () => {
-    it('DB-01: the claimant cannot approve, someone else can', async () => {
-      const data = await makeDataLayer();
-      const c = await claim(data);
-      const { stepId } = await data.withTransaction((r) =>
-        r.approvalSteps.insert(step(c.reportId, c.claimant), SYSTEM),
-      );
-      const approve = (actedBy) =>
-        data.withTransaction((r) =>
-          r.approvalSteps.update(stepId, { status: 'APPROVED', actedBy }, { actorId: actedBy }),
-        );
-      await expect(approve(c.claimant)).rejects.toMatchObject({ code: 'SOD_VIOLATION' });
-      expect((await approve(c.approver)).status).toBe('APPROVED');
-    });
-
     it('DB-02: the claimant cannot audit', async () => {
       const data = await makeDataLayer();
       const c = await claim(data, 'PENDING_AUDIT');

@@ -4,7 +4,7 @@
 // known, anything else fails.
 //
 // What this does not show: Oracle's own parser and optimizer, NLS and time zones, row locks (the
-// transactions run one after the other), and the PL/SQL of the triggers (DB-01…DB-06 are rewritten
+// transactions run one after the other), and the PL/SQL of the triggers (DB-02…DB-06 are rewritten
 // below). scripts/expense-hub-contract.js covers those on TEST.
 import assert from 'node:assert/strict';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -38,11 +38,6 @@ const claimantOf = 'SELECT person_id FROM eh_reports WHERE report_id = new.repor
 const statusOf = (row) =>
   `(SELECT status FROM eh_reports WHERE report_id = ${row}.report_id) <> 'DRAFT'`;
 const TRIGGERS = [
-  [
-    20001,
-    'BEFORE UPDATE OF status ON eh_approval_steps',
-    `new.status IN ('APPROVED','REJECTED') AND (new.acted_by IS NULL OR new.acted_by = (${claimantOf}))`,
-  ],
   [20002, 'BEFORE INSERT ON eh_audit', `new.auditor_id = (${claimantOf})`],
   [20002, 'BEFORE UPDATE OF auditor_id, outcome ON eh_audit', `new.auditor_id = (${claimantOf})`],
   [

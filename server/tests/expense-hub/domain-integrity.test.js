@@ -1,4 +1,4 @@
-// Service-layer integrity (D-33): the rules the DB triggers will enforce from M8 already hold.
+// Service-layer integrity (D-33): the rules the DB triggers repeat.
 import { parseSar } from '../../src/modules/expense-hub/shared/index.js';
 
 import { beforeEach, describe, expect, it } from './support/spec.js';
@@ -7,8 +7,7 @@ import { MemoryDataLayer } from '../../src/modules/expense-hub/data/memory/store
 import {
   adjustLineAmount,
   assertAdvanceActor,
-  assertLineEditable,
-  decideStep,
+  assertNotOwnClaim,
   recordAuditOutcome,
   transitionReport,
 } from '../../src/modules/expense-hub/domain/integrity.js';
@@ -29,31 +28,10 @@ beforeEach(async () => {
       expense(claimant, typeId, '500.00', { reportId: rep.reportId, lineNo: 1 }),
       SYSTEM,
     );
-    const step = await r.approvalSteps.insert(
-      {
-        reportId: rep.reportId,
-        seq: 1,
-        stepName: 'Line Manager',
-        ruleId: null,
-        isAuditStep: 'N',
-        assignedTo: approver,
-        originalAssignee: null,
-        status: 'PENDING',
-        actedBy: null,
-        actedAt: null,
-        commentText: null,
-        pendingSince: null,
-        remindedAt: null,
-        escalatedAt: null,
-        cycleNo: 1,
-      },
-      SYSTEM,
-    );
     return {
       claimant,
       approver,
       reportId: rep.reportId,
-      stepId: step.stepId,
       lineId: line.expenseId,
     };
   });
@@ -97,56 +75,53 @@ describe('report status transitions (TRD §4.3)', () => {
 });
 
 describe('DB-01 — no self-approval', () => {
-  it('rejects the claimant deciding their own step', async () => {
-    await expect(
-      data.withTransaction((r) => decideStep(r, ids.stepId, 'APPROVED', ids.claimant, null)),
-    ).rejects.toMatchObject({ code: 'SOD_VIOLATION', details: { rule: 'DB-01' } });
-    const step = await data.read((r) => r.approvalSteps.get(ids.stepId));
-    expect(step?.status).toBe('PENDING');
+  const check = (employeeNumber) =>
+    data.read(async (r) => assertNotOwnClaim(r, await r.reports.get(ids.reportId), employeeNumber));
+
+  it('refuses the claimant, and someone who is no known employee', async () => {
+    for (const number of [String(ids.claimant), null]) {
+      await expect(check(number)).rejects.toMatchObject({
+        code: 'SOD_VIOLATION',
+        details: { rule: 'DB-01' },
+      });
+    }
   });
 
-  it('lets another person approve and records it in history', async () => {
-    const step = await data.withTransaction((r) =>
-      decideStep(r, ids.stepId, 'APPROVED', ids.approver, null),
-    );
-    expect(step).toMatchObject({ status: 'APPROVED', actedBy: ids.approver });
-    expect((await history()).map((h) => h.action)).toEqual(['STEP_APPROVED']);
-  });
-
-  it('requires a reason to reject (FR-APR-04)', async () => {
-    await expect(
-      data.withTransaction((r) => decideStep(r, ids.stepId, 'REJECTED', ids.approver, '  ')),
-    ).rejects.toMatchObject({ code: 'VALIDATION' });
-  });
-
-  it('cannot decide a step twice', async () => {
-    await data.withTransaction((r) => decideStep(r, ids.stepId, 'APPROVED', ids.approver, null));
-    await expect(
-      data.withTransaction((r) =>
-        decideStep(r, ids.stepId, 'REJECTED', ids.approver, 'changed my mind'),
-      ),
-    ).rejects.toMatchObject({ code: 'INVALID_STATE' });
+  it('lets another employee decide, with or without an ExpenseHub profile', async () => {
+    await check(String(ids.approver));
+    await check('9999');
   });
 });
 
 describe('DB-02 — no self-audit', () => {
+  const at = '2026-10-18T06:00:00.000Z';
+  const record = (auditorId, notes = null) =>
+    data.withTransaction((r) =>
+      recordAuditOutcome(r, ids.reportId, auditorId, 'RELEASED', { notes, at }),
+    );
+
   it('rejects the claimant as auditor', async () => {
-    await expect(
-      data.withTransaction((r) =>
-        recordAuditOutcome(r, ids.reportId, ids.claimant, 'RELEASED', null),
-      ),
-    ).rejects.toMatchObject({ code: 'SOD_VIOLATION', details: { rule: 'DB-02' } });
+    await expect(record(ids.claimant)).rejects.toMatchObject({
+      code: 'SOD_VIOLATION',
+      details: { rule: 'DB-02' },
+    });
   });
 
-  it('records an audit outcome by someone else', async () => {
-    const audit = await data.withTransaction((r) =>
-      recordAuditOutcome(r, ids.reportId, ids.approver, 'RELEASED', null),
-    );
-    expect(audit).toMatchObject({ auditorId: ids.approver, outcome: 'RELEASED' });
+  it('records the outcome of someone else, and of an auditor without a profile', async () => {
+    expect(await record(ids.approver, ' Checked ')).toMatchObject({
+      auditorId: ids.approver,
+      outcome: 'RELEASED',
+      notes: 'Checked',
+      actedAt: at,
+    });
+    // EH_AUDIT.NOTES holds 1,000 characters; a comment in Workflow Manager V2 may be longer.
+    const long = await record(null, 'x'.repeat(4000));
+    expect(long.auditorId).toBeNull();
+    expect(long.notes).toHaveLength(1000);
   });
 });
 
-describe('DB-03 / DB-06 — line adjustments and locked lines', () => {
+describe('DB-03 / DB-06 — line adjustments', () => {
   it('rejects the claimant adjusting their own line', async () => {
     await setReportStatus('PENDING_AUDIT');
     await expect(
@@ -185,16 +160,6 @@ describe('DB-03 / DB-06 — line adjustments and locked lines', () => {
         adjustLineAmount(r, ids.lineId, parseSar('600'), 'typo', ids.approver),
       ),
     ).rejects.toMatchObject({ code: 'VALIDATION' });
-  });
-
-  it('locks amount, type and date once the report leaves DRAFT', () => {
-    expect(() => assertLineEditable('DRAFT', ['amountSar'])).not.toThrow();
-    expect(() => assertLineEditable(null, ['amountSar'])).not.toThrow();
-    expect(() =>
-      assertLineEditable('PENDING_APPROVAL', ['justification', 'attendees']),
-    ).not.toThrow(); // OQ-06
-    expect(() => assertLineEditable('PENDING_APPROVAL', ['amountSar'])).toThrow(/withdraw/);
-    expect(() => assertLineEditable('READY_FOR_PAYMENT', ['expenseDate'])).toThrow();
   });
 });
 

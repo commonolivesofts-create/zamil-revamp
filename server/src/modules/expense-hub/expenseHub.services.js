@@ -1,7 +1,7 @@
 // Builds every ExpenseHub service once over a data layer. Used by the module and by tests (which
 // inject a mock Fusion client, a clock, a no-op sleep and a capturing mail transport).
 import path from 'node:path';
-import { ApprovalService } from './approvals/approvals.service.js';
+import { createClaimWorkflow } from './approvals/claimWorkflow.js';
 import { AuditService } from './audit/audit.service.js';
 import { DashboardService } from './dashboards/dashboards.service.js';
 import { ExpenseService } from './expenses/expenses.service.js';
@@ -19,7 +19,16 @@ import { ReceiptService } from './receipts/receipts.service.js';
 import { ReportService } from './reports/reports.service.js';
 import { SetupService } from './setup/setup.service.js';
 
-/** @param {{ config: object, data: object, logger: object, delivery?: object }} deps */
+/**
+ * @param {object} deps
+ * @param {object} deps.config
+ * @param {object} deps.data
+ * @param {object} deps.logger
+ * @param {object} [deps.delivery]
+ * @param {object|null} [deps.workflowRuntime] Workflow Manager V2; null = claims cannot be submitted
+ * @param {(keys: string[], options: { connection: object|null }) => Promise<object[]>}
+ *   [deps.permissionHolders] who holds a permission, from Security Administration
+ */
 export function createExpenseHubServices(deps) {
   const { config, data, logger } = deps;
   const clock = deps.clock ?? systemClock;
@@ -42,6 +51,7 @@ export function createExpenseHubServices(deps) {
     sleep: deps.sleep,
   });
   const files = new ReceiptFiles(path.resolve(config.receipts.dir));
+  const workflow = createClaimWorkflow(deps.workflowRuntime);
   const jobs = new JobRunner({
     data,
     fusion,
@@ -49,6 +59,7 @@ export function createExpenseHubServices(deps) {
     logger,
     files,
     appBaseUrl,
+    permissionHolders: deps.permissionHolders ?? (async () => []),
     importsOff: config.dataMode === 'oracle' && config.fusion.mode !== 'live',
   });
   const receipts = new ReceiptService({
@@ -58,7 +69,6 @@ export function createExpenseHubServices(deps) {
     clock,
     logger,
   });
-  const approvals = new ApprovalService({ data, clock, appBaseUrl });
   const payablesDeps = { data, fusion, clock, files, appBaseUrl };
   return {
     clock,
@@ -66,14 +76,14 @@ export function createExpenseHubServices(deps) {
     fusion,
     jobs,
     receipts,
-    approvals,
-    setup: new SetupService({ data, clock }),
+    workflow,
+    setup: new SetupService({ data }),
     expenses: new ExpenseService({ data, clock, files }),
-    reports: new ReportService({ data, clock, appBaseUrl }),
-    audit: new AuditService({ data, clock, appBaseUrl }),
+    reports: new ReportService({ data, clock, workflow }),
+    audit: new AuditService({ data, clock, appBaseUrl, workflow }),
     payables: new PayablesService({ ...payablesDeps, jobs }),
     quickPays: new QuickPayService(payablesDeps),
-    dashboards: new DashboardService({ data, clock, approvals }),
+    dashboards: new DashboardService({ data, clock }),
     notifications: new NotificationDispatcher({
       data,
       logger,

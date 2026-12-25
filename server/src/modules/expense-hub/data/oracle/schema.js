@@ -106,20 +106,6 @@ export const SCHEMA = Object.freeze({
   }),
 
   // ─── Setup ────────────────────────────────────────────────────────────────
-  roleAssignments: table('EH_ROLE_ASSIGNMENTS', entity('assignmentId'), {
-    assignmentId: 'num',
-    personId: 'num',
-    roleCode: 'str',
-    businessUnit: 'str',
-    isBackup: 'str',
-    startDate: 'date',
-    endDate: 'date',
-  }),
-  buScopes: table('EH_USER_BU_SCOPE', entity('scopeId'), {
-    scopeId: 'num',
-    personId: 'num',
-    businessUnit: 'str',
-  }),
   expenseTypes: table(
     'EH_EXPENSE_TYPES',
     { ...entity('typeId'), reference: true },
@@ -155,31 +141,11 @@ export const SCHEMA = Object.freeze({
       description: 'str',
     },
   ),
-  approvalRules: table('EH_APPROVAL_RULES', entity('ruleId'), {
-    ruleId: 'num',
-    chainCode: 'str',
-    seq: 'num',
-    stepName: 'str',
-    approverSource: 'str',
-    roleCode: 'str',
-    conditionType: 'str',
-    conditionAmountSar: 'sar',
-    isAuditStep: 'str',
-    active: 'str',
-  }),
   auditRules: table(
     'EH_AUDIT_RULES',
     { key: 'ruleCode', versioned: true },
     { ruleCode: 'str', paramNumber: 'num', active: 'str' },
   ),
-  delegations: table('EH_DELEGATIONS', entity('delegationId'), {
-    delegationId: 'num',
-    fromPersonId: 'num',
-    toPersonId: 'num',
-    startDate: 'date',
-    endDate: 'date',
-    active: 'str',
-  }),
 
   // ─── Claims ───────────────────────────────────────────────────────────────
   reports: table('EH_REPORTS', entity('reportId'), {
@@ -190,7 +156,6 @@ export const SCHEMA = Object.freeze({
     purpose: 'str',
     reportDate: 'date',
     status: 'str',
-    infoRequested: 'str',
     totalSar: 'sar',
     cashSar: 'sar',
     cardSar: 'sar',
@@ -266,24 +231,6 @@ export const SCHEMA = Object.freeze({
     qrErrors: 'str',
     verifiedByAuditor: 'str',
     source: 'str',
-  }),
-  approvalSteps: table('EH_APPROVAL_STEPS', entity('stepId'), {
-    stepId: 'num',
-    reportId: 'num',
-    seq: 'num',
-    stepName: 'str',
-    ruleId: 'num',
-    isAuditStep: 'str',
-    assignedTo: 'num',
-    originalAssignee: 'num',
-    status: 'str',
-    actedBy: 'num',
-    actedAt: 'ts',
-    commentText: 'str',
-    pendingSince: 'ts',
-    remindedAt: 'ts',
-    escalatedAt: 'ts',
-    cycleNo: 'num',
   }),
   audits: table('EH_AUDIT', entity('auditId'), {
     auditId: 'num',

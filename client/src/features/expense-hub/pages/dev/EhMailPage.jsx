@@ -8,7 +8,7 @@ import { EhPill } from '../../components/EhBits.jsx'
 import { fmtDateTime, plural } from '../../ehFormat.js'
 import { devService } from '../../services/devService.js'
 import { webLink } from './devModel.js'
-import '@/styles/expense-hub-approvals.css'
+import '@/styles/expense-hub-finance.css'
 
 const POLL_MS = 4000
 
@@ -17,7 +17,7 @@ export default function EhMailPage() {
     <EhPage
       title="Mail outbox"
       subtitle="For testing only. Every email Expense Hub would send, kept on this server. Nothing is delivered."
-      access="devTools"
+      devToolsOnly
       skeleton="split"
     >
       <Outbox />

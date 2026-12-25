@@ -2,14 +2,10 @@
 import { describe, expect, it } from './support/spec.js';
 import { ddlTables, migrationSql } from './support/ddl.js';
 import { createSqliteOracle } from './support/sqlite-oracle.js';
-import {
-  HUB_ROLES,
-  PERMISSIONS,
-  ROLE_PERMISSIONS,
-  zamilRoleCode,
-} from '../../src/modules/expense-hub/shared/index.js';
+import { PERMISSIONS } from '../../src/modules/expense-hub/shared/index.js';
 import { SETUP_ROWS, seedLiveSetup } from '../../src/modules/expense-hub/data/seed/live.js';
 import {
+  ROLES as EXPECTED_ROLES,
   TRIGGERS,
   assertReadOnly,
   runExpenseHubPreflight,
@@ -23,16 +19,13 @@ const COLUMNS = [...ddlTables].flatMap(([table, { columns }]) =>
     TABLE_NAME: table,
     COLUMN_NAME: name,
     NULLABLE: c.notNull ? 'N' : 'Y',
-    HAS_DEFAULT: 'N',
+    HAS_DEFAULT: c.hasDefault ? 'Y' : 'N',
   })),
 );
-const ROLES = HUB_ROLES.flatMap((role) =>
-  ROLE_PERMISSIONS[role].map((key) => ({
-    ROLE_CODE: zamilRoleCode(role),
-    IS_ACTIVE: 1,
-    PERM_KEY: key,
-  })),
+const ROLES = Object.entries(EXPECTED_ROLES).flatMap(([code, keys]) =>
+  keys.map((key) => ({ ROLE_CODE: code, IS_ACTIVE: 1, PERM_KEY: key })),
 );
+const LIVE = { IS_ACTIVE: 'Y', RUNTIME_ENABLED: 'Y' };
 
 function fakeConnection({
   missing = [],
@@ -41,6 +34,7 @@ function fakeConnection({
   grants = [],
   total = 5,
   roles = ROLES,
+  form = [LIVE],
 } = {}) {
   const statements = [];
   return {
@@ -66,6 +60,7 @@ function fakeConnection({
       }
       if (/all_tab_privs/.test(sql)) return { rows: grants };
       if (/COUNT\(\*\)/.test(sql)) return { rows: [{ TOTAL: total }] };
+      if (/xx_zrv_wf2_forms/.test(sql)) return { rows: form };
       if (/xx_zrv_roles/.test(sql)) return { rows: roles };
       if (/xx_zrv_permissions/.test(sql)) {
         return { rows: Object.values(PERMISSIONS).map((key) => ({ PERM_KEY: key, ACTIVE: 1 })) };
@@ -101,7 +96,7 @@ describe('expense-hub preflight', () => {
   it('says once that the migration has not run', async () => {
     const { result, text } = await preflight(fakeConnection({ missing: 'all' }));
     expect(result.failed).toBe(1);
-    expect(text).toMatch(/none of the 29 tables exists \(XXZP\): run database-changes/);
+    expect(text).toMatch(/none of the 24 tables exists \(XXZP\): run database-changes/);
   });
 
   it('names a missing table, column and trigger', async () => {
@@ -114,7 +109,7 @@ describe('expense-hub preflight', () => {
     );
     expect(text).toMatch(/EH_LOCKS: not readable \(ORA-00942\)/);
     expect(text).toMatch(/EH_REPORTS: missing PURPOSE/);
-    expect(text).toMatch(/EH_APPROVAL_STEPS_SOD_TRG: missing/);
+    expect(text).toMatch(/EH_AUDIT_SOD_TRG: missing/);
     expect(result.failed).toBe(4); // EH_ADVANCES has a PURPOSE too
   });
 
@@ -122,18 +117,27 @@ describe('expense-hub preflight', () => {
     const connection = fakeConnection();
     const { result, text } = await preflight(connection, { schema: 'eh_owner' });
     expect(text).toMatch(/EH_REPORTS: missing INSERT, UPDATE, DELETE/);
-    expect(result.failed).toBe(29);
+    expect(result.failed).toBe(24);
     expect(connection.statements.some((s) => s.sql.includes('FROM EH_OWNER.EH_REPORTS'))).toBe(
       true,
     );
   });
 
   it('warns about empty setup tables and different role grants, fails without the roles', async () => {
-    const empty = await preflight(fakeConnection({ total: 0, roles: ROLES.slice(1) }));
-    expect(empty.result.warned).toBe(5);
+    const others = ROLES.filter((r) => r.ROLE_CODE !== 'EXPENSE_HUB_USER');
+    const empty = await preflight(fakeConnection({ total: 0, roles: others }));
+    expect(empty.result.warned).toBe(4);
     expect(empty.text).toMatch(/role EXPENSE_HUB_USER is missing/);
     const fewer = await preflight(fakeConnection({ roles: ROLES.slice(0, -1) }));
     expect(fewer.text).toMatch(/role EXPENSE_HUB_ADMIN: not granted EXPENSE_HUB.INTEGRATIONS:RUN/);
+  });
+
+  it('warns while claims cannot be approved', async () => {
+    const missing = await preflight(fakeConnection({ form: [] }));
+    expect([missing.result.failed, missing.result.warned]).toEqual([0, 1]);
+    expect(missing.text).toMatch(/form EXPENSE_CLAIM is not registered: no claim can be submitted/);
+    const off = await preflight(fakeConnection({ form: [{ ...LIVE, RUNTIME_ENABLED: 'N' }] }));
+    expect(off.text).toMatch(/form EXPENSE_CLAIM is not live/);
   });
 
   it('refuses anything but a single SELECT', () => {

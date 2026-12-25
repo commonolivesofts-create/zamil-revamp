@@ -1,6 +1,7 @@
 import { runWithRequestSignal } from '../../../shared/utils/requestContext.js';
 import { EhError } from '../expenseHub.errors.js';
 import { enqueueEmail } from '../notifications/outbox.js';
+import { PERMISSIONS } from '../shared/index.js';
 import { jobByName } from './registry.js';
 
 export const STALE_RUNNING_MS = 2 * 60 * 60 * 1000;
@@ -82,17 +83,16 @@ export class JobRunner {
     }
   }
 
-  /**
-   * INTEGRATION §2.4: Finance and Admin are told about a failed interface — everyone with a
-   * business-unit scope (functions are granted in Security Administration, 2026-12-16).
-   */
+  /** INTEGRATION §2.4: whoever sends claims to Payables is told about a failed interface. */
   async notifyFailure(r, jobName, interfaces, runId, error) {
-    const holders = await r.buScopes.list();
-    for (const personId of new Set(holders.map((a) => a.personId))) {
-      // Least privilege: a scope left behind for a leaver must not keep sending them internal
-      // error details. Only active employees are told.
-      if ((await r.employees.get(personId))?.active !== 'Y') continue;
-      await enqueueEmail(r, personId, 'SYNC_FAILED', {
+    const holders = await r.onConnection((connection) =>
+      this.deps.permissionHolders([PERMISSIONS.PAYABLES_MANAGE], { connection }),
+    );
+    for (const { employeeNumber } of holders) {
+      // An account may outlive the employment: only active employees get the error details.
+      const employee = await r.employees.getByPersonNumber(employeeNumber);
+      if (employee?.active !== 'Y') continue;
+      await enqueueEmail(r, employee.personId, 'SYNC_FAILED', {
         jobName,
         interfaces,
         runId,

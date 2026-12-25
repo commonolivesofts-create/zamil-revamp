@@ -35,18 +35,16 @@ describe('live bootstrap (D-50)', () => {
   it('syncs people and builds expense types from the accounts', async () => {
     const { data, run } = setup();
     await run();
-    const [employees, types, roles, rules] = await data.read(async (r) => [
+    const [employees, types, rules] = await data.read(async (r) => [
       await r.employees.list(),
       await r.expenseTypes.list(),
-      await r.roleAssignments.list(),
-      await r.approvalRules.listActive('STANDARD'),
+      await r.auditRules.list(),
     ]);
     expect(employees.length).toBeGreaterThan(0);
     expect(types.map((t) => t.naturalAccount)).toEqual([...LIVE_EXPENSE_ACCOUNTS]);
     expect(types.every((t) => t.defaultLimitSar === null && t.isPlaceholder === 'N')).toBe(true);
     expect(types[0]).toMatchObject({ typeCode: 'ACC_55101', category: 'STANDARD' });
-    expect(roles).toEqual([]);
-    expect(rules[0]).toMatchObject({ approverSource: 'SUPERVISOR_HIERARCHY' });
+    expect(rules.length).toBeGreaterThan(0);
   });
 
   it('does nothing on the next start', async () => {

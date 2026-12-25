@@ -1,10 +1,9 @@
 // Implements: API §3 reference data (read-only).
-import { PERMISSIONS, formatSar, isApprover, normalizeBusinessUnit } from '../shared/index.js';
-import { coaQuerySchema, employeeRefQuerySchema } from '../validation/schemas.js';
+import { formatSar } from '../shared/index.js';
+import { coaQuerySchema } from '../validation/schemas.js';
 import { Router } from 'express';
 import { sendSuccess } from '../../../shared/responses/apiResponse.js';
-import { authOf, can, requireAuth } from '../auth/rbac.js';
-import { EhError } from '../expenseHub.errors.js';
+import { authOf, requireAuth } from '../auth/rbac.js';
 import { expenseTypeDto } from '../setup/dto.js';
 
 export function refRoutes({ data }) {
@@ -77,36 +76,6 @@ export function refRoutes({ data }) {
         value: v.value,
         description: v.description,
         enabled: v.enabled === 'Y',
-      }));
-    sendSuccess(res, { items });
-  });
-
-  /** Employee search — Fin, Adm and approvers (role assignment, delegation pick). */
-  router.get('/ref/employees', requireAuth, async (req, res) => {
-    const auth = authOf(req);
-    const allowed =
-      isApprover(auth.capabilities) || can(auth, PERMISSIONS.SETUP_MANAGE, PERMISSIONS.CLAIMS_VIEW);
-    if (!allowed) throw new EhError('FORBIDDEN', 'You do not have access to this.');
-    const { q, limit = 20 } = employeeRefQuerySchema.parse(req.query);
-    const needle = q?.toLowerCase();
-    const rows = await data.read((r) => r.employees.list());
-    const items = rows
-      .filter((e) => e.active === 'Y')
-      .filter(
-        (e) =>
-          !needle ||
-          e.fullName.toLowerCase().includes(needle) ||
-          e.personNumber.includes(needle) ||
-          (e.jobName ?? '').toLowerCase().includes(needle),
-      )
-      .sort((a, b) => a.fullName.localeCompare(b.fullName))
-      .slice(0, limit)
-      .map((e) => ({
-        personId: e.personId,
-        personNumber: e.personNumber,
-        fullName: e.fullName,
-        businessUnit: normalizeBusinessUnit(e.businessUnit),
-        jobName: e.jobName,
       }));
     sendSuccess(res, { items });
   });

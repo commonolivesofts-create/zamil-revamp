@@ -45,7 +45,7 @@ export const NAVIGATION_GROUPS = Object.freeze([
         'hr-expense-hub',
         'Expense Hub',
         'wallet-cards',
-        'Expense claims, approvals and payment',
+        'Expense claims, audit and payment',
         285,
       ),
       subgroup(

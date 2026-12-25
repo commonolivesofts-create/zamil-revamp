@@ -2,7 +2,7 @@
    HR report, form, drawer and Talent dashboard classes (zrv-ir-*, zrv-hr-*, td-*); these rules
    only cover what HR has no equivalent for. Theme variables only, so the gold and green themes,
    dark mode and reduced motion apply unchanged. Prefix: eh-. Areas with their own sheet:
-   expense-hub-approvals.css and expense-hub-setup.css. */
+   expense-hub-finance.css and expense-hub-setup.css. */
 
 .eh-page {
   display: grid;
@@ -67,6 +67,11 @@
   font-weight: 650;
   text-decoration: none;
   cursor: pointer;
+}
+/* Under the card's heading: the text starts where the heading starts. */
+.td-actions__head .eh-linkbtn {
+  justify-self: start;
+  margin-left: -8px;
 }
 .eh-linkbtn:hover {
   background: color-mix(in srgb, var(--primary) 10%, transparent);
@@ -275,6 +280,57 @@
 }
 .zrv-ir-detail-milestone.eh-step--off .zrv-ir-detail-milestone__label {
   color: var(--muted);
+}
+/* An earlier approval round */
+.eh-round {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.eh-round h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.eh-round h4 span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+/* The step is the reader's own to decide */
+.eh-decide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  padding: 14px 18px;
+  border: 1px solid color-mix(in srgb, var(--primary) 45%, var(--line));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--primary) 9%, var(--surface-solid));
+  color: var(--text);
+}
+.eh-decide > svg {
+  flex: none;
+  color: var(--primary-text);
+}
+.eh-decide > div {
+  display: grid;
+  flex: 1 1 220px;
+  gap: 1px;
+  min-width: 0;
+}
+.eh-decide b {
+  font-size: 14.5px;
+}
+.eh-decide small {
+  color: var(--muted);
+  font-size: 13px;
 }
 .eh-history {
   display: grid;
@@ -686,20 +742,11 @@
   display: block;
   margin-bottom: 12px;
 }
-.eh-types fieldset {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
 :is(.eh-section, .eh-dialog) .zrv-auth-field-error {
   display: block;
   margin: 6px 0 0;
   color: var(--danger-text);
   font-size: 12.5px;
-}
-.eh-types fieldset:disabled {
-  opacity: 0.6;
 }
 .zrv-hr-radios--compact {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 176px), 1fr));
@@ -891,6 +938,9 @@
 }
 .eh-receipt figcaption em {
   font-style: normal;
+}
+.eh-dialog form > .eh-note {
+  margin-bottom: 14px;
 }
 .eh-dialog .eh-receipt__frame {
   max-height: 58vh;
@@ -1187,11 +1237,6 @@
 }
 .eh-home-bars li > b {
   font-variant-numeric: tabular-nums;
-}
-.eh-home .td-statrow.eh-stats {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 26px 14px;
-  margin-top: 0;
 }
 .eh-home .td-stat__label a {
   color: inherit;

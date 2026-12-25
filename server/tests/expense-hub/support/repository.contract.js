@@ -41,21 +41,13 @@ export function describeRepositoryContract(name, makeDataLayer) {
         expect(await data.read((r) => r.reports.listByPerson(1))).toHaveLength(2);
       });
 
-      it('enforces CHECK constraints (delegation to self)', async () => {
+      it('enforces CHECK constraints (net payable below zero)', async () => {
         const data = await makeDataLayer();
         await expect(
-          data.withTransaction((r) =>
-            r.delegations.insert(
-              {
-                fromPersonId: 1,
-                toPersonId: 1,
-                startDate: '2026-10-01',
-                endDate: '2026-10-10',
-                active: 'Y',
-              },
-              SYSTEM,
-            ),
-          ),
+          data.withTransaction(async (r) => {
+            await r.employees.upsert(employee(1));
+            await r.reports.insert({ ...report(1), netPayableSar: -1 }, SYSTEM);
+          }),
         ).rejects.toMatchObject({ code: 'INVALID_STATE' });
       });
 
@@ -381,40 +373,6 @@ export function describeRepositoryContract(name, makeDataLayer) {
         expect(rows.map((v) => v.ruleCode)).toEqual(['LIMIT']);
       });
 
-      it('orders approval steps and lists pending ones per approver', async () => {
-        const data = await makeDataLayer();
-        const reportId = await data.withTransaction(async (r) => {
-          const { claimant, approver } = await basics(r);
-          const rep = await r.reports.insert(report(claimant), SYSTEM);
-          const step = (seq, status) => ({
-            reportId: rep.reportId,
-            seq,
-            stepName: `Step ${seq}`,
-            ruleId: null,
-            isAuditStep: 'N',
-            assignedTo: approver,
-            originalAssignee: null,
-            status,
-            actedBy: null,
-            actedAt: null,
-            commentText: null,
-            pendingSince: status === 'PENDING' ? SYNCED_AT : null,
-            remindedAt: null,
-            escalatedAt: null,
-            cycleNo: 1,
-          });
-          await r.approvalSteps.insert(step(2, 'WAITING'), SYSTEM);
-          await r.approvalSteps.insert(step(1, 'PENDING'), SYSTEM);
-          await expect(r.approvalSteps.insert(step(1, 'WAITING'), SYSTEM)).rejects.toMatchObject({
-            code: 'INVALID_STATE',
-          });
-          return rep.reportId;
-        });
-        const steps = await data.read((r) => r.approvalSteps.listByReport(reportId));
-        expect(steps.map((s) => s.seq)).toEqual([1, 2]);
-        expect(await data.read((r) => r.approvalSteps.listPendingFor(2))).toHaveLength(1);
-      });
-
       it('allows one invoice per Quick Pay (DB-09)', async () => {
         const data = await makeDataLayer();
         const quickPayId = await data.withTransaction(async (r) => {
@@ -610,42 +568,6 @@ export function describeRepositoryContract(name, makeDataLayer) {
           ['2026-10-03', '4.30000000'],
         ]);
         expect(await data.read((r) => r.rates.count())).toBe(4);
-      });
-    });
-
-    describe('who is signed in', () => {
-      const grant = { isBackup: 'N', startDate: '2026-01-01', endDate: null };
-
-      it('reads the employee, their roles, scope and team together', async () => {
-        const data = await makeDataLayer();
-        const saved = await data.withTransaction(async (r) => {
-          await r.employees.upsert({ ...employee(1), supervisorId: 2, active: 'Y' });
-          await r.employees.upsert(employee(2));
-          await r.employees.upsert({ ...employee(3), supervisorId: 1, active: 'N' });
-          const role = (roleCode, businessUnit) =>
-            r.roleAssignments.insert({ ...grant, personId: 2, roleCode, businessUnit }, SYSTEM);
-          await role('ACCOUNTANT', 'AAP');
-          await role('ACCOUNTANT', 'PKG');
-          await role('APPROVER_HR', null);
-          await r.buScopes.insert({ personId: 2, businessUnit: 'AAP' }, SYSTEM);
-          await r.buScopes.insert({ personId: 2, businessUnit: 'PKG' }, SYSTEM);
-          return {
-            employee: await r.employees.get(2),
-            isLineManager: true,
-            roleAssignments: await r.roleAssignments.listByPerson(2),
-            buScopes: await r.buScopes.listByPerson(2),
-          };
-        });
-        expect(saved.roleAssignments).toHaveLength(3);
-        const access = (id) => data.read((r) => r.access.byPersonNumber(employee(id).personNumber));
-        expect(await access(2)).toEqual(saved);
-        // Someone whose only report has left is not a line manager; no roles or scope is no rows.
-        expect(await access(1)).toMatchObject({
-          isLineManager: false,
-          roleAssignments: [],
-          buScopes: [],
-        });
-        expect(await data.read((r) => r.access.byPersonNumber('none'))).toBeUndefined();
       });
     });
 

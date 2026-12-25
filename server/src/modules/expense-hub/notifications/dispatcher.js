@@ -6,7 +6,7 @@ export const MAX_ATTEMPTS = 5;
 const SEND_CLAIM_MS = 15 * 60_000;
 
 /** OQ-26 A: which messages are also posted to the Finance Teams channel (once per event). */
-const CHANNEL_TEMPLATES = new Set(['SYNC_FAILED', 'REPORT_APPROVED']);
+const CHANNEL_TEMPLATES = new Set(['SYNC_FAILED']);
 
 export class NotificationDispatcher {
   deps;
@@ -126,10 +126,7 @@ export class NotificationDispatcher {
     try {
       await teams.post({
         title: rendered.subject,
-        text:
-          row.templateCode === 'REPORT_APPROVED'
-            ? `Ready for payment in ExpenseHub.`
-            : rendered.text.split('\n').slice(2).join('\n'),
+        text: rendered.text.split('\n').slice(2).join('\n'),
         url: rendered.action?.url ?? null,
       });
     } catch (err) {

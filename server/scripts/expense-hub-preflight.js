@@ -3,29 +3,52 @@
 // EXPENSE_HUB_DATA_MODE=oracle. It runs only SELECT statements:
 //   1. the EH_* tables exist and can be read with the EXPENSE_HUB_DB_SCHEMA prefix;
 //   2. they have the columns the server uses (data/oracle/schema.js), and no required extra ones;
-//   3. the integrity triggers DB-01…DB-06 are there and enabled;
+//   3. the integrity triggers DB-02…DB-06 are there and enabled;
 //   4. the write privileges, when another schema owns the tables;
-//   5. the setup is loaded (options, approval and audit rules, expense types, employees);
-//   6. the EXPENSE_HUB permissions and roles in Security Administration.
+//   5. the setup is loaded (options, audit rules, expense types, employees);
+//   6. the EXPENSE_HUB permissions and roles in Security Administration;
+//   7. the claim form is live in Workflow Manager V2, which approves the claims.
 // Exit code 0 when nothing fails; 1 when a check fails. Warnings never fail the run.
 import { pathToFileURL } from 'node:url';
 import oracledb from 'oracledb';
 import { oracleErrorCode } from './lib/safeErrors.js';
 import { SCHEMA, ownerPrefix } from '../src/modules/expense-hub/data/oracle/schema.js';
-import {
-  HUB_ROLES,
-  PERMISSIONS,
-  ROLE_PERMISSIONS,
-  zamilRoleCode,
-} from '../src/modules/expense-hub/shared/permissions.js';
+import { CLAIM_FORM_CODE } from '../src/modules/expense-hub/approvals/claimWorkflow.js';
+import { PERMISSIONS as P } from '../src/modules/expense-hub/shared/permissions.js';
 
 const MODULE_CODE = 'EXPENSE_HUB';
 const DDL = 'database-changes/20261224_expensehub_tables/01-migration.sql';
 const WRITE_PRIVILEGES = Object.freeze(['INSERT', 'UPDATE', 'DELETE']);
 
+const FINANCE_VIEWS = [
+  P.HUB_VIEW,
+  P.CLAIMS_VIEW,
+  P.FINANCE_DASHBOARD_VIEW,
+  P.PREREQUISITES_VIEW,
+  P.INTEGRATIONS_VIEW,
+];
+
+/** Claims are decided, and withdrawn by the claimant, in Workflow Manager V2. */
+const WORKLIST_VIEW = 'WORKFLOW_MANAGER_V2.WORKLIST:VIEW';
+
+/** Roles and permissions as database-changes/20261216_expensehub_roles grants them. */
+export const ROLES = Object.freeze({
+  EXPENSE_HUB_USER: [P.HUB_VIEW, WORKLIST_VIEW],
+  EXPENSE_HUB_FIN_APPROVER: [P.HUB_VIEW, WORKLIST_VIEW],
+  EXPENSE_HUB_ACCOUNTANT: [...FINANCE_VIEWS, P.AUDIT_MANAGE, WORKLIST_VIEW],
+  EXPENSE_HUB_FINANCE_AP: [...FINANCE_VIEWS, P.PAYABLES_MANAGE, P.QUICK_PAYS_MANAGE],
+  EXPENSE_HUB_ADMIN: [
+    P.HUB_VIEW,
+    P.PREREQUISITES_VIEW,
+    P.SETUP_VIEW,
+    P.SETUP_MANAGE,
+    P.INTEGRATIONS_VIEW,
+    P.INTEGRATIONS_RUN,
+  ],
+});
+
 /** Triggers of 01-migration.sql, section 6. */
 export const TRIGGERS = Object.freeze([
-  'EH_APPROVAL_STEPS_SOD_TRG',
   'EH_AUDIT_SOD_TRG',
   'EH_EXPENSES_ADJUST_SOD_TRG',
   'EH_ADVANCES_SOD_TRG',
@@ -37,7 +60,6 @@ export const TRIGGERS = Object.freeze([
 /** Tables the module cannot work without a first load of, and what loads them. */
 const SETUP = Object.freeze({
   EH_SYSTEM_OPTIONS: 'scripts/expense-hub-seed-setup.js',
-  EH_APPROVAL_RULES: 'scripts/expense-hub-seed-setup.js',
   EH_AUDIT_RULES: 'scripts/expense-hub-seed-setup.js',
   EH_EMPLOYEES: 'the sync-hcm job (Integrations page)',
   EH_EXPENSE_TYPES: 'Setup, Expense types',
@@ -129,6 +151,7 @@ export async function runExpenseHubPreflight(
   }
 
   await checkSecurity({ report, query });
+  await checkApprovals({ report, query });
   return { failed: report.failed, warned: report.warned, passed: report.passed };
 }
 
@@ -233,7 +256,7 @@ async function checkSecurity({ report, query }) {
     { moduleCode: MODULE_CODE },
   );
   const registered = new Map(catalogue.map((r) => [r.PERM_KEY, Number(r.ACTIVE) === 1]));
-  const expected = Object.values(PERMISSIONS);
+  const expected = Object.values(P);
   const missing = expected.filter((k) => !registered.has(k));
   const inactive = expected.filter((k) => registered.get(k) === false);
   if (missing.length) report.fail(`permissions not registered: ${missing.join(', ')}`);
@@ -255,15 +278,14 @@ async function checkSecurity({ report, query }) {
   );
   const grants = grouped(roles, 'ROLE_CODE', 'PERM_KEY');
   let complete = 0;
-  for (const role of HUB_ROLES) {
-    const code = zamilRoleCode(role);
+  for (const [code, expectedKeys] of Object.entries(ROLES)) {
     const held = grants.get(code);
     if (!held) {
       report.fail(`role ${code} is missing (database-changes/20261216_expensehub_roles)`);
       continue;
     }
-    const lacking = ROLE_PERMISSIONS[role].filter((k) => !held.has(k));
-    const extra = [...held].filter((k) => k && !ROLE_PERMISSIONS[role].includes(k));
+    const lacking = expectedKeys.filter((k) => !held.has(k));
+    const extra = [...held].filter((k) => k && !expectedKeys.includes(k));
     if (roles.some((r) => r.ROLE_CODE === code && Number(r.IS_ACTIVE) !== 1)) {
       report.warn(`role ${code} is inactive`);
     }
@@ -271,7 +293,24 @@ async function checkSecurity({ report, query }) {
     if (extra.length) report.warn(`role ${code}: also grants ${extra.join(', ')}`);
     if (!lacking.length && !extra.length) complete += 1;
   }
-  if (complete) report.ok(`${complete} of ${HUB_ROLES.length} roles with the expected permissions`);
+  if (complete)
+    report.ok(`${complete} of ${Object.keys(ROLES).length} roles with the expected permissions`);
+}
+
+async function checkApprovals({ report, query }) {
+  report.section('7. Approvals (Workflow Manager V2)');
+  const [form] = await query(
+    `SELECT is_active, runtime_enabled FROM xx_zrv_wf2_forms WHERE form_code = :formCode`,
+    { formCode: CLAIM_FORM_CODE },
+  );
+  if (form && form.IS_ACTIVE === 'Y' && form.RUNTIME_ENABLED === 'Y') {
+    report.ok(`form ${CLAIM_FORM_CODE} is live`);
+  } else {
+    report.warn(
+      `form ${CLAIM_FORM_CODE} is ${form ? 'not live' : 'not registered'}: no claim can be submitted ` +
+        '(scripts/expense-hub-workflow-setup.js)',
+    );
+  }
 }
 
 /** Summary line and exit code. */

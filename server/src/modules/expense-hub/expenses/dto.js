@@ -2,11 +2,9 @@
 import { formatSar } from '../shared/index.js';
 import { receiptUrl, storedQr } from '../receipts/receipts.service.js';
 
-/** What the claimant may still change on a line (DB-06, OQ-06 proposal). */
+/** Whether the claimant may still change a line: until its report is submitted (DB-06). */
 export function editMode(report) {
-  if (!report || report.status === 'DRAFT') return 'FULL';
-  if (report.status === 'PENDING_APPROVAL' && report.infoRequested === 'Y') return 'LIMITED';
-  return 'NONE';
+  return !report || report.status === 'DRAFT' ? 'FULL' : 'NONE';
 }
 
 export function expenseDto(row, type, violations, receipt, report) {

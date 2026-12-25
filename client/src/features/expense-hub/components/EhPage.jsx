@@ -9,44 +9,28 @@ import useAuth from '@/features/auth/useAuth.js'
 import { ExpenseHubContext } from '../ExpenseHubContext.js'
 import { invalidateMe, loadMe } from '../expenseHubMe.js'
 import { EH_BREADCRUMB } from '../ehFormat.js'
-import { isAccountant, isApprover } from '../ehRules.js'
 import '@/styles/hr-recruitment.css'
 import '@/styles/hr-recruitment-responsive.css'
 import '@/styles/hr-insight-report.css'
 import '@/styles/expense-hub.css'
 
-// What the page says to someone it is not for. The menu cannot hide these pages: approval steps
-// come from the hub's own data, not from a permission.
+// Why a page that is in the menu, or a test page reached by its address, has nothing to show.
 const CLOSED = Object.freeze({
-  approver: {
-    icon: 'clipboard-check',
-    title: 'You have no approval step',
-    text: 'This page is for line managers and people with an Expense Hub approval role. Reports you submit are on My expense reports.',
-  },
-  accountant: {
-    icon: 'shield-check',
-    title: 'You are not an Expense Hub accountant',
-    text: 'Only people with the Accountant approval role audit reports. Your administrator assigns it in Roles and scope.',
-  },
   devTools: {
     icon: 'flask-conical',
     title: 'Test tools are switched off',
     text: 'This page exists only on test servers.',
   },
-  needs: {
-    icon: 'lock',
-    title: 'You do not have access to this page',
-    text: 'Ask your administrator if you need it.',
+  covers: {
+    icon: 'building-2',
+    title: 'No business unit to show',
+    text: 'Your role covers none of the business units on this page. Your administrator sets them on your role in Security Administration.',
   },
 })
 
-const closedBy = (access, needs, value) => {
-  if (needs && !needs.some(value.can)) return 'needs'
-  if (access === 'approver' && !value.isApprover) return 'approver'
-  if (access === 'accountant' && !value.isAccountant) return 'accountant'
-  if (access === 'devTools' && !value.me.devTools) return 'devTools'
-  return null
-}
+const NONE = Object.freeze([])
+const closedBy = ({ devToolsOnly, covers }, { me, units }) =>
+  devToolsOnly && !me.devTools ? 'devTools' : covers && !units(covers).length ? 'covers' : null
 
 /**
  * An Expense Hub page in the HR module's frame (`zrv-hr`), like ThPage and AttPage: breadcrumb,
@@ -54,9 +38,9 @@ const closedBy = (access, needs, value) => {
  * (GET /me, cached across pages) so every child can `useExpenseHub()`; someone without an active
  * profile sees the server's explanation once.
  *
- * `access`: `approver` | `accountant` | `devTools`, for pages without a permission of their own;
- * `needs`: permission keys, any one of which opens the page (a page with one permission leaves
- * that to its registry entry). Everyone else gets an explanation instead of the children.
+ * Who may open a page is its registry entry's permission alone, so the menu and the page always
+ * agree. `covers`: the permission whose business units the page shows (none: it says so).
+ * `devToolsOnly`: exists only on servers with the test tools on.
  * `bare`: the page draws its own HR header (InsightReport, RecruitmentShell, dashboard).
  * `skeleton`: ContentSkeleton variant while the profile loads.
  */
@@ -64,8 +48,8 @@ export default function EhPage({
   title,
   subtitle,
   actions,
-  access,
-  needs,
+  covers,
+  devToolsOnly = false,
   bare = false,
   variant = 'report',
   skeleton = 'table',
@@ -84,8 +68,7 @@ export default function EhPage({
       me.data && {
         me: me.data,
         can: (permission) => me.data.permissions.includes(permission),
-        isApprover: isApprover(me.data.capabilities),
-        isAccountant: isAccountant(me.data.capabilities),
+        units: (permission) => me.data.businessUnits?.[permission] ?? NONE,
         reloadMe,
       },
     [me.data, reloadMe],
@@ -98,7 +81,7 @@ export default function EhPage({
       </div>
     )
 
-  const closed = value && closedBy(access, needs, value)
+  const closed = value && closedBy({ devToolsOnly, covers }, value)
   const body = value ? (
     closed ? (
       <EmptyState {...CLOSED[closed]} />

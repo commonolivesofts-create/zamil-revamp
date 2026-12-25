@@ -33,8 +33,12 @@ export class OracleContext {
     this.now = now;
   }
 
-  async run(sql, binds, options = {}, method = 'execute') {
+  assertOpen() {
     if (this.closed) throw new Error('ExpenseHub repository used after its transaction ended');
+  }
+
+  async run(sql, binds, options = {}, method = 'execute') {
+    this.assertOpen();
     try {
       return await this.connection[method](
         sql,

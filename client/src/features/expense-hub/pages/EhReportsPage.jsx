@@ -11,7 +11,7 @@ import {
 } from '@/features/hr/recruitment/shared/components/InsightCards.jsx'
 import { monthRanges } from '@/features/hr/recruitment/shared/insightDates.js'
 import EhPage from '../components/EhPage.jsx'
-import { EhPill, StageTrack, StatusPill } from '../components/EhBits.jsx'
+import { StageTrack, StatusPill } from '../components/EhBits.jsx'
 import ReportRecord from '../components/ReportRecord.jsx'
 import {
   EH_BREADCRUMB,
@@ -19,6 +19,7 @@ import {
   fmtDate,
   fmtMoney,
   fmtRelative,
+  namesText,
   plural,
   reportTitle,
 } from '../ehFormat.js'
@@ -41,8 +42,8 @@ const FIELDS = [
   { key: 'dateTo', label: 'Report date to', type: 'date' },
 ]
 const stageText = (row) =>
-  row.currentStep
-    ? `${row.currentStep.stepName} · ${row.currentStep.assigneeName}`
+  row.waitingOn
+    ? [row.waitingOn.levelName, namesText(row.waitingOn.approvers)].filter(Boolean).join(' · ')
     : `${stageOf(row.status).done} of ${STAGES.length} steps complete`
 
 const COLUMNS = [
@@ -71,8 +72,8 @@ const COLUMNS = [
       <>
         <StageTrack status={row.status} compact />
         <small>
-          {row.currentStep
-            ? `${row.currentStep.assigneeName}, ${fmtRelative(row.currentStep.since)}`
+          {row.waitingOn
+            ? `${namesText(row.waitingOn.approvers) || row.waitingOn.levelName}, ${fmtRelative(row.waitingOn.since)}`
             : row.status === 'DRAFT'
               ? 'Not submitted'
               : ''}
@@ -94,12 +95,7 @@ const COLUMNS = [
     sort: 'status',
     width: 170,
     text: (row) => REPORT_STATUS_LABEL[row.status] ?? row.status,
-    render: (row) => (
-      <>
-        <StatusPill status={row.status} />
-        {row.infoRequested && <EhPill tone="warn">Information requested</EhPill>}
-      </>
-    ),
+    render: (row) => <StatusPill status={row.status} />,
   },
 ]
 

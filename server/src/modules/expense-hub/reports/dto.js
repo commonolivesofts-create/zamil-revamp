@@ -1,21 +1,18 @@
-// Row ↔ API mapping for reports and approval steps (API §5–6; money as 2-decimal strings).
-import { formatSar, normalizeBusinessUnit } from '../shared/index.js';
+// Row ↔ API mapping for reports (API §5; money as 2-decimal strings).
+import { PERMISSIONS, formatSar, normalizeBusinessUnit } from '../shared/index.js';
+import { coversBusinessUnit } from '../auth/rbac.js';
 import { publicErrorText } from '../expenseHub.errors.js';
 import { toExpenseDto } from '../expenses/dto.js';
-import { currentCycle, personName } from './workflow.js';
+import { personName } from './workflow.js';
 
-export async function reportSummary(r, report) {
+/** @param {object|null} waitingOn who has the claim now (approvals/dto.js) */
+export async function reportSummary(r, report, waitingOn) {
   const lines = await r.expenses.listByReport(report.reportId);
-  const pending =
-    report.status === 'PENDING_APPROVAL' || report.status === 'PENDING_AUDIT'
-      ? (await currentCycle(r, report.reportId)).find((s) => s.status === 'PENDING')
-      : undefined;
   return {
     reportId: report.reportId,
     reportNumber: report.reportNumber,
     purpose: report.purpose,
     status: report.status,
-    infoRequested: report.infoRequested === 'Y',
     claimantName: await personName(r, report.personId),
     businessUnit: normalizeBusinessUnit(report.businessUnit),
     reportDate: report.reportDate,
@@ -23,39 +20,9 @@ export async function reportSummary(r, report) {
     netPayableSar: formatSar(report.netPayableSar),
     lineCount: lines.length,
     submittedAt: report.submittedAt,
-    currentStep:
-      pending && pending.pendingSince
-        ? {
-            stepName: pending.stepName,
-            assigneeName: await personName(r, pending.assignedTo),
-            since: pending.pendingSince,
-          }
-        : null,
+    waitingOn,
     version: report.version,
     updatedAt: report.updatedAt,
-  };
-}
-
-export async function stepDto(r, step, claimantId) {
-  return {
-    stepId: step.stepId,
-    cycleNo: step.cycleNo,
-    seq: step.seq,
-    stepName: step.stepName,
-    status: step.status,
-    isAuditStep: step.isAuditStep === 'Y',
-    assigneeName: await personName(r, step.assignedTo),
-    actedByName: await personName(r, step.actedBy),
-    actedAt: step.actedAt,
-    pendingSince: step.pendingSince,
-    comment: step.commentText,
-    // Stored as: SKIPPED by condition; original assignee = claimant when re-routed (D-34).
-    note:
-      step.status === 'SKIPPED'
-        ? 'BELOW_THRESHOLD'
-        : step.originalAssignee === claimantId
-          ? 'SELF_APPROVAL'
-          : null,
   };
 }
 
@@ -72,7 +39,8 @@ async function historyDto(r, h) {
   return {
     historyId: h.historyId,
     at: h.at,
-    actorName: await personName(r, h.actorId),
+    // Someone without an ExpenseHub profile is recorded by name.
+    actorName: (await personName(r, h.actorId)) ?? historyText(h.detail, 'actorName'),
     action: h.action,
     fromStatus: h.fromStatus,
     toStatus: h.toStatus,
@@ -81,57 +49,53 @@ async function historyDto(r, h) {
   };
 }
 
-export function permissionsFor(auth, report, cycle, lineCount) {
+/** @param {{ current: object|null, myTask: object|null }} workflow */
+export function permissionsFor(auth, report, workflow, lineCount) {
   const own = report.personId === auth.personId;
   const draft = report.status === 'DRAFT';
-  const pendingApproval = report.status === 'PENDING_APPROVAL';
-  const infoOpen = pendingApproval && report.infoRequested === 'Y';
-  const actionable = pendingApproval
-    ? cycle.find((s) => s.status === 'PENDING' && s.assignedTo === auth.personId)
-    : undefined;
   return {
     canEdit: own && draft,
-    canEditPurpose: own && (draft || infoOpen),
+    canEditPurpose: own && draft,
     canSubmit: own && draft && lineCount > 0,
     canDelete: own && draft && report.reportNumber === null,
-    // FR-REP-05: only while no step of this submission is approved yet.
-    canWithdraw: own && pendingApproval && !cycle.some((s) => s.status === 'APPROVED'),
     canCorrect: own && report.status === 'REJECTED',
-    canReplyInfo: own && infoOpen,
-    actionableStepId: actionable && !own ? actionable.stepId : null,
+    canWithdraw: own && workflow.current !== null,
     canAudit:
       !own &&
       report.status === 'PENDING_AUDIT' &&
-      cycle.some(
-        (s) => s.status === 'PENDING' && s.isAuditStep === 'Y' && s.assignedTo === auth.personId,
-      ),
+      workflow.myTask !== null &&
+      coversBusinessUnit(auth, PERMISSIONS.AUDIT_MANAGE, report.businessUnit),
   };
 }
 
-async function auditDto(r, report) {
+async function auditDto(r, report, workflow) {
   if (report.auditSelected !== 'Y') return null;
   const audit = await r.audits.getByReport(report.reportId);
   if (!audit) return null;
+  // An auditor without an ExpenseHub profile has no person id: the last decision names them.
+  const decidedBy = audit.outcome
+    ? workflow.cycles[0]?.stages.flatMap((s) => s.decisions).at(-1)?.name
+    : null;
   return {
     reasons: audit.reasons,
     outcome: audit.outcome,
     notes: audit.notes,
-    auditorName: await personName(r, audit.auditorId),
+    auditorName: (await personName(r, audit.auditorId)) ?? decidedBy ?? null,
     actedAt: audit.actedAt,
   };
 }
 
-export async function reportDetail(r, report, auth) {
+/** @param {{ waitingOn: object|null, workflow: object }} approval the claim's workflowDto() */
+export async function reportDetail(r, report, auth, { waitingOn, workflow }) {
   const lineRows = (await r.expenses.listByReport(report.reportId)).sort(
     (a, b) => (a.lineNo ?? 0) - (b.lineNo ?? 0),
   );
-  const cycle = await currentCycle(r, report.reportId);
   const claimant = await r.employees.get(report.personId);
   const history = (await r.reportHistory.listFor('REPORT', report.reportId)).sort(
     (a, b) => b.at.localeCompare(a.at) || b.historyId - a.historyId,
   );
   return {
-    ...(await reportSummary(r, report)),
+    ...(await reportSummary(r, report, waitingOn)),
     claimant: {
       personId: report.personId,
       personNumber: claimant?.personNumber ?? '',
@@ -142,7 +106,7 @@ export async function reportDetail(r, report, auth) {
     cashSar: formatSar(report.cashSar),
     approvedAt: report.approvedAt,
     lines: await Promise.all(lineRows.map((l) => toExpenseDto(r, l))),
-    audit: await auditDto(r, report),
+    audit: await auditDto(r, report, workflow),
     fusion:
       report.fusionInvoiceNum || report.syncError
         ? {
@@ -153,9 +117,8 @@ export async function reportDetail(r, report, auth) {
             syncError: publicErrorText(report.syncError),
           }
         : null,
-    // The stepper shows the latest submission; earlier cycles stay in the history.
-    steps: await Promise.all(cycle.map((s) => stepDto(r, s, report.personId))),
+    workflow,
     history: await Promise.all(history.map((h) => historyDto(r, h))),
-    permissions: permissionsFor(auth, report, cycle, lineRows.length),
+    permissions: permissionsFor(auth, report, workflow, lineRows.length),
   };
 }

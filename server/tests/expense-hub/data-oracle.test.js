@@ -25,10 +25,13 @@ const ORACLE_TYPES = {
   json: ['CLOB'],
   clob: ['CLOB'],
 };
+/** Columns the server neither reads nor writes: they need a default. */
+const UNUSED = { EH_REPORTS: ['INFO_REQUESTED'] };
 const SCALE = { sar: 2, dec4: 4, dec8: 8 };
 
 const methodsOf = (repo) => {
   const names = new Set();
+  if (typeof repo === 'function') return names; // onConnection()
   for (let o = Object.getPrototypeOf(repo); o !== Object.prototype; o = Object.getPrototypeOf(o)) {
     for (const name of Object.getOwnPropertyNames(o)) {
       if (name !== 'constructor' && typeof repo[name] === 'function') names.add(name);
@@ -43,7 +46,9 @@ describe('schema.js ↔ 01-migration.sql', () => {
     (name, def) => {
       const { columns, body } = ddlTables.get(name);
       const used = Object.values(def.columns).map((c) => c.name.toUpperCase());
-      expect([...used].sort()).toEqual([...columns.keys()].sort());
+      const unused = UNUSED[name] ?? [];
+      expect([...used, ...unused].sort()).toEqual([...columns.keys()].sort());
+      for (const column of unused) expect(columns.get(column).hasDefault, column).toBe(true);
       for (const { name: column, type } of Object.values(def.columns)) {
         const ddl = columns.get(column.toUpperCase());
         expect(ORACLE_TYPES[type].includes(ddl.type), `${name}.${column}`).toBe(true);
@@ -82,7 +87,6 @@ const ARGS = {
   'rates.findLatest': ['EUR', 'Corporate', '2026-10-01'],
   'rates.listSince': ['Corporate', '2026-10-01'],
   'quickPays.getByFusionKey': [1, 2],
-  'delegations.findActive': [1, '2026-10-01'],
   'reports.listByPerson': [1, ['DRAFT', 'PAID', 'REJECTED']],
   'reports.listByStatus': [['DRAFT'], 'AAP'],
   'expenses.findPossibleDuplicates': [
@@ -139,7 +143,7 @@ describe('statements', () => {
       }
       return called;
     });
-    expect(names.length).toBeGreaterThan(90);
+    expect(names.length).toBeGreaterThan(80);
     for (const { sql } of store.statements) assertSafe(sql);
   });
 
@@ -307,7 +311,6 @@ describe('Oracle errors', () => {
     [54, 'VERSION_CONFLICT'],
     [60, 'VERSION_CONFLICT'],
     [30006, 'VERSION_CONFLICT'],
-    [20001, 'SOD_VIOLATION'],
     [20002, 'SOD_VIOLATION'],
     [20003, 'SOD_VIOLATION'],
     [20004, 'SOD_VIOLATION'],

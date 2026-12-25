@@ -6,13 +6,6 @@ import { formatHalalas, parseSar } from '../../ehRules.js'
 export const BUSINESS_UNITS = Object.freeze(['AAP', 'PKG', 'APP'])
 export const unitLabel = (businessUnit) => businessUnit ?? 'All business units'
 
-export const ROLE_LABEL = Object.freeze({
-  APPROVER_HR: 'HR Manager',
-  APPROVER_FIN_MGR: 'Finance Manager',
-  APPROVER_CEO: 'CEO',
-  ACCOUNTANT: 'Accountant',
-})
-
 export const STALE = 'Someone else changed this first. The latest values are shown now.'
 
 // Another administrator got there first: the row changed, ended or is gone.
@@ -57,11 +50,3 @@ export function amountIn(input) {
 
 /** A stored amount in a form field: "500.00" to "500". */
 export const amountOut = (amount) => String(amount ?? '').replace(/\.00$/, '')
-
-/** useSetupSave() as the `action` of an EhConfirm. */
-export const confirmAction = ({ pending, problem }) => ({
-  pending,
-  feedback: problem && { kind: 'error', message: problem.message, details: [] },
-})
-
-export const OWN_ACCESS = 'You cannot change your own access. Ask another administrator.'

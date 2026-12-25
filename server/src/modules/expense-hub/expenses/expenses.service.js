@@ -2,7 +2,7 @@
 // refuses the save (422 POLICY_BLOCK); WARN results are stored as violations (DRD: replaced on each
 // validation while the line is editable).
 import { parseSar } from '../shared/index.js';
-import { assertLineEditable, lockReport } from '../domain/integrity.js';
+import { lockReport } from '../domain/integrity.js';
 import { riyadhDate } from '../lib/dates.js';
 import { EhError, fieldError } from '../expenseHub.errors.js';
 import { recalcTotals } from '../reports/workflow.js';
@@ -152,24 +152,19 @@ export class ExpenseService {
   update(personId, expenseId, input) {
     return this.deps.data.withTransaction(async (r) => {
       const { expense: current, report } = await this.ownForUpdate(r, personId, expenseId);
-      const mode = editMode(report ?? undefined);
-      if (mode === 'NONE') {
+      if (editMode(report) === 'NONE') {
         throw new EhError(
           'INVALID_STATE',
           'This expense is on a submitted report and cannot be changed.',
-          { status: report?.status },
+          { status: report.status },
         );
       }
-      // LIMITED (info requested, OQ-06): DB-06 below refuses amount / type / date changes.
-      const reportStatus = report?.status ?? null;
       const e = await evaluateExpense(r, personId, input, { today: this.today(), expenseId });
       this.assertNoBlock(e);
       const next = this.fields(input, e);
-      // DB-06: amount / type / date are locked once the report has left DRAFT.
       const changed = Object.keys(next).filter(
         (k) => JSON.stringify(next[k]) !== JSON.stringify(current[k]),
       );
-      assertLineEditable(reportStatus, changed);
       const row = await r.expenses.update(expenseId, next, {
         actorId: personId,
         expectedVersion: input.version,

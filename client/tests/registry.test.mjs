@@ -1142,6 +1142,8 @@ const eh = (id, path, label, icon, permission, extra = {}) => ({
   section: HR,
   subgroup: 'hr-expense-hub',
   permission: `EXPENSE_HUB.${permission}`,
+  // Every function besides the own claims also needs hub access, which the server asks for first.
+  ...(permission !== 'HUB:VIEW' && { alsoRequires: ['EXPENSE_HUB.HUB:VIEW'] }),
   requiresMfa: false,
   implemented: false,
   enabledBy: { env: 'VITE_FEATURE_EXPENSE_HUB_MODULE' },
@@ -1155,9 +1157,8 @@ const EXPENSE_HUB_ROUTES = [
   eh('eh-reports', '/reports', 'My expense reports', 'files', 'HUB:VIEW', { exact: true }),
   eh('eh-report', '/reports/:reportId', 'Expense report', 'file-text', 'HUB:VIEW', { nav: false }),
   eh('eh-status', '/status', 'Claim status', 'route', 'HUB:VIEW'),
-  eh('eh-approvals', '/approvals', 'Expense approvals', 'clipboard-check', 'HUB:VIEW'),
-  eh('eh-audit', '/audit', 'Expense audit', 'shield-check', 'HUB:VIEW', { exact: true }),
-  eh('eh-audit-report', '/audit/:reportId', 'Audit a report', 'shield-check', 'HUB:VIEW', {
+  eh('eh-audit', '/audit', 'Expense audit', 'shield-check', 'AUDIT:MANAGE', { exact: true }),
+  eh('eh-audit-report', '/audit/:reportId', 'Audit a report', 'shield-check', 'AUDIT:MANAGE', {
     nav: false,
   }),
   eh('eh-payables', '/payables', 'Payables', 'landmark', 'PAYABLES:MANAGE'),
@@ -1165,19 +1166,11 @@ const EXPENSE_HUB_ROUTES = [
   eh('eh-readiness', '/readiness', 'Employee readiness', 'user-check', 'PREREQUISITES:VIEW'),
   eh('eh-setup-types', '/setup/expense-types', 'Expense types', 'list-checks', 'SETUP:VIEW'),
   eh('eh-setup-options', '/setup/options', 'Expense options', 'sliders-horizontal', 'SETUP:VIEW'),
-  eh(
-    'eh-setup-approval-rules',
-    '/setup/approval-rules',
-    'Approval rules',
-    'workflow',
-    'SETUP:VIEW',
-  ),
   eh('eh-setup-audit-rules', '/setup/audit-rules', 'Audit rules', 'scan-search', 'SETUP:VIEW'),
-  eh('eh-setup-roles', '/setup/roles', 'Roles and scope', 'users-round', 'SETUP:VIEW'),
   eh('eh-setup-history', '/setup/history', 'Setup history', 'history', 'SETUP:VIEW'),
   eh('eh-integrations', '/integrations', 'Fusion integrations', 'plug', 'INTEGRATIONS:VIEW'),
   eh('eh-dev-mail', '/dev/mail', 'Mail outbox', 'mail', 'INTEGRATIONS:RUN', { nav: false }),
-  eh('eh-dev-fusion', '/dev/fusion', 'Fusion simulator', 'flask-conical', 'HUB:VIEW', {
+  eh('eh-dev-fusion', '/dev/fusion', 'Fusion simulator', 'flask-conical', 'INTEGRATIONS:RUN', {
     nav: false,
   }),
 ]
@@ -1460,7 +1453,7 @@ test('the derived routes, sections and permission names match the active modules
           id: 'hr-expense-hub',
           label: 'Expense Hub',
           icon: 'wallet-cards',
-          description: 'Expense claims, approvals and payment',
+          description: 'Expense claims, audit and payment',
           order: 285,
         },
         {

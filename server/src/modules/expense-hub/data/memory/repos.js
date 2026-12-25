@@ -8,8 +8,6 @@ import { MemoryTable, key, nextSequence } from './table.js';
 
 const byNumber = (pick) => (a, b) => pick(a) - pick(b);
 
-const inDateRange = (on, from, to) => (from === null || from <= on) && (to === null || on <= to);
-
 // ─── Mirrors ────────────────────────────────────────────────────────────────
 
 class Employees extends MemoryMirrorRepo {
@@ -32,9 +30,6 @@ class Employees extends MemoryMirrorRepo {
   }
   async getByPersonNumber(personNumber) {
     return this.table.find((r) => r.personNumber === personNumber);
-  }
-  async listBySupervisor(supervisorId) {
-    return this.table.filter((r) => r.supervisorId === supervisorId);
   }
 }
 
@@ -133,61 +128,7 @@ class Rates extends MemoryMirrorRepo {
   }
 }
 
-// ─── Setup and security ─────────────────────────────────────────────────────
-
-class RoleAssignments extends MemoryEntityRepo {
-  constructor(ctx) {
-    super(
-      ctx,
-      {
-        name: 'roleAssignments',
-        key: (r) => key(r.assignmentId),
-        identity: 'assignmentId',
-        unique: [
-          {
-            name: 'eh_role_assignments_uk',
-            key: (r) => key(r.personId, r.roleCode, r.businessUnit ?? '*'),
-          },
-        ],
-      },
-      (id) => key(id),
-      'Role assignment',
-    );
-  }
-  async listByPerson(personId) {
-    return this.table.filter((r) => r.personId === personId);
-  }
-  async listByRole(roleCode) {
-    return this.table.filter((r) => r.roleCode === roleCode);
-  }
-}
-
-class BuScopes extends MemoryEntityRepo {
-  constructor(ctx) {
-    super(
-      ctx,
-      {
-        name: 'buScopes',
-        key: (r) => key(r.scopeId),
-        identity: 'scopeId',
-        unique: [
-          {
-            name: 'eh_user_bu_scope_uk',
-            key: (r) => key(r.personId, r.businessUnit ?? '*'),
-          },
-        ],
-      },
-      (id) => key(id),
-      'Business-unit scope',
-    );
-  }
-  async listByPerson(personId) {
-    return this.table.filter((r) => r.personId === personId);
-  }
-  async delete(scopeId) {
-    this.table.remove(key(scopeId));
-  }
-}
+// ─── Setup ─────────────────────────────────────────────────────
 
 class ExpenseTypes extends MemoryEntityRepo {
   constructor(ctx) {
@@ -236,63 +177,9 @@ class SystemOptions extends MemoryEntityRepo {
   }
 }
 
-class ApprovalRules extends MemoryEntityRepo {
-  constructor(ctx) {
-    super(
-      ctx,
-      {
-        name: 'approvalRules',
-        key: (r) => key(r.ruleId),
-        identity: 'ruleId',
-        unique: [{ name: 'eh_approval_rules_seq_uk', key: (r) => key(r.chainCode, r.seq) }],
-        checks: [
-          {
-            name: 'eh_approval_rules_role_ck',
-            test: (r) => (r.approverSource === 'ROLE') === (r.roleCode !== null),
-          },
-        ],
-      },
-      (id) => key(id),
-      'Approval rule',
-    );
-  }
-  async listActive(chainCode) {
-    return this.table
-      .filter((r) => r.chainCode === chainCode && r.active === 'Y')
-      .sort(byNumber((r) => r.seq));
-  }
-}
-
 class AuditRules extends MemoryEntityRepo {
   constructor(ctx) {
     super(ctx, { name: 'auditRules', key: (r) => r.ruleCode }, (code) => code, 'Audit rule');
-  }
-}
-
-class Delegations extends MemoryEntityRepo {
-  constructor(ctx) {
-    super(
-      ctx,
-      {
-        name: 'delegations',
-        key: (r) => key(r.delegationId),
-        identity: 'delegationId',
-        checks: [
-          { name: 'eh_delegations_self_ck', test: (r) => r.fromPersonId !== r.toPersonId },
-          { name: 'eh_delegations_dates_ck', test: (r) => r.startDate <= r.endDate },
-        ],
-      },
-      (id) => key(id),
-      'Delegation',
-    );
-  }
-  async findActive(fromPersonId, onDate) {
-    return this.table.find(
-      (r) =>
-        r.fromPersonId === fromPersonId &&
-        r.active === 'Y' &&
-        inDateRange(onDate, r.startDate, r.endDate),
-    );
   }
 }
 
@@ -430,40 +317,6 @@ class Receipts extends MemoryEntityRepo {
   }
   async delete(receiptId) {
     this.table.remove(key(receiptId));
-  }
-}
-
-class ApprovalSteps extends MemoryEntityRepo {
-  constructor(ctx) {
-    super(
-      ctx,
-      {
-        name: 'approvalSteps',
-        key: (r) => key(r.stepId),
-        identity: 'stepId',
-        unique: [
-          { name: 'eh_approval_steps_seq_uk', key: (r) => key(r.reportId, r.cycleNo, r.seq) },
-        ],
-        checks: [
-          {
-            name: 'eh_approval_steps_reason_ck',
-            test: (r) => r.status !== 'REJECTED' || r.commentText !== null,
-          },
-        ],
-      },
-      (id) => key(id),
-      'Approval step',
-    );
-  }
-  async listByReport(reportId) {
-    return this.table
-      .filter((r) => r.reportId === reportId)
-      .sort((a, b) => a.cycleNo - b.cycleNo || a.seq - b.seq);
-  }
-  async listPendingFor(personId) {
-    return this.table
-      .filter((r) => r.assignedTo === personId && r.status === 'PENDING')
-      .sort((a, b) => (a.pendingSince ?? '').localeCompare(b.pendingSince ?? ''));
   }
 }
 
@@ -758,8 +611,8 @@ class Notifications {
 }
 
 /**
- * Named locks for rules that no single row can guard (one run per job, a chain's steps, one send
- * per invoice at a time).
+ * Named locks for rules that no single row can guard (one run per job, one send per invoice
+ * at a time).
  *  - acquire: held by this transaction only, released when it ends;
  *  - claim: kept after the commit, for work outside any transaction (a Fusion call, an e-mail).
  *    Returns a token, or null while someone else holds a claim younger than `maxAgeMs`: a claim
@@ -802,48 +655,20 @@ class Sequences {
   }
 }
 
-/** Who someone is and what they cover (one round trip in data/oracle/repos.js). */
-class Access {
-  constructor(ctx) {
-    this.employees = new Employees(ctx);
-    this.roleAssignments = new RoleAssignments(ctx);
-    this.buScopes = new BuScopes(ctx);
-  }
-  async byPersonNumber(personNumber) {
-    const employee = await this.employees.getByPersonNumber(personNumber);
-    if (!employee) return undefined;
-    const { personId } = employee;
-    return {
-      employee,
-      isLineManager: (await this.employees.listBySupervisor(personId)).some(
-        (e) => e.active === 'Y',
-      ),
-      roleAssignments: await this.roleAssignments.listByPerson(personId),
-      buScopes: await this.buScopes.listByPerson(personId),
-    };
-  }
-}
-
 export function createMemoryRepos(ctx) {
   return {
-    access: new Access(ctx),
     employees: new Employees(ctx),
     coaValues: new CoaValues(ctx),
     businessTrips: new BusinessTrips(ctx),
     quickPays: new QuickPays(ctx),
     rates: new Rates(ctx),
-    roleAssignments: new RoleAssignments(ctx),
-    buScopes: new BuScopes(ctx),
     expenseTypes: new ExpenseTypes(ctx),
     systemOptions: new SystemOptions(ctx),
-    approvalRules: new ApprovalRules(ctx),
     auditRules: new AuditRules(ctx),
-    delegations: new Delegations(ctx),
     reports: new Reports(ctx),
     expenses: new Expenses(ctx),
     policyViolations: new PolicyViolations(ctx),
     receipts: new Receipts(ctx),
-    approvalSteps: new ApprovalSteps(ctx),
     audits: new Audits(ctx),
     quickPayInvoices: new QuickPayInvoices(ctx),
     advances: new Advances(ctx),
@@ -856,5 +681,7 @@ export function createMemoryRepos(ctx) {
     notifications: new Notifications(ctx),
     locks: new Locks(ctx),
     sequences: new Sequences(ctx),
+    /** Data in memory has no connection (data/oracle/repos.js). */
+    onConnection: async (fn) => fn(null),
   };
 }

@@ -1,53 +1,41 @@
-// Who is signed in, inside ExpenseHub: the HCM employee behind the Zamil session, the approval
-// roles that route steps to them, the capabilities those give, and their business-unit scope.
-// Loaded on every request, so changes in Setup apply at once. EXPENSE_HUB permissions come from
-// Security Administration (expenseHub.actor.js adds them).
+// Who is signed in, inside ExpenseHub: the HCM employee behind the Zamil session, and what Security
+// Administration grants them, permission by permission, with the business units each one covers.
+// Loaded on every request, so a changed role applies at once.
+import { permissionLabel } from '../../access-control/authorization.service.js';
 import { checkPrerequisites } from '../domain/prerequisites.js';
-import {
-  ASSIGNABLE_ROLES,
-  BUSINESS_UNITS,
-  businessUnitsMatch,
-  deriveCapabilities,
-  normalizeBusinessUnit,
-} from '../shared/index.js';
+import { BUSINESS_UNITS, normalizeBusinessUnit } from '../shared/index.js';
 
-/** Context of an active employee, or null. Permissions start empty. */
-export async function loadAuthContext(repos, personNumber, today) {
-  const facts = await repos.access.byPersonNumber(personNumber);
-  if (facts?.employee.active !== 'Y') return null;
-  const { employee: stored, isLineManager, buScopes: scope } = facts;
-  const { personId } = stored;
-  const employee = { ...stored, businessUnit: normalizeBusinessUnit(stored.businessUnit) };
+const MODULE_CODE = 'EXPENSE_HUB';
 
-  const roles = facts.roleAssignments
-    .filter((a) => a.startDate <= today && (a.endDate === null || a.endDate >= today))
-    // Rows of retired function roles are ignored.
-    .filter((a) => ASSIGNABLE_ROLES.includes(a.roleCode))
-    .map((a) => ({
-      role: a.roleCode,
-      businessUnit: a.businessUnit === null ? null : normalizeBusinessUnit(a.businessUnit),
-      isBackup: a.isBackup === 'Y',
-    }));
-  const businessUnits = scope.some((s) => s.businessUnit === null)
-    ? [...BUSINESS_UNITS]
-    : BUSINESS_UNITS.filter((bu) => scope.some((s) => businessUnitsMatch(s.businessUnit, bu)));
+/** The active employee with this number, or null. */
+export async function loadEmployee(repos, personNumber) {
+  const employee = await repos.employees.getByPersonNumber(personNumber);
+  if (employee?.active !== 'Y') return null;
+  return { ...employee, businessUnit: normalizeBusinessUnit(employee.businessUnit) };
+}
 
+/**
+ * The EXPENSE_HUB part of a user's effective permissions:
+ * `{ permissions: [key], businessUnits: { [key]: [unit] } }`. A grant without a limit covers every
+ * business unit.
+ */
+export function hubAccess(effective) {
+  const businessUnits = {};
+  for (const grant of effective.filter((p) => p.moduleCode === MODULE_CODE)) {
+    const limit = grant.businessUnits ?? null;
+    businessUnits[permissionLabel(grant)] = Object.freeze(
+      BUSINESS_UNITS.filter((unit) => limit === null || limit.includes(unit)),
+    );
+  }
   return {
-    personId,
-    employee,
-    roles,
-    isLineManager,
-    capabilities: deriveCapabilities(roles, isLineManager),
-    businessUnits,
-    permissions: [],
+    permissions: Object.freeze(Object.keys(businessUnits)),
+    businessUnits: Object.freeze(businessUnits),
   };
 }
 
 /** GET /me: the profile the web app builds its pages and menus from. */
 export function toMe(ctx, { devTools = false } = {}) {
   const e = ctx.employee;
-  // D-37: the CEO's own claims have no line-manager step.
-  const needsLineManager = !ctx.roles.some((g) => g.role === 'APPROVER_CEO');
   return {
     user: {
       personId: ctx.personId,
@@ -57,9 +45,7 @@ export function toMe(ctx, { devTools = false } = {}) {
       businessUnit: e.businessUnit,
       jobName: e.jobName,
     },
-    roles: ctx.roles,
-    capabilities: ctx.capabilities,
-    prerequisites: checkPrerequisites(e, { needsLineManager }),
+    prerequisites: checkPrerequisites(e),
     permissions: [...ctx.permissions],
     businessUnits: ctx.businessUnits,
     devTools,

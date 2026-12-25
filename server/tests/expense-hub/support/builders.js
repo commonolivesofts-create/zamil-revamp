@@ -59,7 +59,6 @@ export function report(personId, overrides = {}) {
     purpose: 'Client visit',
     reportDate: '2026-10-18',
     status: 'DRAFT',
-    infoRequested: 'N',
     totalSar: ZERO_SAR,
     cashSar: ZERO_SAR,
     cardSar: ZERO_SAR,

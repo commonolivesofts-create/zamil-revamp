@@ -1,5 +1,4 @@
 // FR-CAP / FR-POL phase-1 behaviour through the API (Done-when: BLOCK refuses the save).
-import { expenseEvaluationSchema, expenseListSchema, expenseSchema } from './support/responses.js';
 
 import { describe, expect, it } from './support/spec.js';
 import { sampleReceipt } from './support/sample.js';
@@ -39,9 +38,7 @@ const validate = (agent, body) =>
 describe('live checklist — POST /expenses/validate (FR-POL-02)', () => {
   it('applies the expense type limit with the UI-UX wording (D-45)', async () => {
     const { agent, typeId } = await setup();
-    const res = expenseEvaluationSchema.parse(
-      (await validate(agent, line(typeId('MEALS'), { amount: '180' }))).body,
-    );
+    const res = (await validate(agent, line(typeId('MEALS'), { amount: '180' }))).body;
     expect(res).toMatchObject({
       amountSar: '180.00',
       level: 'WARN',
@@ -140,9 +137,9 @@ describe('save — the engine is authoritative (FR-POL-03)', () => {
       .set(H)
       .attach('file', await sampleReceipt(), 'albaik.png')
       .expect(201);
-    const res = expenseEvaluationSchema.parse(
-      (await validate(agent, line(typeId('MEALS'), { receiptId: receipt.body.receiptId }))).body,
-    );
+    const res = (
+      await validate(agent, line(typeId('MEALS'), { receiptId: receipt.body.receiptId }))
+    ).body;
     expect(res).toMatchObject({ vatRecovery: false, vatSar: '0.00', netSar: '115.00' });
     expect(res.results.some((r) => r.rule === 'VAT')).toBe(false);
     // A valid QR still guards the amount.
@@ -174,7 +171,7 @@ describe('save — the engine is authoritative (FR-POL-03)', () => {
       .set(H)
       .send(line(typeId('MEALS'), { receiptId: receipt.body.receiptId }))
       .expect(201);
-    const expense = expenseSchema.parse(res.body);
+    const expense = res.body;
     expect(expense).toMatchObject({
       amountSar: '115.00',
       vatSar: '15.00',
@@ -187,9 +184,7 @@ describe('save — the engine is authoritative (FR-POL-03)', () => {
       chargeAccount: 'IPP.003.127.55210.000.000000',
       receipt: { receiptId: receipt.body.receiptId, qrValid: true },
     });
-    const list = expenseListSchema.parse(
-      (await agent.get('/api/v1/expenses?unreported=true')).body,
-    );
+    const list = (await agent.get('/api/v1/expenses?unreported=true')).body;
     expect(list.items.map((e) => e.expenseId)).toEqual([expense.expenseId]);
   });
 

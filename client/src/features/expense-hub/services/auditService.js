@@ -1,5 +1,6 @@
-// Audit of a report: the accountant's queue and what they may do to one report. Every action
-// answers with the whole report.
+// Audit of a report: the queue, and what the accountant may change on one report before deciding.
+// Both actions answer with the whole report. Release and reject are the workflow's own decisions
+// (requestActions.js).
 import { ehApi, ehId } from '../ehClient.js'
 
 export const createAuditService = (api = ehApi) => {
@@ -9,8 +10,6 @@ export const createAuditService = (api = ehApi) => {
     verifyReceipt: (reportId, receiptId) => act(reportId, `receipts/${ehId(receiptId)}/verify`),
     adjustLine: (reportId, expenseId, { approvedAmount, reason }) =>
       act(reportId, `lines/${ehId(expenseId)}/adjust`, { approvedAmount, reason }),
-    release: (reportId) => act(reportId, 'release'),
-    reject: (reportId, comment) => act(reportId, 'reject', { comment }),
   })
 }
 

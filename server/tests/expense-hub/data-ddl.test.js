@@ -3,8 +3,6 @@
 // data-oracle.test.js.
 import {
   ADVANCE_STATUSES,
-  APPROVAL_CHAINS,
-  ASSIGNABLE_ROLES,
   AUDIT_OUTCOMES,
   AUDIT_RULE_CODES,
   BUSINESS_UNITS,
@@ -20,7 +18,6 @@ import {
   POLICY_LEVELS,
   QUICK_PAY_INVOICE_STATUSES,
   REPORT_STATUSES,
-  STEP_STATUSES,
   VIOLATION_LEVELS,
 } from '../../src/modules/expense-hub/shared/index.js';
 
@@ -57,6 +54,12 @@ describe('Oracle DDL ↔ model', () => {
   it('has no sign-in table (decision E4)', () => {
     expect(ddlTables.has('EH_USERS')).toBe(false);
     expect(/REFERENCES eh_users/i.test(migrationSql)).toBe(false);
+  });
+
+  it('has no roles, scopes or approval tables: those are Zamil’s own (WORKFLOW-AND-ACCESS)', () => {
+    for (const name of ddlTables.keys()) {
+      expect(/ROLE_ASSIGNMENTS|BU_SCOPE|APPROVAL/.test(name), name).toBe(false);
+    }
   });
 
   it('drops every table in the rollback, children before parents', () => {
@@ -101,14 +104,11 @@ describe('Oracle DDL ↔ model', () => {
   it.each([
     ['eh_employees_bu_ck', BUSINESS_UNIT_STORAGE_VALUES],
     ['eh_coa_values_segment_ck', COA_SEGMENTS],
-    ['eh_role_assignments_role_ck', ASSIGNABLE_ROLES],
     ['eh_expense_types_category_ck', EXPENSE_CATEGORIES],
-    ['eh_approval_rules_chain_ck', APPROVAL_CHAINS],
     ['eh_audit_rules_code_ck', AUDIT_RULE_CODES],
     ['eh_reports_status_ck', REPORT_STATUSES],
     ['eh_expenses_policy_ck', POLICY_LEVELS],
     ['eh_violations_level_ck', VIOLATION_LEVELS],
-    ['eh_approval_steps_status_ck', STEP_STATUSES],
     ['eh_audit_outcome_ck', AUDIT_OUTCOMES],
     ['eh_qp_invoices_status_ck', QUICK_PAY_INVOICE_STATUSES],
     ['eh_advances_status_ck', ADVANCE_STATUSES],
@@ -124,21 +124,15 @@ describe('Oracle DDL ↔ model', () => {
   });
 
   it('keeps historical BU codes readable in every constrained BU column', () => {
-    for (const constraint of [
-      'eh_employees_bu_ck',
-      'eh_quick_pays_bu_ck',
-      'eh_role_assignments_bu_ck',
-      'eh_reports_bu_ck',
-      'eh_user_bu_scope_bu_ck',
-    ]) {
+    for (const constraint of ['eh_employees_bu_ck', 'eh_quick_pays_bu_ck', 'eh_reports_bu_ck']) {
       expect(checkList(constraint)).toEqual(BUSINESS_UNIT_STORAGE_VALUES);
     }
     expect(checkList('eh_system_options_bu_ck')).toEqual(['*', ...BUSINESS_UNIT_STORAGE_VALUES]);
     expect(BUSINESS_UNITS).toEqual(['AAP', 'PKG', 'APP']);
   });
 
-  it('defines the integrity triggers DB-01…DB-06', () => {
-    for (const n of ['20001', '20002', '20003', '20004', '20005', '20006']) {
+  it('defines the integrity triggers DB-02…DB-06', () => {
+    for (const n of ['20002', '20003', '20004', '20005', '20006']) {
       expect(migrationSql).toContain(`RAISE_APPLICATION_ERROR(-${n}`);
     }
   });

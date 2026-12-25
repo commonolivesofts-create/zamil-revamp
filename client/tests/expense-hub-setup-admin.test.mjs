@@ -30,23 +30,17 @@ test('setup calls: paths, versions and safe ids', () => {
   const service = createSetupService(api)
   service.updateOption({ optionKey: 'VAT_RATE', businessUnit: '*', version: 3 }, '15')
   service.updateExpenseType(4, { version: 1 })
-  service.updateApprovalRule(5, { version: 1 })
   service.updateAuditRule('TOTAL_GT', { paramNumber: 1, active: true, version: 2 })
-  service.endRole(6)
-  service.removeScope(7)
   service.history('EH_EXPENSE_TYPES')
   service.readiness({ failingOnly: 'true' })
   assert.deepEqual(calls, [
     ['patch', '/setup/options/VAT_RATE/*', { optionValue: '15', version: 3 }],
     ['patch', '/setup/expense-types/4', { version: 1 }],
-    ['patch', '/setup/approval-rules/5', { version: 1 }],
     ['patch', '/setup/audit-rules/TOTAL_GT', { paramNumber: 1, active: true, version: 2 }],
-    ['del', '/setup/role-assignments/6'],
-    ['del', '/setup/bu-scope/7'],
     ['items', '/admin/setup-history', { table: 'EH_EXPENSE_TYPES', limit: 200 }],
     ['items', '/setup/prerequisites', { failingOnly: 'true' }],
   ])
-  assert.throws(() => service.endRole('1/../2'), TypeError)
+  assert.throws(() => service.updateExpenseType('1/../2', {}), TypeError)
 })
 
 test('a job run waits long enough and returns the run', async () => {
@@ -62,7 +56,6 @@ test('a job run waits long enough and returns the run', async () => {
 
 const employee = (more = {}) => ({
   active: 'Y',
-  supervisorId: 9,
   defaultExpenseAccount: 'IPP.001',
   payeeOk: 'Y',
   ...more,
@@ -73,27 +66,27 @@ const row = (fullName, businessUnit, more) => ({
   fullName,
   businessUnit,
   jobName: 'Engineer',
-  ...checkPrerequisites(employee(more), { needsLineManager: true }),
+  ...checkPrerequisites(employee(more)),
 })
 
 test('readiness filters, reasons and counts', () => {
-  const blocked = row('Mona', 'PKG', { payeeOk: 'N', supervisorId: null })
+  const blocked = row('Mona', 'PKG', { payeeOk: 'N', defaultExpenseAccount: null })
   const ready = row('Omar', 'AAP')
   const match = (item, query) => readiness.matchReadiness(item, query)
   assert.equal(match(blocked, { status: 'blocked' }), true)
   assert.equal(match(ready, { status: 'blocked' }), false)
   assert.equal(match(blocked, { businessUnit: 'AAP' }), false)
   assert.equal(match(blocked, { missing: 'PAYEE' }), true)
-  assert.equal(match(blocked, { missing: 'DEFAULT_ACCOUNT' }), false)
+  assert.equal(match(blocked, { missing: 'ACTIVE_ASSIGNMENT' }), false)
   assert.equal(match(ready, {}), true)
   assert.equal(
     readiness.missingText(blocked),
-    'No line manager in Oracle HCM. No supplier record or bank account in Oracle Payables.',
+    'No default expense account in Oracle HCM. No supplier record or bank account in Oracle Payables.',
   )
   assert.match(readiness.readinessText(blocked), /Bank account/)
   assert.deepEqual(
     readiness.missingCounts([blocked, ready]).map(({ count }) => count),
-    [0, 1, 0, 1],
+    [0, 1, 1],
   )
   // Every check the server can fail has a reason and a way to fix it.
   for (const code of server.PREREQUISITE_CODES) assert.ok(readiness.MISSING[code].fix, code)

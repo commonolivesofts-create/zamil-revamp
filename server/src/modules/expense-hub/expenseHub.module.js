@@ -1,4 +1,5 @@
 import { logger as mainLogger } from '../../shared/logger/index.js';
+import { registerClaimHandler } from './approvals/claimHandler.js';
 import { createDataLayer } from './data/index.js';
 import { createExpenseHubRouter } from './expenseHub.routes.js';
 import { createExpenseHubServices } from './expenseHub.services.js';
@@ -21,17 +22,48 @@ export function startExpenseHubJobs(services, logger) {
  * Mounts ExpenseHub at /api/v1/expense-hub when EXPENSE_HUB_MODULE_ENABLED is true. Off by default:
  * until cutover the standalone hub (expensehub/) keeps serving users. Claims live in the EH_*
  * tables on the main LOW pool; EXPENSE_HUB_DATA_MODE=memory (never in production) runs the module
- * on demo data before those tables exist. Jobs start only with EXPENSE_HUB_JOBS_ENABLED=true, on
+ * on demo data, without approvals. Jobs start only with EXPENSE_HUB_JOBS_ENABLED=true, on
  * one server instance.
+ *
+ * Claims are approved by Workflow Manager V2: `shared.wf2Runtime` starts requests and the claim's
+ * form handler, registered here, applies their outcome.
  */
 export function registerExpenseHubRoutes(router, appConfig, deps, shared) {
   const config = appConfig.expenseHub;
   if (!config?.enabled) return null;
-  const { db = {}, authenticate, authorize, authorizationService, auditService, delivery } = shared;
+  const {
+    db = {},
+    authenticate,
+    authorize,
+    authorizationService,
+    auditService,
+    delivery,
+    wf2Runtime = null,
+  } = shared;
   assertProductionSafe(config, appConfig.env);
   const logger = deps.expenseHubLogger ?? mainLogger;
   const data = deps.expenseHubData ?? createDataLayer(config, db, logger);
-  const services = createExpenseHubServices({ config, data, logger, delivery });
+  // Demo data in memory cannot take part in a database transaction, so it has no approvals.
+  const inDatabase = data.mode === 'oracle';
+  const services = createExpenseHubServices({
+    config,
+    data,
+    logger,
+    delivery,
+    ...(inDatabase && {
+      workflowRuntime: wf2Runtime,
+      permissionHolders: (keys, options) => authorizationService.permissionHolders(keys, options),
+    }),
+  });
+  if (inDatabase) {
+    registerClaimHandler({
+      registry: deps.wf2FormHandlers,
+      data,
+      clock: services.clock,
+      workflow: services.workflow,
+      authorizationService,
+    });
+  }
 
   if (config.jobsEnabled) deps.stopHooks?.push(startExpenseHubJobs(services, logger));
   // The OCR worker is a child thread: stop it, or shutdown waits for it.

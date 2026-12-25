@@ -1,13 +1,13 @@
-// Implements: FR-DSH-01/02/03 (API §11) — figures computed from the repositories on request.
+// Implements: FR-DSH-01/03 (API §11) — figures computed from the repositories on request.
 // At D-20 volumes (~25 claims / month) a full read is milliseconds; no caching layer.
 import {
   BUSINESS_UNITS,
+  PERMISSIONS,
   businessUnitsMatch,
   formatSar,
-  parseSar,
   sumSar,
 } from '../shared/index.js';
-import { financeBusinessUnits } from '../auth/rbac.js';
+import { businessUnitsFor } from '../auth/rbac.js';
 import { JOBS } from '../jobs/registry.js';
 import { addDays, riyadhDate } from '../lib/dates.js';
 import { EhError, publicErrorText } from '../expenseHub.errors.js';
@@ -103,35 +103,9 @@ export class DashboardService {
     });
   }
 
-  /** FR-DSH-02 — built on the inbox so flags match the approval screen. */
-  async approver(personId) {
-    const inbox = await this.deps.approvals.inbox(personId);
-    const approvals = inbox.filter((i) => i.kind === 'APPROVAL');
-    const audits = inbox.filter((i) => i.kind === 'AUDIT');
-    const amount = (s) => parseSar(s); // exact: the inbox carries 2-decimal strings
-    const monthStart = this.monthStart();
-    const decided = await this.deps.data.read(
-      async (r) =>
-        (await r.approvalSteps.list()).filter(
-          (s) =>
-            s.actedBy === personId &&
-            (s.status === 'APPROVED' || s.status === 'REJECTED') &&
-            (s.actedAt ?? '') >= monthStart,
-        ).length,
-    );
-    return {
-      pending: figure(approvals.map((i) => amount(i.totalSar))),
-      oldestSince: approvals[0]?.pendingSince ?? null,
-      flagged: approvals.filter((i) => i.flags.some((f) => f !== 'INFO_REQUESTED')).length,
-      infoRequested: approvals.filter((i) => i.flags.includes('INFO_REQUESTED')).length,
-      audit: figure(audits.map((i) => amount(i.totalSar))),
-      decidedThisMonth: decided,
-    };
-  }
-
-  /** FR-DSH-03 for the BUs the user holds a Finance role for (optionally one BU). */
+  /** FR-DSH-03 for the BUs the user holds the Finance dashboard for (optionally one BU). */
   finance(auth, bu) {
-    const allowed = financeBusinessUnits(auth);
+    const allowed = businessUnitsFor(auth, PERMISSIONS.FINANCE_DASHBOARD_VIEW);
     if (bu && !allowed.includes(bu))
       throw new EhError('FORBIDDEN', `You do not have Finance access to ${bu}.`);
     const units = bu ? [bu] : allowed;

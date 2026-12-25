@@ -12,11 +12,15 @@ export const REPORT_STATUSES = [
   'SETTLED',
 ];
 
-/** PRD §4.1. PENDING_AUDIT = Accountant step open on a selected report (OQ-03 proposal). */
+/**
+ * PRD §4.1. Workflow Manager V2 drives everything between DRAFT and READY_FOR_PAYMENT; a returned,
+ * withdrawn or cancelled request makes the claim a draft again. PENDING_AUDIT = the last level is
+ * deciding a claim that was selected for audit.
+ */
 export const REPORT_TRANSITIONS = {
   DRAFT: ['PENDING_APPROVAL'],
   PENDING_APPROVAL: ['DRAFT', 'PENDING_AUDIT', 'READY_FOR_PAYMENT', 'REJECTED'],
-  PENDING_AUDIT: ['READY_FOR_PAYMENT', 'REJECTED'],
+  PENDING_AUDIT: ['DRAFT', 'READY_FOR_PAYMENT', 'REJECTED'],
   READY_FOR_PAYMENT: ['INVOICED', 'SETTLED'],
   // Cancelled in Fusion → back to READY_FOR_PAYMENT (OQ-18 proposal).
   INVOICED: ['PAID', 'READY_FOR_PAYMENT'],
@@ -24,17 +28,6 @@ export const REPORT_TRANSITIONS = {
   PAID: ['INVOICED'],
   REJECTED: ['DRAFT'],
   SETTLED: [],
-};
-
-export const STEP_STATUSES = ['WAITING', 'PENDING', 'APPROVED', 'REJECTED', 'SKIPPED', 'CANCELLED'];
-
-export const STEP_TRANSITIONS = {
-  WAITING: ['PENDING', 'SKIPPED', 'CANCELLED'],
-  PENDING: ['APPROVED', 'REJECTED', 'SKIPPED', 'CANCELLED'],
-  APPROVED: [],
-  REJECTED: [],
-  SKIPPED: [],
-  CANCELLED: [],
 };
 
 /** PRD §4.2. "NEW" = synced Quick Pay with no invoice row yet. */
@@ -77,7 +70,6 @@ export const ADVANCE_TRANSITIONS = {
 
 export const STATUS_MACHINES = {
   REPORT: REPORT_TRANSITIONS,
-  APPROVAL_STEP: STEP_TRANSITIONS,
   QUICK_PAY_INVOICE: QUICK_PAY_INVOICE_TRANSITIONS,
   ADVANCE: ADVANCE_TRANSITIONS,
 };

@@ -1,55 +1,37 @@
-// Implements: API §7 audit. Guarded for approvers; every action re-checks that the caller holds
-// the open audit step (normally an Accountant; their supervisor for their own claim, D-34).
-import { approveSchema, lineAdjustSchema, reasonSchema } from '../validation/schemas.js';
+// Implements: API §7 audit (AUDIT:MANAGE). Every change re-checks that the caller holds the open
+// approval task of the claim. Releasing and rejecting are the decision of that task, taken in
+// Workflow Manager V2.
 import { Router } from 'express';
 import Joi from 'joi';
 import { sendSuccess } from '../../../shared/responses/apiResponse.js';
+import { authOf, requirePermission } from '../auth/rbac.js';
+import { PERMISSIONS } from '../shared/index.js';
 import { schema, urlId } from '../validation/request.js';
-import { authOf, requireApprover } from '../auth/rbac.js';
-import { reportDetail } from '../reports/dto.js';
+import { lineAdjustSchema } from '../validation/schemas.js';
 
-const reportParam = schema(Joi.object({ reportId: urlId() }));
 const receiptParams = schema(Joi.object({ reportId: urlId(), receiptId: urlId() }));
 const lineParams = schema(Joi.object({ reportId: urlId(), expenseId: urlId() }));
 
-export function auditRoutes({ data, audit, reports }) {
+export function auditRoutes({ audit, reports }) {
   const router = Router();
+  const auditor = requirePermission(PERMISSIONS.AUDIT_MANAGE);
 
-  const detail = (req, reportId) => {
+  router.get('/audit/queue', auditor, async (req, res) => {
+    sendSuccess(res, { items: await audit.queue(authOf(req)) });
+  });
+
+  router.post('/audit/:reportId/receipts/:receiptId/verify', auditor, async (req, res) => {
     const auth = authOf(req);
-    return data.read(async (r) =>
-      reportDetail(r, await reports.getVisible(r, auth, reportId), auth),
-    );
-  };
-
-  router.get('/audit/queue', requireApprover, async (req, res) => {
-    sendSuccess(res, { items: await audit.queue(authOf(req).personId) });
-  });
-
-  router.post('/audit/:reportId/receipts/:receiptId/verify', requireApprover, async (req, res) => {
     const { reportId, receiptId } = receiptParams.parse(req.params);
-    await audit.verifyReceipt(authOf(req), reportId, receiptId);
-    sendSuccess(res, await detail(req, reportId));
+    await audit.verifyReceipt(auth, reportId, receiptId);
+    sendSuccess(res, await reports.detail(auth, reportId));
   });
 
-  router.post('/audit/:reportId/lines/:expenseId/adjust', requireApprover, async (req, res) => {
+  router.post('/audit/:reportId/lines/:expenseId/adjust', auditor, async (req, res) => {
+    const auth = authOf(req);
     const { reportId, expenseId } = lineParams.parse(req.params);
-    await audit.adjust(authOf(req), reportId, expenseId, lineAdjustSchema.parse(req.body));
-    sendSuccess(res, await detail(req, reportId));
-  });
-
-  router.post('/audit/:reportId/release', requireApprover, async (req, res) => {
-    const { reportId } = reportParam.parse(req.params);
-    const { comment } = approveSchema.parse(req.body ?? {});
-    await audit.release(authOf(req), reportId, comment ?? null);
-    sendSuccess(res, await detail(req, reportId));
-  });
-
-  router.post('/audit/:reportId/reject', requireApprover, async (req, res) => {
-    const { reportId } = reportParam.parse(req.params);
-    const { comment } = reasonSchema.parse(req.body);
-    await audit.reject(authOf(req), reportId, comment);
-    sendSuccess(res, await detail(req, reportId));
+    await audit.adjust(auth, reportId, expenseId, lineAdjustSchema.parse(req.body));
+    sendSuccess(res, await reports.detail(auth, reportId));
   });
 
   return router;

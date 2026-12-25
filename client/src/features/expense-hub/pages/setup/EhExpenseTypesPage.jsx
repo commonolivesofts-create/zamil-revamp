@@ -9,7 +9,7 @@ import { useExpenseHub } from '../../ExpenseHubContext.js'
 import { EH_BREADCRUMB, fmtDateTime, fmtMoney } from '../../ehFormat.js'
 import { PERMISSIONS, parseSar } from '../../ehRules.js'
 import { setupService } from '../../services/setupService.js'
-import { onlyThis } from '../approvals/queueColumns.jsx'
+import { onlyThis } from '../queue/queueColumns.jsx'
 import ExpenseTypeDialog from './ExpenseTypeDialog.jsx'
 import {
   CATEGORY_LABEL,

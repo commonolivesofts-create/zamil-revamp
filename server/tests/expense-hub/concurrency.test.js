@@ -2,11 +2,14 @@
 // transactions one after the other, so these specs use support/read-committed.js, which overlaps
 // them the way Oracle does, in a different order for each seed.
 import { describe, expect, it } from './support/spec.js';
-import { BUSINESS_UNITS, PERMISSIONS } from '../../src/modules/expense-hub/shared/index.js';
+import { createClaimHandler } from '../../src/modules/expense-hub/approvals/claimHandler.js';
+import { hubAccess } from '../../src/modules/expense-hub/auth/context.js';
+import { PERMISSIONS } from '../../src/modules/expense-hub/shared/index.js';
 import { createExpenseHubServices } from '../../src/modules/expense-hub/expenseHub.services.js';
 import { MockFusionClient } from '../../src/modules/expense-hub/integrations/fusion/mock/client.js';
 import { NotificationDispatcher } from '../../src/modules/expense-hub/notifications/dispatcher.js';
 import { enqueueEmail } from '../../src/modules/expense-hub/notifications/outbox.js';
+import { demoAuthorization, grantRows } from './support/access.js';
 import { ReadCommittedDataLayer } from './support/read-committed.js';
 import { sampleReceipt } from './support/sample.js';
 import { testConfig, testLogger } from './support/test-utils.js';
@@ -16,8 +19,16 @@ import { journey } from './support/workflow.js';
 delete process.env.EXPENSE_HUB_TEST_STORE;
 
 const SEEDS = Array.from({ length: 12 }, (_, i) => i + 1);
-const permissions = Object.values(PERMISSIONS).map((p) => p.key ?? p);
-const actor = (personId) => ({ personId, permissions, businessUnits: [...BUSINESS_UNITS] });
+const access = hubAccess(grantRows(Object.values(PERMISSIONS)));
+const actor = (personId) => ({ userId: String(personId), personId, ...access });
+
+/** Workflow Manager V2 as far as a submission needs it; its own races are its own tests. */
+const runtime = {
+  isLive: async () => true,
+  latest: async () => null,
+  submit: async () => ({ instanceId: '1', alreadySubmitted: false, queuedEmails: [] }),
+  sendQueued: async () => {},
+};
 
 /** Fails when Fusion is called while the caller holds a database connection. */
 class WatchedFusion extends MockFusionClient {
@@ -50,6 +61,7 @@ function cluster(j, seed, unsafe = false) {
       clock,
       fusionClient: fusion,
       sleep: async () => {},
+      workflowRuntime: runtime,
     });
   return { data, fusion, a: instance(), b: instance() };
 }
@@ -84,54 +96,78 @@ const ready = once(async () => {
   return { j, reportId: (await j.ready()).reportId };
 });
 
-const stepsOf = (data, reportId) => data.read((r) => r.approvalSteps.listByReport(reportId));
+const drafts = once(async () => {
+  const j = await journey();
+  const reports = [];
+  for (let i = 0; i < 4; i += 1) {
+    reports.push(await j.draft('1011', [await j.expense('1011', String(100 + i))]));
+  }
+  const loose = await j.expense('1011', '321');
+  const receipt = (
+    await (
+      await j.as('1011')
+    )
+      .post('/api/v1/receipts')
+      .set({ 'X-Requested-With': 'ExpenseHub' })
+      .attach('file', await sampleReceipt(), 'r.png')
+      .expect(201)
+  ).body;
+  return { j, reports, loose, receiptId: receipt.receiptId, me: actor(j.pid('1011')) };
+});
+
 const reportOf = (data, reportId) => data.read((r) => r.reports.get(reportId));
 const historyOf = async (data, type, id) =>
   (await data.read((r) => r.reportHistory.listFor(type, id))).map((h) => h.action);
 
 describe('approvals', () => {
-  it.each(SEEDS)('approving twice decides one step (seed %d)', async (seed) => {
+  const ACTIONS = { APPROVED: 'READY_FOR_PAYMENT', REJECTED: 'REJECTED', WITHDRAWN: 'DRAFT' };
+
+  /** The form handler, as two server instances of Workflow Manager V2 call it. */
+  const handlerOn = (j, data) =>
+    createClaimHandler({
+      data,
+      clock: j.time.clock,
+      workflow: {},
+      authorizationService: demoAuthorization(),
+      accountOf: async (_c, userId) => ({ employeeNumber: userId, name: null }),
+    });
+
+  it.each(SEEDS)('two outcomes at once: one is applied, in full (seed %d)', async (seed) => {
     const { j, reportId } = await submitted();
-    const { data, a, b } = cluster(j, seed);
-    const step = (await stepsOf(data, reportId)).find((s) => s.status === 'PENDING');
-    const me = actor(step.assignedTo);
+    const { data } = cluster(j, seed);
+    const handler = handlerOn(j, data);
+    const apply = (status, actorUserId) => () =>
+      handler.applyStatus(null, {
+        recordKey: { REPORT_ID: String(reportId) },
+        status,
+        actorUserId,
+        comment: 'x',
+      });
     const { won, lost } = await together(
       data,
-      () => a.approvals.approve(me, step.stepId, null),
-      () => b.approvals.approve(me, step.stepId, null),
+      apply('APPROVED', '1005'),
+      apply('REJECTED', '1010'),
+      apply('WITHDRAWN', '1011'),
     );
-    expect([won.length, lost.length]).toEqual([1, 1]);
-    const steps = await stepsOf(data, reportId);
-    expect(steps.filter((s) => s.status === 'APPROVED')).toHaveLength(1);
-    expect(steps.filter((s) => s.status === 'PENDING')).toHaveLength(1);
+    expect([won.length, lost.length]).toEqual([1, 2]);
+    const { status } = await reportOf(data, reportId);
+    const actions = (await historyOf(data, 'REPORT', reportId)).filter((a) => a in ACTIONS);
+    expect(actions.map((a) => ACTIONS[a])).toEqual([status]);
   });
 
-  it.each(SEEDS)(
-    'approve, reject and withdraw together leave a consistent report (seed %d)',
-    async (seed) => {
-      const { j, reportId } = await submitted();
-      const { data, a, b } = cluster(j, seed);
-      const step = (await stepsOf(data, reportId)).find((s) => s.status === 'PENDING');
-      const report = await reportOf(data, reportId);
-      const { won } = await together(
-        data,
-        () => a.approvals.approve(actor(step.assignedTo), step.stepId, null),
-        () => b.approvals.reject(actor(step.assignedTo), step.stepId, 'No'),
-        () => b.reports.withdraw(report.personId, reportId, report.version),
-      );
-      expect(won.length).toBeGreaterThan(0);
-      const { status } = await reportOf(data, reportId);
-      const open = (await stepsOf(data, reportId)).filter((s) =>
-        ['PENDING', 'WAITING'].includes(s.status),
-      );
-      if (status === 'PENDING_APPROVAL') {
-        expect(open.filter((s) => s.status === 'PENDING')).toHaveLength(1);
-      } else {
-        expect(['DRAFT', 'REJECTED']).toContain(status);
-        expect(open).toHaveLength(0);
-      }
-    },
-  );
+  it.each(SEEDS)('a claim submitted twice starts one approval (seed %d)', async (seed) => {
+    const { j, reports, me } = await drafts();
+    const { data, a, b } = cluster(j, seed);
+    const [{ reportId, version }] = reports;
+    const { won, lost } = await together(
+      data,
+      () => a.reports.submit(me, reportId, version),
+      () => b.reports.submit(me, reportId, version),
+    );
+    expect([won.length, lost.length]).toEqual([1, 1]);
+    const history = await historyOf(data, 'REPORT', reportId);
+    expect(history.filter((h) => h === 'SUBMITTED')).toHaveLength(1);
+  });
 });
 
 describe('Payables', () => {
@@ -194,25 +230,6 @@ describe('Payables', () => {
 });
 
 describe('claims', () => {
-  const drafts = once(async () => {
-    const j = await journey();
-    const reports = [];
-    for (let i = 0; i < 4; i += 1) {
-      reports.push(await j.draft('1011', [await j.expense('1011', String(100 + i))]));
-    }
-    const loose = await j.expense('1011', '321');
-    const receipt = (
-      await (
-        await j.as('1011')
-      )
-        .post('/api/v1/receipts')
-        .set({ 'X-Requested-With': 'ExpenseHub' })
-        .attach('file', await sampleReceipt(), 'r.png')
-        .expect(201)
-    ).body;
-    return { j, reports, loose, receiptId: receipt.receiptId, me: j.pid('1011') };
-  });
-
   it.each(SEEDS)('report numbers are unique and gap-free (seed %d)', async (seed) => {
     const { j, reports, me } = await drafts();
     const { data, a, b } = cluster(j, seed);
@@ -227,9 +244,6 @@ describe('claims', () => {
     );
     numbers.sort((x, y) => x - y);
     expect(numbers.map((n) => n - numbers[0])).toEqual([0, 1, 2, 3]);
-    expect(await stepsOf(data, reports[0].reportId)).toHaveLength(
-      (await stepsOf(data, reports[1].reportId)).length,
-    );
   });
 
   it.each(SEEDS)('one expense goes on one report (seed %d)', async (seed) => {
@@ -237,11 +251,11 @@ describe('claims', () => {
     const { data, a, b } = cluster(j, seed);
     const { won, lost } = await together(
       data,
-      () => a.reports.create(me, { purpose: 'A', expenseIds: [loose] }),
-      () => b.reports.create(me, { purpose: 'B', expenseIds: [loose] }),
+      () => a.reports.create(me.personId, { purpose: 'A', expenseIds: [loose] }),
+      () => b.reports.create(me.personId, { purpose: 'B', expenseIds: [loose] }),
     );
     expect([won.length, lost.length]).toEqual([1, 1]);
-    const mine = await data.read((r) => r.reports.listByPerson(me));
+    const mine = await data.read((r) => r.reports.listByPerson(me.personId));
     const withLine = [];
     for (const rep of mine.filter((x) => ['A', 'B'].includes(x.purpose))) {
       withLine.push((await data.read((r) => r.expenses.listByReport(rep.reportId))).length);
@@ -270,8 +284,8 @@ describe('claims', () => {
     });
     const { won } = await together(
       data,
-      () => a.expenses.create(me, input('A')),
-      () => b.expenses.create(me, input('B')),
+      () => a.expenses.create(me.personId, input('A')),
+      () => b.expenses.create(me.personId, input('B')),
     );
     expect(won).toHaveLength(1);
   });
@@ -330,48 +344,6 @@ describe('jobs, mail and setup', () => {
       expect(await data.read((r) => r.notifications.listByStatus('QUEUED', 50))).toHaveLength(0);
     },
   );
-
-  it.each(SEEDS)('two administrators cannot empty an approval chain (seed %d)', async (seed) => {
-    const { j } = await ready();
-    const { data, a, b } = cluster(j, seed);
-    const chain = await data.read((r) => r.approvalRules.listActive('CEO_CLAIMANT'));
-    const off = (services, rule, who) => () =>
-      services.setup.updateApprovalRule(
-        rule.ruleId,
-        {
-          ...rule,
-          conditionAmountSar: null,
-          isAuditStep: rule.isAuditStep === 'Y',
-          active: false,
-          version: rule.version,
-        },
-        j.pid(who),
-      );
-    expect(chain).toHaveLength(2);
-    await together(data, off(a, chain[0], '1009'), off(b, chain[1], '1007'));
-    expect(
-      (await data.read((r) => r.approvalRules.listActive('CEO_CLAIMANT'))).length,
-    ).toBeGreaterThan(0);
-  });
-
-  it.each(SEEDS)('two administrators grant a role once (seed %d)', async (seed) => {
-    const { j } = await ready();
-    const { data, a, b } = cluster(j, seed);
-    const input = {
-      personId: j.pid('1011'),
-      roleCode: 'APPROVER_HR',
-      businessUnit: null, // NULL is not covered by a unique key on every database
-      isBackup: true,
-      startDate: '2026-10-18',
-      endDate: null,
-    };
-    const { won } = await together(
-      data,
-      () => a.setup.createRoleAssignment(input, j.pid('1009')),
-      () => b.setup.createRoleAssignment(input, j.pid('1007')),
-    );
-    expect(won).toHaveLength(1);
-  });
 });
 
 describe('receipts', () => {

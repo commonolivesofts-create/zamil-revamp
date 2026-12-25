@@ -3,19 +3,28 @@ import { Link, useNavigate } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useAdminAction, useResource } from '@/features/security-administration/useAdminData.js'
+import { PATHS as WF2_PATHS } from '@/features/workflow-manager-v2/wf2Model.js'
 import {
   DetailFacts,
   DetailSection,
 } from '@/features/hr/recruitment/shared/components/ReportDrawer.jsx'
-import { useExpenseHub } from '../../ExpenseHubContext.js'
 import AccountingPreview from '../../components/AccountingPreview.jsx'
 import { EhNote, EhPill, StatusPill } from '../../components/EhBits.jsx'
-import { EhConfirm, ReasonDialog } from '../../components/EhDialogs.jsx'
-import { expenseTitle, fmtDateTime, fmtMoney, plural, reportTitle } from '../../ehFormat.js'
+import { ReasonDialog } from '../../components/EhDialogs.jsx'
+import {
+  expenseTitle,
+  fmtDateTime,
+  fmtMoney,
+  holderText,
+  plural,
+  reportTitle,
+} from '../../ehFormat.js'
 import { EH_PATHS } from '../../expenseHubPaths.js'
 import { auditService } from '../../services/auditService.js'
 import { claimsService } from '../../services/claimsService.js'
-import { REASON_LABEL } from '../approvals/queueModel.js'
+import { requestActions } from '../../services/requestActions.js'
+import { useCanOpen } from '../../useCanOpen.js'
+import { REASON_LABEL } from '../queue/queueModel.js'
 import AuditLine from './AuditLine.jsx'
 import { isChanged, receiptCount } from './auditModel.js'
 
@@ -39,15 +48,14 @@ export default function AuditWorkspace({ reportId }) {
 }
 
 function Workspace({ report, reload }) {
-  const { isAccountant } = useExpenseHub()
+  const canOpen = useCanOpen()
   const navigate = useNavigate()
   const action = useAdminAction()
   const [drafts, setDrafts] = useState({})
   const [dialog, setDialog] = useState(null)
   const mayAct = report.permissions.canAudit
-  const back = isAccountant
-    ? { to: EH_PATHS.audit, label: 'Audit queue' }
-    : { to: EH_PATHS.approvals, label: 'Approval inbox' }
+  // The decision itself is a workflow action, which has its own permission.
+  const mayDecide = mayAct && canOpen(WF2_PATHS.worklist)
   const receipts = receiptCount(report.lines)
   const unsaved = report.lines.filter((line) => isChanged(line, drafts[line.expenseId]))
 
@@ -71,9 +79,17 @@ function Workspace({ report, reload }) {
     // Equal to what was saved, so it stops counting as a change when the report is read again.
     if (saved) setDraft(expenseId, { amount: body.approvedAmount, reason: body.reason })
   }
-  const finish = async (operation, success) => {
-    if (await act(operation, success)) navigate(back.to)
-    else setDialog(null)
+  const decide = async (decision, comment, success) => {
+    const outcome = await action.run(
+      () => requestActions.decide(report.workflow.myTask, decision, comment),
+      { success },
+    )
+    if (outcome.status === 'success') navigate(EH_PATHS.audit)
+    // The dialog stays open only when its own field is what is missing.
+    else if (outcome.status !== 'ignored' && outcome.error?.code !== 'COMMENT_REQUIRED') {
+      setDialog(null)
+      reload()
+    }
   }
 
   const facts = (
@@ -159,9 +175,9 @@ function Workspace({ report, reload }) {
             </>
           )}
           <span className="eh-ap-why__links">
-            <Link className="zrv-ir-btn" to={back.to}>
+            <Link className="zrv-ir-btn" to={EH_PATHS.audit}>
               <OrvexaIcon name="arrow-left" size={15} />
-              {back.label}
+              Audit queue
             </Link>
             <Link className="zrv-ir-btn" to={EH_PATHS.report(report.reportId)}>
               <OrvexaIcon name="route" size={15} />
@@ -170,8 +186,17 @@ function Workspace({ report, reload }) {
           </span>
         </div>
         {!mayAct && (
-          <EhNote icon="lock">
-            <p>You can view this report, but it is not waiting for your audit.</p>
+          <EhNote icon="lock" title="You can look at this report but not change it">
+            <p>
+              {report.status === 'PENDING_AUDIT' && report.waitingOn
+                ? `${holderText(report.waitingOn)}.`
+                : 'It is not in audit.'}
+            </p>
+          </EhNote>
+        )}
+        {mayAct && !mayDecide && (
+          <EhNote icon="lock" tone="warn" title="You cannot release or reject yet">
+            <p>You need access to My approvals to decide. Ask your administrator for it.</p>
           </EhNote>
         )}
       </section>
@@ -209,11 +234,11 @@ function Workspace({ report, reload }) {
       <aside className="eh-ap-audit__side" aria-label="Totals and decision">
         <section className="zrv-hr-card eh-panel">
           {facts}
-          {mayAct && <div className="eh-ap-decide">{buttons}</div>}
+          {mayDecide && <div className="eh-ap-decide">{buttons}</div>}
         </section>
       </aside>
 
-      {mayAct && (
+      {mayDecide && (
         <div className="eh-savebar eh-ap-savebar">
           <span>
             <b>{fmtMoney(report.netPayableSar)}</b>
@@ -223,15 +248,16 @@ function Workspace({ report, reload }) {
       )}
 
       {dialog === 'release' && (
-        <EhConfirm
+        <ReasonDialog
           title="Release this report?"
-          description={`It becomes ready for payment with a net payable of ${fmtMoney(report.netPayableSar)}. The claimant is told by email.`}
+          description={`It becomes ready for payment with a net payable of ${fmtMoney(report.netPayableSar)}. The claimant is told.`}
+          label="Comment (optional)"
+          min={0}
+          max={1000}
           confirmLabel="Release for payment"
           confirmDisabled={unsaved.length > 0}
           action={action}
-          onConfirm={() =>
-            finish(() => auditService.release(report.reportId), 'Released. Ready for payment.')
-          }
+          onConfirm={(comment) => decide('APPROVE', comment, 'Released. Ready for payment.')}
           onClose={() => setDialog(null)}
         >
           {unsaved.length > 0 ? (
@@ -249,7 +275,7 @@ function Workspace({ report, reload }) {
               </EhNote>
             )
           )}
-        </EhConfirm>
+        </ReasonDialog>
       )}
       {dialog === 'reject' && (
         <ReasonDialog
@@ -260,12 +286,7 @@ function Workspace({ report, reload }) {
           confirmLabel="Reject"
           danger
           action={action}
-          onConfirm={(reason) =>
-            finish(
-              () => auditService.reject(report.reportId, reason),
-              'Rejected. The claimant has been told.',
-            )
-          }
+          onConfirm={(reason) => decide('REJECT', reason, 'Rejected. The claimant has been told.')}
           onClose={() => setDialog(null)}
         />
       )}

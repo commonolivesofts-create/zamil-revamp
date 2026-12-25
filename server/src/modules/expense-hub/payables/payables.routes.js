@@ -1,4 +1,4 @@
-// Implements: API §8 — Payables and Quick Pays (FINANCE_AP).
+// Implements: API §8 — Payables and Quick Pays.
 import { PERMISSIONS, QUICK_PAY_QUEUE_STATUSES } from '../shared/index.js';
 import { excludeSchema, sendRequestSchema } from '../validation/schemas.js';
 import { Router } from 'express';

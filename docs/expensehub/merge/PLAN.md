@@ -24,8 +24,8 @@ Taken without the owner, who was away and asked for that. Each can still be chan
 | E2 | Place | Pages `/hr/expense-hub/*`, API `/api/v1/expense-hub/*` |
 | E3 | Rollback | `EXPENSE_HUB_MODULE_ENABLED` / `VITE_FEATURE_EXPENSE_HUB_MODULE`, both off by default. The standalone app keeps running and its link stays until the client flag is on (`replacedBy`) |
 | E4 | Session | The Zamil session only. Hub login, quick login and cookie are gone. The person is the active `EH_EMPLOYEES` row with the session's employee number; `EH_USERS` is dropped |
-| E5 | Permissions | The 10 `EXPENSE_HUB.*` keys and four roles of D-59, unchanged. Business-unit scope and approval roles stay in the module's setup |
-| E6 | Approvals | The module keeps its own approval and audit engine (chain D-49, separation of duties, audit as the Accountant's step). Moving approvals to Workflow Manager V2, as planned for all hubs, is a follow-up: the audit step adjusts lines and verifies receipts, which WF2 steps cannot do today |
+| E5 | Permissions | `EXPENSE_HUB.*` keys in Security Administration, the only place that decides access. The module has no roles or scopes of its own; the business units of a role are set on its assignment. **Owner, 25 Dec 2026** |
+| E6 | Approvals | Workflow Manager V2, form `EXPENSE_CLAIM`. The module's own approval engine and settings are removed. The audit stays a page of the module, worked while the Accountant's task is open. **Owner, 25 Dec 2026**: [WORKFLOW-AND-ACCESS.md](WORKFLOW-AND-ACCESS.md) |
 | E7 | Data | `EXPENSE_HUB_DATA_MODE=oracle` is the default (tables `EH_*`, main LOW pool). `memory` runs the module on demo data before the tables exist; production refuses it. `EXPENSE_HUB_DEV_PERSONA` (memory only) chooses the demo person everyone acts as |
 | E8 | Mail | The main app's Office 365 delivery, including its test-recipient override. The default is the outbox: nothing is sent |
 | E9 | Dev tools | Mail outbox and Fusion simulator only with `EXPENSE_HUB_DEV_TOOLS`, behind a permission; production refuses them |
@@ -56,12 +56,14 @@ that folder's `demo-data.json` and `mock-fusion.json` together to start again.
   Should that be refused?
 - The call log needs `SETUP:VIEW` while running a job needs `INTEGRATIONS:RUN`, so someone may run
   jobs without seeing the log. Kept as in the standalone app.
-- Approvals in Workflow Manager V2 (E6).
 
 ## Cutover checklist
 
-Commands are from `server/`. **On TEST, steps 1–5 were done on 25 Dec 2026**: 29 tables, 7 triggers
-and the four roles exist and the contract passed. The setup (39 options, 5 approval and 5 audit
+Commands are from `server/`. **On TEST, steps 1–5 were done on 25 Dec 2026**, before E5 and E6 changed: 29 tables, 7 triggers
+and the four roles exist and the contract passed. After the change only `20261225_role_business_units` has run on TEST. Still to
+do there: register `EXPENSE_HUB.AUDIT:MANAGE`, run the roles script again, copy the assignments
+(`20261225_expensehub_central_access/01`), drop the five unused tables (`02`) and set up the workflow
+(step 5). The setup (39 options, 5 approval and 5 audit
 rules), 8 expense types, 170 people and 5 approver assignments were loaded once from the standalone
 app's `storage/dev-data.json`, with IPP / FPP written as AAP / PKG.
 The same file gave the chart of accounts (383 values) and 111 exchange rates up to 15 Oct 2026.
@@ -77,14 +79,18 @@ expense types use payroll accounts: Meal = 55201 Salaries, Coffee, Fuel and Extr
 Wages, Hotel = 55203 Housing Allowance.
 
 1. On TEST, run `00-precheck.sql` and `01-migration.sql` of
-   `database-changes/20261224_expensehub_tables` (29 tables, 7 triggers).
-2. Run `database-changes/20261216_expensehub_roles`. The 10 permissions are registered on TEST; the
-   four roles are not. Another environment also needs `EXPENSE_HUB` in the approved registration
-   scopes (`scripts/lib/rbacRegistration.js`).
+   `database-changes/20261224_expensehub_tables` (24 tables, 6 triggers).
+2. Run `database-changes/20261225_role_business_units`, register the permissions
+   (`npm run db:rbac-register -- --target=TEST --module=EXPENSE_HUB`, then `--apply`), and run
+   `database-changes/20261216_expensehub_roles`. On TEST also run
+   `20261225_expensehub_central_access` (copies the old assignments, then drops the old tables).
 3. While the tables are empty, run `scripts/expense-hub-contract.js --target=TEST`. It is the first
    proof of the SQL, triggers and row locks on a real Oracle; it commits nothing.
 4. Load the setup with `scripts/expense-hub-seed-setup.js --target=TEST` (dry run), then `--apply`.
-5. `npm run db:expense-hub-preflight` must pass.
+5. Set up the approval: `scripts/expense-hub-workflow-setup.js --target=TEST --ceo=<number>` (dry
+   run), `--apply`, simulate a claim in Workflow Manager V2, then `--apply --go-live`
+   ([guide 23](../../workflow-manager-v2/guides/23-EXPENSE-CLAIM-WORKFLOW.md)). Then
+   `npm run db:expense-hub-preflight` must pass.
 6. **Set the document counters in `EH_DOC_SEQUENCES`.** Numbering starts at 1, the Fusion test pod
    already holds invoice `EH-IPP-2026-000001`, and a send reuses an open invoice with the same
    number and supplier.

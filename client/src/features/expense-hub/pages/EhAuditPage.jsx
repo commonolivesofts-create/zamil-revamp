@@ -6,16 +6,16 @@ import { Card, Twin } from '@/features/hr/recruitment/shared/components/InsightC
 import EhPage from '../components/EhPage.jsx'
 import { EhPill } from '../components/EhBits.jsx'
 import ReportRecord from '../components/ReportRecord.jsx'
-import { EH_BREADCRUMB, fmtMoney, plural } from '../ehFormat.js'
-import { parseSar } from '../ehRules.js'
+import { EH_BREADCRUMB, fmtMoney, namesText, plural } from '../ehFormat.js'
+import { PERMISSIONS, parseSar } from '../ehRules.js'
 import { EH_PATHS } from '../expenseHubPaths.js'
 import { auditService } from '../services/auditService.js'
-import { ageCard, personColumn } from './approvals/queueColumns.jsx'
-import { REASON_LABEL, matchAudit, waitingSince } from './approvals/queueModel.js'
-import '@/styles/expense-hub-approvals.css'
+import { ageCard, personColumn } from './queue/queueColumns.jsx'
+import { HOLDERS, REASON_LABEL, matchAudit, waitingSince } from './queue/queueModel.js'
+import '@/styles/expense-hub-finance.css'
 
 const TITLE = 'Audit queue'
-const INITIAL = Object.freeze({ receipts: '', reason: '', age: '', search: '' })
+const INITIAL = Object.freeze({ holder: '', receipts: '', reason: '', age: '', search: '' })
 const FIELDS = [
   {
     key: 'search',
@@ -23,6 +23,7 @@ const FIELDS = [
     type: 'search',
     placeholder: 'Employee, report number or purpose',
   },
+  { key: 'holder', label: 'Waiting for', type: 'select', options: HOLDERS },
   {
     key: 'reason',
     label: 'Selected because',
@@ -32,6 +33,10 @@ const FIELDS = [
 ]
 const receiptsText = (row) =>
   row.receipts ? `${row.receiptsVerified} of ${row.receipts} verified` : 'No receipts'
+
+// Who holds the audit: "You", or the people it is with (or the step, when nobody is named).
+const holder = (row) =>
+  row.mine ? 'You' : namesText(row.waitingOn?.approvers ?? []) || (row.waitingOn?.levelName ?? '–')
 
 const COLUMNS = [
   {
@@ -74,10 +79,16 @@ const COLUMNS = [
   },
   {
     key: 'waiting',
-    label: 'Waiting',
+    label: 'Waiting for',
     sort: 'pendingSince',
-    width: 100,
-    render: (row) => waitingSince(row.pendingSince),
+    width: 150,
+    text: (row) => `${holder(row)}, ${waitingSince(row.pendingSince)}`,
+    render: (row) => (
+      <>
+        {row.mine ? <b>You</b> : <span>{holder(row)}</span>}
+        <small>{waitingSince(row.pendingSince)}</small>
+      </>
+    ),
   },
   {
     key: 'total',
@@ -96,12 +107,12 @@ const COLUMNS = [
     render: (row) => (
       <span className="eh-ap-acts">
         <Link
-          className="zrv-ir-btn zrv-ir-btn--primary"
+          className={`zrv-ir-btn${row.mine ? ' zrv-ir-btn--primary' : ''}`}
           to={EH_PATHS.auditReport(row.reportId)}
           onClick={(event) => event.stopPropagation()}
-          aria-label={`Open the audit of ${row.reportNumber}`}
+          aria-label={`${row.mine ? 'Audit' : 'View the audit of'} ${row.reportNumber}`}
         >
-          Open audit
+          {row.mine ? 'Audit' : 'View'}
         </Link>
       </span>
     ),
@@ -119,21 +130,21 @@ const createSource = () =>
 
 const CARDS = [
   {
-    key: 'receipts',
+    key: 'holder',
     load: ({ omit, count }) => {
-      const base = omit(['receipts'])
-      return Promise.all(['todo', 'done'].map((receipts) => count({ ...base, receipts })))
+      const base = omit(['holder'])
+      return Promise.all(['me', 'others'].map((key) => count({ ...base, holder: key })))
     },
     render: (data, { pick }) => (
-      <Card index={0} icon="shield-check" label="Waiting for your audit" theme="mint">
+      <Card index={0} icon="shield-check" label="Reports in audit" theme="mint">
         <Twin
           items={[
-            { key: 'todo', label: 'Receipts to verify', icon: 'receipt', tone: 'amber' },
-            { key: 'done', label: 'Ready to release', icon: 'badge-check', tone: 'mint' },
+            { key: 'me', label: 'Waiting for you', icon: 'user-check', tone: 'mint' },
+            { key: 'others', label: 'With someone else', icon: 'users-round', tone: 'amber' },
           ].map((item, index) => ({
             ...item,
             count: data?.[index],
-            ...pick({ receipts: item.key }),
+            ...pick({ holder: item.key }),
           }))}
         />
       </Card>
@@ -142,6 +153,15 @@ const CARDS = [
   ageCard,
 ]
 const GROUPS = [
+  {
+    key: 'receipts',
+    title: 'Receipts',
+    tone: 'mint',
+    items: [
+      { key: 'todo', label: 'To verify', patch: { receipts: 'todo' } },
+      { key: 'done', label: 'All verified', patch: { receipts: 'done' } },
+    ],
+  },
   {
     key: 'reason',
     title: 'Selected because',
@@ -157,17 +177,17 @@ const GROUPS = [
 export default function EhAuditPage() {
   const [source] = useState(createSource)
   return (
-    <EhPage title={TITLE} access="accountant" bare>
+    <EhPage title={TITLE} covers={PERMISSIONS.AUDIT_MANAGE} bare>
       <InsightReport
         variant="eh-ap-audits"
         title={TITLE}
-        subtitle="Approved reports chosen for audit. Verify the receipts, adjust amounts, then release or reject."
+        subtitle="Reports the audit rules chose, in your business units. Verify the receipts, adjust amounts, then release or reject."
         heading="Reports in audit"
         breadcrumb={EH_BREADCRUMB}
         resourceKey="expense-audit"
         list={source.list}
         onRefresh={source.reset}
-        empty="Nothing to audit. Reports chosen by the audit rules appear here once their approvals are done."
+        empty="Nothing to audit here. Reports the audit rules choose appear once the other approvals are done."
         initial={INITIAL}
         fields={FIELDS}
         columns={COLUMNS}

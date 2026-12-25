@@ -1,9 +1,4 @@
 // API §10 admin: integration monitor (Adm, Fin), log (Adm), run now (Adm).
-import {
-  integrationLogListSchema,
-  integrationsResponseSchema,
-  jobRunResponseSchema,
-} from './support/responses.js';
 
 import request from 'supertest';
 import { describe, expect, it } from './support/spec.js';
@@ -16,9 +11,7 @@ describe('integration monitor', () => {
     await (await signedIn(app, '1011')).get('/api/v1/admin/integrations').expect(403);
 
     const accountant = await signedIn(app, '1005');
-    const body = integrationsResponseSchema.parse(
-      (await accountant.get('/api/v1/admin/integrations').expect(200)).body,
-    );
+    const body = (await accountant.get('/api/v1/admin/integrations').expect(200)).body;
     expect(body).toMatchObject({ fusionMode: 'mock', canRun: false });
     expect(body.jobs.map((j) => [j.jobName, j.dailyAt])).toEqual([
       ['sync-hcm', '01:00'],
@@ -42,20 +35,15 @@ describe('integration monitor', () => {
   it('lets the admin run a sync now and read its log', async () => {
     const { app, fusion } = await seededApp();
     const admin = await signedIn(app, '1009');
-    const run = jobRunResponseSchema.parse(
-      (await admin.post('/api/v1/admin/jobs/sync-hcm/run').set(H).expect(200)).body,
-    ).run;
+    const run = (await admin.post('/api/v1/admin/jobs/sync-hcm/run').set(H).expect(200)).body.run;
     expect(run).toMatchObject({ jobName: 'sync-hcm', status: 'OK', rowsRead: 17 });
 
     fusion.failNext('EH_GL_SEGMENT_VALUES', 500, 9);
-    const failed = jobRunResponseSchema.parse(
-      (await admin.post('/api/v1/admin/jobs/sync-coa/run').set(H).expect(200)).body,
-    ).run;
+    const failed = (await admin.post('/api/v1/admin/jobs/sync-coa/run').set(H).expect(200)).body
+      .run;
     expect(failed.status).toBe('ERROR');
 
-    const monitor = integrationsResponseSchema.parse(
-      (await admin.get('/api/v1/admin/integrations')).body,
-    );
+    const monitor = (await admin.get('/api/v1/admin/integrations')).body;
     expect(monitor.canRun).toBe(true);
     expect(monitor.jobs.find((j) => j.jobName === 'sync-hcm')?.lastRun?.status).toBe('OK');
     expect(monitor.interfaces.find((i) => i.interface === 'INT-03')?.lastStatus).toBe('OK'); // same report as INT-01
@@ -64,9 +52,7 @@ describe('integration monitor', () => {
       lastError: 'Mock HTTP 500 from Fusion',
     });
 
-    const log = integrationLogListSchema.parse(
-      (await admin.get('/api/v1/admin/integrations/log?status=ERROR')).body,
-    );
+    const log = (await admin.get('/api/v1/admin/integrations/log?status=ERROR')).body;
     expect(log.items).toHaveLength(1);
     expect(log.items[0]).toMatchObject({ interface: 'INT-04', retries: 3, httpStatus: 500 });
 

@@ -3,15 +3,7 @@
 import { parseSar } from '../../shared/index.js';
 import { loadMockMasterData } from '../../integrations/fusion/mock/fixtures.js';
 import { DEMO_USERS } from './demo-users.js';
-import {
-  APPROVAL_RULES,
-  AUDIT_RULES,
-  BU_SCOPES,
-  EXPENSE_TYPES,
-  ROLE_ASSIGNMENTS,
-  ROLE_START_DATE,
-  SYSTEM_OPTIONS,
-} from './setup-data.js';
+import { AUDIT_RULES, EXPENSE_TYPES, SYSTEM_OPTIONS } from './setup-data.js';
 
 const SYSTEM = { actorId: null };
 
@@ -33,7 +25,6 @@ export async function seedDatabase(data, { now = new Date() } = {}) {
     // Setup.
     for (const row of EXPENSE_TYPES) await r.expenseTypes.insert(row, SYSTEM);
     for (const row of SYSTEM_OPTIONS) await r.systemOptions.insert(row, SYSTEM);
-    for (const row of APPROVAL_RULES) await r.approvalRules.insert(row, SYSTEM);
     for (const row of AUDIT_RULES) await r.auditRules.insert(row, SYSTEM);
 
     const personId = async (personNumber) => {
@@ -41,24 +32,6 @@ export async function seedDatabase(data, { now = new Date() } = {}) {
       if (!employee) throw new Error(`Seed: no employee ${personNumber} in the HCM fixture`);
       return employee.personId;
     };
-
-    for (const [personNumber, roleCode, businessUnit, backup] of ROLE_ASSIGNMENTS) {
-      await r.roleAssignments.insert(
-        {
-          personId: await personId(personNumber),
-          roleCode,
-          businessUnit,
-          isBackup: backup ? 'Y' : 'N',
-          startDate: ROLE_START_DATE,
-          endDate: null,
-        },
-        SYSTEM,
-      );
-    }
-
-    for (const [personNumber, businessUnit] of BU_SCOPES) {
-      await r.buScopes.insert({ personId: await personId(personNumber), businessUnit }, SYSTEM);
-    }
 
     // One Quick Pay already invoiced and paid in Fusion (FR-QP-04 edge case).
     const paidQuickPay = await r.quickPays.getByFusionKey(300000040003, 300000041003);
@@ -94,7 +67,6 @@ export async function seedDatabase(data, { now = new Date() } = {}) {
       employees: master.employees.length,
       users: DEMO_USERS.length,
       expenseTypes: EXPENSE_TYPES.length,
-      approvalRules: APPROVAL_RULES.length,
       quickPays: master.quickPays.length,
     };
   });

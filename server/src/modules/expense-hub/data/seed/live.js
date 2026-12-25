@@ -1,4 +1,4 @@
-import { APPROVAL_RULES, AUDIT_RULES, expenseType, SYSTEM_OPTIONS } from './setup-data.js';
+import { AUDIT_RULES, expenseType, SYSTEM_OPTIONS } from './setup-data.js';
 
 const SYSTEM = { actorId: null };
 
@@ -44,11 +44,10 @@ const iconFor = (name) => ICONS.find(([re]) => re.test(name))?.[1] ?? 'briefcase
 /** What seedLiveSetup() loads, by repository. */
 export const SETUP_ROWS = {
   systemOptions: SYSTEM_OPTIONS,
-  approvalRules: APPROVAL_RULES,
   auditRules: AUDIT_RULES,
 };
 
-/** Options, approval rules and audit rules only — no demo people, no demo master data. */
+/** Options and audit rules only — no demo people, no demo master data. */
 export async function seedLiveSetup(data) {
   await data.withTransaction(async (r) => {
     if ((await r.systemOptions.list()).length > 0) return;
@@ -101,7 +100,7 @@ export async function bootstrapLive(deps) {
     const employees = (await r.employees.list()).filter((e) => e.active === 'Y');
     logger.info(
       { employees: employees.length, expenseTypes: types },
-      'live bootstrap done — grant EXPENSE_HUB roles in Security Administration; set approval roles and business-unit scope in Setup',
+      'live bootstrap done — grant the EXPENSE_HUB roles in Security Administration and set up the EXPENSE_CLAIM workflow',
     );
   });
 }

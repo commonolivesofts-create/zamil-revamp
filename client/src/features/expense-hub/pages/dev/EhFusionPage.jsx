@@ -8,16 +8,14 @@ import { Card, Donut } from '@/features/hr/recruitment/shared/components/Insight
 import EhPage from '../../components/EhPage.jsx'
 import { EhPill } from '../../components/EhBits.jsx'
 import { EH_BREADCRUMB, REPORT_STATUS_LABEL, fmtDate, fmtMoney, plural } from '../../ehFormat.js'
-import { PERMISSIONS } from '../../ehRules.js'
 import { EH_PATHS } from '../../expenseHubPaths.js'
 import { devService } from '../../services/devService.js'
 import { QUICK_PAY_STATUS } from '../payables/payablesModel.js'
-import { onlyThis } from '../approvals/queueColumns.jsx'
+import { onlyThis } from '../queue/queueColumns.jsx'
 import { INVOICE_STATES, allowedActions, invoiceState, webLink } from './devModel.js'
-import '@/styles/expense-hub-approvals.css'
+import '@/styles/expense-hub-finance.css'
 
 const TITLE = 'Fusion simulator'
-const NEEDS = [PERMISSIONS.PAYABLES_MANAGE, PERMISSIONS.INTEGRATIONS_RUN]
 const INITIAL = Object.freeze({ state: '', search: '' })
 const FIELDS = [
   { key: 'search', label: 'Search', type: 'search', placeholder: 'Invoice, supplier or unit' },
@@ -177,7 +175,7 @@ const summary = (row) => ({
 
 export default function EhFusionPage() {
   return (
-    <EhPage title={TITLE} access="devTools" needs={NEEDS} bare>
+    <EhPage title={TITLE} devToolsOnly bare>
       <Simulator />
     </EhPage>
   )

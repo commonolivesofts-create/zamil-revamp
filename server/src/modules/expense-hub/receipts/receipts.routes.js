@@ -1,4 +1,4 @@
-// Implements: API §4 receipts — upload (Own), file (Own, Step, Fin after canViewReceipt).
+// Implements: API §4 receipts — upload (Own), file (Own, or whoever may see its report).
 import { Router } from 'express';
 import multer from 'multer';
 import Joi from 'joi';
@@ -10,7 +10,7 @@ import { EhError } from '../expenseHub.errors.js';
 
 const idParam = schema(Joi.object({ id: urlId() }));
 
-export function receiptRoutes({ config, data, receipts, uploadRateLimit }) {
+export function receiptRoutes({ config, data, receipts, workflow, uploadRateLimit }) {
   const router = Router();
   const upload = multer({
     storage: multer.memoryStorage(),
@@ -47,8 +47,10 @@ export function receiptRoutes({ config, data, receipts, uploadRateLimit }) {
       if (!row) return undefined;
       const expense = row.expenseId ? await r.expenses.get(row.expenseId) : undefined;
       const report = expense?.reportId ? await r.reports.get(expense.reportId) : undefined;
-      const steps = report ? await r.approvalSteps.listByReport(report.reportId) : [];
-      return canViewReceipt(auth, row, report, steps) ? row : undefined;
+      const visible = await canViewReceipt(auth, row, report, () =>
+        workflow.isParticipant(r, report.reportId, auth.userId),
+      );
+      return visible ? row : undefined;
     });
     // Not found and not allowed look the same (no probing of receipt ids).
     if (!receipt) throw new EhError('NOT_FOUND', 'Receipt not found');

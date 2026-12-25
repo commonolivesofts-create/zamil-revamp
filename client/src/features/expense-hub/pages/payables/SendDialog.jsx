@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useAdminAction } from '@/features/security-administration/useAdminData.js'
 import { EhConfirm } from '../../components/EhDialogs.jsx'
-import ChosenList from '../approvals/ChosenList.jsx'
-import { runEach } from '../approvals/queueModel.js'
+import ChosenList from '../queue/ChosenList.jsx'
+import { runEach } from '../queue/queueModel.js'
 import { sendFeedback } from './payablesModel.js'
 
 /**

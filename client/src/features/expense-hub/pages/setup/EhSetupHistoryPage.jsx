@@ -8,24 +8,30 @@ import { EH_BREADCRUMB, fmtDateTime, plural, riyadhDate } from '../../ehFormat.j
 import { HISTORY_LIMIT, setupService } from '../../services/setupService.js'
 import {
   ACTION,
-  TABLE_LABEL,
+  SETUP_LABEL,
   actionOf,
   changeLines,
   changedFields,
   fieldLabel,
   fieldValue,
   recordText,
+  tableLabel,
 } from './historyModel.js'
 import '@/styles/expense-hub-setup.css'
 
 const TITLE = 'Setup history'
 const FIELDS = [
-  { key: 'search', label: 'Search', type: 'search', placeholder: 'Person, record or value' },
+  {
+    key: 'search',
+    label: 'Search',
+    type: 'search',
+    placeholder: 'Record, value or who changed it',
+  },
   {
     key: 'table',
     label: 'Changed',
     type: 'select',
-    options: Object.entries(TABLE_LABEL).map(([value, label]) => ({ value, label })),
+    options: Object.entries(SETUP_LABEL).map(([value, label]) => ({ value, label })),
   },
   { key: 'dateFrom', label: 'From', type: 'date' },
   { key: 'dateTo', label: 'To', type: 'date' },
@@ -33,46 +39,31 @@ const FIELDS = [
 const INITIAL = Object.freeze({ search: '', table: '', dateFrom: '', dateTo: '' })
 const actorOf = (entry) => entry.actor?.fullName ?? 'System'
 
-const createSource = () => {
-  // The entries hold person ids; the names come from the roles and scopes as they are now.
-  let people = new Map()
-  const source = reportSource(
-    async (table) => {
-      const [entries, roles, scopes] = await Promise.all([
-        setupService.history(table),
-        setupService.roles(),
-        setupService.scopes(),
-      ])
-      people = new Map([...roles, ...scopes].map((row) => [row.personId, row.fullName]))
-      return entries
+const createSource = () =>
+  reportSource((table) => setupService.history(table), {
+    serverKey: (query) => query.table ?? '',
+    match: (entry, { dateFrom, dateTo }) => {
+      const day = riyadhDate(entry.at)
+      return (!dateFrom || day >= dateFrom) && (!dateTo || day <= dateTo)
     },
-    {
-      serverKey: (query) => query.table ?? '',
-      match: (entry, { dateFrom, dateTo }) => {
-        const day = riyadhDate(entry.at)
-        return (!dateFrom || day >= dateFrom) && (!dateTo || day <= dateTo)
-      },
-      searchText: (entry) =>
-        [
-          actorOf(entry),
-          TABLE_LABEL[entry.tableName],
-          entry.rowKey,
-          recordText(entry, people),
-          ...changeLines(entry, people),
-        ].join(' '),
-      valueFor: (entry, key) =>
-        key === 'actor'
-          ? actorOf(entry)
-          : key === 'record'
-            ? recordText(entry, people)
-            : (entry[key] ?? null),
-    },
-  )
-  return { ...source, people: () => people }
-}
+    searchText: (entry) =>
+      [
+        actorOf(entry),
+        tableLabel(entry.tableName),
+        entry.rowKey,
+        recordText(entry),
+        ...changeLines(entry),
+      ].join(' '),
+    valueFor: (entry, key) =>
+      key === 'actor'
+        ? actorOf(entry)
+        : key === 'record'
+          ? recordText(entry)
+          : (entry[key] ?? null),
+  })
 
 /** The first two changes in the table; the rest is in the drawer. */
-function ChangeSummary({ entry, people }) {
+function ChangeSummary({ entry }) {
   const changes = changedFields(entry)
   const action = actionOf(entry)
   return (
@@ -81,9 +72,8 @@ function ChangeSummary({ entry, people }) {
       {action === 'CHANGED' &&
         changes.slice(0, 2).map(({ key, from, to }) => (
           <span key={key}>
-            {fieldLabel(key)}: <s>{fieldValue(key, from, people)}</s>{' '}
-            <span className="zrv-hr-sr">to </span>
-            <b>{fieldValue(key, to, people)}</b>
+            {fieldLabel(key)}: <s>{fieldValue(key, from)}</s> <span className="zrv-hr-sr">to </span>
+            <b>{fieldValue(key, to)}</b>
           </span>
         ))}
       {changes.length === 0 && <small>No value changed</small>}
@@ -94,7 +84,7 @@ function ChangeSummary({ entry, people }) {
   )
 }
 
-const columnsOf = (people) => [
+const COLUMNS = [
   {
     key: 'at',
     label: 'When',
@@ -107,19 +97,19 @@ const columnsOf = (people) => [
     key: 'record',
     label: 'What',
     sort: 'record',
-    text: (entry) => `${TABLE_LABEL[entry.tableName]}: ${recordText(entry, people())}`,
+    text: (entry) => `${tableLabel(entry.tableName)}: ${recordText(entry)}`,
     render: (entry) => (
       <>
-        {recordText(entry, people())}
-        <small>{TABLE_LABEL[entry.tableName] ?? entry.tableName}</small>
+        {recordText(entry)}
+        <small>{tableLabel(entry.tableName)}</small>
       </>
     ),
   },
   {
     key: 'change',
     label: 'Change',
-    text: (entry) => [ACTION[actionOf(entry)].label, ...changeLines(entry, people())].join('. '),
-    render: (entry) => <ChangeSummary entry={entry} people={people()} />,
+    text: (entry) => [ACTION[actionOf(entry)].label, ...changeLines(entry)].join('. '),
+    render: (entry) => <ChangeSummary entry={entry} />,
   },
 ]
 
@@ -133,7 +123,6 @@ export default function EhSetupHistoryPage() {
 
 function History() {
   const [source] = useState(createSource)
-  const [columns] = useState(() => columnsOf(source.people))
   return (
     <InsightReport
       variant="eh-su-history"
@@ -153,26 +142,26 @@ function History() {
             ? 'The end date cannot be before the start date.'
             : '',
       })}
-      columns={columns}
+      columns={COLUMNS}
       cards={[]}
       defaultSort={{ key: 'at', order: 'desc' }}
       numberOf={(entry) => `Change ${entry.id}`}
       rowKey={(entry) => entry.id}
       summary={(entry) => ({
-        heading: recordText(entry, source.people()),
+        heading: recordText(entry),
         meta: `${actorOf(entry)} · ${fmtDateTime(entry.at)}`,
         facts: [
-          ['Changed', TABLE_LABEL[entry.tableName] ?? entry.tableName],
+          ['Changed', tableLabel(entry.tableName)],
           ['Action', ACTION[actionOf(entry)].label],
           ['Key', entry.rowKey],
         ],
       })}
-      renderDetail={(entry) => <BeforeAfter entry={entry} people={source.people()} />}
+      renderDetail={(entry) => <BeforeAfter entry={entry} />}
     />
   )
 }
 
-function BeforeAfter({ entry, people }) {
+function BeforeAfter({ entry }) {
   const action = actionOf(entry)
   const changes = changedFields(entry)
   const columns = [
@@ -201,7 +190,7 @@ function BeforeAfter({ entry, people }) {
                 <th scope="row">{fieldLabel(change.key)}</th>
                 {columns.map(([label, side]) => (
                   <td key={label} className={`eh-su-diff__${side}`}>
-                    {fieldValue(change.key, change[side], people)}
+                    {fieldValue(change.key, change[side])}
                   </td>
                 ))}
               </tr>

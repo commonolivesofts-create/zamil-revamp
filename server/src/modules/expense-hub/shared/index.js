@@ -1,5 +1,4 @@
 // Pure ExpenseHub rules and value lists: no database, no HTTP.
-export * from './access.js';
 export * from './accounting.js';
 export * from './calc.js';
 export * from './coa.js';

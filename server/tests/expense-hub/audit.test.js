@@ -1,48 +1,22 @@
 // M6 Done-when: each audit rule selects a report; adjustments recalc totals and notify;
-// the accounting preview balances (debits = credits).
-import {
-  accountingPreviewSchema,
-  auditQueueSchema,
-  inboxListSchema,
-  reportDetailSchema,
-} from './support/responses.js';
-
+// the accounting preview balances (debits = credits). The auditor releases or rejects the claim in
+// Workflow Manager V2, as from the claim page.
 import { describe, expect, it } from './support/spec.js';
+import { grantRows, grantsOf } from './support/access.js';
 import { sampleReceipt } from './support/sample.js';
-import { H, seededApp, signedIn, testClock } from './support/test-utils.js';
+import { H } from './support/test-utils.js';
+import { journey } from './support/workflow.js';
 
-/** Seeded app with the random sample off unless a test turns it on (deterministic tests). */
-async function setup(rules = {}) {
-  const time = testClock('2026-10-18T06:00:00.000Z');
-  const ctx = await seededApp({ clock: time.clock });
-  await ctx.data.withTransaction(async (r) => {
-    for (const rule of await r.auditRules.list()) {
-      const over = { RANDOM_PCT: { active: false }, ...rules }[rule.ruleCode];
-      if (over) {
-        await r.auditRules.update(
-          rule.ruleCode,
-          {
-            active: over.active === undefined ? rule.active : over.active ? 'Y' : 'N',
-            paramNumber: over.paramNumber ?? rule.paramNumber,
-          },
-          { actorId: null },
-        );
-      }
+/** The random sample is off unless a test turns it on (deterministic tests). */
+async function setup(rules = {}, options = {}) {
+  const j = await journey(undefined, options);
+  await j.data.withTransaction(async (r) => {
+    for (const [ruleCode, change] of Object.entries(rules)) {
+      await r.auditRules.update(ruleCode, change, { actorId: null });
     }
   });
-  const types = await ctx.data.read((r) => r.expenseTypes.list());
-  const typeId = (code) => types.find((t) => t.typeCode === code).typeId;
-  const people = await ctx.data.read((r) => r.employees.list());
-  const pid = (n) => people.find((p) => p.personNumber === n).personId;
-  const agents = new Map();
-  const as = async (n) => {
-    if (!agents.has(n)) agents.set(n, await signedIn(ctx.app, n));
-    return agents.get(n);
-  };
-  return { ...ctx, time, typeId, pid, as };
+  return j;
 }
-
-const parse = (res) => reportDetailSchema.parse(res.body);
 
 function airfare(ctx, amount, over = {}) {
   return {
@@ -75,75 +49,24 @@ async function cleanLine(ctx, who, amount) {
   return airfare(ctx, amount, { receiptId: up.body.receiptId });
 }
 
-/** Creates the lines, submits, and approves every step before the Accountant. */
+/** Creates the lines, submits, and approves every level before the Accountant. */
 async function toAccountant(ctx, who, lines) {
   const agent = await ctx.as(who);
   const ids = [];
   for (const line of lines)
     ids.push((await agent.post('/api/v1/expenses').set(H).send(line).expect(201)).body.expenseId);
-  let report = parse(
-    await agent
-      .post('/api/v1/reports')
-      .set(H)
-      .send({ purpose: 'Plant visit', expenseIds: ids })
-      .expect(201),
-  );
-  report = parse(
-    await agent
-      .post(`/api/v1/reports/${report.reportId}/submit`)
-      .set(H)
-      .send({ version: report.version })
-      .expect(200),
-  );
-  const holders = {
-    'Majed Al-Anazi': '1010',
-    'Khalid Al-Harbi': '1001',
-    'Noura Al-Dosari': '1003',
-    'Faisal Al-Qahtani': '1002',
-  };
-  for (;;) {
-    const step = report.steps.find((s) => s.status === 'PENDING');
-    if (step.isAuditStep) return report;
-    report = parse(
-      await (
-        await ctx.as(holders[step.assigneeName])
-      )
-        .post(`/api/v1/approvals/${step.stepId}/approve`)
-        .set(H)
-        .send({})
-        .expect(200),
-    );
-  }
+  return ctx.toLastLevel(await ctx.submit(who, await ctx.draft(who, ids)));
 }
 
-const emails = (ctx) =>
-  ctx.data.read(async (r) =>
-    (await r.notifications.listRecent(100)).map((n) => ({
-      to: n.recipientId,
-      template: n.templateCode,
-    })),
-  );
-
 describe('audit selection end to end (FR-AUD-01/02)', () => {
-  it('a clean report is quick-released by the Accountant from the inbox (FR-AUD-02)', async () => {
+  it('a clean report stays an ordinary approval (FR-AUD-02)', async () => {
     const ctx = await setup();
     const report = await toAccountant(ctx, '1011', [await cleanLine(ctx, '1011', '500')]);
-    expect(report.status).toBe('PENDING_APPROVAL');
-    expect(report.audit).toBeNull();
-    const inbox = inboxListSchema.parse(
-      (await (await ctx.as('1005')).get('/api/v1/approvals/inbox')).body,
-    );
-    expect(inbox.items[0]).toMatchObject({ kind: 'APPROVAL', stepName: 'Accountant' });
-    const done = parse(
-      await (
-        await ctx.as('1005')
-      )
-        .post(`/api/v1/approvals/${inbox.items[0].stepId}/approve`)
-        .set(H)
-        .send({})
-        .expect(200),
-    );
+    expect(report).toMatchObject({ status: 'PENDING_APPROVAL', audit: null });
+    expect((await (await ctx.as('1005')).get('/api/v1/audit/queue')).body.items).toEqual([]);
+    const done = await ctx.decide(report);
     expect(done.status).toBe('READY_FOR_PAYMENT');
+    expect(done.history[0].action).toBe('APPROVED');
   });
 
   it.each([
@@ -169,17 +92,32 @@ describe('audit selection end to end (FR-AUD-01/02)', () => {
       action: 'AUDIT_SELECTED',
       toStatus: 'PENDING_AUDIT',
     });
-    expect((await emails(ctx))[0]).toEqual({ to: ctx.pid('1005'), template: 'AUDIT_REQUEST' });
+  });
+
+  it('nothing is selected when the last approver does not audit the business unit', async () => {
+    // Someone took the audit permission for this unit away from the Accountant.
+    const ctx = await setup(
+      {},
+      {
+        grants: (who) =>
+          who === '1005'
+            ? grantRows(['EXPENSE_HUB.HUB:VIEW', 'EXPENSE_HUB.AUDIT:MANAGE'], ['PKG'])
+            : grantsOf(who),
+      },
+    );
+    const report = await toAccountant(ctx, '1011', [airfare(ctx, '4000')]);
+    expect(report).toMatchObject({ status: 'PENDING_APPROVAL', audit: null });
+    expect((await ctx.decide(report)).status).toBe('READY_FOR_PAYMENT');
   });
 
   it('RANDOM_PCT at 100 % selects a clean report', async () => {
-    const ctx = await setup({ RANDOM_PCT: { active: true, paramNumber: 100 } });
+    const ctx = await setup({ RANDOM_PCT: { active: 'Y', paramNumber: 100 } });
     const report = await toAccountant(ctx, '1011', [await cleanLine(ctx, '1011', '500')]);
     expect(report.audit?.reasons).toEqual(['RANDOM_PCT']);
   });
 
   it('DUPLICATE selects when switched on', async () => {
-    const ctx = await setup({ DUPLICATE: { active: true } });
+    const ctx = await setup({ DUPLICATE: { active: 'Y' } });
     const line = await cleanLine(ctx, '1011', '500');
     const twin = await cleanLine(ctx, '1011', '500');
     const report = await toAccountant(ctx, '1011', [line, twin]);
@@ -194,28 +132,29 @@ describe('audit workspace (FR-AUD-03/04)', () => {
     expect(report.audit?.reasons).toEqual(['ANY_WARNING', 'MISSING_RECEIPT', 'TOTAL_GT']);
     const omar = await ctx.as('1005');
 
-    const queue = auditQueueSchema.parse((await omar.get('/api/v1/audit/queue').expect(200)).body);
-    expect(queue.items).toEqual([
+    const queue = async (who) => (await (await ctx.as(who)).get('/api/v1/audit/queue')).body.items;
+    expect(await queue('1005')).toEqual([
       expect.objectContaining({
         reportId: report.reportId,
         totalSar: '6000.00',
         lineCount: 2,
         receipts: 0,
         reasons: report.audit.reasons,
+        pendingSince: '2026-10-18T06:00:00.000Z',
+        waitingOn: {
+          levelName: 'Accountant',
+          approvers: ['Omar Al-Shehri'],
+          since: '2026-10-18T06:00:00.000Z',
+        },
+        mine: true,
       }),
     ]);
-    const inbox = inboxListSchema.parse((await omar.get('/api/v1/approvals/inbox')).body);
-    expect(inbox.items[0].kind).toBe('AUDIT');
-    // In audit, the approval endpoint does not apply.
-    await omar
-      .post(`/api/v1/approvals/${inbox.items[0].stepId}/approve`)
-      .set(H)
-      .send({})
-      .expect(409);
-    expect(report.permissions.canAudit).toBe(false); // seen by the Finance Manager
-    expect(parse(await omar.get(`/api/v1/reports/${report.reportId}`)).permissions.canAudit).toBe(
-      true,
-    );
+    expect(await queue('1006')).toEqual([]); // audits another business unit
+    expect(report.permissions.canAudit).toBe(false); // seen by the claimant
+    expect(await ctx.detail(report.reportId, '1005')).toMatchObject({
+      permissions: { canAudit: true },
+      workflow: { myTask: { levelName: 'Accountant', isLast: true } },
+    });
 
     const [big, small] = report.lines;
     const adjust = (who, line, approvedAmount, reason) =>
@@ -228,10 +167,11 @@ describe('audit workspace (FR-AUD-03/04)', () => {
       (await adjust(omar, big, '4500', 'x').expect(400)).body.error.details.issues[0].path,
     ).toBe('approvedAmount');
     await adjust(omar, big, '3000', '').expect(400);
-    await adjust(await ctx.as('1011'), big, '3000', 'Mine').expect(403); // not an approver at all
-    await adjust(await ctx.as('1002'), big, '3000', 'Not my step').expect(404);
+    await adjust(await ctx.as('1011'), big, '3000', 'Mine').expect(403);
+    await adjust(await ctx.as('1002'), big, '3000', 'Not an auditor').expect(403);
+    await adjust(await ctx.as('1006'), big, '3000', 'Another business unit').expect(404);
 
-    report = parse(await adjust(omar, big, '3000', 'Economy fare only').expect(200));
+    report = (await adjust(omar, big, '3000', 'Economy fare only').expect(200)).body;
     expect(report).toMatchObject({
       totalSar: '6000.00',
       cashSar: '5000.00',
@@ -247,15 +187,18 @@ describe('audit workspace (FR-AUD-03/04)', () => {
       actorName: 'Omar Al-Shehri',
     });
     expect(report.history[0].comment).toContain('SAR 4,000.00 → SAR 3,000.00');
-    expect((await emails(ctx))[0]).toEqual({ to: ctx.pid('1011'), template: 'LINE_ADJUSTED' });
+    expect((await ctx.mail())[0]).toMatchObject({
+      to: ctx.pid('1011'),
+      template: 'LINE_ADJUSTED',
+    });
 
-    report = parse(await adjust(omar, small, '0', 'Duplicate of another claim').expect(200));
+    report = (await adjust(omar, small, '0', 'Duplicate of another claim').expect(200)).body;
     expect(report.netPayableSar).toBe('3000.00');
     expect(report.history[0].action).toBe('LINE_DISALLOWED');
 
-    const preview = accountingPreviewSchema.parse(
-      (await omar.get(`/api/v1/reports/${report.reportId}/accounting-preview`).expect(200)).body,
-    );
+    const preview = (
+      await omar.get(`/api/v1/reports/${report.reportId}/accounting-preview`).expect(200)
+    ).body;
     expect(preview).toMatchObject({ totalDr: '3000.00', totalCr: '3000.00', balanced: true });
     expect(preview.lines.map((l) => [l.side, l.kind, l.amountSar])).toEqual([
       ['DR', 'EXPENSE', '3000.00'],
@@ -263,23 +206,17 @@ describe('audit workspace (FR-AUD-03/04)', () => {
     ]);
     expect(preview.lines[1].account).toBe('IPP.001.110.21510.000.000000');
 
-    report = parse(
-      await omar
-        .post(`/api/v1/audit/${report.reportId}/release`)
-        .set(H)
-        .send({ comment: 'Checked' })
-        .expect(200),
-    );
+    report = await ctx.decide(report, 'APPROVE', 'Checked');
     expect(report.status).toBe('READY_FOR_PAYMENT');
     expect(report.audit).toMatchObject({
       outcome: 'RELEASED',
       auditorName: 'Omar Al-Shehri',
       notes: 'Checked',
     });
-    expect(report.steps.at(-1)).toMatchObject({ status: 'APPROVED', comment: 'Checked' });
-    expect((await emails(ctx))[0]).toEqual({ to: ctx.pid('1011'), template: 'REPORT_APPROVED' });
+    expect(report.netPayableSar).toBe('3000.00');
+    expect(report.history[0]).toMatchObject({ action: 'AUDIT_RELEASED', comment: 'Checked' });
     // Nothing more to do in audit.
-    await adjust(omar, big, '2000', 'late').expect(404);
+    await adjust(omar, big, '2000', 'late').expect(409);
   });
 
   it('verifies receipts', async () => {
@@ -287,13 +224,13 @@ describe('audit workspace (FR-AUD-03/04)', () => {
     const report = await toAccountant(ctx, '1011', [await cleanLine(ctx, '1011', '3500')]);
     const receiptId = report.lines[0].receipt.receiptId;
     const omar = await ctx.as('1005');
-    const after = parse(
+    const after = (
       await omar
         .post(`/api/v1/audit/${report.reportId}/receipts/${receiptId}/verify`)
         .set(H)
         .send({})
-        .expect(200),
-    );
+        .expect(200)
+    ).body;
     expect(after.lines[0].receipt.verified).toBe(true);
     expect(after.history[0].action).toBe('RECEIPT_VERIFIED');
     expect((await omar.get('/api/v1/audit/queue')).body.items[0]).toMatchObject({
@@ -316,62 +253,73 @@ describe('audit workspace (FR-AUD-03/04)', () => {
       .set(H)
       .send({ approvedAmount: '1000', reason: 'Cap' })
       .expect(200);
-    await omar
-      .post(`/api/v1/audit/${report.reportId}/reject`)
-      .set(H)
-      .send({ comment: '' })
-      .expect(400);
-    report = parse(
-      await omar
-        .post(`/api/v1/audit/${report.reportId}/reject`)
-        .set(H)
-        .send({ comment: 'Attach the invoice' })
-        .expect(200),
-    );
+    report = await ctx.decide(report, 'REJECT', 'Attach the invoice');
     expect(report.status).toBe('REJECTED');
-    expect(report.audit).toMatchObject({ outcome: 'REJECTED', notes: 'Attach the invoice' });
+    expect(report.audit).toMatchObject({
+      outcome: 'REJECTED',
+      notes: 'Attach the invoice',
+      auditorName: 'Omar Al-Shehri',
+    });
 
     const ahmed = await ctx.as('1011');
-    report = parse(
+    report = (
       await ahmed
         .post(`/api/v1/reports/${report.reportId}/correct`)
         .set(H)
         .send({ version: report.version })
-        .expect(200),
-    );
-    report = parse(
-      await ahmed
-        .post(`/api/v1/reports/${report.reportId}/submit`)
-        .set(H)
-        .send({ version: report.version })
-        .expect(200),
-    );
+        .expect(200)
+    ).body;
+    report = await ctx.submit('1011', report);
+    expect(report.audit).toBeNull();
     expect(report.lines[0]).toMatchObject({ approvedAmountSar: '4000.00', adjustmentReason: null });
     expect(report.netPayableSar).toBe('4000.00');
+    // The new round is selected again, with an audit of its own.
+    report = await ctx.toLastLevel(report);
+    expect(report).toMatchObject({
+      status: 'PENDING_AUDIT',
+      audit: { outcome: null, notes: null },
+    });
   });
 
-  it('the Accountant’s own claim is audited by their supervisor (D-34)', async () => {
+  it('needs the auditor’s own open task, and never the claimant (DB-02)', async () => {
+    // A second auditor of the same business unit; the workflow asks the first one.
+    const ctx = await setup(
+      {},
+      {
+        grants: (who) => (who === '1012' ? grantsOf('1005') : grantsOf(who)),
+      },
+    );
+    const report = await toAccountant(ctx, '1011', [airfare(ctx, '4000')]);
+    const other = await ctx.as('1012');
+    expect((await other.get('/api/v1/audit/queue')).body.items[0]).toMatchObject({ mine: false });
+    expect((await ctx.detail(report.reportId, '1012')).permissions.canAudit).toBe(false);
+    const refused = await other
+      .post(`/api/v1/audit/${report.reportId}/lines/${report.lines[0].expenseId}/adjust`)
+      .set(H)
+      .send({ approvedAmount: '1', reason: 'x' })
+      .expect(403);
+    expect(refused.body.error.message).toBe('This report is not waiting for your audit.');
+
+    const own = await toAccountant(ctx, '1012', [airfare(ctx, '4000')]);
+    const mine = await other
+      .post(`/api/v1/audit/${own.reportId}/lines/${own.lines[0].expenseId}/adjust`)
+      .set(H)
+      .send({ approvedAmount: '1', reason: 'x' })
+      .expect(403);
+    expect(mine.body.error.code).toBe('SOD_VIOLATION');
+  });
+
+  it('the Accountant’s own claim goes to their manager, who does not audit', async () => {
     const ctx = await setup();
     const report = await toAccountant(ctx, '1005', [airfare(ctx, '4000')]);
-    expect(report.steps.at(-1)).toMatchObject({
-      assigneeName: 'Faisal Al-Qahtani',
-      note: 'SELF_APPROVAL',
+    expect(report).toMatchObject({
+      status: 'PENDING_APPROVAL',
+      waitingOn: { levelName: 'Accountant', approvers: ['Faisal Al-Qahtani'] },
     });
-    const faisal = await ctx.as('1002');
-    expect(
-      inboxListSchema.parse((await faisal.get('/api/v1/approvals/inbox')).body).items[0].kind,
-    ).toBe('AUDIT');
-    await (
-      await ctx.as('1005')
-    )
-      .post(`/api/v1/audit/${report.reportId}/release`)
-      .set(H)
-      .send({})
-      .expect(404);
-    const done = parse(
-      await faisal.post(`/api/v1/audit/${report.reportId}/release`).set(H).send({}).expect(200),
-    );
-    expect(done.status).toBe('READY_FOR_PAYMENT');
+    await expect(ctx.decide(report, 'APPROVE', null, '1005')).rejects.toMatchObject({
+      statusCode: 403,
+    });
+    expect((await ctx.decide(report)).status).toBe('READY_FOR_PAYMENT');
   });
 });
 
@@ -407,16 +355,16 @@ describe('accounting preview (FR-ACC-01)', () => {
         })
         .expect(201)
     ).body.expenseId;
-    const report = parse(
+    const report = (
       await ahmed
         .post('/api/v1/reports')
         .set(H)
         .send({ purpose: 'Lunch', expenseIds: [id] })
-        .expect(201),
-    );
-    const preview = accountingPreviewSchema.parse(
-      (await ahmed.get(`/api/v1/reports/${report.reportId}/accounting-preview`).expect(200)).body,
-    );
+        .expect(201)
+    ).body;
+    const preview = (
+      await ahmed.get(`/api/v1/reports/${report.reportId}/accounting-preview`).expect(200)
+    ).body;
     expect(preview.lines).toEqual([
       {
         side: 'DR',

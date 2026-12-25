@@ -15,11 +15,15 @@ import {
   registerExpenseHubRoutes,
   startExpenseHubJobs,
 } from '../../src/modules/expense-hub/expenseHub.module.js';
+import { CLAIM_FORM_CODE } from '../../src/modules/expense-hub/approvals/claimWorkflow.js';
 import { createExpenseHubServices } from '../../src/modules/expense-hub/expenseHub.services.js';
 import { PERMISSIONS } from '../../src/modules/expense-hub/shared/index.js';
+import { createFormHandlerRegistry } from '../../src/modules/workflow-manager-v2/integration/formHandlers.js';
 import { createAuthStore } from '../helpers/authFakes.js';
 import { installRbac, signIn } from '../helpers/rbacFakes.js';
+import { installWf2 } from '../helpers/wf2Fakes.js';
 import { sampleReceipt } from './support/sample.js';
+import { createSqliteOracle } from './support/sqlite-oracle.js';
 import { testConfig, testLogger } from './support/test-utils.js';
 
 const BASE = '/api/v1/expense-hub';
@@ -33,7 +37,7 @@ const ENABLED = {
   EXPENSE_HUB_RECEIPTS_DIR: receiptsDir,
 };
 
-async function build(env = ENABLED) {
+async function build(env = ENABLED, data = new MemoryDataLayer()) {
   const store = createAuthStore();
   const rbac = installRbac(store, { syncPrivilegeFlags: true });
   const module = rbac.addModule('EXPENSE_HUB');
@@ -60,9 +64,9 @@ async function build(env = ENABLED) {
     };
   };
 
-  const data = new MemoryDataLayer();
   await seedDatabase(data);
   const stopHooks = [];
+  const formHandlers = createFormHandlerRegistry();
   const app = createApp(loadConfig({ NODE_ENV: 'test', LOG_LEVEL: 'silent', ...env }), {
     checkReadiness: async () => ({ LOW: true, HIGH: true }),
     api: {
@@ -73,12 +77,14 @@ async function build(env = ENABLED) {
       authorizationRepository: store.authorizationRepository,
       rbacRepository: store.rbacRepository,
       usersRepository: store.usersRepository,
+      wf2Repositories: installWf2(store).repositories,
+      wf2FormHandlers: formHandlers,
       expenseHubData: data,
       stopHooks,
     },
   });
   after(() => Promise.all(stopHooks.map((stop) => stop())));
-  return { app, store, person, data, stopHooks };
+  return { app, store, person, data, stopHooks, formHandlers };
 }
 
 describe('ExpenseHub mounted in the main app', () => {
@@ -89,7 +95,7 @@ describe('ExpenseHub mounted in the main app', () => {
       ['get', '/reports'],
       ['get', '/receipts/1/file'],
       ['post', '/expenses'],
-      ['delete', '/setup/bu-scope/1'],
+      ['post', '/setup/expense-types'],
       ['get', '/no-such-route'],
     ]) {
       const res = await request(app)
@@ -127,7 +133,7 @@ describe('ExpenseHub mounted in the main app', () => {
     assert.equal(res.headers['x-content-type-options'], 'nosniff');
     // The function permission decides per route: VIEW reads, MANAGE is needed to change.
     await admin.get('/setup/options').expect(200);
-    await admin.post('/setup/bu-scope').send({ personId: 1, businessUnit: null }).expect(403);
+    await admin.post('/setup/expense-types').send({}).expect(403);
     await admin.get('/payables').expect(403);
     await admin.get('/dev/mail').expect(404);
   });
@@ -184,6 +190,42 @@ describe('ExpenseHub mounted in the main app', () => {
     assert.match(file.headers['cache-control'], /no-store/);
     assert.equal(file.headers['x-injected'], undefined);
     await sara.get(url).expect(404);
+  });
+
+  it('connects claims to Workflow Manager V2 only when they are in the database', async () => {
+    assert.equal((await build()).formHandlers.has(CLAIM_FORM_CODE), false, 'demo data in memory');
+
+    const { person, data, formHandlers } = await build(ENABLED, createSqliteOracle().data);
+    assert.equal(formHandlers.has(CLAIM_FORM_CODE), true);
+    // The form is not registered in Workflow Manager V2 yet, so nothing can be submitted.
+    const ahmed = await person('1011', [PERMISSIONS.HUB_VIEW]);
+    const types = await data.read((r) => r.expenseTypes.list());
+    const expense = await ahmed
+      .post('/expenses')
+      .send({
+        typeId: types.find((type) => type.typeCode === 'AIRFARE').typeId,
+        expenseDate: new Date().toISOString().slice(0, 10),
+        merchant: 'Saudia',
+        description: 'Flight to Jubail',
+        attendees: null,
+        justification: 'Customer visit',
+        amount: '500',
+        currency: 'SAR',
+        quantity: null,
+        tripId: null,
+        quickPayId: null,
+        costCenter: null,
+        taxInvoice: false,
+        receiptId: null,
+      })
+      .expect(201);
+    const report = await ahmed
+      .post('/reports')
+      .send({ purpose: 'Plant visit', expenseIds: [expense.body.data.expenseId] })
+      .expect(201);
+    const { reportId, version } = report.body.data;
+    const res = await ahmed.post(`/reports/${reportId}/submit`).send({ version }).expect(409);
+    assert.equal(res.body.error.code, 'APPROVAL_NOT_LIVE');
   });
 
   it('does not exist while the switch is off, and takes no route of another module', async () => {

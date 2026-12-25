@@ -7,10 +7,6 @@ export const MISSING = Object.freeze({
     reason: 'The assignment is not active in Oracle HCM.',
     fix: 'HR activates the assignment in Oracle HCM.',
   },
-  LINE_MANAGER: {
-    reason: 'No line manager in Oracle HCM.',
-    fix: 'HR sets the supervisor on the assignment in Oracle HCM.',
-  },
   DEFAULT_ACCOUNT: {
     reason: 'No default expense account in Oracle HCM.',
     fix: 'HR sets the default expense account on the assignment in Oracle HCM.',

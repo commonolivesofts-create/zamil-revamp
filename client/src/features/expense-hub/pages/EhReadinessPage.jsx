@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
-import EmptyState from '@/components/feedback/EmptyState.jsx'
 import { InsightReport } from '@/features/hr/recruitment/shared/components/InsightReport.jsx'
-import { RecruitmentHeader } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import { Card, Donut, Twin } from '@/features/hr/recruitment/shared/components/InsightCards.jsx'
 import { DetailSection } from '@/features/hr/recruitment/shared/components/ReportDrawer.jsx'
 import { reportSource } from '@/features/training-hub/pages/catalog/thReportSource.js'
@@ -10,7 +8,7 @@ import EhPage from '../components/EhPage.jsx'
 import { EhPill } from '../components/EhBits.jsx'
 import { useExpenseHub } from '../ExpenseHubContext.js'
 import { EH_BREADCRUMB, PREREQUISITE_LABEL } from '../ehFormat.js'
-import { PREREQUISITE_CODES } from '../ehRules.js'
+import { PERMISSIONS, PREREQUISITE_CODES } from '../ehRules.js'
 import { setupService } from '../services/setupService.js'
 import {
   MISSING,
@@ -31,7 +29,6 @@ const EVERYONE = 'everyone'
 const INITIAL = Object.freeze({ search: '', businessUnit: '', status: 'blocked', missing: '' })
 const TONES = Object.freeze({
   ACTIVE_ASSIGNMENT: 'bad',
-  LINE_MANAGER: 'amber',
   DEFAULT_ACCOUNT: 'primary',
   PAYEE: 'progress',
 })
@@ -154,31 +151,14 @@ const cardsOf = (source) => [
 
 export default function EhReadinessPage() {
   return (
-    <EhPage title={TITLE} bare>
-      <Readiness />
+    <EhPage title={TITLE} covers={PERMISSIONS.PREREQUISITES_VIEW} bare>
+      <Report />
     </EhPage>
   )
 }
 
-function Readiness() {
-  const units = useExpenseHub().me.businessUnits
-  return units.length ? <Report units={units} /> : <NoScope />
-}
-
-function NoScope() {
-  return (
-    <div className="zrv-hr zrv-hr--report eh-page">
-      <RecruitmentHeader title={TITLE} subtitle={SUBTITLE} breadcrumb={EH_BREADCRUMB} />
-      <EmptyState
-        icon="building-2"
-        title="No business unit to show"
-        text="This report covers the business units in your Expense Hub scope, and you have none yet. An Expense Hub administrator adds them in Roles and scope."
-      />
-    </div>
-  )
-}
-
-function Report({ units }) {
+function Report() {
+  const units = useExpenseHub().units(PERMISSIONS.PREREQUISITES_VIEW)
   const [source] = useState(createSource)
   const [cards] = useState(() => cardsOf(source))
   const fields = useMemo(

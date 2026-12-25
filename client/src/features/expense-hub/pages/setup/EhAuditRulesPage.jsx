@@ -15,7 +15,7 @@ export default function EhAuditRulesPage() {
   return (
     <EhPage
       title="Audit rules"
-      subtitle="Which approved reports the Accountant checks in full. One matching rule is enough."
+      subtitle="Which reports are checked in full at the last approval step. One matching rule is enough."
       skeleton="list"
     >
       <AuditRules />
@@ -35,7 +35,7 @@ function AuditRules() {
           <ViewOnly canManage={canManage} />
           {!items.some((rule) => rule.active) && (
             <p className="eh-quiet" role="status">
-              All rules are off: no report is sent to audit after approval.
+              All rules are off: no report is audited.
             </p>
           )}
           <ul className="zrv-hr-card eh-su-rules">

@@ -1,7 +1,12 @@
 // Implements: API §8 — the Finance AP screens over INT-08/09 (FR-PAY-01/03, FR-QP-02/03/04).
-// Finance sees and acts on the business units it holds FINANCE_AP for (API §1 "Fin").
-import { formatSar, businessUnitsMatch, normalizeBusinessUnit } from '../shared/index.js';
-import { financeBusinessUnits } from '../auth/rbac.js';
+// Finance sees and acts on the business units its PAYABLES:MANAGE or QUICK_PAYS:MANAGE covers.
+import {
+  PERMISSIONS,
+  formatSar,
+  businessUnitsMatch,
+  normalizeBusinessUnit,
+} from '../shared/index.js';
+import { businessUnitsFor } from '../auth/rbac.js';
 import { assertTransition } from '../domain/integrity.js';
 import { EhError } from '../expenseHub.errors.js';
 import { personName } from '../reports/workflow.js';
@@ -23,7 +28,7 @@ export class PayablesService {
 
   /** UI-UX §5.5: ready, invoiced, recently paid and errors for my BUs. */
   list(auth) {
-    const units = financeBusinessUnits(auth);
+    const units = businessUnitsFor(auth, PERMISSIONS.PAYABLES_MANAGE);
     const since = new Date(
       this.deps.clock().getTime() - PAID_SHOWN_DAYS * 86_400_000,
     ).toISOString();
@@ -59,7 +64,7 @@ export class PayablesService {
   }
 
   async assertScope(auth, reportIds) {
-    const units = financeBusinessUnits(auth);
+    const units = businessUnitsFor(auth, PERMISSIONS.PAYABLES_MANAGE);
     await this.deps.data.read(async (r) => {
       for (const id of reportIds) {
         const report = await r.reports.get(id);
@@ -92,7 +97,7 @@ export class QuickPayService {
 
   /** FR-QP-02 queue for my BUs. */
   list(auth, status) {
-    const units = financeBusinessUnits(auth);
+    const units = businessUnitsFor(auth, PERMISSIONS.QUICK_PAYS_MANAGE);
     return this.deps.data.read(async (r) => {
       const items = [];
       const invoices = new Map((await r.quickPayInvoices.list()).map((x) => [x.quickPayId, x]));
@@ -127,7 +132,7 @@ export class QuickPayService {
   }
 
   async assertScope(auth, quickPayIds) {
-    const units = financeBusinessUnits(auth);
+    const units = businessUnitsFor(auth, PERMISSIONS.QUICK_PAYS_MANAGE);
     await this.deps.data.read(async (r) => {
       for (const id of quickPayIds) {
         const qp = await r.quickPays.get(id);

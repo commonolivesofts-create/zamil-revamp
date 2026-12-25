@@ -9,8 +9,7 @@ const MAPPED = {
   2290: (m) => new EhError('INVALID_STATE', 'Check failed', { constraint: constraintOf(m) }),
   2291: (m) => new EhError('INVALID_STATE', 'Related row missing', { constraint: constraintOf(m) }),
   2292: (m) => new EhError('INVALID_STATE', 'The row is in use', { constraint: constraintOf(m) }),
-  // Triggers DB-01…DB-06.
-  20001: () => new EhError('SOD_VIOLATION', 'You cannot approve or reject your own claim.'),
+  // Triggers DB-02…DB-06.
   20002: () => new EhError('SOD_VIOLATION', 'You cannot audit your own claim.'),
   20003: () => new EhError('SOD_VIOLATION', 'You cannot adjust the amounts on your own claim.'),
   20004: () => new EhError('SOD_VIOLATION', 'You cannot approve or pay out your own advance.'),

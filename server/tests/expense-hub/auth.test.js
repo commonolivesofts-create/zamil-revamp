@@ -3,17 +3,15 @@
 import request from 'supertest';
 import { CSRF_HEADER } from '../../src/middleware/csrf.js';
 import { PERMISSIONS } from '../../src/modules/expense-hub/shared/index.js';
-import { meResponseSchema, prerequisitesResponseSchema } from './support/responses.js';
+import { grantRows, grantsOf } from './support/access.js';
 import { describe, expect, it } from './support/spec.js';
-import { H, seededApp, signedIn } from './support/test-utils.js';
+import { seededApp, signedIn } from './support/test-utils.js';
 
 const me = async (app, personNumber) =>
-  meResponseSchema.parse(
-    (await (await signedIn(app, personNumber)).get('/api/v1/me').expect(200)).body,
-  );
+  (await (await signedIn(app, personNumber)).get('/api/v1/me').expect(200)).body;
 
 describe('who may enter', () => {
-  it('answers /me with the profile, functions and permissions, and 401 without a session', async () => {
+  it('answers /me with the profile and permissions, and 401 without a session', async () => {
     const { app } = await seededApp();
     const anon = await request(app).get('/api/v1/me').expect(401);
     expect(anon.body.error.code).toBe('UNAUTHENTICATED');
@@ -23,25 +21,32 @@ describe('who may enter', () => {
       fullName: 'Ahmed Al-Subaie',
       businessUnit: 'AAP',
     });
-    expect(ahmed.capabilities).toEqual(['EMPLOYEE']);
+    const units = ['AAP', 'PKG', 'APP'];
     expect(ahmed.permissions).toEqual([PERMISSIONS.HUB_VIEW]);
-    expect(ahmed.businessUnits).toEqual([]);
+    expect(ahmed.businessUnits).toEqual({ [PERMISSIONS.HUB_VIEW]: units });
+    expect(Object.keys(ahmed).sort()).toEqual([
+      'businessUnits',
+      'devTools',
+      'permissions',
+      'prerequisites',
+      'user',
+    ]);
 
+    // Each permission with its own business units.
     const accountant = await me(app, '1005');
-    expect(accountant.capabilities).toEqual(['EMPLOYEE', 'ACCOUNTANT']);
-    expect(accountant.roles).toEqual(
-      expect.arrayContaining([
-        { role: 'ACCOUNTANT', businessUnit: 'AAP', isBackup: false },
-        { role: 'ACCOUNTANT', businessUnit: 'PKG', isBackup: true },
-      ]),
-    );
+    expect(accountant.permissions).toContain(PERMISSIONS.AUDIT_MANAGE);
+    expect(accountant.businessUnits).toMatchObject({
+      [PERMISSIONS.HUB_VIEW]: units,
+      [PERMISSIONS.AUDIT_MANAGE]: ['AAP', 'APP'],
+      [PERMISSIONS.CLAIMS_VIEW]: ['AAP', 'APP'],
+    });
 
     const admin = await me(app, '1009');
     expect(admin.permissions).toEqual(
       expect.arrayContaining([PERMISSIONS.SETUP_MANAGE, PERMISSIONS.INTEGRATIONS_RUN]),
     );
     expect(admin.permissions).not.toContain(PERMISSIONS.PAYABLES_MANAGE);
-    expect(admin.businessUnits).toEqual(['AAP', 'PKG', 'APP']);
+    expect(admin.businessUnits[PERMISSIONS.PREREQUISITES_VIEW]).toEqual(units);
   });
 
   it('has no sign-in routes of its own', async () => {
@@ -91,12 +96,10 @@ describe('prerequisites on /me (FR-SET-02, FR-POL-06)', () => {
   it.each([
     ['1011', true, []],
     ['1014', false, ['PAYEE']],
-    ['1016', false, ['LINE_MANAGER']],
-    ['1001', true, []], // CEO: no supervisor needed (D-37)
+    ['1016', true, []], // no line manager: the approval workflow reports that
   ])('person %s ok=%s failing=%j', async (personNumber, ok, failing) => {
     const { app } = await seededApp();
-    const res = await (await signedIn(app, personNumber)).get('/api/v1/me').expect(200);
-    const profile = meResponseSchema.parse(res.body);
+    const profile = await me(app, personNumber);
     expect(profile.prerequisites.ok).toBe(ok);
     expect(profile.prerequisites.checks.filter((c) => !c.ok).map((c) => c.code)).toEqual(failing);
   });
@@ -117,73 +120,42 @@ describe('permission guards — GET /setup/prerequisites (FR-SET-02)', () => {
   it('shows the admin every BU and failing employees only on request', async () => {
     const { app } = await seededApp();
     const admin = await signedIn(app, '1009');
-    const all = prerequisitesResponseSchema.parse(
-      (await admin.get('/api/v1/setup/prerequisites').expect(200)).body,
-    );
+    const all = (await admin.get('/api/v1/setup/prerequisites').expect(200)).body;
     expect(all.items).toHaveLength(16);
-    const failing = prerequisitesResponseSchema.parse(
-      (await admin.get('/api/v1/setup/prerequisites?failingOnly=true').expect(200)).body,
-    );
-    expect(failing.items.map((i) => i.personNumber)).toEqual(['1014', '1016']);
+    const failing = (await admin.get('/api/v1/setup/prerequisites?failingOnly=true').expect(200))
+      .body;
+    expect(failing.items.map((i) => i.personNumber)).toEqual(['1014']);
   });
 
-  it('limits a Finance user to their business units', async () => {
+  it('narrows the list with ?bu, and refuses an unknown one', async () => {
     const { app } = await seededApp();
-    // 1006's business-unit scope is every BU; ?bu narrows it.
-    const acct = await signedIn(app, '1006');
-    const res = await acct.get('/api/v1/setup/prerequisites?bu=PKG').expect(200);
-    expect(res.body.items.every((i) => i.businessUnit === 'PKG')).toBe(true);
-    const bad = await acct.get('/api/v1/setup/prerequisites?bu=XYZ').expect(400);
+    const finance = await signedIn(app, '1007');
+    const res = await finance.get('/api/v1/setup/prerequisites?bu=PKG').expect(200);
+    expect(new Set(res.body.items.map((i) => i.businessUnit))).toEqual(new Set(['PKG']));
+    const bad = await finance.get('/api/v1/setup/prerequisites?bu=XYZ').expect(400);
     expect(bad.body.error.code).toBe('VALIDATION');
   });
 });
 
-describe('business-unit scope', () => {
-  it('limits a Finance user to the BUs in their scope', async () => {
-    const { app } = await seededApp();
-    // 1005: ACCOUNTANT functions, scope AAP + APP + PKG; drop PKG and the report narrows.
-    const admin = await signedIn(app, '1009');
-    const scope = (await admin.get('/api/v1/setup/bu-scope').expect(200)).body.items;
-    const pkg = scope.find((s) => s.personNumber === '1005' && s.businessUnit === 'PKG');
-    await admin.delete(`/api/v1/setup/bu-scope/${pkg.scopeId}`).set(H).expect(200);
-
-    const acct = await signedIn(app, '1005');
-    const profile = meResponseSchema.parse((await acct.get('/api/v1/me').expect(200)).body);
-    expect(profile.businessUnits).toEqual(['AAP', 'APP']);
-    const res = await acct.get('/api/v1/setup/prerequisites').expect(200);
-    expect(res.body.items.every((i) => i.businessUnit !== 'PKG')).toBe(true);
-  });
-
-  it('cannot be changed for yourself, and needs SETUP:MANAGE', async () => {
-    const { app, data } = await seededApp();
-    const ids = await data.read(async (r) => ({
-      admin: (await r.employees.getByPersonNumber('1009')).personId,
-      employee: (await r.employees.getByPersonNumber('1011')).personId,
-    }));
-    const admin = await signedIn(app, '1009');
-    const self = await admin
-      .post('/api/v1/setup/bu-scope')
-      .set(H)
-      .send({ personId: ids.admin, businessUnit: 'AAP' })
-      .expect(403);
-    expect(self.body.error.code).toBe('SOD_VIOLATION');
-    await admin
-      .post('/api/v1/setup/bu-scope')
-      .set(H)
-      .send({ personId: ids.employee, businessUnit: 'AAP' })
-      .expect(201);
-    const dup = await admin
-      .post('/api/v1/setup/bu-scope')
-      .set(H)
-      .send({ personId: ids.employee, businessUnit: 'AAP' })
-      .expect(400);
-    expect(dup.body.error.code).toBe('VALIDATION');
-
-    const acct = await signedIn(app, '1005');
-    await acct
-      .post('/api/v1/setup/bu-scope')
-      .set(H)
-      .send({ personId: ids.employee, businessUnit: 'APP' })
-      .expect(403);
+describe('business units of a role assignment', () => {
+  it('limit each function to the units of its own permission', async () => {
+    const P = PERMISSIONS;
+    const { app } = await seededApp({
+      grants: (who) =>
+        who === '1012'
+          ? [
+              ...grantRows([P.HUB_VIEW, P.PREREQUISITES_VIEW], ['PKG']),
+              ...grantRows([P.FINANCE_DASHBOARD_VIEW], ['APP', 'AAP']),
+            ]
+          : grantsOf(who),
+    });
+    const lama = await signedIn(app, '1012');
+    const people = (await lama.get('/api/v1/setup/prerequisites').expect(200)).body.items;
+    expect(people.length).toBeGreaterThan(0);
+    expect(people.every((i) => i.businessUnit === 'PKG')).toBe(true);
+    const other = await lama.get('/api/v1/setup/prerequisites?bu=AAP').expect(200);
+    expect(other.body.items).toEqual([]);
+    const dashboard = await lama.get('/api/v1/dashboards/finance').expect(200);
+    expect(dashboard.body.businessUnits).toEqual(['AAP', 'APP']);
   });
 });

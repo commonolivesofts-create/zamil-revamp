@@ -7,10 +7,10 @@ import EhPage from '../components/EhPage.jsx'
 import { EhPill } from '../components/EhBits.jsx'
 import { ReasonDialog } from '../components/EhDialogs.jsx'
 import { EH_BREADCRUMB, fmtDate, fmtDateTime, fmtMoney, plural } from '../ehFormat.js'
-import { parseSar, sumSar } from '../ehRules.js'
+import { PERMISSIONS, parseSar, sumSar } from '../ehRules.js'
 import { payablesService } from '../services/payablesService.js'
-import { onlyThis } from './approvals/queueColumns.jsx'
-import { useRowPicks } from './approvals/useRowPicks.js'
+import { onlyThis } from './queue/queueColumns.jsx'
+import { useRowPicks } from './queue/useRowPicks.js'
 import { FusionProblem, PickBar } from './payables/PayablesBits.jsx'
 import { amountCard } from './payables/amountCard.jsx'
 import SendDialog from './payables/SendDialog.jsx'
@@ -22,7 +22,7 @@ import {
   isOpenQuickPay,
   matchQuickPay,
 } from './payables/payablesModel.js'
-import '@/styles/expense-hub-approvals.css'
+import '@/styles/expense-hub-finance.css'
 
 const TITLE = 'Quick Pays'
 const INITIAL = Object.freeze({ status: '', search: '' })
@@ -152,7 +152,7 @@ const summary = (row) => ({
 
 export default function EhQuickPaysPage() {
   return (
-    <EhPage title={TITLE} bare>
+    <EhPage title={TITLE} covers={PERMISSIONS.QUICK_PAYS_MANAGE} bare>
       <QuickPays />
     </EhPage>
   )

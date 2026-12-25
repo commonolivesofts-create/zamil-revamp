@@ -14,6 +14,7 @@ export const PERMISSIONS = Object.freeze({
   SETUP_MANAGE: 'EXPENSE_HUB.SETUP:MANAGE',
   INTEGRATIONS_VIEW: 'EXPENSE_HUB.INTEGRATIONS:VIEW',
   INTEGRATIONS_RUN: 'EXPENSE_HUB.INTEGRATIONS:RUN',
+  AUDIT_MANAGE: 'EXPENSE_HUB.AUDIT:MANAGE',
 })
 
 export const REPORT_STATUSES = Object.freeze([
@@ -25,14 +26,6 @@ export const REPORT_STATUSES = Object.freeze([
   'PAID',
   'REJECTED',
   'SETTLED',
-])
-export const STEP_STATUSES = Object.freeze([
-  'WAITING',
-  'PENDING',
-  'APPROVED',
-  'REJECTED',
-  'SKIPPED',
-  'CANCELLED',
 ])
 export const POLICY_LEVELS = Object.freeze(['PASS', 'WARN', 'BLOCK'])
 export const POLICY_RULES = Object.freeze([
@@ -50,18 +43,7 @@ export const POLICY_RULES = Object.freeze([
   'TRIP',
   'DUPLICATE',
 ])
-export const APPROVER_ROLES = Object.freeze([
-  'APPROVER_HR',
-  'APPROVER_FIN_MGR',
-  'APPROVER_CEO',
-  'ACCOUNTANT',
-])
-export const PREREQUISITE_CODES = Object.freeze([
-  'ACTIVE_ASSIGNMENT',
-  'LINE_MANAGER',
-  'DEFAULT_ACCOUNT',
-  'PAYEE',
-])
+export const PREREQUISITE_CODES = Object.freeze(['ACTIVE_ASSIGNMENT', 'DEFAULT_ACCOUNT', 'PAYEE'])
 export const PAYABLES_QUEUES = Object.freeze(['READY', 'INVOICED', 'PAID', 'ERROR'])
 
 /** Icon names an expense type may use (named here so the bundled icon subset holds them). */
@@ -86,12 +68,6 @@ export const EXPENSE_TYPE_ICONS = Object.freeze([
   'receipt',
 ])
 export const typeIcon = (name) => (EXPENSE_TYPE_ICONS.includes(name) ? name : 'receipt')
-
-/** Line managers and holders of an approval step (the Accountant audit is one). */
-export const isApprover = (capabilities = []) =>
-  capabilities.includes('LINE_MANAGER') ||
-  APPROVER_ROLES.some((role) => capabilities.includes(role))
-export const isAccountant = (capabilities = []) => capabilities.includes('ACCOUNTANT')
 
 const SAR_PATTERN = /^(-)?(\d{1,12})(?:\.(\d{1,2}))?$/
 

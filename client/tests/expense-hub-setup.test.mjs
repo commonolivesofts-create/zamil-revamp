@@ -6,9 +6,7 @@ import { validateOption } from '../../server/src/modules/expense-hub/setup/setup
 import { SYSTEM_OPTIONS } from '../../server/src/modules/expense-hub/data/seed/setup-data.js'
 import * as setup from '../src/features/expense-hub/pages/setup/setupModel.js'
 import * as types from '../src/features/expense-hub/pages/setup/expenseTypeModel.js'
-import * as chains from '../src/features/expense-hub/pages/setup/approvalRuleModel.js'
 import * as audit from '../src/features/expense-hub/pages/setup/auditRuleModel.js'
-import * as roles from '../src/features/expense-hub/pages/setup/roleModel.js'
 import * as options from '../src/features/expense-hub/pages/setup/optionModel.js'
 import * as history from '../src/features/expense-hub/pages/setup/historyModel.js'
 
@@ -16,18 +14,18 @@ const same = (actual, expected) => assert.deepEqual([...actual].sort(), [...expe
 
 test('the lists are the same as the server module', () => {
   same(setup.BUSINESS_UNITS, server.BUSINESS_UNITS)
-  same(Object.keys(setup.ROLE_LABEL), server.ASSIGNABLE_ROLES)
   same(Object.keys(types.CATEGORY_LABEL), server.EXPENSE_CATEGORIES)
   same(Object.keys(types.LIMIT_ACTION_LABEL), server.LIMIT_ACTIONS)
-  same(
-    chains.CHAINS.map((chain) => chain.code),
-    server.APPROVAL_CHAINS,
-  )
-  same(Object.keys(chains.SOURCE_LABEL), server.APPROVER_SOURCES)
-  same(Object.keys(chains.CONDITION_LABEL), server.CONDITION_TYPES)
   same(Object.keys(audit.AUDIT_RULES), server.AUDIT_RULE_CODES)
-  same(Object.keys(history.TABLE_LABEL), server.SETUP_TABLES)
-  same(Object.keys(options.OPTIONS), new Set(SYSTEM_OPTIONS.map((row) => row.optionKey)))
+  // The history filter may only ask for tables the server knows.
+  for (const table of Object.keys(history.SETUP_LABEL))
+    assert.ok(server.SETUP_TABLES.includes(table), table)
+  same(
+    Object.keys(options.OPTIONS),
+    new Set(
+      SYSTEM_OPTIONS.map((row) => row.optionKey).filter((key) => !options.REPLACED.includes(key)),
+    ),
+  )
 })
 
 /* ---- problems of a refused save ---- */
@@ -60,11 +58,7 @@ test('a refused save goes to its field, the form, or a reload', () => {
   )
   const conflict = setup.saveProblem(refused('VERSION_CONFLICT', 'raw', [], 409))
   assert.deepEqual([conflict.stale, conflict.message], [true, setup.STALE])
-  assert.equal(setup.saveProblem(refused('NOT_FOUND', 'Scope not found', [], 404)).stale, true)
-  const sod = setup.saveProblem(
-    refused('SOD_VIOLATION', 'You cannot change your own roles.', [], 403),
-  )
-  assert.deepEqual([sod.stale, sod.message], [false, 'You cannot change your own roles.'])
+  assert.equal(setup.saveProblem(refused('NOT_FOUND', 'Rule not found', [], 404)).stale, true)
 })
 
 test('typed amounts become what the API stores', () => {
@@ -159,82 +153,6 @@ test('expense type filters, texts and account choices', () => {
   assert.equal(types.accountChoices(accounts, '55999')[0].value, '55999')
 })
 
-/* ---- approval rules ---- */
-
-const step = (ruleId, seq, more = {}) => ({
-  ruleId,
-  chainCode: 'STANDARD',
-  seq,
-  stepName: `Step ${seq}`,
-  approverSource: 'ROLE',
-  roleCode: 'APPROVER_FIN_MGR',
-  conditionType: 'ALWAYS',
-  conditionAmountSar: null,
-  isAuditStep: false,
-  active: true,
-  version: 1,
-  ...more,
-})
-const audited = (ruleId, seq) => step(ruleId, seq, { roleCode: 'ACCOUNTANT', isAuditStep: true })
-const chain = [step(1, 1), step(2, 2), audited(3, 3)]
-
-test('a step round-trips and clears what does not apply', () => {
-  const rule = step(4, 5, { conditionType: 'TOTAL_GT', conditionAmountSar: '5000.00' })
-  const body = chains.ruleBody(chains.ruleDraft(rule), { rule })
-  assert.deepEqual(schemas.approvalRuleUpdateSchema.parse(body), {
-    seq: 5,
-    stepName: 'Step 5',
-    approverSource: 'ROLE',
-    roleCode: 'APPROVER_FIN_MGR',
-    conditionType: 'TOTAL_GT',
-    conditionAmountSar: '5000.00',
-    isAuditStep: false,
-    active: true,
-    version: 1,
-  })
-  const manager = { ...chains.ruleDraft(audited(3, 3)), approverSource: 'SUPERVISOR' }
-  const cleared = chains.ruleBody(manager, { chainCode: 'STANDARD' })
-  assert.deepEqual([cleared.roleCode, cleared.isAuditStep], [null, false])
-  schemas.approvalRuleCreateSchema.parse(cleared)
-})
-
-test('chain checks: order, one audit step, audit last, one active step', () => {
-  const check = (values, rule) =>
-    chains.ruleProblems(
-      { ...chains.ruleDraft(rule, chain), stepName: 'X', ...values },
-      {
-        rule,
-        steps: chain,
-      },
-    )
-  assert.match(check({ seq: '2' }).seq, /already exists/)
-  assert.match(check({ seq: '4' }).seq, /higher number first/)
-  assert.match(
-    check({ seq: '4', roleCode: 'ACCOUNTANT', isAuditStep: true }).isAuditStep,
-    /only one audit/,
-  )
-  assert.match(check({ seq: '1' }, chain[2]).seq, /already exists/)
-  assert.deepEqual(check({ seq: '9' }, chain[2]), {})
-  assert.deepEqual(check({ active: false }, chain[0]), {})
-  assert.match(
-    chains.ruleProblems(
-      { ...chains.ruleDraft(chain[0]), active: false },
-      { rule: chain[0], steps: [chain[0]] },
-    ).active,
-    /at least one active/,
-  )
-  // A new step goes before the audit when a number is free there, otherwise to the end.
-  assert.equal(chains.ruleDraft(null, chain).seq, '4')
-  assert.equal(chains.ruleDraft(null, [step(1, 1), audited(3, 9)]).seq, '8')
-  assert.equal(chains.ruleDraft(null, []).seq, '1')
-})
-
-test('a step without an amount shows the CEO threshold it uses', () => {
-  const rule = { conditionType: 'TOTAL_GT', conditionAmountSar: null }
-  assert.equal(chains.whenText(rule, '5000'), 'Total above the CEO threshold option (SAR 5,000.00)')
-  assert.equal(chains.whenText({ conditionType: 'ALWAYS' }), 'Always')
-})
-
 /* ---- audit rules ---- */
 
 test('audit rule parameters: SAR, percent or none', () => {
@@ -248,7 +166,7 @@ test('audit rule parameters: SAR, percent or none', () => {
 
 /* ---- options ---- */
 
-test('every stored option is shown exactly once, unknown ones under General', () => {
+test('every stored option is shown exactly once, unknown ones under General, replaced ones not', () => {
   const rows = [
     ...SYSTEM_OPTIONS,
     { optionKey: 'NEW_ONE', businessUnit: '*', valueType: 'STRING', description: 'Something new' },
@@ -258,7 +176,14 @@ test('every stored option is shown exactly once, unknown ones under General', ()
     ...groups.flatMap((group) => group.rows),
     ...options.unitTable(rows).flatMap((line) => line.cells.filter(Boolean)),
   ].map(options.optionId)
-  same(shown, rows.map(options.optionId))
+  same(shown, rows.filter((row) => !options.REPLACED.includes(row.optionKey)).map(options.optionId))
+  assert.deepEqual(
+    options.optionGroups([
+      { optionKey: 'CEO_THRESHOLD_SAR', businessUnit: '*', valueType: 'NUMBER', optionValue: '1' },
+    ]),
+    [],
+    'a row left from before the workflow is not a setting any more',
+  )
   assert.ok(groups[0].rows.some((row) => row.optionKey === 'NEW_ONE'))
   assert.equal(options.describeOption(rows.at(-1)).label, 'Something new')
 })
@@ -272,57 +197,6 @@ test('the stored option values pass the page check and the server check', () => 
   const trips = SYSTEM_OPTIONS.find((row) => row.optionKey === 'TRIP_ABSENCE_TYPES')
   assert.ok(options.optionProblem(vat, 'x'))
   assert.ok(options.optionProblem(trips, 'Business Trip'))
-})
-
-/* ---- roles and scope ---- */
-
-test('role holders: current first, main before backup, ended only on request', () => {
-  const row = (fullName, more = {}) => ({
-    roleCode: 'ACCOUNTANT',
-    fullName,
-    isBackup: false,
-    current: true,
-    startDate: '2026-01-01',
-    endDate: null,
-    ...more,
-  })
-  const list = [
-    row('Zed', { isBackup: true }),
-    row('Later', { current: false, startDate: '2027-01-01' }),
-    row('Gone', { current: false, endDate: '2026-05-01' }),
-    row('Amal'),
-    row('Other', { roleCode: 'APPROVER_CEO' }),
-  ]
-  const names = (showEnded) =>
-    roles
-      .holdersOf(list, 'ACCOUNTANT', { today: '2026-10-23', showEnded })
-      .map((holder) => holder.fullName)
-  assert.deepEqual(names(false), ['Amal', 'Zed', 'Later'])
-  assert.deepEqual(names(true), ['Amal', 'Zed', 'Later', 'Gone'])
-})
-
-test('role and scope requests pass the server schemas', () => {
-  const values = {
-    person: { personId: 300 },
-    roleCode: 'ACCOUNTANT',
-    businessUnit: '',
-    isBackup: true,
-    startDate: '2026-10-23',
-    endDate: '',
-  }
-  assert.deepEqual(roles.assignProblems(values), {})
-  const parsed = schemas.roleAssignmentCreateSchema.parse(roles.assignBody(values))
-  assert.deepEqual([parsed.businessUnit, parsed.endDate], [null, null])
-  assert.ok(roles.assignProblems({ ...values, endDate: '2026-10-01' }).endDate)
-  assert.ok(roles.assignProblems({ ...values, person: null }).personId)
-  // Covering every unit is a choice, never the preset.
-  assert.ok(roles.scopeProblems({ person: { personId: 300 }, businessUnit: '' }).businessUnit)
-  assert.deepEqual(
-    schemas.buScopeCreateSchema.parse(
-      roles.scopeBody({ person: { personId: 300 }, businessUnit: roles.EVERY_UNIT }),
-    ),
-    { personId: 300, businessUnit: null },
-  )
 })
 
 /* ---- history ---- */
@@ -340,16 +214,6 @@ test('history says what changed in words', () => {
   ])
   assert.equal(history.recordText(entry), 'Meals (MEALS)')
   assert.equal(history.actionOf(entry), 'CHANGED')
-  const people = new Map([[300, 'Omar Al-Shehri']])
-  const scope = {
-    tableName: 'EH_USER_BU_SCOPE',
-    rowKey: '7',
-    oldJson: { personId: 300, businessUnit: null },
-    newJson: null,
-  }
-  assert.equal(history.actionOf(scope), 'REMOVED')
-  assert.equal(history.recordText(scope, people), 'Omar Al-Shehri, All business units')
-  assert.equal(history.recordText(scope), 'Person 300, All business units')
   assert.equal(
     history.recordText({
       tableName: 'EH_SYSTEM_OPTIONS',
@@ -359,4 +223,32 @@ test('history says what changed in words', () => {
     }),
     'Input VAT, PKG',
   )
+})
+
+test('changes to the settings that are gone can still be read', () => {
+  const scope = {
+    tableName: 'EH_USER_BU_SCOPE',
+    rowKey: '7',
+    oldJson: { personId: 300, businessUnit: null },
+    newJson: null,
+  }
+  assert.equal(history.actionOf(scope), 'REMOVED')
+  assert.equal(history.recordText(scope), 'Person 300, All business units')
+  assert.equal(history.tableLabel('EH_USER_BU_SCOPE'), 'Business-unit scope')
+  const role = {
+    tableName: 'EH_ROLE_ASSIGNMENTS',
+    rowKey: '3',
+    oldJson: null,
+    newJson: { personId: 300, roleCode: 'ACCOUNTANT', startDate: '2026-01-01', isBackup: 'Y' },
+  }
+  assert.equal(history.recordText(role), 'Person 300, Accountant')
+  assert.ok(history.changeLines(role).includes('Start date: None to 1 Jan 2026'))
+  const rule = {
+    tableName: 'EH_APPROVAL_RULES',
+    rowKey: '4',
+    oldJson: { chainCode: 'CEO_CLAIMANT', stepName: 'Finance', approverSource: 'SUPERVISOR' },
+    newJson: { chainCode: 'CEO_CLAIMANT', stepName: 'Finance', approverSource: 'ROLE' },
+  }
+  assert.equal(history.recordText(rule), "Finance, the CEO's own claims")
+  assert.deepEqual(history.changeLines(rule), ['Approver: Line manager to Role holder'])
 })

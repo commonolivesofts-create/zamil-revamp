@@ -6,6 +6,7 @@ import EhPage from '../../components/EhPage.jsx'
 import { useExpenseHub } from '../../ExpenseHubContext.js'
 import { PERMISSIONS } from '../../ehRules.js'
 import { setupService } from '../../services/setupService.js'
+import ApprovalRouting from './ApprovalRouting.jsx'
 import OptionRow, { UnitValue } from './OptionRow.jsx'
 import { ViewOnly } from './SetupBits.jsx'
 import { describeOption, optionGroups, optionId, unitTable } from './optionModel.js'
@@ -15,7 +16,7 @@ export default function EhOptionsPage() {
   return (
     <EhPage
       title="Expense options"
-      subtitle="VAT, exchange rates, approvals, and how Expense Hub works with Oracle Fusion."
+      subtitle="VAT, exchange rates, and how Expense Hub works with Oracle Fusion."
       skeleton="split"
     >
       <Options />
@@ -106,6 +107,7 @@ function Options() {
                 </table>
               </ThCard>
             )}
+            <ApprovalRouting />
           </div>
         )
       }}

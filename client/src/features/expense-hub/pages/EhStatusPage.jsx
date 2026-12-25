@@ -4,7 +4,7 @@ import EmptyState from '@/components/feedback/EmptyState.jsx'
 import { ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import EhPage from '../components/EhPage.jsx'
-import { EhPill, StageTrack, StatusPill } from '../components/EhBits.jsx'
+import { StageTrack, StatusPill } from '../components/EhBits.jsx'
 import { fmtDate, fmtMoney, holderText, plural, reportTitle } from '../ehFormat.js'
 import { isOpenReport } from '../ehRules.js'
 import { EH_PATHS } from '../expenseHubPaths.js'
@@ -14,10 +14,8 @@ const loadOpen = (signal) =>
   claimsService.reports(signal).then((reports) => reports.filter(isOpenReport))
 
 const nextLine = (report) => {
-  if (report.infoRequested)
-    return 'The approver asked you for more information. Open the report to reply.'
   if (report.status === 'REJECTED') return 'Rejected. Open the report to read why and correct it.'
-  if (report.currentStep) return holderText(report.currentStep)
+  if (report.waitingOn) return holderText(report.waitingOn)
   if (report.status === 'READY_FOR_PAYMENT') return 'With Finance, to be sent to Oracle Fusion.'
   if (report.status === 'INVOICED') return 'Invoiced in Oracle Fusion, waiting for payment.'
   return ''
@@ -78,7 +76,6 @@ function OpenReports() {
                   <b>{fmtMoney(report.netPayableSar)}</b>
                   <span>
                     <StatusPill status={report.status} />
-                    {report.infoRequested && <EhPill tone="warn">Information requested</EhPill>}
                   </span>
                 </div>
               </div>

@@ -8,34 +8,6 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.eh-su-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.eh-su-bar .zrv-hr-rp-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.eh-su-is-off :is(b, small, .eh-su-steps__when, .th-ds-person__av) {
-  color: var(--muted);
-  font-weight: 500;
-}
-.eh-su-own {
-  color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.eh-su-none {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
 /* Cards of very different heights in balanced columns. */
 .eh-su-cols {
   columns: 2 460px;
@@ -61,10 +33,6 @@
   .zrv-hr--eh-su-types .eh-su-pills {
     flex-wrap: nowrap;
   }
-}
-/* The employee picker draws its list in <body> with an inline z-index below any dialog. */
-body:has(.zrv-dialog .att-form) > .zrv-hr-combo__list {
-  z-index: 20010 !important;
 }
 @keyframes eh-su-spin {
   to {
@@ -254,10 +222,8 @@ body:has(.zrv-dialog .att-form) > .zrv-hr-combo__list {
   font-variant-numeric: tabular-nums;
 }
 
-/* Approval chains */
-.eh-su-steps,
+/* Audit rules, jobs, interfaces and requirements */
 .eh-su-rules,
-.eh-su-people,
 .eh-su-jobs,
 .eh-su-links,
 .eh-su-reqs {
@@ -266,54 +232,6 @@ body:has(.zrv-dialog .att-form) > .zrv-hr-combo__list {
   padding: 0;
   list-style: none;
 }
-.eh-su-steps > li {
-  position: relative;
-  display: grid;
-  grid-template-columns: 32px minmax(180px, 1.2fr) minmax(150px, 1fr) 170px 46px;
-  align-items: center;
-  gap: 8px 16px;
-  padding: 11px 0;
-}
-/* The line that joins one step to the next. */
-.eh-su-steps > li:not(:last-child)::before {
-  content: '';
-  position: absolute;
-  top: calc(50% + 18px);
-  left: 15.5px;
-  width: 1px;
-  height: calc(100% - 36px);
-  background: var(--line-strong);
-}
-.eh-su-steps__n {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--line-strong);
-  border-radius: 50%;
-  background: var(--surface-solid);
-  font-size: 13px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.eh-su-is-off .eh-su-steps__n {
-  border-style: dashed;
-  color: var(--muted);
-}
-.eh-su-steps__what {
-  display: grid;
-  min-width: 0;
-}
-.eh-su-steps__what b {
-  font-size: 14px;
-}
-.eh-su-steps__what small,
-.eh-su-steps__when {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-/* Audit rules */
 .eh-su-rules {
   padding: 4px 20px;
 }
@@ -346,33 +264,6 @@ body:has(.zrv-dialog .att-form) > .zrv-hr-combo__list {
 /* Keeps its place, so a row does not move when Save appears. */
 .eh-su-is-idle {
   visibility: hidden;
-}
-
-/* Role holders and scopes */
-.eh-su-people > li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 10px 0;
-}
-.eh-su-people > li + li {
-  border-top: 1px solid var(--line);
-}
-.eh-su-people .th-ds-person {
-  flex: 1 1 200px;
-  min-width: 0;
-}
-.eh-su-unit {
-  font-size: 13.5px;
-}
-.eh-su-people--wide .eh-su-unit {
-  flex: 0 1 180px;
-}
-.eh-su-people--wide :is(.eh-su-own, .eh-linkbtn) {
-  flex: 0 0 72px;
-  justify-content: flex-end;
-  text-align: end;
 }
 
 /* History */
@@ -599,19 +490,6 @@ body:has(.zrv-dialog .att-form) > .zrv-hr-combo__list {
 }
 
 @media (max-width: 1100px) {
-  .eh-su-steps > li {
-    grid-template-columns: 32px minmax(0, 1fr) auto;
-  }
-  .eh-su-steps > li::before {
-    display: none;
-  }
-  .eh-su-steps :is(.eh-su-steps__when, .eh-su-pills) {
-    grid-column: 2;
-  }
-  .eh-su-steps .zrv-ir-btn {
-    grid-column: 3;
-    grid-row: 1;
-  }
   .eh-su-jobs > li {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px 16px;
@@ -674,21 +552,6 @@ body:has(.zrv-dialog .att-form) > .zrv-hr-combo__list {
     grid-template-columns: minmax(0, 1fr);
     align-content: center;
     gap: 2px;
-  }
-  .eh-su-people > li {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .eh-su-people :is(.eh-su-pills, .eh-su-unit) {
-    grid-column: 1;
-    grid-row: 2;
-    padding-inline-start: 42px;
-  }
-  .eh-su-people :is(.eh-linkbtn, .eh-su-own) {
-    grid-column: 2;
-    grid-row: 1;
-    min-height: 40px;
-    align-content: center;
   }
   .eh-su-rules form {
     display: grid;

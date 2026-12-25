@@ -1,48 +1,47 @@
+// The demo people of the mock HCM fixture (memory mode and tests). What each may do comes from
+// Security Administration, as for real employees.
 export const DEMO_USERS = [
   {
     personNumber: '1001',
     persona: 'CEO',
     businessUnit: 'AAP',
-    scenario: 'CEO approvals; own claims go Finance Manager → HR → Accountant (D-37)',
+    scenario: 'Top of the company: no line manager',
   },
   {
     personNumber: '1002',
     persona: 'Finance Manager',
     businessUnit: 'AAP',
-    scenario: 'Finance Manager step, all BUs; own claim skips to supervisor (D-34)',
+    scenario: 'Finance Manager, all business units',
   },
   {
     personNumber: '1003',
     persona: 'HR Manager · AAP/PKG',
     businessUnit: 'AAP',
-    scenario: 'HR step for AAP and PKG; backup for APP',
+    scenario: 'HR for AAP and PKG',
   },
   {
     personNumber: '1004',
     persona: 'HR Manager · APP',
     businessUnit: 'APP',
-    scenario: 'HR step for APP; backup for AAP and PKG',
+    scenario: 'HR for APP',
   },
   {
     personNumber: '1005',
     persona: 'Accountant · AAP/APP',
     businessUnit: 'AAP',
-    scenario: 'Audit step (OQ-03) for AAP and APP',
-    roles: ['ACCOUNTANT'],
+    scenario: 'Audits claims of AAP and APP',
   },
   {
     personNumber: '1006',
     persona: 'Accountant · PKG',
     businessUnit: 'PKG',
-    scenario: 'Audit step for PKG; backup for AAP and APP',
-    roles: ['ACCOUNTANT'],
+    scenario: 'Audits claims of PKG',
   },
   {
     personNumber: '1007',
     persona: 'Finance AP',
     businessUnit: 'AAP',
     scenario: 'Send to Payables, Quick Pay queue',
-    roles: ['FINANCE_AP'],
   },
   {
     personNumber: '1008',
@@ -55,13 +54,12 @@ export const DEMO_USERS = [
     persona: 'System Admin',
     businessUnit: 'AAP',
     scenario: 'Setup screens, integration monitor',
-    roles: ['ADMIN'],
   },
   {
     personNumber: '1010',
     persona: 'Line Manager · AAP',
     businessUnit: 'AAP',
-    scenario: 'Approves 1011 and 1012',
+    scenario: 'Line manager of 1011 and 1012',
   },
   {
     personNumber: '1011',
@@ -79,7 +77,7 @@ export const DEMO_USERS = [
     personNumber: '1013',
     persona: 'Line Manager · PKG',
     businessUnit: 'PKG',
-    scenario: 'Approves 1014; domestic trip',
+    scenario: 'Line manager of 1014; domestic trip',
   },
   {
     personNumber: '1014',
@@ -97,6 +95,6 @@ export const DEMO_USERS = [
     personNumber: '1016',
     persona: 'Employee · no manager',
     businessUnit: 'APP',
-    scenario: 'No supervisor in HCM → submit blocked (FR-APR-08)',
+    scenario: 'No supervisor in HCM',
   },
 ];

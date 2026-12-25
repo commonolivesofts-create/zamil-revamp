@@ -43,23 +43,6 @@ export function systemOptionDto(row) {
   };
 }
 
-export function approvalRuleDto(row) {
-  return {
-    ruleId: row.ruleId,
-    chainCode: row.chainCode,
-    seq: row.seq,
-    stepName: row.stepName,
-    approverSource: row.approverSource,
-    roleCode: row.roleCode,
-    conditionType: row.conditionType,
-    conditionAmountSar: sarOut(row.conditionAmountSar),
-    isAuditStep: bool(row.isAuditStep),
-    active: bool(row.active),
-    version: row.version,
-    updatedAt: row.updatedAt,
-  };
-}
-
 export function auditRuleDto(row) {
   return {
     ruleCode: row.ruleCode,
@@ -67,36 +50,5 @@ export function auditRuleDto(row) {
     active: bool(row.active),
     version: row.version,
     updatedAt: row.updatedAt,
-  };
-}
-
-export function isCurrent(row, today) {
-  return row.startDate <= today && (row.endDate === null || row.endDate >= today);
-}
-
-export function buScopeDto(row, employee) {
-  return {
-    scopeId: row.scopeId,
-    personId: row.personId,
-    personNumber: employee?.personNumber ?? '?',
-    fullName: employee?.fullName ?? `Person ${row.personId}`,
-    businessUnit: row.businessUnit === null ? null : normalizeBusinessUnit(row.businessUnit),
-    createdAt: row.createdAt,
-  };
-}
-
-export function roleAssignmentDto(row, employee, today) {
-  return {
-    assignmentId: row.assignmentId,
-    personId: row.personId,
-    personNumber: employee?.personNumber ?? '?',
-    fullName: employee?.fullName ?? `Person ${row.personId}`,
-    roleCode: row.roleCode,
-    businessUnit: row.businessUnit === null ? null : normalizeBusinessUnit(row.businessUnit),
-    isBackup: bool(row.isBackup),
-    startDate: row.startDate,
-    endDate: row.endDate,
-    current: isCurrent(row, today),
-    version: row.version,
   };
 }

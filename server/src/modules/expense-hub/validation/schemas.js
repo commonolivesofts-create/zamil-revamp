@@ -1,15 +1,10 @@
 // Every request body and query of the ExpenseHub API. Category- and policy-specific rules live in
 // shared/policy/engine.js; these only guard the shape, sizes and value lists.
 import Joi from 'joi';
-import { APPROVER_ROLES } from '../shared/access.js';
 import { EXPENSE_TYPE_ICONS, SETUP_TABLES } from '../shared/constants.js';
 import {
-  APPROVAL_CHAINS,
-  APPROVER_SOURCES,
-  ASSIGNABLE_ROLES,
   BUSINESS_UNITS,
   COA_SEGMENTS,
-  CONDITION_TYPES,
   EXPENSE_CATEGORIES,
   EXPENSE_UNITS,
   INTERFACE_CODES,
@@ -72,7 +67,7 @@ export const expenseUpdateSchema = schema(expenseObject({ version: version() }))
 /** Dry run (POST /expenses/validate); expenseId = the expense being edited. */
 export const expenseValidateSchema = schema(expenseObject({ expenseId: id().allow(null) }));
 
-// ─── Reports, approvals, audit (API §5–7) ───────────────────────────────────
+// ─── Reports and audit (API §5, §7) ─── ───────────────────────────────────
 
 const purpose = () => {
   const message = 'Enter the business purpose (at least 3 characters)';
@@ -87,16 +82,11 @@ const expenseIds = () =>
 export const reportCreateSchema = schema(
   Joi.object({ purpose: purpose(), expenseIds: expenseIds().required() }),
 );
-/** DRAFT: purpose and the full set of lines. Info requested (OQ-06): purpose only. */
+/** The purpose, and the full set of lines when they change. */
 export const reportUpdateSchema = schema(
   Joi.object({ purpose: purpose(), expenseIds: expenseIds(), version: version() }),
 );
 export const reportVersionSchema = schema(Joi.object({ version: version() }));
-export const approveSchema = schema(
-  Joi.object({ comment: Joi.string().trim().allow('').max(1000) }),
-);
-/** Reject / request info / reply: a comment is mandatory (FR-APR-04). */
-export const reasonSchema = schema(Joi.object({ comment: requiredText(1000, 'Enter a reason') }));
 export const reportListQuerySchema = schema(Joi.object({ status: oneOf(REPORT_STATUSES) }));
 /** FR-AUD-04: 0 = disallow; never above the claimed amount; a reason is mandatory. */
 export const lineAdjustSchema = schema(
@@ -118,7 +108,6 @@ export const excludeSchema = schema(Joi.object({ reason: requiredText(500, 'Ente
 // ─── Reference data (API §3) ────────────────────────────────────────────────
 
 const search = () => Joi.string().trim().allow('').max(60);
-export const employeeRefQuerySchema = schema(Joi.object({ q: search(), limit: limit(50) }));
 export const coaQuerySchema = schema(
   Joi.object({
     segment: oneOf(COA_SEGMENTS).required(),
@@ -187,38 +176,6 @@ export const systemOptionUpdateSchema = schema(
   }),
 );
 
-const approvalRuleFields = {
-  seq: number().integer().min(1).max(99).required(),
-  stepName: requiredText(60, 'Enter a step name'),
-  approverSource: oneOf(APPROVER_SOURCES).required(),
-  roleCode: nullable(oneOf(APPROVER_ROLES)),
-  conditionType: oneOf(CONDITION_TYPES).required(),
-  /** TOTAL_GT only; null = system option CEO_THRESHOLD_SAR (FR-APR-02). */
-  conditionAmountSar: nullable(sarAmount()),
-  isAuditStep: bool().required(),
-  active: bool().required(),
-};
-function checkRule(v) {
-  const problems = [];
-  if (v.approverSource === 'ROLE' && !v.roleCode)
-    problems.push(['roleCode', 'Choose the role that approves']);
-  if (v.approverSource !== 'ROLE' && v.roleCode)
-    problems.push(['roleCode', 'Line-manager steps have no role']);
-  if (v.conditionType === 'ALWAYS' && v.conditionAmountSar)
-    problems.push(['conditionAmountSar', 'Only "total above" steps have an amount']);
-  // OQ-03: the audit is the Accountant's step.
-  if (v.isAuditStep && v.roleCode !== 'ACCOUNTANT')
-    problems.push(['isAuditStep', 'Only the Accountant step can be the audit']);
-  return problems;
-}
-export const approvalRuleCreateSchema = schema(
-  Joi.object({ ...approvalRuleFields, chainCode: oneOf(APPROVAL_CHAINS).required() }),
-  checkRule,
-);
-export const approvalRuleUpdateSchema = schema(
-  Joi.object({ ...approvalRuleFields, version: version() }),
-  checkRule,
-);
 export const auditRuleUpdateSchema = schema(
   Joi.object({
     paramNumber: nullable(number().min(0).max(1_000_000)),
@@ -227,23 +184,6 @@ export const auditRuleUpdateSchema = schema(
   }),
 );
 
-export const roleAssignmentCreateSchema = schema(
-  Joi.object({
-    personId: id().required(),
-    roleCode: oneOf(ASSIGNABLE_ROLES).required(),
-    businessUnit: nullable(oneOf(BUSINESS_UNITS)),
-    isBackup: bool().required(),
-    startDate: isoDate().required(),
-    endDate: nullable(isoDate()),
-  }),
-  (v) =>
-    v.endDate !== null && v.startDate > v.endDate
-      ? [['endDate', 'The end date is before the start date']]
-      : [],
-);
-export const buScopeCreateSchema = schema(
-  Joi.object({ personId: id().required(), businessUnit: nullable(oneOf(BUSINESS_UNITS)) }),
-);
 export const setupHistoryQuerySchema = schema(
   Joi.object({ table: oneOf(SETUP_TABLES), limit: limit(500) }),
 );

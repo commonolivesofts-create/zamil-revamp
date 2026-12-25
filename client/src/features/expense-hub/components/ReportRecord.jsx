@@ -8,6 +8,10 @@ import {
   DetailSection,
   DetailSkeleton,
 } from '@/features/hr/recruitment/shared/components/ReportDrawer.jsx'
+import { describeFailure } from '@/features/security-administration/adminFeedback.js'
+import { ApiError } from '@/services/api/apiClient.js'
+import { PATHS as WF2_PATHS } from '@/features/workflow-manager-v2/wf2Model.js'
+import { REQUEST_STATUS_LABELS } from '@/features/workflow-manager-v2/wf2RuntimeModel.js'
 import { useExpenseHub } from '../ExpenseHubContext.js'
 import {
   CONTACT_LABEL,
@@ -19,32 +23,54 @@ import {
   plural,
   reportTitle,
 } from '../ehFormat.js'
+import { PERMISSIONS } from '../ehRules.js'
 import { EH_PATHS } from '../expenseHubPaths.js'
+import { latestRound, roundSummary, sentBack } from '../reportModel.js'
 import { claimsService } from '../services/claimsService.js'
+import { requestActions } from '../services/requestActions.js'
+import { useCanOpen } from '../useCanOpen.js'
 import AccountingPreview from './AccountingPreview.jsx'
 import AddExpensesDialog from './AddExpensesDialog.jsx'
-import { EhNote, EhPill, StageTrack, StatusPill } from './EhBits.jsx'
+import { ApprovalTimeline, HistoryList } from './ApprovalTimeline.jsx'
+import { EhNote, StageTrack, StatusPill } from './EhBits.jsx'
 import { EhConfirm, ReasonDialog } from './EhDialogs.jsx'
 import ReportLines from './ReportLines.jsx'
-import { HistoryList, StepTimeline } from './StepTimeline.jsx'
+import WaitingForYou from './WaitingForYou.jsx'
 
 const LOADING = Object.freeze([
   { title: 'Expense report', icon: 'file-text', columns: 2, rows: 2 },
   { title: 'Expenses', icon: 'receipt', tone: 'mint', columns: 1, rows: 3 },
   { title: 'Approval steps', icon: 'route', tone: 'amber', columns: 1, rows: 3 },
 ])
+// Submitting is refused for a reason only an administrator can remove: it stays on the page.
+const ROUTE_REFUSALS = Object.freeze({
+  APPROVAL_NOT_LIVE:
+    'Approvals for expense reports are not switched on yet. Your administrator does this in Workflow Manager V2.',
+  WORKFLOW_CANNOT_START:
+    'The approval route could not be worked out, so the report is still a draft. Show your administrator this message.',
+})
+/** The toast says it in one line: the reasons stay on the report, where they can be read again. */
+const shortRefusal = (error) => {
+  if (!ROUTE_REFUSALS[error?.code]) throw error
+  throw Object.assign(
+    new ApiError('The report was not submitted. The reason is shown on the report.', {
+      code: error.code,
+      status: error.status,
+    }),
+    { cause: error },
+  )
+}
 const NOT_FOUND = 'This report does not exist, or you do not have access to it.'
 
 /**
  * One expense report in full, with every action the signed-in person has on it: figures, progress,
  * expenses with their receipts, approval steps, accounting preview and history. Used in the
  * report drawer (`layout="drawer"`, one column) and on the report page (`layout="page"`).
+ * Someone whose decision it waits for is led to the approval request or to the audit.
  *
  * `onChanged(report)` after a change (lists reload), `onGone()` after the draft was deleted.
- * `decision(report, reload)`: what an approver may do here; the approvals page passes its own
- * buttons. Without it an approver or accountant gets a link to that page.
  */
-export default function ReportRecord({ reportId, layout = 'page', onChanged, onGone, decision }) {
+export default function ReportRecord({ reportId, layout = 'page', onChanged, onGone }) {
   const report = useResource(`expense-hub:report:${reportId}`, (signal) =>
     claimsService.report(reportId, signal),
   )
@@ -63,18 +89,18 @@ export default function ReportRecord({ reportId, layout = 'page', onChanged, onG
           reload={report.reload}
           onChanged={onChanged}
           onGone={onGone}
-          decision={decision}
         />
       )}
     </ResourceState>
   )
 }
 
-function Record({ report, layout, reload, onChanged, onGone, decision }) {
-  const { me } = useExpenseHub()
+function Record({ report, layout, reload, onChanged, onGone }) {
+  const { me, units } = useExpenseHub()
+  const canOpen = useCanOpen()
   const action = useAdminAction()
   const [dialog, setDialog] = useState(null)
-  const [refused, setRefused] = useState(false)
+  const [refusal, setRefusal] = useState(null)
   const { permissions: may } = report
   const lineIds = report.lines.map((line) => line.expenseId)
   const own = report.claimant.personId === me.user.personId
@@ -82,7 +108,7 @@ function Record({ report, layout, reload, onChanged, onGone, decision }) {
 
   const finish = () => {
     setDialog(null)
-    setRefused(false)
+    setRefusal(null)
     reload()
     onChanged?.(report)
   }
@@ -103,12 +129,27 @@ function Record({ report, layout, reload, onChanged, onGone, decision }) {
     )
   const submit = async () => {
     const outcome = await run(
-      () => claimsService.submitReport(report.reportId, report.version),
+      () => claimsService.submitReport(report.reportId, report.version).catch(shortRefusal),
       'Submitted for approval.',
     )
-    // The refusal lists live on data this page already has: the profile and the report's lines.
-    if (['PREREQUISITE_MISSING', 'POLICY_BLOCK'].includes(outcome.error?.code)) {
-      setRefused(true)
+    if (outcome.status !== 'failed') return
+    // Kept beside the report: what is missing also shows in lists this page already has (the
+    // profile's checks and the report's lines), which are read again.
+    const { message, details } = describeFailure(outcome.error?.cause ?? outcome.error)
+    setRefusal({
+      code: outcome.error?.code,
+      details: [...new Set(details.length ? details : [message])],
+    })
+    reload()
+  }
+  const withdraw = async (reason) => {
+    const outcome = await run(
+      () => requestActions.withdraw(report.workflow.current, reason),
+      'Report withdrawn. It is a draft again.',
+    )
+    // Refused: an approver was faster, so the page shows what happened instead.
+    if (outcome.status === 'failed') {
+      setDialog(null)
       reload()
     }
   }
@@ -119,10 +160,14 @@ function Record({ report, layout, reload, onChanged, onGone, decision }) {
     if (outcome.status === 'success') onGone?.()
   }
 
-  const question =
-    report.infoRequested && report.history.find((entry) => entry.action === 'INFO_REQUESTED')
-  const rejection =
-    report.status === 'REJECTED' && report.history.find((entry) => entry.action === 'REJECTED')
+  const back = sentBack(report)
+  const refusedRoute = ROUTE_REFUSALS[refusal?.code]
+  const mayWithdraw = may.canWithdraw && canOpen(WF2_PATHS.worklist)
+  // An accountant may look at an audit that waits for someone else.
+  const seesAudit =
+    !may.canAudit &&
+    report.status === 'PENDING_AUDIT' &&
+    units(PERMISSIONS.AUDIT_MANAGE).includes(report.businessUnit)
   const missing = may.canSubmit && own ? me.prerequisites.checks.filter((check) => !check.ok) : []
   const blocked = may.canSubmit
     ? report.lines.filter((line) =>
@@ -132,29 +177,33 @@ function Record({ report, layout, reload, onChanged, onGone, decision }) {
 
   const notes = (
     <>
-      {question && (
+      {back && (
         <EhNote
-          icon="message-circle-question"
-          tone="warn"
-          title={`${question.actorName ?? 'The approver'} asked for more information`}
+          icon={back.outcome === 'REJECTED' ? 'circle-x' : 'undo-2'}
+          tone={back.outcome === 'REJECTED' ? 'bad' : 'warn'}
+          title={`${back.outcome === 'REJECTED' ? 'Rejected' : 'Sent back for correction'} by ${back.name} (${back.levelName})`}
         >
-          <p>{question.comment}</p>
-          {may.canReplyInfo && (
-            <p>Reply here. You can also edit an expense to add a receipt or its justification.</p>
+          {back.comment && <p>{back.comment}</p>}
+        </EhNote>
+      )}
+      {(refusedRoute || (may.canSubmit && !report.workflow.live)) && (
+        <EhNote
+          icon="workflow"
+          tone={refusedRoute ? 'bad' : 'warn'}
+          title={refusedRoute ? 'The report was not submitted' : 'You cannot submit yet'}
+        >
+          <p>{refusedRoute ?? ROUTE_REFUSALS.APPROVAL_NOT_LIVE}</p>
+          {refusal?.code === 'WORKFLOW_CANNOT_START' && (
+            <ul>
+              {refusal.details.map((detail) => (
+                <li key={detail}>{detail}</li>
+              ))}
+            </ul>
           )}
         </EhNote>
       )}
-      {rejection && (
-        <EhNote
-          icon="circle-x"
-          tone="bad"
-          title={`Rejected by ${rejection.actorName ?? 'the approver'}${rejection.stepName ? ` (${rejection.stepName})` : ''}`}
-        >
-          <p>{rejection.comment}</p>
-        </EhNote>
-      )}
       {missing.length > 0 && (
-        <EhNote icon="shield-alert" tone={refused ? 'bad' : 'warn'} title="You cannot submit yet">
+        <EhNote icon="shield-alert" tone={refusal ? 'bad' : 'warn'} title="You cannot submit yet">
           <ul>
             {missing.map((check) => (
               <li key={check.code}>
@@ -197,11 +246,10 @@ function Record({ report, layout, reload, onChanged, onGone, decision }) {
         </span>
         <span className="eh-figure__pills">
           <StatusPill status={report.status} />
-          {report.infoRequested && <EhPill tone="warn">Information requested</EhPill>}
         </span>
       </div>
       {report.status !== 'DRAFT' && (
-        <StageTrack status={report.status} holder={holderText(report.currentStep)} />
+        <StageTrack status={report.status} holder={holderText(report.waitingOn)} />
       )}
       <DetailFacts
         facts={[
@@ -252,16 +300,6 @@ function Record({ report, layout, reload, onChanged, onGone, decision }) {
           {action.pending ? 'Working…' : 'Submit for approval'}
         </button>
       )}
-      {may.canReplyInfo && (
-        <button
-          type="button"
-          className="zrv-ir-btn zrv-ir-btn--primary"
-          onClick={() => setDialog('reply')}
-        >
-          <OrvexaIcon name="reply" size={16} />
-          Reply
-        </button>
-      )}
       {may.canCorrect && (
         <button
           type="button"
@@ -278,21 +316,10 @@ function Record({ report, layout, reload, onChanged, onGone, decision }) {
           Correct and resubmit
         </button>
       )}
-      {decision
-        ? decision(report, finish)
-        : may.actionableStepId !== null && (
-            <Link
-              className="zrv-ir-btn zrv-ir-btn--primary"
-              to={EH_PATHS.approval(report.reportId)}
-            >
-              <OrvexaIcon name="clipboard-check" size={16} />
-              Open in Expense approvals
-            </Link>
-          )}
-      {may.canAudit && (
+      {seesAudit && (
         <Link className="zrv-ir-btn" to={EH_PATHS.auditReport(report.reportId)}>
           <OrvexaIcon name="shield-check" size={16} />
-          Open audit
+          Open the audit
         </Link>
       )}
       {may.canEditPurpose && (
@@ -301,7 +328,7 @@ function Record({ report, layout, reload, onChanged, onGone, decision }) {
           Edit purpose
         </button>
       )}
-      {may.canWithdraw && (
+      {mayWithdraw && (
         <button type="button" className="zrv-ir-btn" onClick={() => setDialog('withdraw')}>
           <OrvexaIcon name="undo-2" size={16} />
           Withdraw
@@ -323,6 +350,11 @@ function Record({ report, layout, reload, onChanged, onGone, decision }) {
           Open report page
         </Link>
       )}
+      {may.canWithdraw && !mayWithdraw && (
+        <p className="eh-quiet">
+          To withdraw this report you need access to My approvals. Ask your administrator for it.
+        </p>
+      )}
     </div>
   )
 
@@ -337,7 +369,7 @@ function Record({ report, layout, reload, onChanged, onGone, decision }) {
     >
       <ReportLines
         lines={report.lines}
-        canOpen={may.canEdit || may.canReplyInfo}
+        canOpen={may.canEdit}
         busy={action.pending}
         onRemove={
           may.canEdit
@@ -362,20 +394,17 @@ function Record({ report, layout, reload, onChanged, onGone, decision }) {
       <AccountingPreview reportId={report.reportId} version={report.version} />
     </Disclosure>
   )
+  const round = latestRound(report)
   const route = (
     <DetailSection
       label="Approval steps"
       icon="route"
       title="Approval steps"
-      description={
-        report.steps.length
-          ? `${report.steps.filter((step) => step.status === 'APPROVED').length} of ${report.steps.length} approved`
-          : 'Set when you submit'
-      }
+      description={round ? roundSummary(round, REQUEST_STATUS_LABELS) : 'Set when you submit'}
       tone="amber"
       bare={page}
     >
-      <StepTimeline steps={report.steps} />
+      <ApprovalTimeline workflow={report.workflow} />
     </DetailSection>
   )
   const history = (
@@ -386,6 +415,7 @@ function Record({ report, layout, reload, onChanged, onGone, decision }) {
 
   return (
     <>
+      {page && <WaitingForYou report={report} />}
       {page ? (
         <div className="eh-record">
           <div className="eh-record__col">
@@ -403,6 +433,7 @@ function Record({ report, layout, reload, onChanged, onGone, decision }) {
         </div>
       ) : (
         <div className="eh-record-stack">
+          <WaitingForYou report={report} />
           {summary}
           {expenses}
           {route}
@@ -424,21 +455,6 @@ function Record({ report, layout, reload, onChanged, onGone, decision }) {
           onClose={() => setDialog(null)}
         />
       )}
-      {dialog === 'reply' && (
-        <ReasonDialog
-          title="Reply to the approver"
-          description={question?.comment}
-          label="Your answer"
-          max={1000}
-          required="Enter your answer."
-          confirmLabel="Send reply"
-          action={action}
-          onConfirm={(text) =>
-            run(() => claimsService.replyInfo(report.reportId, text), 'Reply sent.')
-          }
-          onClose={() => setDialog(null)}
-        />
-      )}
       {dialog === 'add' && (
         <AddExpensesDialog
           action={action}
@@ -452,17 +468,14 @@ function Record({ report, layout, reload, onChanged, onGone, decision }) {
         />
       )}
       {dialog === 'withdraw' && (
-        <EhConfirm
+        <ReasonDialog
           title="Withdraw this report?"
-          description="It goes back to Draft and the approver is told. You can change it and submit it again."
+          description="Its approval stops and the report is a draft again. You can change it and submit it once more."
+          label="Reason"
+          max={1000}
           confirmLabel="Withdraw"
           action={action}
-          onConfirm={() =>
-            run(
-              () => claimsService.withdrawReport(report.reportId, report.version),
-              'Report withdrawn.',
-            )
-          }
+          onConfirm={withdraw}
           onClose={() => setDialog(null)}
         />
       )}

@@ -15,7 +15,7 @@ const read = (file) =>
 export const migrationSql = read('01-migration.sql');
 export const rollbackSql = read('02-rollback.sql');
 
-/** Table name → { columns: Map(name → { type, notNull, identity }), body }. Upper-case names. */
+/** Table name → { columns: Map(name → { type, notNull, identity, hasDefault }), body }. Upper-case names. */
 export const ddlTables = new Map(
   [...migrationSql.matchAll(/^CREATE TABLE (\w+) \(\s*\n([\s\S]*?)^\);/gm)].map(
     ([, name, body]) => {
@@ -31,6 +31,7 @@ export const ddlTables = new Map(
           precision: /^NUMBER\((\d+)(?:,(\d+))?\)/.exec(rest)?.slice(1).map(Number),
           notNull: /NOT NULL|AS IDENTITY/.test(rest),
           identity: /AS IDENTITY/.test(rest),
+          hasDefault: /\bDEFAULT\b/.test(rest),
         });
       }
       return [name.toUpperCase(), { columns, body }];

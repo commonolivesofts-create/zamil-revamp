@@ -22,9 +22,10 @@ export function loadState(file) {
   if (state?.schemaVersion !== SCHEMA_VERSION || typeof state.tables !== 'object') {
     throw new DataFileError(file, `The dev data file is not schema version ${SCHEMA_VERSION}`);
   }
-  // Tables added since the file was written start empty.
-  const tables = { ...state.tables };
-  for (const name of Object.keys(TABLES)) tables[name] ??= {};
+  // Tables added since the file was written start empty; tables that no longer exist are dropped.
+  const tables = Object.fromEntries(
+    Object.keys(TABLES).map((name) => [name, state.tables[name] ?? {}]),
+  );
   return {
     schemaVersion: SCHEMA_VERSION,
     createdAt: state.createdAt ?? new Date().toISOString(),

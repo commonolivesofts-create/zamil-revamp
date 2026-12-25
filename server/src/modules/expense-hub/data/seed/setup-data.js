@@ -119,10 +119,6 @@ export const SYSTEM_OPTIONS = [
   option('VAT_RATE', '15', 'NUMBER', 'VAT % (D-32)'),
   // D-41: no VAT on ExpenseHub invoices; lines go to Fusion gross.
   option('VAT_RECOVERY', 'N', 'BOOL', 'Recover input VAT from ZATCA receipts (D-41: off)'),
-  // FR-APR-02 (only used by a "total above" step; D-49 has none by default).
-  option('CEO_THRESHOLD_SAR', '5000', 'NUMBER', 'Report total above which the CEO approves'),
-  // D-49: how many line-manager levels approve (0 = all the way to the top).
-  option('APPROVAL_MAX_LEVELS', '0', 'NUMBER', 'Line-manager levels that approve (0 = to the top)'),
   option('RATE_TYPE', 'Corporate', 'STRING', 'Fusion conversion rate type (PRD §6)'),
   option('RATE_STALE_DAYS', '7', 'NUMBER', 'Warn when the rate used is older than this'),
   // OQ-16 proposal: Finance sends manually.
@@ -131,8 +127,6 @@ export const SYSTEM_OPTIONS = [
   option('ATTACH_RECEIPTS_TO_INVOICE', 'Y', 'BOOL', 'Attach receipt files to the Fusion invoice'),
   // Used only when VAT_RECOVERY = Y (D-41).
   option('TAX_CLASSIFICATION_CODE', 'VAT 15% STANDARD', 'STRING', 'Fusion tax classification'),
-  option('REMINDER_DAYS', '2', 'NUMBER', 'Approval reminder (D-25)'),
-  option('ESCALATION_DAYS', '3', 'NUMBER', 'Approval escalation (D-25)'),
   option('TRIP_DATE_TOLERANCE_DAYS', '1', 'NUMBER', 'FR-TRP-02 tolerance'),
   // D-40 / D-42.
   option('FUSION_INVOICE_TYPE', 'Standard', 'STRING', 'Payables invoice type'),
@@ -189,60 +183,6 @@ export const SYSTEM_OPTIONS = [
   ]),
 ];
 
-// ─── Approval rules ─────────────────────────────────────────────────────────
-
-function rule(r) {
-  return { active: 'Y', isAuditStep: 'N', conditionAmountSar: null, ...r };
-}
-
-export const APPROVAL_RULES = [
-  // D-49: line-manager hierarchy up to the last approver → Finance Manager → Accountant.
-  rule({
-    chainCode: 'STANDARD',
-    seq: 1,
-    stepName: 'Line Manager',
-    approverSource: 'SUPERVISOR_HIERARCHY',
-    roleCode: null,
-    conditionType: 'ALWAYS',
-  }),
-  rule({
-    chainCode: 'STANDARD',
-    seq: 2,
-    stepName: 'Finance Manager',
-    approverSource: 'ROLE',
-    roleCode: 'APPROVER_FIN_MGR',
-    conditionType: 'ALWAYS',
-  }),
-  // OQ-03 proposal: the Accountant step is the audit.
-  rule({
-    chainCode: 'STANDARD',
-    seq: 3,
-    stepName: 'Accountant',
-    approverSource: 'ROLE',
-    roleCode: 'ACCOUNTANT',
-    conditionType: 'ALWAYS',
-    isAuditStep: 'Y',
-  }),
-  // D-37 / D-49: the CEO's own claims (nobody above the CEO).
-  rule({
-    chainCode: 'CEO_CLAIMANT',
-    seq: 1,
-    stepName: 'Finance Manager',
-    approverSource: 'ROLE',
-    roleCode: 'APPROVER_FIN_MGR',
-    conditionType: 'ALWAYS',
-  }),
-  rule({
-    chainCode: 'CEO_CLAIMANT',
-    seq: 2,
-    stepName: 'Accountant',
-    approverSource: 'ROLE',
-    roleCode: 'ACCOUNTANT',
-    conditionType: 'ALWAYS',
-    isAuditStep: 'Y',
-  }),
-];
-
 // ─── Audit rules — OQ-33 proposal ───────────────────────────────────────────
 
 export const AUDIT_RULES = [
@@ -254,35 +194,3 @@ export const AUDIT_RULES = [
   // switch it on in Setup → Audit rules.
   { ruleCode: 'DUPLICATE', paramNumber: null, active: 'N' },
 ];
-
-export const ROLE_ASSIGNMENTS = [
-  ['1001', 'APPROVER_CEO', null],
-  ['1002', 'APPROVER_FIN_MGR', null],
-  ['1003', 'APPROVER_HR', 'AAP'],
-  ['1003', 'APPROVER_HR', 'PKG'],
-  ['1003', 'APPROVER_HR', 'APP', true],
-  ['1004', 'APPROVER_HR', 'APP'],
-  ['1004', 'APPROVER_HR', 'AAP', true],
-  ['1004', 'APPROVER_HR', 'PKG', true],
-  ['1005', 'ACCOUNTANT', 'AAP'],
-  ['1005', 'ACCOUNTANT', 'APP'],
-  ['1005', 'ACCOUNTANT', 'PKG', true],
-  ['1006', 'ACCOUNTANT', 'PKG'],
-  ['1006', 'ACCOUNTANT', 'AAP', true],
-  ['1006', 'ACCOUNTANT', 'APP', true],
-];
-
-/**
- * Business-unit scope of the Finance and admin personas (2026-12-16): the same business units
- * their former Finance AP / Accountant / System Admin role grants covered (backups included).
- */
-export const BU_SCOPES = [
-  ['1005', 'AAP'],
-  ['1005', 'APP'],
-  ['1005', 'PKG'],
-  ['1006', null],
-  ['1007', null],
-  ['1009', null],
-];
-
-export const ROLE_START_DATE = '2026-01-01';

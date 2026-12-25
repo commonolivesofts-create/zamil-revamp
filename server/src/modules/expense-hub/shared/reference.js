@@ -40,14 +40,6 @@ export const FUSION_BUSINESS_UNIT_NAME = {
   APP: 'APP BU',
 };
 
-/**
- * TRD §5, as changed on 2026-12-16 (hub unification, Phase 2): the roles assigned in ExpenseHub
- * are only the approval-step roles, per business unit, until Workflow Manager V2 routes the
- * approvals. What a user may do (Finance AP, administration, ...) comes from EXPENSE_HUB
- * permissions in Security Administration (permissions.ts). EMPLOYEE is implicit and never stored.
- */
-export const ASSIGNABLE_ROLES = ['APPROVER_HR', 'APPROVER_FIN_MGR', 'APPROVER_CEO', 'ACCOUNTANT'];
-
 /** D-45: no per diem category — allowances are paid by Quick Pay. */
 export const EXPENSE_CATEGORIES = ['STANDARD', 'MILEAGE'];
 
@@ -64,14 +56,6 @@ export const COA_SEGMENTS = [
   'SEGMENT5',
   'SEGMENT6',
 ];
-
-/** D-37: the CEO's own claims use their own chain. */
-export const APPROVAL_CHAINS = ['STANDARD', 'CEO_CLAIMANT'];
-
-/** D-49: SUPERVISOR_HIERARCHY = the line manager, their manager, … up to the top of HCM. */
-export const APPROVER_SOURCES = ['SUPERVISOR', 'SUPERVISOR_HIERARCHY', 'ROLE'];
-
-export const CONDITION_TYPES = ['ALWAYS', 'TOTAL_GT'];
 
 export const AUDIT_RULE_CODES = [
   'ANY_WARNING',

@@ -11,10 +11,8 @@ test('fixed lists are the same as the server module', () => {
   for (const name of [
     'PERMISSIONS',
     'REPORT_STATUSES',
-    'STEP_STATUSES',
     'POLICY_LEVELS',
     'POLICY_RULES',
-    'APPROVER_ROLES',
     'PREREQUISITE_CODES',
     'PAYABLES_QUEUES',
     'EXPENSE_TYPE_ICONS',
@@ -40,12 +38,14 @@ test('money parses, formats and adds like the server', () => {
   assert.equal(rules.sumSar(['0.10', '0.20', '1000.05']), '1000.35')
 })
 
-test('who approves is decided like on the server', () => {
-  for (const capability of server.CAPABILITIES)
-    assert.equal(rules.isApprover([capability]), server.isApprover([capability]), capability)
-  assert.equal(rules.isApprover([]), false)
-  assert.equal(rules.isAccountant(['EMPLOYEE', 'ACCOUNTANT']), true)
-  assert.equal(rules.isAccountant(['LINE_MANAGER']), false)
+test('who a report is with, in one line', () => {
+  const at = (approvers) =>
+    format.holderText({ levelName: 'Finance Manager', approvers, since: new Date().toISOString() })
+  assert.equal(at(['Omar']), 'With Omar (Finance Manager), waiting since just now')
+  assert.equal(at(['Omar', 'Amal']), 'With Omar and Amal (Finance Manager), waiting since just now')
+  assert.match(at(['A', 'B', 'C', 'D']), /^With A, B and 2 more \(/)
+  assert.equal(at([]), 'At Finance Manager, waiting since just now')
+  assert.equal(format.holderText(null), null)
 })
 
 test('every status has a label, a tone, a stage and one filter group', () => {
@@ -61,7 +61,6 @@ test('every status has a label, a tone, a stage and one filter group', () => {
     assert.ok(done >= 0 && done <= rules.STAGES.length)
     assert.ok(current === null || current < rules.STAGES.length)
   }
-  for (const status of server.STEP_STATUSES) assert.ok(format.STEP_STATUS_LABEL[status], status)
   for (const rule of server.POLICY_RULES) assert.ok(format.RULE_LABEL[rule], rule)
   for (const level of server.POLICY_LEVELS)
     assert.ok(format.LEVEL_LABEL[level] && format.LEVEL_ICON[level], level)

@@ -82,6 +82,11 @@ export class ReadCommittedDataLayer {
     });
   }
 
+  /** Workflow Manager V2 calls the claim's handler on its own transaction. */
+  on(_connection, fn, { write = false } = {}) {
+    return write ? this.withTransaction(fn) : this.read(fn);
+  }
+
   repos(tx) {
     const template = createMemoryRepos({ state: this.state, writable: false, now: this.now });
     return Object.fromEntries(

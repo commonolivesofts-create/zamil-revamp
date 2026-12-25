@@ -97,18 +97,6 @@ export const STAGE_LABEL = Object.freeze({
   invoiced: 'Invoiced',
   paid: 'Paid',
 })
-export const STEP_STATUS_LABEL = Object.freeze({
-  WAITING: 'Waiting',
-  PENDING: 'Pending',
-  APPROVED: 'Approved',
-  REJECTED: 'Rejected',
-  SKIPPED: 'Skipped',
-  CANCELLED: 'Cancelled',
-})
-export const STEP_NOTE = Object.freeze({
-  BELOW_THRESHOLD: 'Not needed. The total is not above the CEO approval threshold.',
-  SELF_APPROVAL: "Sent to the claimant's line manager: nobody approves their own claim.",
-})
 
 export const LEVEL_LABEL = Object.freeze({
   PASS: 'Within policy',
@@ -147,7 +135,6 @@ export const SEGMENT_LABEL = Object.freeze({
 
 export const PREREQUISITE_LABEL = Object.freeze({
   ACTIVE_ASSIGNMENT: 'Active assignment',
-  LINE_MANAGER: 'Line manager',
   DEFAULT_ACCOUNT: 'Default expense account',
   PAYEE: 'Bank account',
 })
@@ -156,6 +143,8 @@ export const CONTACT_LABEL = Object.freeze({
   FINANCE: 'Contact Finance (Accounts Payable)',
 })
 
+// The approval entries (STEP_…, INFO_…) are from before approvals moved to the workflow; they stay
+// so an old report's history can still be read.
 export const HISTORY_LABEL = Object.freeze({
   CREATED: 'Report created',
   SUBMITTED: 'Submitted for approval',
@@ -185,6 +174,18 @@ export const HISTORY_LABEL = Object.freeze({
 export const reportTitle = (report) => report.reportNumber || 'Draft report'
 export const expenseTitle = (expense) => expense.merchant || expense.typeName
 
-/** Who a submitted report is with: `report.currentStep`. */
-export const holderText = (step) =>
-  step && `With ${step.assigneeName} (${step.stepName}), waiting since ${fmtRelative(step.since)}`
+/** "A", "A and B", "A, B and 3 more": people on one line. */
+export function namesText(names, shown = 2) {
+  const rest = names.length - shown
+  if (rest > 0) return `${names.slice(0, shown).join(', ')} and ${rest} more`
+  return new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(names)
+}
+
+/** Who a submitted report is with: `report.waitingOn` ({ levelName, approvers, since }). */
+export const holderText = (waiting) =>
+  waiting &&
+  `${
+    waiting.approvers.length
+      ? `With ${namesText(waiting.approvers)} (${waiting.levelName})`
+      : `At ${waiting.levelName}`
+  }, waiting since ${fmtRelative(waiting.since)}`

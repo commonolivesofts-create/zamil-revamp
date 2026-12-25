@@ -151,7 +151,6 @@ import {
   EhReportsPage,
   EhReportPage,
   EhStatusPage,
-  EhApprovalsPage,
   EhAuditPage,
   EhAuditReportPage,
   EhPayablesPage,
@@ -159,9 +158,7 @@ import {
   EhReadinessPage,
   EhExpenseTypesPage,
   EhOptionsPage,
-  EhApprovalRulesPage,
   EhAuditRulesPage,
-  EhRolesPage,
   EhSetupHistoryPage,
   EhIntegrationsPage,
   EhMailPage,
@@ -169,6 +166,7 @@ import {
 } from '@/routes/RouteComponents.jsx'
 import { LegacyEmployeeServicesRedirect } from '@/routes/LegacyEmployeeServicesRedirect.jsx'
 import { attendanceLegacyRoutes } from '@/features/attendance/attendanceLegacyAliases.js'
+import { expenseHubLegacyRoutes } from '@/features/expense-hub/expenseHubLegacyRoutes.js'
 
 // Centralized route table. Application pages are declared in
 // config/appNavigation.js and guarded by AppRouteAccess. Template demo entries
@@ -614,11 +612,6 @@ export const router = createBrowserRouter([
                     element: <EhStatusPage />,
                   },
                   {
-                    path: 'hr/expense-hub/approvals',
-                    handle: { routeId: 'eh-approvals' },
-                    element: <EhApprovalsPage />,
-                  },
-                  {
                     path: 'hr/expense-hub/audit',
                     handle: { routeId: 'eh-audit' },
                     element: <EhAuditPage />,
@@ -654,19 +647,9 @@ export const router = createBrowserRouter([
                     element: <EhOptionsPage />,
                   },
                   {
-                    path: 'hr/expense-hub/setup/approval-rules',
-                    handle: { routeId: 'eh-setup-approval-rules' },
-                    element: <EhApprovalRulesPage />,
-                  },
-                  {
                     path: 'hr/expense-hub/setup/audit-rules',
                     handle: { routeId: 'eh-setup-audit-rules' },
                     element: <EhAuditRulesPage />,
-                  },
-                  {
-                    path: 'hr/expense-hub/setup/roles',
-                    handle: { routeId: 'eh-setup-roles' },
-                    element: <EhRolesPage />,
                   },
                   {
                     path: 'hr/expense-hub/setup/history',
@@ -688,6 +671,8 @@ export const router = createBrowserRouter([
                     handle: { routeId: 'eh-dev-fusion' },
                     element: <EhFusionPage />,
                   },
+                  // Pages that moved to Workflow Manager V2 and Security Administration.
+                  ...expenseHubLegacyRoutes((to) => <Navigate to={to} replace />),
                   {
                     path: 'hr/training-hub',
                     handle: { routeId: 'th-dashboard' },

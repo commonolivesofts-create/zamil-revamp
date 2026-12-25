@@ -1,16 +1,8 @@
 // API §10 setup endpoints: access, validation, business rules, history (FR-SET-01/04/05).
-import {
-  approvalRuleListSchema,
-  expenseTypeListSchema,
-  meResponseSchema,
-  roleAssignmentListSchema,
-  setupHistoryListSchema,
-  systemOptionListSchema,
-} from './support/responses.js';
-
 import request from 'supertest';
 import { describe, expect, it } from './support/spec.js';
-import { H, seededApp, signedIn, testClock } from './support/test-utils.js';
+import { H, seededApp, signedIn } from './support/test-utils.js';
+import { RETIRED_OPTIONS } from '../../src/modules/expense-hub/shared/index.js';
 
 const newType = {
   typeCode: 'parking',
@@ -41,7 +33,7 @@ describe('access (default deny)', () => {
     const accountant = await signedIn(app, '1005');
     await accountant.get('/api/v1/setup/expense-types').expect(403);
     await accountant.get('/api/v1/setup/options').expect(403);
-    await accountant.post('/api/v1/setup/role-assignments').set(H).send({}).expect(403);
+    await accountant.post('/api/v1/setup/expense-types').set(H).send({}).expect(403);
     const admin = await signedIn(app, '1009');
     await admin.get('/api/v1/setup/expense-types').expect(200);
   });
@@ -59,12 +51,10 @@ describe('expense types (FR-POL-01)', () => {
       version: 1,
     });
 
-    const list = expenseTypeListSchema.parse((await admin.get('/api/v1/setup/expense-types')).body);
+    const list = (await admin.get('/api/v1/setup/expense-types')).body;
     expect(list.items.map((t) => t.typeCode)).toContain('PARKING');
 
-    const history = setupHistoryListSchema.parse(
-      (await admin.get('/api/v1/admin/setup-history')).body,
-    );
+    const history = (await admin.get('/api/v1/admin/setup-history')).body;
     expect(history.items[0]).toMatchObject({
       tableName: 'EH_EXPENSE_TYPES',
       rowKey: 'PARKING',
@@ -100,9 +90,9 @@ describe('expense types (FR-POL-01)', () => {
   it('updates with optimistic locking (API §1)', async () => {
     const { app } = await seededApp();
     const admin = await signedIn(app, '1009');
-    const meals = expenseTypeListSchema
-      .parse((await admin.get('/api/v1/setup/expense-types')).body)
-      .items.find((t) => t.typeCode === 'MEALS');
+    const meals = (await admin.get('/api/v1/setup/expense-types')).body.items.find(
+      (t) => t.typeCode === 'MEALS',
+    );
     const { typeId, ...fields } = meals;
     delete fields.typeCode;
     delete fields.updatedAt;
@@ -123,25 +113,25 @@ describe('expense types (FR-POL-01)', () => {
 
 describe('system options (FR-SET-01)', () => {
   async function option(admin, key, bu = '*') {
-    const list = systemOptionListSchema.parse((await admin.get('/api/v1/setup/options')).body);
+    const list = (await admin.get('/api/v1/setup/options')).body;
     return list.items.find((o) => o.optionKey === key && o.businessUnit === bu);
   }
 
   it('validates by key and keeps history', async () => {
     const { app } = await seededApp();
     const admin = await signedIn(app, '1009');
-    const ceo = await option(admin, 'CEO_THRESHOLD_SAR');
+    const stale = await option(admin, 'RATE_STALE_DAYS');
     await admin
-      .patch('/api/v1/setup/options/CEO_THRESHOLD_SAR/*')
+      .patch('/api/v1/setup/options/RATE_STALE_DAYS/*')
       .set(H)
-      .send({ optionValue: 'lots', version: ceo.version })
+      .send({ optionValue: 'lots', version: stale.version })
       .expect(400);
     const ok = await admin
-      .patch('/api/v1/setup/options/CEO_THRESHOLD_SAR/*')
+      .patch('/api/v1/setup/options/RATE_STALE_DAYS/*')
       .set(H)
-      .send({ optionValue: '7500', version: ceo.version })
+      .send({ optionValue: '10', version: stale.version })
       .expect(200);
-    expect(ok.body).toMatchObject({ optionValue: '7500', version: 2 });
+    expect(ok.body).toMatchObject({ optionValue: '10', version: 2 });
 
     const acct = await option(admin, 'ACCT_INPUT_VAT', 'PKG');
     const wrongBu = await admin
@@ -151,103 +141,47 @@ describe('system options (FR-SET-01)', () => {
       .expect(400);
     expect(wrongBu.body.error.message).toMatch(/must be FPP/); // PKG retains the historical COA company segment.
 
-    const history = setupHistoryListSchema.parse(
-      (await admin.get('/api/v1/admin/setup-history?table=EH_SYSTEM_OPTIONS')).body,
-    );
+    const history = (await admin.get('/api/v1/admin/setup-history?table=EH_SYSTEM_OPTIONS')).body;
     expect(history.items).toHaveLength(1);
     expect(history.items[0]).toMatchObject({
-      rowKey: 'CEO_THRESHOLD_SAR|*',
-      oldJson: { optionValue: '5000' },
-      newJson: { optionValue: '7500' },
+      rowKey: 'RATE_STALE_DAYS|*',
+      oldJson: { optionValue: '7' },
+      newJson: { optionValue: '10' },
     });
   });
 });
 
-describe('approval rules (FR-APR-01, D-37)', () => {
-  it('keeps the audit step unique and last, and seq unique per chain', async () => {
+describe('options of the former approval engine', () => {
+  it('are neither shown nor changed, whether or not their rows are still stored', async () => {
+    const { app, data } = await seededApp();
+    const row = { optionKey: 'CEO_THRESHOLD_SAR', businessUnit: '*' };
+    await data.withTransaction((r) =>
+      r.systemOptions.insert(
+        { ...row, optionValue: '5000', valueType: 'NUMBER', description: 'x' },
+        { actorId: null },
+      ),
+    );
+    const admin = await signedIn(app, '1009');
+    const { items } = (await admin.get('/api/v1/setup/options').expect(200)).body;
+    expect(items.length).toBeGreaterThan(10);
+    for (const key of RETIRED_OPTIONS) expect(items.map((o) => o.optionKey)).not.toContain(key);
+    await admin
+      .patch('/api/v1/setup/options/CEO_THRESHOLD_SAR/*')
+      .set(H)
+      .send({ optionValue: '7500', version: 1 })
+      .expect(404);
+    expect((await data.read((r) => r.systemOptions.get(row))).optionValue).toBe('5000');
+  });
+
+  it('nor are there routes for approval rules, roles or business-unit scope', async () => {
     const { app } = await seededApp();
     const admin = await signedIn(app, '1009');
-    const rules = approvalRuleListSchema.parse(
-      (await admin.get('/api/v1/setup/approval-rules')).body,
-    ).items;
-    expect(rules.filter((r) => r.chainCode === 'CEO_CLAIMANT').map((r) => r.stepName)).toEqual([
-      'Finance Manager',
-      'Accountant',
-    ]);
-
-    const step = {
-      chainCode: 'STANDARD',
-      seq: 6,
-      stepName: 'Second audit',
-      approverSource: 'ROLE',
-      roleCode: 'ACCOUNTANT',
-      conditionType: 'ALWAYS',
-      conditionAmountSar: null,
-      isAuditStep: true,
-      active: true,
-    };
-    const twoAudits = await admin
-      .post('/api/v1/setup/approval-rules')
-      .set(H)
-      .send(step)
-      .expect(400);
-    expect(twoAudits.body.error.message).toMatch(/only one audit step/);
-
-    const dupSeq = await admin
-      .post('/api/v1/setup/approval-rules')
-      .set(H)
-      .send({ ...step, seq: 1, isAuditStep: false })
-      .expect(400);
-    expect(issuePaths(dupSeq)).toEqual(['seq']);
-
-    // Moving the Finance Manager behind the Accountant would leave the audit step mid-chain.
-    const fm = rules.find((r) => r.chainCode === 'STANDARD' && r.stepName === 'Finance Manager');
-    const { ruleId, ...fields } = fm;
-    delete fields.chainCode;
-    delete fields.updatedAt;
-    const notLast = await admin
-      .patch(`/api/v1/setup/approval-rules/${ruleId}`)
-      .set(H)
-      .send({ ...fields, seq: 9 })
-      .expect(400);
-    expect(notLast.body.error.message).toMatch(/must be the last step/);
-
-    // A "total above" CEO step with its own threshold can still be added (FR-APR-02).
-    const res = await admin
-      .post('/api/v1/setup/approval-rules')
-      .set(H)
-      .send({
-        ...step,
-        seq: 2,
-        stepName: 'CEO',
-        roleCode: 'APPROVER_CEO',
-        conditionType: 'TOTAL_GT',
-        conditionAmountSar: '6000',
-        isAuditStep: false,
-      })
-      .expect(400); // seq 2 is the Finance Manager
-    expect(issuePaths(res)).toEqual(['seq']);
-    const added = await admin
-      .post('/api/v1/setup/approval-rules')
-      .set(H)
-      .send({
-        ...step,
-        seq: 1,
-        chainCode: 'CEO_CLAIMANT',
-        stepName: 'Board',
-        roleCode: 'APPROVER_CEO',
-        conditionType: 'TOTAL_GT',
-        conditionAmountSar: '6000',
-        isAuditStep: false,
-      });
-    expect(added.status).toBe(400); // seq 1 is taken in that chain too
-    // The hierarchy step takes no role.
-    const withRole = await admin
-      .post('/api/v1/setup/approval-rules')
-      .set(H)
-      .send({ ...step, seq: 7, approverSource: 'SUPERVISOR_HIERARCHY', isAuditStep: false })
-      .expect(400);
-    expect(issuePaths(withRole)).toEqual(['roleCode']);
+    for (const path of ['setup/approval-rules', 'setup/role-assignments', 'setup/bu-scope']) {
+      await admin.get(`/api/v1/${path}`).expect(404);
+    }
+    for (const path of ['approvals/inbox', 'dashboards/approver', 'ref/employees?q=al']) {
+      await admin.get(`/api/v1/${path}`).expect(404);
+    }
   });
 });
 
@@ -302,95 +236,6 @@ describe('audit rules (FR-AUD-01, OQ-33)', () => {
   });
 });
 
-describe('role assignments (FR-SET-04, OQ-02)', () => {
-  it('grants a role that applies at once and ends it again', async () => {
-    const { app, data } = await seededApp({ clock: testClock('2026-10-18T06:00:00.000Z').clock });
-    const admin = await signedIn(app, '1009');
-    const majed = await data.read((r) => r.employees.getByPersonNumber('1010'));
-    const created = await admin
-      .post('/api/v1/setup/role-assignments')
-      .set(H)
-      .send({
-        personId: majed.personId,
-        roleCode: 'ACCOUNTANT',
-        businessUnit: 'PKG',
-        isBackup: true,
-        startDate: '2026-01-01',
-        endDate: null,
-      })
-      .expect(201);
-    expect(created.body).toMatchObject({ fullName: 'Majed Al-Anazi', current: true });
-
-    const majedSession = await signedIn(app, '1010');
-    expect(
-      meResponseSchema.parse((await majedSession.get('/api/v1/me')).body).capabilities,
-    ).toContain('ACCOUNTANT');
-
-    const again = await admin
-      .post('/api/v1/setup/role-assignments')
-      .set(H)
-      .send({
-        personId: majed.personId,
-        roleCode: 'ACCOUNTANT',
-        businessUnit: 'PKG',
-        isBackup: false,
-        startDate: '2026-01-01',
-        endDate: null,
-      })
-      .expect(400);
-    expect(again.body.error.message).toMatch(/already holds/);
-
-    const ended = await admin
-      .delete(`/api/v1/setup/role-assignments/${created.body.assignmentId}`)
-      .set(H)
-      .expect(200);
-    expect(ended.body).toMatchObject({ current: false, endDate: '2026-10-17' });
-    expect(
-      meResponseSchema.parse((await majedSession.get('/api/v1/me')).body).capabilities,
-    ).not.toContain('ACCOUNTANT');
-
-    const list = roleAssignmentListSchema.parse(
-      (await admin.get('/api/v1/setup/role-assignments')).body,
-    );
-    expect(list.items.find((a) => a.assignmentId === created.body.assignmentId)?.current).toBe(
-      false,
-    );
-  });
-
-  it('never lets an administrator change their own roles (SoD)', async () => {
-    const { app, data } = await seededApp();
-    const admin = await signedIn(app, '1009');
-    const me = await data.read((r) => r.employees.getByPersonNumber('1009'));
-    const res = await admin
-      .post('/api/v1/setup/role-assignments')
-      .set(H)
-      .send({
-        personId: me.personId,
-        roleCode: 'ACCOUNTANT',
-        businessUnit: null,
-        isBackup: false,
-        startDate: '2026-01-01',
-        endDate: null,
-      })
-      .expect(403);
-    expect(res.body.error.code).toBe('SOD_VIOLATION');
-    const own = await data.withTransaction((r) =>
-      r.roleAssignments.insert(
-        {
-          personId: me.personId,
-          roleCode: 'APPROVER_HR',
-          businessUnit: null,
-          isBackup: 'N',
-          startDate: '2026-01-01',
-          endDate: null,
-        },
-        { actorId: null },
-      ),
-    );
-    await admin.delete(`/api/v1/setup/role-assignments/${own.assignmentId}`).set(H).expect(403);
-  });
-});
-
 describe('reference data (API §3)', () => {
   it('serves enabled COA values to any signed-in user', async () => {
     const { app } = await seededApp();
@@ -401,13 +246,5 @@ describe('reference data (API §3)', () => {
       .get('/api/v1/ref/coa?segment=LOCATION&includeDisabled=true')
       .expect(200);
     expect(all.body.items).toHaveLength(4);
-  });
-
-  it('lets approvers and Finance search employees, not plain employees', async () => {
-    const { app } = await seededApp();
-    await (await signedIn(app, '1011')).get('/api/v1/ref/employees?q=ahmed').expect(403);
-    const manager = await signedIn(app, '1010');
-    const res = await manager.get('/api/v1/ref/employees?q=al-sub').expect(200);
-    expect(res.body.items.map((e) => e.personNumber)).toEqual(['1011']);
   });
 });

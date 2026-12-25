@@ -8,11 +8,10 @@ import EhPage from '../components/EhPage.jsx'
 import { EhPill } from '../components/EhBits.jsx'
 import ReportRecord from '../components/ReportRecord.jsx'
 import { EH_BREADCRUMB, fmtDate, fmtDateTime, fmtMoney, plural } from '../ehFormat.js'
-import { PAYABLES_QUEUES, parseSar, sumSar } from '../ehRules.js'
+import { PAYABLES_QUEUES, PERMISSIONS, parseSar, sumSar } from '../ehRules.js'
 import { payablesService } from '../services/payablesService.js'
-import { onlyThis, personColumn } from './approvals/queueColumns.jsx'
-import ReportLinkDrawer from './approvals/ReportLinkDrawer.jsx'
-import { useRowPicks } from './approvals/useRowPicks.js'
+import { onlyThis, personColumn } from './queue/queueColumns.jsx'
+import { useRowPicks } from './queue/useRowPicks.js'
 import { webLink } from './dev/devModel.js'
 import { FusionProblem, PickBar } from './payables/PayablesBits.jsx'
 import { amountCard } from './payables/amountCard.jsx'
@@ -25,7 +24,7 @@ import {
   matchPayable,
 } from './payables/payablesModel.js'
 import { useUrlQueue } from './payables/useUrlQueue.js'
-import '@/styles/expense-hub-approvals.css'
+import '@/styles/expense-hub-finance.css'
 
 const TITLE = 'Payables'
 const FIELDS = [
@@ -153,7 +152,7 @@ const createSource = (onMeta) =>
 
 export default function EhPayablesPage() {
   return (
-    <EhPage title={TITLE} bare>
+    <EhPage title={TITLE} covers={PERMISSIONS.PAYABLES_MANAGE} bare>
       <Payables />
     </EhPage>
   )
@@ -321,7 +320,6 @@ function Payables() {
           />
         )}
       />
-      <ReportLinkDrawer onChanged={changed} />
       {sending && (
         <SendDialog
           rows={sending.rows}

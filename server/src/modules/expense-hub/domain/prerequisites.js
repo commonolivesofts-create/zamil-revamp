@@ -1,4 +1,5 @@
-export function checkPrerequisites(employee, options) {
+/** FR-SET-02: what an employee needs before a claim can be submitted and paid. */
+export function checkPrerequisites(employee) {
   const checks = [
     employee.active === 'Y'
       ? {
@@ -11,21 +12,6 @@ export function checkPrerequisites(employee, options) {
           code: 'ACTIVE_ASSIGNMENT',
           ok: false,
           message: 'Your assignment is not active in Oracle HCM. Contact HR.',
-          contact: 'HR',
-        },
-    !options.needsLineManager || employee.supervisorId !== null
-      ? {
-          code: 'LINE_MANAGER',
-          ok: true,
-          message: options.needsLineManager
-            ? 'Line manager set in Oracle HCM'
-            : 'No line-manager step for your claims',
-          contact: null,
-        }
-      : {
-          code: 'LINE_MANAGER',
-          ok: false,
-          message: 'Your line manager is missing in Oracle HCM. Ask HR to set your supervisor.',
           contact: 'HR',
         },
     employee.defaultExpenseAccount

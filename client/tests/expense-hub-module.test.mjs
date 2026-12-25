@@ -3,9 +3,18 @@ import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { resolveNavigationEntries } from '../src/config/appNavigation.js'
+import {
+  authorizedNavigation,
+  resolveNavigationEntries,
+  routeAccess,
+} from '../src/config/appNavigation.js'
 import { registeredModules, registry } from '../src/config/registry/index.js'
 import { EH_PATHS, EH_ROOT } from '../src/features/expense-hub/expenseHubPaths.js'
+import {
+  EH_MOVED,
+  expenseHubLegacyRoutes,
+} from '../src/features/expense-hub/expenseHubLegacyRoutes.js'
+import { PERMISSIONS } from '../src/features/expense-hub/ehRules.js'
 import { EH_BASE, createEhApi, ehId } from '../src/features/expense-hub/ehClient.js'
 import { createClaimsService } from '../src/features/expense-hub/services/claimsService.js'
 
@@ -59,7 +68,7 @@ test('the links in the server mails open pages of this app', async () => {
   const links = [...source.matchAll(/(?:appBaseUrl\}|\blink\(`)(\/[^`\s'"]*)/g)].map(
     ([, link]) => link.replace(/\$\{[^}]*\}/g, '1').split('?')[0],
   )
-  assert.ok(links.length > 5, 'links found')
+  assert.ok(links.length > 3, 'links found')
   const known = pages.map(
     (entry) => new RegExp(`^${entry.path.slice(EH_ROOT.length).replace(/:[^/]+/g, '[^/]+')}$`),
   )
@@ -69,16 +78,100 @@ test('the links in the server mails open pages of this app', async () => {
   )
 })
 
-test('page permissions exist in the catalogue; approvals and audit need only the hub', () => {
-  const module = registeredModules.find((item) => item.code === 'EXPENSE_HUB')
-  const known = new Set(
-    module.resources.flatMap((resource) =>
-      resource.actions.map((action) => `EXPENSE_HUB.${resource.code}:${action.code ?? action}`),
-    ),
+test('the menu lists a page exactly when its permission is held', () => {
+  const routes = resolveNavigationEntries(registry.entries, { [FLAG]: 'true' }).filter((entry) =>
+    entry.id.startsWith('eh-'),
   )
-  for (const entry of pages) assert.ok(known.has(entry.permission), entry.id)
-  for (const id of ['eh-approvals', 'eh-audit', 'eh-audit-report'])
-    assert.equal(pages.find((entry) => entry.id === id).permission, 'EXPENSE_HUB.HUB:VIEW')
+  const menu = (...held) =>
+    authorizedNavigation({ status: 'ready', has: (key) => held.includes(key) }, routes)
+      .flatMap((section) => section.items)
+      .map((entry) => entry.id)
+  const P = PERMISSIONS
+  const own = ['eh-home', 'eh-expenses', 'eh-expense-new', 'eh-reports', 'eh-status']
+  assert.deepEqual(menu(), [], 'nothing without a permission')
+  assert.deepEqual(menu(P.HUB_VIEW), own, 'an employee sees the own claims, no audit page')
+  for (const [permission, added] of [
+    [P.AUDIT_MANAGE, ['eh-audit']],
+    [P.PAYABLES_MANAGE, ['eh-payables']],
+    [P.QUICK_PAYS_MANAGE, ['eh-quick-pays']],
+    [P.PREREQUISITES_VIEW, ['eh-readiness']],
+    [
+      P.SETUP_VIEW,
+      ['eh-setup-types', 'eh-setup-options', 'eh-setup-audit-rules', 'eh-setup-history'],
+    ],
+    [P.INTEGRATIONS_VIEW, ['eh-integrations']],
+    // Not pages of their own: figures on the home page, reports by link, rights inside a page.
+    [P.CLAIMS_VIEW, []],
+    [P.FINANCE_DASHBOARD_VIEW, []],
+    [P.SETUP_MANAGE, []],
+    [P.INTEGRATIONS_RUN, []],
+  ]) {
+    assert.deepEqual(menu(P.HUB_VIEW, permission), [...own, ...added], permission)
+    // The server asks for hub access on every call, so the other permission alone opens nothing.
+    assert.deepEqual(menu(permission), [], `${permission} without hub access`)
+  }
+})
+
+test('a page address follows the same permission as the menu', () => {
+  const routes = resolveNavigationEntries(registry.entries, { [FLAG]: 'true' })
+  const access = (...held) => ({ status: 'ready', has: (key) => held.includes(key) })
+  const open = (id, ...held) =>
+    routeAccess(
+      routes.find((route) => route.id === id),
+      access(PERMISSIONS.HUB_VIEW, ...held),
+    )
+  for (const id of ['eh-audit', 'eh-audit-report']) {
+    assert.equal(open(id), 'denied')
+    assert.equal(open(id, PERMISSIONS.AUDIT_MANAGE), 'allowed')
+  }
+  for (const id of ['eh-dev-fusion', 'eh-dev-mail']) {
+    assert.equal(open(id, PERMISSIONS.PAYABLES_MANAGE), 'denied')
+    assert.equal(open(id, PERMISSIONS.INTEGRATIONS_RUN), 'allowed')
+  }
+})
+
+test('the hub has no approval, role or scope pages and no refusals of its own', async () => {
+  for (const entry of pages) assert.doesNotMatch(entry.path, /approval|roles|scope/, entry.id)
+  const module = registeredModules.find((item) => item.code === 'EXPENSE_HUB')
+  const catalogue = module.resources.flatMap((resource) =>
+    resource.actions.map((action) => `EXPENSE_HUB.${resource.code}:${action}`),
+  )
+  assert.deepEqual([...catalogue].sort(), Object.values(PERMISSIONS).sort())
+  for (const file of await filesOf(feature, /\.jsx?$/)) {
+    const source = await read(file)
+    assert.doesNotMatch(
+      source,
+      /isApprover|isAccountant|capabilities|currentStep|infoRequested/,
+      file,
+    )
+  }
+})
+
+test('old addresses open what took over, with the permission of that page', () => {
+  const routes = resolveNavigationEntries(registry.entries, {
+    [FLAG]: 'true',
+    VITE_FEATURE_WORKFLOW_MANAGER_V2: 'true',
+  })
+  assert.deepEqual(
+    EH_MOVED.map(({ path, to }) => [path, to]),
+    [
+      [`${EH_ROOT}/approvals`, '/workflow-manager-v2/worklist'],
+      [`${EH_ROOT}/setup/approval-rules`, EH_PATHS.options],
+      [`${EH_ROOT}/setup/roles`, EH_PATHS.options],
+    ],
+  )
+  for (const { path, to, routeId } of EH_MOVED) {
+    const target = routes.find((route) => route.id === routeId)
+    assert.equal(target?.path, to, path)
+    assert.equal(target.implemented, true, path)
+    assert.ok(!routes.some((route) => route.path === path), `${path} is no page any more`)
+  }
+  const [first] = expenseHubLegacyRoutes((to) => ({ to }))
+  assert.deepEqual(first, {
+    path: 'hr/expense-hub/approvals',
+    handle: { routeId: 'wf2-worklist' },
+    element: { to: '/workflow-manager-v2/worklist' },
+  })
 })
 
 test('the switch is documented and off in the example settings', async () => {
@@ -131,7 +224,7 @@ test('receipts are never embedded: no frames, no object URLs in the page, no raw
 })
 
 test('the stylesheets use theme colours only', async () => {
-  for (const name of ['expense-hub', 'expense-hub-approvals', 'expense-hub-setup']) {
+  for (const name of ['expense-hub', 'expense-hub-finance', 'expense-hub-setup']) {
     const css = (await read(path.join(client, `src/styles/${name}.css`)))
       .replace(/\/\*[\s\S]*?\*\//g, '')
       // The paper behind a receipt picture stays white in every theme.

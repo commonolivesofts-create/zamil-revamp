@@ -10,7 +10,7 @@ import {
 } from '../src/features/expense-hub/pages/home/homeModel.js'
 import { EH_PATHS } from '../src/features/expense-hub/expenseHubPaths.js'
 
-const NONE = { reports: [], employee: null, approver: null, finance: null }
+const NONE = { reports: [], employee: null, finance: null }
 
 test('the to-do list waits for its figures and is empty when nothing waits', () => {
   assert.equal(attentionItems({ ...NONE, employee: undefined }), undefined)
@@ -20,28 +20,32 @@ test('the to-do list waits for its figures and is empty when nothing waits', () 
 test('the to-do list names what waits, most urgent first, and links straight to it', () => {
   const items = attentionItems({
     reports: [
-      { reportId: 5, purpose: 'Trade fair', status: 'PENDING_APPROVAL', infoRequested: true },
-      { reportId: 6, purpose: 'Dinner', status: 'REJECTED', infoRequested: false },
-      { reportId: 7, purpose: 'Trip', status: 'REJECTED', infoRequested: false },
+      { reportId: 5, purpose: 'Trade fair', status: 'PENDING_APPROVAL' },
+      { reportId: 6, purpose: 'Dinner', status: 'REJECTED' },
+      { reportId: 7, purpose: 'Trip', status: 'REJECTED' },
     ],
     employee: { drafts: { count: 1 }, unreported: { count: 3 } },
-    approver: { pending: { count: 2 }, flagged: 1, audit: { count: 0 } },
     finance: { sendErrors: 4 },
     payables: true,
   })
   assert.deepEqual(
     items.map(({ key, count, to }) => [key, count, to]),
     [
-      ['info', 1, EH_PATHS.report(5)],
       ['rejected', 2, EH_PATHS.status],
-      ['approvals', 2, EH_PATHS.approvals],
       ['send-errors', 4, EH_PATHS.payablesTab('ERROR')],
       ['drafts', 1, EH_PATHS.reports],
       ['unreported', 3, EH_PATHS.expenses],
     ],
   )
-  assert.equal(items[0].label, 'report needs your reply')
-  assert.equal(items[1].label, 'rejected reports')
+  assert.equal(items[0].label, 'rejected reports')
+})
+
+test('one rejected report is linked to directly', () => {
+  const [item] = attentionItems({
+    ...NONE,
+    reports: [{ reportId: 6, purpose: 'Dinner', status: 'REJECTED' }],
+  })
+  assert.equal(item.to, EH_PATHS.report(6))
 })
 
 test('Payables problems are only listed for people who can open Payables', () => {

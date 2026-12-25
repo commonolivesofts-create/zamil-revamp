@@ -1,37 +1,19 @@
-// Implements: FR-REP-01…07 and the claimant side of FR-APR — create, edit, submit (chain build,
-// FR-APR-01/02/07/08, D-34, D-37), withdraw, correct, reply to an info request (OQ-06 proposal).
-// Every status change goes through transitionReport() (one history row each, TRD §4.3).
+// Implements: FR-REP-01…07 — create, edit, submit, correct. Submitting hands the claim to Workflow
+// Manager V2 (approvals/claimWorkflow.js), which decides it and drives its status from then on
+// (approvals/claimHandler.js). Every status change goes through transitionReport() (one history row
+// each, TRD §4.3).
 import { formatSar, normalizeBusinessUnit, parseSar } from '../shared/index.js';
+import { waitingOnDto, workflowDto } from '../approvals/dto.js';
 import { canViewReport } from '../auth/rbac.js';
-import { planChain } from '../domain/chain.js';
 import { transitionReport } from '../domain/integrity.js';
 import { checkPrerequisites } from '../domain/prerequisites.js';
 import { riyadhDate } from '../lib/dates.js';
 import { EhError, fieldError } from '../expenseHub.errors.js';
 import { evaluateExpense } from '../expenses/context.js';
-import {
-  announceStep,
-  cancelOpenSteps,
-  currentCycle,
-  holdsRole,
-  notifyClaim,
-  recalcTotals,
-  renumberLines,
-  resolveRoleHolder,
-} from './workflow.js';
+import { reportDetail, reportSummary } from './dto.js';
+import { recalcTotals, renumberLines } from './workflow.js';
 
-const CHAINS = ['STANDARD', 'CEO_CLAIMANT'];
-
-function problemMessage(p) {
-  switch (p.code) {
-    case 'NO_SUPERVISOR':
-      return 'Your line manager is missing in Oracle HCM. Ask HR to set your supervisor.';
-    case 'NO_ROLE_HOLDER':
-      return `No ${p.stepName} is assigned for your business unit. Ask the ExpenseHub administrator to assign one.`;
-    case 'NO_RULES':
-      return 'No approval rules are set up. Ask the ExpenseHub administrator.';
-  }
-}
+const IN_APPROVAL = ['PENDING_APPROVAL', 'PENDING_AUDIT'];
 
 export class ReportService {
   deps;
@@ -44,9 +26,6 @@ export class ReportService {
   }
   today() {
     return riyadhDate(this.deps.clock());
-  }
-  link(path) {
-    return `${this.deps.appBaseUrl}${path}`;
   }
 
   /** Own report, locked for this transaction, or NOT_FOUND. */
@@ -107,19 +86,39 @@ export class ReportService {
 
   // ─── Reads ────────────────────────────────────────────────────────────────
 
-  listOwn(personId, status) {
-    return this.deps.data.read((r) =>
-      r.reports.listByPerson(personId, status ? [status] : undefined),
-    );
+  /** Own reports, newest first, with who has each one now. */
+  listOwn(auth, status) {
+    return this.deps.data.read(async (r) => {
+      const rows = await r.reports.listByPerson(auth.personId, status ? [status] : undefined);
+      const inApproval = rows.filter((x) => IN_APPROVAL.includes(x.status)).map((x) => x.reportId);
+      const latest = await this.deps.workflow.latestMany(r, inApproval);
+      return Promise.all(
+        rows.map((row) => reportSummary(r, row, waitingOnDto(latest.get(row.reportId)))),
+      );
+    });
   }
 
-  /** Own · any step assignee (past or current) · Finance for the BU (API §5); else NOT_FOUND. */
+  /** The claimant, its approvers, and Finance and auditors of the business unit; else NOT_FOUND. */
   async getVisible(r, auth, reportId) {
     const report = await r.reports.get(reportId);
-    if (!report) throw new EhError('NOT_FOUND', 'Report not found');
-    const steps = await r.approvalSteps.listByReport(reportId);
-    if (!canViewReport(auth, report, steps)) throw new EhError('NOT_FOUND', 'Report not found');
+    const visible =
+      report &&
+      (await canViewReport(auth, report, () =>
+        this.deps.workflow.isParticipant(r, reportId, auth.userId),
+      ));
+    if (!visible) throw new EhError('NOT_FOUND', 'Report not found');
     return report;
+  }
+
+  detail(auth, reportId) {
+    const { workflow } = this.deps;
+    return this.deps.data.read(async (r) => {
+      const report = await this.getVisible(r, auth, reportId);
+      const live = await workflow.isLive(r);
+      // The number is given at the first submission, so without one there is no request to read.
+      const requests = report.reportNumber === null ? [] : await workflow.history(r, reportId);
+      return reportDetail(r, report, auth, workflowDto(requests, { live, userId: auth.userId }));
+    });
   }
 
   // ─── Draft ────────────────────────────────────────────────────────────────
@@ -138,7 +137,6 @@ export class ReportService {
           purpose: input.purpose,
           reportDate: this.today(),
           status: 'DRAFT',
-          infoRequested: 'N',
           totalSar: parseSar(0),
           cashSar: parseSar(0),
           cardSar: parseSar(0),
@@ -173,19 +171,12 @@ export class ReportService {
     });
   }
 
-  /** DRAFT: purpose + lines. Info requested (OQ-06): the purpose only. */
+  /** DRAFT only: the purpose and the lines. */
   update(personId, reportId, input) {
     return this.deps.data.withTransaction(async (r) => {
       const report = await this.own(r, personId, reportId);
       ReportService.assertVersion(report, input.version);
-      const infoOpen = report.status === 'PENDING_APPROVAL' && report.infoRequested === 'Y';
-      if (report.status !== 'DRAFT' && !infoOpen) ReportService.assertStatus(report, 'DRAFT');
-      if (infoOpen && input.expenseIds) {
-        throw new EhError(
-          'INVALID_STATE',
-          'Lines cannot be added or removed while the report is with an approver. Withdraw it first.',
-        );
-      }
+      ReportService.assertStatus(report, 'DRAFT');
       let row = report;
       if (input.purpose !== report.purpose) {
         row = await r.reports.update(reportId, { purpose: input.purpose }, { actorId: personId });
@@ -233,7 +224,7 @@ export class ReportService {
     });
   }
 
-  // ─── Submit (FR-REP-03, FR-APR-01) ────────────────────────────────────────
+  // ─── Submit (FR-REP-03) ───────────────────────────────────────────────────
 
   /** Rebuilds the policy input of a saved line, to re-check it at submit. */
   async inputOf(r, line) {
@@ -258,23 +249,34 @@ export class ReportService {
     };
   }
 
-  submit(personId, reportId, version) {
-    return this.deps.data.withTransaction(async (r) => {
+  /**
+   * Checks the claim, gives it its number and starts its approval, all in one transaction: when
+   * the workflow refuses it (nobody to approve, not set up…), the claim stays the draft it was.
+   */
+  async submit(auth, reportId, version) {
+    const { data, workflow } = this.deps;
+    const submission = await data.withTransaction(async (r) => {
+      const { personId } = auth;
       const at = this.now();
       const today = this.today();
       let report = await this.own(r, personId, reportId);
       ReportService.assertVersion(report, version);
       ReportService.assertStatus(report, 'DRAFT');
+      if (!(await workflow.isLive(r))) {
+        throw new EhError(
+          'APPROVAL_NOT_LIVE',
+          'Approval of expense claims is not switched on yet. Ask the workflow administrator.',
+        );
+      }
       const lines = await r.expenses.listByReport(reportId);
       if (lines.length === 0) {
         throw new EhError('VALIDATION', 'Add at least one expense before submitting.');
       }
 
-      // FR-SET-02 / FR-APR-08 — D-37: the CEO's chain has no line-manager step.
+      // FR-SET-02.
       const employee = await r.employees.get(personId);
       if (!employee) throw new EhError('FORBIDDEN', 'Your HCM assignment is not active.');
-      const claimantIsCeo = await holdsRole(r, personId, 'APPROVER_CEO', today);
-      const prerequisites = checkPrerequisites(employee, { needsLineManager: !claimantIsCeo });
+      const prerequisites = checkPrerequisites(employee);
       if (!prerequisites.ok) {
         throw new EhError('PREREQUISITE_MISSING', 'You cannot submit yet.', {
           checks: prerequisites.checks.filter((c) => !c.ok),
@@ -326,58 +328,6 @@ export class ReportService {
       }
 
       report = await recalcTotals(r, reportId, personId);
-      const rules = Object.fromEntries(
-        await Promise.all(CHAINS.map(async (c) => [c, await r.approvalRules.listActive(c)])),
-      );
-      const thresholdOption = await r.systemOptions.resolve(
-        'CEO_THRESHOLD_SAR',
-        report.businessUnit,
-      );
-      const holders = new Map();
-      for (const role of ['APPROVER_CEO', 'APPROVER_HR', 'APPROVER_FIN_MGR', 'ACCOUNTANT']) {
-        holders.set(role, await resolveRoleHolder(r, role, report.businessUnit, today));
-      }
-      // D-49: managers above the claimant, nearest first, to the top of HCM. Stops at a missing
-      // or inactive manager, a loop, or APPROVAL_MAX_LEVELS (0 = no limit; hard cap 15).
-      const maxLevelsOption = Number(
-        (await r.systemOptions.resolve('APPROVAL_MAX_LEVELS', report.businessUnit))?.optionValue,
-      );
-      const maxLevels = maxLevelsOption > 0 ? Math.min(maxLevelsOption, 15) : 15;
-      const supervisorChain = [];
-      for (
-        let managerId = employee.supervisorId;
-        managerId !== null &&
-        managerId !== personId &&
-        !supervisorChain.includes(managerId) &&
-        supervisorChain.length < maxLevels;
-      ) {
-        const manager = await r.employees.get(managerId);
-        if (!manager || manager.active !== 'Y') break;
-        supervisorChain.push(managerId);
-        managerId = manager.supervisorId;
-      }
-      const plan = planChain({
-        claimant: { personId, supervisorId: employee.supervisorId },
-        supervisorChain,
-        claimantIsCeo,
-        totalSar: report.totalSar,
-        ceoThresholdSar: parseSar(thresholdOption?.optionValue ?? '5000'),
-        rules,
-        roleHolder: (role) => holders.get(role) ?? null,
-      });
-      if (!plan.ok) {
-        throw new EhError('PREREQUISITE_MISSING', problemMessage(plan.problem), {
-          checks: [
-            {
-              code: plan.problem.code === 'NO_SUPERVISOR' ? 'LINE_MANAGER' : 'APPROVER',
-              ok: false,
-              message: problemMessage(plan.problem),
-              contact: plan.problem.code === 'NO_SUPERVISOR' ? 'HR' : 'ADMIN',
-            },
-          ],
-        });
-      }
-
       // OQ-19 proposal: EH-<BU>-<YYYY>-<6 digits>, gap-free, kept on resubmission.
       let reportNumber = report.reportNumber;
       if (!reportNumber) {
@@ -385,84 +335,20 @@ export class ReportService {
         reportNumber = `${prefix}-${String(await r.sequences.next(prefix)).padStart(6, '0')}`;
       }
 
-      // FR-REP-04: a resubmission starts a new cycle from step 1.
-      const cycleNo =
-        Math.max(0, ...(await r.approvalSteps.listByReport(reportId)).map((s) => s.cycleNo)) + 1;
-      for (const step of plan.steps) {
-        await r.approvalSteps.insert(
-          {
-            reportId,
-            seq: step.seq,
-            stepName: step.stepName,
-            ruleId: step.ruleId,
-            isAuditStep: step.isAuditStep ? 'Y' : 'N',
-            assignedTo: step.assignedTo,
-            // D-34: the claimant was the resolved approver; kept to explain the re-route.
-            originalAssignee: step.note === 'SELF_APPROVAL' ? personId : null,
-            status: step.status,
-            actedBy: null,
-            actedAt: null,
-            commentText: null,
-            pendingSince: step.status === 'PENDING' ? at : null,
-            remindedAt: null,
-            escalatedAt: null,
-            cycleNo,
-          },
-          { actorId: personId },
-        );
-      }
-
-      report = await transitionReport(r, reportId, 'PENDING_APPROVAL', personId, {
+      await transitionReport(r, reportId, 'PENDING_APPROVAL', personId, {
         action: 'SUBMITTED',
         at,
-        patch: { reportNumber, submittedAt: at, infoRequested: 'N', auditSelected: 'N' },
-        detail: {
-          reportNumber,
-          cycleNo,
-          chain: plan.chain,
-          steps: plan.steps.map((s) => ({ stepName: s.stepName, status: s.status, note: s.note })),
-        },
+        patch: { reportNumber, submittedAt: at, auditSelected: 'N' },
+        detail: { reportNumber },
       });
-
-      const first = (await currentCycle(r, reportId)).find((s) => s.status === 'PENDING');
-      if (first) report = await announceStep(r, reportId, first, personId, at, (p) => this.link(p));
-      return report;
+      return workflow.submit(r, reportId, auth.userId);
     });
+    await workflow.sendQueued(submission);
   }
 
-  // ─── After submit ─────────────────────────────────────────────────────────
+  // ─── After a rejection ────────────────────────────────────────────────────
 
-  /** FR-REP-05: back to DRAFT while no step of this submission is approved yet. */
-  withdraw(personId, reportId, version) {
-    return this.deps.data.withTransaction(async (r) => {
-      const at = this.now();
-      const report = await this.own(r, personId, reportId);
-      ReportService.assertVersion(report, version);
-      ReportService.assertStatus(report, 'PENDING_APPROVAL');
-      const cycle = await currentCycle(r, reportId);
-      if (cycle.some((s) => s.status === 'APPROVED')) {
-        throw new EhError(
-          'INVALID_STATE',
-          'An approver has already approved this report, so it can no longer be withdrawn.',
-        );
-      }
-      const pending = cycle.find((s) => s.status === 'PENDING');
-      await cancelOpenSteps(r, reportId, personId, at);
-      const updated = await transitionReport(r, reportId, 'DRAFT', personId, {
-        action: 'WITHDRAWN',
-        at,
-        patch: { infoRequested: 'N' },
-      });
-      if (pending) {
-        await notifyClaim(r, pending.assignedTo, 'REPORT_WITHDRAWN', updated, {
-          link: this.link(`/approvals`),
-        });
-      }
-      return updated;
-    });
-  }
-
-  /** FR-REP-04: a rejected report goes back to DRAFT; the next submit restarts the chain. */
+  /** FR-REP-04: a rejected report goes back to DRAFT; the next submit starts a new approval. */
   correct(personId, reportId, version) {
     return this.deps.data.withTransaction(async (r) => {
       const report = await this.own(r, personId, reportId);
@@ -472,42 +358,6 @@ export class ReportService {
         action: 'CORRECTED',
         at: this.now(),
       });
-    });
-  }
-
-  /** OQ-06 proposal: the claimant answers; the report returns to the same approver. */
-  replyInfo(personId, reportId, comment) {
-    return this.deps.data.withTransaction(async (r) => {
-      const report = await this.own(r, personId, reportId);
-      ReportService.assertStatus(report, 'PENDING_APPROVAL');
-      if (report.infoRequested !== 'Y') {
-        throw new EhError('INVALID_STATE', 'No question is waiting for your reply.');
-      }
-      const updated = await r.reports.update(
-        reportId,
-        { infoRequested: 'N' },
-        { actorId: personId, expectedVersion: report.version },
-      );
-      const pending = (await currentCycle(r, reportId)).find((s) => s.status === 'PENDING');
-      await r.reportHistory.append({
-        entityType: 'REPORT',
-        entityId: reportId,
-        at: this.now(),
-        actorId: personId,
-        action: 'INFO_REPLIED',
-        fromStatus: null,
-        toStatus: null,
-        detail: { comment, stepName: pending?.stepName ?? null },
-      });
-      if (pending) {
-        await notifyClaim(r, pending.assignedTo, 'INFO_REPLIED', updated, {
-          stepName: pending.stepName,
-          actorId: personId,
-          comment,
-          link: this.link(`/approvals?report=${reportId}`),
-        });
-      }
-      return updated;
     });
   }
 }

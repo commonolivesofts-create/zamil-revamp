@@ -1,5 +1,5 @@
-/* Expense Hub: approvals, audit, Payables, Quick Pays and test-tool pages. Imported by those pages
-   only. Prefix: eh-ap-. Shared Expense Hub rules are in expense-hub.css. Theme variables only. */
+/* Expense Hub: audit, Payables, Quick Pays and test-tool pages. Imported by those pages only.
+   Prefix: eh-ap-. Shared Expense Hub rules are in expense-hub.css. Theme variables only. */
 
 /* Cells and tools of the lists */
 .eh-ap-purpose {
@@ -72,7 +72,7 @@
 
 /* Overview: these lists have two or three cards, so the row is shared between them */
 @media (min-width: 1181px) {
-  .zrv-ir:is(.zrv-hr--eh-ap-inbox, .zrv-hr--eh-ap-audits) .zrv-ir-overview {
+  .zrv-ir.zrv-hr--eh-ap-audits .zrv-ir-overview {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
   }
   .zrv-ir.zrv-hr--eh-ap-fusion .zrv-ir-overview {
@@ -86,16 +86,15 @@
   }
 }
 @media (max-width: 1180px) and (min-width: 621px) {
-  .zrv-ir:is(.zrv-hr--eh-ap-inbox, .zrv-hr--eh-ap-audits, .zrv-hr--eh-ap-fusion)
-    .zrv-ir-overview__slot:last-child {
+  .zrv-ir:is(.zrv-hr--eh-ap-audits, .zrv-hr--eh-ap-fusion) .zrv-ir-overview__slot:last-child {
     grid-column: 1 / -1;
   }
 }
-.zrv-ir:is(.zrv-hr--eh-ap-inbox, .zrv-hr--eh-ap-audits) .zrv-ir-donut__legend {
+.zrv-ir.zrv-hr--eh-ap-audits .zrv-ir-donut__legend {
   grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
-.zrv-ir:is(.zrv-hr--eh-ap-inbox, .zrv-hr--eh-ap-audits) .zrv-ir-donut__item {
+.zrv-ir.zrv-hr--eh-ap-audits .zrv-ir-donut__item {
   grid-template-columns: 8px minmax(0, 1fr) auto;
 }
 /* The audit card is as tall as the reasons beside it: its tiles fill it */
@@ -118,10 +117,7 @@
   .zrv-ir[class*='zrv-hr--eh-ap-'] .zrv-ir-table--picks tbody td:nth-child(2n + 4) {
     grid-column: 3;
   }
-  .zrv-ir:is(.zrv-hr--eh-ap-inbox, .zrv-hr--eh-ap-quickpays)
-    .zrv-ir-table--picks
-    tbody
-    td:last-child {
+  .zrv-ir.zrv-hr--eh-ap-quickpays .zrv-ir-table--picks tbody td:last-child {
     grid-column: 1 / -1;
   }
   .zrv-ir[class*='zrv-hr--eh-ap-'] .zrv-ir-table tbody td:last-child:empty {
@@ -138,9 +134,8 @@
     flex: 1 1 auto;
   }
 }
-/* An approver on a phone gets the list sooner: the same counts are in the filters and the rows */
+/* An accountant on a phone gets the list sooner: the same counts are in the filters and the rows */
 @media (max-width: 620px) {
-  .zrv-hr--eh-ap-inbox .zrv-ir-overview__slot:nth-child(2),
   .zrv-hr--eh-ap-audits .zrv-ir-overview__slot:nth-child(n + 2) {
     display: none;
   }
@@ -165,11 +160,6 @@
 /* Its only drawer action is "Copy number" */
 .zrv-hr--eh-ap-quickpays .zrv-ir-drawer__actions {
   display: none;
-}
-
-/* Only a fixed drawer inside: takes no room on the page */
-.eh-ap-linkdrawer {
-  display: contents;
 }
 
 /* What was chosen, in a confirmation */

@@ -2,10 +2,10 @@ import { useParams } from 'react-router'
 import EmptyState from '@/components/feedback/EmptyState.jsx'
 import EhPage from '../components/EhPage.jsx'
 import AuditWorkspace from './audit/AuditWorkspace.jsx'
-import '@/styles/expense-hub-approvals.css'
+import '@/styles/expense-hub-finance.css'
 
-// Open to everyone who may read the report, not only accountants: the audit of an accountant's
-// own claim goes to their supervisor. The server decides who may act; others see it read-only.
+// For the holders of the audit permission. Only the person whose step it is can change and decide;
+// the others see the same page read-only.
 export default function EhAuditReportPage() {
   const { reportId } = useParams()
   const id = Number(reportId)

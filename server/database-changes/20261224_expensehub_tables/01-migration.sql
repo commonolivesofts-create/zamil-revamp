@@ -12,6 +12,9 @@
 --     bytes per letter);
 --   * JSON is stored as CLOB CHECK (... IS JSON), as in the other tables of this database;
 --   * triggers DB-03 and DB-06 refused normal edits by the claimant; see their comments.
+--   * EH_ROLE_ASSIGNMENTS, EH_USER_BU_SCOPE, EH_APPROVAL_RULES, EH_APPROVAL_STEPS and
+--     EH_DELEGATIONS are gone (2026-12-25): Security Administration decides access and Workflow
+--     Manager V2 approves claims.
 -- The server checks column names and value lists against this file:
 --   server/tests/expense-hub/data-ddl.test.js and data-oracle.test.js.
 -- DDL commits as it goes. If a statement fails, run 02-rollback.sql (the tables are still empty)
@@ -116,45 +119,6 @@ CREATE INDEX eh_rates_date_ix ON eh_rates (rate_type, rate_date);
 
 -- ─── 2. Setup ──────────────────────────────────────────────────────────────────
 
-CREATE TABLE eh_role_assignments (
-  assignment_id  NUMBER            GENERATED ALWAYS AS IDENTITY,
-  person_id      NUMBER(18)        NOT NULL,
-  role_code      VARCHAR2(30 CHAR) NOT NULL,
-  business_unit  VARCHAR2(10 CHAR),  -- NULL = all business units
-  is_backup      CHAR(1)           DEFAULT 'N' NOT NULL,
-  start_date     DATE              NOT NULL,
-  end_date       DATE,
-  created_at     TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
-  created_by     NUMBER(18),
-  updated_at     TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
-  updated_by     NUMBER(18),
-  version        NUMBER            DEFAULT 1 NOT NULL,
-  CONSTRAINT eh_role_assignments_pk PRIMARY KEY (assignment_id),
-  CONSTRAINT eh_role_assignments_uk UNIQUE (person_id, role_code, business_unit),
-  CONSTRAINT eh_role_assignments_person_fk FOREIGN KEY (person_id) REFERENCES eh_employees (person_id),
-  -- Approval-step roles only; function roles are EXPENSE_HUB permissions (007, 2026-12-16).
-  CONSTRAINT eh_role_assignments_role_ck CHECK (role_code IN ('APPROVER_HR','APPROVER_FIN_MGR','APPROVER_CEO','ACCOUNTANT')),
-  CONSTRAINT eh_role_assignments_bu_ck CHECK (business_unit IN ('AAP','PKG','APP','IPP','FPP')),
-  CONSTRAINT eh_role_assignments_backup_ck CHECK (is_backup IN ('Y','N'))
-);
-CREATE INDEX eh_role_assignments_role_ix ON eh_role_assignments (role_code, business_unit);
-
--- The business units a user's EXPENSE_HUB permissions (Security Administration) cover.
-CREATE TABLE eh_user_bu_scope (
-  scope_id       NUMBER            GENERATED ALWAYS AS IDENTITY,
-  person_id      NUMBER(18)        NOT NULL,
-  business_unit  VARCHAR2(10 CHAR),  -- NULL = all business units
-  created_at     TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
-  created_by     NUMBER(18),
-  updated_at     TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
-  updated_by     NUMBER(18),
-  version        NUMBER            DEFAULT 1 NOT NULL,
-  CONSTRAINT eh_user_bu_scope_pk PRIMARY KEY (scope_id),
-  CONSTRAINT eh_user_bu_scope_uk UNIQUE (person_id, business_unit),
-  CONSTRAINT eh_user_bu_scope_person_fk FOREIGN KEY (person_id) REFERENCES eh_employees (person_id),
-  CONSTRAINT eh_user_bu_scope_bu_ck CHECK (business_unit IN ('AAP','PKG','APP','IPP','FPP'))
-);
-
 CREATE TABLE eh_expense_types (
   type_id            NUMBER            GENERATED ALWAYS AS IDENTITY,
   type_code          VARCHAR2(30 CHAR) NOT NULL,
@@ -205,32 +169,6 @@ CREATE TABLE eh_system_options (
   CONSTRAINT eh_system_options_bu_ck CHECK (business_unit IN ('*','AAP','PKG','APP','IPP','FPP'))
 );
 
-CREATE TABLE eh_approval_rules (
-  rule_id               NUMBER            GENERATED ALWAYS AS IDENTITY,
-  chain_code            VARCHAR2(20 CHAR) DEFAULT 'STANDARD' NOT NULL,  -- D-37
-  seq                   NUMBER            NOT NULL,
-  step_name             VARCHAR2(60 CHAR) NOT NULL,
-  approver_source       VARCHAR2(20 CHAR) NOT NULL,
-  role_code             VARCHAR2(30 CHAR),
-  condition_type        VARCHAR2(20 CHAR) DEFAULT 'ALWAYS' NOT NULL,
-  condition_amount_sar  NUMBER(14,2),  -- NULL with TOTAL_GT = option CEO_THRESHOLD_SAR
-  is_audit_step         CHAR(1)           DEFAULT 'N' NOT NULL,
-  active                CHAR(1)           DEFAULT 'Y' NOT NULL,
-  created_at            TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
-  created_by            NUMBER(18),
-  updated_at            TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
-  updated_by            NUMBER(18),
-  version               NUMBER            DEFAULT 1 NOT NULL,
-  CONSTRAINT eh_approval_rules_pk PRIMARY KEY (rule_id),
-  CONSTRAINT eh_approval_rules_seq_uk UNIQUE (chain_code, seq),
-  CONSTRAINT eh_approval_rules_chain_ck CHECK (chain_code IN ('STANDARD','CEO_CLAIMANT')),
-  CONSTRAINT eh_approval_rules_source_ck CHECK (approver_source IN ('SUPERVISOR','SUPERVISOR_HIERARCHY','ROLE')),
-  CONSTRAINT eh_approval_rules_cond_ck CHECK (condition_type IN ('ALWAYS','TOTAL_GT')),
-  CONSTRAINT eh_approval_rules_role_ck CHECK (
-    (approver_source = 'ROLE' AND role_code IS NOT NULL) OR (approver_source IN ('SUPERVISOR','SUPERVISOR_HIERARCHY') AND role_code IS NULL)),
-  CONSTRAINT eh_approval_rules_flags_ck CHECK (is_audit_step IN ('Y','N') AND active IN ('Y','N'))
-);
-
 CREATE TABLE eh_audit_rules (
   rule_code     VARCHAR2(30 CHAR) NOT NULL,
   param_number  NUMBER(14,2),
@@ -244,25 +182,6 @@ CREATE TABLE eh_audit_rules (
   CONSTRAINT eh_audit_rules_code_ck CHECK (rule_code IN ('ANY_WARNING','MISSING_RECEIPT','TOTAL_GT','RANDOM_PCT','DUPLICATE')),
   CONSTRAINT eh_audit_rules_active_ck CHECK (active IN ('Y','N'))
 );
-
-CREATE TABLE eh_delegations (
-  delegation_id   NUMBER     GENERATED ALWAYS AS IDENTITY,
-  from_person_id  NUMBER(18) NOT NULL,
-  to_person_id    NUMBER(18) NOT NULL,
-  start_date      DATE       NOT NULL,
-  end_date        DATE       NOT NULL,
-  active          CHAR(1)    DEFAULT 'Y' NOT NULL,
-  created_at      TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
-  created_by      NUMBER(18),
-  updated_at      TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
-  updated_by      NUMBER(18),
-  version         NUMBER     DEFAULT 1 NOT NULL,
-  CONSTRAINT eh_delegations_pk PRIMARY KEY (delegation_id),
-  CONSTRAINT eh_delegations_self_ck CHECK (from_person_id <> to_person_id),
-  CONSTRAINT eh_delegations_dates_ck CHECK (start_date <= end_date),
-  CONSTRAINT eh_delegations_active_ck CHECK (active IN ('Y','N'))
-);
-CREATE INDEX eh_delegations_from_ix ON eh_delegations (from_person_id, start_date);
 
 -- ─── 3. Reports, expenses, receipts, approvals, audit ──────────────────────────
 
@@ -408,37 +327,6 @@ CREATE TABLE eh_receipts (
 CREATE INDEX eh_receipts_expense_ix ON eh_receipts (expense_id);
 CREATE INDEX eh_receipts_person_ix ON eh_receipts (person_id, expense_id);
 CREATE INDEX eh_receipts_sha256_ix ON eh_receipts (sha256);
-
-CREATE TABLE eh_approval_steps (
-  step_id            NUMBER              GENERATED ALWAYS AS IDENTITY,
-  report_id          NUMBER              NOT NULL,
-  seq                NUMBER              NOT NULL,
-  step_name          VARCHAR2(60 CHAR)   NOT NULL,
-  rule_id            NUMBER,
-  is_audit_step      CHAR(1)             DEFAULT 'N' NOT NULL,
-  assigned_to        NUMBER(18)          NOT NULL,
-  original_assignee  NUMBER(18),
-  status             VARCHAR2(20 CHAR)   DEFAULT 'WAITING' NOT NULL,
-  acted_by           NUMBER(18),
-  acted_at           TIMESTAMP WITH TIME ZONE,
-  comment_text       VARCHAR2(1000 CHAR),
-  pending_since      TIMESTAMP WITH TIME ZONE,
-  reminded_at        TIMESTAMP WITH TIME ZONE,
-  escalated_at       TIMESTAMP WITH TIME ZONE,
-  cycle_no           NUMBER              DEFAULT 1 NOT NULL,
-  created_at         TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
-  created_by         NUMBER(18),
-  updated_at         TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
-  updated_by         NUMBER(18),
-  version            NUMBER              DEFAULT 1 NOT NULL,
-  CONSTRAINT eh_approval_steps_pk PRIMARY KEY (step_id),
-  CONSTRAINT eh_approval_steps_seq_uk UNIQUE (report_id, cycle_no, seq),
-  CONSTRAINT eh_approval_steps_report_fk FOREIGN KEY (report_id) REFERENCES eh_reports (report_id),
-  CONSTRAINT eh_approval_steps_status_ck CHECK (status IN ('WAITING','PENDING','APPROVED','REJECTED','SKIPPED','CANCELLED')),
-  CONSTRAINT eh_approval_steps_audit_ck CHECK (is_audit_step IN ('Y','N')),
-  CONSTRAINT eh_approval_steps_reason_ck CHECK (status <> 'REJECTED' OR comment_text IS NOT NULL)  -- FR-APR-04
-);
-CREATE INDEX eh_approval_steps_assignee_ix ON eh_approval_steps (assigned_to, status);
 
 CREATE TABLE eh_audit (
   audit_id    NUMBER              GENERATED ALWAYS AS IDENTITY,
@@ -660,25 +548,11 @@ CREATE TABLE eh_locks (
   CONSTRAINT eh_locks_claim_ck CHECK ((holder IS NULL AND claimed_at IS NULL) OR (holder IS NOT NULL AND claimed_at IS NOT NULL))
 );
 
--- ─── 6. Integrity triggers DB-01…DB-06 (DRD §5, D-24) ─────────────────────────────
+-- ─── 6. Integrity triggers DB-02…DB-06 (DRD §5, D-24) ─────────────────────────────
 -- A second layer under the same rules in server/src/modules/expense-hub/domain/integrity.js.
--- DB-07 / DB-09 are unique keys and DB-08 is a check constraint. The error numbers become API
--- errors in data/oracle/errors.js: -20001…-20004 SOD_VIOLATION, -20005 / -20006 INVALID_STATE.
-
--- DB-01: the approver of a step is never the claimant.
-CREATE OR REPLACE TRIGGER eh_approval_steps_sod_trg
-  BEFORE UPDATE OF status ON eh_approval_steps
-  FOR EACH ROW
-  WHEN (new.status IN ('APPROVED', 'REJECTED'))
-DECLARE
-  l_claimant eh_reports.person_id%TYPE;
-BEGIN
-  SELECT person_id INTO l_claimant FROM eh_reports WHERE report_id = :new.report_id;
-  IF :new.acted_by IS NULL OR :new.acted_by = l_claimant THEN
-    RAISE_APPLICATION_ERROR(-20001, 'SOD: self-approval');
-  END IF;
-END;
-/
+-- DB-07 / DB-09 are unique keys and DB-08 is a check constraint. DB-01 (nobody approves their own
+-- claim) is a rule of the workflow and of the claim's workflow handler. The error numbers become API
+-- errors in data/oracle/errors.js: -20002…-20004 SOD_VIOLATION, -20005 / -20006 INVALID_STATE.
 
 -- DB-02: the auditor is never the claimant.
 CREATE OR REPLACE TRIGGER eh_audit_sod_trg

@@ -5,8 +5,8 @@
 // Concurrency: the memory store runs transactions one after the other; here they overlap (READ
 // COMMITTED). A service therefore locks what it decides on, with getForUpdate() or locks, always in
 // this order so that transactions wait for each other instead of deadlocking:
-//   job or setup lock (EH_LOCKS) → report → expenses by id → receipts → steps and audit
-//   → Quick Pay → its invoice → send claim (EH_LOCKS) → document number (EH_DOC_SEQUENCES)
+//   job or setup lock (EH_LOCKS) → report → expenses by id → receipts → audit → Quick Pay
+//   → its invoice → send claim (EH_LOCKS) → document number (EH_DOC_SEQUENCES)
 import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   POOLS,
@@ -61,6 +61,19 @@ export function createOracleDataLayer({ db = {}, schema = null, clock = () => ne
       const outer = current();
       if (outer) return fn(createOracleRepos(outer));
       return withConnection(POOLS.LOW, (connection) => run(connection, false, fn));
+    },
+
+    /**
+     * Repositories on a connection someone else opened and commits (Workflow Manager V2 calling
+     * the claim's form handler). When that is the connection of the enclosing transaction, as
+     * during a submit, its repositories are used.
+     */
+    on(connection, fn, { write = false } = {}) {
+      const outer = current();
+      if (outer?.connection === connection && (outer.writable || !write)) {
+        return fn(createOracleRepos(outer));
+      }
+      return run(connection, write, fn);
     },
 
     async ping() {

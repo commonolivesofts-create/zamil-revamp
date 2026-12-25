@@ -138,10 +138,8 @@ function Editor({ expense }) {
   const [step, setStep] = useState(0)
   const [confirming, setConfirming] = useState(false)
 
-  // NONE: on a submitted report. LIMITED: an approver asked for information, so the date, type
-  // and amount are fixed while the texts and the receipt may change.
+  // On a submitted report an expense can only be read.
   const readOnly = expense?.editMode === 'NONE'
-  const limited = expense?.editMode === 'LIMITED'
   const backTo = expense?.reportId ? EH_PATHS.report(expense.reportId) : EH_PATHS.expenses
 
   // Reading a receipt takes seconds: what the user types meanwhile must not be overwritten.
@@ -205,9 +203,7 @@ function Editor({ expense }) {
     if (outcome.status !== 'success') return
     const result = outcome.value
     setReceipt(receiptFromUpload(result))
-    const { values: found, filled } = limited
-      ? { values: {}, filled: [] }
-      : prefillFromReceipt(latest.current, result)
+    const { values: found, filled } = prefillFromReceipt(latest.current, result)
     setValues((current) => ({ ...current, ...found }))
     setPrefilled(filled)
     if (result.qr.valid)
@@ -333,21 +329,13 @@ function Editor({ expense }) {
               }
         }
         banner={
-          readOnly || limited || missingSetup.length > 0 ? (
+          readOnly || missingSetup.length > 0 ? (
             <div className="eh-banners">
               {readOnly && (
                 <EhNote icon="lock">
                   <p>
                     This expense is on a submitted report, so it cannot be changed. Withdraw the
                     report to edit it.
-                  </p>
-                </EhNote>
-              )}
-              {limited && (
-                <EhNote icon="message-circle-question" tone="warn">
-                  <p>
-                    An approver asked for more information. You can change the purpose,
-                    justification, attendees and receipt, but not the amount, type or date.
                   </p>
                 </EhNote>
               )}
@@ -413,21 +401,19 @@ function Editor({ expense }) {
         <section id={SECTIONS[1]} className="eh-section eh-types">
           <ResourceState resource={types} label="the expense types" loadingVariant="inline">
             {(items) => (
-              <fieldset disabled={limited}>
-                <RadioCards
-                  name="eh-type"
-                  label="Expense type"
-                  variant="compact"
-                  value={values.typeId}
-                  error={errorOf('typeId')}
-                  onChange={(value) => set('typeId', Number(value))}
-                  options={items.map((item) => ({
-                    value: item.typeId,
-                    title: item.name,
-                    icon: typeIcon(item.icon),
-                  }))}
-                />
-              </fieldset>
+              <RadioCards
+                name="eh-type"
+                label="Expense type"
+                variant="compact"
+                value={values.typeId}
+                error={errorOf('typeId')}
+                onChange={(value) => set('typeId', Number(value))}
+                options={items.map((item) => ({
+                  value: item.typeId,
+                  title: item.name,
+                  icon: typeIcon(item.icon),
+                }))}
+              />
             )}
           </ResourceState>
         </section>
@@ -445,12 +431,7 @@ function Editor({ expense }) {
                 error={errorOf('expenseDate')}
                 hint={fromReceipt('expenseDate')}
               >
-                <input
-                  {...field('expenseDate')}
-                  type="date"
-                  max={riyadhDate()}
-                  readOnly={limited}
-                />
+                <input {...field('expenseDate')} type="date" max={riyadhDate()} />
               </HrField>
               {category === 'STANDARD' ? (
                 <>
@@ -471,11 +452,10 @@ function Editor({ expense }) {
                       onChange={(event) => set('amount', event.target.value.replace(/,/g, ''))}
                       inputMode="decimal"
                       placeholder="0.00"
-                      readOnly={limited}
                     />
                   </HrField>
                   <HrField id="eh-currency" label="Currency" required error={errorOf('currency')}>
-                    <select {...choice('currency')} disabled={limited || readOnly}>
+                    <select {...choice('currency')} disabled={readOnly}>
                       {[...new Set([...(currencies.data ?? ['SAR']), values.currency])].map(
                         (code) => (
                           <option key={code} value={code}>
@@ -515,7 +495,7 @@ function Editor({ expense }) {
                         : undefined
                   }
                 >
-                  <input {...field('quantity')} inputMode="decimal" readOnly={limited} />
+                  <input {...field('quantity')} inputMode="decimal" />
                 </HrField>
               )}
               <HrField

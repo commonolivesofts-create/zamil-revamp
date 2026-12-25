@@ -5,9 +5,9 @@
 //   … --target=TEST --apply --with-fusion   also imports people, accounts, trips, Quick Pays and
 //                                           rates from Fusion, then creates the expense types
 //
-// It uses data/seed/live.js: system options, approval rules and audit rules; never demo people. A
-// table that already holds rows is left alone, so it can be run again. Without --with-fusion the
-// imports are run from the Integrations page, and the expense types are entered in Setup.
+// It uses data/seed/live.js: system options and audit rules; never demo people. A table that
+// already holds rows is left alone, so it can be run again. Without --with-fusion the imports are
+// run from the Integrations page, and the expense types are entered in Setup.
 import { pathToFileURL } from 'node:url';
 import { SETUP_ROWS } from '../src/modules/expense-hub/data/seed/live.js';
 import { TargetRefused, assertTestDatabase, parseTestTarget } from './lib/testTarget.js';

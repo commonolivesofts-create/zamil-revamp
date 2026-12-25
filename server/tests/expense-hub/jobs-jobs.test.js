@@ -5,6 +5,7 @@ import path from 'node:path';
 import { seedDatabase } from '../../src/modules/expense-hub/data/seed/index.js';
 import { MockFusionClient } from '../../src/modules/expense-hub/integrations/fusion/mock/client.js';
 import { createExpenseHubServices } from '../../src/modules/expense-hub/expenseHub.services.js';
+import { demoAuthorization, grantRows, grantsOf } from './support/access.js';
 import { newStore, testClock, testConfig, testLogger } from './support/test-utils.js';
 
 const MOCK_DIR = path.resolve(
@@ -13,7 +14,7 @@ const MOCK_DIR = path.resolve(
 );
 const fixture = (name) => readFileSync(path.join(MOCK_DIR, name), 'utf8');
 
-function setup(data = newStore(), clock = testClock().clock) {
+function setup(data = newStore(), clock = testClock().clock, grants = undefined) {
   const config = testConfig();
   const fusion = new MockFusionClient();
   const services = createExpenseHubServices({
@@ -23,15 +24,20 @@ function setup(data = newStore(), clock = testClock().clock) {
     clock,
     fusionClient: fusion,
     sleep: async () => {},
+    permissionHolders: demoAuthorization(grants).permissionHolders,
   });
   return { data, fusion, jobs: services.jobs };
 }
 
-async function seeded() {
+async function seeded(grants) {
   const data = newStore();
   await seedDatabase(data);
-  return setup(data);
+  return setup(data, undefined, grants);
 }
+
+/** 1012 works in Payables too, for one business unit. */
+const withSecondPayer = (who) =>
+  who === '1012' ? grantRows(['EXPENSE_HUB.PAYABLES:MANAGE'], ['PKG']) : grantsOf(who);
 
 describe('Run now fills the mirror tables from fixtures', () => {
   it.each([
@@ -129,20 +135,19 @@ describe('50 %-drop guard (INTEGRATION §2.5)', () => {
     expect(await jobs.run('sync-coa')).toMatchObject({ status: 'OK', rowsRead: 17 });
   });
 
-  it('tells everyone with a business-unit scope about the failure (INTEGRATION §2.4)', async () => {
-    const { data, fusion, jobs } = await seeded();
+  it('tells everyone who sends claims to Payables about the failure (INTEGRATION §2.4)', async () => {
+    const { data, fusion, jobs } = await seeded(withSecondPayer);
     fusion.override(
       'EH_GL_SEGMENT_VALUES',
       'SEGMENT,VALUE,DESCRIPTION,ENABLED_FLAG,START_DATE,END_DATE\n',
     );
     const run = await jobs.run('sync-coa');
     const mail = await data.read((r) => r.notifications.listRecent());
-    expect(mail.map((m) => m.templateCode)).toEqual(Array(4).fill('SYNC_FAILED'));
+    expect(mail.map((m) => m.templateCode)).toEqual(['SYNC_FAILED', 'SYNC_FAILED']);
     const recipients = await data.read(async (r) =>
       Promise.all(mail.map(async (m) => (await r.employees.get(m.recipientId))?.personNumber)),
     );
-    // Accountants, Finance AP and the administrator.
-    expect(recipients.sort()).toEqual(['1005', '1006', '1007', '1009']);
+    expect(recipients.sort()).toEqual(['1007', '1012']);
     expect(mail[0]?.payload).toMatchObject({
       jobName: 'sync-coa',
       runId: run.runId,
@@ -150,10 +155,10 @@ describe('50 %-drop guard (INTEGRATION §2.5)', () => {
     });
   });
 
-  it('does not email a leaver whose scope was left behind', async () => {
-    const { data, fusion, jobs } = await seeded();
+  it('does not email a leaver who still holds the permission', async () => {
+    const { data, fusion, jobs } = await seeded(withSecondPayer);
     await data.withTransaction(async (r) => {
-      const leaver = await r.employees.getByPersonNumber('1009');
+      const leaver = await r.employees.getByPersonNumber('1012');
       await r.employees.upsert({ ...leaver, active: 'N' });
     });
     fusion.override(
@@ -165,7 +170,7 @@ describe('50 %-drop guard (INTEGRATION §2.5)', () => {
     const recipients = await data.read(async (r) =>
       Promise.all(mail.map(async (m) => (await r.employees.get(m.recipientId))?.personNumber)),
     );
-    expect(recipients.sort()).toEqual(['1005', '1006', '1007']);
+    expect(recipients).toEqual(['1007']);
   });
 });
 

@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 
-/** { me, can(permission), isApprover, isAccountant, reloadMe }, see components/EhPage.jsx. */
+/** { me, can(permission), units(permission), reloadMe }, see components/EhPage.jsx. */
 export const ExpenseHubContext = createContext(null)
 
 /** The caller's Expense Hub profile; available inside an EhPage. */

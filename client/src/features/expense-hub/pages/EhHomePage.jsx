@@ -17,6 +17,7 @@ import {
 } from '@/features/training-hub/pages/dashboard/ThHrBits.jsx'
 import EhPage from '../components/EhPage.jsx'
 import { StageTrack } from '../components/EhBits.jsx'
+import { PATHS as WF2_PATHS } from '@/features/workflow-manager-v2/wf2Model.js'
 import { useExpenseHub } from '../ExpenseHubContext.js'
 import {
   CONTACT_LABEL,
@@ -24,13 +25,13 @@ import {
   REPORT_STATUS_LABEL,
   REPORT_STATUS_TONE,
   fmtMoney,
-  fmtRelative,
   plural,
   reportTitle,
   riyadhHour,
 } from '../ehFormat.js'
 import { PERMISSIONS, formatHalalas, parseSar } from '../ehRules.js'
 import { EH_PATHS } from '../expenseHubPaths.js'
+import { useCanOpen } from '../useCanOpen.js'
 import { claimsService } from '../services/claimsService.js'
 import { profileService } from '../services/profileService.js'
 import {
@@ -44,8 +45,8 @@ import {
 import '@/styles/training-hub.css'
 import '@/styles/hr-talent-dashboard.css'
 
-// Expense dashboard: the signed-in person's claims, what waits for them and, for approvers and
-// Finance, their own figures, in the Talent and Training dashboards' layout.
+// Expense dashboard: the signed-in person's claims, what waits for them and, for Finance, its own
+// figures, in the Talent and Training dashboards' layout.
 export default function EhHomePage() {
   return (
     <EhPage title="Expense dashboard" bare skeleton="dashboard">
@@ -59,7 +60,8 @@ const figure = (resource, pick) =>
   resource.status === 'error' ? null : resource.data ? pick(resource.data) : undefined
 
 function Dashboard() {
-  const { me, can, isApprover, reloadMe } = useExpenseHub()
+  const { me, can, units, reloadMe } = useExpenseHub()
+  const canOpen = useCanOpen()
   const seesFinance = can(PERMISSIONS.FINANCE_DASHBOARD_VIEW)
   const payables = can(PERMISSIONS.PAYABLES_MANAGE)
   const [updatedAt, setUpdatedAt] = useState(() => new Date())
@@ -67,15 +69,11 @@ function Dashboard() {
   // All independent: they load side by side.
   const employee = useResource('expense-hub:dash:employee', profileService.employeeDashboard)
   const reports = useResource('expense-hub:dash:reports', claimsService.reports)
-  const approver = useResource(
-    isApprover ? 'expense-hub:dash:approver' : null,
-    profileService.approverDashboard,
-  )
   const finance = useResource(
     seesFinance ? 'expense-hub:dash:finance' : null,
     profileService.financeDashboard,
   )
-  const resources = [employee, reports, approver, finance]
+  const resources = [employee, reports, finance]
   const busy = resources.some((resource) => resource.status === 'loading' || resource.refreshing)
   const refresh = () => {
     setUpdatedAt(new Date())
@@ -89,7 +87,6 @@ function Dashboard() {
   const attention = attentionItems({
     reports: settled(reports, []),
     employee: settled(employee, null),
-    approver: settled(approver, null),
     finance: settled(finance, null),
     payables,
   })
@@ -184,6 +181,12 @@ function Dashboard() {
           <section className="td-card td-span-5 td-card--actions" aria-labelledby="eh-attention">
             <header className="td-actions__head">
               <h2 id="eh-attention">Needs your attention</h2>
+              {canOpen(WF2_PATHS.worklist) && (
+                <Link className="eh-linkbtn" to={WF2_PATHS.worklist}>
+                  My approvals
+                  <OrvexaIcon name="arrow-right" size={14} />
+                </Link>
+              )}
             </header>
             <ActionCentre
               items={attention}
@@ -201,11 +204,10 @@ function Dashboard() {
           </section>
           <CategoryCard resource={employee} />
           <TrendCard resource={employee} />
-          {isApprover && <ApproverCard resource={approver} wide={!seesFinance} />}
           {seesFinance && (
             <FinanceCard
               resource={finance}
-              wide={!isApprover}
+              units={units(PERMISSIONS.FINANCE_DASHBOARD_VIEW)}
               payables={payables}
               quickPays={can(PERMISSIONS.QUICK_PAYS_MANAGE)}
               integrations={can(PERMISSIONS.INTEGRATIONS_VIEW)}
@@ -399,50 +401,6 @@ function TrendCard({ resource }) {
   )
 }
 
-function ApproverCard({ resource, wide }) {
-  const data = resource.data
-  return (
-    <AreaCard
-      area="rewards"
-      icon="clipboard-check"
-      title="Expense approvals"
-      hint="Reports that need your decision"
-      to={EH_PATHS.approvals}
-      className={wide ? 'td-span-12' : 'td-span-5'}
-      badge={
-        data?.flagged > 0 && (
-          <Badge tone="watch" icon="flag">
-            {data.flagged} flagged
-          </Badge>
-        )
-      }
-    >
-      {resource.status === 'error' ? (
-        <CardError what="Your approvals" onRetry={resource.reload} />
-      ) : (
-        <div className={`td-statrow${wide ? '' : ' eh-stats'}`}>
-          <Stat
-            label="Waiting for you"
-            value={data?.pending.count}
-            note={data && fmtMoney(data.pending.amountSar)}
-          />
-          <Stat
-            label="Oldest waiting"
-            value={data && (data.oldestSince ? fmtRelative(data.oldestSince) : null)}
-            note={data?.infoRequested > 0 && `${data.infoRequested} waiting for a reply`}
-          />
-          <Stat
-            label="In your audit"
-            value={data?.audit.count}
-            note={data?.audit.count > 0 && fmtMoney(data.audit.amountSar)}
-          />
-          <Stat label="Decided this month" value={data?.decidedThisMonth} />
-        </div>
-      )}
-    </AreaCard>
-  )
-}
-
 const PIPELINE_AREA = Object.freeze({
   PENDING_APPROVAL: 'rewards',
   PENDING_AUDIT: 'catalog',
@@ -451,7 +409,7 @@ const PIPELINE_AREA = Object.freeze({
   PAID: 'good',
 })
 
-function FinanceCard({ resource, wide, payables, quickPays, integrations }) {
+function FinanceCard({ resource, units, payables, quickPays, integrations }) {
   const data = resource.data
   const errors = data?.integrationErrors
   const peak = Math.max(1, ...(data?.pipeline ?? []).map((item) => parseSar(item.amountSar)))
@@ -461,9 +419,9 @@ function FinanceCard({ resource, wide, payables, quickPays, integrations }) {
       area="appraisals"
       icon="landmark"
       title="Finance"
-      hint={data ? data.businessUnits.join(' · ') : 'Business units in your scope'}
+      hint={units.join(' · ')}
       to={payables ? EH_PATHS.payables : undefined}
-      className={wide ? 'td-span-12' : 'td-span-7'}
+      className="td-span-12"
       badge={
         errors &&
         (errors.last24h > 0 || errors.failingJobs.length > 0) && (

@@ -1,128 +1,36 @@
 // M7 Done-when: in mock mode a report goes READY → INVOICED → PAID from the simulator panel;
 // sending twice creates one invoice; a mock 400 shows on the Errors tab with Retry.
-import {
-  devFusionStateSchema,
-  payablesResponseSchema,
-  quickPayQueueSchema,
-  reportDetailSchema,
-  sendResultSchema,
-} from './support/responses.js';
 
 import { describe, expect, it } from './support/spec.js';
-import { sampleReceipt } from './support/sample.js';
-import { H, seededApp, signedIn, testClock } from './support/test-utils.js';
+import { H } from './support/test-utils.js';
+import { journey } from './support/workflow.js';
 
-async function setup() {
-  const time = testClock('2026-10-18T06:00:00.000Z');
-  const ctx = await seededApp({ clock: time.clock });
-  // Deterministic: no random audit sample.
-  await ctx.data.withTransaction((r) =>
-    r.auditRules.update('RANDOM_PCT', { active: 'N' }, { actorId: null }),
-  );
-  const types = await ctx.data.read((r) => r.expenseTypes.list());
-  const typeId = (code) => types.find((t) => t.typeCode === code).typeId;
-  const people = await ctx.data.read((r) => r.employees.list());
-  const pid = (n) => people.find((p) => p.personNumber === n).personId;
-  const agents = new Map();
-  const as = async (n) => {
-    if (!agents.has(n)) agents.set(n, await signedIn(ctx.app, n));
-    return agents.get(n);
-  };
-  return { ...ctx, time, typeId, pid, as };
-}
+const setup = () => journey();
 
-const HOLDERS = {
-  'Majed Al-Anazi': '1010',
-  'Khalid Al-Harbi': '1001',
-  'Noura Al-Dosari': '1003',
-  'Faisal Al-Qahtani': '1002',
-  'Omar Al-Shehri': '1005',
-};
-
-/** A clean SAR <amount> claim with a receipt, approved through every step → READY_FOR_PAYMENT. */
+/** A clean SAR <amount> claim with a receipt, approved on every level → READY_FOR_PAYMENT. */
 async function readyReport(ctx, amount = '500') {
-  const ahmed = await ctx.as('1011');
-  const up = await ahmed
-    .post('/api/v1/receipts')
-    .set(H)
-    .attach('file', await sampleReceipt(), 'r.png')
-    .expect(201);
-  const line = {
-    typeId: ctx.typeId('AIRFARE'),
-    expenseDate: '2026-10-10',
-    merchant: `Saudia ${Math.random().toString(36).slice(2, 7)}`,
-    description: 'Flight to Jubail',
-    attendees: null,
-    justification: 'Customer visit',
-    amount,
-    currency: 'SAR',
-    quantity: null,
-    tripId: null,
-    quickPayId: null,
-    costCenter: null,
-    taxInvoice: false,
-    receiptId: up.body.receiptId,
-  };
-  const id = (await ahmed.post('/api/v1/expenses').set(H).send(line).expect(201)).body.expenseId;
-  let report = reportDetailSchema.parse(
-    (
-      await ahmed
-        .post('/api/v1/reports')
-        .set(H)
-        .send({ purpose: 'Jubail visit', expenseIds: [id] })
-        .expect(201)
-    ).body,
-  );
-  report = reportDetailSchema.parse(
-    (
-      await ahmed
-        .post(`/api/v1/reports/${report.reportId}/submit`)
-        .set(H)
-        .send({ version: report.version })
-        .expect(200)
-    ).body,
-  );
-  while (report.status === 'PENDING_APPROVAL') {
-    const step = report.steps.find((s) => s.status === 'PENDING');
-    report = reportDetailSchema.parse(
-      (
-        await (
-          await ctx.as(HOLDERS[step.assigneeName])
-        )
-          .post(`/api/v1/approvals/${step.stepId}/approve`)
-          .set(H)
-          .send({})
-          .expect(200)
-      ).body,
-    );
-  }
+  const report = await ctx.ready(amount);
   expect(report.status).toBe('READY_FOR_PAYMENT');
   return report;
 }
 
 const finance = (ctx) => ctx.as('1007');
 const send = async (ctx, ids) =>
-  sendResultSchema.parse(
-    (await (await finance(ctx)).post('/api/v1/payables/send').set(H).send({ ids }).expect(200))
-      .body,
-  ).items;
+  (await (await finance(ctx)).post('/api/v1/payables/send').set(H).send({ ids }).expect(200)).body
+    .items;
 const payables = async (ctx) =>
-  payablesResponseSchema.parse(
-    (await (await finance(ctx)).get('/api/v1/payables').expect(200)).body,
-  ).items;
+  (await (await finance(ctx)).get('/api/v1/payables').expect(200)).body.items;
 const item = async (ctx, reportId) => (await payables(ctx)).find((i) => i.reportId === reportId);
 const simulator = async (ctx, invoiceId, action) =>
-  devFusionStateSchema.parse(
-    (
-      await (
-        await finance(ctx)
-      )
-        .post(`/api/v1/dev/fusion/invoices/${invoiceId}/${action}`)
-        .set(H)
-        .send({})
-        .expect(200)
-    ).body,
-  );
+  (
+    await (
+      await finance(ctx)
+    )
+      .post(`/api/v1/dev/fusion/invoices/${invoiceId}/${action}`)
+      .set(H)
+      .send({})
+      .expect(200)
+  ).body;
 const invoicesInMock = (ctx, number) =>
   ctx.fusion.listInvoices().filter((i) => i.InvoiceNumber === number);
 
@@ -192,9 +100,7 @@ describe('INT-08 send to Payables (FR-PAY-01/05)', () => {
     const paid = await item(ctx, report.reportId);
     expect(paid).toMatchObject({ status: 'PAID', queue: 'PAID', paymentRef: 'PAY-2026-000001' });
 
-    const detail = reportDetailSchema.parse(
-      (await (await ctx.as('1011')).get(`/api/v1/reports/${report.reportId}`)).body,
-    );
+    const detail = (await (await ctx.as('1011')).get(`/api/v1/reports/${report.reportId}`)).body;
     expect(detail.history.slice(0, 2).map((h) => h.action)).toEqual(['PAID', 'SENT_TO_PAYABLES']);
     const mail = await ctx.data.read((r) => r.notifications.listRecent(1));
     expect(mail[0]).toMatchObject({ recipientId: ctx.pid('1011'), templateCode: 'REPORT_PAID' });
@@ -274,17 +180,15 @@ describe('INT-08 send to Payables (FR-PAY-01/05)', () => {
       direction: 'OUT',
     });
 
-    const retried = sendResultSchema.parse(
-      (
-        await (
-          await finance(ctx)
-        )
-          .post(`/api/v1/payables/${report.reportId}/retry`)
-          .set(H)
-          .send({})
-          .expect(200)
-      ).body,
-    ).items[0];
+    const retried = (
+      await (
+        await finance(ctx)
+      )
+        .post(`/api/v1/payables/${report.reportId}/retry`)
+        .set(H)
+        .send({})
+        .expect(200)
+    ).body.items[0];
     expect(retried).toMatchObject({ ok: true });
     expect(await item(ctx, report.reportId)).toMatchObject({ queue: 'INVOICED', syncError: null });
   });
@@ -385,8 +289,7 @@ describe('Quick Pays (FR-QP-02/03/04)', () => {
   it('queues, invoices once, pays, and excludes with a reason', async () => {
     const ctx = await setup();
     const agent = await finance(ctx);
-    const list = async () =>
-      quickPayQueueSchema.parse((await agent.get('/api/v1/quick-pays').expect(200)).body).items;
+    const list = async () => (await agent.get('/api/v1/quick-pays').expect(200)).body.items;
     const items = await list();
     expect(items.map((i) => [i.employeeName, i.status])).toEqual(
       expect.arrayContaining([
@@ -396,15 +299,13 @@ describe('Quick Pays (FR-QP-02/03/04)', () => {
       ]),
     );
     const lama = items.find((i) => i.employeeName === 'Lama Al-Juhani');
-    const res = sendResultSchema.parse(
-      (
-        await agent
-          .post('/api/v1/quick-pays/invoice')
-          .set(H)
-          .send({ ids: [lama.quickPayId] })
-          .expect(200)
-      ).body,
-    );
+    const res = (
+      await agent
+        .post('/api/v1/quick-pays/invoice')
+        .set(H)
+        .send({ ids: [lama.quickPayId] })
+        .expect(200)
+    ).body;
     expect(res.items[0]).toMatchObject({ ok: true, invoiceNumber: 'QP-AAP-2026-000001' });
     await agent
       .post('/api/v1/quick-pays/invoice')
@@ -440,39 +341,33 @@ describe('Quick Pays (FR-QP-02/03/04)', () => {
       status: 'EXCLUDED',
       excludedReason: 'Paid through payroll',
     });
-    const blocked = sendResultSchema.parse(
-      (
-        await agent
-          .post('/api/v1/quick-pays/invoice')
-          .set(H)
-          .send({ ids: [bandar.quickPayId] })
-          .expect(200)
-      ).body,
-    );
+    const blocked = (
+      await agent
+        .post('/api/v1/quick-pays/invoice')
+        .set(H)
+        .send({ ids: [bandar.quickPayId] })
+        .expect(200)
+    ).body;
     expect(blocked.items[0]).toMatchObject({ ok: false, error: 'This Quick Pay was excluded.' });
   });
 
   it('a Quick Pay for an employee without a bank goes to ERROR', async () => {
     const ctx = await setup();
     const agent = await finance(ctx);
-    const items = quickPayQueueSchema.parse(
-      (await agent.get('/api/v1/quick-pays?status=NEW')).body,
-    ).items;
+    const items = (await agent.get('/api/v1/quick-pays?status=NEW')).body.items;
     const noBank = items.find((i) => i.personNumber === '1014');
     expect(noBank.payeeReady).toBe(false);
-    const res = sendResultSchema.parse(
-      (
-        await agent
-          .post('/api/v1/quick-pays/invoice')
-          .set(H)
-          .send({ ids: [noBank.quickPayId] })
-          .expect(200)
-      ).body,
-    );
+    const res = (
+      await agent
+        .post('/api/v1/quick-pays/invoice')
+        .set(H)
+        .send({ ids: [noBank.quickPayId] })
+        .expect(200)
+    ).body;
     expect(res.items[0].ok).toBe(false);
-    expect(
-      quickPayQueueSchema.parse((await agent.get('/api/v1/quick-pays?status=ERROR')).body).items[0],
-    ).toMatchObject({ quickPayId: noBank.quickPayId });
+    expect((await agent.get('/api/v1/quick-pays?status=ERROR')).body.items[0]).toMatchObject({
+      quickPayId: noBank.quickPayId,
+    });
   });
 });
 

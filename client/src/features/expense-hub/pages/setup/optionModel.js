@@ -22,22 +22,6 @@ export const OPTIONS = Object.freeze({
     'How far an expense date may be outside the trip.',
     { unit: 'days' },
   ),
-  APPROVAL_MAX_LEVELS: option(
-    'Line-manager levels',
-    'How many levels approve a claim. 0 goes up to the top.',
-    { unit: 'levels' },
-  ),
-  CEO_THRESHOLD_SAR: option(
-    'CEO threshold',
-    'Used by approval steps that apply above a total and have no amount of their own.',
-    { unit: 'SAR' },
-  ),
-  REMINDER_DAYS: option('Approval reminder', 'Sent when a step has waited this long.', {
-    unit: 'days',
-  }),
-  ESCALATION_DAYS: option('Approval escalation', 'Sent when a step has waited this long.', {
-    unit: 'days',
-  }),
   INVOICE_SEND_MODE: option(
     'Send approved reports',
     'By Finance on the Payables page, or by the hourly job.',
@@ -76,6 +60,14 @@ export const OPTIONS = Object.freeze({
   ACCT_QUICKPAY: option('Quick Pay invoices'),
 })
 
+/** Stored before approvals moved to Workflow Manager V2; nothing reads them, so they are not shown. */
+export const REPLACED = Object.freeze([
+  'APPROVAL_MAX_LEVELS',
+  'CEO_THRESHOLD_SAR',
+  'REMINDER_DAYS',
+  'ESCALATION_DAYS',
+])
+
 const GROUPS = Object.freeze([
   {
     key: 'general',
@@ -84,10 +76,10 @@ const GROUPS = Object.freeze([
     keys: ['VAT_RATE', 'VAT_RECOVERY', 'RATE_TYPE', 'RATE_STALE_DAYS', 'TRIP_DATE_TOLERANCE_DAYS'],
   },
   {
-    key: 'approvals',
-    title: 'Approvals',
-    icon: 'workflow',
-    keys: ['APPROVAL_MAX_LEVELS', 'CEO_THRESHOLD_SAR', 'REMINDER_DAYS', 'ESCALATION_DAYS'],
+    key: 'sync',
+    title: 'What the nightly sync reads',
+    icon: 'cloud-download',
+    keys: ['TRIP_ABSENCE_TYPES', 'TRIP_DESTINATION_FIELD', 'QUICKPAY_ELEMENTS'],
   },
   {
     key: 'payables',
@@ -105,12 +97,6 @@ const GROUPS = Object.freeze([
       'FUSION_INVOICE_DFF',
     ],
   },
-  {
-    key: 'sync',
-    title: 'What the nightly sync reads',
-    icon: 'cloud-download',
-    keys: ['TRIP_ABSENCE_TYPES', 'TRIP_DESTINATION_FIELD', 'QUICKPAY_ELEMENTS'],
-  },
 ])
 
 const ACCOUNT = 'ACCT_'
@@ -124,9 +110,9 @@ export const optionId = ({ optionKey, businessUnit }) => `${optionKey}|${busines
 export const describeOption = ({ optionKey, description }) =>
   OPTIONS[optionKey] ?? option(description || optionKey)
 
-/** The groups of single options; anything unlisted goes under General, so nothing is hidden. */
+/** The groups of single options; an option this page does not know goes under General. */
 export function optionGroups(rows) {
-  const single = rows.filter((row) => !inUnitTable(row))
+  const single = rows.filter((row) => !inUnitTable(row) && !REPLACED.includes(row.optionKey))
   const listed = new Set(GROUPS.flatMap(({ keys }) => keys))
   return GROUPS.map((group, index) => ({
     ...group,

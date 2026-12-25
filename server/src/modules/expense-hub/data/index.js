@@ -32,6 +32,7 @@ export function createMemoryDataLayer({ file, logger }) {
     mode: 'memory',
     read: async (fn) => (await ready(), store.read(fn)),
     withTransaction: async (fn) => (await ready(), store.withTransaction(fn)),
+    on: async (connection, fn, options) => (await ready(), store.on(connection, fn, options)),
     ping: () => store.ping(),
     close: () => store.close(),
   };

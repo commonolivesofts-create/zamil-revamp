@@ -1,4 +1,4 @@
-// Pure rules shared by the lists where someone waits for a decision or a payment.
+// Pure rules shared by the lists where a report waits for an audit or a payment.
 import { isOutcomeUnknown } from '../../../../services/api/apiClient.js'
 import { fmtRelative } from '../../ehFormat.js'
 
@@ -16,14 +16,6 @@ export function ageOf(since, now = Date.now()) {
 /** "waiting 2 days", from the API's instant. */
 export const waitingSince = (since, now) => fmtRelative(since, now).replace(/ ago$/, '')
 
-export const FLAG_LABEL = Object.freeze({
-  OVER_LIMIT: 'Over limit',
-  MISSING_RECEIPT: 'Missing receipt',
-  DUPLICATE: 'Possible duplicate',
-  FOREIGN_CURRENCY: 'Foreign currency',
-  QR_INVALID: 'Invalid QR code',
-  INFO_REQUESTED: 'Information requested',
-})
 export const REASON_LABEL = Object.freeze({
   ANY_WARNING: 'Policy warning',
   MISSING_RECEIPT: 'Missing receipt',
@@ -32,19 +24,14 @@ export const REASON_LABEL = Object.freeze({
   DUPLICATE: 'Possible duplicate',
 })
 
-/** Why an inbox row cannot be approved together with others, or null. */
-export function noBulkReason(row) {
-  if (row.kind === 'AUDIT') return 'Audits are done one by one'
-  return row.flags.length ? 'Open flagged reports and approve them one by one' : null
-}
-
-export const matchInbox = (row, query) =>
-  (!query.kind || row.kind === query.kind) &&
-  (!query.flagged || (query.flagged === 'yes') === row.flags.length > 0) &&
-  (!query.flag || row.flags.includes(query.flag)) &&
-  (!query.age || ageOf(row.pendingSince) === query.age)
+/** Who an audit waits for, as a filter. */
+export const HOLDERS = Object.freeze([
+  { value: 'me', label: 'You' },
+  { value: 'others', label: 'Someone else' },
+])
 
 export const matchAudit = (row, query) =>
+  (!query.holder || (query.holder === 'me') === row.mine) &&
   (!query.reason || row.reasons.includes(query.reason)) &&
   (!query.receipts || (query.receipts === 'done') === row.receiptsVerified >= row.receipts) &&
   (!query.age || ageOf(row.pendingSince) === query.age)

@@ -26,6 +26,8 @@ export const PERMISSIONS = {
   SETUP_MANAGE: key('SETUP', 'MANAGE'),
   INTEGRATIONS_VIEW: key('INTEGRATIONS', 'VIEW'),
   INTEGRATIONS_RUN: key('INTEGRATIONS', 'RUN'),
+  /** The audit queue in the Zamil app. This app does not use it: its audit is an approval step. */
+  AUDIT_MANAGE: key('AUDIT', 'MANAGE'),
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -45,12 +47,13 @@ export type HubRole = (typeof HUB_ROLES)[number];
 
 /**
  * Grants of each Security Administration role
- * (server/database-changes/20261216_expensehub_roles carries exactly these). The dev quick
- * login gives a demo persona the permissions of its roles.
+ * (server/database-changes/20261216_expensehub_roles carries these, and one more role for the
+ * Zamil app's approval workflow). The dev quick login gives a demo persona the permissions of its
+ * roles.
  */
 export const ROLE_PERMISSIONS: Record<HubRole, readonly Permission[]> = {
   USER: [P.HUB_VIEW],
-  ACCOUNTANT: FINANCE,
+  ACCOUNTANT: [...FINANCE, P.AUDIT_MANAGE],
   FINANCE_AP: [...FINANCE, P.PAYABLES_MANAGE, P.QUICK_PAYS_MANAGE],
   ADMIN: [
     P.HUB_VIEW,

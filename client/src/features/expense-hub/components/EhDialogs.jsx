@@ -30,7 +30,7 @@ export const EhConfirm = ({ action, ...props }) =>
   )
 
 /**
- * Asks for one text (a reason, a question, a reply, a purpose) before an action.
+ * Asks for one text (a reason, a comment, a purpose) before an action; `min={0}`: may stay empty.
  * `action` is a useAdminAction(); `onConfirm(text)` gets the trimmed text.
  */
 export function ReasonDialog({
@@ -43,6 +43,7 @@ export function ReasonDialog({
   max = 500,
   required = 'Enter a reason.',
   danger = false,
+  confirmDisabled = false,
   action,
   onConfirm,
   onClose,
@@ -58,7 +59,7 @@ export function ReasonDialog({
     event.preventDefault()
     event.stopPropagation()
     setTried(true)
-    if (!error && !action.pending) onConfirm(value)
+    if (!error && !confirmDisabled && !action.pending) onConfirm(value)
   }
   return (
     <EhDialog title={title} description={description} onClose={onClose} busy={action.pending}>
@@ -82,6 +83,7 @@ export function ReasonDialog({
           onCancel={onClose}
           pending={action.pending}
           confirmLabel={confirmLabel}
+          confirmDisabled={confirmDisabled}
           danger={danger}
         />
       </form>

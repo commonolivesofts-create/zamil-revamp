@@ -3,7 +3,6 @@
 import { randomUUID } from 'node:crypto';
 import { AUDIT_RULE_CODES, legacyBusinessUnitFor } from '../../shared/index.js';
 import { EhError } from '../../expenseHub.errors.js';
-import { Query, decodeRow, selectList } from './query.js';
 import { SCHEMA } from './schema.js';
 import { OracleEntityRepo, OracleLogRepo, OracleMirrorRepo, OracleTable } from './table.js';
 
@@ -21,9 +20,6 @@ class Employees extends OracleMirrorRepo {
   }
   async getByPersonNumber(personNumber) {
     return (await this.table.lookup(['personNumber'], [personNumber]))[0];
-  }
-  async listBySupervisor(supervisorId) {
-    return this.table.lookup(['supervisorId'], [supervisorId]);
   }
 }
 
@@ -105,30 +101,6 @@ class Rates extends OracleMirrorRepo {
 
 // ─── Setup ──────────────────────────────────────────────────────────────────
 
-class RoleAssignments extends OracleEntityRepo {
-  constructor(ctx) {
-    super(ctx, SCHEMA.roleAssignments, 'Role assignment');
-  }
-  async listByPerson(personId) {
-    return this.table.lookup(['personId'], [personId]);
-  }
-  async listByRole(roleCode) {
-    return this.table.lookup(['roleCode'], [roleCode]);
-  }
-}
-
-class BuScopes extends OracleEntityRepo {
-  constructor(ctx) {
-    super(ctx, SCHEMA.buScopes, 'Business-unit scope');
-  }
-  async listByPerson(personId) {
-    return this.table.lookup(['personId'], [personId]);
-  }
-  async delete(scopeId) {
-    await this.table.remove(scopeId, this.label);
-  }
-}
-
 class ExpenseTypes extends OracleEntityRepo {
   constructor(ctx) {
     super(ctx, SCHEMA.expenseTypes, 'Expense type');
@@ -186,17 +158,6 @@ class SystemOptions extends OracleEntityRepo {
   }
 }
 
-class ApprovalRules extends OracleEntityRepo {
-  constructor(ctx) {
-    super(ctx, SCHEMA.approvalRules, 'Approval rule');
-  }
-  async listActive(chainCode) {
-    return this.table.select((q) => `${q.eq('chainCode', chainCode)} AND ${q.eq('active', 'Y')}`, {
-      order: ['seq'],
-    });
-  }
-}
-
 class AuditRules extends OracleEntityRepo {
   constructor(ctx) {
     super(ctx, SCHEMA.auditRules, 'Audit rule');
@@ -205,19 +166,6 @@ class AuditRules extends OracleEntityRepo {
   async list() {
     const position = (r) => AUDIT_RULE_CODES.indexOf(r.ruleCode);
     return (await super.list()).sort((a, b) => position(a) - position(b));
-  }
-}
-
-class Delegations extends OracleEntityRepo {
-  constructor(ctx) {
-    super(ctx, SCHEMA.delegations, 'Delegation');
-  }
-  async findActive(fromPersonId, onDate) {
-    return this.table.one(
-      (q) =>
-        `${q.eq('fromPersonId', fromPersonId)} AND ${q.eq('active', 'Y')} AND ` +
-        `${q.compare('startDate', '<=', onDate)} AND ${q.compare('endDate', '>=', onDate)}`,
-    );
   }
 }
 
@@ -316,23 +264,6 @@ class Receipts extends OracleEntityRepo {
   }
   async delete(receiptId) {
     await this.table.remove(receiptId, this.label);
-  }
-}
-
-class ApprovalSteps extends OracleEntityRepo {
-  constructor(ctx) {
-    super(ctx, SCHEMA.approvalSteps, 'Approval step');
-  }
-  async listByReport(reportId) {
-    return (await this.table.lookup(['reportId'], [reportId])).sort(
-      (a, b) => a.cycleNo - b.cycleNo || a.seq - b.seq,
-    );
-  }
-  async listPendingFor(personId) {
-    const rows = await this.table.select(
-      (q) => `${q.eq('assignedTo', personId)} AND ${q.eq('status', 'PENDING')}`,
-    );
-    return rows.sort((a, b) => (a.pendingSince ?? '').localeCompare(b.pendingSince ?? ''));
   }
 }
 
@@ -572,76 +503,19 @@ class Sequences {
   }
 }
 
-/** Who someone is and what they cover, in one round trip: every request asks for it. */
-class Access {
-  constructor(ctx) {
-    this.ctx = ctx;
-  }
-  async byPersonNumber(personNumber) {
-    const { employees, roleAssignments, buScopes } = SCHEMA;
-    const from = (def) => this.ctx.prefix + def.table;
-    const fields = (def, alias) =>
-      Object.keys(def.columns).map((prop) => `${alias}."${prop}" AS "${alias}_${prop}"`);
-    const q = new Query(employees);
-    const sql =
-      `SELECT ${[
-        ...fields(employees, 'e'),
-        ...fields(roleAssignments, 'a'),
-        ...fields(buScopes, 's'),
-      ].join(', ')}, ` +
-      `(SELECT COUNT(*) FROM ${from(employees)} t ` +
-      `WHERE t.supervisor_id = e."personId" AND t.active = 'Y') AS "activeReports" ` +
-      `FROM (SELECT ${selectList(employees)} FROM ${from(employees)} ` +
-      `WHERE ${q.eq('personNumber', personNumber)}) e ` +
-      `LEFT JOIN (SELECT ${selectList(roleAssignments)} FROM ${from(roleAssignments)}) a ` +
-      `ON a."personId" = e."personId" ` +
-      `LEFT JOIN (SELECT ${selectList(buScopes)} FROM ${from(buScopes)}) s ` +
-      `ON s."personId" = e."personId" ` +
-      `ORDER BY a."assignmentId", s."scopeId"`;
-    const { rows } = await this.ctx.run(sql, q.binds);
-    if (rows.length === 0) return undefined;
-    const part = (def, alias, raw) =>
-      decodeRow(
-        def,
-        Object.fromEntries(Object.keys(def.columns).map((p) => [p, raw[`${alias}_${p}`]])),
-      );
-    // Each role is joined to each scope, so both repeat.
-    const distinct = (def, alias) => {
-      const byKey = new Map();
-      for (const raw of rows) {
-        const key = raw[`${alias}_${def.identity}`] ?? null;
-        if (key !== null && !byKey.has(key)) byKey.set(key, part(def, alias, raw));
-      }
-      return [...byKey.values()];
-    };
-    return {
-      employee: part(employees, 'e', rows[0]),
-      isLineManager: rows[0].activeReports > 0,
-      roleAssignments: distinct(roleAssignments, 'a'),
-      buScopes: distinct(buScopes, 's'),
-    };
-  }
-}
-
 const REPOS = {
-  access: Access,
   employees: Employees,
   coaValues: CoaValues,
   businessTrips: BusinessTrips,
   quickPays: QuickPays,
   rates: Rates,
-  roleAssignments: RoleAssignments,
-  buScopes: BuScopes,
   expenseTypes: ExpenseTypes,
   systemOptions: SystemOptions,
-  approvalRules: ApprovalRules,
   auditRules: AuditRules,
-  delegations: Delegations,
   reports: Reports,
   expenses: Expenses,
   policyViolations: PolicyViolations,
   receipts: Receipts,
-  approvalSteps: ApprovalSteps,
   audits: Audits,
   quickPayInvoices: QuickPayInvoices,
   advances: Advances,
@@ -657,5 +531,15 @@ const REPOS = {
 };
 
 export function createOracleRepos(ctx) {
-  return Object.fromEntries(Object.entries(REPOS).map(([name, Repo]) => [name, new Repo(ctx)]));
+  return {
+    ...Object.fromEntries(Object.entries(REPOS).map(([name, Repo]) => [name, new Repo(ctx)])),
+    /**
+     * Runs `fn` with the connection of this read or transaction, for a module that works on its
+     * caller's connection (Workflow Manager V2, Security Administration). `fn` never commits.
+     */
+    async onConnection(fn) {
+      ctx.assertOpen();
+      return fn(ctx.connection);
+    },
+  };
 }

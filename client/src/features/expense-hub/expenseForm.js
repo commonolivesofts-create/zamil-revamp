@@ -1,9 +1,6 @@
 // The expense form's values, their API input and what a receipt fills in (pure, tested).
 import { riyadhDate } from './ehFormat.js'
 
-/** Fields a receipt can fill in; marked on the form until the user edits them. */
-export const PREFILL_FIELDS = Object.freeze(['merchant', 'expenseDate', 'amount'])
-
 const LIMITS = Object.freeze({
   merchant: 240,
   description: 500,

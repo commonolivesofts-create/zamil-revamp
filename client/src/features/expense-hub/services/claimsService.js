@@ -1,4 +1,5 @@
-// The employee's own work: expenses, receipts and reports.
+// The employee's own work: expenses, receipts and reports. Approving, rejecting and withdrawing a
+// report belong to Workflow Manager V2 (requestActions.js).
 import { ehApi, ehId } from '../ehClient.js'
 
 // Reading the QR code and text of a large photo takes longer than a normal request.
@@ -39,12 +40,8 @@ export const createClaimsService = (api = ehApi) =>
       }),
     deleteReport: (reportId) => api.del(`/reports/${ehId(reportId)}`),
     submitReport: (reportId, version) => api.post(`/reports/${ehId(reportId)}/submit`, { version }),
-    withdrawReport: (reportId, version) =>
-      api.post(`/reports/${ehId(reportId)}/withdraw`, { version }),
     correctReport: (reportId, version) =>
       api.post(`/reports/${ehId(reportId)}/correct`, { version }),
-    replyInfo: (reportId, comment) =>
-      api.post(`/reports/${ehId(reportId)}/reply-info`, { comment }),
   })
 
 export const claimsService = createClaimsService()

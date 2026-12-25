@@ -51,7 +51,7 @@ export function createApiRouter(appConfig, deps = {}) {
   registerHrRoutes(router, appConfig, deps, { ...shared, wf2Runtime });
   registerTrainingHubRoutes(router, appConfig, deps, shared);
   registerAttendanceRoutes(router, appConfig, deps, shared);
-  registerExpenseHubRoutes(router, appConfig, deps, shared);
+  registerExpenseHubRoutes(router, appConfig, deps, { ...shared, wf2Runtime });
   mountWorkflowRoutes(router);
 
   return router;

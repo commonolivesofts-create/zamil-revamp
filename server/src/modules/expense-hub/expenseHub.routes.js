@@ -1,13 +1,12 @@
 // ExpenseHub inside the main API: /api/v1/expense-hub/*. Every route needs the Zamil session,
 // EXPENSE_HUB.HUB:VIEW (deny by default) and an Expense Hub profile; writes also need the CSRF
-// token. Function permissions, approval steps and row access are checked per route and in the
-// services, exactly as the standalone hub does.
+// token. Function permissions, their business units and row access are checked per route and in the
+// services. Claims are decided on Workflow Manager V2's own endpoints (/api/v1/workflow-v2).
 import { Router } from 'express';
 
 import { createRequireCsrfToken } from '../../middleware/csrf.js';
 import { sendSuccess } from '../../shared/responses/apiResponse.js';
 import { adminRoutes } from './admin/admin.routes.js';
-import { approvalRoutes } from './approvals/approvals.routes.js';
 import { auditRoutes } from './audit/audit.routes.js';
 import { toMe } from './auth/context.js';
 import { dashboardRoutes } from './dashboards/dashboards.routes.js';
@@ -42,7 +41,6 @@ export function createExpenseHubRouter({
     createExpenseHubActor({
       data,
       authorizationService,
-      clock: s.clock,
       devPersona: data.mode === 'memory' ? config.devPersona : null,
     }),
   );
@@ -51,12 +49,11 @@ export function createExpenseHubRouter({
     sendSuccess(res, toMe(req.expenseHub, { devTools: config.devTools })),
   );
   router.use(refRoutes({ data }));
-  router.use(receiptRoutes({ config, data, receipts: s.receipts }));
+  router.use(receiptRoutes({ config, data, receipts: s.receipts, workflow: s.workflow }));
   router.use(expenseRoutes({ data, expenses: s.expenses }));
   router.use(reportRoutes({ data, reports: s.reports }));
-  router.use(approvalRoutes({ data, approvals: s.approvals, reports: s.reports }));
-  router.use(auditRoutes({ data, audit: s.audit, reports: s.reports }));
-  router.use(setupRoutes({ data, setup: s.setup, clock: s.clock }));
+  router.use(auditRoutes({ audit: s.audit, reports: s.reports }));
+  router.use(setupRoutes({ data, setup: s.setup }));
   router.use(
     adminRoutes({
       config,

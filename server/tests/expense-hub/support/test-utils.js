@@ -1,6 +1,6 @@
 // Test helpers: the real ExpenseHub router over the in-memory store and the demo seed. The Zamil
-// session is replaced by a header naming the demo person; that person's hub roles stand in for
-// their Security Administration grants.
+// session is replaced by a header naming the demo person, who has the permissions of access.js.
+// Claims go through the real approval engine (claim-approvals.js).
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import express from 'express';
@@ -9,15 +9,14 @@ import request from 'supertest';
 import { CSRF_HEADER } from '../../../src/middleware/csrf.js';
 import { errorHandler, notFoundHandler } from '../../../src/middleware/errorHandler.js';
 import { MemoryDataLayer } from '../../../src/modules/expense-hub/data/memory/store.js';
-import { DEMO_USERS } from '../../../src/modules/expense-hub/data/seed/demo-users.js';
 import { seedDatabase } from '../../../src/modules/expense-hub/data/seed/index.js';
 import { createExpenseHubRouter } from '../../../src/modules/expense-hub/expenseHub.routes.js';
 import { createExpenseHubServices } from '../../../src/modules/expense-hub/expenseHub.services.js';
 import { MockFusionClient } from '../../../src/modules/expense-hub/integrations/fusion/mock/client.js';
-import { permissionsOfRoles } from '../../../src/modules/expense-hub/shared/index.js';
-
-import { createSqliteOracle } from './sqlite-oracle.js';
 import { AppError } from '../../../src/shared/errors/AppError.js';
+import { demoAuthorization } from './access.js';
+import { createClaimApprovals } from './claim-approvals.js';
+import { createSqliteOracle } from './sqlite-oracle.js';
 
 /** The standalone hub's CSRF header; harmless here, kept so its specs run unchanged. */
 export const H = { 'X-Requested-With': 'ExpenseHub' };
@@ -60,16 +59,6 @@ export function testConfig(overrides = {}) {
   };
 }
 
-/** Demo person → permission rows as the main authorization service returns them. */
-function grantsOf(personNumber) {
-  const roles = DEMO_USERS.find((d) => d.personNumber === personNumber)?.roles ?? [];
-  return permissionsOfRoles(roles).map((key) => {
-    const [resource, actionCode] = key.split(':');
-    const [moduleCode, resourceCode] = resource.split('.');
-    return { moduleCode, resourceCode, actionCode };
-  });
-}
-
 export function testApp({
   config = testConfig(),
   data = new MemoryDataLayer(),
@@ -105,9 +94,7 @@ export function testApp({
       return next();
     },
     authorize: () => (_req, _res, next) => next(),
-    authorizationService: {
-      effectivePermissions: async (userId) => (grants ?? grantsOf)(userId),
-    },
+    authorizationService: demoAuthorization(grants),
     auditService: { recordIndependently: async () => {} },
   });
   app.use(['/api/v1/expense-hub', '/api/v1'], router);
@@ -132,13 +119,19 @@ export const newStore = () =>
     ? createSqliteOracle().data
     : new MemoryDataLayer();
 
-/** App on the 16-person demo seed, with a controllable mock Fusion. */
+/**
+ * App on the 16-person demo seed, with a controllable mock Fusion and claims that are approved in
+ * Workflow Manager V2 (`approvals`).
+ */
 export async function seededApp(options = {}) {
   const config = testConfig(options.config);
   if (options.receipts) config.receipts = { ...config.receipts, ...options.receipts };
   const data = options.data ?? newStore();
   await seedDatabase(data);
   const fusion = new MockFusionClient();
+  const authorizationService = demoAuthorization(options.grants);
+  const approvals = createClaimApprovals({ data, clock: options.clock, authorizationService });
+  await approvals.start();
   const services = createExpenseHubServices({
     config,
     data,
@@ -146,6 +139,8 @@ export async function seededApp(options = {}) {
     clock: options.clock,
     fusionClient: fusion,
     sleep: async () => {},
+    workflowRuntime: options.withoutApprovals ? null : approvals.runtime,
+    permissionHolders: authorizationService.permissionHolders,
   });
   return {
     app: testApp({ config, data, services, grants: options.grants }),
@@ -153,6 +148,7 @@ export async function seededApp(options = {}) {
     config,
     services,
     fusion,
+    approvals,
   };
 }
 

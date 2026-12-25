@@ -1,7 +1,6 @@
-// Implements: D-24 / D-33 — segregation of duties, append-only history and status transitions
-// enforced in the service layer. These are the service-side equivalents of DB-01…DB-08
-// (DRD §5); in M8 the Oracle triggers add a second layer. Every write path in later
-// milestones must go through these helpers, inside data.withTransaction().
+// Implements: D-24 — segregation of duties, append-only history and status transitions enforced in
+// the service layer; the Oracle triggers are a second layer under the same rules (DB-02…DB-08).
+// Every write path goes through these helpers, inside a transaction.
 import { canTransition } from '../shared/index.js';
 import { EhError } from '../expenseHub.errors.js';
 
@@ -57,64 +56,39 @@ const SOD_MESSAGES = {
   'DB-04': 'You cannot approve or pay out your own advance.',
 };
 
+const sodViolation = (rule) => new EhError('SOD_VIOLATION', SOD_MESSAGES[rule], { rule });
+
 export function assertNotClaimant(actorId, claimantId, rule) {
-  if (actorId === null || actorId === claimantId) {
-    throw new EhError('SOD_VIOLATION', SOD_MESSAGES[rule], { rule });
+  if (actorId === null || actorId === claimantId) throw sodViolation(rule);
+}
+
+/**
+ * DB-01: a claim is approved or rejected by a known employee other than the claimant. Compared by
+ * employee number, because an approver may have no ExpenseHub profile.
+ */
+export async function assertNotOwnClaim(repos, report, employeeNumber) {
+  const claimant = await repos.employees.get(report.personId);
+  if (!claimant || !employeeNumber || employeeNumber === claimant.personNumber) {
+    throw sodViolation('DB-01');
   }
 }
 
-/** DB-01: an approval step is decided by someone other than the claimant. */
-export async function decideStep(
-  repos,
-  stepId,
-  decision,
-  actorId,
-  comment,
-  at = new Date().toISOString(),
-) {
-  const step = await repos.approvalSteps.getOrThrow(stepId);
-  const report = await repos.reports.getOrThrow(step.reportId);
-  assertNotClaimant(actorId, report.personId, 'DB-01');
-  assertTransition('APPROVAL_STEP', step.status, decision);
-  if (decision === 'REJECTED' && !comment?.trim()) {
-    throw new EhError('VALIDATION', 'A reason is required to reject (FR-APR-04).');
-  }
-  const updated = await repos.approvalSteps.update(
-    stepId,
-    {
-      status: decision,
-      actedBy: actorId,
-      actedAt: at,
-      commentText: comment?.trim() || null,
-    },
-    { actorId, expectedVersion: step.version },
-  );
-  await repos.reportHistory.append({
-    entityType: 'REPORT',
-    entityId: report.reportId,
-    at,
-    actorId,
-    action: decision === 'APPROVED' ? 'STEP_APPROVED' : 'STEP_REJECTED',
-    fromStatus: null,
-    toStatus: null,
-    detail: { stepId, seq: step.seq, stepName: step.stepName, comment: updated.commentText },
-  });
-  return updated;
-}
+/** EH_AUDIT.NOTES; the claim's history keeps the whole comment. */
+const MAX_NOTES = 1000;
 
-/** DB-02: the auditor is not the claimant. */
-export async function recordAuditOutcome(repos, reportId, auditorId, outcome, notes) {
+/**
+ * DB-02: the auditor is not the claimant. `auditorId` is null when the auditor has no ExpenseHub
+ * profile; assertNotOwnClaim() has compared their employee number by then.
+ */
+export async function recordAuditOutcome(repos, reportId, auditorId, outcome, { notes, at }) {
   const report = await repos.reports.getOrThrow(reportId);
-  assertNotClaimant(auditorId, report.personId, 'DB-02');
-  if (outcome === 'REJECTED' && !notes?.trim()) {
-    throw new EhError('VALIDATION', 'A reason is required to reject.');
-  }
+  if (auditorId !== null) assertNotClaimant(auditorId, report.personId, 'DB-02');
   const audit = await repos.audits.getByReport(reportId);
   const fields = {
     auditorId,
     outcome,
-    notes: notes?.trim() || null,
-    actedAt: new Date().toISOString(),
+    notes: notes?.trim().slice(0, MAX_NOTES) || null,
+    actedAt: at,
   };
   return audit
     ? repos.audits.update(audit.auditId, fields, {
@@ -167,33 +141,6 @@ export async function adjustLineAmount(repos, expenseId, approvedAmountSar, reas
     },
   });
   return updated;
-}
-
-// ─── Locked lines (DB-06) ───────────────────────────────────────────────────
-
-/** Fields fixed once a report leaves DRAFT. */
-export const LOCKED_LINE_FIELDS = [
-  'amount',
-  'amountSar',
-  'currency',
-  'fxRate',
-  'quantity',
-  'typeId',
-  'expenseDate',
-  'reportId',
-];
-
-/** DB-06: amount / type / date of a line on a non-DRAFT report cannot change. */
-export function assertLineEditable(reportStatus, changedFields) {
-  if (reportStatus === null || reportStatus === 'DRAFT') return;
-  const locked = changedFields.filter((f) => LOCKED_LINE_FIELDS.includes(f));
-  if (locked.length > 0) {
-    throw new EhError(
-      'INVALID_STATE',
-      'This line is on a submitted report; withdraw the report to change amounts, type or date.',
-      { fields: locked, status: reportStatus },
-    );
-  }
 }
 
 // ─── Advances (phase 2) ─────────────────────────────────────────────────────
