@@ -56,6 +56,9 @@ export function userListQuery(filters) {
   }
 }
 
+// The business units a role assignment or permission is limited to (null = every unit).
+export const describeBusinessUnits = (units) => (units ? units.join(', ') : 'All business units')
+
 export function displayName(user) {
   return (
     user?.fullName?.trim() ||

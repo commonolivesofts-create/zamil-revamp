@@ -28,6 +28,7 @@ import {
 
 import RoleGrantDialog from '../components/RoleGrantDialog.jsx'
 import { dialogForRole } from '../roleGrants.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 const ROLE_PAGE_SIZE = 100
 
@@ -355,9 +356,12 @@ export default function RolePermissionsPage() {
                     <>
                       <div className="zrv-rp-role-list">
                         {visibleRoles.length === 0 && (
-                          <p className="zrv-admin-state">
-                            No roles match your search on this page.
-                          </p>
+                          <EmptyState
+                            kind="filtered"
+                            variant="compact"
+                            title="No roles match your search on this page"
+                            text="Try a different search or another page."
+                          />
                         )}
 
                         {visibleRoles.map((item) => (
@@ -658,7 +662,12 @@ export default function RolePermissionsPage() {
                             })}
                           </div>
                         ) : (
-                          <p className="zrv-admin-state">No permissions match your search.</p>
+                          <EmptyState
+                            kind="filtered"
+                            variant="compact"
+                            title="No permissions match your search"
+                            text="Check the spelling or try a different search."
+                          />
                         )
                       }
                     </ResourceState>

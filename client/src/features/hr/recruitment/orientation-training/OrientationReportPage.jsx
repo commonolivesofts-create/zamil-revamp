@@ -19,6 +19,7 @@ import {
   orientationStatus,
   statusTone,
 } from './orientationLegacy.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 const BASE = '/hr/recruitment/orientation'
 const R = T.report
@@ -268,7 +269,7 @@ function OrientationTrainingDetails({ row }) {
     <ResourceState
       resource={training}
       label="training details"
-      empty="No saved training details are available."
+      notFound="No saved training details are available."
       isEmpty={() => false}
     >
       {(record) => (
@@ -329,9 +330,11 @@ function OrientationTrainingDetails({ row }) {
               </article>
             ))}
             {!record.lines.length && (
-              <p className="zrv-ir-orientation-empty">
-                No department training sessions were saved.
-              </p>
+              <EmptyState
+                variant="compact"
+                icon="calendar-days"
+                title="No department training sessions were saved"
+              />
             )}
           </div>
           <SectionHeading

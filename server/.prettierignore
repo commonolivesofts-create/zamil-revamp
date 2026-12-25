@@ -3,3 +3,6 @@ docs/**/*.md
 package-lock.json
 coverage/
 scripts/.wf2tmp/
+# Recorded figures and a compact page template: kept as they were written.
+tests/fixtures/attendance/ci3-metrics.json
+fusion-reports/**/*.html

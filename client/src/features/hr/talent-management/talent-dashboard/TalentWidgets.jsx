@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 import { change } from '@/features/hr/recruitment/recruitment-dashboard/dashboardModel.js'
 import { TALENT_DASHBOARD_TEXT as T } from './talentDashboardText.js'
 
@@ -613,7 +614,7 @@ export function SegmentBar({ label, parts }) {
 export function GradeMix({ grades, counts, policy, names, emptyText }) {
   const ready = counts && grades.every((grade) => counts[grade] !== undefined)
   const total = ready ? grades.reduce((sum, grade) => sum + counts[grade], 0) : undefined
-  if (ready && total === 0) return <p className="td-empty">{emptyText}</p>
+  if (ready && total === 0) return <EmptyState variant="compact" title={emptyText} />
   return (
     <div className="td-grades">
       <span className="td-eyebrow">{U.gradeMix}</span>

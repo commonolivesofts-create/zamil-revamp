@@ -2,6 +2,7 @@
 // Zamil session, CSRF token, timeouts and error handling are the app's own. Every method resolves
 // to the response `data`. Paths mirror the server routes one for one.
 import { apiClient } from '@/services/api/apiClient.js'
+import { createTrainingHubNotificationsApi } from './trainingHubNotificationsApi.js'
 
 export const TH_BASE = '/training-hub'
 
@@ -28,9 +29,7 @@ export function createTrainingHubService(client = apiClient) {
     // Me, lookups, notifications
     me: (signal) => get('/me', undefined, signal),
     lookups: (signal) => get('/lookups', undefined, signal),
-    notifications: (signal) => get('/notifications', undefined, signal),
-    markRead: (notificationId) =>
-      post('/notifications/read', notificationId ? { id: id(notificationId) } : {}),
+    ...createTrainingHubNotificationsApi(client),
 
     // Catalog & sessions
     sessions: (filter, signal) => get('/sessions', filter, signal),

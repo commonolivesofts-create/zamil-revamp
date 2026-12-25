@@ -148,11 +148,6 @@
   min-height: 0;
 }
 
-.zrv-role-permissions-page .zrv-rp-role-list > .zrv-admin-state {
-  margin: 0;
-  padding: 14px;
-}
-
 .zrv-role-permissions-page .zrv-rp-role {
   box-sizing: border-box;
   display: flex;
@@ -361,11 +356,6 @@
   display: grid;
   gap: 8px;
   padding: 0 14px 14px;
-}
-
-.zrv-role-permissions-page .zrv-rp-module-list + .zrv-admin-state,
-.zrv-role-permissions-page .zrv-rp-permissions-panel > .zrv-admin-state {
-  margin: 0 14px 14px;
 }
 
 .zrv-role-permissions-page .zrv-rp-module {

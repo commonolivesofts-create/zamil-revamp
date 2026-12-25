@@ -14,6 +14,22 @@ export const OUTCOME_OF = Object.freeze({
 });
 
 /**
+ * Whether this person is the requester of a request whose level keeps them out
+ * (`excludeRequester`). The number also counts: the requester may have had no account when the
+ * request was submitted.
+ */
+export const isExcludedRequester = (design, instance, { userId, employeeNumber = null }) =>
+  Boolean(design?.excludeRequester) &&
+  ((Boolean(userId) && userId === instance.requesterUserId) ||
+    (Boolean(employeeNumber) && employeeNumber === instance.requesterNumber));
+
+/** What is refused to them, by whichever way the task would reach them. */
+export const OWN_REQUEST = Object.freeze({
+  code: 'OWN_REQUEST',
+  message: 'Nobody can approve their own request at this level.',
+});
+
+/**
  * Why the actor may not take this action now, or null.
  * @param {object} p
  * @param {object} p.task      the locked task row
@@ -23,6 +39,7 @@ export function decisionRefusal({
   task,
   instance,
   actorUserId,
+  actorNumber = null,
   action,
   comment,
   design,
@@ -39,6 +56,9 @@ export function decisionRefusal({
       code: 'NOT_YOUR_TASK',
       message: 'Only the current holder of this task can act on it.',
     };
+  }
+  if (isExcludedRequester(design, instance, { userId: actorUserId, employeeNumber: actorNumber })) {
+    return OWN_REQUEST;
   }
   if (rowVersion !== undefined && task.rowVersion !== rowVersion) return { code: 'STALE_RECORD' };
   if (
@@ -136,6 +156,7 @@ export function transferRefusal({
   openRfi,
   rowVersion,
   toUserId,
+  toNumber = null,
   asAdmin = false,
 }) {
   if (instance.status !== 'IN_PROCESS') {
@@ -159,6 +180,9 @@ export function transferRefusal({
   }
   if (toUserId === task.holderUserId) {
     return { code: 'SAME_HOLDER', message: 'The task is already with this person.' };
+  }
+  if (isExcludedRequester(design, instance, { userId: toUserId, employeeNumber: toNumber })) {
+    return OWN_REQUEST;
   }
   if (openRfi) {
     return {

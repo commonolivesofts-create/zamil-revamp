@@ -222,6 +222,51 @@ test('only pages backed by a working backend contract are implemented; no placeh
       'th-setup',
       'th-reports',
       'th-audit',
+      // Attendance merged module, switched by VITE_FEATURE_ATTENDANCE_MODULE.
+      'att-dashboard',
+      'att-employee-details',
+      'att-absence',
+      'att-timesheet',
+      'att-alerts',
+      'att-daily-attendance',
+      'att-leave-requests',
+      'att-manager',
+      'att-shifts',
+      'att-sub-shifts',
+      'att-shift-week-manage',
+      'att-shift-week',
+      'att-timetable',
+      'att-occasions',
+      'att-attendance-card',
+      'att-payroll-file',
+      'att-interface',
+      'att-function-feature',
+      // Attendance contractor pages, switched by VITE_FEATURE_ATTENDANCE_CONTRACTORS (D5).
+      'att-contractors',
+      'att-contractor-employees',
+      // Contractor Summary: read only, switched by VITE_FEATURE_ATTENDANCE_MODULE.
+      'att-contractor-summary',
+      // Expense Hub merged module, switched by VITE_FEATURE_EXPENSE_HUB_MODULE.
+      'eh-home',
+      'eh-expenses',
+      'eh-expense-new',
+      'eh-expense',
+      'eh-reports',
+      'eh-report',
+      'eh-status',
+      'eh-approvals',
+      'eh-audit',
+      'eh-audit-report',
+      'eh-payables',
+      'eh-quick-pays',
+      'eh-readiness',
+      'eh-setup-types',
+      'eh-setup-options',
+      'eh-setup-audit-rules',
+      'eh-setup-history',
+      'eh-integrations',
+      'eh-dev-mail',
+      'eh-dev-fusion',
       // Workflow Manager V2 (wf2.test.mjs), switched by VITE_FEATURE_WORKFLOW_MANAGER_V2.
       'wf2-worklist',
       'wf2-request',
@@ -261,6 +306,9 @@ test('only pages backed by a working backend contract are implemented; no placeh
           'VITE_FEATURE_HR_SALARY_CERTIFICATE',
           'VITE_FEATURE_WORKFLOW_MANAGER_V2',
           'VITE_FEATURE_TRAINING_HUB_MODULE',
+          'VITE_FEATURE_EXPENSE_HUB_MODULE',
+          'VITE_FEATURE_ATTENDANCE_MODULE',
+          'VITE_FEATURE_ATTENDANCE_CONTRACTORS',
         ].includes(route.enabledBy?.env),
       ),
     'the HR onboarding and employee services pages are unavailable only because their switch is off',
@@ -573,7 +621,7 @@ test('the workspace dashboard uses real identity data and labels its demo conten
   // account is actually authorized to open.
   assert.match(dashboard, /resolveProfile\(user, status\)/)
   assert.match(dashboard, /authorizedNavigation\(access\)/)
-  assert.match(dashboard, /usePermissions\(\)/)
+  assert.match(dashboard, /useNavigationAccess\(\)/)
   assert.match(
     dashboard,
     /<HomeView[\s\S]*pages=\{pages\}[\s\S]*accessStatus=\{access\.status\}[\s\S]*onOpenPage=\{openPage\}/,

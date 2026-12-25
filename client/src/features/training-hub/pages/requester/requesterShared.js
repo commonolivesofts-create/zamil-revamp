@@ -14,6 +14,7 @@ import {
   fmtRange,
   fmtSar,
 } from '../../thFormat.js'
+import { bandLabel } from '../catalog/sessionModel.js'
 
 export const MAX_REASON = 1000
 export const DEFAULT_MIN_REASON = 15
@@ -55,6 +56,10 @@ export const stateOf = (status) =>
   REQUEST_STATES.find((state) => state.statuses.includes(status))?.key ?? 'closed'
 
 export const isOpenRequest = (request) => ACTIVE_STATUSES.includes(request.status)
+
+/** The request list's Stage filter: `open` is everything not finished yet, else one stage. */
+export const inState = (request, state) =>
+  !state || (state === 'open' ? isOpenRequest(request) : stateOf(request.status) === state)
 
 /**
  * A pending request with no current local step is approved in Workflow Manager V2 (requests
@@ -151,6 +156,7 @@ export const sessionFacts = (session) => [
   ['Training dates', fmtRange(session.startDate, session.endDate)],
   ['Time', time(session)],
   ['Type', SESSION_TYPE_LABEL[session.sessionType] ?? session.sessionType],
+  ['Level band', bandLabel(session)],
   ['Delivery', DELIVERY_MODE_LABEL[session.deliveryMode] ?? session.deliveryMode],
   ['Provider', session.provider],
   ['Trainer', session.trainerName],

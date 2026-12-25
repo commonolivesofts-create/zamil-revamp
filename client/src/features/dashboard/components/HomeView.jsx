@@ -1331,9 +1331,7 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
               <span className="gateway-action-copy">
                 <strong>Pending Worklist</strong>
 
-                <small>
-                  Pending items <span aria-label="count unavailable">—</span>
-                </small>
+                <small>See what waits for you</small>
               </span>
 
               <span className="gateway-action-tail">
@@ -1711,10 +1709,9 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
             await birthdayWishesService.markReceivedWishesRead(profile.employeeNumber, {
               celebrationType: receivedWishType,
             })
-            const wishes = await birthdayWishesService.getReceivedWishes(
-              profile.employeeNumber,
-              { celebrationType: receivedWishType },
-            )
+            const wishes = await birthdayWishesService.getReceivedWishes(profile.employeeNumber, {
+              celebrationType: receivedWishType,
+            })
             setReceivedWishes(wishes)
           }}
         />

@@ -1,6 +1,8 @@
 // A scrollable, paged table in the HR report style, shared by the Training Hub Setup sections and
 // the audit page.
 import { ReportPager } from '@/features/hr/recruitment/shared/components/ReportPager.jsx'
+import { EmptyTableRow } from '@/components/feedback/EmptyState.jsx'
+import { emptyCopy } from '@/components/feedback/emptyStateCopy.js'
 
 /**
  * A captioned HR report table with column heads and client-side pagination underneath.
@@ -46,11 +48,10 @@ export function ThTable({
           <tbody>
             {children}
             {paged.pagination.total === 0 && (
-              <tr>
-                <td colSpan={head.length} className="zrv-hr-rp-empty">
-                  {empty}
-                </td>
-              </tr>
+              <EmptyTableRow
+                colSpan={head.length}
+                {...(typeof empty === 'string' ? emptyCopy(empty) : { title: empty })}
+              />
             )}
           </tbody>
         </table>

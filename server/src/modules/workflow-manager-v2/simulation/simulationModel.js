@@ -1,4 +1,5 @@
 import { applyDelegation } from '../delegations/delegationModel.js';
+import { isExcludedRequester } from '../runtime/decisionModel.js';
 import { CONTEXT_RECIPIENTS } from '../templates/templateModel.js';
 
 /*
@@ -22,8 +23,15 @@ const personName = (p) => p?.fullName ?? p?.employeeNumber ?? null;
  * @param {object[]} levels resolved levels (resolverEngine.resolveRoute)
  * @param {object[]} routeLevels the route's level designs (same order)
  * @param {object[]} rules live delegation rules
+ * @param {object} context `requester` (a resolved person) is kept out where the level says so
  */
-export function withDelegations(levels, routeLevels, rules, { formId = null, workflowId, at }) {
+export function withDelegations(
+  levels,
+  routeLevels,
+  rules,
+  { formId = null, workflowId, at, requester = null },
+) {
+  const instance = { requesterUserId: requester?.userId ?? null, requesterNumber: null };
   const names = new Map();
   for (const r of rules) {
     names.set(r.delegatorUserId, r.delegatorName);
@@ -40,7 +48,9 @@ export function withDelegations(levels, routeLevels, rules, { formId = null, wor
           person.userId && !level.skipped
             ? applyDelegation(rules, person.userId, { formId, workflowId, at })
             : null;
-        if (!applied) return { ...person, delegation: null };
+        if (!applied || isExcludedRequester(design, instance, { userId: applied.holderUserId })) {
+          return { ...person, delegation: null };
+        }
         return {
           ...person,
           delegation: {

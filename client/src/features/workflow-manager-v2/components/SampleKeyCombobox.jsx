@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 // One input for both jobs: type a key or pick a recent record from the same dropdown.
 // Shared by the data-mapping preview and the workflow "Who would approve?" preview.
@@ -120,9 +121,11 @@ export default function SampleKeyCombobox({
                 </p>
               )}
               {!loading && !shown.length && (
-                <p className="zrv-admin-hint">
-                  {term ? `Use “${value}” as the key.` : 'No recent records found.'}
-                </p>
+                term ? (
+                  <p className="zrv-admin-hint">{`Use “${value}” as the key.`}</p>
+                ) : (
+                  <EmptyState variant="inline" title="No recent records found" />
+                )
               )}
               {shown.map((sample, index) => (
                 <button

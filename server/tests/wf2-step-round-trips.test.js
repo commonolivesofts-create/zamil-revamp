@@ -56,13 +56,14 @@ describe('V2 approval step round trips', () => {
     const first = await decide('mahmood');
     assert.equal(count(first, 'insertAction'), 0);
     assert.equal(count(first, 'insertActions'), 1);
-    assert.ok(first.length <= 22, `decision made ${first.length} calls`); // 24 before
+    assert.ok(first.length <= 19, `decision made ${first.length} calls`); // 24 before
 
     const last = await decide('bader');
     assert.equal(count(last, 'insertActions'), 1);
-    assert.equal(count(last, 'listTasks'), 1, 'the final e-mail reuses the task list');
+    assert.equal(count(last, 'findProgress'), 1);
+    assert.equal(count(last, 'listTasks'), 0, 'the final e-mail reuses the task list');
     assert.equal(count(last, 'userEmail'), 0, 'addresses are read together');
-    assert.ok(last.length <= 23, `final decision made ${last.length} calls`); // 28 before
+    assert.ok(last.length <= 19, `final decision made ${last.length} calls`); // 28 before
 
     const history = f.wf2.state().actions.map((a) => a.actionCode);
     assert.deepEqual(history.slice(0, 4), [
@@ -84,9 +85,9 @@ describe('V2 approval step round trips', () => {
     f.wf2.calls.length = 0;
     await submit(1);
     const numbers = count(f.wf2.calls, 'employeesByNumber');
-    const persons = count(f.wf2.calls, 'employeesByPersonId');
     assert.ok(numbers <= 2, `employeesByNumber ${numbers}`);
-    assert.ok(persons <= 2, `employeesByPersonId ${persons}`);
+    assert.equal(count(f.wf2.calls, 'supervisorLine'), 1, 'the whole line at once');
+    assert.equal(count(f.wf2.calls, 'employeesByPersonId'), 0);
   });
 
   it('a memoized resolver shares answers only within itself', async () => {

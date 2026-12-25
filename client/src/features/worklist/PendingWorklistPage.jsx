@@ -1,19 +1,24 @@
+import { Navigate } from 'react-router'
+import usePermissions from '@/features/access/usePermissions.js'
 import { AdminPage, Panel } from '@/features/security-administration/components/AdminUi.jsx'
+import { PATHS, WF2 } from '@/features/workflow-manager-v2/wf2Model.js'
 
+// /worklist/pending: the approvals that wait for the signed-in user are listed on My approvals.
 export default function PendingWorklistPage() {
+  const access = usePermissions()
+  if (access.can(WF2.WORKLIST_VIEW)) return <Navigate to={PATHS.worklist} replace />
+
   return (
     <AdminPage
-      eyebrow="Worklist report"
+      eyebrow="Approvals"
       title="Pending Worklist"
-      description="Review approval items that are waiting for your action."
+      description="Requests that wait for your decision."
     >
-      <Panel title="Pending items" description="Current items assigned to you.">
+      <Panel title="Your approvals" description="Requests assigned to you.">
         <p className="zrv-admin-state" role="status">
-          Pending count: <strong>Not available</strong> until worklist reporting is connected.
-        </p>
-        <p className="zrv-admin-note">
-          Workflow execution is not active in this app, so it does not currently create approval
-          tasks or pending report rows.
+          {access.status === 'loading'
+            ? 'Loading your approvals…'
+            : 'Your account cannot open approvals yet. Ask your administrator for access to My approvals.'}
         </p>
       </Panel>
     </AdminPage>

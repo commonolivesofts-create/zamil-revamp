@@ -488,7 +488,12 @@ test('paginated lists stay navigable past the last page; missing records are not
     /if \(!pagination \|\| \(pagination\.totalPages <= 1 && pagination\.page <= 1\)\)/,
   )
   assert.match(ui, /if \(data\?\.pagination\) return data\.pagination\.total === 0/)
-  assert.match(ui, /resource\.status === 'error' && resource\.error\?\.status === 404/)
+  // Only a caller that loads one record (notFound) turns a 404 into "not found"; a list or an
+  // unknown route is an error with Retry (rendered in emptyStates.test.mjs).
+  assert.match(
+    ui,
+    /resource\.status === 'error' &&\s+resource\.error\?\.status === 404 &&\s+notFound &&\s+!isRouteUnavailable\(resource\.error\)/,
+  )
   for (const file of [
     'components/UserDirectory.jsx',
     'components/ProvisionAccountDialog.jsx',

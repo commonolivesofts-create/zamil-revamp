@@ -10,9 +10,12 @@ import {
   Stat,
   Value,
 } from '@/features/hr/talent-management/talent-dashboard/TalentWidgets.jsx'
+import { RecruitmentHeader } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import ThPage from '../components/ThPage.jsx'
-import { REQUEST_STATUS_LABEL, todayIso } from '../thFormat.js'
+import { useTrainingHub } from '../TrainingHubContext.js'
+import { REQUEST_STATUS_LABEL, TH_BREADCRUMB, todayIso } from '../thFormat.js'
 import { saveBlob, trainingHubService } from '../trainingHubService.js'
+import { EmptyState } from './skills/skillsUi.jsx'
 import ThMasthead from './dashboard/ThMasthead.jsx'
 import { BentoSkeleton, CardEmpty } from './dashboard/ThHrBits.jsx'
 import { percentOf } from './dashboard/dashboardModel.js'
@@ -70,7 +73,26 @@ function headline(d) {
 }
 
 function Reports() {
+  const { me } = useTrainingHub()
   const { can } = usePermissions()
+  // The server answers only for a team or for REPORTS:VIEW; say so instead of a refusal.
+  if (!me.hasTeam && !can('TRAINING_HUB.REPORTS:VIEW')) return <NoReports />
+  return <ReportsBody can={can} />
+}
+
+function NoReports() {
+  return (
+    <div className="zrv-hr zrv-hr--report th-page">
+      <RecruitmentHeader title="Training reports" breadcrumb={TH_BREADCRUMB} />
+      <EmptyState icon="chart-column" title="No reports for you yet">
+        Training reports cover the people who report to you. They appear here once you have a team
+        in the HR directory, or when Security Administration gives you the company reports.
+      </EmptyState>
+    </div>
+  )
+}
+
+function ReportsBody({ can }) {
   const canExport = can('TRAINING_HUB.REPORTS:EXPORT')
   const report = useResource('training-hub:reports', loadReports, { preserveDataOnError: true })
   const action = useAdminAction()

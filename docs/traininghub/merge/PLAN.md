@@ -1,6 +1,6 @@
 # TrainingHub full merge into Zamil `client/` + `server/`
 
-Status: Phase 0 inventory done (parity run on TEST still open); Phase 1 started 2026-12-23. Baseline: [PHASE-0-BASELINE.md](PHASE-0-BASELINE.md).
+Status: Phases 1 to 3 done, the module is on in the TEST setup and the manual parity run is open (Phase 4). Gaps found by the audit of 2026-12-25 are closed, see the last section. Baseline: [PHASE-0-BASELINE.md](PHASE-0-BASELINE.md).
 
 Goal: TrainingHub stops being a separate app (own ports 7383/7384, own login, `/auth/sso`,
 Vite proxy) and becomes a module of the main Zamil app: same shell, sidebar, session, server,
@@ -65,12 +65,12 @@ Target `server/src/modules/training-hub/` (routes → controller → service →
 | `auth/` (`/auth/sso`, own session, bcrypt, jose) | deleted — main auth middleware |
 | hub-context permission check | main RBAC middleware, same `TRAINING_HUB.*` keys |
 | `domain/workflow.ts` (local engine) | removed; `workflow-v2.ts` calls `workflow-manager-v2` in-process |
-| `TH_NOTIFICATIONS`, `TH_AUDIT_LOG` | main notifications + audit modules |
+| `TH_NOTIFICATIONS`, `TH_AUDIT_LOG` | kept: messages show in the main header bell, the log on the module's audit page |
 | `integrations/fusion`, `jobs.ts`, `seed/` | module integrations, server scheduler, `server/scripts` |
 | `TH_USERS`, `TH_USER_ROLES` | retired |
 
 - Mount `/api/v1/training-hub/*`, add to OpenAPI/Swagger
-- `db/schema.sql` → `server/database-changes/`
+- `db/schema.sql` → `server/database-changes/20261225_traininghub_tables` (done)
 - Port `api.test.ts` + domain tests
 - Remove `workflow-manager-v2/integration/hubs/trainingRequest.adapter.js` HTTP hop and `hubContext.js` use for TH
 
@@ -117,7 +117,7 @@ Open items:
 - Smoke-test every page on TEST (Phase 4 parity checklist).
 - `apiClient` still drops non-field details such as `{confirm:true}` on release. The Attendance page works around this by asking for confirmation on the client side.
 - Point the Talent dashboard's `trainingHubClient.js` at the new endpoints. At cutover, remove the hub proxy from `vite.config.js` and the hub from `dev-with-hubs.mjs`.
-- Add client tests for the training-hub service and pages.
+- Client tests cover the menu, the bell and the session model; the pages themselves have none.
 - Fold the request-detail decision bar into one shared component with the Approvals page.
 
 ## Phase 3 progress (2026-12-23)
@@ -164,3 +164,32 @@ were rebuilt on the HR building blocks, same API calls and permissions:
   irreversible actions (lock attendance, release, publish, delete, import) confirm first.
 - Checks: client eslint clean, 763/765 tests pass (2 todo), icon subset OK, vite build OK.
   Not yet reviewed in a browser by a person.
+
+## Gaps closed after the audit (2026-12-25)
+
+- **Notifications** show in the main header bell beside the Workflow Manager V2 ones: one unread
+  number, "Workflow" and "Training Hub" views, mark read, and each message opens its page. Only
+  with the module on and `HUB:VIEW`; each source loads on its own, so one can fail without the
+  other. For Workflow Manager V2 requests the hub no longer repeats the approved, rejected or
+  withdrawn message to the trainee; the waitlist message and those to the person who raised the
+  request stay.
+- **Setup** opens with any one of `SETUP` VIEW or MANAGE, `DIRECTORY:VIEW`, `INTEGRATION` VIEW or
+  RUN, besides `HUB:VIEW` (registry field `anyOf`).
+- **Menu:** Approvals, Team, Job skill matrix, Attendance, Exams and Reports are listed for those
+  who use them, as in the hub (registry field `listedWhen`: a permission, or what `GET /me` says).
+  Before `/me` has loaded once in the browser session they are all listed. The pages still open
+  for everyone with `HUB:VIEW`. The registered permissions did not change.
+- **Settings** can be saved while a setting that may be empty is empty.
+- Request detail and the session cards of a new request show the level band and the description;
+  the dashboard has the delegation note, 6 gaps and 5 requests again; Requests opens on the open
+  ones, Sessions on upcoming and in progress (Reset shows all).
+- **Install tools** in `server/` (none has been run on a database yet):
+  - `database-changes/20261225_traininghub_tables`: creates what is missing, so it can also run
+    over the hub's own tables; the rollback refuses while a table holds data. No `TH_USERS`,
+    `TH_USER_ROLES` or `TH_SCHEMA_MIGRATIONS`.
+  - `npm run db:training-hub-seed -- --target=TEST`: skills library, positions, rules, settings;
+    a dry run without `--apply`.
+  - `npm run fusion:training-hub-check` (read-only) and
+    `npm run fusion:training-hub-sync -- --target=TEST` (a dry run without `--apply`).
+  - Not ported: `db:smoke`, `data:reset`, `db:find-employees` and `db:demo-data` (development aids
+    of the hub, two of which delete or invent data).

@@ -6,6 +6,7 @@ import { fieldProps } from '@/features/security-administration/adminForms.js'
 import { COMMON_TEXT } from '../text/commonText.js'
 import { REQUISITION_TEXT } from '../text/requisitionText.js'
 import { fieldValueError, normalizeDigits, utf8Bytes } from '../formValidation.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 function findControl(children) {
   for (const child of Children.toArray(children)) {
@@ -923,7 +924,7 @@ export function SearchableLookup({
             ))}
             {!busy && !matches.length && (
               <li className="zrv-hr-search-select__empty" role="presentation">
-                {noResults}
+                <EmptyState kind="filtered" variant="inline" title={noResults} role={null} />
               </li>
             )}
             {!busy && hasMoreMatches && (

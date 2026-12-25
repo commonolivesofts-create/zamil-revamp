@@ -231,14 +231,14 @@ test('survey report: empty and failed resources have visible states and retry co
     new URL('../src/features/hr/reports/survey-report/SurveyReportPage.jsx', import.meta.url),
     'utf8',
   )
-  assert.match(report, /No survey questions are available\./)
+  assert.match(report, /<EmptyState title="No survey questions are available" \/>/)
   assert.match(report, /@\/styles\/hr-employee-services-forms\.css/)
   // The year's questionnaire is loaded first; a failure shows its state with a retry.
   assert.match(report, /pending === questions \? 'survey questions' : 'report filters'/)
   assert.match(report, /label="report filters"/)
   assert.match(report, /disabled=\{!optionsReady\}/)
   assert.match(report, /label="question filters"/)
-  assert.match(report, /No responses for this selection\./)
+  assert.match(report, /<EmptyState [^>]*title="No responses for this selection" \/>/)
   assert.match(report, /resource=\{category\}/)
 })
 

@@ -972,7 +972,7 @@ export function installWf2(store) {
 
   // --- approver resolution ---------------------------------------------------------------------------
   // People added with addPerson({ employeeNumber, fullName, personId, supervisorPersonId, email,
-  // userId, roles: [roleCode], current }); lists with addLookupList(type, [{ code, meaning, description }]).
+  // userId, roles: [roleCode], roleUnits: { roleCode: ['AAP'] }, current }); lists with addLookupList(type, [{ code, meaning, description }]).
   const lookupLists = new Map();
   const resolvedPerson = (p) => ({
     employeeNumber: p.employeeNumber,
@@ -1006,10 +1006,22 @@ export function installWf2(store) {
         .filter((p) => p.personId === personId)
         .map(resolvedPerson);
     },
+    async supervisorLine(_c, personId) {
+      const line = new Set();
+      for (let next = personId; next !== null && next !== undefined && !line.has(next);) {
+        const person = currentPeople().find((p) => p.personId === next);
+        if (!person) break;
+        line.add(next);
+        next = person.supervisorPersonId;
+      }
+      return currentPeople()
+        .filter((p) => line.has(p.personId))
+        .map(resolvedPerson);
+    },
     async roleMembers(_c, roleCode) {
       return currentPeople()
         .filter((p) => p.userId && (p.roles ?? []).includes(roleCode))
-        .map(resolvedPerson);
+        .map((p) => ({ ...resolvedPerson(p), businessUnits: p.roleUnits?.[roleCode] ?? null }));
     },
     async lookupListEntries(_c, lookupType, lookupCode = null) {
       return (lookupLists.get(lookupType) ?? [])
@@ -1214,6 +1226,18 @@ export function installWf2(store) {
       return (
         published.find((item) => item.eventCode === eventCode && item.config?.isGlobal === true) ??
         null
+      );
+    },
+    async findGlobalVersions(_c) {
+      return new Map(
+        [...(await templates.findGlobalPublishedByEvents(_c))].map(([event, item]) => [
+          event,
+          {
+            templateCode: item.templateCode,
+            templateVersionId: item.templateVersionId,
+            isActive: true,
+          },
+        ]),
       );
     },
     async findGlobalPublishedByEvents(_c) {
@@ -1632,6 +1656,10 @@ export function installWf2(store) {
           submittedByName: userName(i.submittedBy),
           completedAt: null,
           snapshot: structuredClone(i.snapshot),
+          openRfi:
+            t()
+              .rfis.filter((x) => x.instanceId === i.instanceId && x.status === 'OPEN')
+              .map(rfiView)[0] ?? null,
           stages: t()
             .stages.filter((x) => x.instanceId === i.instanceId)
             .sort((a, b) => a.stageNo - b.stageNo)
@@ -1661,6 +1689,21 @@ export function installWf2(store) {
       return t()
         .tasks.filter((x) => x.instanceId === instanceId)
         .map(taskView);
+    },
+    async lockRequestOfTask(_c, taskId) {
+      const task = t().tasks.find((x) => x.taskId === String(taskId));
+      const i = task && t().instances.find((x) => x.instanceId === task.instanceId);
+      return i ? requestView(i) : null;
+    },
+    async findProgress(_c, instanceId) {
+      const of = (list) => list.filter((x) => x.instanceId === instanceId);
+      return {
+        stages: of(t().stages)
+          .sort((a, b) => a.stageNo - b.stageNo)
+          .map((x) => structuredClone(x)),
+        tasks: of(t().tasks).map(taskView),
+        openRfis: of(t().rfis ?? []).filter((r) => r.status === 'OPEN').length,
+      };
     },
     async findTask(_c, taskId) {
       const task = t().tasks.find((x) => x.taskId === taskId);
@@ -1735,8 +1778,65 @@ export function installWf2(store) {
       return (t().rfis ?? []).filter((r) => r.instanceId === instanceId && r.status === 'OPEN')
         .length;
     },
-    async isRecordParticipant(c, { formId, keyHash, userId }) {
-      for (const i of t().instances.filter((x) => x.formId === formId && x.keyHash === keyHash)) {
+    async latestCycles(_c, { formCode, keyHashes }) {
+      const formId = t().forms.find((form) => form.formCode === formCode)?.formId;
+      return keyHashes.flatMap((keyHash) => {
+        const [i] = t()
+          .instances.filter((x) => x.formId === formId && x.keyHash === keyHash)
+          .sort((a, b) => b.cycleNo - a.cycleNo);
+        if (!i) return [];
+        const stage = t().stages.find(
+          (x) => x.instanceId === i.instanceId && x.stageNo === i.currentStageNo,
+        );
+        const holders = t()
+          .tasks.filter((x) => x.instanceId === i.instanceId && x.status === 'OPEN')
+          .map((x) => userName(x.holderUserId));
+        return [
+          {
+            recordKey: JSON.parse(i.keyJson),
+            instanceId: i.instanceId,
+            cycleNo: i.cycleNo,
+            status: i.status,
+            rowVersion: i.rowVersion,
+            submittedAt: iso(i.at),
+            completedAt: i.completedAt ?? null,
+            levelName: stage?.levelName ?? null,
+            waitingOn: [...new Set(holders)],
+            waitingSince: i.status === 'IN_PROCESS' ? (stage?.activatedAt ?? null) : null,
+          },
+        ];
+      });
+    },
+    async listFormTasksFor(_c, { formCode, userId }) {
+      const formId = t().forms.find((form) => form.formCode === formCode)?.formId;
+      return t()
+        .tasks.filter((x) => x.holderUserId === userId && x.status === 'OPEN')
+        .flatMap((x) => {
+          const i = t().instances.find((item) => item.instanceId === x.instanceId);
+          if (i.formId !== formId || i.status !== 'IN_PROCESS') return [];
+          const stage = t().stages.find((item) => item.stageId === x.stageId);
+          return [
+            {
+              taskId: x.taskId,
+              rowVersion: x.rowVersion,
+              instanceId: i.instanceId,
+              recordKey: JSON.parse(i.keyJson),
+              levelName: stage.levelName,
+              isLast: !t().stages.some(
+                (n) =>
+                  n.instanceId === i.instanceId &&
+                  n.stageNo > stage.stageNo &&
+                  n.status === 'PENDING',
+              ),
+              assignedAt: x.assignedAt,
+              dueAt: x.dueAt ?? null,
+            },
+          ];
+        });
+    },
+    async isRecordParticipant(c, { formId, formCode, keyHash, userId }) {
+      const id = formId ?? t().forms.find((form) => form.formCode === formCode)?.formId;
+      for (const i of t().instances.filter((x) => x.formId === id && x.keyHash === keyHash)) {
         if (await runtime.isParticipant(c, i.instanceId, userId)) return true;
       }
       return false;

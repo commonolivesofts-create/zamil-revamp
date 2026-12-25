@@ -67,7 +67,7 @@ export function CharterDetails({ row }) {
     <ResourceState
       resource={record}
       label="charter details"
-      empty="No saved charter details are available."
+      notFound="No saved charter details are available."
       isEmpty={() => false}
     >
       {(detail) => {

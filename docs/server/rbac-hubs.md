@@ -159,58 +159,44 @@ Rollout: register the catalogue, run the migration, deploy the main server (WF2 
 resolver) and TrainingHub together. Rolling back TrainingHub needs `02-rollback.sql` only if the
 roles themselves must go; the old API still reads `TH_USER_ROLES`, which is kept.
 
-## ExpenseHub function permissions (Phase 2)
+## ExpenseHub permissions
 
-ExpenseHub signs in only through the Zamil session: the local password sign-in, the emailed
-set/reset password links, `AUTH_PROVIDER`, `BCRYPT_COST` and `BOOTSTRAP_ADMINS` are gone
-(ExpenseHub decision D-59, superseding D-58's local fallback and part of D-50). Production refuses to start without
-`ZAMIL_AUTH_API_BASE_URL`. The development quick sign-in remains (never in production); it gives
-a demo persona the permissions of its hub role (`roles` in `data/seed/demo-users.ts`). A session
-cookie from before the change is cleared on its next request.
+Security Administration is the only place that decides access to ExpenseHub; the module keeps no
+roles, scopes or approval settings of its own (owner decision, 2026-12-25,
+[design](../expensehub/merge/WORKFLOW-AND-ACCESS.md)).
 
-A permission says **what** a user may do. **Which business units** it covers comes from the
-user's business-unit scope, kept in ExpenseHub (`eh_user_bu_scope`, Setup → Roles & scope), because
-Security Administration has no data-scope dimension yet. Changing a scope needs `SETUP:MANAGE`,
-nobody changes their own, and every change is in setup history.
-
-Row access stays in ExpenseHub and needs only `EXPENSE_HUB.HUB:VIEW`: an employee's own claims;
-the current and past assignees of an approval step (line manager, HR Manager, Finance Manager,
-CEO, the Accountant audit step). Approval roles are still assigned in ExpenseHub setup, because
-they route steps per business unit with backups; they no longer open Finance or admin pages.
+- A permission says **what** a user may do. **Which business units** it covers is set on the role
+  assignment (Security Administration → User roles → business units; empty = all). Column
+  `XX_ZRV_USER_ROLES.BUSINESS_UNITS`, migration `20261225_role_business_units`.
+- An administrator can pass on only the permissions and business units they hold themselves.
+- Menu entries, routes and API checks use the same key, so a page a user may not use is not shown.
+- Who approves a claim is decided by Workflow Manager V2 (below), not by a permission. An approver
+  needs `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` to act and `EXPENSE_HUB.HUB:VIEW` to open the claim.
 
 | Resource | Actions | What it allows |
 |---|---|---|
-| `HUB` | VIEW | Opening ExpenseHub and everything self-service |
-| `CLAIMS` | VIEW | Every report and receipt of the business units in scope |
-| `FINANCE_DASHBOARD` | VIEW | The Finance block on the home page (`/dashboards/finance`) |
-| `PAYABLES` | MANAGE | Send claims to Fusion Payables, retry, refresh status (business units in scope) |
+| `HUB` | VIEW | Opening ExpenseHub: own expenses and claims |
+| `CLAIMS` | VIEW | Every report and receipt of the business units covered |
+| `AUDIT` | MANAGE | The audit queue and the audit workspace (verify receipts, adjust lines) |
+| `FINANCE_DASHBOARD` | VIEW | The Finance block on the home page |
+| `PAYABLES` | MANAGE | Send claims to Fusion Payables, retry, refresh status |
 | `QUICK_PAYS` | MANAGE | The Quick Pay queue: invoice and exclude |
-| `PREREQUISITES` | VIEW | Employee readiness report for the business units in scope |
-| `SETUP` | VIEW, MANAGE | Setup screens, setup history and the integration log; MANAGE changes setup, approval roles and business-unit scope |
+| `PREREQUISITES` | VIEW | Employee readiness report |
+| `SETUP` | VIEW, MANAGE | Expense types, options, audit rules, setup history; MANAGE changes them |
 | `INTEGRATIONS` | VIEW, RUN | Interface status; RUN starts a sync job |
-
-- A refusal is 403 `FORBIDDEN` with `details.reason = 'MISSING_PERMISSION'` and `details.required`,
-  and is logged. The web app hides menu items and buttons from `me.permissions`; `/auth/me` also
-  returns `businessUnits`.
-- Code: keys and `ROLE_PERMISSIONS` in `expensehub/packages/shared/src/permissions.ts` (a test
-  keeps them in step with `client/src/config/registry/modules/expenseHub.module.js`); guards are
-  `requirePermission` and `can` in `expensehub/apps/api/src/auth/rbac.ts`.
-- While `ZAMIL_HUB_ACCESS_ENFORCED=false`, only HUB:VIEW is waived; function permissions are still checked.
-- Interface failure emails (`SYNC_FAILED`) go to everyone with a business-unit scope.
 
 **Roles** (`server/database-changes/20261216_expensehub_roles/`, after rbac-register):
 
 | Role | Grants |
 |---|---|
-| `EXPENSE_HUB_USER` | HUB:VIEW |
-| `EXPENSE_HUB_ACCOUNTANT` | HUB, CLAIMS, FINANCE_DASHBOARD, PREREQUISITES, INTEGRATIONS:VIEW (5) |
-| `EXPENSE_HUB_FINANCE_AP` | As Accountant, plus PAYABLES and QUICK_PAYS (7) |
+| `EXPENSE_HUB_USER` | HUB:VIEW and `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` (2), to withdraw a claim and, for managers, to approve |
+| `EXPENSE_HUB_ACCOUNTANT` | HUB, CLAIMS, FINANCE_DASHBOARD, PREREQUISITES, INTEGRATIONS:VIEW, AUDIT:MANAGE, and `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` (7) |
+| `EXPENSE_HUB_FINANCE_AP` | HUB, CLAIMS, FINANCE_DASHBOARD, PREREQUISITES, INTEGRATIONS:VIEW, PAYABLES and QUICK_PAYS (7) |
 | `EXPENSE_HUB_ADMIN` | HUB, PREREQUISITES, SETUP:VIEW and MANAGE, INTEGRATIONS:VIEW and RUN (6) |
+| `EXPENSE_HUB_FIN_APPROVER` | HUB:VIEW and `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` (2); approves at the Finance Manager level |
 
-The administrator does not see claims and Finance does not change setup. ExpenseHub still keeps
-its data in memory (D-33), so there are no assignments to copy: assign the roles in Security
-Administration, then give each Finance user a business-unit scope in ExpenseHub. Existing local
-dev data needs `npm run data:reset` to get the demo scopes.
+The administrator does not see claims and Finance does not change setup. Interface failure emails
+go to the holders of `PAYABLES:MANAGE` for the business unit.
 
 ## Serving production builds
 
@@ -238,7 +224,7 @@ one transaction, and the approval appears in the shared `/worklist`.
 | TrainingHub `TRAINING_REQUEST` | Adapter in place. Create the mapping and workflow in V2 ([guide 22](../workflow-manager-v2/guides/22-TRAINING-REQUEST-WORKFLOW.md)), then Go live; until then the hub's own approval runs. |
 | TrainingHub skill-profile approval | Stays in the hub (one HR step, `POSITIONS:APPROVE`); decided 2026-12-16. |
 | Attendance leave decision | Stays in the hub's Manager View: the leave rows come from CI3/EBS, so V2 would be a second engine on the same rows; revisit when that source is retired (decided 2026-12-16). |
-| ExpenseHub claims, advances, Quick Pays | Blocked by ExpenseHub M8 (Oracle data mode): V2 needs the hub rows in Oracle. |
+| ExpenseHub `EXPENSE_CLAIM` | The only approval of claims ([guide 23](../workflow-manager-v2/guides/23-EXPENSE-CLAIM-WORKFLOW.md)). The module registers its own handler and submits from `POST /api/v1/expense-hub/reports/:id/submit`, not through the hub route. |
 
 **Deploying a hub with a V2 form:** run `npm run build` in the hub (it also runs
 `npm run build:workflow`, which writes `apps/api/dist/workflow-v2.mjs` for the main server) before

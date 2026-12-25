@@ -1,5 +1,5 @@
 import oracledb from 'oracledb';
-import { idOut, iso, rows, userName, UTC_NOW } from '../forms/forms.repository.js';
+import { idOut, iso, rows, rowsWithText, userName, UTC_NOW } from '../forms/forms.repository.js';
 
 /*
  * Runtime tables (docs/db/migrations/2026-11-26-wf2-runtime-schema/): instances (cycles), stages,
@@ -262,8 +262,8 @@ const INSTANCE_FETCH = {
   MAPPING_ID: ID,
   REQUESTER_USER_ID: ID,
   SUBMITTED_BY: ID,
-  SNAPSHOT_JSON: CLOB,
 };
+const SNAPSHOT = { SNAPSHOT_JSON: 'i.snapshot_json' };
 const INSTANCE_COLUMNS = `i.instance_id, i.form_id, f.form_code, f.form_name, f.detail_route,
        i.cycle_no, i.event_code, i.status, i.previous_instance_id, i.workflow_version_id,
        i.mapping_id, i.route_id, i.current_stage_no, i.record_reference, i.record_key_json,
@@ -300,22 +300,47 @@ const mapInstance = (i, { snapshot = true } = {}) => ({
 
 /** One request (cycle); `forUpdate` locks it so decisions on it run one at a time. */
 export async function findRequest(connection, instanceId, { forUpdate = false } = {}) {
-  if (forUpdate) {
-    await connection.execute(
-      'SELECT instance_id FROM xx_zrv_wf2_instances WHERE instance_id = :instanceId FOR UPDATE WAIT 5',
-      { instanceId },
-    );
-  }
-  const [row] = await rows(
+  return oneRequest(connection, 'i.instance_id = :instanceId', { instanceId }, forUpdate);
+}
+
+/** The request a task belongs to, locked, so decisions on it run one at a time. */
+export async function lockRequestOfTask(connection, taskId) {
+  return oneRequest(
     connection,
-    `SELECT ${INSTANCE_COLUMNS}, i.snapshot_json
+    'i.instance_id = (SELECT k.instance_id FROM xx_zrv_wf2_tasks k WHERE k.task_id = :taskId)',
+    { taskId },
+    true,
+  );
+}
+
+// Waiting for the lock and reading are one statement: when the row changed while it waited, Oracle
+// runs the query again, so what is returned is always the locked state.
+async function oneRequest(connection, where, binds, forUpdate) {
+  const [row] = await rowsWithText(
+    connection,
+    (text) => `SELECT ${INSTANCE_COLUMNS}, ${text.SNAPSHOT_JSON}
        FROM xx_zrv_wf2_instances i JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
-      WHERE i.instance_id = :instanceId`,
-    { instanceId },
+      WHERE ${where}${forUpdate ? ' FOR UPDATE OF i.instance_id WAIT 5' : ''}`,
+    binds,
     INSTANCE_FETCH,
+    SNAPSHOT,
   );
   return row ? mapInstance(row) : null;
 }
+
+const mapStage = (s) => ({
+  stageId: s.STAGE_ID,
+  stageNo: s.STAGE_NO,
+  iterationNo: s.ITERATION_NO,
+  levelId: s.LEVEL_ID,
+  levelName: s.LEVEL_NAME,
+  mode: s.APPROVAL_MODE,
+  quorum: s.QUORUM ?? null,
+  status: s.STATUS,
+  activatedAt: iso(s.ACTIVATED_AT),
+  completedAt: iso(s.COMPLETED_AT),
+  rowVersion: s.ROW_VERSION,
+});
 
 export async function listStages(connection, instanceId) {
   const result = await rows(
@@ -326,19 +351,7 @@ export async function listStages(connection, instanceId) {
     { instanceId },
     { STAGE_ID: ID },
   );
-  return result.map((s) => ({
-    stageId: s.STAGE_ID,
-    stageNo: s.STAGE_NO,
-    iterationNo: s.ITERATION_NO,
-    levelId: s.LEVEL_ID,
-    levelName: s.LEVEL_NAME,
-    mode: s.APPROVAL_MODE,
-    quorum: s.QUORUM ?? null,
-    status: s.STATUS,
-    activatedAt: iso(s.ACTIVATED_AT),
-    completedAt: iso(s.COMPLETED_AT),
-    rowVersion: s.ROW_VERSION,
-  }));
+  return result.map(mapStage);
 }
 
 const TASK_COLUMNS = `t.task_id, t.instance_id, t.stage_id, t.original_user_id, t.original_number,
@@ -390,6 +403,49 @@ export async function listTasks(connection, instanceId) {
   return result.map(mapTask);
 }
 
+/**
+ * Where a request stands, in one round trip: its stages and tasks (as listStages and listTasks
+ * return them) and how many requests for information are open.
+ */
+export async function findProgress(connection, instanceId) {
+  const result = await rows(
+    connection,
+    `SELECT ${TASK_COLUMNS}, s.stage_id AS s_stage_id, s.stage_no, s.iteration_no, s.level_id,
+            s.level_name, s.approval_mode, s.quorum, s.status AS s_status, s.activated_at,
+            s.completed_at AS s_completed_at, s.row_version AS s_row_version,
+            (SELECT COUNT(*) FROM xx_zrv_wf2_rfis r
+              WHERE r.instance_id = s.instance_id AND r.status = 'OPEN') AS open_rfis
+       FROM xx_zrv_wf2_stages s
+       LEFT JOIN xx_zrv_wf2_tasks t ON t.stage_id = s.stage_id
+      WHERE s.instance_id = :instanceId
+      ORDER BY s.stage_no, s.iteration_no, t.task_id`,
+    { instanceId },
+    { ...TASK_FETCH, S_STAGE_ID: ID },
+  );
+  const stages = new Map();
+  for (const row of result) {
+    if (stages.has(row.S_STAGE_ID)) continue;
+    stages.set(
+      row.S_STAGE_ID,
+      mapStage({
+        ...row,
+        STAGE_ID: row.S_STAGE_ID,
+        STATUS: row.S_STATUS,
+        COMPLETED_AT: row.S_COMPLETED_AT,
+        ROW_VERSION: row.S_ROW_VERSION,
+      }),
+    );
+  }
+  return {
+    stages: [...stages.values()],
+    tasks: result
+      .filter((row) => row.TASK_ID !== null)
+      .map(mapTask)
+      .sort((a, b) => a.taskId - b.taskId),
+    openRfis: result[0]?.OPEN_RFIS ?? 0,
+  };
+}
+
 export async function findTask(connection, taskId) {
   const [row] = await rows(
     connection,
@@ -438,26 +494,112 @@ export async function listActions(connection, instanceId) {
 
 /** Every cycle of a record with its stages, tasks and history (oldest cycle first). */
 export async function recordTimeline(connection, formId, keyHash) {
-  const instances = await rows(
+  const instances = await rowsWithText(
     connection,
-    `SELECT ${INSTANCE_COLUMNS}, i.snapshot_json
+    (text) => `SELECT ${INSTANCE_COLUMNS}, ${text.SNAPSHOT_JSON}
        FROM xx_zrv_wf2_instances i JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id
       WHERE i.form_id = :formId AND i.record_key_hash = :keyHash
       ORDER BY i.cycle_no`,
     { formId, keyHash },
     INSTANCE_FETCH,
+    SNAPSHOT,
   );
   const cycles = [];
   for (const row of instances) {
     const instance = mapInstance(row);
+    const { stages, tasks, openRfis } = await findProgress(connection, instance.instanceId);
+    const open = openRfis > 0 ? await listRfis(connection, instance.instanceId) : [];
     cycles.push({
       ...instance,
-      stages: await listStages(connection, instance.instanceId),
-      tasks: await listTasks(connection, instance.instanceId),
+      stages,
+      tasks,
       actions: await listActions(connection, instance.instanceId),
+      openRfi: open.find((rfi) => rfi.status === 'OPEN') ?? null,
     });
   }
   return cycles;
+}
+
+// Oracle accepts at most 1,000 values in one IN list.
+const IN_LIST = 1000;
+
+/** The newest cycle of each of these records of a form, and who it waits on now. */
+export async function latestCycles(connection, { formCode, keyHashes }) {
+  const lists = [];
+  for (let from = 0; from < keyHashes.length; from += IN_LIST) {
+    const names = keyHashes.slice(from, from + IN_LIST).map((_, i) => `:h${from + i}`);
+    lists.push(`i.record_key_hash IN (${names.join(', ')})`);
+  }
+  const result = await rows(
+    connection,
+    `SELECT i.instance_id, i.record_key_json, i.cycle_no, i.status, i.row_version, i.submitted_at,
+            i.completed_at, s.level_name, s.activated_at, ${userName('t.holder_user_id')} AS holder_name
+       FROM xx_zrv_wf2_forms f
+       JOIN xx_zrv_wf2_instances i ON i.form_id = f.form_id
+       LEFT JOIN xx_zrv_wf2_stages s ON s.instance_id = i.instance_id
+            AND s.stage_no = i.current_stage_no
+            AND s.iteration_no = (SELECT MAX(s2.iteration_no) FROM xx_zrv_wf2_stages s2
+                                   WHERE s2.instance_id = i.instance_id
+                                     AND s2.stage_no = i.current_stage_no)
+       LEFT JOIN xx_zrv_wf2_tasks t ON t.instance_id = i.instance_id AND t.status = 'OPEN'
+      WHERE f.form_code = :formCode AND (${lists.join(' OR ')})
+        AND i.cycle_no = (SELECT MAX(x.cycle_no) FROM xx_zrv_wf2_instances x
+                           WHERE x.form_id = i.form_id AND x.record_key_hash = i.record_key_hash)
+      ORDER BY i.instance_id, t.task_id`,
+    { formCode, ...Object.fromEntries(keyHashes.map((hash, i) => [`h${i}`, hash])) },
+    { INSTANCE_ID: ID },
+  );
+  const cycles = new Map();
+  for (const row of result) {
+    if (!cycles.has(row.INSTANCE_ID)) {
+      cycles.set(row.INSTANCE_ID, {
+        recordKey: parse(row.RECORD_KEY_JSON, {}),
+        instanceId: row.INSTANCE_ID,
+        cycleNo: row.CYCLE_NO,
+        status: row.STATUS,
+        rowVersion: row.ROW_VERSION,
+        submittedAt: iso(row.SUBMITTED_AT),
+        completedAt: iso(row.COMPLETED_AT),
+        levelName: row.LEVEL_NAME ?? null,
+        waitingOn: [],
+        waitingSince: row.STATUS === 'IN_PROCESS' ? iso(row.ACTIVATED_AT) : null,
+      });
+    }
+    const { waitingOn } = cycles.get(row.INSTANCE_ID);
+    if (row.HOLDER_NAME && !waitingOn.includes(row.HOLDER_NAME)) waitingOn.push(row.HOLDER_NAME);
+  }
+  return [...cycles.values()];
+}
+
+/** The open tasks a user holds on requests of one form that are in approval, oldest first. */
+export async function listFormTasksFor(connection, { formCode, userId }) {
+  const result = await rows(
+    connection,
+    `SELECT t.task_id, t.row_version, t.instance_id, i.record_key_json, s.level_name,
+            t.assigned_at, t.due_at,
+            CASE WHEN EXISTS (SELECT 1 FROM xx_zrv_wf2_stages n
+                               WHERE n.instance_id = t.instance_id AND n.stage_no > s.stage_no
+                                 AND n.status = 'PENDING')
+                 THEN 'N' ELSE 'Y' END AS is_last
+       FROM xx_zrv_wf2_tasks t
+       JOIN xx_zrv_wf2_instances i ON i.instance_id = t.instance_id AND i.status = 'IN_PROCESS'
+       JOIN xx_zrv_wf2_forms f ON f.form_id = i.form_id AND f.form_code = :formCode
+       JOIN xx_zrv_wf2_stages s ON s.stage_id = t.stage_id
+      WHERE t.holder_user_id = :userId AND t.status = 'OPEN'
+      ORDER BY t.assigned_at, t.task_id`,
+    { formCode, userId },
+    { TASK_ID: ID, INSTANCE_ID: ID },
+  );
+  return result.map((row) => ({
+    taskId: row.TASK_ID,
+    rowVersion: row.ROW_VERSION,
+    instanceId: row.INSTANCE_ID,
+    recordKey: parse(row.RECORD_KEY_JSON, {}),
+    levelName: row.LEVEL_NAME,
+    isLast: row.IS_LAST === 'Y',
+    assignedAt: iso(row.ASSIGNED_AT),
+    dueAt: iso(row.DUE_AT),
+  }));
 }
 
 // --- decision writes --------------------------------------------------------------------------------
@@ -563,14 +705,15 @@ export async function isParticipant(connection, instanceId, userId) {
 
 /**
  * Whether the user requested, decided on, was informed of or was asked about any approval cycle
- * of this record (the generic form connection's access rule).
+ * of this record (the generic form connection's access rule). The form by its id or its code.
  */
-export async function isRecordParticipant(connection, { formId, keyHash, userId }) {
+export async function isRecordParticipant(connection, { formId, formCode, keyHash, userId }) {
   const [row] = await rows(
     connection,
     `SELECT CASE WHEN EXISTS (
               SELECT 1 FROM xx_zrv_wf2_instances i
-               WHERE i.form_id = :formId AND i.record_key_hash = :keyHash
+               WHERE i.form_id = ${formId ? ':formId' : '(SELECT f.form_id FROM xx_zrv_wf2_forms f WHERE f.form_code = :formCode)'}
+                 AND i.record_key_hash = :keyHash
                  AND (i.requester_user_id = :userId OR i.submitted_by = :userId
                    OR EXISTS (SELECT 1 FROM xx_zrv_wf2_tasks t
                                WHERE t.instance_id = i.instance_id
@@ -583,7 +726,7 @@ export async function isRecordParticipant(connection, { formId, keyHash, userId 
                                  AND (r.asked_to_user_id = :userId OR r.asked_by_user_id = :userId))))
             THEN 'Y' ELSE 'N' END AS yes
        FROM dual`,
-    { formId, keyHash, userId },
+    { ...(formId ? { formId } : { formCode }), keyHash, userId },
   );
   return row.YES === 'Y';
 }

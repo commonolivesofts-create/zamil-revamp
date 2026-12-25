@@ -58,6 +58,7 @@ export function defaultLevel(id, name) {
     quorum: null,
     rejectionPolicy: 'FIRST_REJECTION',
     skipIfSameAsPrevious: true,
+    excludeRequester: false,
     approvers: [{ type: 'SUPERVISOR', depth: 1, field: 'requester' }],
     fyi: [],
     actions: ['APPROVE', 'REJECT', 'RFI', 'FORWARD'],
@@ -222,7 +223,7 @@ export function validateDesign(config, mode) {
     }
   }
 
-  function validateApprover(rule, path, { fyi }) {
+  function validateApprover(rule, path, { fyi, excludeRequester = false }) {
     const spec = RESOLVERS[rule.type];
     for (const input of spec.fieldInputs) {
       const fieldKey = rule[input];
@@ -242,7 +243,15 @@ export function validateDesign(config, mode) {
       }
     }
     if (rule.type === 'REQUESTER' && !fyi) {
-      warn(path, 'REQUESTER_APPROVES', 'The requester approves their own request at this level.');
+      if (excludeRequester) {
+        warn(
+          path,
+          'REQUESTER_EXCLUDED',
+          'The requester cannot approve at this level; their direct supervisor approves instead.',
+        );
+      } else {
+        warn(path, 'REQUESTER_APPROVES', 'The requester approves their own request at this level.');
+      }
     }
   }
 
@@ -253,6 +262,16 @@ export function validateDesign(config, mode) {
         'LEVELS_MISSING',
         `"${route.name}" needs at least one approval level.`,
       );
+    const optionalLevel = (level) =>
+      level.approvers.length > 0 &&
+      level.approvers.every((rule) => rule.type === 'SUPERVISOR' && rule.optional);
+    if (route.levels.length && route.levels.every(optionalLevel)) {
+      warn(
+        `${routePath}.levels`,
+        'EVERY_LEVEL_OPTIONAL',
+        `Every level of "${route.name}" is skipped for a requester without managers, so their request could not be submitted. Add a level that always has an approver.`,
+      );
+    }
     const levelIds = new Set();
     for (const [l, level] of route.levels.entries()) {
       const path = `${routePath}.levels[${l}]`;
@@ -270,7 +289,10 @@ export function validateDesign(config, mode) {
           `${level.name}: choose at least one approver.`,
         );
       level.approvers.forEach((rule, i) =>
-        validateApprover(rule, `${path}.approvers[${i}]`, { fyi: false }),
+        validateApprover(rule, `${path}.approvers[${i}]`, {
+          fyi: false,
+          excludeRequester: level.excludeRequester,
+        }),
       );
       level.fyi.forEach((rule, i) => validateApprover(rule, `${path}.fyi[${i}]`, { fyi: true }));
       if (level.mode === 'QUORUM') {

@@ -1,0 +1,46 @@
+/* The bell with Training Hub messages reuses the Workflow Manager V2 bell's styles; only what the
+   second source adds is here. */
+.zrv-header-notification .zrv-header-notification-views {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 5px;
+  padding: 8px 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* A Training Hub message is a whole sentence: let it wrap. */
+.zrv-header-notification .is-training .zrv-wf2-notification-description {
+  -webkit-line-clamp: 3;
+}
+
+.zrv-header-notification .is-training .zrv-wf2-notification-open {
+  text-decoration: none;
+}
+
+.zrv-header-notification-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 9px 13px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.zrv-header-notification-note button {
+  flex: 0 0 auto;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--notification-green-strong);
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.zrv-header-notification-note button:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--notification-green-strong);
+}

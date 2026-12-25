@@ -11,6 +11,8 @@ import { registerHrRoutes } from './registrars/hr.routes.js';
 import { registerSecurityRoutes } from './registrars/security.routes.js';
 import { prepareWorkflowIntegration } from './registrars/workflow.routes.js';
 import { registerTrainingHubRoutes } from '../modules/training-hub/trainingHub.module.js';
+import { registerAttendanceRoutes } from '../modules/attendance/attendance.module.js';
+import { registerExpenseHubRoutes } from '../modules/expense-hub/expenseHub.module.js';
 
 /**
  * Versioned business API (/api/v1). `deps` lets tests substitute repositories and the
@@ -52,6 +54,8 @@ export function createApiRouter(appConfig, deps = {}) {
 
   registerHrRoutes(router, appConfig, deps, { ...shared, wf2Runtime });
   registerTrainingHubRoutes(router, appConfig, deps, shared);
+  registerAttendanceRoutes(router, appConfig, deps, shared);
+  registerExpenseHubRoutes(router, appConfig, deps, { ...shared, wf2Runtime });
   router.use(
     '/production-planning/material-disposal',
     materialDisposalRoutes({ ...shared, wf2Runtime }),

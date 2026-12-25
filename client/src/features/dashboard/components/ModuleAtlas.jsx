@@ -7,6 +7,7 @@ import {
   MODULES_PER_PAGE,
   filterModules,
 } from '@/features/dashboard/dashboardExperience.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 const ALL_DOMAINS = 'all'
 const FILTERS = [
@@ -123,7 +124,12 @@ export default function ModuleAtlas({ initialDomain, onBack }) {
           ))
         ) : (
           <div className="empty" style={{ gridColumn: '1 / -1' }}>
-            No modules found. Try a shorter term or another business space.
+            <EmptyState
+              kind="filtered"
+              variant="compact"
+              title="No modules found"
+              text="Try a shorter term or another business space."
+            />
           </div>
         )}
       </div>

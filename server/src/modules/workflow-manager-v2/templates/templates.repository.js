@@ -302,6 +302,33 @@ export async function findGlobalByEvent(connection, eventCode) {
   return null;
 }
 
+/**
+ * Map eventCode → the newest active published global template, without its text: one small query,
+ * so a step always follows the templates as they are now and reads a text only the first time.
+ */
+export async function findGlobalVersions(connection) {
+  const result = await rows(
+    connection,
+    `SELECT t.event_code, t.template_code, v.template_version_id
+       FROM xx_zrv_wf2_templates t
+       JOIN xx_zrv_wf2_template_versions v ON v.template_id = t.template_id AND v.lifecycle_state = 'PUBLISHED'
+      WHERE t.is_active = 'Y' AND JSON_VALUE(v.config_json, '$.isGlobal') = 'true'
+      ORDER BY v.published_at DESC NULLS LAST, v.version_no DESC`,
+    {},
+    { TEMPLATE_VERSION_ID: ID },
+  );
+  const versions = new Map();
+  for (const row of result) {
+    if (versions.has(row.EVENT_CODE)) continue;
+    versions.set(row.EVENT_CODE, {
+      templateCode: row.TEMPLATE_CODE,
+      templateVersionId: row.TEMPLATE_VERSION_ID,
+      isActive: true,
+    });
+  }
+  return versions;
+}
+
 /** Map eventCode → active published global template (config.isGlobal === true). */
 export async function findGlobalPublishedByEvents(connection) {
   const items = await findPublishedTemplates(connection);

@@ -54,6 +54,7 @@ test('drag ordering moves a level to its drop position without changing the orig
 test('approvers and conditions are described in business language', () => {
   assert.equal(describeApprover({ type: 'SUPERVISOR', depth: 1, field: 'requester' }, fields), 'Direct supervisor of Requester')
   assert.equal(describeApprover({ type: 'SUPERVISOR', depth: 2, field: 'requester' }, fields), "Supervisor's supervisor of Requester")
+  assert.equal(describeApprover({ type: 'SUPERVISOR', depth: 1, field: 'requester', optional: true }, fields), 'Direct supervisor of Requester, if there is one')
   assert.equal(describeApprover({ type: 'EMPLOYEE', employeeNumber: '1190', displayName: 'TEST, APPROVER' }), 'TEST, APPROVER (1190)')
   assert.equal(describeApprover({ type: 'ROLE', roleCode: 'FIN_MGR' }, [], [{ roleCode: 'FIN_MGR', roleName: 'Finance Manager' }]), 'Finance Manager (role)')
   assert.equal(
@@ -67,6 +68,7 @@ test('new levels, routes and approvers get safe defaults', () => {
   const level = newLevel([{ id: 'level1' }], 'Level 1')
   assert.equal(level.id, 'level12')
   assert.deepEqual(level.actions, ['APPROVE', 'REJECT', 'RFI', 'FORWARD'])
+  assert.equal(level.excludeRequester, false)
   const route = newRoute(config())
   assert.equal(route.condition.rules[0].field, 'requester')
   assert.deepEqual(newApprover('SUPERVISOR', fields), { type: 'SUPERVISOR', depth: 1, field: 'requester' })
@@ -159,12 +161,14 @@ test('resolve results keep people, skips and issues and reject malformed answers
     values: { requester: '2172' },
     route: { id: 'main', name: 'Main route' },
     levels: [
-      { levelId: 'l3', levelName: 'HR', mode: 'ANY', quorum: null, approvers: [{ employeeNumber: '2280', fullName: 'Test, Supervisor', jobTitle: null, department: null, canAct: true }], fyi: [], skipped: true, issues: [] },
+      { levelId: 'l3', levelName: 'HR', mode: 'ANY', quorum: null, approvers: [{ employeeNumber: '2280', fullName: 'Test, Supervisor', jobTitle: null, department: null, canAct: true }], fyi: [], skipped: true, skipReason: 'NO_SUPERVISOR', issues: [] },
       { levelId: 'l4', levelName: 'HR manager', mode: 'ANY', quorum: null, approvers: [{ employeeNumber: '1190', fullName: 'TEST, APPROVER', jobTitle: null, department: null, canAct: false }], fyi: [], skipped: false, issues: [{ severity: 'ERROR', code: 'APPROVER_NO_ACCOUNT', message: 'No account.' }] },
     ],
     issues: [],
   })
   assert.equal(result.levels[0].skipped, true)
+  assert.equal(result.levels[0].skipReason, 'NO_SUPERVISOR')
+  assert.equal(result.levels[1].skipReason, null)
   assert.equal(result.levels[1].approvers[0].canAct, false)
   assert.throws(() => readResolveResult({ source: 'GUESS', levels: [], issues: [], values: {} }))
 })

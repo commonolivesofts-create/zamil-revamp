@@ -564,23 +564,6 @@
   white-space: nowrap;
 }
 
-/* EMPTY STATES */
-
-.zrv-pc-empty,
-.zrv-pc-empty-resource {
-  padding: 18px;
-  color: var(--muted);
-  font-size: 12px;
-  text-align: center;
-}
-
-.zrv-pc-empty svg {
-  width: 22px;
-  height: 22px;
-  margin-bottom: 6px;
-  color: var(--primary-text);
-}
-
 /* FOCUS */
 
 .zrv-permission-catalog-page button:focus-visible,

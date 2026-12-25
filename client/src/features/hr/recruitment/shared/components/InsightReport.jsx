@@ -23,6 +23,8 @@ import '@/styles/hr-recruitment.css'
 import '@/styles/hr-insight-report.css'
 import '@/styles/report-table.css'
 import '@/styles/hr-recruitment-responsive.css'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
+import { emptyCopy, withoutFilterClaim } from '@/components/feedback/emptyStateCopy.js'
 
 const PAGE_SIZE = 15
 // Slightly longer than the CSS close animation so the panel finishes gliding
@@ -110,9 +112,7 @@ function counter(list, counts, signal, requestGate) {
   const listCount = (query) =>
     requestGate(
       () =>
-        list({ ...query, page: 1, limit: 1 }, { signal }).then(
-          (result) => result.pagination.total,
-        ),
+        list({ ...query, page: 1, limit: 1 }, { signal }).then((result) => result.pagination.total),
       signal,
     )
   let pending = null
@@ -121,7 +121,14 @@ function counter(list, counts, signal, requestGate) {
     pending = null
     for (let start = 0; start < queue.length; start += MAX_COUNT_QUERIES) {
       const batch = queue.slice(start, start + MAX_COUNT_QUERIES)
-      requestGate(() => counts(batch.map((entry) => entry.query), { signal }), signal).then(
+      requestGate(
+        () =>
+          counts(
+            batch.map((entry) => entry.query),
+            { signal },
+          ),
+        signal,
+      ).then(
         (values) => batch.forEach((entry, index) => entry.resolve(values[index])),
         (error) =>
           batch.forEach((entry) =>
@@ -168,6 +175,8 @@ function counter(list, counts, signal, requestGate) {
 //   required: keys that always keep a value (picking the active one again keeps it);
 //   fields: the form filters [{ key, label, type: search | select | date, options?, placeholder? }];
 //   columns: [{ key, label, sort?, render(row), sub?(row) }], the first one opens the summary;
+//     optional per column: width (px; the cell then stays on one line) and align: 'end' (numbers).
+//     Attendance variants (`att-…`) size every other column by its content;
 //   cards: [{ key, load({ query, today, count, countIn, omit }), render(data, ctx) }],
 //     ctx: { query, today, pick(patch) → { active, onPick } };
 //   groups: [{ key, title, tone, items: [{ key, label, patch }] }], or a function of today returning them;
@@ -176,6 +185,8 @@ function counter(list, counts, signal, requestGate) {
 //   breadcrumb, demo (the demo-data badge), tools (extra header buttons),
 //   onRefresh (runs before Refresh reloads), validate(draft) → { key: message }
 //   (checked on Apply) and pathOf (without it the summary has no Open link) are optional;
+//   pageSize (rows per page, default 15) and resetQuery (what Reset applies when it differs from
+//   `initial`, e.g. a report that opens on a default period but resets to no filters);
 //   CSV and PDF export every filtered row with the table's columns (a column's
 //   text(row) overrides its rendered text, export: false leaves it out, subLabel
 //   exports its sub line as a column of its own); exportable={false} hides them.
@@ -203,6 +214,8 @@ export function InsightReport({
   groups: groupsOf = [],
   summary,
   renderDetail,
+  // onOpenRow(row): a row opens a page of its own instead of the summary drawer.
+  onOpenRow = null,
   highlight = null,
   highlightLabel = 'Suggestions',
   // A first-class action that opens another page (for example the standalone
@@ -241,6 +254,8 @@ export function InsightReport({
   onRefresh,
   validate,
   exportable = true,
+  pageSize = PAGE_SIZE,
+  resetQuery = null,
 }) {
   const id = useId()
   const navigate = useNavigate()
@@ -277,7 +292,7 @@ export function InsightReport({
         {
           ...query,
           page,
-          limit: PAGE_SIZE,
+          limit: pageSize,
           sortBy: sort.key,
           sortDir: sort.order,
         },
@@ -325,11 +340,19 @@ export function InsightReport({
     },
     { keepPreviousData: true },
   )
-  const hasGlobalDataFailure = requiredDataFailure || [records, overview, breakdown].some(
-    (resource) =>
-      resource.status === 'error' &&
-      (resource.error?.code === 'ABORTED' || isGlobalDataLoadFailure(resource.error)),
+  // Reset returns to `resetQuery ?? initial` and keeps the required keys, so filters count as
+  // applied only when Reset would really change something.
+  const base = { ...(resetQuery ?? initial), ...only(query, required) }
+  const filtered = Object.keys({ ...base, ...query }).some(
+    (key) => (query[key] ?? '') !== (base[key] ?? ''),
   )
+  const hasGlobalDataFailure =
+    requiredDataFailure ||
+    [records, overview, breakdown].some(
+      (resource) =>
+        resource.status === 'error' &&
+        (resource.error?.code === 'ABORTED' || isGlobalDataLoadFailure(resource.error)),
+    )
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), [])
 
@@ -382,6 +405,39 @@ export function InsightReport({
     }
     refresh()
   }
+  // Three different facts: this page of the list is past its end, the filters match nothing, or
+  // there is nothing in the list at all.
+  const emptyState = () => {
+    if (typeof empty !== 'string') return empty
+    if (records.data?.pagination?.total > 0)
+      return (
+        <EmptyState
+          role={null}
+          title={T.pastEnd}
+          text={T.pastEndHelp}
+          action={
+            <button type="button" className="zrv-ir-btn" onClick={() => setPage(1)}>
+              <OrvexaIcon name="chevron-left" size={15} />
+              {T.firstPage}
+            </button>
+          }
+        />
+      )
+    if (!filtered)
+      return <EmptyState role={null} {...emptyCopy(withoutFilterClaim(empty), 'empty')} />
+    return (
+      <EmptyState
+        role={null}
+        {...emptyCopy(empty, 'filtered')}
+        action={
+          <button type="button" className="zrv-ir-btn" onClick={reset}>
+            <OrvexaIcon name="rotate-ccw" size={15} />
+            {T.clearFilters}
+          </button>
+        }
+      />
+    )
+  }
   const setDraftValue = (key) => (event) => {
     setDraft((current) => ({ ...current, [key]: event.target.value }))
     setErrors((current) => ({ ...current, [key]: undefined }))
@@ -401,8 +457,8 @@ export function InsightReport({
   }
   const reset = () => {
     setErrors({})
-    setDraft(only(initial, fieldKeys))
-    setQuery({ ...initial, ...only(query, required) })
+    setDraft(only(resetQuery ?? initial, fieldKeys))
+    setQuery(base)
     setPage(1)
   }
   const exportColumns = columns
@@ -449,6 +505,10 @@ export function InsightReport({
   const ariaSort = (key) =>
     sort.key === key ? (sort.order === 'asc' ? 'ascending' : 'descending') : 'none'
   const open = (row) => {
+    if (onOpenRow) {
+      onOpenRow(row)
+      return
+    }
     window.clearTimeout(closeTimer.current)
     setClosing(false)
     setSelected(row)
@@ -470,7 +530,12 @@ export function InsightReport({
     (column, index) =>
       column.sort && columns.findIndex((candidate) => candidate.sort === column.sort) === index,
   )
+  // Attendance tables: columns without a width of their own are sized by their content.
+  const contentSized = variant?.startsWith('att-')
+  const cellClass = (column) =>
+    `${column.width ? ' zrv-ir-col--fit' : ''}${column.align === 'end' ? ' zrv-ir-col--end' : ''}`
   const fixedColumnWidth = (column) => {
+    if (column.width) return column.width
     if (column.key === 'ticket') return 130
     if (/^(status|outcome)$/.test(column.key)) return 100
     return 0
@@ -627,95 +692,97 @@ export function InsightReport({
         </div>
       ) : (
         <>
-      {exportError && (
-        <p className="zrv-ir-error" role="alert">
-          {exportError}{' '}
-          <button type="button" onClick={() => setExportError(null)}>
-            {T.close}
-          </button>
-        </p>
-      )}
-
-      {highlight && (
-        <div id={`${id}-highlight`} className="zrv-ir-highlight" hidden={!highlightOpen}>
-          {highlightOpen && highlight}
-        </div>
-      )}
-
-      <div
-        id={`${id}-filters`}
-        className={`zrv-ir-collapse${filtersOpen ? ' zrv-ir-is-open' : ''}`}
-        inert={!filtersOpen}
-      >
-        <div className="zrv-ir-collapse__inner">
-          <form
-            className="zrv-ir-filters"
-            style={{ '--fields': fields.length }}
-            onSubmit={apply}
-            aria-label={T.filter}
-          >
-            {fields.map((field) => (
-              <label
-                key={field.key}
-                className={`zrv-ir-field${field.type === 'search' ? ' zrv-ir-field--search' : ''}`}
-                htmlFor={`${id}-${field.key}`}
-              >
-                <span>{field.label}</span>
-                {field.type === 'select' ? (
-                  <select
-                    id={`${id}-${field.key}`}
-                    value={draft[field.key]}
-                    onChange={setDraftValue(field.key)}
-                  >
-                    <option value="">{T.all}</option>
-                    {field.options.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                ) : field.type === 'date' ? (
-                  <input
-                    id={`${id}-${field.key}`}
-                    type="date"
-                    value={draft[field.key]}
-                    onChange={setDraftValue(field.key)}
-                    aria-invalid={Boolean(errors[field.key]) || undefined}
-                    aria-describedby={errors[field.key] ? `${id}-${field.key}-error` : undefined}
-                  />
-                ) : (
-                  <span className="zrv-ir-search">
-                    <OrvexaIcon name="search" size={16} />
-                    <input
-                      id={`${id}-${field.key}`}
-                      type="search"
-                      maxLength={100}
-                      placeholder={field.placeholder}
-                      value={draft[field.key]}
-                      onChange={setDraftValue(field.key)}
-                    />
-                  </span>
-                )}
-                {errors[field.key] && (
-                  <small id={`${id}-${field.key}-error`} className="zrv-auth-field-error">
-                    {errors[field.key]}
-                  </small>
-                )}
-              </label>
-            ))}
-            <div className="zrv-ir-filters__actions">
-              <button type="submit" className="zrv-ir-btn zrv-ir-btn--primary">
-                <OrvexaIcon name="check" size={15} />
-                {T.apply}
+          {exportError && (
+            <p className="zrv-ir-error" role="alert">
+              {exportError}{' '}
+              <button type="button" onClick={() => setExportError(null)}>
+                {T.close}
               </button>
-              <button type="button" className="zrv-ir-btn" onClick={reset}>
-                <OrvexaIcon name="rotate-ccw" size={15} />
-                {T.reset}
-              </button>
+            </p>
+          )}
+
+          {highlight && (
+            <div id={`${id}-highlight`} className="zrv-ir-highlight" hidden={!highlightOpen}>
+              {highlightOpen && highlight}
             </div>
-          </form>
-        </div>
-      </div>
+          )}
+
+          <div
+            id={`${id}-filters`}
+            className={`zrv-ir-collapse${filtersOpen ? ' zrv-ir-is-open' : ''}`}
+            inert={!filtersOpen}
+          >
+            <div className="zrv-ir-collapse__inner">
+              <form
+                className="zrv-ir-filters"
+                style={{ '--fields': fields.length }}
+                onSubmit={apply}
+                aria-label={T.filter}
+              >
+                {fields.map((field) => (
+                  <label
+                    key={field.key}
+                    className={`zrv-ir-field${field.type === 'search' ? ' zrv-ir-field--search' : ''}`}
+                    htmlFor={`${id}-${field.key}`}
+                  >
+                    <span>{field.label}</span>
+                    {field.type === 'select' ? (
+                      <select
+                        id={`${id}-${field.key}`}
+                        value={draft[field.key]}
+                        onChange={setDraftValue(field.key)}
+                      >
+                        <option value="">{T.all}</option>
+                        {field.options.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : field.type === 'date' ? (
+                      <input
+                        id={`${id}-${field.key}`}
+                        type="date"
+                        value={draft[field.key]}
+                        onChange={setDraftValue(field.key)}
+                        aria-invalid={Boolean(errors[field.key]) || undefined}
+                        aria-describedby={
+                          errors[field.key] ? `${id}-${field.key}-error` : undefined
+                        }
+                      />
+                    ) : (
+                      <span className="zrv-ir-search">
+                        <OrvexaIcon name="search" size={16} />
+                        <input
+                          id={`${id}-${field.key}`}
+                          type="search"
+                          maxLength={100}
+                          placeholder={field.placeholder}
+                          value={draft[field.key]}
+                          onChange={setDraftValue(field.key)}
+                        />
+                      </span>
+                    )}
+                    {errors[field.key] && (
+                      <small id={`${id}-${field.key}-error`} className="zrv-auth-field-error">
+                        {errors[field.key]}
+                      </small>
+                    )}
+                  </label>
+                ))}
+                <div className="zrv-ir-filters__actions">
+                  <button type="submit" className="zrv-ir-btn zrv-ir-btn--primary">
+                    <OrvexaIcon name="check" size={15} />
+                    {T.apply}
+                  </button>
+                  <button type="button" className="zrv-ir-btn" onClick={reset}>
+                    <OrvexaIcon name="rotate-ccw" size={15} />
+                    {T.reset}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
 
           <section
             className="zrv-ir-overview"
@@ -765,228 +832,235 @@ export function InsightReport({
           </section>
 
           <div className="zrv-ir-main">
-        <section className="zrv-ir-card zrv-ir-stream" aria-labelledby={`${id}-heading`}>
-          <header className="zrv-ir-card__head">
-            <h2 id={`${id}-heading`}>{heading}</h2>
-            {records.refreshing && (
-              <span className="zrv-ir-updating" role="status">
-                <OrvexaIcon name="refresh-cw" size={13} />
-                {T.updating}
-              </span>
-            )}
-            {tableTools && <div className="zrv-ir-tabletools">{tableTools}</div>}
-          </header>
-          <ResourceState
-            resource={records}
-            label={heading.toLowerCase()}
-            empty={empty}
-            isEmpty={(data) => !data.items.length}
-            loadingVariant="table"
-            skeletonColumns={columns.length + (rowSelection ? 1 : 0)}
-            skeletonTableChrome={false}
-            skeletonRows={8}
-            // The page header and stats are already rendered (with their own
-            // loading states); only the table below them needs a skeleton.
-            skeletonPageChrome={false}
-          >
-            {(data) => (
-              <>
-                {sortableColumns.length > 0 && (
-                  <div className="zrv-ir-mobile-sort" role="group" aria-label={T.sortBy}>
-                    <label htmlFor={`${id}-mobile-sort`}>
-                      <span>{T.sortBy}</span>
-                      <select id={`${id}-mobile-sort`} value={sort.key} onChange={changeSortColumn}>
-                        {sortableColumns.map((column) => (
-                          <option key={column.sort} value={column.sort}>
-                            {column.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <button
-                      type="button"
-                      className="zrv-ir-btn zrv-ir-mobile-sort__direction"
-                      onClick={() => sortBy(sort.key)}
-                      aria-label={T.changeSortDirection(
-                        sort.order === 'asc' ? T.descending : T.ascending,
-                      )}
-                    >
-                      <OrvexaIcon
-                        name={sort.order === 'asc' ? 'arrow-up' : 'arrow-down'}
-                        size={16}
-                      />
-                      {sort.order === 'asc' ? T.ascending : T.descending}
-                    </button>
-                  </div>
+            <section className="zrv-ir-card zrv-ir-stream" aria-labelledby={`${id}-heading`}>
+              <header className="zrv-ir-card__head">
+                <h2 id={`${id}-heading`}>{heading}</h2>
+                {records.refreshing && (
+                  <span className="zrv-ir-updating" role="status">
+                    <OrvexaIcon name="refresh-cw" size={13} />
+                    {T.updating}
+                  </span>
                 )}
-                <div
-                  className="zrv-ir-tablewrap"
-                  tabIndex={0}
-                  role="region"
-                  aria-label={heading}
-                  aria-busy={records.refreshing || undefined}
-                >
-                  <table
-                    className={`zrv-ir-table zrv-report-table${columns.length > 10 || denseTable ? ' zrv-ir-table--wide' : ''}${rowSelection ? ' zrv-ir-table--picks' : ''}`}
-                  >
-                    <caption className="zrv-hr-sr">{heading}</caption>
-                    <colgroup>
-                      {rowSelection && <col style={{ width: '44px' }} />}
-                      {columns.map((column) => (
-                        <col
-                          key={column.key}
-                          style={{
-                            width: fixedColumnWidth(column)
-                              ? `${fixedColumnWidth(column)}px`
-                              : `calc((100% - ${fixedWidth + (rowSelection ? 44 : 0)}px) * ${columnWeight(column) / totalWeight})`,
-                          }}
-                        />
-                      ))}
-                    </colgroup>
-                    <thead>
-                      <tr>
-                        {rowSelection && (
-                          <th scope="col" className="zrv-ir-col-pick">
-                            <SelectAll
-                              rows={data.items}
-                              selectedKeys={rowSelection.selectedKeys}
-                              rowKey={rowKey}
-                              blocked={rowSelection.disabled}
-                              onToggleAll={rowSelection.onToggleAll}
-                            />
-                          </th>
-                        )}
-                        {columns.map((column) => (
-                          <th
-                            key={column.key}
-                            scope="col"
-                            aria-sort={column.sort ? ariaSort(column.sort) : undefined}
+                {tableTools && <div className="zrv-ir-tabletools">{tableTools}</div>}
+              </header>
+              <ResourceState
+                resource={records}
+                label={heading.toLowerCase()}
+                empty={emptyState()}
+                isEmpty={(data) => !data.items.length}
+                loadingVariant="table"
+                skeletonColumns={columns.length + (rowSelection ? 1 : 0)}
+                skeletonTableChrome={false}
+                skeletonRows={8}
+                // The page header and stats are already rendered (with their own
+                // loading states); only the table below them needs a skeleton.
+                skeletonPageChrome={false}
+              >
+                {(data) => (
+                  <>
+                    {sortableColumns.length > 0 && (
+                      <div className="zrv-ir-mobile-sort" role="group" aria-label={T.sortBy}>
+                        <label htmlFor={`${id}-mobile-sort`}>
+                          <span>{T.sortBy}</span>
+                          <select
+                            id={`${id}-mobile-sort`}
+                            value={sort.key}
+                            onChange={changeSortColumn}
                           >
-                            {column.sort ? (
-                              <button type="button" onClick={() => sortBy(column.sort)}>
+                            {sortableColumns.map((column) => (
+                              <option key={column.sort} value={column.sort}>
                                 {column.label}
-                                <OrvexaIcon
-                                  name={
-                                    sort.key !== column.sort
-                                      ? 'chevrons-up-down'
-                                      : sort.order === 'asc'
-                                        ? 'chevron-up'
-                                        : 'chevron-down'
-                                  }
-                                  size={13}
-                                />
-                              </button>
-                            ) : (
-                              column.label
-                            )}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.items.map((row, index) => (
-                        <tr
-                          key={rowKey(row)}
-                          style={{ '--i': index }}
-                          className={
-                            selected && rowKey(selected) === rowKey(row)
-                              ? 'zrv-ir-is-on'
-                              : undefined
-                          }
-                          onClick={() => open(row)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <button
+                          type="button"
+                          className="zrv-ir-btn zrv-ir-mobile-sort__direction"
+                          onClick={() => sortBy(sort.key)}
+                          aria-label={T.changeSortDirection(
+                            sort.order === 'asc' ? T.descending : T.ascending,
+                          )}
                         >
-                          {rowSelection &&
-                            (() => {
-                              const key = rowKey(row)
-                              const picked = rowSelection.selectedKeys.includes(key)
-                              const blocked = picked ? null : rowSelection.disabled?.(row)
-                              return (
-                                <td
-                                  className="zrv-ir-col-pick"
-                                  onClick={(event) => event.stopPropagation()}
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={picked}
-                                    disabled={Boolean(blocked)}
-                                    onChange={() => rowSelection.onToggle(row)}
-                                    title={blocked || undefined}
-                                    aria-label={`Select ${rowSelection.label?.(row) ?? key}`}
-                                  />
-                                </td>
-                              )
-                            })()}
-                          <td className={`zrv-ir-col-${first.key}`}>
-                            <button
-                              type="button"
-                              className="zrv-ir-num"
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                open(row)
-                              }}
-                            >
-                              {first.render(row)}
-                            </button>
-                            {first.sub && <small>{first.sub(row)}</small>}
-                          </td>
-                          {rest.map((column) => (
-                            <td
+                          <OrvexaIcon
+                            name={sort.order === 'asc' ? 'arrow-up' : 'arrow-down'}
+                            size={16}
+                          />
+                          {sort.order === 'asc' ? T.ascending : T.descending}
+                        </button>
+                      </div>
+                    )}
+                    <div
+                      className="zrv-ir-tablewrap"
+                      tabIndex={0}
+                      role="region"
+                      aria-label={heading}
+                      aria-busy={records.refreshing || undefined}
+                    >
+                      <table
+                        className={`zrv-ir-table zrv-report-table${columns.length > 10 || denseTable ? ' zrv-ir-table--wide' : ''}${rowSelection ? ' zrv-ir-table--picks' : ''}`}
+                      >
+                        <caption className="zrv-hr-sr">{heading}</caption>
+                        <colgroup>
+                          {rowSelection && <col style={{ width: '44px' }} />}
+                          {columns.map((column) => (
+                            <col
                               key={column.key}
-                              className={`zrv-ir-col-${column.key}`}
-                              data-label={column.label}
-                            >
-                              {column.render(row)}
-                            </td>
+                              style={{
+                                width: fixedColumnWidth(column)
+                                  ? `${fixedColumnWidth(column)}px`
+                                  : contentSized
+                                    ? undefined
+                                    : `calc((100% - ${fixedWidth + (rowSelection ? 44 : 0)}px) * ${columnWeight(column) / totalWeight})`,
+                              }}
+                            />
                           ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <ReportPager
-                  page={data.pagination.page}
-                  pages={data.pagination.totalPages}
-                  total={data.pagination.total}
-                  disabled={records.refreshing}
-                  label={T.pages(heading)}
-                  onPage={setPage}
-                />
-              </>
-            )}
-          </ResourceState>
-        </section>
+                        </colgroup>
+                        <thead>
+                          <tr>
+                            {rowSelection && (
+                              <th scope="col" className="zrv-ir-col-pick">
+                                <SelectAll
+                                  rows={data.items}
+                                  selectedKeys={rowSelection.selectedKeys}
+                                  rowKey={rowKey}
+                                  blocked={rowSelection.disabled}
+                                  onToggleAll={rowSelection.onToggleAll}
+                                />
+                              </th>
+                            )}
+                            {columns.map((column) => (
+                              <th
+                                key={column.key}
+                                scope="col"
+                                className={cellClass(column).trim() || undefined}
+                                aria-sort={column.sort ? ariaSort(column.sort) : undefined}
+                              >
+                                {column.sort ? (
+                                  <button type="button" onClick={() => sortBy(column.sort)}>
+                                    {column.label}
+                                    <OrvexaIcon
+                                      name={
+                                        sort.key !== column.sort
+                                          ? 'chevrons-up-down'
+                                          : sort.order === 'asc'
+                                            ? 'chevron-up'
+                                            : 'chevron-down'
+                                      }
+                                      size={13}
+                                    />
+                                  </button>
+                                ) : (
+                                  column.label
+                                )}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {data.items.map((row, index) => (
+                            <tr
+                              key={rowKey(row)}
+                              style={{ '--i': index }}
+                              className={
+                                selected && rowKey(selected) === rowKey(row)
+                                  ? 'zrv-ir-is-on'
+                                  : undefined
+                              }
+                              onClick={() => open(row)}
+                            >
+                              {rowSelection &&
+                                (() => {
+                                  const key = rowKey(row)
+                                  const picked = rowSelection.selectedKeys.includes(key)
+                                  const blocked = picked ? null : rowSelection.disabled?.(row)
+                                  return (
+                                    <td
+                                      className="zrv-ir-col-pick"
+                                      onClick={(event) => event.stopPropagation()}
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={picked}
+                                        disabled={Boolean(blocked)}
+                                        onChange={() => rowSelection.onToggle(row)}
+                                        title={blocked || undefined}
+                                        aria-label={`Select ${rowSelection.label?.(row) ?? key}`}
+                                      />
+                                    </td>
+                                  )
+                                })()}
+                              <td className={`zrv-ir-col-${first.key}${cellClass(first)}`}>
+                                <button
+                                  type="button"
+                                  className="zrv-ir-num"
+                                  onClick={(event) => {
+                                    event.stopPropagation()
+                                    open(row)
+                                  }}
+                                >
+                                  {first.render(row)}
+                                </button>
+                                {first.sub && <small>{first.sub(row)}</small>}
+                              </td>
+                              {rest.map((column) => (
+                                <td
+                                  key={column.key}
+                                  className={`zrv-ir-col-${column.key}${cellClass(column)}`}
+                                  data-label={column.label}
+                                >
+                                  {column.render(row)}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <ReportPager
+                      page={data.pagination.page}
+                      pages={data.pagination.totalPages}
+                      total={data.pagination.total}
+                      disabled={records.refreshing}
+                      label={T.pages(heading)}
+                      onPage={setPage}
+                    />
+                  </>
+                )}
+              </ResourceState>
+            </section>
           </div>
 
-      {selected && (
-        <Summary
-          row={selected}
-          detail={summary ? summary(selected, today) : null}
-          number={numberOf(selected)}
-          path={pathOf?.(selected)}
-          extra={
-            // The detail button calls onClose from its click handler, after render.
-            // eslint-disable-next-line react-hooks/refs
-            renderDetail?.(selected, {
-              onClose: close,
-              onChanged: (updated) => {
-                setSelected((current) =>
-                  current && rowKey(current) === rowKey(selected)
-                    ? { ...current, ...updated }
-                    : current,
-                )
-                refresh()
-              },
-            })
-          }
-          openLabel={openLabel}
-          closeInDetail={closeInDetail}
-          drawerActions={drawerActions ? drawerActions(selected) : null}
-          drawerActionsAfter={drawerActionsAfter ? drawerActionsAfter(selected) : null}
-          resizable={resizableDrawer}
-          closing={closing}
-          onClose={close}
-        />
-      )}
+          {selected && (
+            <Summary
+              row={selected}
+              detail={summary ? summary(selected, today) : null}
+              number={numberOf(selected)}
+              path={pathOf?.(selected)}
+              extra={
+                // The detail button calls onClose from its click handler, after render.
+                // eslint-disable-next-line react-hooks/refs
+                renderDetail?.(selected, {
+                  onClose: close,
+                  onChanged: (updated) => {
+                    setSelected((current) =>
+                      current && rowKey(current) === rowKey(selected)
+                        ? { ...current, ...updated }
+                        : current,
+                    )
+                    refresh()
+                  },
+                })
+              }
+              openLabel={openLabel}
+              closeInDetail={closeInDetail}
+              drawerActions={drawerActions ? drawerActions(selected) : null}
+              drawerActionsAfter={drawerActionsAfter ? drawerActionsAfter(selected) : null}
+              resizable={resizableDrawer}
+              closing={closing}
+              onClose={close}
+            />
+          )}
         </>
       )}
     </div>

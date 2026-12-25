@@ -27,8 +27,11 @@ import { wf2Service } from '../wf2Service.js'
 import '@/styles/workflow-manager-v2.css'
 
 const InterviewAssessmentReviewDrawer = lazy(
-  () => import('@/features/hr/recruitment/interview-assessment/InterviewAssessmentReviewDrawer.jsx'),
+  () =>
+    import('@/features/hr/recruitment/interview-assessment/InterviewAssessmentReviewDrawer.jsx'),
 )
+
+const ExpenseClaimReview = lazy(() => import('@/features/expense-hub/components/ClaimReview.jsx'))
 
 const CONFIRM = {
   REJECT:
@@ -50,11 +53,16 @@ export default function Wf2RequestPage() {
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
   const [viewingAssessmentId, setViewingAssessmentId] = useState(null)
-  const transferred = (message) => {
+  // Every step answers with the request as it is now; it is read again only when it did not.
+  const changed = (outcome) =>
+    outcome?.status === 'success' && outcome.value?.instanceId === instanceId
+      ? request.replace(outcome.value)
+      : request.reload()
+  const transferred = (message, outcome) => {
     setTransfer(null)
     setAsking(false)
     if (message) action.setFeedback({ kind: 'success', message, details: [] })
-    request.reload()
+    changed(outcome)
   }
 
   return (
@@ -123,20 +131,28 @@ export default function Wf2RequestPage() {
                 disabled={action.pending}
                 onClick={async () => {
                   const outcome = await action.run(() => wf2Service.markFyiRead(r.instanceId))
-                  if (outcome.status !== 'ignored') request.reload()
+                  if (outcome.status !== 'ignored') changed(outcome)
                 }}
               >
                 Mark as read
               </button>
             </Callout>
           )}
-          <InformationPanel request={r} action={action} onChanged={() => request.reload()} />
+          {expenseClaimId(r) && (
+            <Suspense fallback={<p role="status">Loading the claim…</p>}>
+              <ExpenseClaimReview
+                key={`${r.rowVersion}:${r.openRfi?.rfiId ?? ''}`}
+                reportId={expenseClaimId(r)}
+              />
+            </Suspense>
+          )}
+          <InformationPanel request={r} action={action} onChanged={changed} />
           {r.myTask && (
             <DecisionPanel
               key={`${r.myTask.taskId}:${r.myTask.rowVersion}`}
               task={r.myTask}
               action={action}
-              onDecided={() => request.reload()}
+              onDecided={changed}
               onAsk={() => setAsking(true)}
               onTransfer={() =>
                 setTransfer({
@@ -186,7 +202,7 @@ export default function Wf2RequestPage() {
                 )
                 if (outcome.status !== 'ignored') {
                   setCancelling(false)
-                  request.reload()
+                  changed(outcome)
                 }
               }}
             >
@@ -286,6 +302,14 @@ function interviewAssessmentId(request) {
   return /^\/hr\/recruitment\/interview\/(\d+)\/?$/.exec(path)?.[1] ?? null
 }
 
+/** The claim of an expense request this person may open: its expenses are shown on the page. */
+function expenseClaimId(request) {
+  if (request.formCode !== 'EXPENSE_CLAIM' || !request.recordLink) return null
+  const path = request.recordLink.split(/[?#]/, 1)[0]
+  const id = /^\/hr\/expense-hub\/reports\/(\d+)\/?$/.exec(path)?.[1]
+  return id ? Number(id) : null
+}
+
 function InterviewAssessmentReviewLoading({ onClose }) {
   return (
     <div className="zrv-hr zrv-hr-rp-drawer zrv-wf2-interview-review-drawer">
@@ -338,7 +362,7 @@ function DecisionPanel({ task, action, onDecided, onTransfer, onAsk }) {
     )
     setSending(null)
     setConfirming(null)
-    if (outcome.status === 'success' || outcome.status === 'unknown') onDecided()
+    if (outcome.status === 'success' || outcome.status === 'unknown') onDecided(outcome)
   }
 
   return (
@@ -353,6 +377,38 @@ function DecisionPanel({ task, action, onDecided, onTransfer, onAsk }) {
             been answered or withdrawn.
           </p>
         </Callout>
+      ) : task.decideOn ? (
+        <div className="zrv-wf2-step">
+          <p>
+            This step is an audit. Check the receipts and amounts on the audit page, then release or
+            reject there.
+          </p>
+          <div className="zrv-wf2-form-actions zrv-wf2-form-actions--start">
+            <Link className="btn-primary" to={task.decideOn}>
+              <OrvexaIcon name="shield-check" className="size-4" /> Open the audit
+            </Link>
+            {task.canRequestInfo && (
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={action.pending}
+                onClick={onAsk}
+              >
+                Request information…
+              </button>
+            )}
+            {task.transfers.length > 0 && (
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={action.pending}
+                onClick={onTransfer}
+              >
+                Forward or reassign…
+              </button>
+            )}
+          </div>
+        </div>
       ) : (
         <div className="zrv-wf2-step">
           <div className="field zrv-admin-field">

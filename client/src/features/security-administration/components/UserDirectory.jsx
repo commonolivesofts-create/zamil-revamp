@@ -17,6 +17,7 @@ import '@/styles/report-table.css'
 
 import { Badge, Field, Pagination, Panel, ResourceState, SecurityStatCard } from './AdminUi.jsx'
 import { loadAccountTotals } from '../accountTotals.js'
+import { EmptyTableRow } from '@/components/feedback/EmptyState.jsx'
 
 // ======================================================
 // SUMMARY QUERIES
@@ -635,11 +636,11 @@ export default function UserDirectory({
 
       <tbody>
         {!items.length && (
-          <tr>
-            <td colSpan={dashboard ? 9 : 7} className="zrv-admin-state">
-              No accounts on this page. Use Previous to go back.
-            </td>
-          </tr>
+          <EmptyTableRow
+            colSpan={dashboard ? 9 : 7}
+            title="No accounts on this page"
+            text="Use Previous to go back."
+          />
         )}
 
         {items.map((user) => (
@@ -731,7 +732,11 @@ export default function UserDirectory({
     <ResourceState
       resource={users}
       label="accounts"
-      empty="No accounts match these filters."
+      empty={
+        filters.search || filters.status || filters.mfaEnrolled || filters.locked
+          ? 'No accounts match these filters.'
+          : 'No accounts to show.'
+      }
       loadingVariant="table"
       skeletonColumns={6}
     >

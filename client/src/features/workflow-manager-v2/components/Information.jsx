@@ -18,7 +18,7 @@ const RFI_STATUS = { OPEN: ['Waiting for the answer', 'warn'], ANSWERED: ['Answe
 /**
  * Requests for information of a request (E4): every question and answer, the answer form for the
  * person asked, and Withdraw for the approver who asked (or an administrator).
- * `action` is the page's action runner; `onChanged(message)` reloads the request.
+ * `action` is the page's action runner; `onChanged(outcome)` shows the request as it is now.
  */
 export function InformationPanel({ request, action, onChanged }) {
   const [answer, setAnswer] = useState('')
@@ -38,7 +38,7 @@ export function InformationPanel({ request, action, onChanged }) {
     const outcome = await action.run(() => wf2Service.answerInfo(open.rfiId, { answer: answer.trim(), rowVersion: open.rowVersion }), {
       success: 'Answer sent. The approver can now decide.',
     })
-    if (outcome.status === 'success' || outcome.status === 'unknown') onChanged()
+    if (outcome.status === 'success' || outcome.status === 'unknown') onChanged(outcome)
   }
 
   return (
@@ -109,7 +109,7 @@ export function InformationPanel({ request, action, onChanged }) {
             })
             if (outcome.status !== 'ignored') {
               setWithdrawing(false)
-              onChanged()
+              onChanged(outcome)
             }
           }}
         >
@@ -139,7 +139,7 @@ export function AskInfoDialog({ task, requesterName, onClose, onDone }) {
     const outcome = await action.run(() =>
       wf2Service.askInfo(task.taskId, { toUserId: person?.userId ?? null, question: question.trim(), rowVersion: task.rowVersion }),
     )
-    if (outcome.status === 'success') onDone(`Question sent to ${person?.fullName ?? requesterName ?? 'the requester'}. The request waits for the answer.`)
+    if (outcome.status === 'success') onDone(`Question sent to ${person?.fullName ?? requesterName ?? 'the requester'}. The request waits for the answer.`, outcome)
     else if (outcome.status === 'unknown') onDone(null)
   }
 

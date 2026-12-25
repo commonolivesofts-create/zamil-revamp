@@ -1,0 +1,220 @@
+/* Attendance Manager View and the Leave Requests cards: what the HR report styles (zrv-ir-*,
+   zrv-report-table) do not have. Theme variables only. */
+
+/* The base .zrv-ir rules set the gap of an HR page; this block is one level inside it. */
+.att-mgr {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.att-mgr .zrv-ir-overview {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.att-mgr__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--amber) 34%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--amber) 11%, var(--surface-solid));
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.att-mgr__notice svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--amber-text);
+}
+.att-mgr__na {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 24px;
+}
+.att-mgr__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  gap: var(--ir-gap);
+  align-items: start;
+}
+.att-mgr__sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Team rows are not links. Only rows with absences or a pending request carry a tint, so they
+   stand out over the many zeros (the report table's three-colour rhythm would hide them). */
+.zrv-ir .att-mgr__table tbody tr {
+  --report-row: transparent;
+  cursor: default;
+}
+.zrv-ir .att-mgr__table tbody tr.att-mgr__row--on {
+  --report-row: var(--amber);
+}
+@media (min-width: 901px) {
+  .zrv-ir .att-mgr__table tbody tr:not(.att-mgr__row--on):hover td {
+    background: color-mix(in srgb, var(--zrv-hr-accent) 6%, transparent);
+  }
+}
+.att-mgr__table th:first-child,
+.att-mgr__table td:first-child {
+  padding-inline-start: 14px;
+}
+.att-mgr__person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.att-mgr__person > span:last-child {
+  min-width: 0;
+}
+.att-mgr__avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--zrv-hr-accent) 13%, transparent);
+  color: var(--zrv-hr-accent-text);
+  font-size: 11px;
+  font-weight: 750;
+}
+.att-mgr__fig {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.att-mgr__fig--late {
+  color: var(--amber-text);
+}
+.att-mgr__fig--none {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* The queue stays beside the team while a long team list scrolls. */
+@media (min-width: 1181px) {
+  .att-mgr__queue {
+    position: sticky;
+    top: 84px;
+  }
+}
+.att-mgr__approvals {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.att-mgr__approvals li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.att-mgr__approvals li > div {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.att-mgr__approvals b {
+  font-size: 13px;
+  font-weight: 700;
+}
+.att-mgr__approvals small {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.att-mgr__approvals .zrv-admin-badge {
+  flex: none;
+  margin-inline-end: 0;
+}
+.zrv-hr-note.att-mgr__decisions {
+  margin: 12px 14px 14px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 1180px) {
+  .att-mgr__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The few requests come before the long team list. */
+  .att-mgr__queue {
+    order: -1;
+  }
+}
+@media (max-width: 900px) {
+  .att-mgr .zrv-ir-overview {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .att-mgr .zrv-ir-overview__slot {
+    grid-column: span 2;
+  }
+  .att-mgr .zrv-ir-overview__slot:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .zrv-ir .att-mgr__table thead {
+    display: none;
+  }
+  .zrv-ir .zrv-report-table.att-mgr__table tbody tr {
+    grid-template-columns: 0.8fr 1.1fr 1fr;
+    padding: 10px 14px;
+    background: color-mix(in srgb, var(--report-row) 9%, transparent);
+    box-shadow: none;
+  }
+  .zrv-ir .zrv-report-table.att-mgr__table tbody td:last-child {
+    grid-column: auto;
+  }
+}
+@media (max-width: 620px) {
+  .att-mgr .zrv-ir-overview__slot,
+  .att-mgr .zrv-ir-overview__slot:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .att-mgr .zrv-ir-overview__slot:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Leave Requests: four equal cards; the period sits beside the total instead of under it, so no
+   card has an empty lower half. */
+.zrv-hr--att-leave .zrv-ir-overview {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.zrv-hr--att-leave .zrv-ir-ov {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  align-items: end;
+}
+.zrv-hr--att-leave .zrv-ir-ov__top {
+  grid-column: 1 / -1;
+}
+.zrv-hr--att-leave .zrv-ir-ov__foot {
+  margin: 0;
+  text-align: end;
+}
+@media (max-width: 1180px) {
+  .zrv-hr--att-leave .zrv-ir-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .zrv-hr--att-leave .zrv-ir-ov__foot {
+    grid-column: 1 / -1;
+    text-align: start;
+  }
+}
+.zrv-hr--att-leave .att-nowrap {
+  white-space: nowrap;
+}

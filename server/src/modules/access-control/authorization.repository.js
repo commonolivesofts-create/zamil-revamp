@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { EVERY_UNIT, permissionBusinessUnits, withBusinessUnitColumn } from './businessUnits.js';
 
 const ID_AS_STRING = { type: oracledb.STRING };
 const NOT_EXPIRED = (alias) =>
@@ -68,10 +69,21 @@ export async function findPermissionDecision(
   };
 }
 
-const EFFECTIVE_PERMISSIONS_SQL = `
+// LISTAGG joins the limits of every assignment that grants the permission; one without a limit
+// ("*") makes it unlimited, and so does an ALLOW override (parseBusinessUnits).
+const BUSINESS_UNITS_SQL = `CASE WHEN ${overrideExistsSql('ALLOW')} THEN NULL ELSE (
+           SELECT LISTAGG(NVL(lur.business_units, '${EVERY_UNIT}'), ',') WITHIN GROUP (ORDER BY lur.role_id)
+             FROM xx_zrv_user_roles lur
+             JOIN xx_zrv_roles lr ON lr.role_id = lur.role_id AND lr.is_active = 1
+             JOIN xx_zrv_role_permissions lrp ON lrp.role_id = lr.role_id
+                  AND lrp.permission_id = p.permission_id AND lrp.is_active = 1
+            WHERE lur.user_id = :userId AND lur.is_active = 1 AND ${NOT_EXPIRED('lur')}) END`;
+
+const effectivePermissionsSql = (withBusinessUnits) => `
   SELECT m.module_code, res.resource_code, p.action_code, p.permission_id,
          CASE WHEN ${ROLE_GRANT_EXISTS_SQL} THEN 1 ELSE 0 END AS via_role,
-         CASE WHEN ${overrideExistsSql('ALLOW')} THEN 1 ELSE 0 END AS via_override
+         CASE WHEN ${overrideExistsSql('ALLOW')} THEN 1 ELSE 0 END AS via_override,
+         ${withBusinessUnits ? BUSINESS_UNITS_SQL : 'NULL'} AS business_units
   ${CATALOG_JOIN}
    WHERE p.is_active = 1 AND res.is_active = 1 AND m.is_active = 1
      AND NOT ${overrideExistsSql('DENY')}
@@ -79,12 +91,17 @@ const EFFECTIVE_PERMISSIONS_SQL = `
    ORDER BY m.module_code, res.resource_code, p.action_code
    FETCH FIRST 1000 ROWS ONLY`;
 
-/** Every permission the user effectively holds (bounded to 1,000). */
+/**
+ * Every permission the user effectively holds (bounded to 1,000). `businessUnits` is null when the
+ * permission covers all of them, otherwise the units its role assignments are limited to.
+ */
 export async function listEffectivePermissions(connection, userId) {
-  const result = await connection.execute(
-    EFFECTIVE_PERMISSIONS_SQL,
-    { userId },
-    { outFormat: oracledb.OUT_FORMAT_OBJECT, fetchInfo: { PERMISSION_ID: ID_AS_STRING } },
+  const result = await withBusinessUnitColumn((withBusinessUnits) =>
+    connection.execute(
+      effectivePermissionsSql(withBusinessUnits),
+      { userId },
+      { outFormat: oracledb.OUT_FORMAT_OBJECT, fetchInfo: { PERMISSION_ID: ID_AS_STRING } },
+    ),
   );
   return result.rows.map((row) => ({
     permissionId: row.PERMISSION_ID,
@@ -93,5 +110,62 @@ export async function listEffectivePermissions(connection, userId) {
     actionCode: row.ACTION_CODE,
     viaRole: row.VIA_ROLE === 1,
     viaOverride: row.VIA_OVERRIDE === 1,
+    businessUnits: permissionBusinessUnits(row.MODULE_CODE, row.BUSINESS_UNITS),
+  }));
+}
+
+const permissionHoldersSql = (keys, withBusinessUnits) => `
+  WITH wanted AS (
+    SELECT p.permission_id, m.module_code,
+           m.module_code || '.' || res.resource_code || ':' || p.action_code AS permission_key
+    ${CATALOG_JOIN}
+     WHERE p.is_active = 1 AND res.is_active = 1 AND m.is_active = 1
+       AND m.module_code || '.' || res.resource_code || ':' || p.action_code IN (${keys})),
+  grants (permission_id, module_code, permission_key, user_id, business_units) AS (
+    SELECT w.permission_id, w.module_code, w.permission_key, ur.user_id,
+           ${withBusinessUnits ? `NVL(ur.business_units, '${EVERY_UNIT}')` : `'${EVERY_UNIT}'`}
+      FROM wanted w
+      JOIN xx_zrv_role_permissions rp ON rp.permission_id = w.permission_id AND rp.is_active = 1
+      JOIN xx_zrv_roles r ON r.role_id = rp.role_id AND r.is_active = 1
+      JOIN xx_zrv_user_roles ur ON ur.role_id = r.role_id AND ur.is_active = 1
+           AND ${NOT_EXPIRED('ur')}
+     UNION ALL
+    SELECT w.permission_id, w.module_code, w.permission_key, o.user_id, '${EVERY_UNIT}'
+      FROM wanted w
+      JOIN xx_zrv_user_permission_overrides o ON o.permission_id = w.permission_id
+           AND o.is_active = 1 AND o.override_effect = 'ALLOW' AND ${NOT_EXPIRED('o')})
+  SELECT p.module_code, p.permission_key, u.user_id, u.employee_number, p.business_units
+    FROM grants p
+    JOIN xx_zrv_users u ON u.user_id = p.user_id AND u.account_status = 'ACTIVE'
+   WHERE NOT ${overrideExistsSql('DENY', 'u.user_id')}
+   ORDER BY p.permission_key, u.user_id`;
+
+/**
+ * The active accounts that hold each permission (`MODULE.RESOURCE:ACTION`), by the same rules as
+ * every access check. One row per permission and person; `businessUnits` as above.
+ */
+export async function listPermissionHolders(connection, permissionKeys) {
+  const wanted = [...new Set(permissionKeys)];
+  if (!wanted.length) return [];
+  const binds = Object.fromEntries(wanted.map((key, i) => [`k${i}`, key]));
+  const keys = wanted.map((_, i) => `:k${i}`).join(', ');
+  const result = await withBusinessUnitColumn((withBusinessUnits) =>
+    connection.execute(permissionHoldersSql(keys, withBusinessUnits), binds, {
+      outFormat: oracledb.OUT_FORMAT_OBJECT,
+      fetchInfo: { USER_ID: ID_AS_STRING },
+    }),
+  );
+  const holders = new Map();
+  for (const row of result.rows) {
+    const key = `${row.PERMISSION_KEY}|${row.USER_ID}`;
+    const known = holders.get(key);
+    if (known) known.list += `,${row.BUSINESS_UNITS}`;
+    else holders.set(key, { row, list: row.BUSINESS_UNITS });
+  }
+  return [...holders.values()].map(({ row, list }) => ({
+    permission: row.PERMISSION_KEY,
+    employeeNumber: row.EMPLOYEE_NUMBER,
+    userId: row.USER_ID,
+    businessUnits: permissionBusinessUnits(row.MODULE_CODE, list),
   }));
 }

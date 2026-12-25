@@ -330,6 +330,7 @@ describe('RBAC catalogue registration CLI', () => {
         apply: false,
         fingerprint: null,
       });
+      assert.equal(parseArgs(['--target=TEST', '--module=ATTENDANCE']).module, 'ATTENDANCE');
       assert.deepEqual(parseArgs(['--target=TEST', '--module=WORKFLOW_MANAGER']), {
         target: 'TEST',
         apply: false,
@@ -349,6 +350,7 @@ describe('RBAC catalogue registration CLI', () => {
         ['--target=test'],
         ['--target=TEST', '--force'],
         ['--target=TEST', '--module=HR'],
+        ['--target=TEST', '--module=TRAINING_HUB'],
         ['--target=TEST', '--module=SECURITY_ADMINISTRATION'],
         ['--target=TEST', '--module='],
         ['--target=TEST', '--module=WORKFLOW_MANAGER', '--module=WORKFLOW_MANAGER'],

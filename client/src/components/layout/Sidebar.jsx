@@ -10,7 +10,7 @@ import { templateDemosAvailable } from '@/config/authRouting.js'
 import { orvexaNavigation } from '@/config/orvexaNavigation.js'
 import { getOrvexaRoute, getOrvexaSection } from '@/config/orvexaRoutes.js'
 import useAuth from '@/features/auth/useAuth.js'
-import usePermissions from '@/features/access/usePermissions.js'
+import useNavigationAccess from '@/features/access/useNavigationAccess.js'
 import useNavigationReveal from '@/components/navigation/useNavigationReveal.js'
 
 // -----------------------------------------------------
@@ -327,7 +327,7 @@ function Sidebar({ mobileOpen, onMobileClose }) {
   }, [])
 
   const { status } = useAuth()
-  const access = usePermissions()
+  const access = useNavigationAccess()
   const { pathname } = useLocation()
 
   const canManageLockouts = access?.can?.('SECURITY_ADMINISTRATION.ACCOUNT_LOCKOUTS:VIEW') ?? false

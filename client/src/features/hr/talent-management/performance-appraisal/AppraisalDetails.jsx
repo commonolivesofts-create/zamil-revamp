@@ -99,7 +99,7 @@ export function AppraisalDetails({ row }) {
     <ResourceState
       resource={record}
       label="appraisal details"
-      empty="No saved appraisal details are available."
+      notFound="No saved appraisal details are available."
       isEmpty={() => false}
     >
       {({ detail, lookups }) => {

@@ -14,6 +14,47 @@ export const idOut = () => ({ dir: oracledb.BIND_OUT, type: oracledb.STRING, max
 export const rows = async (connection, sql, binds = {}, fetchInfo = undefined) =>
   (await connection.execute(sql, binds, { ...OBJECT, fetchInfo })).rows;
 
+/*
+ * Reading a CLOB costs an extra round trip per query (about 0.2 s to the cloud database). Up to
+ * 32,000 characters therefore travel as ordinary text columns; a longer text, or one whose parts
+ * would split a character, is read as the CLOB it is.
+ */
+const PART_CHARS = 8000;
+const PARTS = [0, 1, 2, 3];
+const lobParts = (column, name) =>
+  [
+    `DBMS_LOB.GETLENGTH(${column}) AS ${name}_len`,
+    ...PARTS.map(
+      (i) => `DBMS_LOB.SUBSTR(${column}, ${PART_CHARS}, ${i * PART_CHARS + 1}) AS ${name}_${i}`,
+    ),
+  ].join(', ');
+
+/**
+ * rows() for a query with CLOB columns. `sqlOf(select)` builds the query, where `select.NAME` is
+ * the select-list text of the CLOB column registered in `lobs` as `{ NAME: 'alias.column' }`.
+ */
+export async function rowsWithText(connection, sqlOf, binds, fetchInfo, lobs) {
+  const names = Object.keys(lobs);
+  const select = (expression) =>
+    sqlOf(Object.fromEntries(names.map((name) => [name, expression(lobs[name], name)])));
+  const found = await rows(connection, select(lobParts), binds, fetchInfo);
+  const whole = found.every((row) =>
+    names.every((name) => {
+      const parts = PARTS.map((i) => row[`${name}_${i}`] ?? '');
+      const length = row[`${name}_LEN`] ?? 0;
+      row[name] = length ? parts.join('') : null;
+      return !length || (row[name].length === length && !row[name].includes('\uFFFD'));
+    }),
+  );
+  if (whole) return found;
+  return rows(
+    connection,
+    select((column, name) => `${column} AS ${name}`),
+    binds,
+    { ...fetchInfo, ...Object.fromEntries(names.map((name) => [name, { type: oracledb.STRING }])) },
+  );
+}
+
 export const iso = (value) => (value instanceof Date ? value.toISOString() : (value ?? null));
 export const flag = (value) => value === 'Y';
 export const yn = (value) => (value ? 'Y' : 'N');

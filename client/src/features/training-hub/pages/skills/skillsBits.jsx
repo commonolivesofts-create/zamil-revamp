@@ -3,6 +3,7 @@
 // (section "Skills pages", prefix th-sk-).
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { REQUIREMENT_LABEL } from '../../thFormat.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 /** Category colour dot (colorIndex 1–8, mapped to theme colours). */
 export function CatDot({ colorIndex = 1 }) {
@@ -75,9 +76,6 @@ export function Kpi({ label, value, sub, tone }) {
 /** Empty state line inside a panel. */
 export function Empty({ title, children }) {
   return (
-    <div className="zrv-admin-state th-sk-empty" role="status">
-      <b>{title}</b>
-      {children && <p>{children}</p>}
-    </div>
+    <EmptyState variant="compact" title={title} text={children} />
   )
 }

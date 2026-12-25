@@ -3,6 +3,7 @@ import { formatInstant } from '@/features/security-administration/adminFeedback.
 import { Badge } from '@/features/security-administration/components/AdminUi.jsx'
 import { describeBlocker, describePath, groupFindings } from '../sourceMappingModel.js'
 import { explainFinding } from '../smartMappingModel.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 // One finding in plain language: what failed and how to fix it. Where it happened and the
 // server's own code stay available for technical administration.
@@ -44,10 +45,13 @@ export default function SourceValidationPanel({
   return (
     <div className="zwf-validation" aria-live="polite" aria-busy={pending || undefined}>
       {nothing && (
-        <p className="zrv-admin-state" role="status">
-          Not checked yet. Saving checks your choices against the live data source; nothing is saved
-          if a problem is found.
-        </p>
+        <EmptyState
+          variant="compact"
+          icon="shield-check"
+          title="Not checked yet"
+          text="Saving checks your choices against the live data source; nothing is saved if a problem is found."
+          role={null}
+        />
       )}
       {validation && (
         <section className="zwf-validation__section" aria-labelledby="zwf-validation-result">
