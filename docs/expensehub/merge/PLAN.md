@@ -91,7 +91,9 @@ Wages, Hotel = 55203 Housing Allowance.
 5. Set up the approval: `scripts/expense-hub-workflow-setup.js --target=TEST --ceo=<number>` (dry
    run), `--apply`, simulate a claim in Workflow Manager V2, then `--apply --go-live`
    ([guide 23](../../workflow-manager-v2/guides/23-EXPENSE-CLAIM-WORKFLOW.md)). Then
-   `npm run db:expense-hub-preflight` must pass.
+   `npm run db:expense-hub-preflight` must pass. A deployed client also needs
+   `VITE_FEATURE_WORKFLOW_MANAGER_V2=true`, or approvers have no "My approvals" page (only
+   development builds show it without the switch).
 6. **Set the document counters in `EH_DOC_SEQUENCES`.** Numbering starts at 1, the Fusion test pod
    already holds invoice `EH-IPP-2026-000001`, and a send reuses an open invoice with the same
    number and supplier.
