@@ -15,6 +15,10 @@ export class EhError extends AppError {
   }
 }
 
+/** A refused value, shown on its form field. */
+export const fieldError = (path, message) =>
+  new EhError('VALIDATION', message, { issues: [{ path, message }], fields: { [path]: message } });
+
 /**
  * A stored failure text (job run, invoice send) as users may read it: Fusion's own messages are
  * useful to them; database and file errors only say how the server is built.

@@ -9,7 +9,7 @@ import {
   recordAuditOutcome,
   transitionReport,
 } from '../domain/integrity.js';
-import { EhError } from '../expenseHub.errors.js';
+import { EhError, fieldError } from '../expenseHub.errors.js';
 import {
   cancelOpenSteps,
   currentCycle,
@@ -119,10 +119,10 @@ export class AuditService {
       }
       const to = parseSar(input.approvedAmount);
       if (to > line.amountSar) {
-        const message = `The approved amount cannot be more than the claimed ${formatSarLabel(line.amountSar)}.`;
-        throw new EhError('VALIDATION', message, {
-          issues: [{ path: 'approvedAmount', message }],
-        });
+        throw fieldError(
+          'approvedAmount',
+          `The approved amount cannot be more than the claimed ${formatSarLabel(line.amountSar)}.`,
+        );
       }
       const from = line.approvedAmountSar;
       if (to === from && input.reason.trim() === (line.adjustmentReason ?? '')) return line;

@@ -7,7 +7,7 @@ import { planChain } from '../domain/chain.js';
 import { transitionReport } from '../domain/integrity.js';
 import { checkPrerequisites } from '../domain/prerequisites.js';
 import { riyadhDate } from '../lib/dates.js';
-import { EhError } from '../expenseHub.errors.js';
+import { EhError, fieldError } from '../expenseHub.errors.js';
 import { evaluateExpense } from '../expenses/context.js';
 import {
   announceStep,
@@ -88,8 +88,7 @@ export class ReportService {
         line.personId !== actorId ||
         (line.reportId !== null && line.reportId !== report.reportId)
       ) {
-        const message = 'Choose your own expenses that are not on another report';
-        throw new EhError('VALIDATION', message, { issues: [{ path: 'expenseIds', message }] });
+        throw fieldError('expenseIds', 'Choose your own expenses that are not on another report');
       }
     }
     for (const line of await r.expenses.listByReport(report.reportId)) {

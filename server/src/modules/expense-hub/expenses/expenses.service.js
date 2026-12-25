@@ -4,9 +4,9 @@
 import { parseSar } from '../shared/index.js';
 import { assertLineEditable, lockReport } from '../domain/integrity.js';
 import { riyadhDate } from '../lib/dates.js';
-import { EhError } from '../expenseHub.errors.js';
+import { EhError, fieldError } from '../expenseHub.errors.js';
 import { recalcTotals } from '../reports/workflow.js';
-import { evaluateExpense, fieldError } from './context.js';
+import { evaluateExpense } from './context.js';
 import { editMode } from './dto.js';
 
 export class ExpenseService {

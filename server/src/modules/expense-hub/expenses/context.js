@@ -7,12 +7,8 @@ import {
   parseSar,
   segmentList,
 } from '../shared/index.js';
-import { EhError } from '../expenseHub.errors.js';
+import { EhError, fieldError } from '../expenseHub.errors.js';
 import { storedQr } from '../receipts/receipts.service.js';
-
-export function fieldError(path, message) {
-  return new EhError('VALIDATION', message, { issues: [{ path, message }] });
-}
 
 async function numberOption(r, key, employee, fallback) {
   const value = Number((await r.systemOptions.resolve(key, employee.businessUnit))?.optionValue);

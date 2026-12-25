@@ -251,6 +251,34 @@ describe('approval rules (FR-APR-01, D-37)', () => {
   });
 });
 
+describe('what the setup screens rely on', () => {
+  it('names the field of a refused value and leaves no history for an unchanged save', async () => {
+    const { app } = await seededApp();
+    const admin = await signedIn(app, '1009');
+    const rule = (await admin.get('/api/v1/setup/audit-rules').expect(200)).body.items.find(
+      (r) => r.ruleCode === 'RANDOM_PCT',
+    );
+    const save = (patch, status) =>
+      admin
+        .patch('/api/v1/setup/audit-rules/RANDOM_PCT')
+        .set(H)
+        .send({
+          paramNumber: rule.paramNumber,
+          active: rule.active,
+          version: rule.version,
+          ...patch,
+        })
+        .expect(status);
+    const refused = await save({ paramNumber: 150 }, 400);
+    expect(refused.body.error.details.fields).toEqual({
+      paramNumber: 'Enter a percentage between 0 and 100',
+    });
+    await save({}, 200);
+    const history = await admin.get('/api/v1/admin/setup-history').expect(200);
+    expect(history.body.items).toHaveLength(0);
+  });
+});
+
 describe('audit rules (FR-AUD-01, OQ-33)', () => {
   it('validates the parameter per rule', async () => {
     const { app } = await seededApp();

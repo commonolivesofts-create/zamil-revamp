@@ -7,13 +7,8 @@ import {
 } from '../shared/index.js';
 import { recordSetupChange } from '../domain/setup-history.js';
 import { addDays, riyadhDate } from '../lib/dates.js';
-import { EhError } from '../expenseHub.errors.js';
+import { EhError, fieldError } from '../expenseHub.errors.js';
 import { isCurrent, sarIn, yn } from './dto.js';
-
-/** VALIDATION error shaped like a Zod failure, so the web shows it on the field. */
-function fieldError(path, message) {
-  return new EhError('VALIDATION', message, { issues: [{ path, message }] });
-}
 
 /** A unique-key clash from the store, as a field error. */
 async function friendlyUnique(work, constraint, path, message) {
