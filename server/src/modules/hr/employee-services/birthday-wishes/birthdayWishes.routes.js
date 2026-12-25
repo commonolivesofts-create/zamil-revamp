@@ -76,10 +76,7 @@ export function createBirthdayWishesRouter({ birthdayWishesService, authenticate
       }
     }
     try {
-      const result = await birthdayWishesService.markReceivedWishesRead(
-        recipientEmpNo,
-        normalized,
-      );
+      const result = await birthdayWishesService.markReceivedWishesRead(recipientEmpNo, normalized);
       if (result && result.success === false) {
         return res.status(400).json({ success: false, error: result.error });
       }

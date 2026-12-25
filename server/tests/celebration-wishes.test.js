@@ -251,7 +251,10 @@ describe('Celebration wishes service', () => {
 
     const before = await service.getReceivedWishes('2172');
     assert.equal(before.wishes.length, 2);
-    assert.equal(before.wishes.every((wish) => !wish.readAt), true);
+    assert.equal(
+      before.wishes.every((wish) => !wish.readAt),
+      true,
+    );
 
     const marked = await service.markReceivedWishesRead('2172', 'WORK_ANNIVERSARY');
     assert.equal(marked.success, true);
