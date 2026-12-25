@@ -68,7 +68,7 @@ describe('memory store persistence (D-33)', () => {
     writeFileSync(bad, '{not json');
     expect(() => loadState(bad)).toThrow(DataFileError);
     writeFileSync(bad, JSON.stringify({ schemaVersion: 0, tables: {} }));
-    expect(() => loadState(bad)).toThrow(/data:reset/);
+    expect(() => loadState(bad)).toThrow(/start again from seed data/);
   });
 
   it('resolves and updates a legacy BU option through its canonical code', async () => {

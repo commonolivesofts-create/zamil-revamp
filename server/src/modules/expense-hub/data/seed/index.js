@@ -20,7 +20,7 @@ export async function seedDatabase(data, { now = new Date() } = {}) {
 
   return data.withTransaction(async (r) => {
     if ((await r.employees.count()) > 0) {
-      throw new Error('Seed refused: the data store is not empty. Run "npm run data:reset" first.');
+      throw new Error('Seed refused: the data store is not empty.');
     }
 
     // Fusion mirrors — same fixtures and mappers the sync jobs use.

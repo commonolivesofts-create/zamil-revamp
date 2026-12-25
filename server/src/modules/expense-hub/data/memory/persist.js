@@ -1,11 +1,11 @@
-// storage/dev-data.json: atomic save (temp file + rename) and validated load.
+// The demo data file: atomic save (temp file + rename) and validated load.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { SCHEMA_VERSION, TABLES } from './state.js';
 
 export class DataFileError extends Error {
   constructor(file, reason) {
-    super(`${reason} (${file}). Run "npm run data:reset" to start again from seed data.`);
+    super(`${reason} (${file}). Delete it to start again from seed data.`);
     this.name = 'DataFileError';
   }
 }
