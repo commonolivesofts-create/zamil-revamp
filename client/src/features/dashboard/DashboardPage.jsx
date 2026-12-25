@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 
 import { authorizedNavigation } from '@/config/appNavigation.js'
 import useAuth from '@/features/auth/useAuth.js'
-import usePermissions from '@/features/access/usePermissions.js'
+import useNavigationAccess from '@/features/access/useNavigationAccess.js'
 
 import HomeView from '@/features/dashboard/components/HomeView.jsx'
 import ModuleAtlas from '@/features/dashboard/components/ModuleAtlas.jsx'
@@ -31,7 +31,7 @@ const RIPPLE_TARGETS = '.gateway-action, .quick-form, .domain-card, .book-leaf-o
 
 export default function DashboardPage() {
   const { user, status } = useAuth()
-  const access = usePermissions()
+  const access = useNavigationAccess()
 
   const navigate = useNavigate()
 

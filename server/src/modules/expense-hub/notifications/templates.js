@@ -32,6 +32,13 @@ const TEMPLATES = {
     action: { label: 'Open the report', url: p.link },
   }),
 
+  // Teams channel only (readyForPayment.js), so it greets nobody.
+  REPORT_READY_FOR_PAYMENT: (p) => ({
+    subject: `Approved: ${p.reportNumber} (${p.total})`,
+    text: 'Ready for payment in ExpenseHub.',
+    action: { label: 'Open the report', url: p.link },
+  }),
+
   // INT-08: the report is now a Fusion Payables invoice (FR-NTF-01 "invoiced").
   REPORT_INVOICED: (p, name) => ({
     subject: `Sent for payment: ${p.reportNumber} (${p.total})`,

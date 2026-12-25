@@ -4,7 +4,7 @@ import EmptyState from '@/components/feedback/EmptyState.jsx'
 import { ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import EhPage from '../components/EhPage.jsx'
-import { StageTrack, StatusPill } from '../components/EhBits.jsx'
+import { QuestionPill, StageTrack, StatusPill } from '../components/EhBits.jsx'
 import { fmtDate, fmtMoney, holderText, plural, reportTitle } from '../ehFormat.js'
 import { isOpenReport } from '../ehRules.js'
 import { EH_PATHS } from '../expenseHubPaths.js'
@@ -75,7 +75,7 @@ function OpenReports() {
                 <div className="eh-track__sum">
                   <b>{fmtMoney(report.netPayableSar)}</b>
                   <span>
-                    <StatusPill status={report.status} />
+                    <StatusPill status={report.status} /> <QuestionPill report={report} />
                   </span>
                 </div>
               </div>

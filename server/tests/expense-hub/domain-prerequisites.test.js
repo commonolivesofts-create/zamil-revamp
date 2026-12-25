@@ -1,5 +1,6 @@
 import { describe, expect, it } from './support/spec.js';
 import { checkPrerequisites } from '../../src/modules/expense-hub/domain/prerequisites.js';
+import { PREREQUISITE_CODES } from '../../src/modules/expense-hub/shared/index.js';
 
 const ok = {
   active: 'Y',
@@ -23,7 +24,23 @@ describe('checkPrerequisites (FR-SET-02)', () => {
     ]);
   });
 
-  it('does not ask for a line manager: the approval workflow finds the approvers', () => {
+  it('says which line manager cannot approve, once the approval workflow was asked', () => {
+    // Not asked (a submission, where the workflow itself refuses): nothing is claimed.
     expect(checkPrerequisites({ ...ok, supervisorId: null }).ok).toBe(true);
+
+    const line = { ok: true, levels: 3, problems: [], contact: 'HR' };
+    const good = checkPrerequisites(ok, line);
+    expect(good.checks.map((c) => c.code)).toEqual(PREREQUISITE_CODES);
+    expect(good.ok).toBe(true);
+
+    const problems = ['Line manager: Omar has no active application account and could not act.'];
+    const bad = checkPrerequisites(ok, { ...line, ok: false, problems, contact: 'ADMIN' });
+    expect(bad.ok).toBe(false);
+    expect(bad.checks[1]).toMatchObject({
+      code: 'LINE_MANAGER',
+      ok: false,
+      detail: problems[0],
+      contact: 'ADMIN',
+    });
   });
 });

@@ -101,6 +101,19 @@ Wages, Hotel = 55203 Housing Allowance.
    number and supplier.
 7. `npm run fusion:expense-hub-bip-check` (read-only), then set `EXPENSE_HUB_FUSION_MODE=live` with
    the integration user and import people. A finance user needs an `EH_EMPLOYEES` row too.
+   The reports themselves are in `fusion-reports/`; `npm run fusion:bip-deploy -- --hub=expense-hub`
+   lists what it would upload, `--apply` uploads it with the BI author account.
 8. Receipts are on the server's disk: all instances must share `EXPENSE_HUB_RECEIPTS_DIR`, and it
    must be backed up. Set `TRUST_PROXY_HOPS` correctly, because rate limits are per address.
-9. Turn both flags on and run one claim from entry to paid. Then turn jobs on.
+9. Approval e-mails are Workflow Manager V2's:
+   - Publish a **global** e-mail template for each event (submitted, task assigned, transferred,
+     information requested and answered, approved, rejected, returned, cancelled); without one a claim
+     sends no e-mail for that event. The preflight warns about each missing one.
+   - Schedule `npm run wf2:sla-sweep` (hourly) with the operating system's scheduler. It sends failed
+     e-mails again and runs the reminders; nothing else does.
+10. Look at Employee readiness: a claim is refused when a line manager (up to 5 levels) has left or has no
+    active Zamil account, or when the claimant has no manager at all and is not named in the workflow's
+    "Claim of the CEO" route. On TEST, 25 Dec 2026: 57 of 148 active employees, 45 of them because of
+    nine managers without an account.
+11. Turn both flags on and run one claim from entry to paid. Then turn jobs on (they also send
+    ExpenseHub's own e-mails and the Teams posts).

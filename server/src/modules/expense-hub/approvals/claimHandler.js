@@ -6,7 +6,7 @@ import oracledb from 'oracledb';
 import { userName } from '../../workflow-manager-v2/forms/forms.repository.js';
 import { formHandlerRegistry } from '../../workflow-manager-v2/integration/formHandlers.js';
 import { hubAccess } from '../auth/context.js';
-import { can, canViewReport } from '../auth/rbac.js';
+import { can, canViewReport, coversBusinessUnit } from '../auth/rbac.js';
 import {
   assertNotOwnClaim,
   lockReport,
@@ -57,6 +57,7 @@ function hasAuditor(holders, approverUserIds, businessUnit) {
  * @param {object} deps.data data layer; its repositories are bound to V2's connection
  * @param {object} deps.workflow approvals/claimWorkflow.js
  * @param {{ effectivePermissions: Function, permissionHolders: Function }} deps.authorizationService
+ * @param {Function|null} [deps.notifyReady] notifications/readyForPayment.js
  */
 export function createClaimHandler({
   data,
@@ -64,6 +65,7 @@ export function createClaimHandler({
   workflow,
   authorizationService,
   accountOf = findAccount,
+  notifyReady = null,
 }) {
   /**
    * Who acted. An approver may have no ExpenseHub profile: the history then keeps their name and
@@ -100,6 +102,7 @@ export function createClaimHandler({
       patch: { approvedAt: at, releasedAt: at },
       detail,
     });
+    await notifyReady?.(r, report);
   }
 
   async function reject(r, report, actor, { at, comment, detail }) {
@@ -151,7 +154,7 @@ export function createClaimHandler({
       await transitionReport(r, report.reportId, 'DRAFT', actor.personId, {
         action: status,
         at: outcome.at,
-        patch: { auditSelected: 'N' },
+        patch: { auditSelected: 'N', infoRequested: 'N' },
         detail: outcome.detail,
       });
     }
@@ -179,6 +182,56 @@ export function createClaimHandler({
 
     applyStatus(connection, change) {
       return data.on(connection, (r) => applyStatus(r, connection, change), { write: true });
+    },
+
+    /**
+     * A question to the claimant opens the claim for a missing receipt or a clearer text, without
+     * starting the approval again (OQ-06). A question to someone else is only recorded.
+     */
+    onInformation(
+      connection,
+      { recordKey, open, answered, toRequester, comment, actorUserId, actorEmployeeNumber = null },
+    ) {
+      return data.on(
+        connection,
+        async (r) => {
+          const report = await lockReport(r, reportIdOf(recordKey));
+          const actor = await actorOf(r, connection, actorUserId, actorEmployeeNumber);
+          const infoRequested = open && toRequester ? 'Y' : 'N';
+          if ((report.infoRequested ?? 'N') !== infoRequested) {
+            await r.reports.update(
+              report.reportId,
+              { infoRequested },
+              { actorId: actor.personId, expectedVersion: report.version },
+            );
+          }
+          await r.reportHistory.append({
+            entityType: 'REPORT',
+            entityId: report.reportId,
+            at: clock().toISOString(),
+            actorId: actor.personId,
+            action: open ? 'INFO_REQUESTED' : answered ? 'INFO_REPLIED' : 'INFO_WITHDRAWN',
+            fromStatus: null,
+            toStatus: null,
+            detail: { comment, ...(actor.personId === null ? { actorName: actor.name } : {}) },
+          });
+        },
+        { write: true },
+      );
+    },
+
+    /** An audit is decided on the audit page, beside the receipts and amounts it checks. */
+    decisionPage(connection, { userId, recordKey }) {
+      return data.on(connection, async (r) => {
+        const report = await r.reports.get(reportIdOf(recordKey));
+        if (report?.status !== 'PENDING_AUDIT') return null;
+        const access = hubAccess(
+          await authorizationService.effectivePermissions(userId, { connection }),
+        );
+        return coversBusinessUnit(access, PERMISSIONS.AUDIT_MANAGE, report.businessUnit)
+          ? `/hr/expense-hub/audit/${report.reportId}`
+          : null;
+      });
     },
 
     /**

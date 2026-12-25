@@ -7,13 +7,15 @@ import {
   monthColumns,
   shortSar,
   topCategories,
+  withAmount,
 } from '../src/features/expense-hub/pages/home/homeModel.js'
 import { EH_PATHS } from '../src/features/expense-hub/expenseHubPaths.js'
 
-const NONE = { reports: [], employee: null, finance: null }
+const NONE = { reports: [], employee: null, finance: null, waiting: null }
 
 test('the to-do list waits for its figures and is empty when nothing waits', () => {
   assert.equal(attentionItems({ ...NONE, employee: undefined }), undefined)
+  assert.equal(attentionItems({ ...NONE, waiting: undefined }), undefined)
   assert.deepEqual(attentionItems(NONE), [])
 })
 
@@ -24,20 +26,37 @@ test('the to-do list names what waits, most urgent first, and links straight to 
       { reportId: 6, purpose: 'Dinner', status: 'REJECTED' },
       { reportId: 7, purpose: 'Trip', status: 'REJECTED' },
     ],
-    employee: { drafts: { count: 1 }, unreported: { count: 3 } },
+    employee: {
+      drafts: { count: 1, amountSar: '250.00' },
+      unreported: { count: 3, amountSar: '1200.50' },
+    },
     finance: { sendErrors: 4 },
+    waiting: { count: 3, audits: 1 },
     payables: true,
   })
   assert.deepEqual(
     items.map(({ key, count, to }) => [key, count, to]),
     [
       ['rejected', 2, EH_PATHS.status],
+      ['approvals', 2, EH_PATHS.approvals],
+      ['audits', 1, EH_PATHS.approvals],
       ['send-errors', 4, EH_PATHS.payablesTab('ERROR')],
       ['drafts', 1, EH_PATHS.reports],
       ['unreported', 3, EH_PATHS.expenses],
     ],
   )
   assert.equal(items[0].label, 'rejected reports')
+  assert.deepEqual([items[1].label, items[2].label], ['claims to approve', 'claim to audit'])
+  assert.deepEqual([items[4].detail, items[5].detail], ['SAR 250.00', 'SAR 1,200.50'])
+})
+
+test('a headline figure shows its money only when there is something to show', () => {
+  assert.equal(
+    withAmount('Draft reports', { count: 2, amountSar: '1250.00' }),
+    'Draft reports · SAR 1,250.00',
+  )
+  assert.equal(withAmount('Draft reports', { count: 0, amountSar: '0.00' }), 'Draft reports')
+  assert.equal(withAmount('Draft reports', undefined), 'Draft reports')
 })
 
 test('one rejected report is linked to directly', () => {

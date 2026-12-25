@@ -2,9 +2,17 @@
 import { formatSar } from '../shared/index.js';
 import { receiptUrl, storedQr } from '../receipts/receipts.service.js';
 
-/** Whether the claimant may still change a line: until its report is submitted (DB-06). */
+/** An approver's question to the claimant is open on this submitted report. */
+export const informationOpen = (report) =>
+  report.infoRequested === 'Y' && ['PENDING_APPROVAL', 'PENDING_AUDIT'].includes(report.status);
+
+/**
+ * What the claimant may still change on a line: everything until its report is submitted (DB-06);
+ * while an approver waits for their answer (OQ-06) all but the amount, type and date.
+ */
 export function editMode(report) {
-  return !report || report.status === 'DRAFT' ? 'FULL' : 'NONE';
+  if (!report || report.status === 'DRAFT') return 'FULL';
+  return informationOpen(report) ? 'LIMITED' : 'NONE';
 }
 
 export function expenseDto(row, type, violations, receipt, report) {

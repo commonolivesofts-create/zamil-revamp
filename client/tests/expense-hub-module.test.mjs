@@ -124,14 +124,16 @@ test('a page address follows the same permission as the menu', () => {
     assert.equal(open(id), 'denied')
     assert.equal(open(id, PERMISSIONS.AUDIT_MANAGE), 'allowed')
   }
+  // Not in the menu, but everybody who can use the hub may open it: it lists only their own tasks.
+  assert.equal(open('eh-approvals'), 'allowed')
   for (const id of ['eh-dev-fusion', 'eh-dev-mail']) {
     assert.equal(open(id, PERMISSIONS.PAYABLES_MANAGE), 'denied')
     assert.equal(open(id, PERMISSIONS.INTEGRATIONS_RUN), 'allowed')
   }
 })
 
-test('the hub has no approval, role or scope pages and no refusals of its own', async () => {
-  for (const entry of pages) assert.doesNotMatch(entry.path, /approval|roles|scope/, entry.id)
+test('the hub has no approval rules, role or scope pages and no refusals of its own', async () => {
+  for (const entry of pages) assert.doesNotMatch(entry.path, /approval-|roles|scope/, entry.id)
   const module = registeredModules.find((item) => item.code === 'EXPENSE_HUB')
   const catalogue = module.resources.flatMap((resource) =>
     resource.actions.map((action) => `EXPENSE_HUB.${resource.code}:${action}`),
@@ -139,11 +141,7 @@ test('the hub has no approval, role or scope pages and no refusals of its own', 
   assert.deepEqual([...catalogue].sort(), Object.values(PERMISSIONS).sort())
   for (const file of await filesOf(feature, /\.jsx?$/)) {
     const source = await read(file)
-    assert.doesNotMatch(
-      source,
-      /isApprover|isAccountant|capabilities|currentStep|infoRequested/,
-      file,
-    )
+    assert.doesNotMatch(source, /isApprover|isAccountant|capabilities|currentStep/, file)
   }
 })
 
@@ -155,7 +153,6 @@ test('old addresses open what took over, with the permission of that page', () =
   assert.deepEqual(
     EH_MOVED.map(({ path, to }) => [path, to]),
     [
-      [`${EH_ROOT}/approvals`, '/workflow-manager-v2/worklist'],
       [`${EH_ROOT}/setup/approval-rules`, EH_PATHS.options],
       [`${EH_ROOT}/setup/roles`, EH_PATHS.options],
     ],
@@ -168,9 +165,9 @@ test('old addresses open what took over, with the permission of that page', () =
   }
   const [first] = expenseHubLegacyRoutes((to) => ({ to }))
   assert.deepEqual(first, {
-    path: 'hr/expense-hub/approvals',
-    handle: { routeId: 'wf2-worklist' },
-    element: { to: '/workflow-manager-v2/worklist' },
+    path: 'hr/expense-hub/setup/approval-rules',
+    handle: { routeId: 'eh-setup-options' },
+    element: { to: EH_PATHS.options },
   })
 })
 

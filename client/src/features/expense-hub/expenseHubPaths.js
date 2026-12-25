@@ -12,6 +12,7 @@ export const EH_PATHS = Object.freeze({
   reports: `${EH_ROOT}/reports`,
   report: record('reports'),
   status: `${EH_ROOT}/status`,
+  approvals: `${EH_ROOT}/approvals`,
   audit: `${EH_ROOT}/audit`,
   auditReport: record('audit'),
   payables: `${EH_ROOT}/payables`,

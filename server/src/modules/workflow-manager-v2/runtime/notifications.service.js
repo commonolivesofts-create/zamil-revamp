@@ -8,6 +8,7 @@ import { logger as defaultLogger } from '../../../shared/logger/index.js';
 import { isUniqueViolation } from '../wf2.errors.js';
 import * as defaultRepository from './runtime.repository.js';
 
+const INFORMATION_EVENTS = new Set(['INFO_REQUESTED', 'INFO_ANSWERED']);
 const OUTCOME_EVENTS = new Set(['APPROVED', 'REJECTED', 'RETURNED']);
 
 export function createNotificationsService({
@@ -97,6 +98,29 @@ export function createNotificationsService({
     });
   }
 
+  /**
+   * A question for the recipient, or its answer. The database may not know these two events yet
+   * (database-changes/20261225_wf2_information_events): the question itself must still be saved.
+   */
+  async function information(c, { instance, stageId = null, rfiId, recipientUserId, eventCode }) {
+    if (!INFORMATION_EVENTS.has(eventCode)) {
+      throw new AppError(500, 'INTERNAL_ERROR', 'Unsupported workflow notification event.');
+    }
+    if (!recipientUserId) return null;
+    try {
+      return await enqueue(c, {
+        instanceId: instance.instanceId,
+        stageId,
+        recipientUserId,
+        eventCode,
+        dedupeKey: `rfi:${rfiId}:${eventCode}`,
+      });
+    } catch (error) {
+      if (error?.errorNum === 2290 || error?.code === 'ORA-02290') return null;
+      throw error;
+    }
+  }
+
   async function cancelled(c, { instance, stageId = null, tasks, actorUserId }) {
     const recipients = new Set([
       instance.requesterUserId ?? instance.submittedBy,
@@ -165,6 +189,7 @@ export function createNotificationsService({
 
   return {
     levelStarted,
+    information,
     taskAssigned,
     outcome,
     cancelled,

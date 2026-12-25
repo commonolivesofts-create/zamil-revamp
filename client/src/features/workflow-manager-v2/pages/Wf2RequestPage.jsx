@@ -27,8 +27,11 @@ import { wf2Service } from '../wf2Service.js'
 import '@/styles/workflow-manager-v2.css'
 
 const InterviewAssessmentReviewDrawer = lazy(
-  () => import('@/features/hr/recruitment/interview-assessment/InterviewAssessmentReviewDrawer.jsx'),
+  () =>
+    import('@/features/hr/recruitment/interview-assessment/InterviewAssessmentReviewDrawer.jsx'),
 )
+
+const ExpenseClaimReview = lazy(() => import('@/features/expense-hub/components/ClaimReview.jsx'))
 
 const CONFIRM = {
   REJECT:
@@ -134,6 +137,14 @@ export default function Wf2RequestPage() {
                 Mark as read
               </button>
             </Callout>
+          )}
+          {expenseClaimId(r) && (
+            <Suspense fallback={<p role="status">Loading the claim…</p>}>
+              <ExpenseClaimReview
+                key={`${r.rowVersion}:${r.openRfi?.rfiId ?? ''}`}
+                reportId={expenseClaimId(r)}
+              />
+            </Suspense>
           )}
           <InformationPanel request={r} action={action} onChanged={changed} />
           {r.myTask && (
@@ -291,6 +302,14 @@ function interviewAssessmentId(request) {
   return /^\/hr\/recruitment\/interview\/(\d+)\/?$/.exec(path)?.[1] ?? null
 }
 
+/** The claim of an expense request this person may open: its expenses are shown on the page. */
+function expenseClaimId(request) {
+  if (request.formCode !== 'EXPENSE_CLAIM' || !request.recordLink) return null
+  const path = request.recordLink.split(/[?#]/, 1)[0]
+  const id = /^\/hr\/expense-hub\/reports\/(\d+)\/?$/.exec(path)?.[1]
+  return id ? Number(id) : null
+}
+
 function InterviewAssessmentReviewLoading({ onClose }) {
   return (
     <div className="zrv-hr zrv-hr-rp-drawer zrv-wf2-interview-review-drawer">
@@ -358,6 +377,38 @@ function DecisionPanel({ task, action, onDecided, onTransfer, onAsk }) {
             been answered or withdrawn.
           </p>
         </Callout>
+      ) : task.decideOn ? (
+        <div className="zrv-wf2-step">
+          <p>
+            This step is an audit. Check the receipts and amounts on the audit page, then release or
+            reject there.
+          </p>
+          <div className="zrv-wf2-form-actions zrv-wf2-form-actions--start">
+            <Link className="btn-primary" to={task.decideOn}>
+              <OrvexaIcon name="shield-check" className="size-4" /> Open the audit
+            </Link>
+            {task.canRequestInfo && (
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={action.pending}
+                onClick={onAsk}
+              >
+                Request information…
+              </button>
+            )}
+            {task.transfers.length > 0 && (
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={action.pending}
+                onClick={onTransfer}
+              >
+                Forward or reassign…
+              </button>
+            )}
+          </div>
+        </div>
       ) : (
         <div className="zrv-wf2-step">
           <div className="field zrv-admin-field">

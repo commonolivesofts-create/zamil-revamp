@@ -214,6 +214,8 @@ export function InsightReport({
   groups: groupsOf = [],
   summary,
   renderDetail,
+  // onOpenRow(row): a row opens a page of its own instead of the summary drawer.
+  onOpenRow = null,
   highlight = null,
   highlightLabel = 'Suggestions',
   // A first-class action that opens another page (for example the standalone
@@ -503,6 +505,10 @@ export function InsightReport({
   const ariaSort = (key) =>
     sort.key === key ? (sort.order === 'asc' ? 'ascending' : 'descending') : 'none'
   const open = (row) => {
+    if (onOpenRow) {
+      onOpenRow(row)
+      return
+    }
     window.clearTimeout(closeTimer.current)
     setClosing(false)
     setSelected(row)

@@ -2,7 +2,7 @@
 import { QUICK_PAY_INVOICE_STATUSES } from './status.js';
 
 /** FR-SET-02 / FR-POL-06. */
-export const PREREQUISITE_CODES = ['ACTIVE_ASSIGNMENT', 'DEFAULT_ACCOUNT', 'PAYEE'];
+export const PREREQUISITE_CODES = ['ACTIVE_ASSIGNMENT', 'LINE_MANAGER', 'DEFAULT_ACCOUNT', 'PAYEE'];
 
 export const JOB_NAMES = [
   'sync-hcm',

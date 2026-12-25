@@ -86,8 +86,15 @@ test('readiness filters, reasons and counts', () => {
   assert.match(readiness.readinessText(blocked), /Bank account/)
   assert.deepEqual(
     readiness.missingCounts([blocked, ready]).map(({ count }) => count),
-    [0, 1, 1],
+    [0, 0, 1, 1],
   )
+  // A manager who cannot approve is named, on the page and in its search.
+  const detail = 'Line manager: Omar has no active application account and could not act.'
+  const managers = { ok: false, levels: 5, problems: [detail], contact: 'ADMIN' }
+  const stuck = { ...blocked, ...checkPrerequisites(employee(), managers) }
+  assert.equal(readiness.missingText(stuck), detail)
+  assert.match(readiness.readinessText(stuck), /Line managers .*Omar/)
+  assert.equal(readiness.contactOf(readiness.missingOf(stuck)[0]), 'the Zamil administrator')
   // Every check the server can fail has a reason and a way to fix it.
   for (const code of server.PREREQUISITE_CODES) assert.ok(readiness.MISSING[code].fix, code)
 })

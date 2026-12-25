@@ -59,6 +59,10 @@
 //                 of the resource's actions)
 //   alsoRequires  further permissions the page needs: 'RESOURCE:ACTION' (same
 //                 module) or 'MODULE.RESOURCE:ACTION'
+//   anyOf         the user also needs at least one of these (same notation), for a
+//                 page whose sections need different permissions
+//   listedWhen    { anyOf, facts }: who sees the entry listed. It never refuses the
+//                 page (config/navigationFacts.js explains facts)
 //   requiresMfa   true when the backend requires an MFA-verified session
 //   hidden        true for a detail page reached from another page (not listed)
 //   implemented   false while the destination is not available (default true)

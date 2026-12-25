@@ -406,3 +406,11 @@ test('request banner says who must act now, and the outcome once finished', asyn
     [['Supervisor', 'planned']],
   )
 })
+
+test('a step may name its own page, inside this app only', () => {
+  const decideOn = (value) =>
+    readRequest(request({ myTask: { ...request().myTask, decideOn: value } })).myTask.decideOn
+  assert.equal(decideOn('/hr/expense-hub/audit/7'), '/hr/expense-hub/audit/7')
+  for (const other of [undefined, null, '//evil.example', '/\\evil.example', 'https://evil.example'])
+    assert.equal(decideOn(other), null)
+})

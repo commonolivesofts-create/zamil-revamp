@@ -25,6 +25,7 @@ import {
   REPORT_STATUS_LABEL,
   REPORT_STATUS_TONE,
   fmtMoney,
+  fmtRelative,
   plural,
   reportTitle,
   riyadhHour,
@@ -32,6 +33,7 @@ import {
 import { PERMISSIONS, formatHalalas, parseSar } from '../ehRules.js'
 import { EH_PATHS } from '../expenseHubPaths.js'
 import { useCanOpen } from '../useCanOpen.js'
+import { approvalsService } from '../services/approvalsService.js'
 import { claimsService } from '../services/claimsService.js'
 import { profileService } from '../services/profileService.js'
 import {
@@ -41,6 +43,7 @@ import {
   monthColumns,
   shortSar,
   topCategories,
+  withAmount,
 } from './home/homeModel.js'
 import '@/styles/training-hub.css'
 import '@/styles/hr-talent-dashboard.css'
@@ -73,7 +76,8 @@ function Dashboard() {
     seesFinance ? 'expense-hub:dash:finance' : null,
     profileService.financeDashboard,
   )
-  const resources = [employee, reports, finance]
+  const waiting = useResource('expense-hub:dash:waiting', approvalsService.waiting)
+  const resources = [employee, reports, finance, waiting]
   const busy = resources.some((resource) => resource.status === 'loading' || resource.refreshing)
   const refresh = () => {
     setUpdatedAt(new Date())
@@ -88,6 +92,7 @@ function Dashboard() {
     reports: settled(reports, []),
     employee: settled(employee, null),
     finance: settled(finance, null),
+    waiting: waiting.data ? waiting.data.summary : settled(waiting, null),
     payables,
   })
   const { user } = me
@@ -111,13 +116,13 @@ function Dashboard() {
           {
             key: 'unreported',
             icon: 'receipt',
-            label: 'Unreported expenses',
+            label: withAmount('Unreported expenses', employee.data?.unreported),
             value: figure(employee, (data) => data.unreported.count),
           },
           {
             key: 'drafts',
             icon: 'file-pen',
-            label: 'Draft reports',
+            label: withAmount('Draft reports', employee.data?.drafts),
             value: figure(employee, (data) => data.drafts.count),
           },
           {
@@ -129,7 +134,7 @@ function Dashboard() {
           {
             key: 'quick',
             icon: 'wallet',
-            label: 'Quick Pays pending',
+            label: withAmount('Quick Pays pending', employee.data?.quickPaysPending),
             value: figure(employee, (data) => data.quickPaysPending.count),
           },
         ]}
@@ -202,6 +207,7 @@ function Dashboard() {
               }
             />
           </section>
+          <ApproverCard resource={waiting} />
           <CategoryCard resource={employee} />
           <TrendCard resource={employee} />
           {seesFinance && (
@@ -256,6 +262,41 @@ function OnItsWay({ resource }) {
         </p>
       )}
     </section>
+  )
+}
+
+/** Claims waiting for this person's decision; nothing for the many who approve none. */
+function ApproverCard({ resource }) {
+  const summary = resource.data?.summary
+  if (resource.status !== 'error' && !summary?.count) return null
+  return (
+    <AreaCard
+      area="rewards"
+      icon="clipboard-check"
+      title="Claims to approve"
+      hint="Waiting for your decision"
+      to={EH_PATHS.approvals}
+      className="td-span-12"
+    >
+      {resource.status === 'error' ? (
+        <CardError what="The claims waiting for you" onRetry={resource.reload} />
+      ) : (
+        <div className="td-statrow">
+          <Stat
+            label="Waiting for you"
+            value={summary.count}
+            note={`${fmtMoney(summary.amountSar)}, oldest ${fmtRelative(summary.oldestAt)}`}
+          />
+          <Stat label="Flagged" value={summary.flagged} note="Look at them first" />
+          <Stat
+            label="Information requested"
+            value={summary.infoRequested}
+            note="Not answered yet"
+          />
+          <Stat label="To audit" value={summary.audits} note="Chosen by the audit rules" />
+        </div>
+      )}
+    </AreaCard>
   )
 }
 

@@ -32,7 +32,7 @@ const optionParams = schema(
 );
 const auditCodeParam = schema(Joi.object({ code: oneOf(AUDIT_RULE_CODES).required() }));
 
-export function setupRoutes({ data, setup }) {
+export function setupRoutes({ data, setup, managers = null }) {
   const router = Router();
   const admin = requirePermission(PERMISSIONS.SETUP_MANAGE);
   const viewer = requirePermission(PERMISSIONS.SETUP_VIEW, PERMISSIONS.SETUP_MANAGE);
@@ -47,23 +47,25 @@ export function setupRoutes({ data, setup }) {
       const visible = businessUnitsFor(auth, PERMISSIONS.PREREQUISITES_VIEW);
       const units = query.bu ? visible.filter((bu) => bu === query.bu) : visible;
 
-      const items = await data.read(async (r) => {
-        return (await r.employees.list())
-          .filter(
-            (e) =>
-              e.active === 'Y' && units.some((unit) => businessUnitsMatch(unit, e.businessUnit)),
-          )
-          .map((e) => ({
-            personId: e.personId,
-            personNumber: e.personNumber,
-            fullName: e.fullName,
-            businessUnit: normalizeBusinessUnit(e.businessUnit),
-            jobName: e.jobName,
-            ...checkPrerequisites(e),
-          }))
-          .filter((item) => !query.failingOnly || !item.ok)
-          .sort((a, b) => a.personNumber.localeCompare(b.personNumber));
-      });
+      const [everyone] = await Promise.all([
+        data.read((r) => r.employees.list()),
+        managers?.load(),
+      ]);
+      const employees = everyone.filter(
+        (e) => e.active === 'Y' && units.some((unit) => businessUnitsMatch(unit, e.businessUnit)),
+      );
+      const lines = await managers?.check(employees);
+      const items = employees
+        .map((e) => ({
+          personId: e.personId,
+          personNumber: e.personNumber,
+          fullName: e.fullName,
+          businessUnit: normalizeBusinessUnit(e.businessUnit),
+          jobName: e.jobName,
+          ...checkPrerequisites(e, lines?.get(e.personNumber)),
+        }))
+        .filter((item) => !query.failingOnly || !item.ok)
+        .sort((a, b) => a.personNumber.localeCompare(b.personNumber));
       const body = { items };
       sendSuccess(res, body);
     },

@@ -507,12 +507,14 @@ export async function recordTimeline(connection, formId, keyHash) {
   const cycles = [];
   for (const row of instances) {
     const instance = mapInstance(row);
-    const { stages, tasks } = await findProgress(connection, instance.instanceId);
+    const { stages, tasks, openRfis } = await findProgress(connection, instance.instanceId);
+    const open = openRfis > 0 ? await listRfis(connection, instance.instanceId) : [];
     cycles.push({
       ...instance,
       stages,
       tasks,
       actions: await listActions(connection, instance.instanceId),
+      openRfi: open.find((rfi) => rfi.status === 'OPEN') ?? null,
     });
   }
   return cycles;

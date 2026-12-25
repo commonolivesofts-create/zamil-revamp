@@ -25,6 +25,13 @@ export function sessionPhase(session, today) {
   return 'delivered'
 }
 
+/** The status filter of the sessions list: `current` is upcoming or in progress. */
+export function inPhase(session, phase, today) {
+  if (!phase) return true
+  const actual = sessionPhase(session, today)
+  return phase === 'current' ? actual === 'upcoming' || actual === 'running' : actual === phase
+}
+
 export const typeLabel = (s) => SESSION_TYPE_LABEL[s.sessionType] ?? s.sessionType ?? '—'
 export const deliveryLabel = (s) => DELIVERY_MODE_LABEL[s.deliveryMode] ?? s.deliveryMode ?? '—'
 export const timeLabel = (s) => (s.startTime ? `${s.startTime}–${s.endTime}` : '—')

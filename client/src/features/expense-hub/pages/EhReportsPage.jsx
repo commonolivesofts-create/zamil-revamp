@@ -11,7 +11,7 @@ import {
 } from '@/features/hr/recruitment/shared/components/InsightCards.jsx'
 import { monthRanges } from '@/features/hr/recruitment/shared/insightDates.js'
 import EhPage from '../components/EhPage.jsx'
-import { StageTrack, StatusPill } from '../components/EhBits.jsx'
+import { QuestionPill, StageTrack, StatusPill } from '../components/EhBits.jsx'
 import ReportRecord from '../components/ReportRecord.jsx'
 import {
   EH_BREADCRUMB,
@@ -95,7 +95,11 @@ const COLUMNS = [
     sort: 'status',
     width: 170,
     text: (row) => REPORT_STATUS_LABEL[row.status] ?? row.status,
-    render: (row) => <StatusPill status={row.status} />,
+    render: (row) => (
+      <>
+        <StatusPill status={row.status} /> <QuestionPill report={row} />
+      </>
+    ),
   },
 ]
 

@@ -59,7 +59,7 @@ const unescapeXml = (s) =>
     );
 
 /**
- * BIP data XML (DATA_DS / G_1 rows of flat elements — see scripts/bip-deploy.mjs) → rows keyed
+ * BIP data XML (DATA_DS / G_1 rows of flat elements — see scripts/fusion-bip-deploy.js) → rows keyed
  * by element name. Empty elements (<X/>) become ''.
  */
 export function parseDataXml(text) {

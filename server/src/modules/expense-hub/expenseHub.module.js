@@ -1,10 +1,12 @@
 import { logger as mainLogger } from '../../shared/logger/index.js';
 import { registerClaimHandler } from './approvals/claimHandler.js';
+import { createManagerCheck } from './approvals/managerCheck.js';
 import { createDataLayer } from './data/index.js';
 import { createExpenseHubRouter } from './expenseHub.routes.js';
 import { createExpenseHubServices } from './expenseHub.services.js';
 import { JOBS } from './jobs/registry.js';
 import { Scheduler } from './jobs/scheduler.js';
+import { createReadyForPaymentNotice } from './notifications/readyForPayment.js';
 
 const DISPATCH_INTERVAL_MS = 60_000;
 
@@ -52,6 +54,7 @@ export function registerExpenseHubRoutes(router, appConfig, deps, shared) {
     delivery,
     ...(inDatabase && {
       workflowRuntime: wf2Runtime,
+      managers: createManagerCheck({ data, logger }),
       permissionHolders: (keys, options) => authorizationService.permissionHolders(keys, options),
     }),
   });
@@ -62,6 +65,7 @@ export function registerExpenseHubRoutes(router, appConfig, deps, shared) {
       clock: services.clock,
       workflow: services.workflow,
       authorizationService,
+      notifyReady: createReadyForPaymentNotice(config),
     });
   }
 

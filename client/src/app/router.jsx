@@ -151,6 +151,7 @@ import {
   EhReportsPage,
   EhReportPage,
   EhStatusPage,
+  EhApprovalsPage,
   EhAuditPage,
   EhAuditReportPage,
   EhPayablesPage,
@@ -610,6 +611,11 @@ export const router = createBrowserRouter([
                     path: 'hr/expense-hub/status',
                     handle: { routeId: 'eh-status' },
                     element: <EhStatusPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/approvals',
+                    handle: { routeId: 'eh-approvals' },
+                    element: <EhApprovalsPage />,
                   },
                   {
                     path: 'hr/expense-hub/audit',

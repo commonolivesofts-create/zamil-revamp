@@ -18,17 +18,19 @@ import {
   missingCounts,
   missingOf,
   missingText,
+  reasonOf,
   readinessText,
 } from './readiness/readinessModel.js'
 import '@/styles/expense-hub-setup.css'
 
 const TITLE = 'Employee readiness'
 const SUBTITLE =
-  'Who cannot claim yet, why, and who can fix it. The data comes from the nightly Oracle HCM and Payables sync.'
+  'Who cannot claim yet, why, and who can fix it. Line managers are checked now; the rest comes from the nightly Oracle HCM and Payables sync.'
 const EVERYONE = 'everyone'
 const INITIAL = Object.freeze({ search: '', businessUnit: '', status: 'blocked', missing: '' })
 const TONES = Object.freeze({
   ACTIVE_ASSIGNMENT: 'bad',
+  LINE_MANAGER: 'draft',
   DEFAULT_ACCOUNT: 'primary',
   PAYEE: 'progress',
 })
@@ -80,7 +82,10 @@ const COLUMNS = [
     key: code,
     label: PREREQUISITE_LABEL[code],
     sort: code,
-    text: (row) => (checkOf(row, code)?.ok ? 'Ready' : 'Missing'),
+    text: (row) => {
+      const check = checkOf(row, code)
+      return check ? (check.ok ? 'Ready' : 'Missing') : '–'
+    },
     render: (row) => <Requirement row={row} code={code} />,
   })),
   {
@@ -244,7 +249,7 @@ function Requirements({ row }) {
                 <small>Ready</small>
               ) : (
                 <>
-                  <small>{MISSING[check.code]?.reason ?? check.message}</small>
+                  <small>{reasonOf(check)}</small>
                   <small>
                     <strong>How to fix:</strong> {MISSING[check.code]?.fix ?? contactOf(check)}
                   </small>

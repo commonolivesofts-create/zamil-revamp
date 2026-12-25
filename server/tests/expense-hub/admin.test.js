@@ -2,6 +2,7 @@
 
 import request from 'supertest';
 import { describe, expect, it } from './support/spec.js';
+import { grantRows, grantsOf } from './support/access.js';
 import { H, seededApp, signedIn } from './support/test-utils.js';
 
 describe('integration monitor', () => {
@@ -30,6 +31,18 @@ describe('integration monitor', () => {
 
     await accountant.post('/api/v1/admin/jobs/sync-coa/run').set(H).expect(403);
     await accountant.get('/api/v1/admin/integrations/log').expect(403);
+  });
+
+  it('opens the log for whoever may see or change the setup', async () => {
+    for (const permission of ['SETUP:VIEW', 'SETUP:MANAGE']) {
+      const { app } = await seededApp({
+        grants: (who) =>
+          who === '1011'
+            ? grantRows(['EXPENSE_HUB.HUB:VIEW', `EXPENSE_HUB.${permission}`])
+            : grantsOf(who),
+      });
+      await (await signedIn(app, '1011')).get('/api/v1/admin/integrations/log').expect(200);
+    }
   });
 
   it('lets the admin run a sync now and read its log', async () => {

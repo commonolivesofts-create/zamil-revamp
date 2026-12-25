@@ -140,6 +140,8 @@ function Editor({ expense }) {
 
   // On a submitted report an expense can only be read.
   const readOnly = expense?.editMode === 'NONE'
+  // An approver asked a question: receipts and texts may change, the amount, type and date not.
+  const limited = expense?.editMode === 'LIMITED'
   const backTo = expense?.reportId ? EH_PATHS.report(expense.reportId) : EH_PATHS.expenses
 
   // Reading a receipt takes seconds: what the user types meanwhile must not be overwritten.
@@ -204,6 +206,11 @@ function Editor({ expense }) {
     const result = outcome.value
     setReceipt(receiptFromUpload(result))
     const { values: found, filled } = prefillFromReceipt(latest.current, result)
+    // The amount and date were submitted already: the receipt is only attached.
+    if (limited) {
+      toast.success('Receipt attached. Save the expense to keep it.', { title: 'Receipt read' })
+      return
+    }
     setValues((current) => ({ ...current, ...found }))
     setPrefilled(filled)
     if (result.qr.valid)
@@ -329,7 +336,7 @@ function Editor({ expense }) {
               }
         }
         banner={
-          readOnly || missingSetup.length > 0 ? (
+          readOnly || limited || missingSetup.length > 0 ? (
             <div className="eh-banners">
               {readOnly && (
                 <EhNote icon="lock">
@@ -339,7 +346,15 @@ function Editor({ expense }) {
                   </p>
                 </EhNote>
               )}
-              {!readOnly && missingSetup.length > 0 && (
+              {limited && (
+                <EhNote icon="message-circle-question" tone="warn">
+                  <p>
+                    An approver asked you a question about this report. You can add the receipt and
+                    change the texts; the amount, type and date stay as submitted.
+                  </p>
+                </EhNote>
+              )}
+              {!readOnly && !limited && missingSetup.length > 0 && (
                 <EhNote
                   icon="shield-alert"
                   tone="warn"
@@ -408,7 +423,10 @@ function Editor({ expense }) {
                 value={values.typeId}
                 error={errorOf('typeId')}
                 onChange={(value) => set('typeId', Number(value))}
-                options={items.map((item) => ({
+                options={(limited
+                  ? items.filter((item) => item.typeId === values.typeId)
+                  : items
+                ).map((item) => ({
                   value: item.typeId,
                   title: item.name,
                   icon: typeIcon(item.icon),
@@ -431,7 +449,12 @@ function Editor({ expense }) {
                 error={errorOf('expenseDate')}
                 hint={fromReceipt('expenseDate')}
               >
-                <input {...field('expenseDate')} type="date" max={riyadhDate()} />
+                <input
+                  {...field('expenseDate')}
+                  type="date"
+                  max={riyadhDate()}
+                  readOnly={limited}
+                />
               </HrField>
               {category === 'STANDARD' ? (
                 <>
@@ -452,10 +475,11 @@ function Editor({ expense }) {
                       onChange={(event) => set('amount', event.target.value.replace(/,/g, ''))}
                       inputMode="decimal"
                       placeholder="0.00"
+                      readOnly={limited}
                     />
                   </HrField>
                   <HrField id="eh-currency" label="Currency" required error={errorOf('currency')}>
-                    <select {...choice('currency')} disabled={readOnly}>
+                    <select {...choice('currency')} disabled={readOnly || limited}>
                       {[...new Set([...(currencies.data ?? ['SAR']), values.currency])].map(
                         (code) => (
                           <option key={code} value={code}>
@@ -495,7 +519,7 @@ function Editor({ expense }) {
                         : undefined
                   }
                 >
-                  <input {...field('quantity')} inputMode="decimal" />
+                  <input {...field('quantity')} inputMode="decimal" readOnly={limited} />
                 </HrField>
               )}
               <HrField

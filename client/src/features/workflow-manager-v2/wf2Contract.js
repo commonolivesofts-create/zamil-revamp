@@ -1049,6 +1049,11 @@ export function readRequest(value) {
             commentRequired: list(myTask.commentRequired ?? [], string),
             waitingForInformation: bool(myTask.waitingForInformation),
             canRequestInfo: myTask.canRequestInfo === true,
+            // The form's own page for this step (an audit); null: decided on the request page.
+            decideOn:
+              typeof myTask.decideOn === 'string' && /^\/(?![/\\])/.test(myTask.decideOn)
+                ? myTask.decideOn
+                : null,
           })),
   })
 }

@@ -5,7 +5,7 @@ export const MAX_ATTEMPTS = 5;
 /** A message claimed by an instance that crashed is sent again after this. */
 const SEND_CLAIM_MS = 15 * 60_000;
 
-/** OQ-26 A: which messages are also posted to the Finance Teams channel (once per event). */
+/** OQ-26 A: which e-mails are also posted to the Finance Teams channel (once per event). */
 const CHANNEL_TEMPLATES = new Set(['SYNC_FAILED']);
 
 export class NotificationDispatcher {
@@ -60,10 +60,10 @@ export class NotificationDispatcher {
 
   /**
    * Sends one message. It is claimed first, so two instances never send the same one, and the
-   * claim is given back with the result. No database connection is held while the mail goes out.
+   * claim is given back with the result. No database connection is held while it goes out.
    */
   async deliver({ notificationId }) {
-    const { data, transport } = this.deps;
+    const { data, transport, teams } = this.deps;
     const lock = `NOTIFICATION:${notificationId}`;
     const claimed = await data.withTransaction(async (r) => {
       const row = await r.notifications.getForUpdate(notificationId);
@@ -80,21 +80,31 @@ export class NotificationDispatcher {
         await r.locks.release(lock, claim);
       });
 
-    if (row.channel !== 'EMAIL') {
+    const toChannel = row.channel === 'TEAMS';
+    if (toChannel && !teams) {
+      await finish({ status: 'FAILED', errorText: 'No Teams webhook is configured' });
+      return 'failed';
+    }
+    if (!toChannel && row.channel !== 'EMAIL') {
       await finish({ status: 'FAILED', errorText: `${row.channel} is phase 2 (OQ-27)` });
       return 'failed';
     }
-    if (!person?.email) {
+    if (!toChannel && !person?.email) {
       await finish({ status: 'FAILED', errorText: 'No email address in Oracle HCM' });
       return 'failed';
     }
     const attempts = row.attempts + 1;
     try {
-      await transport.send({
-        templateCode: row.templateCode,
-        to: { name: person.fullName, email: person.email },
-        ...renderTemplate(row.templateCode, row.payload, person.fullName),
-      });
+      if (toChannel) {
+        const { subject, text, action } = renderTemplate(row.templateCode, row.payload, null);
+        await teams.post({ title: subject, text, url: action?.url ?? null });
+      } else {
+        await transport.send({
+          templateCode: row.templateCode,
+          to: { name: person.fullName, email: person.email },
+          ...renderTemplate(row.templateCode, row.payload, person.fullName),
+        });
+      }
     } catch (err) {
       const failed = attempts >= MAX_ATTEMPTS;
       await finish({
@@ -102,7 +112,7 @@ export class NotificationDispatcher {
         status: failed ? 'FAILED' : 'QUEUED',
         errorText: (err instanceof Error ? err.message : String(err)).slice(0, 1000),
       });
-      this.deps.logger.warn({ notificationId, attempts }, 'email not sent');
+      this.deps.logger.warn({ notificationId, attempts }, 'notification not sent');
       return failed ? 'failed' : 'retrying';
     }
     await finish({

@@ -1656,6 +1656,10 @@ export function installWf2(store) {
           submittedByName: userName(i.submittedBy),
           completedAt: null,
           snapshot: structuredClone(i.snapshot),
+          openRfi:
+            t()
+              .rfis.filter((x) => x.instanceId === i.instanceId && x.status === 'OPEN')
+              .map(rfiView)[0] ?? null,
           stages: t()
             .stages.filter((x) => x.instanceId === i.instanceId)
             .sort((a, b) => a.stageNo - b.stageNo)

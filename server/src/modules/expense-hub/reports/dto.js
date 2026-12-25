@@ -2,7 +2,7 @@
 import { PERMISSIONS, formatSar, normalizeBusinessUnit } from '../shared/index.js';
 import { coversBusinessUnit } from '../auth/rbac.js';
 import { publicErrorText } from '../expenseHub.errors.js';
-import { toExpenseDto } from '../expenses/dto.js';
+import { informationOpen, toExpenseDto } from '../expenses/dto.js';
 import { personName } from './workflow.js';
 
 /** @param {object|null} waitingOn who has the claim now (approvals/dto.js) */
@@ -21,6 +21,7 @@ export async function reportSummary(r, report, waitingOn) {
     lineCount: lines.length,
     submittedAt: report.submittedAt,
     waitingOn,
+    infoRequested: informationOpen(report),
     version: report.version,
     updatedAt: report.updatedAt,
   };
@@ -53,9 +54,12 @@ async function historyDto(r, h) {
 export function permissionsFor(auth, report, workflow, lineCount) {
   const own = report.personId === auth.personId;
   const draft = report.status === 'DRAFT';
+  const questionOpen = informationOpen(report);
   return {
     canEdit: own && draft,
-    canEditPurpose: own && draft,
+    canEditPurpose: own && (draft || questionOpen),
+    // While an approver's question is open: receipts and texts, never amounts (editMode LIMITED).
+    canCompleteLines: own && questionOpen,
     canSubmit: own && draft && lineCount > 0,
     canDelete: own && draft && report.reportNumber === null,
     canCorrect: own && report.status === 'REJECTED',

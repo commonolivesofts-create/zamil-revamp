@@ -27,6 +27,15 @@ import { nextStage } from '../runtime/decisionModel.js';
  *     // Like applyStatus, an error undoes the whole step.
  *     onLevelStarted: async (connection, { recordKey, instanceId, cycleNo, levelId, levelName,
  *       isLast, approverUserIds, actorUserId, actorEmployeeNumber }) => void,
+ *     // Optional. An approver asked a question (`open: true`), or it was answered or withdrawn
+ *     // (`open: false`), in the same transaction; an error undoes the step. `toRequester`: the
+ *     // requester was asked. A form may let them correct the record while the question is open.
+ *     // An open question also ends without this call when the request is withdrawn or cancelled.
+ *     onInformation: async (connection, { recordKey, instanceId, open, toRequester, answered,
+ *       comment, actorUserId, actorEmployeeNumber }) => void,
+ *     // Optional. Where the user must decide the step they hold now, when that is not the request
+ *     // page (an audit with its own page): an in-app path, else null.
+ *     decisionPage: async (connection, { userId, employeeNumber, recordKey }) => string | null,
  *   }
  *
  * Runtime execution is switched on per form (Go live) only when its handler — its own, or the
@@ -58,8 +67,10 @@ export function createFormHandlerRegistry(initial = []) {
         `Form handler ${handler.formCode} must implement canView and applyStatus.`,
       );
     }
-    if (handler.onLevelStarted !== undefined && typeof handler.onLevelStarted !== 'function') {
-      throw new TypeError(`Form handler ${handler.formCode}: onLevelStarted must be a function.`);
+    for (const hook of ['onLevelStarted', 'onInformation', 'decisionPage']) {
+      if (handler[hook] !== undefined && typeof handler[hook] !== 'function') {
+        throw new TypeError(`Form handler ${handler.formCode}: ${hook} must be a function.`);
+      }
     }
     if (handlers.has(handler.formCode)) {
       throw new Error(`A form handler for ${handler.formCode} is already registered.`);

@@ -135,15 +135,17 @@ export const SEGMENT_LABEL = Object.freeze({
 
 export const PREREQUISITE_LABEL = Object.freeze({
   ACTIVE_ASSIGNMENT: 'Active assignment',
+  LINE_MANAGER: 'Line managers',
   DEFAULT_ACCOUNT: 'Default expense account',
   PAYEE: 'Bank account',
 })
 export const CONTACT_LABEL = Object.freeze({
   HR: 'Contact HR',
   FINANCE: 'Contact Finance (Accounts Payable)',
+  ADMIN: 'Contact the Zamil administrator',
 })
 
-// The approval entries (STEP_…, INFO_…) are from before approvals moved to the workflow; they stay
+// The approval entries STEP_… are from before approvals moved to the workflow; they stay
 // so an old report's history can still be read.
 export const HISTORY_LABEL = Object.freeze({
   CREATED: 'Report created',
@@ -155,7 +157,8 @@ export const HISTORY_LABEL = Object.freeze({
   WITHDRAWN: 'Withdrawn by the claimant',
   CORRECTED: 'Reopened for correction',
   INFO_REQUESTED: 'More information requested',
-  INFO_REPLIED: 'Claimant replied',
+  INFO_REPLIED: 'Question answered',
+  INFO_WITHDRAWN: 'Question withdrawn',
   PURPOSE_CHANGED: 'Purpose changed',
   AUDIT_SELECTED: 'Selected for audit',
   AUDIT_RELEASED: 'Audit released, ready for payment',

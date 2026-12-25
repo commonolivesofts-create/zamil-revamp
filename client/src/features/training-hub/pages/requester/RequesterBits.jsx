@@ -69,6 +69,11 @@ export function RequestSections({ request: r, columns = 2, first = true }) {
         tone="mint"
       >
         <DetailFacts columns={columns} facts={sessionFacts(r.session)} />
+        {r.session.description && (
+          <div className="zrv-ir-detail-text">
+            <p className="th-rq-reason">{r.session.description}</p>
+          </div>
+        )}
         {r.session.status === 'CANCELLED' && (
           <p className="zrv-ir-detail-note th-rq-note--bad" role="note">
             This session was cancelled.

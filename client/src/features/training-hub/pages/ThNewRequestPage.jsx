@@ -39,6 +39,7 @@ import {
   useLookups,
   useSubmitRequest,
 } from './requester/requesterShared.js'
+import { bandLabel } from './catalog/sessionModel.js'
 import EmptyState from '@/components/feedback/EmptyState.jsx'
 import { emptyCopy } from '@/components/feedback/emptyStateCopy.js'
 
@@ -594,7 +595,12 @@ function SessionOption({ session: s, checked, onPick }) {
             <OrvexaIcon name="users" size={13} />
             {s.seatsLeft ? `${s.seatsLeft} of ${s.capacity} seats left` : 'Full · waitlist'}
           </span>
+          <span>
+            <OrvexaIcon name="gauge" size={13} />
+            Level {bandLabel(s)}
+          </span>
         </span>
+        {s.description && <span className="th-rq-session__about">{s.description}</span>}
         {issues.length > 0 && (
           <ul className="th-rq-issues">
             {issues.map((issue) => (

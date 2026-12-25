@@ -7,7 +7,8 @@
 //   4. the write privileges, when another schema owns the tables;
 //   5. the setup is loaded (options, audit rules, expense types, employees);
 //   6. the EXPENSE_HUB permissions and roles in Security Administration;
-//   7. the claim form is live in Workflow Manager V2, which approves the claims.
+//   7. the claim form is live in Workflow Manager V2, which approves the claims, and each of its
+//      e-mails has a template.
 // Exit code 0 when nothing fails; 1 when a check fails. Warnings never fail the run.
 import { pathToFileURL } from 'node:url';
 import oracledb from 'oracledb';
@@ -15,6 +16,7 @@ import { oracleErrorCode } from './lib/safeErrors.js';
 import { SCHEMA, ownerPrefix } from '../src/modules/expense-hub/data/oracle/schema.js';
 import { CLAIM_FORM_CODE } from '../src/modules/expense-hub/approvals/claimWorkflow.js';
 import { PERMISSIONS as P } from '../src/modules/expense-hub/shared/permissions.js';
+import { TEMPLATE_EVENTS } from '../src/modules/workflow-manager-v2/templates/templateModel.js';
 
 const MODULE_CODE = 'EXPENSE_HUB';
 const DDL = 'database-changes/20261224_expensehub_tables/01-migration.sql';
@@ -56,6 +58,11 @@ export const TRIGGERS = Object.freeze([
   'EH_SETUP_HISTORY_RO_TRG',
   'EH_EXPENSES_LOCK_TRG',
 ]);
+
+/** The e-mails of a claim. Its workflow has no FYI people and no time limits (reminders). */
+export const MAIL_EVENTS = Object.freeze(
+  TEMPLATE_EVENTS.filter((event) => !['FYI', 'REMINDER', 'ESCALATED'].includes(event)),
+);
 
 /** Tables the module cannot work without a first load of, and what loads them. */
 const SETUP = Object.freeze({
@@ -310,6 +317,24 @@ async function checkApprovals({ report, query }) {
       `form ${CLAIM_FORM_CODE} is ${form ? 'not live' : 'not registered'}: no claim can be submitted ` +
         '(scripts/expense-hub-workflow-setup.js)',
     );
+  }
+
+  const templates = await query(
+    `SELECT DISTINCT t.event_code
+       FROM xx_zrv_wf2_templates t
+       JOIN xx_zrv_wf2_template_versions v
+         ON v.template_id = t.template_id AND v.lifecycle_state = 'PUBLISHED'
+      WHERE t.is_active = 'Y' AND JSON_VALUE(v.config_json, '$.isGlobal') = 'true'`,
+  );
+  const covered = new Set(templates.map((row) => row.EVENT_CODE));
+  const silent = MAIL_EVENTS.filter((event) => !covered.has(event));
+  if (silent.length) {
+    report.warn(
+      `no published global e-mail template for ${silent.join(', ')}: claims send no e-mail then, ` +
+        'unless their workflow names a template of its own (Workflow Manager V2, E-mail templates)',
+    );
+  } else {
+    report.ok(`all ${MAIL_EVENTS.length} claim e-mails have a published global template`);
   }
 }
 

@@ -6,7 +6,7 @@ import { createTrainingHubStore, trainingHubTablePrefix } from '../data/training
 import { PERMISSIONS } from '../trainingHub.constants.js';
 import { forbidden, invalid, notFound, validation } from '../trainingHub.errors.js';
 import { requestCreateSchema } from '../validation/requests.validation.js';
-import { audit, can, notify, nowIso, systemClock, today } from './context.js';
+import { audit, can, directory, nameOf, notify, nowIso, systemClock, today } from './context.js';
 import { canViewRequest, createTrainingRequest, finalizeApprovedRequest } from './requests.js';
 
 const LOCKABLE = Object.freeze({ sessions: 'SESSIONS', requests: 'REQUESTS' });
@@ -138,7 +138,7 @@ export function createTrainingHubWorkflowV2({
         if (!session || session.statusCode !== 'SCHEDULED' || session.attendanceLockedAt) {
           throw invalid('This session can no longer accept approvals.');
         }
-        return finalizeApprovedRequest(ctx, request, session);
+        return finalizeApprovedRequest(ctx, request, session, { traineeTold: true });
       }
       if (status !== 'REJECTED' && status !== 'CANCELLED' && status !== 'WITHDRAWN') {
         throw invalid('Training requests do not support this decision.');
@@ -169,9 +169,16 @@ export function createTrainingHubWorkflowV2({
       );
       const message = rejected ? 'Training request rejected' : 'Training request withdrawn';
       await audit(ctx, message, 'REQUEST', request.requestNo ?? String(requestId));
-      await notify(ctx, request.personId, message, `/requests/${requestId}`);
-      if (request.createdBy !== request.personId) {
-        await notify(ctx, request.createdBy, message, `/requests/${requestId}`);
+      // Workflow Manager V2 tells the trainee (its requester) itself; whoever raised the request
+      // for them hears it only from here.
+      if (request.createdBy !== request.personId && request.createdBy !== ctx.actor) {
+        const who = nameOf(await directory(ctx), request.personId);
+        await notify(
+          ctx,
+          request.createdBy,
+          who ? `${message}: ${who}` : message,
+          `/requests/${requestId}`,
+        );
       }
     });
   }

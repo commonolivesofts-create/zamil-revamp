@@ -93,6 +93,17 @@ export function workflowDto(requests, { live, userId }) {
         rowVersion: open.rowVersion,
       },
       myTask: running && myTaskOf(running, userId),
+      question: running?.openRfi
+        ? {
+            rfiId: running.openRfi.rfiId,
+            rowVersion: running.openRfi.rowVersion,
+            text: running.openRfi.question,
+            askedBy: running.openRfi.askedByName,
+            askedTo: running.openRfi.askedToName,
+            askedAt: running.openRfi.askedAt,
+            canAnswer: String(running.openRfi.askedToUserId) === userId,
+          }
+        : null,
     },
   };
 }

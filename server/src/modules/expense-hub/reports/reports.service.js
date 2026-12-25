@@ -10,6 +10,7 @@ import { checkPrerequisites } from '../domain/prerequisites.js';
 import { riyadhDate } from '../lib/dates.js';
 import { EhError, fieldError } from '../expenseHub.errors.js';
 import { evaluateExpense } from '../expenses/context.js';
+import { informationOpen } from '../expenses/dto.js';
 import { reportDetail, reportSummary } from './dto.js';
 import { recalcTotals, renumberLines } from './workflow.js';
 
@@ -149,6 +150,7 @@ export class ReportService {
           advanceAppliedSar: parseSar(0),
           netPayableSar: parseSar(0),
           auditSelected: 'N',
+          infoRequested: 'N',
           submittedAt: null,
           approvedAt: null,
           releasedAt: null,
@@ -176,12 +178,19 @@ export class ReportService {
     });
   }
 
-  /** DRAFT only: the purpose and the lines. */
+  /** DRAFT: the purpose and the lines. While an approver's question is open: the purpose only. */
   update(personId, reportId, input) {
     return this.deps.data.withTransaction(async (r) => {
       const report = await this.own(r, personId, reportId);
       ReportService.assertVersion(report, input.version);
-      ReportService.assertStatus(report, 'DRAFT');
+      const questionOpen = informationOpen(report);
+      if (!questionOpen) ReportService.assertStatus(report, 'DRAFT');
+      if (questionOpen && input.expenseIds) {
+        throw new EhError(
+          'INVALID_STATE',
+          'Expenses cannot be added or removed while the report is with an approver. Withdraw it first.',
+        );
+      }
       let row = report;
       if (input.purpose !== report.purpose) {
         row = await r.reports.update(reportId, { purpose: input.purpose }, { actorId: personId });
@@ -358,7 +367,7 @@ export class ReportService {
       await transitionReport(r, reportId, 'PENDING_APPROVAL', personId, {
         action: 'SUBMITTED',
         at,
-        patch: { reportNumber, submittedAt: at, auditSelected: 'N' },
+        patch: { reportNumber, submittedAt: at, auditSelected: 'N', infoRequested: 'N' },
         detail: { reportNumber },
       });
       return workflow.submit(r, reportId, auth.userId);

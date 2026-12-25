@@ -93,7 +93,7 @@ const conn = {
 
 let failed = 0;
 for (const report of reports) {
-  // Diagnostics (fusion/bip/discovery): metadata and counts only, printed as they come.
+  // Diagnostics (fusion-reports/expense-hub/discovery): metadata and counts only, printed as they come.
   if (report.startsWith('EH_DISCOVER_')) {
     try {
       const { body: rows, raw } = await runBipReport(conn, report, {});

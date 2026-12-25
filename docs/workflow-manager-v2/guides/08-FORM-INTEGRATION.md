@@ -61,6 +61,30 @@ A handler may also act when an approval level starts, for example to run a check
 - `approverUserIds` are the approvers the level names, **before** any delegation, so a rule based on them cannot be avoided by delegating.
 - Like `applyStatus`, an error undoes the whole submission or decision.
 
+### Optional: `onInformation`
+
+Tells the form that an approver asked a question about the record, or that the question was answered or withdrawn. ExpenseHub uses it to let the claimant add a missing receipt without restarting the approval:
+
+```js
+  onInformation: async (connection, {
+    recordKey, instanceId, open, toRequester, answered, comment, actorUserId, actorEmployeeNumber,
+  }) => { /* … */ },
+```
+
+- `open` is true for a new question. When it is false, `answered` tells an answer from a withdrawn question.
+- `toRequester` is true when the question is for the person who submitted the record.
+- It runs in the same transaction as the question, so an error undoes it.
+
+### Optional: `decisionPage`
+
+Returns the page in the application where this approver must decide, or `null` for the normal request page:
+
+```js
+  decisionPage: async (connection, { userId, employeeNumber, recordKey }) => '/hr/my-module/audit/12',
+```
+
+The request page then shows a link to that page instead of its approve and reject buttons. It guides the approver; it is not a permission check, and the decision endpoint does not enforce it.
+
 Until a handler is registered, the form page's **Go live** stays unavailable.
 
 ## 2. Submit through V2 when the form is live
@@ -206,5 +230,6 @@ The administrator confirms this when switching the form on. The confirmation is 
 - [ ] Resubmit (if supported) sends `eventCode: 'RESUBMIT'`.
 - [ ] The form's detail page shows `timeline`.
 - [ ] If the handler has `onLevelStarted`, an error in it leaves the record as it was.
+- [ ] If the handler has `onInformation`, asking, answering and withdrawing a question each leave the record in the right state.
 - [ ] Legacy approval code disabled for this form when it is live.
 - [ ] Tested on TEST with the administrator: *Go live*, submit, and the request appears with the right first approver.

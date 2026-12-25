@@ -25,6 +25,7 @@ import {
   PHASE,
   bandLabel,
   deliveryLabel,
+  inPhase,
   scheduleLabel,
   seatsLabel,
   sessionFacts,
@@ -53,6 +54,8 @@ const INITIAL = Object.freeze({
   dateFrom: '',
   dateTo: '',
 })
+// Opens on the sessions still to finish; Reset shows them all.
+const OPENING = Object.freeze({ ...INITIAL, phase: 'current' })
 
 const fillOf = (s) => (s.capacity ? (s.seatsTaken ?? 0) / s.capacity : 0)
 
@@ -63,7 +66,7 @@ const createSource = () =>
       (!q.skillId || String(s.skillId) === q.skillId) &&
       (!q.type || s.sessionType === q.type) &&
       (!q.delivery || s.deliveryMode === q.delivery) &&
-      (!q.phase || sessionPhase(s, todayIso()) === q.phase) &&
+      inPhase(s, q.phase, todayIso()) &&
       overlaps(s.startDate, s.endDate, q.dateFrom, q.dateTo),
     searchText: (s) =>
       [s.title, s.skillName, s.trainerName, s.provider, s.location].filter(Boolean).join(' '),
@@ -138,7 +141,9 @@ function insight(source) {
   return [
     {
       key: 'months',
-      load: async ({ query, today, count, countIn }) => {
+      load: async ({ query: applied, omit, today, count, countIn }) => {
+        // The opening filter has no past sessions, so the months would be empty: count them all.
+        const query = applied.phase === 'current' ? omit(['phase']) : applied
         const months = monthRanges(today, MONTHS)
         const [all, ...counts] = await Promise.all([
           count(query),
@@ -298,7 +303,10 @@ function SessionsReport() {
         key: 'phase',
         label: 'Status',
         type: 'select',
-        options: PHASES.map((value) => ({ value, label: PHASE[value].label })),
+        options: [
+          { value: 'current', label: 'Upcoming and in progress' },
+          ...PHASES.map((value) => ({ value, label: PHASE[value].label })),
+        ],
       },
       { key: 'dateFrom', label: 'From', type: 'date' },
       { key: 'dateTo', label: 'To', type: 'date' },
@@ -323,7 +331,8 @@ function SessionsReport() {
             ? 'No sessions match. Clear the filters, or publish a new session.'
             : 'No sessions match these filters.'
         }
-        initial={INITIAL}
+        initial={OPENING}
+        resetQuery={INITIAL}
         fields={fields}
         validate={(draft) => ({
           dateTo:

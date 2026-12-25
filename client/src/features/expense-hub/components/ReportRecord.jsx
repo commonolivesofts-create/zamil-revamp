@@ -153,6 +153,18 @@ function Record({ report, layout, reload, onChanged, onGone }) {
       reload()
     }
   }
+  const { question } = report.workflow
+  const answer = async (text) => {
+    const outcome = await run(
+      () => requestActions.answer(question, text),
+      'Answer sent. The approver can now decide.',
+    )
+    // Refused: the question was answered or withdrawn meanwhile, so the page shows that instead.
+    if (outcome.status === 'failed') {
+      setDialog(null)
+      reload()
+    }
+  }
   const remove = async () => {
     const outcome = await action.run(() => claimsService.deleteReport(report.reportId), {
       success: 'Draft deleted. Its expenses are back in My expenses.',
@@ -175,8 +187,31 @@ function Record({ report, layout, reload, onChanged, onGone }) {
       )
     : []
 
+  const mayAnswer = question?.canAnswer && canOpen(WF2_PATHS.worklist)
   const notes = (
     <>
+      {question && (
+        <EhNote
+          icon="message-circle-question"
+          tone="warn"
+          title={
+            question.canAnswer
+              ? `${question.askedBy ?? 'An approver'} asks you`
+              : `${question.askedBy ?? 'An approver'} asked ${question.askedTo ?? 'a colleague'}`
+          }
+        >
+          <p>{question.text}</p>
+          {may.canCompleteLines && (
+            <p>
+              Until you answer you can add receipts and change the descriptions. Amounts, types and
+              dates stay as submitted.
+            </p>
+          )}
+          {question.canAnswer && !mayAnswer && (
+            <p>To answer you need access to My approvals. Ask your administrator for it.</p>
+          )}
+        </EhNote>
+      )}
       {back && (
         <EhNote
           icon={back.outcome === 'REJECTED' ? 'circle-x' : 'undo-2'}
@@ -300,6 +335,17 @@ function Record({ report, layout, reload, onChanged, onGone }) {
           {action.pending ? 'Working…' : 'Submit for approval'}
         </button>
       )}
+      {mayAnswer && (
+        <button
+          type="button"
+          className="zrv-ir-btn zrv-ir-btn--primary"
+          onClick={() => setDialog('answer')}
+          disabled={action.pending}
+        >
+          <OrvexaIcon name="send" size={16} />
+          Answer
+        </button>
+      )}
       {may.canCorrect && (
         <button
           type="button"
@@ -369,7 +415,7 @@ function Record({ report, layout, reload, onChanged, onGone }) {
     >
       <ReportLines
         lines={report.lines}
-        canOpen={may.canEdit}
+        canOpen={may.canEdit || may.canCompleteLines}
         busy={action.pending}
         onRemove={
           may.canEdit
@@ -464,6 +510,19 @@ function Record({ report, layout, reload, onChanged, onGone }) {
               `${plural(ids.length, 'expense')} added to the report.`,
             )
           }
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'answer' && (
+        <ReasonDialog
+          title="Answer the question"
+          description={`${question?.text ?? ''} You can answer once, so add missing receipts first.`}
+          label="Your answer"
+          max={1000}
+          required="Write your answer."
+          confirmLabel="Send answer"
+          action={action}
+          onConfirm={answer}
           onClose={() => setDialog(null)}
         />
       )}

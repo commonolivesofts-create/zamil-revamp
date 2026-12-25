@@ -34,7 +34,7 @@ export function hubAccess(effective) {
 }
 
 /** GET /me: the profile the web app builds its pages and menus from. */
-export function toMe(ctx, { devTools = false } = {}) {
+export function toMe(ctx, { devTools = false, managers = null } = {}) {
   const e = ctx.employee;
   return {
     user: {
@@ -45,7 +45,7 @@ export function toMe(ctx, { devTools = false } = {}) {
       businessUnit: e.businessUnit,
       jobName: e.jobName,
     },
-    prerequisites: checkPrerequisites(e),
+    prerequisites: checkPrerequisites(e, managers),
     permissions: [...ctx.permissions],
     businessUnits: ctx.businessUnits,
     devTools,

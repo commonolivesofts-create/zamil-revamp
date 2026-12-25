@@ -43,7 +43,12 @@ export const POLICY_RULES = Object.freeze([
   'TRIP',
   'DUPLICATE',
 ])
-export const PREREQUISITE_CODES = Object.freeze(['ACTIVE_ASSIGNMENT', 'DEFAULT_ACCOUNT', 'PAYEE'])
+export const PREREQUISITE_CODES = Object.freeze([
+  'ACTIVE_ASSIGNMENT',
+  'LINE_MANAGER',
+  'DEFAULT_ACCOUNT',
+  'PAYEE',
+])
 export const PAYABLES_QUEUES = Object.freeze(['READY', 'INVOICED', 'PAID', 'ERROR'])
 
 /** Icon names an expense type may use (named here so the bundled icon subset holds them). */

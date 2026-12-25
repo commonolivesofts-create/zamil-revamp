@@ -31,6 +31,9 @@ export const createRequestActions = (wf2 = wf2Service) =>
           rowVersion: task.rowVersion,
         }),
       ),
+    /** Answers an approver's question; `question`: report.workflow.question. */
+    answer: (question, answer) =>
+      inWords(wf2.answerInfo(question.rfiId, { answer, rowVersion: question.rowVersion })),
     /** Takes the claimant's own request back; `request`: report.workflow.current. */
     withdraw: (request, comment) =>
       inWords(wf2.cancelRequest(request.instanceId, { comment, rowVersion: request.rowVersion })),

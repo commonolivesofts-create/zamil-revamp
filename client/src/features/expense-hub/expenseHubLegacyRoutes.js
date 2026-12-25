@@ -6,7 +6,6 @@ import { EH_PATHS, EH_ROOT } from './expenseHubPaths.js'
 const moved = (path, to, routeId) => Object.freeze({ path: `${EH_ROOT}/${path}`, to, routeId })
 
 export const EH_MOVED = Object.freeze([
-  moved('approvals', '/workflow-manager-v2/worklist', 'wf2-worklist'),
   moved('setup/approval-rules', EH_PATHS.options, 'eh-setup-options'),
   moved('setup/roles', EH_PATHS.options, 'eh-setup-options'),
 ])

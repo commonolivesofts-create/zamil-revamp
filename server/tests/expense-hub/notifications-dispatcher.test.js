@@ -1,6 +1,7 @@
 // TRD §7 notification-dispatch and the FR-NTF-01 adapters (outbox, SMTP, Teams channel).
 import { describe, expect, it } from './support/spec.js';
 import { seededApp, testLogger as logger } from './support/test-utils.js';
+import { journey } from './support/workflow.js';
 import {
   MAX_ATTEMPTS,
   NotificationDispatcher,
@@ -123,6 +124,46 @@ describe('notification dispatch (TRD §7)', () => {
         url: 'http://x/admin/integrations',
       }),
     ]);
+  });
+});
+
+describe('claims ready to pay on the Teams channel (OQ-26 A)', () => {
+  const webhook = { notify: { transport: 'outbox', teamsWebhookUrl: 'https://teams.test/hook' } };
+  const dispatcherOf = (j, teams, transport = new Capture()) => ({
+    transport,
+    dispatcher: new NotificationDispatcher({ data: j.data, logger, transport, teams }),
+  });
+  const rowsOf = (j) => j.data.read((r) => r.notifications.listRecent(50));
+
+  it('posts an approved claim once, and e-mails nobody', async () => {
+    const j = await journey(undefined, { config: webhook });
+    const report = await j.ready('500');
+    const posts = [];
+    const { dispatcher, transport } = dispatcherOf(j, { post: async (p) => void posts.push(p) });
+    expect(await dispatcher.dispatchPending()).toEqual({ sent: 1, failed: 0, retrying: 0 });
+    expect(await dispatcher.dispatchPending()).toEqual({ sent: 0, failed: 0, retrying: 0 });
+    expect(posts).toEqual([
+      {
+        title: `Approved: ${report.reportNumber} (SAR 500.00)`,
+        text: 'Ready for payment in ExpenseHub.',
+        url: `http://localhost:7386/reports/${report.reportId}`,
+      },
+    ]);
+    expect(transport.sent).toEqual([]);
+  });
+
+  it('is tried again while Teams does not answer', async () => {
+    const j = await journey(undefined, { config: webhook });
+    await j.ready('500');
+    const down = dispatcherOf(j, { post: async () => Promise.reject(new Error('HTTP 503')) });
+    expect(await down.dispatcher.dispatchPending()).toMatchObject({ retrying: 1 });
+    expect((await rowsOf(j))[0]).toMatchObject({ status: 'QUEUED', errorText: 'HTTP 503' });
+  });
+
+  it('queues nothing without a webhook', async () => {
+    const j = await journey();
+    await j.ready('500');
+    expect(await rowsOf(j)).toEqual([]);
   });
 });
 

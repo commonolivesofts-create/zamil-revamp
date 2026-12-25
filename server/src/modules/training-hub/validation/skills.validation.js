@@ -68,5 +68,5 @@ export const jobMapBodySchema = Joi.object({
 });
 
 export const jobImportBodySchema = Joi.object({
-  jobNames: Joi.array().items(Joi.string().max(240)).max(MAX_IMPORT_JOBS),
+  jobNames: Joi.array().items(Joi.string().max(240).allow('')).max(MAX_IMPORT_JOBS),
 });

@@ -50,6 +50,33 @@ export async function transitionReport(repos, reportId, to, actorId, options = {
   return updated;
 }
 
+// ─── Locked lines (DB-06) ───────────────────────────────────────────────────
+
+/** Fields fixed once a report leaves DRAFT; the trigger EH_EXPENSES_LOCK_TRG refuses them too. */
+export const LOCKED_LINE_FIELDS = [
+  'amount',
+  'amountSar',
+  'currency',
+  'fxRate',
+  'quantity',
+  'typeId',
+  'expenseDate',
+  'reportId',
+];
+
+/** DB-06: amount, type and date of a line on a submitted report cannot change. */
+export function assertLineEditable(reportStatus, changedFields) {
+  if (reportStatus === null || reportStatus === 'DRAFT') return;
+  const fields = changedFields.filter((field) => LOCKED_LINE_FIELDS.includes(field));
+  if (fields.length > 0) {
+    throw new EhError(
+      'INVALID_STATE',
+      'This expense is on a submitted report. Withdraw the report to change its amount, type or date.',
+      { fields, status: reportStatus },
+    );
+  }
+}
+
 // ─── Segregation of duties ──────────────────────────────────────────────────
 
 const SOD_MESSAGES = {

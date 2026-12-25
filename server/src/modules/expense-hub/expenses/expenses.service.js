@@ -7,6 +7,7 @@ import { riyadhDate } from '../lib/dates.js';
 import { EhError, fieldError } from '../expenseHub.errors.js';
 import { recalcTotals } from '../reports/workflow.js';
 import { evaluateExpense } from './context.js';
+import { assertLineEditable } from '../domain/integrity.js';
 import { editMode } from './dto.js';
 
 export class ExpenseService {
@@ -152,7 +153,8 @@ export class ExpenseService {
   update(personId, expenseId, input) {
     return this.deps.data.withTransaction(async (r) => {
       const { expense: current, report } = await this.ownForUpdate(r, personId, expenseId);
-      if (editMode(report) === 'NONE') {
+      const mode = editMode(report);
+      if (mode === 'NONE') {
         throw new EhError(
           'INVALID_STATE',
           'This expense is on a submitted report and cannot be changed.',
@@ -162,9 +164,15 @@ export class ExpenseService {
       const e = await evaluateExpense(r, personId, input, { today: this.today(), expenseId });
       this.assertNoBlock(e);
       const next = this.fields(input, e);
+      if (mode === 'LIMITED') {
+        // What an auditor already approved or reduced stays as it is.
+        delete next.approvedAmountSar;
+        delete next.adjustmentReason;
+      }
       const changed = Object.keys(next).filter(
         (k) => JSON.stringify(next[k]) !== JSON.stringify(current[k]),
       );
+      assertLineEditable(report?.status ?? null, changed);
       const row = await r.expenses.update(expenseId, next, {
         actorId: personId,
         expectedVersion: input.version,

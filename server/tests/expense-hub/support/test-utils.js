@@ -13,6 +13,7 @@ import { seedDatabase } from '../../../src/modules/expense-hub/data/seed/index.j
 import { createExpenseHubRouter } from '../../../src/modules/expense-hub/expenseHub.routes.js';
 import { createExpenseHubServices } from '../../../src/modules/expense-hub/expenseHub.services.js';
 import { MockFusionClient } from '../../../src/modules/expense-hub/integrations/fusion/mock/client.js';
+import { createReadyForPaymentNotice } from '../../../src/modules/expense-hub/notifications/readyForPayment.js';
 import { AppError } from '../../../src/shared/errors/AppError.js';
 import { demoAuthorization } from './access.js';
 import { createClaimApprovals } from './claim-approvals.js';
@@ -130,7 +131,12 @@ export async function seededApp(options = {}) {
   await seedDatabase(data);
   const fusion = new MockFusionClient();
   const authorizationService = demoAuthorization(options.grants);
-  const approvals = createClaimApprovals({ data, clock: options.clock, authorizationService });
+  const approvals = createClaimApprovals({
+    data,
+    clock: options.clock,
+    authorizationService,
+    notifyReady: createReadyForPaymentNotice(config),
+  });
   await approvals.start();
   const services = createExpenseHubServices({
     config,
@@ -141,6 +147,7 @@ export async function seededApp(options = {}) {
     sleep: async () => {},
     workflowRuntime: options.withoutApprovals ? null : approvals.runtime,
     permissionHolders: authorizationService.permissionHolders,
+    managers: options.managers?.({ data, approvals }),
   });
   return {
     app: testApp({ config, data, services, grants: options.grants }),

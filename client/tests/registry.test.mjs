@@ -1096,7 +1096,14 @@ const ORIENTATION_ACTIVITIES_ROUTE = {
 }
 // Training Hub merged module (TrainingHub merge, Phase 2): React routes on /api/v1/training-hub
 // behind VITE_FEATURE_TRAINING_HUB_MODULE (unset in these tests, so not implemented).
-const th = (id, path, label, icon, permission = 'HUB:VIEW', extra = {}) => ({
+const th = (
+  id,
+  path,
+  label,
+  icon,
+  permission = 'HUB:VIEW',
+  { anyOf, listedWhen, ...extra } = {},
+) => ({
   id,
   path: `/hr/training-hub${path}`,
   label,
@@ -1104,10 +1111,16 @@ const th = (id, path, label, icon, permission = 'HUB:VIEW', extra = {}) => ({
   section: HR,
   subgroup: 'hr-training-hub',
   permission: `TRAINING_HUB.${permission}`,
+  ...(anyOf && { anyOf }),
+  ...(listedWhen && { listedWhen }),
   requiresMfa: false,
   implemented: false,
   enabledBy: { env: 'VITE_FEATURE_TRAINING_HUB_MODULE' },
   ...extra,
+})
+const thKeys = (...permissions) => permissions.map((key) => `TRAINING_HUB.${key}`)
+const listed = (fact, ...permissions) => ({
+  listedWhen: { anyOf: thKeys(...permissions), facts: [`trainingHub.${fact}`] },
 })
 const TRAINING_HUB_ROUTES = [
   th('th-dashboard', '', 'Training dashboard', 'layout-dashboard', 'HUB:VIEW', { exact: true }),
@@ -1122,14 +1135,65 @@ const TRAINING_HUB_ROUTES = [
   }),
   th('th-skills', '/skills', 'My skills', 'gauge'),
   th('th-assessments', '/assessments', 'My assessments', 'clipboard-check'),
-  th('th-approvals', '/approvals', 'Training approvals', 'inbox'),
-  th('th-team', '/team', 'Team skills', 'users'),
-  th('th-jsm', '/jsm', 'Job skill matrix', 'grid-3x3'),
-  th('th-attendance', '/attendance', 'Trainer: attendance', 'user-check'),
-  th('th-exams', '/exams', 'Trainer: exams', 'list-checks'),
+  th(
+    'th-approvals',
+    '/approvals',
+    'Training approvals',
+    'inbox',
+    'HUB:VIEW',
+    listed('approver', 'REQUESTS:VIEW', 'REQUESTS:MANAGE', 'DELEGATIONS:MANAGE'),
+  ),
+  th('th-team', '/team', 'Team skills', 'users', 'HUB:VIEW', listed('team', 'SKILLS:VIEW')),
+  th(
+    'th-jsm',
+    '/jsm',
+    'Job skill matrix',
+    'grid-3x3',
+    'HUB:VIEW',
+    listed(
+      'profileOwner',
+      'POSITIONS:MANAGE',
+      'POSITIONS:APPROVE',
+      'SKILLS:VIEW',
+      'SETUP:VIEW',
+      'SETUP:MANAGE',
+    ),
+  ),
+  th(
+    'th-attendance',
+    '/attendance',
+    'Trainer: attendance',
+    'user-check',
+    'HUB:VIEW',
+    listed('trainer', 'SESSIONS:MANAGE'),
+  ),
+  th(
+    'th-exams',
+    '/exams',
+    'Trainer: exams',
+    'list-checks',
+    'HUB:VIEW',
+    listed('trainer', 'SESSIONS:MANAGE'),
+  ),
   th('th-sessions', '/sessions', 'Training sessions', 'presentation', 'SESSIONS:MANAGE'),
-  th('th-setup', '/setup', 'Training setup', 'settings', 'SETUP:VIEW'),
-  th('th-reports', '/reports', 'Training reports', 'chart-column'),
+  // Any one of these opens Setup; its sections follow the permission held.
+  th('th-setup', '/setup', 'Training setup', 'settings', 'HUB:VIEW', {
+    anyOf: thKeys(
+      'SETUP:VIEW',
+      'SETUP:MANAGE',
+      'DIRECTORY:VIEW',
+      'INTEGRATION:VIEW',
+      'INTEGRATION:RUN',
+    ),
+  }),
+  th(
+    'th-reports',
+    '/reports',
+    'Training reports',
+    'chart-column',
+    'HUB:VIEW',
+    listed('team', 'REPORTS:VIEW'),
+  ),
   th('th-audit', '/audit', 'Training audit log', 'scroll-text', 'AUDIT:VIEW'),
 ]
 // Expense Hub merged module: React routes on /api/v1/expense-hub behind
@@ -1157,6 +1221,9 @@ const EXPENSE_HUB_ROUTES = [
   eh('eh-reports', '/reports', 'My expense reports', 'files', 'HUB:VIEW', { exact: true }),
   eh('eh-report', '/reports/:reportId', 'Expense report', 'file-text', 'HUB:VIEW', { nav: false }),
   eh('eh-status', '/status', 'Claim status', 'route', 'HUB:VIEW'),
+  eh('eh-approvals', '/approvals', 'Claims to approve', 'clipboard-check', 'HUB:VIEW', {
+    nav: false,
+  }),
   eh('eh-audit', '/audit', 'Expense audit', 'shield-check', 'AUDIT:MANAGE', { exact: true }),
   eh('eh-audit-report', '/audit/:reportId', 'Audit a report', 'shield-check', 'AUDIT:MANAGE', {
     nav: false,
@@ -2192,6 +2259,17 @@ test('definitions are validated: duplicates, unknown actions, references, groups
       () => buildRegistry([moduleWith([entry({ alsoRequires: ['OTHER:VIEW'] })])], GROUPS),
       /not a registered permission/,
     ],
+    [
+      () => buildRegistry([moduleWith([entry({ anyOf: ['OTHER:VIEW'] })])], GROUPS),
+      /anyOf .*not a registered permission/,
+    ],
+    [
+      () => buildRegistry([moduleWith([entry({ listedWhen: { anyOf: ['OTHER:VIEW'] } })])], GROUPS),
+      /listedWhen\.anyOf .*not a registered permission/,
+    ],
+    [() => moduleWith([entry({ anyOf: [] })]), /must not be empty/],
+    [() => moduleWith([entry({ listedWhen: {} })]), /listedWhen needs anyOf or facts/],
+    [() => moduleWith([entry({ listedWhen: { facts: ['Team'] } })]), /invalid listedWhen fact/],
     [() => buildRegistry([moduleWith([]), moduleWith([])], GROUPS), /duplicate module code/],
     [() => buildRegistry([{ code: 'RAW', resources: [] }], GROUPS), /defineModule/],
   ]

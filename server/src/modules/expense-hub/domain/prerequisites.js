@@ -1,5 +1,29 @@
-/** FR-SET-02: what an employee needs before a claim can be submitted and paid. */
-export function checkPrerequisites(employee) {
+function managerCheck({ ok, levels, problems, contact }) {
+  if (ok) {
+    return {
+      code: 'LINE_MANAGER',
+      ok: true,
+      message: levels ? 'Your line managers can approve' : 'No line-manager step for your claims',
+      contact: null,
+    };
+  }
+  const detail = problems.join(' ');
+  return {
+    code: 'LINE_MANAGER',
+    ok: false,
+    message: `Your line managers cannot approve a claim yet. ${detail}`,
+    detail,
+    contact,
+  };
+}
+
+/**
+ * FR-SET-02: what an employee needs before a claim can be submitted and paid.
+ * @param {object} employee
+ * @param {object|null} [managers] approvals/managerCheck.js; without it that check is left out
+ *   (on submission Workflow Manager V2 itself refuses a line that cannot approve)
+ */
+export function checkPrerequisites(employee, managers = null) {
   const checks = [
     employee.active === 'Y'
       ? {
@@ -14,6 +38,7 @@ export function checkPrerequisites(employee) {
           message: 'Your assignment is not active in Oracle HCM. Contact HR.',
           contact: 'HR',
         },
+    ...(managers ? [managerCheck(managers)] : []),
     employee.defaultExpenseAccount
       ? { code: 'DEFAULT_ACCOUNT', ok: true, message: 'Default expense account set', contact: null }
       : {

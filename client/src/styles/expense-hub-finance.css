@@ -72,7 +72,7 @@
 
 /* Overview: these lists have two or three cards, so the row is shared between them */
 @media (min-width: 1181px) {
-  .zrv-ir.zrv-hr--eh-ap-audits .zrv-ir-overview {
+  .zrv-ir:is(.zrv-hr--eh-ap-audits, .zrv-hr--eh-ap-approvals) .zrv-ir-overview {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
   }
   .zrv-ir.zrv-hr--eh-ap-fusion .zrv-ir-overview {
@@ -86,15 +86,16 @@
   }
 }
 @media (max-width: 1180px) and (min-width: 621px) {
-  .zrv-ir:is(.zrv-hr--eh-ap-audits, .zrv-hr--eh-ap-fusion) .zrv-ir-overview__slot:last-child {
+  .zrv-ir:is(.zrv-hr--eh-ap-audits, .zrv-hr--eh-ap-approvals, .zrv-hr--eh-ap-fusion)
+    .zrv-ir-overview__slot:last-child {
     grid-column: 1 / -1;
   }
 }
-.zrv-ir.zrv-hr--eh-ap-audits .zrv-ir-donut__legend {
+.zrv-ir:is(.zrv-hr--eh-ap-audits, .zrv-hr--eh-ap-approvals) .zrv-ir-donut__legend {
   grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
-.zrv-ir.zrv-hr--eh-ap-audits .zrv-ir-donut__item {
+.zrv-ir:is(.zrv-hr--eh-ap-audits, .zrv-hr--eh-ap-approvals) .zrv-ir-donut__item {
   grid-template-columns: 8px minmax(0, 1fr) auto;
 }
 /* The audit card is as tall as the reasons beside it: its tiles fill it */
@@ -136,7 +137,7 @@
 }
 /* An accountant on a phone gets the list sooner: the same counts are in the filters and the rows */
 @media (max-width: 620px) {
-  .zrv-hr--eh-ap-audits .zrv-ir-overview__slot:nth-child(n + 2) {
+  :is(.zrv-hr--eh-ap-audits, .zrv-hr--eh-ap-approvals) .zrv-ir-overview__slot:nth-child(n + 2) {
     display: none;
   }
   .zrv-hr--eh-ap-fusion .zrv-ir-donut__legend {

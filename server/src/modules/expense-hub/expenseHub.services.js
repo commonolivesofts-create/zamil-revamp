@@ -2,6 +2,7 @@
 // inject a mock Fusion client, a clock, a no-op sleep and a capturing mail transport).
 import path from 'node:path';
 import { createClaimWorkflow } from './approvals/claimWorkflow.js';
+import { WaitingService } from './approvals/waiting.service.js';
 import { AuditService } from './audit/audit.service.js';
 import { DashboardService } from './dashboards/dashboards.service.js';
 import { ExpenseService } from './expenses/expenses.service.js';
@@ -28,6 +29,7 @@ import { SetupService } from './setup/setup.service.js';
  * @param {object|null} [deps.workflowRuntime] Workflow Manager V2; null = claims cannot be submitted
  * @param {(keys: string[], options: { connection: object|null }) => Promise<object[]>}
  *   [deps.permissionHolders] who holds a permission, from Security Administration
+ * @param {object|null} [deps.managers] approvals/managerCheck.js; null = managers are not checked
  */
 export function createExpenseHubServices(deps) {
   const { config, data, logger } = deps;
@@ -77,9 +79,11 @@ export function createExpenseHubServices(deps) {
     jobs,
     receipts,
     workflow,
+    managers: deps.managers ?? null,
     setup: new SetupService({ data }),
     expenses: new ExpenseService({ data, clock, files }),
     reports: new ReportService({ data, clock, workflow }),
+    waiting: new WaitingService({ data, workflow }),
     audit: new AuditService({ data, clock, appBaseUrl, workflow }),
     payables: new PayablesService({ ...payablesDeps, jobs }),
     quickPays: new QuickPayService(payablesDeps),

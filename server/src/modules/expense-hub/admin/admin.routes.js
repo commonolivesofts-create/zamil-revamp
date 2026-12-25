@@ -84,6 +84,8 @@ export function adminRoutes(deps) {
   const router = Router();
   const runLimit = createRateLimiter(deps.runRateLimit ?? { max: 10, windowMs: 60_000 });
   const viewer = requirePermission(PERMISSIONS.SETUP_VIEW);
+  // Somebody who may change the setup reads the log too, as the client offers it.
+  const logReader = requirePermission(PERMISSIONS.SETUP_VIEW, PERMISSIONS.SETUP_MANAGE);
   const runner = requirePermission(PERMISSIONS.INTEGRATIONS_RUN);
 
   router.get(
@@ -129,7 +131,7 @@ export function adminRoutes(deps) {
     },
   );
 
-  router.get('/admin/integrations/log', viewer, async (req, res) => {
+  router.get('/admin/integrations/log', logReader, async (req, res) => {
     const query = integrationLogQuerySchema.parse(req.query);
     const rows = await data.read((r) =>
       r.integrationLog.list({

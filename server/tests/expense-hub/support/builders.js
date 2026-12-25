@@ -66,6 +66,7 @@ export function report(personId, overrides = {}) {
     advanceAppliedSar: ZERO_SAR,
     netPayableSar: ZERO_SAR,
     auditSelected: 'N',
+    infoRequested: 'N',
     submittedAt: null,
     approvedAt: null,
     releasedAt: null,

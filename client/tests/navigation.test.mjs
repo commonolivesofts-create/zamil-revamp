@@ -244,6 +244,7 @@ test('only pages backed by a working backend contract are implemented; no placeh
       'eh-reports',
       'eh-report',
       'eh-status',
+      'eh-approvals',
       'eh-audit',
       'eh-audit-report',
       'eh-payables',
@@ -610,7 +611,7 @@ test('the workspace dashboard uses real identity data and labels its demo conten
   // account is actually authorized to open.
   assert.match(dashboard, /resolveProfile\(user, status\)/)
   assert.match(dashboard, /authorizedNavigation\(access\)/)
-  assert.match(dashboard, /usePermissions\(\)/)
+  assert.match(dashboard, /useNavigationAccess\(\)/)
   assert.match(
     dashboard,
     /<HomeView[\s\S]*pages=\{pages\}[\s\S]*accessStatus=\{access\.status\}[\s\S]*onOpenPage=\{openPage\}/,

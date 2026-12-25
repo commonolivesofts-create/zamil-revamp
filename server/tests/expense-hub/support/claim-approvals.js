@@ -58,8 +58,14 @@ function toRow(entity, row, columns) {
  * @param {object} deps.data either data layer
  * @param {() => Date} [deps.clock]
  * @param {object} deps.authorizationService
+ * @param {Function|null} [deps.notifyReady]
  */
-export function createClaimApprovals({ data, clock = () => new Date(), authorizationService }) {
+export function createClaimApprovals({
+  data,
+  clock = () => new Date(),
+  authorizationService,
+  notifyReady = null,
+}) {
   const store = createAuthStore();
   store.state.rbac = { modules: [{ moduleCode: 'EXPENSE_HUB', isActive: true }] };
   const wf2 = installWf2(store);
@@ -141,6 +147,7 @@ export function createClaimApprovals({ data, clock = () => new Date(), authoriza
     clock,
     workflow: createClaimWorkflow(runtime),
     authorizationService,
+    notifyReady,
     accountOf: async (_connection, userId) =>
       data.read(async (r) => {
         const employee = await r.employees.getByPersonNumber(userId);
@@ -149,11 +156,16 @@ export function createClaimApprovals({ data, clock = () => new Date(), authoriza
   });
 
   const actor = (userId) => ({ userId, employeeNumber: userId });
+  const people = [];
 
   return {
     runtime,
     handlers,
     wf2,
+    service: approvals,
+    actor,
+    /** The employee master the engine resolves people from; a change applies at once. */
+    people,
 
     /** Accounts for the people of the store, then the form, mapping and workflow, live. */
     async start() {
@@ -162,7 +174,7 @@ export function createClaimApprovals({ data, clock = () => new Date(), authoriza
         store.addEmployee({ employeeNumber, fullName });
         store.addUser(employeeNumber, { userId: employeeNumber });
         const roles = rolesOf(employeeNumber);
-        wf2.addPerson({
+        const entry = {
           employeeNumber,
           fullName,
           personId,
@@ -170,7 +182,9 @@ export function createClaimApprovals({ data, clock = () => new Date(), authoriza
           userId: employeeNumber,
           roles: Object.keys(roles),
           roleUnits: roles,
-        });
+        };
+        people.push(entry);
+        wf2.addPerson(entry);
       }
       const publication = createPublication({ versions: repositories.versions });
       const { form } = await setUp(

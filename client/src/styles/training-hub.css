@@ -1547,6 +1547,15 @@ a.th-kpi:focus-visible {
   align-items: center;
   gap: 5px;
 }
+.th-rq-session__about {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 .zrv-hr-radio.th-rq-session--closed {
   --c: var(--muted);
   cursor: not-allowed;

@@ -147,6 +147,26 @@ export function createApprovalsService({
     }
   }
 
+  /** Where the form wants this step decided, or null for the request page (also after an error). */
+  async function decisionPageOf(c, instance, actor) {
+    const handler = resolveHandler(handlers, genericHandlers, instance.formCode);
+    if (!handler?.decisionPage) return null;
+    try {
+      const path = await handler.decisionPage(c, {
+        userId: actor.userId,
+        employeeNumber: actor.employeeNumber ?? null,
+        recordKey: instance.recordKey,
+      });
+      return typeof path === 'string' && /^\/(?![/\\])/.test(path) ? path : null;
+    } catch (error) {
+      logger.warn(
+        { err: error, formCode: instance.formCode },
+        'Workflow V2 decision page not resolved',
+      );
+      return null;
+    }
+  }
+
   /**
    * The viewer's monitoring and recovery rights. canMonitor/canRecover each take their own pooled
    * connection, so they are resolved BEFORE the caller takes one: acquiring a second connection
@@ -181,11 +201,15 @@ export function createApprovalsService({
         read(async (c) => {
           const instance = await repository.findRequest(c, instanceId);
           if (!instance) return null;
+          // A broken workflow is reported below, only to those who may see the request.
+          const design = await levelDesigns(c, instance).catch((error) => ({ error }));
+          const formAllowed = await formAllows(c, instance, actor);
+          const running = formAllowed && instance.status === 'IN_PROCESS';
           return {
             instance,
-            // A broken workflow is reported below, only to those who may see the request.
-            design: await levelDesigns(c, instance).catch((error) => ({ error })),
-            formAllowed: await formAllows(c, instance, actor),
+            design,
+            formAllowed,
+            decideOn: running ? await decisionPageOf(c, instance, actor) : null,
           };
         }),
         read((c) => repository.isParticipant(c, instanceId, actor.userId)),
@@ -203,6 +227,7 @@ export function createApprovalsService({
       instance,
       design: { config, levels },
       formAllowed,
+      decideOn,
     } = page;
     const openRfi = rfis.find((r) => r.status === 'OPEN') ?? null;
     const admin = rights.recover;
@@ -227,6 +252,7 @@ export function createApprovalsService({
           (a) => decisions.includes(a) || transfers.includes(a),
         ),
         onBehalfOfUserId: mine.onBehalfOfUserId,
+        decideOn,
         waitingForInformation: Boolean(openRfi),
         canRequestInfo:
           !openRfi && mine.allowedActions.includes('RFI') && design.actions.includes('RFI'),
@@ -324,6 +350,30 @@ export function createApprovalsService({
           comment: comment?.trim() || null,
         }),
     );
+
+  /** Tells the form that a question was asked, answered or withdrawn (optional hook). */
+  async function informForm(c, instance, actor, { open, answered = false, askedTo, comment }) {
+    if (!resolveHandler(handlers, genericHandlers, instance.formCode)?.onInformation) return;
+    await formStep(
+      instance,
+      {
+        status: instance.status,
+        actorUserId: actor.userId,
+        failure: 'The form could not record the question.',
+      },
+      (handler) =>
+        handler.onInformation(c, {
+          recordKey: instance.recordKey,
+          instanceId: instance.instanceId,
+          open,
+          answered,
+          toRequester: askedTo === instance.requesterUserId,
+          comment: comment?.trim() || null,
+          actorUserId: actor.userId,
+          actorEmployeeNumber: actor.employeeNumber ?? null,
+        }),
+    );
+  }
 
   async function recordingFailures(work) {
     try {
@@ -735,77 +785,87 @@ export function createApprovalsService({
   async function askInfo(actor, taskId, { toUserId, question, rowVersion }) {
     const stamp = clock().toISOString();
     const queued = [];
-    const instanceId = await write(async (c) => {
-      const { instance, task, stage, levels, openRfi } = await lockTask(c, taskId);
-      const target = toUserId ?? instance.requesterUserId;
-      const refusal = rfiRefusal({
-        task,
-        instance,
-        actorUserId: actor.userId,
-        design: designOf(levels, stage),
-        openRfi,
-        toUserId: target,
-        question,
-        rowVersion,
-      });
-      if (refusal) refuse(refusal, 'task');
-      if (!target || !(await delegations.findAccount(c, target))) {
-        throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [
-          {
-            field: 'toUserId',
-            message: 'Choose a current employee who has an active application account.',
-          },
-        ]);
-      }
-      let rfiId;
-      try {
-        rfiId = await repository.insertRfi(c, {
+    const instanceId = await recordingFailures(() =>
+      write(async (c) => {
+        const { instance, task, stage, levels, openRfi } = await lockTask(c, taskId);
+        const target = toUserId ?? instance.requesterUserId;
+        const refusal = rfiRefusal({
+          task,
+          instance,
+          actorUserId: actor.userId,
+          design: designOf(levels, stage),
+          openRfi,
+          toUserId: target,
+          question,
+          rowVersion,
+        });
+        if (refusal) refuse(refusal, 'task');
+        if (!target || !(await delegations.findAccount(c, target))) {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [
+            {
+              field: 'toUserId',
+              message: 'Choose a current employee who has an active application account.',
+            },
+          ]);
+        }
+        let rfiId;
+        try {
+          rfiId = await repository.insertRfi(c, {
+            instanceId: instance.instanceId,
+            taskId,
+            askedByUserId: actor.userId,
+            askedToUserId: target,
+            question: question.trim(),
+            at: stamp,
+          });
+        } catch (error) {
+          if (isUniqueViolation(error)) {
+            throw conflict(
+              'RFI_ALREADY_OPEN',
+              'A request for information is already open on this request.',
+            );
+          }
+          throw error;
+        }
+        await repository.insertAction(c, {
           instanceId: instance.instanceId,
+          stageId: stage.stageId,
           taskId,
-          askedByUserId: actor.userId,
-          askedToUserId: target,
-          question: question.trim(),
+          actionCode: 'RFI_REQUESTED',
+          actorUserId: actor.userId,
+          onBehalfOfUserId: task.onBehalfOfUserId,
+          toUserId: target,
+          comment: question.trim(),
           at: stamp,
         });
-      } catch (error) {
-        if (isUniqueViolation(error)) {
-          throw conflict(
-            'RFI_ALREADY_OPEN',
-            'A request for information is already open on this request.',
-          );
-        }
-        throw error;
-      }
-      await repository.insertAction(c, {
-        instanceId: instance.instanceId,
-        stageId: stage.stageId,
-        taskId,
-        actionCode: 'RFI_REQUESTED',
-        actorUserId: actor.userId,
-        onBehalfOfUserId: task.onBehalfOfUserId,
-        toUserId: target,
-        comment: question.trim(),
-        at: stamp,
-      });
-      queued.push(
-        ...(await mailer.enqueue(c, {
+        await informForm(c, instance, actor, { open: true, askedTo: target, comment: question });
+        await notifications.information(c, {
           instance,
-          event: 'RFI_REQUESTED',
-          key: `rfi:${rfiId}:requested`,
-          people: {
-            RFI_RECIPIENT: [{ userId: target }],
-            ACTOR: [{ userId: actor.userId }],
-            REQUESTER: requesterPeople(instance),
-          },
-          values: {
-            levelName: stage.levelName,
-            question: question.trim(),
-            actorName: await nameOf(c, actor.userId),
-          },
-        })),
-      );
-      return instance.instanceId;
-    });
+          stageId: stage.stageId,
+          rfiId,
+          recipientUserId: target,
+          eventCode: 'INFO_REQUESTED',
+        });
+        queued.push(
+          ...(await mailer.enqueue(c, {
+            instance,
+            event: 'RFI_REQUESTED',
+            key: `rfi:${rfiId}:requested`,
+            people: {
+              RFI_RECIPIENT: [{ userId: target }],
+              ACTOR: [{ userId: actor.userId }],
+              REQUESTER: requesterPeople(instance),
+            },
+            values: {
+              levelName: stage.levelName,
+              question: question.trim(),
+              actorName: await nameOf(c, actor.userId),
+            },
+          })),
+        );
+        return instance.instanceId;
+      }),
+    );
     await mailer.send(queued);
     return viewDetail(actor, instanceId);
   }
@@ -814,51 +874,65 @@ export function createApprovalsService({
   async function answerInfo(actor, rfiId, { answer, rowVersion }) {
     const stamp = clock().toISOString();
     const queued = [];
-    const instanceId = await write(async (c) => {
-      const peek = await repository.findRfi(c, rfiId);
-      if (!peek) throw notFound('Request for information');
-      const instance = await lockRequest(c, peek.instanceId);
-      const rfi = await repository.findRfi(c, rfiId);
-      const refusal = rfiAnswerRefusal({ rfi, actorUserId: actor.userId, answer, rowVersion });
-      if (refusal) refuse(refusal, 'request for information');
-      if (
-        !(await repository.answerRfi(c, rfiId, {
-          answer: answer.trim(),
-          actorUserId: actor.userId,
-          rowVersion: rfi.rowVersion,
-          at: stamp,
-        }))
-      ) {
-        throw stale('request for information');
-      }
-      await repository.insertAction(c, {
-        instanceId: instance.instanceId,
-        taskId: rfi.taskId,
-        actionCode: 'RFI_ANSWERED',
-        actorUserId: actor.userId,
-        toUserId: rfi.askedByUserId,
-        comment: answer.trim(),
-        at: stamp,
-      });
-      queued.push(
-        ...(await mailer.enqueue(c, {
-          instance,
-          event: 'RFI_ANSWERED',
-          key: `rfi:${rfiId}:answered`,
-          people: {
-            RFI_REQUESTER: [{ userId: rfi.askedByUserId }],
-            ACTOR: [{ userId: actor.userId }],
-            REQUESTER: requesterPeople(instance),
-          },
-          values: {
-            question: rfi.question,
+    const instanceId = await recordingFailures(() =>
+      write(async (c) => {
+        const peek = await repository.findRfi(c, rfiId);
+        if (!peek) throw notFound('Request for information');
+        const instance = await lockRequest(c, peek.instanceId);
+        const rfi = await repository.findRfi(c, rfiId);
+        const refusal = rfiAnswerRefusal({ rfi, actorUserId: actor.userId, answer, rowVersion });
+        if (refusal) refuse(refusal, 'request for information');
+        if (
+          !(await repository.answerRfi(c, rfiId, {
             answer: answer.trim(),
-            actorName: await nameOf(c, actor.userId),
-          },
-        })),
-      );
-      return instance.instanceId;
-    });
+            actorUserId: actor.userId,
+            rowVersion: rfi.rowVersion,
+            at: stamp,
+          }))
+        ) {
+          throw stale('request for information');
+        }
+        await repository.insertAction(c, {
+          instanceId: instance.instanceId,
+          taskId: rfi.taskId,
+          actionCode: 'RFI_ANSWERED',
+          actorUserId: actor.userId,
+          toUserId: rfi.askedByUserId,
+          comment: answer.trim(),
+          at: stamp,
+        });
+        await informForm(c, instance, actor, {
+          open: false,
+          answered: true,
+          askedTo: rfi.askedToUserId,
+          comment: answer,
+        });
+        await notifications.information(c, {
+          instance,
+          rfiId,
+          recipientUserId: rfi.askedByUserId,
+          eventCode: 'INFO_ANSWERED',
+        });
+        queued.push(
+          ...(await mailer.enqueue(c, {
+            instance,
+            event: 'RFI_ANSWERED',
+            key: `rfi:${rfiId}:answered`,
+            people: {
+              RFI_REQUESTER: [{ userId: rfi.askedByUserId }],
+              ACTOR: [{ userId: actor.userId }],
+              REQUESTER: requesterPeople(instance),
+            },
+            values: {
+              question: rfi.question,
+              answer: answer.trim(),
+              actorName: await nameOf(c, actor.userId),
+            },
+          })),
+        );
+        return instance.instanceId;
+      }),
+    );
     await mailer.send(queued);
     return viewDetail(actor, instanceId);
   }
@@ -867,27 +941,30 @@ export function createApprovalsService({
   async function cancelInfo(actor, rfiId, { rowVersion, comment = null }) {
     const stamp = clock().toISOString();
     const asAdmin = await canRecover(actor);
-    const instanceId = await write(async (c) => {
-      const peek = await repository.findRfi(c, rfiId);
-      if (!peek) throw notFound('Request for information');
-      const instance = await lockRequest(c, peek.instanceId);
-      const rfi = await repository.findRfi(c, rfiId);
-      const refusal = rfiCancelRefusal({ rfi, actorUserId: actor.userId, asAdmin, rowVersion });
-      if (refusal) refuse(refusal, 'request for information');
-      if (!(await repository.cancelRfi(c, rfiId, { rowVersion: rfi.rowVersion }))) {
-        throw stale('request for information');
-      }
-      await repository.insertAction(c, {
-        instanceId: instance.instanceId,
-        taskId: rfi.taskId,
-        actionCode: 'RFI_WITHDRAWN',
-        actorUserId: actor.userId,
-        toUserId: rfi.askedToUserId,
-        comment: comment?.trim() || null,
-        at: stamp,
-      });
-      return instance.instanceId;
-    });
+    const instanceId = await recordingFailures(() =>
+      write(async (c) => {
+        const peek = await repository.findRfi(c, rfiId);
+        if (!peek) throw notFound('Request for information');
+        const instance = await lockRequest(c, peek.instanceId);
+        const rfi = await repository.findRfi(c, rfiId);
+        const refusal = rfiCancelRefusal({ rfi, actorUserId: actor.userId, asAdmin, rowVersion });
+        if (refusal) refuse(refusal, 'request for information');
+        if (!(await repository.cancelRfi(c, rfiId, { rowVersion: rfi.rowVersion }))) {
+          throw stale('request for information');
+        }
+        await repository.insertAction(c, {
+          instanceId: instance.instanceId,
+          taskId: rfi.taskId,
+          actionCode: 'RFI_WITHDRAWN',
+          actorUserId: actor.userId,
+          toUserId: rfi.askedToUserId,
+          comment: comment?.trim() || null,
+          at: stamp,
+        });
+        await informForm(c, instance, actor, { open: false, askedTo: rfi.askedToUserId, comment });
+        return instance.instanceId;
+      }),
+    );
     return viewDetail(actor, instanceId);
   }
 

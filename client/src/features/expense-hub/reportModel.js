@@ -29,3 +29,9 @@ export const stillToDecide = ({ approvers, decisions }) => {
   const decided = new Set(decisions.map(({ name }) => name))
   return approvers.filter((name) => !decided.has(name))
 }
+
+/** The expenses of a claim with a policy warning, a block or no receipt although one is needed. */
+export const flaggedLines = (lines) =>
+  lines.filter(
+    (line) => line.violations.length > 0 || (line.receiptRequired && !line.receiptAttached),
+  )

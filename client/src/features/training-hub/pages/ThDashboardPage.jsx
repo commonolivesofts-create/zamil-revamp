@@ -65,6 +65,10 @@ const firstName = (name) => {
   return (given ?? last).trim().split(/\s+/)[0] || 'there'
 }
 
+// How many rows the skill and request cards show; each card links to the full list.
+const TOP_GAPS = 6
+const RECENT_REQUESTS = 5
+
 function Dashboard() {
   const { me, reloadMe } = useTrainingHub()
   const today = todayIso()
@@ -208,6 +212,17 @@ function Dashboard() {
         }
       />
 
+      {me.delegatedTo && (
+        <div className="td-notice" role="note">
+          <OrvexaIcon name="repeat-2" size={18} />
+          <p>
+            Your approvals are delegated to <b>{me.delegatedTo.name}</b> until{' '}
+            {fmtDateY(me.delegatedTo.until)}.
+          </p>
+          <Link to={TH_PATHS.approvals}>See approvals</Link>
+        </div>
+      )}
+
       {initialLoading ? (
         <BentoSkeleton spans={['7', '5', '4', '4', '4']} label="Loading your training dashboard" />
       ) : (
@@ -297,7 +312,7 @@ function SkillsCard({ me, resource, summary, readiness, skillName }) {
                 </ul>
               ) : summary.gaps.length ? (
                 <ul className="th-hx-gaps">
-                  {summary.gaps.slice(0, 5).map((g) => {
+                  {summary.gaps.slice(0, TOP_GAPS).map((g) => {
                     const name = skillName(g.skillId) ?? `Skill ${g.skillId}`
                     return (
                       <li key={g.skillId}>
@@ -381,7 +396,7 @@ function RequestsCard({ resource, requests }) {
           </div>
           <SegmentBar label="By status" parts={requestMix(requests)} />
           <ul className="th-hx-list" aria-label="Recent requests">
-            {(requests ?? []).slice(0, 3).map((r) => (
+            {(requests ?? []).slice(0, RECENT_REQUESTS).map((r) => (
               <li key={r.id}>
                 <Link className="th-hx-list__row" to={TH_PATHS.request(r.id)}>
                   <span className="th-hx-list__main">

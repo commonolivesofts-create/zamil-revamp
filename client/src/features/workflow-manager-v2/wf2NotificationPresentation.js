@@ -23,6 +23,18 @@ const EVENTS = Object.freeze({
     description: () => 'The workflow request was returned for correction.',
     action: 'View workflow',
   },
+  INFO_REQUESTED: {
+    title: 'A question for you',
+    icon: 'message-circle-question',
+    description: () => 'An approver needs information from you before deciding.',
+    action: 'Answer',
+  },
+  INFO_ANSWERED: {
+    title: 'Your question was answered',
+    icon: 'message-circle-question',
+    description: () => 'You can read the answer and decide.',
+    action: 'Review request',
+  },
   CANCELLED: {
     title: 'Request cancelled',
     icon: 'ban',
@@ -66,7 +78,10 @@ export function notificationEvent(eventCode) {
 }
 
 export function notificationSummary(notification = {}) {
-  return [notification.formName, notification.reference].filter(Boolean).join(' · ') || 'Workflow request'
+  return (
+    [notification.formName, notification.reference].filter(Boolean).join(' · ') ||
+    'Workflow request'
+  )
 }
 
 export function notificationDetailsLabel(notification = {}) {

@@ -428,6 +428,9 @@ export const EhExpenseEntryPage = lazy(
 export const EhReportsPage = lazy(() => import('@/features/expense-hub/pages/EhReportsPage.jsx'))
 export const EhReportPage = lazy(() => import('@/features/expense-hub/pages/EhReportPage.jsx'))
 export const EhStatusPage = lazy(() => import('@/features/expense-hub/pages/EhStatusPage.jsx'))
+export const EhApprovalsPage = lazy(
+  () => import('@/features/expense-hub/pages/EhApprovalsPage.jsx'),
+)
 export const EhAuditPage = lazy(() => import('@/features/expense-hub/pages/EhAuditPage.jsx'))
 export const EhAuditReportPage = lazy(
   () => import('@/features/expense-hub/pages/EhAuditReportPage.jsx'),

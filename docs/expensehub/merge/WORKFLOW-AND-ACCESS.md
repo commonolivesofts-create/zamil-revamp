@@ -31,6 +31,20 @@ Audit rules (which claims need a full audit) stay: they are policy, not approval
 | `REJECTED` | → `REJECTED` (audit outcome `REJECTED` when in audit); the claimant presses Correct → `DRAFT` |
 | `RETURNED`, `WITHDRAWN`, `CANCELLED` | → `DRAFT` |
 
+**Questions.** While a WF2 question to the claimant is open (`EH_REPORTS.INFO_REQUESTED = 'Y'`), the
+claimant may add receipts and change texts on the submitted claim. Amount, currency, quantity, type
+and date stay locked. The approval does not start again. The flag is cleared by the answer, by
+withdrawing the question, and when the claim returns to `DRAFT`.
+
+**Deciding.** The WF2 request page shows the claim's lines, receipts and policy warnings beside the
+decision. A claim in `PENDING_AUDIT` is decided on the audit page: an auditor gets a link to it there.
+
+**Line managers.** The readiness page and the claimant's notices tell in advance when a manager on
+the route has left or has no active account. WF2 still does the refusing at submission.
+
+**Teams.** A claim that becomes `READY_FOR_PAYMENT` by approval is posted once to the Finance channel
+when `EXPENSE_HUB_TEAMS_WEBHOOK_URL` is set and the jobs run.
+
 Submit runs in ExpenseHub's own transaction: `POST /expense-hub/reports/:id/submit` validates policy,
 totals and number, sets `PENDING_APPROVAL`, then calls `workflowRuntime.submit(connection, …)` with
 `eventCode` `RESUBMIT` when the latest WF2 cycle is `REJECTED`, otherwise `SUBMIT`; after commit
@@ -86,10 +100,11 @@ New permission `EXPENSE_HUB.AUDIT:MANAGE` (resource `AUDIT`, name "Expense audit
 
 `GET /me` → `{ user, prerequisites, permissions: [keys], businessUnits: { [permission key]: ['AAP', …] }, devTools }`.
 `businessUnits` lists the units each held permission covers; no `roles`, no `capabilities`. The
-line-manager prerequisite is gone (WF2 resolves managers and explains a missing one).
+line-manager prerequisite asks WF2's own resolver (see "Line managers" above).
 
-Report summary: `currentStep` and `infoRequested` are replaced by
-`waitingOn: null | { levelName, approvers: [names], since }`.
+Report summary: `currentStep` is replaced by
+`waitingOn: null | { levelName, approvers: [names], since }`; `infoRequested` stays (a question to
+the claimant is open).
 
 Report detail: `steps` is replaced by
 
@@ -101,8 +116,9 @@ workflow: {
                           approvers: [names], decisions: [ { name, outcome, at, comment } ] } ] } ],   // newest first
   current: null | { instanceId, status, rowVersion },          // IN_PROCESS or RETURNED
   myTask: null | { taskId, rowVersion, instanceId, levelName, isLast },
+  question: null | { rfiId, rowVersion, text, askedBy, askedTo, askedAt, canAnswer },   // the open one
 }
-permissions: { canEdit, canEditPurpose, canSubmit, canDelete, canCorrect, canWithdraw, canAudit }
+permissions: { canEdit, canCompleteLines, canEditPurpose, canSubmit, canDelete, canCorrect, canWithdraw, canAudit }
 ```
 
 `canWithdraw` = own claim with a `current` request. `canAudit` = `PENDING_AUDIT`, not own,
@@ -115,6 +131,11 @@ existing fields plus `waitingOn` and `mine: boolean` (the caller holds the open 
 The client decides through WF2's own endpoints: release / reject =
 `POST /workflow-v2/tasks/:taskId/decision` with `{ action: 'APPROVE' | 'REJECT', comment, rowVersion }`;
 withdraw = `POST /workflow-v2/requests/:instanceId/cancel` with `{ comment, rowVersion }`.
+
+`GET /approvals/waiting` (needs `HUB:VIEW`) → the caller's own open tasks, for the page "Claims to
+approve" (`/hr/expense-hub/approvals`) and the approver card on the dashboard:
+`{ items: [ { taskId, rowVersion, instanceId, levelName, assignedAt, dueAt, reportId, reportNumber, purpose, claimantName, businessUnit, lineCount, totalSar, netPayableSar, submittedAt, flags, isAudit, canAudit } ], summary: { count, amountSar, oldestAt, flagged, infoRequested, audits } }`.
+It is a reading list only: decisions still go through WF2. Never the caller's own claims.
 
 `GET /setup/*` loses `approval-rules`, `role-assignments`, `bu-scope`. `GET /dashboards/approver` is gone.
 

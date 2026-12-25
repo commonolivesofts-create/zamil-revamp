@@ -163,6 +163,7 @@ export const SCHEMA = Object.freeze({
     advanceAppliedSar: 'sar',
     netPayableSar: 'sar',
     auditSelected: 'str',
+    infoRequested: 'str',
     submittedAt: 'ts',
     approvedAt: 'ts',
     releasedAt: 'ts',

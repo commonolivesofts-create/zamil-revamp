@@ -26,7 +26,7 @@ const ORACLE_TYPES = {
   clob: ['CLOB'],
 };
 /** Columns the server neither reads nor writes: they need a default. */
-const UNUSED = { EH_REPORTS: ['INFO_REQUESTED'] };
+const UNUSED = {};
 const SCALE = { sar: 2, dec4: 4, dec8: 8 };
 
 const methodsOf = (repo) => {

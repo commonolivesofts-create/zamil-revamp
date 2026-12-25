@@ -100,6 +100,15 @@ export default defineModule({
           icon: 'route',
           order: 708,
         }),
+        // Not in the menu: most people approve nothing. The dashboard links here when claims wait.
+        page({
+          id: 'eh-approvals',
+          path: '/hr/expense-hub/approvals',
+          title: 'Claims to approve',
+          icon: 'clipboard-check',
+          order: 709,
+          hidden: true,
+        }),
       ],
     },
     {

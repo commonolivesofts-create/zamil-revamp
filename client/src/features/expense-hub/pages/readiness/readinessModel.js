@@ -7,6 +7,10 @@ export const MISSING = Object.freeze({
     reason: 'The assignment is not active in Oracle HCM.',
     fix: 'HR activates the assignment in Oracle HCM.',
   },
+  LINE_MANAGER: {
+    reason: 'A line manager is missing, has left or has no Zamil account.',
+    fix: 'HR corrects the supervisor in Oracle HCM; an administrator activates the manager’s Zamil account in Security Administration.',
+  },
   DEFAULT_ACCOUNT: {
     reason: 'No default expense account in Oracle HCM.',
     fix: 'HR sets the default expense account on the assignment in Oracle HCM.',
@@ -20,10 +24,9 @@ export const MISSING = Object.freeze({
 export const contactOf = (check) => CONTACT_LABEL[check.contact]?.replace(/^Contact /, '') ?? ''
 export const checkOf = (row, code) => row.checks.find((check) => check.code === code)
 export const missingOf = (row) => row.checks.filter((check) => !check.ok)
-export const missingText = (row) =>
-  missingOf(row)
-    .map((check) => MISSING[check.code]?.reason ?? check.message)
-    .join(' ')
+/** What is wrong: the server's own words when it names the people. */
+export const reasonOf = (check) => check.detail ?? MISSING[check.code]?.reason ?? check.message
+export const missingText = (row) => missingOf(row).map(reasonOf).join(' ')
 
 export const matchReadiness = (row, { businessUnit, status, missing }) =>
   (!businessUnit || row.businessUnit === businessUnit) &&
@@ -36,10 +39,7 @@ export const readinessText = (row) =>
     row.personNumber,
     row.jobName,
     row.businessUnit,
-    ...missingOf(row).flatMap((check) => [
-      PREREQUISITE_LABEL[check.code],
-      MISSING[check.code]?.reason,
-    ]),
+    ...missingOf(row).flatMap((check) => [PREREQUISITE_LABEL[check.code], reasonOf(check)]),
   ].join(' ')
 
 /** How many of `rows` miss each requirement. */

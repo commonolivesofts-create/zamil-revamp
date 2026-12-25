@@ -5,6 +5,7 @@ import { createSqliteOracle } from './support/sqlite-oracle.js';
 import { PERMISSIONS } from '../../src/modules/expense-hub/shared/index.js';
 import { SETUP_ROWS, seedLiveSetup } from '../../src/modules/expense-hub/data/seed/live.js';
 import {
+  MAIL_EVENTS,
   ROLES as EXPECTED_ROLES,
   TRIGGERS,
   assertReadOnly,
@@ -35,6 +36,7 @@ function fakeConnection({
   total = 5,
   roles = ROLES,
   form = [LIVE],
+  mailEvents = MAIL_EVENTS,
 } = {}) {
   const statements = [];
   return {
@@ -61,6 +63,9 @@ function fakeConnection({
       if (/all_tab_privs/.test(sql)) return { rows: grants };
       if (/COUNT\(\*\)/.test(sql)) return { rows: [{ TOTAL: total }] };
       if (/xx_zrv_wf2_forms/.test(sql)) return { rows: form };
+      if (/xx_zrv_wf2_templates/.test(sql)) {
+        return { rows: mailEvents.map((event) => ({ EVENT_CODE: event })) };
+      }
       if (/xx_zrv_roles/.test(sql)) return { rows: roles };
       if (/xx_zrv_permissions/.test(sql)) {
         return { rows: Object.values(PERMISSIONS).map((key) => ({ PERM_KEY: key, ACTIVE: 1 })) };
@@ -138,6 +143,14 @@ describe('expense-hub preflight', () => {
     expect(missing.text).toMatch(/form EXPENSE_CLAIM is not registered: no claim can be submitted/);
     const off = await preflight(fakeConnection({ form: [{ ...LIVE, RUNTIME_ENABLED: 'N' }] }));
     expect(off.text).toMatch(/form EXPENSE_CLAIM is not live/);
+  });
+
+  it('names the claim e-mails nobody would receive', async () => {
+    const { result, text } = await preflight(
+      fakeConnection({ mailEvents: MAIL_EVENTS.filter((event) => event !== 'APPROVED') }),
+    );
+    expect([result.failed, result.warned]).toEqual([0, 1]);
+    expect(text).toMatch(/no published global e-mail template for APPROVED:/);
   });
 
   it('refuses anything but a single SELECT', () => {

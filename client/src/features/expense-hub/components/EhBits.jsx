@@ -26,6 +26,10 @@ export const StatusPill = ({ status }) => (
   <EhPill tone={REPORT_STATUS_TONE[status]}>{REPORT_STATUS_LABEL[status] ?? status}</EhPill>
 )
 
+/** Beside the status while an approver waits for the claimant's answer. */
+export const QuestionPill = ({ report }) =>
+  report.infoRequested ? <EhPill tone="warn">Question for you</EhPill> : null
+
 /** Overall result of the policy checks. */
 export const LevelPill = ({ level }) => (
   <EhPill tone={LEVEL_TONE[level]}>{LEVEL_LABEL[level] ?? level}</EhPill>

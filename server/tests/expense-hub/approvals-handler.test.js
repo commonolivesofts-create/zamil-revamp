@@ -240,7 +240,7 @@ describe('without Workflow Manager V2', () => {
       {
         status: 'DRAFT',
         waitingOn: null,
-        workflow: { live: false, cycles: [], current: null, myTask: null },
+        workflow: { live: false, cycles: [], current: null, myTask: null, question: null },
       },
     );
   });

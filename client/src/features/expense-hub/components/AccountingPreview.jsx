@@ -63,6 +63,9 @@ export default function AccountingPreview({ reportId, version }) {
               </tr>
             </tfoot>
           </table>
+          <p className="eh-quiet">
+            Preview: Oracle Fusion creates the accounting. Nothing is posted.
+          </p>
         </div>
       )}
     </ResourceState>

@@ -7,6 +7,7 @@ import { Router } from 'express';
 import { createRequireCsrfToken } from '../../middleware/csrf.js';
 import { sendSuccess } from '../../shared/responses/apiResponse.js';
 import { adminRoutes } from './admin/admin.routes.js';
+import { approvalRoutes } from './approvals/approvals.routes.js';
 import { auditRoutes } from './audit/audit.routes.js';
 import { toMe } from './auth/context.js';
 import { dashboardRoutes } from './dashboards/dashboards.routes.js';
@@ -38,6 +39,13 @@ export function createExpenseHubRouter({
     authenticate,
     createRequireCsrfToken({ auditService }),
     authorize('EXPENSE_HUB.HUB', 'VIEW'),
+  );
+  // Read beside the profile, not after it: /me is the first call of every page.
+  router.get('/me', (_req, _res, next) => {
+    void s.managers?.load();
+    next();
+  });
+  router.use(
     createExpenseHubActor({
       data,
       authorizationService,
@@ -45,15 +53,19 @@ export function createExpenseHubRouter({
     }),
   );
 
-  router.get('/me', (req, res) =>
-    sendSuccess(res, toMe(req.expenseHub, { devTools: config.devTools })),
-  );
+  router.get('/me', async (req, res) => {
+    const { employee } = req.expenseHub;
+    const lines = await s.managers?.check([employee]);
+    const managers = lines?.get(employee.personNumber);
+    sendSuccess(res, toMe(req.expenseHub, { devTools: config.devTools, managers }));
+  });
   router.use(refRoutes({ data }));
   router.use(receiptRoutes({ config, data, receipts: s.receipts, workflow: s.workflow }));
   router.use(expenseRoutes({ data, expenses: s.expenses }));
   router.use(reportRoutes({ data, reports: s.reports }));
+  router.use(approvalRoutes({ waiting: s.waiting }));
   router.use(auditRoutes({ audit: s.audit, reports: s.reports }));
-  router.use(setupRoutes({ data, setup: s.setup }));
+  router.use(setupRoutes({ data, setup: s.setup, managers: s.managers }));
   router.use(
     adminRoutes({
       config,
