@@ -24,7 +24,7 @@ legacy form code `1019`). Analysis:
 | Data mapping | id 111 v1 published — main `XXPZ_OT_REQ_HEADER`, key `HEADER_ID` (attested); lookup `requesterEmployee` = `XX_DIGI_EMP_MASTER` on `ATTRIBUTE4` → `USER_ID` (optional) |
 | Workflow | id 70 `OVERTIME_REQUISITION_APPROVAL` v1 published (ADVANCED), six routes |
 | Emails | `OTR_SUBMITTED`, `OTR_TASK_ASSIGNED`, `OTR_REJECTED`, `OTR_APPROVED` (template ids 109–112) + shared RFI/FYI/reminder |
-| Go live | **Off** — blocked only by `NO_FORM_PERMISSION` (RBAC resource not registered yet) |
+| Go live | **On** (TEST, 2026-12-25) after the RBAC resource was registered; rolled-back trial submit of draft 3404 started the approval |
 
 ### Mapped fields
 
