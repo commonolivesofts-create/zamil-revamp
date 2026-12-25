@@ -23,7 +23,7 @@
         "employees": [
           {
             "employeeNumber": "2172",
-            "fullName": "SAYYED, ZAID",
+            "fullName": "TEST, EMPLOYEE",
             "emailAddress": "zaid.sayyed@zamilplastic.com",
             "jobTitle": "IT supervisor",
             "department": "IT Department",
@@ -52,7 +52,7 @@
         "employees": [
           {
             "employeeNumber": "2172",
-            "fullName": "SAYYED, ZAID",
+            "fullName": "TEST, EMPLOYEE",
             "emailAddress": "zaid.sayyed@zamilplastic.com",
             "jobTitle": "IT supervisor",
             "department": "IT Department",
@@ -110,7 +110,7 @@
             "sentAt": "2026-12-24T06:43:11.000Z",
             "senderEmployeeNumber": "1190",
             "senderFullName": "AL ESSA, SAAD",
-            "senderEmail": "saad.alessa@zamilplastic.com"
+            "senderEmail": "masked.sender@zamilplastic.com"
           },
           {
             "wishId": "8",
@@ -128,7 +128,7 @@
             "sentAt": "2026-12-23T04:20:17.000Z",
             "senderEmployeeNumber": "1190",
             "senderFullName": "AL ESSA, SAAD",
-            "senderEmail": "saad.alessa@zamilplastic.com"
+            "senderEmail": "masked.sender@zamilplastic.com"
           },
           {
             "wishId": "3",

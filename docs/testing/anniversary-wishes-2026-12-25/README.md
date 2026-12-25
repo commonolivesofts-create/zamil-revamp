@@ -5,9 +5,9 @@
 The TEST database already had the anniversary data, and the backend anniversary query already found it:
 
 - Business date (Asia/Riyadh): **2026-12-25**
-- Employee `2172` (`SAYYED, ZAID`) `JOINING_DATE` = **2016-12-25** (Riyadh). The existing
+- Employee `2172` (`TEST, EMPLOYEE`) `JOINING_DATE` = **2016-12-25** (Riyadh). The existing
   `findEmployeesWithAnniversary` query returned Zaid; the birthday query returned no rows.
-- `ANNIV_TODAY` query result before any code change: `[["2172","SAYYED, ZAID","2016-12-25T00:00",...]]`.
+- `ANNIV_TODAY` query result before any code change: `[["2172","TEST, EMPLOYEE","2016-12-25T00:00",...]]`.
 
 The failure was in the wishes/celebration API layer, not in the anniversary query:
 
@@ -72,7 +72,7 @@ Full captured payloads: `api-before-after.json`.
 | Request (as Alnawar, employee 2493) | Before | After |
 | --- | --- | --- |
 | `GET /hr/birthday-wishes/today?exclude=2493` | `200 {"employees":[]}` | unchanged (still birthday-only; `200 {"employees":[]}`) |
-| `GET /hr/birthday-wishes/today-celebrations?exclude=2493` | route did not exist | `200` with Zaid: `employeeNumber "2172"`, `fullName "SAYYED, ZAID"`, `jobTitle "IT supervisor"`, `department "IT Department"`, `celebrationType "WORK_ANNIVERSARY"`, `joiningDate "2016-12-25"`, `anniversaryYears 10`, `pronoun "his"`, `objectPronoun "him"`, `avatarUrl "/api/v1/hr/birthday-wishes/avatar/2172"` |
+| `GET /hr/birthday-wishes/today-celebrations?exclude=2493` | route did not exist | `200` with Zaid: `employeeNumber "2172"`, `fullName "TEST, EMPLOYEE"`, `jobTitle "IT supervisor"`, `department "IT Department"`, `celebrationType "WORK_ANNIVERSARY"`, `joiningDate "2016-12-25"`, `anniversaryYears 10`, `pronoun "his"`, `objectPronoun "him"`, `avatarUrl "/api/v1/hr/birthday-wishes/avatar/2172"` |
 | `GET /hr/birthday-wishes/received-wishes?empNo=2172` | hardcoded `WISH_TYPE='BIRTHDAY'`, anniversary wish never returned | with `type=WORK_ANNIVERSARY` returns the anniversary wish (`wishType "WORK_ANNIVERSARY"`, sender `Al Qallaf, Alnawar`, original message, timestamp); with `type=BIRTHDAY` still returns only the old birthday wish |
 | `POST /hr/birthday-wishes/send` duplicate anniversary | not applicable (type hardcoded birthday) | `400 {"success":false,"error":"Duplicate anniversary wish already sent today"}` |
 | `POST /hr/birthday-wishes/send` self wish | was allowed | `400 {"success":false,"error":"You cannot send a wish to yourself"}` |
@@ -113,7 +113,7 @@ TEST database and local dev app (`localhost:7382`, API proxied to `127.0.0.1:738
   - Also observed the existing colleague birthday pop-up for Alnawar (Alnawar's birthday is 25 Dec in TEST) — confirms the birthday pop-up path still works. It was dismissed before the real-time capture.
   - Session A stayed open, never refreshed.
 - **Session B — Alnawar (`2493`)**: `http://localhost:7382/dashboard`
-  - Anniversary pop-up appeared automatically: `TODAY AT ZAMIL PLASTIC`, `SAYYED, ZAID`, `IT supervisor`, `IT Department`, `10 YEARS OF SERVICE`, `Today is Zaid's 10th Work Anniversary!`, `Let's congratulate him on completing 10 wonderful years at Zamil Plastic.`, golden medal + 2 ribbons, no cake, buttons `Skip` / `Send Anniversary Wish`.
+  - Anniversary pop-up appeared automatically: `TODAY AT ZAMIL PLASTIC`, `TEST, EMPLOYEE`, `IT supervisor`, `IT Department`, `10 YEARS OF SERVICE`, `Today is Zaid's 10th Work Anniversary!`, `Let's congratulate him on completing 10 wonderful years at Zamil Plastic.`, golden medal + 2 ribbons, no cake, buttons `Skip` / `Send Anniversary Wish`.
   - Wish composer: `ANNIVERSARY WISH`, `Send an Anniversary Wish`, prefilled greeting `Happy 10th Work Anniversary, Zaid! ...`; custom message was typed and sent.
   - Success screen: `Wish Sent! / Your anniversary wish for Zaid has been sent. / Done`.
 - **Real-time result on Session A (no refresh)**:
@@ -121,7 +121,7 @@ TEST database and local dev app (`localhost:7382`, API proxied to `127.0.0.1:738
   - Elements present: 20 petals, 24 confetti, 12 stars, 4 fireworks, 18 particles.
   - Computed animations: `wish-petal-fall`, `wish-confetti-fall`, `wish-firework-burst`, `wish-particle-float`.
   - Effect stage rect `{x:579, y:430, w:202, h:187}` inside hero `{x:100, y:214, w:1319, h:756}` (blank space between greeting and HR Forms Workspace).
-  - `View team wishes (1)` count updated; modal opened with heading `Work Anniversary Wishes`, `FOR SAYYED, ZAID`, `You received 1 wish`, card `AL QALLAF, ALNAWAR` with original message/time, anniversary class + medal icons.
+  - `View team wishes (1)` count updated; modal opened with heading `Work Anniversary Wishes`, `FOR TEST, EMPLOYEE`, `You received 1 wish`, card `AL QALLAF, ALNAWAR` with original message/time, anniversary class + medal icons.
   - Timing measured: POST `/send` response 6.9 s (SMTP delivery in TEST, email is sent before the wish is saved), overlay appeared 9.8 s after the send click (includes the next 3 s poll). No page refresh was used.
 - **No replay on reload**: `no-replay-check.json` — page reloaded with the existing wish, waited through several polls: heading still anniversary, button `View team wishes (1)`, `overlayPresent: false`.
 - **Regression scenarios** (`e2e-results.json`):

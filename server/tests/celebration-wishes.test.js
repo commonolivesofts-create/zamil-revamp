@@ -10,7 +10,7 @@ function createFakeDb() {
   const employees = {
     2172: {
       EMPLOYEE_NUMBER: '2172',
-      FULL_NAME: 'SAYYED, ZAID',
+      FULL_NAME: 'TEST, EMPLOYEE',
       EMAIL_ADDRESS: 'zaid.sayyed@example.invalid',
       JOB_TITLE: 'IT supervisor',
       DEPARTMENT: 'IT Department',

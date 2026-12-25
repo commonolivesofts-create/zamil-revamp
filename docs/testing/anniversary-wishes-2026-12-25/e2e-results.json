@@ -25,7 +25,7 @@
     "popupPresent": true,
     "celebrationType": "anniversary",
     "kicker": "TODAY AT ZAMIL PLASTIC",
-    "name": "SAYYED, ZAID",
+    "name": "TEST, EMPLOYEE",
     "role": "IT supervisor",
     "dept": "IT DEPARTMENT",
     "tenure": "10 YEARS OF SERVICE",
@@ -44,7 +44,7 @@
   "B_composer": {
     "kicker": "ANNIVERSARY WISH",
     "title": "Send an Anniversary Wish",
-    "recipient": "SAYYED, ZAID IT supervisor · IT Department",
+    "recipient": "TEST, EMPLOYEE IT supervisor · IT Department",
     "autofilledMessage": "Happy 10th Work Anniversary Zaid! Thank you for your wonderful years at Zamil Plastic. (E2E 2026-12-25T06:13:20.167Z)",
     "presetGreeting": "Happy 10th Work Anniversary Zaid! Thank you for your wonderful years at Zamil Plastic. (E2E 2026-12-25T06:13:20.167Z)",
     "textareaId": "anniversary-wish-message",
@@ -107,7 +107,7 @@
   },
   "A_modal": {
     "title": "Work Anniversary Wishes",
-    "recipient": "FOR SAYYED, ZAID",
+    "recipient": "FOR TEST, EMPLOYEE",
     "counter": "You received 1 wish",
     "cards": [
       {

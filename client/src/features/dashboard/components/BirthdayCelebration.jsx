@@ -118,7 +118,7 @@ function ordinalSuffix(value) {
   return 'th'
 }
 
-// "SAYYED, ZAID" or "Sayyed, Zaid" -> "Zaid". Falls back to the first word.
+// "EXAMPLE, ZAID" or "Example, Zaid" -> "Zaid". Falls back to the first word.
 function firstNameOf(fullName) {
   const text = String(fullName || '').trim()
   if (!text) return 'our colleague'
