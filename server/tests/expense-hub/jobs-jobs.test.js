@@ -341,3 +341,31 @@ describe('sync-rates (INT-06)', () => {
     ).toBe('3.75010000');
   });
 });
+
+describe('a simulated Fusion never fills the real tables', () => {
+  const services = (overrides) => {
+    const data = newStore();
+    const { jobs } = createExpenseHubServices({
+      config: { ...testConfig(), ...overrides },
+      data,
+      logger: testLogger,
+      clock: testClock().clock,
+      sleep: async () => {},
+    });
+    return { data, jobs };
+  };
+
+  it('refuses the imports with the database and a mock Fusion, and writes nothing', async () => {
+    const { data, jobs } = services({ dataMode: 'oracle' });
+    for (const name of ['sync-hcm', 'sync-coa', 'sync-trips-quickpays', 'sync-rates']) {
+      await expect(jobs.run(name)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    }
+    expect(await data.read((r) => r.employees.count())).toBe(0);
+    expect(await data.read((r) => r.jobRuns.latest('sync-hcm'))).toBeUndefined();
+  });
+
+  it('still runs the jobs that only follow invoices', async () => {
+    const { jobs } = services({ dataMode: 'oracle' });
+    expect(await jobs.run('poll-invoice-status')).toMatchObject({ status: 'OK' });
+  });
+});

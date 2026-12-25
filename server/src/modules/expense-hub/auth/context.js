@@ -13,12 +13,13 @@ import {
 
 /** Context of an active employee, or null. Permissions start empty. */
 export async function loadAuthContext(repos, personNumber, today) {
-  const stored = await repos.employees.getByPersonNumber(personNumber);
-  if (!stored || stored.active !== 'Y') return null;
+  const facts = await repos.access.byPersonNumber(personNumber);
+  if (facts?.employee.active !== 'Y') return null;
+  const { employee: stored, isLineManager, buScopes: scope } = facts;
   const { personId } = stored;
   const employee = { ...stored, businessUnit: normalizeBusinessUnit(stored.businessUnit) };
 
-  const roles = (await repos.roleAssignments.listByPerson(personId))
+  const roles = facts.roleAssignments
     .filter((a) => a.startDate <= today && (a.endDate === null || a.endDate >= today))
     // Rows of retired function roles are ignored.
     .filter((a) => ASSIGNABLE_ROLES.includes(a.roleCode))
@@ -27,10 +28,6 @@ export async function loadAuthContext(repos, personNumber, today) {
       businessUnit: a.businessUnit === null ? null : normalizeBusinessUnit(a.businessUnit),
       isBackup: a.isBackup === 'Y',
     }));
-  const isLineManager = (await repos.employees.listBySupervisor(personId)).some(
-    (e) => e.active === 'Y',
-  );
-  const scope = await repos.buScopes.listByPerson(personId);
   const businessUnits = scope.some((s) => s.businessUnit === null)
     ? [...BUSINESS_UNITS]
     : BUSINESS_UNITS.filter((bu) => scope.some((s) => businessUnitsMatch(s.businessUnit, bu)));

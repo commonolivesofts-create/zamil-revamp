@@ -640,6 +640,13 @@ class SetupHistory {
 
 // ─── Operations ─────────────────────────────────────────────────────────────
 
+/** The row with the highest `id` of each group, by `id`. */
+function newestOf(rows, groupOf, id) {
+  const newest = new Map();
+  for (const row of rows.sort(byNumber((r) => r[id]))) newest.set(groupOf(row), row);
+  return [...newest.values()].sort(byNumber((r) => r[id]));
+}
+
 class IntegrationLog {
   ctx;
   table;
@@ -661,6 +668,9 @@ class IntegrationLog {
   }
   async latest(iface) {
     return this.table.filter((r) => r.interface === iface).sort(byNumber((r) => -r.logId))[0];
+  }
+  async listLatest() {
+    return newestOf(this.table.all(), (r) => r.interface, 'logId');
   }
   async list(filter = {}) {
     return this.table
@@ -693,6 +703,9 @@ class JobRuns {
   }
   async latest(jobName) {
     return this.table.filter((r) => r.jobName === jobName).sort(byNumber((r) => -r.runId))[0];
+  }
+  async listLatest() {
+    return newestOf(this.table.all(), (r) => key(r.jobName, r.status), 'runId');
   }
   async latestWithStatus(jobName, status) {
     return this.table
@@ -789,8 +802,31 @@ class Sequences {
   }
 }
 
+/** Who someone is and what they cover (one round trip in data/oracle/repos.js). */
+class Access {
+  constructor(ctx) {
+    this.employees = new Employees(ctx);
+    this.roleAssignments = new RoleAssignments(ctx);
+    this.buScopes = new BuScopes(ctx);
+  }
+  async byPersonNumber(personNumber) {
+    const employee = await this.employees.getByPersonNumber(personNumber);
+    if (!employee) return undefined;
+    const { personId } = employee;
+    return {
+      employee,
+      isLineManager: (await this.employees.listBySupervisor(personId)).some(
+        (e) => e.active === 'Y',
+      ),
+      roleAssignments: await this.roleAssignments.listByPerson(personId),
+      buScopes: await this.buScopes.listByPerson(personId),
+    };
+  }
+}
+
 export function createMemoryRepos(ctx) {
   return {
+    access: new Access(ctx),
     employees: new Employees(ctx),
     coaValues: new CoaValues(ctx),
     businessTrips: new BusinessTrips(ctx),

@@ -70,7 +70,11 @@ function Integrations() {
           <>
             {fusionMode === 'mock' && (
               <EhNote icon="flask-conical" tone="warn" title="Simulated Oracle Fusion">
-                <p>This server reads sample files and sends nothing to the real Oracle Fusion.</p>
+                <p>
+                  This server reads sample files and sends nothing to the real Oracle Fusion.
+                  {jobs.some((job) => job.importsOff) &&
+                    ' Imports are off, so sample people and amounts cannot mix with the real data.'}
+                </p>
               </EhNote>
             )}
             <ThCard

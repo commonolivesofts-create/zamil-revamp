@@ -60,9 +60,13 @@ that folder's `demo-data.json` and `mock-fusion.json` together to start again.
 
 ## Cutover checklist
 
-Commands are from `server/`. **On TEST, steps 1–3 were done on 25 Dec 2026**: 29 tables, 7 triggers
-and the four roles (1 / 5 / 7 / 6 grants, no members yet) exist, and the contract passed 45 of 45.
-Step 4 onwards is open.
+Commands are from `server/`. **On TEST, steps 1–5 were done on 25 Dec 2026**: 29 tables, 7 triggers
+and the four roles exist and the contract passed. The setup (39 options, 5 approval and 5 audit
+rules), 8 expense types, 170 people and 5 approver assignments were loaded once from the standalone
+app's `storage/dev-data.json`, with IPP / FPP written as AAP / PKG. Not loaded: the chart of accounts
+(changing an expense type is refused without it), exchange rates (foreign-currency claims need them),
+business trips, Quick Pays and old claims. They come from the Fusion imports, which are refused while
+`EXPENSE_HUB_FUSION_MODE=mock` is used with the database. Step 6 onwards is open.
 
 1. On TEST, run `00-precheck.sql` and `01-migration.sql` of
    `database-changes/20261224_expensehub_tables` (29 tables, 7 triggers).

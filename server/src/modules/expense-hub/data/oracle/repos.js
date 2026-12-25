@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { AUDIT_RULE_CODES, legacyBusinessUnitFor } from '../../shared/index.js';
 import { EhError } from '../../expenseHub.errors.js';
+import { Query, decodeRow, selectList } from './query.js';
 import { SCHEMA } from './schema.js';
 import { OracleEntityRepo, OracleLogRepo, OracleMirrorRepo, OracleTable } from './table.js';
 
@@ -450,6 +451,12 @@ class IntegrationLog extends OracleLogRepo {
   async latest(iface) {
     return (await this.list({ interface: iface, limit: 1 }))[0];
   }
+  /** The newest entry of every interface. */
+  async listLatest() {
+    return this.table.select(
+      () => `log_id IN (SELECT MAX(log_id) FROM ${this.table.name} GROUP BY interface_code)`,
+    );
+  }
   async list(filter = {}) {
     return listFiltered(this.table, filter, ['interface', 'status']);
   }
@@ -467,6 +474,12 @@ class JobRuns extends OracleLogRepo {
   }
   async latest(jobName) {
     return (await listFiltered(this.table, { jobName, limit: 1 }, ['jobName']))[0];
+  }
+  /** The newest run of every job in each status. */
+  async listLatest() {
+    return this.table.select(
+      () => `run_id IN (SELECT MAX(run_id) FROM ${this.table.name} GROUP BY job_name, status)`,
+    );
   }
   async latestWithStatus(jobName, status) {
     return (
@@ -559,7 +572,59 @@ class Sequences {
   }
 }
 
+/** Who someone is and what they cover, in one round trip: every request asks for it. */
+class Access {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+  async byPersonNumber(personNumber) {
+    const { employees, roleAssignments, buScopes } = SCHEMA;
+    const from = (def) => this.ctx.prefix + def.table;
+    const fields = (def, alias) =>
+      Object.keys(def.columns).map((prop) => `${alias}."${prop}" AS "${alias}_${prop}"`);
+    const q = new Query(employees);
+    const sql =
+      `SELECT ${[
+        ...fields(employees, 'e'),
+        ...fields(roleAssignments, 'a'),
+        ...fields(buScopes, 's'),
+      ].join(', ')}, ` +
+      `(SELECT COUNT(*) FROM ${from(employees)} t ` +
+      `WHERE t.supervisor_id = e."personId" AND t.active = 'Y') AS "activeReports" ` +
+      `FROM (SELECT ${selectList(employees)} FROM ${from(employees)} ` +
+      `WHERE ${q.eq('personNumber', personNumber)}) e ` +
+      `LEFT JOIN (SELECT ${selectList(roleAssignments)} FROM ${from(roleAssignments)}) a ` +
+      `ON a."personId" = e."personId" ` +
+      `LEFT JOIN (SELECT ${selectList(buScopes)} FROM ${from(buScopes)}) s ` +
+      `ON s."personId" = e."personId" ` +
+      `ORDER BY a."assignmentId", s."scopeId"`;
+    const { rows } = await this.ctx.run(sql, q.binds);
+    if (rows.length === 0) return undefined;
+    const part = (def, alias, raw) =>
+      decodeRow(
+        def,
+        Object.fromEntries(Object.keys(def.columns).map((p) => [p, raw[`${alias}_${p}`]])),
+      );
+    // Each role is joined to each scope, so both repeat.
+    const distinct = (def, alias) => {
+      const byKey = new Map();
+      for (const raw of rows) {
+        const key = raw[`${alias}_${def.identity}`] ?? null;
+        if (key !== null && !byKey.has(key)) byKey.set(key, part(def, alias, raw));
+      }
+      return [...byKey.values()];
+    };
+    return {
+      employee: part(employees, 'e', rows[0]),
+      isLineManager: rows[0].activeReports > 0,
+      roleAssignments: distinct(roleAssignments, 'a'),
+      buScopes: distinct(buScopes, 's'),
+    };
+  }
+}
+
 const REPOS = {
+  access: Access,
   employees: Employees,
   coaValues: CoaValues,
   businessTrips: BusinessTrips,

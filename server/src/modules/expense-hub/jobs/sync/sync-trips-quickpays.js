@@ -24,6 +24,7 @@ function jsonList(value, fallback) {
 
 export const syncTripsQuickPays = {
   name: 'sync-trips-quickpays',
+  imports: true,
   interfaces: ['INT-05a', 'INT-05b'],
   dailyAt: { hour: 2, minute: 0 },
   async run({ data, fusion, clock }) {

@@ -6,6 +6,7 @@ import { assertNotShrunk, countChanges, previousCount } from './common.js';
 
 export const syncCoa = {
   name: 'sync-coa',
+  imports: true,
   interfaces: ['INT-04'],
   dailyAt: { hour: 1, minute: 30 },
   async run({ data, fusion, clock }) {

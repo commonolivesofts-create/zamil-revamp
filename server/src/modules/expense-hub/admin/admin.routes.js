@@ -91,39 +91,41 @@ export function adminRoutes(deps) {
     requirePermission(PERMISSIONS.INTEGRATIONS_VIEW),
     async (req, res) => {
       const now = clock();
-      const body = await data.read(async (r) => ({
+      const [runs, calls] = await data.read(async (r) => [
+        await r.jobRuns.listLatest(),
+        await r.integrationLog.listLatest(),
+      ]);
+      sendSuccess(res, {
         fusionMode: config.fusion.mode,
         canRun: can(authOf(req), PERMISSIONS.INTEGRATIONS_RUN),
-        jobs: await Promise.all(
-          JOBS.map(async (job) => {
-            const last = await r.jobRuns.latest(job.name);
-            const lastOk = await r.jobRuns.latestWithStatus(job.name, 'OK');
-            return {
-              jobName: job.name,
-              interfaces: job.interfaces,
-              dailyAt: formatSchedule(job),
-              nextRunAt: deps.scheduleEnabled ? nextRun(job, now).toISOString() : null,
-              lastRun: last ? jobRunDto(last) : null,
-              lastSuccessAt: lastOk?.endedAt ?? null,
-            };
-          }),
-        ),
-        interfaces: await Promise.all(
-          INTERFACES.map(async (i) => {
-            const last = await r.integrationLog.latest(i.logAs);
-            return {
-              interface: i.code,
-              direction: i.direction,
-              jobName: i.jobName,
-              milestone: i.milestone,
-              lastAt: last?.at ?? null,
-              lastStatus: last?.status ?? null,
-              lastError: last?.status === 'ERROR' ? last.response : null,
-            };
-          }),
-        ),
-      }));
-      sendSuccess(res, body);
+        jobs: JOBS.map((job) => {
+          const own = runs.filter((run) => run.jobName === job.name);
+          const last = own.at(-1);
+          const lastOk = own.find((run) => run.status === 'OK');
+          return {
+            jobName: job.name,
+            interfaces: job.interfaces,
+            dailyAt: formatSchedule(job),
+            importsOff: jobs.refuses(job),
+            nextRunAt:
+              deps.scheduleEnabled && !jobs.refuses(job) ? nextRun(job, now).toISOString() : null,
+            lastRun: last ? jobRunDto(last) : null,
+            lastSuccessAt: lastOk?.endedAt ?? null,
+          };
+        }),
+        interfaces: INTERFACES.map((i) => {
+          const last = calls.find((call) => call.interface === i.logAs);
+          return {
+            interface: i.code,
+            direction: i.direction,
+            jobName: i.jobName,
+            milestone: i.milestone,
+            lastAt: last?.at ?? null,
+            lastStatus: last?.status ?? null,
+            lastError: last?.status === 'ERROR' ? last.response : null,
+          };
+        }),
+      });
     },
   );
 

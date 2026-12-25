@@ -25,12 +25,17 @@ describe('loadAuthContext legacy BU compatibility', () => {
       { scopeId: 2, personId, businessUnit: 'FPP' },
     ];
     const repos = {
-      employees: {
-        getByPersonNumber: async (n) => (n === '1051' ? legacyEmployee : undefined),
-        listBySupervisor: async () => [],
+      access: {
+        byPersonNumber: async (n) =>
+          n === '1051'
+            ? {
+                employee: legacyEmployee,
+                isLineManager: false,
+                roleAssignments: roles,
+                buScopes: scopes,
+              }
+            : undefined,
       },
-      roleAssignments: { listByPerson: async () => roles },
-      buScopes: { listByPerson: async () => scopes },
     };
 
     const context = await loadAuthContext(repos, '1051', '2026-12-19');

@@ -42,7 +42,15 @@ export function createExpenseHubServices(deps) {
     sleep: deps.sleep,
   });
   const files = new ReceiptFiles(path.resolve(config.receipts.dir));
-  const jobs = new JobRunner({ data, fusion, clock, logger, files, appBaseUrl });
+  const jobs = new JobRunner({
+    data,
+    fusion,
+    clock,
+    logger,
+    files,
+    appBaseUrl,
+    importsOff: config.dataMode === 'oracle' && config.fusion.mode !== 'live',
+  });
   const receipts = new ReceiptService({
     data,
     files,

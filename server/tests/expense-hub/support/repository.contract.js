@@ -613,6 +613,42 @@ export function describeRepositoryContract(name, makeDataLayer) {
       });
     });
 
+    describe('who is signed in', () => {
+      const grant = { isBackup: 'N', startDate: '2026-01-01', endDate: null };
+
+      it('reads the employee, their roles, scope and team together', async () => {
+        const data = await makeDataLayer();
+        const saved = await data.withTransaction(async (r) => {
+          await r.employees.upsert({ ...employee(1), supervisorId: 2, active: 'Y' });
+          await r.employees.upsert(employee(2));
+          await r.employees.upsert({ ...employee(3), supervisorId: 1, active: 'N' });
+          const role = (roleCode, businessUnit) =>
+            r.roleAssignments.insert({ ...grant, personId: 2, roleCode, businessUnit }, SYSTEM);
+          await role('ACCOUNTANT', 'AAP');
+          await role('ACCOUNTANT', 'PKG');
+          await role('APPROVER_HR', null);
+          await r.buScopes.insert({ personId: 2, businessUnit: 'AAP' }, SYSTEM);
+          await r.buScopes.insert({ personId: 2, businessUnit: 'PKG' }, SYSTEM);
+          return {
+            employee: await r.employees.get(2),
+            isLineManager: true,
+            roleAssignments: await r.roleAssignments.listByPerson(2),
+            buScopes: await r.buScopes.listByPerson(2),
+          };
+        });
+        expect(saved.roleAssignments).toHaveLength(3);
+        const access = (id) => data.read((r) => r.access.byPersonNumber(employee(id).personNumber));
+        expect(await access(2)).toEqual(saved);
+        // Someone whose only report has left is not a line manager; no roles or scope is no rows.
+        expect(await access(1)).toMatchObject({
+          isLineManager: false,
+          roleAssignments: [],
+          buScopes: [],
+        });
+        expect(await data.read((r) => r.access.byPersonNumber('none'))).toBeUndefined();
+      });
+    });
+
     describe('sync and monitor helpers', () => {
       it('finds the last run with a given status and the latest log per interface', async () => {
         const data = await makeDataLayer();
@@ -650,6 +686,16 @@ export function describeRepositoryContract(name, makeDataLayer) {
         expect((await data.read((r) => r.jobRuns.latest('sync-coa')))?.status).toBe('ERROR');
         expect((await data.read((r) => r.integrationLog.latest('INT-04')))?.status).toBe('ERROR');
         expect(await data.read((r) => r.integrationLog.latest('INT-06'))).toBeUndefined();
+        expect((await data.read((r) => r.jobRuns.listLatest())).map((x) => x.status)).toEqual([
+          'OK',
+          'ERROR',
+        ]);
+        expect(
+          (await data.read((r) => r.integrationLog.listLatest())).map((x) => [
+            x.interface,
+            x.status,
+          ]),
+        ).toEqual([['INT-04', 'ERROR']]);
       });
 
       it('limits setup history, newest first', async () => {

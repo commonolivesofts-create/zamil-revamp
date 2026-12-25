@@ -644,7 +644,8 @@ export function loadConfig(env) {
             /\/+$/,
             '',
           ) ?? null,
-        mockStateFile: './attachments/expense-hub/mock-fusion.json',
+        // Demo invoices and those of the real tables number themselves alike: never in one file.
+        mockStateFile: `./attachments/expense-hub/mock-fusion${value.EXPENSE_HUB_DATA_MODE === 'memory' ? '' : '-oracle'}.json`,
       }),
       receipts: Object.freeze({
         dir: value.EXPENSE_HUB_RECEIPTS_DIR,

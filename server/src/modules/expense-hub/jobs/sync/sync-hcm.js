@@ -7,6 +7,7 @@ import { assertNotShrunk, countChanges, previousCount } from './common.js';
 
 export const syncHcm = {
   name: 'sync-hcm',
+  imports: true,
   interfaces: ['INT-01', 'INT-02', 'INT-03', 'INT-07'],
   dailyAt: { hour: 1, minute: 0 },
   async run({ data, fusion, clock }) {

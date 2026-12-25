@@ -7,6 +7,7 @@ import { countChanges } from './common.js';
 
 export const syncRates = {
   name: 'sync-rates',
+  imports: true,
   interfaces: ['INT-06'],
   dailyAt: { hour: 6, minute: 0 },
   async run({ data, fusion, clock }) {

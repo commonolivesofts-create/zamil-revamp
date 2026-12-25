@@ -11,9 +11,20 @@ export class JobRunner {
     this.deps = deps;
   }
 
+  /** The simulated Fusion holds demo people and amounts: they must not reach the real tables. */
+  refuses(job) {
+    return Boolean(job.imports && this.deps.importsOff);
+  }
+
   async run(name) {
     const job = jobByName(name);
     if (!job) throw new EhError('NOT_FOUND', `Unknown job ${name}`);
+    if (this.refuses(job)) {
+      throw new EhError(
+        'INVALID_STATE',
+        'Imports are off: this server keeps its data in the database, but Oracle Fusion is simulated.',
+      );
+    }
     const { data, clock, logger } = this.deps;
     const startedAt = clock();
 

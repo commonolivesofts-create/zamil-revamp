@@ -90,7 +90,7 @@ function Job({ job, canRun, onFinished }) {
         <button
           type="button"
           className="zrv-ir-btn"
-          disabled={busy}
+          disabled={busy || job.importsOff}
           onClick={start}
           aria-label={`${busy ? 'Running' : 'Run now'}: ${label}`}
         >
