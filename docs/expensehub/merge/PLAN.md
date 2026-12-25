@@ -63,10 +63,18 @@ that folder's `demo-data.json` and `mock-fusion.json` together to start again.
 Commands are from `server/`. **On TEST, steps 1–5 were done on 25 Dec 2026**: 29 tables, 7 triggers
 and the four roles exist and the contract passed. The setup (39 options, 5 approval and 5 audit
 rules), 8 expense types, 170 people and 5 approver assignments were loaded once from the standalone
-app's `storage/dev-data.json`, with IPP / FPP written as AAP / PKG. Not loaded: the chart of accounts
-(changing an expense type is refused without it), exchange rates (foreign-currency claims need them),
-business trips, Quick Pays and old claims. They come from the Fusion imports, which are refused while
+app's `storage/dev-data.json`, with IPP / FPP written as AAP / PKG.
+The same file gave the chart of accounts (383 values) and 111 exchange rates up to 15 Oct 2026.
+`XX_DIGI_FLEX_VALUES` / `XX_DIGI_GL_MASTER` hold the retired 4-digit accounts and
+`XX_DIGI_GL_DAILY_RATES` 8 old rows, so they were not used. Of segment 6 only the default `0000000`
+was loaded: the rest is a detail ledger with codes for people, and `/ref/coa` is open to every user.
+Business trips, Quick Pays and old claims were not loaded. The Fusion imports are refused while
 `EXPENSE_HUB_FUSION_MODE=mock` is used with the database. Step 6 onwards is open.
+
+**For Finance before step 7:** all 15 `ACCT_*` options (liability, input VAT, advance, card, Quick Pay)
+name accounts that are not in the chart (location `001`, cost centre `110`, 6-digit segment 6), and the
+expense types use payroll accounts: Meal = 55201 Salaries, Coffee, Fuel and Extra Expense = 55202
+Wages, Hotel = 55203 Housing Allowance.
 
 1. On TEST, run `00-precheck.sql` and `01-migration.sql` of
    `database-changes/20261224_expensehub_tables` (29 tables, 7 triggers).
