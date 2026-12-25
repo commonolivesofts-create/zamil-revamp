@@ -170,6 +170,184 @@ tags:
     description: 'Workflow Manager V2 (docs/workflow-manager-v2/): a separate workstream from the Workflow Manager above, with its own routes, permissions (WORKFLOW_MANAGER_V2.*) and XX_ZRV_WF2_* tables. Phase 1 configures forms, data mappings, reusable workflows (one workflow may serve many forms), email templates, delegations, simulation and maker/checker publication. Routes require a session; all except user-scoped notifications require a WORKFLOW_MANAGER_V2 permission (default deny). Changes also require the X-CSRF-Token header.'
   # <<< wf2:tag
 paths:
+  /api/v1/production-planning/material-disposal:
+    get:
+      operationId: listMaterialDisposal
+      summary: List my material disposal requests
+      description: Requires PRODUCTION_PLANNING.MATERIAL_DISPOSAL:VIEW. Returns only the mapped requester's disposal records, newest first.
+      security:
+        - sessionCookie: []
+      parameters:
+        - {
+            in: query,
+            name: page,
+            schema: { type: integer, minimum: 1, maximum: 1000000, default: 1 },
+          }
+        - {
+            in: query,
+            name: limit,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 25 },
+          }
+        - { in: query, name: q, schema: { type: string, maxLength: 100 } }
+        - {
+            in: query,
+            name: type,
+            schema: { type: string, enum: [sell, dispose, quality dispose, qa-hold, qa-return] },
+          }
+        - { in: query, name: division, schema: { type: string, enum: [AAP, PKG] } }
+        - {
+            in: query,
+            name: status,
+            schema: { type: string, enum: [Draft, Inprocess, Accepted, Approved, Rejected] },
+          }
+        - { in: query, name: dateFrom, schema: { type: string, format: date } }
+        - { in: query, name: dateTo, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Paginated disposal headers with pending recipient, workflow dates and last action
+        '400': { description: Invalid report filters }
+        '401': { description: Sign-in required }
+        '403': { description: Missing permission or ambiguous employee mapping }
+    post:
+      operationId: createMaterialDisposalDraft
+      summary: Save a material disposal draft
+      description: >-
+        Requires PRODUCTION_PLANNING.MATERIAL_DISPOSAL:CREATE and the session-bound
+        X-CSRF-Token header. Creates one requester-owned MDF draft in the existing CI3 business
+        tables; it does not submit or start an approval workflow. Material codes, unit costs and
+        available stock are verified against Oracle before saving. Attachments are scanned and
+        stored with the existing MDF attachment convention.
+      security:
+        - sessionCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [draft]
+              properties:
+                draft:
+                  type: string
+                  maxLength: 1048576
+                  description: JSON containing type, division and one or more material lines.
+                files:
+                  type: array
+                  maxItems: 5
+                  items: { type: string, format: binary }
+      responses:
+        '201': { description: Saved requester-owned draft }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccessDenied' }
+        '413': { description: Attachment exceeds the upload limit }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/production-planning/material-disposal/inventory:
+    get:
+      operationId: materialDisposalInventory
+      summary: Find material codes or subinventory quantities
+      description: Requires PRODUCTION_PLANNING.MATERIAL_DISPOSAL:VIEW and CREATE. Supply either a code prefix (q) or one exact code for stock.
+      security:
+        - sessionCookie: []
+      parameters:
+        - { in: query, name: division, required: true, schema: { type: string, enum: [AAP, PKG] } }
+        - { in: query, name: q, schema: { type: string, minLength: 2, maxLength: 100 } }
+        - { in: query, name: code, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200': { description: Up to 25 matching items or stock grouped by subinventory }
+        '400': { description: Invalid lookup }
+        '401': { description: Sign-in required }
+        '403': { description: Permission or employee mapping unavailable }
+  /api/v1/production-planning/material-disposal/{headerId}:
+    get:
+      operationId: readMaterialDisposal
+      summary: Read my material disposal request
+      description: Requires PRODUCTION_PLANNING.MATERIAL_DISPOSAL:VIEW. Readable by the requester and by participants in its Workflow Manager V2 approval (requester, task holders, original approvers). Monetary fields are omitted.
+      security:
+        - sessionCookie: []
+      parameters:
+        - {
+            in: path,
+            name: headerId,
+            required: true,
+            schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' },
+          }
+      responses:
+        '200':
+          description: Request header, material lines and approval history
+        '400': { description: Invalid identifier }
+        '401': { description: Sign-in required }
+        '403': { description: Missing permission or ambiguous employee mapping }
+        '404': { description: Request outside the caller's scope or missing }
+    put:
+      operationId: updateMaterialDisposalDraft
+      summary: Update an owned material disposal draft
+      description: >-
+        Requires PRODUCTION_PLANNING.MATERIAL_DISPOSAL:UPDATE and the session-bound
+        X-CSRF-Token header. Only an unsubmitted draft owned by the mapped requester can be
+        updated. Replaces its material lines, keeps previously stored attachments and adds any
+        new scanned attachments. Does not start an approval workflow.
+      security:
+        - sessionCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+        - {
+            in: path,
+            name: headerId,
+            required: true,
+            schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' },
+          }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [draft]
+              properties:
+                draft:
+                  type: string
+                  maxLength: 1048576
+                files:
+                  type: array
+                  maxItems: 5
+                  items: { type: string, format: binary }
+      responses:
+        '200': { description: Updated requester-owned draft }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccessDenied' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { description: Attachment exceeds the upload limit }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/production-planning/material-disposal/{headerId}/attachments/{attachmentId}:
+    get:
+      operationId: downloadMaterialDisposalAttachment
+      summary: Download an owned material disposal attachment
+      description: Requires PRODUCTION_PLANNING.MATERIAL_DISPOSAL:VIEW. The attachment must belong to the caller's mapped request.
+      security:
+        - sessionCookie: []
+      parameters:
+        - {
+            in: path,
+            name: headerId,
+            required: true,
+            schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' },
+          }
+        - {
+            in: path,
+            name: attachmentId,
+            required: true,
+            schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' },
+          }
+      responses:
+        '200': { description: Attachment bytes with a safe content type and download disposition }
+        '401': { description: Sign-in required }
+        '403': { description: Missing permission or employee mapping }
+        '404': { description: Attachment outside the caller's scope or missing }
   /api/v1/auth/password/policy:
     get:
       operationId: getPasswordPolicy

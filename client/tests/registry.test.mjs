@@ -1132,6 +1132,41 @@ const TRAINING_HUB_ROUTES = [
   th('th-reports', '/reports', 'Training reports', 'chart-column'),
   th('th-audit', '/audit', 'Training audit log', 'scroll-text', 'AUDIT:VIEW'),
 ]
+const PRODUCTION_PLANNING_ROUTES = [
+  {
+    id: 'material-disposal',
+    path: '/production-planning/material-disposal',
+    label: 'Material disposal request',
+    icon: 'package',
+    section: 'production-planning',
+    permission: 'PRODUCTION_PLANNING.MATERIAL_DISPOSAL:VIEW',
+    requiresMfa: false,
+    implemented: true,
+  },
+  {
+    id: 'material-disposal-report',
+    path: '/production-planning/material-disposal/report',
+    label: 'Material disposal report',
+    icon: 'chart-column',
+    section: 'production-planning',
+    permission: 'PRODUCTION_PLANNING.MATERIAL_DISPOSAL:VIEW',
+    requiresMfa: false,
+    implemented: true,
+    nav: false,
+  },
+  {
+    id: 'material-disposal-record',
+    path: '/production-planning/material-disposal/:headerId',
+    label: 'Material disposal request',
+    icon: 'package',
+    section: 'production-planning',
+    permission: 'PRODUCTION_PLANNING.MATERIAL_DISPOSAL:VIEW',
+    requiresMfa: false,
+    implemented: true,
+    nav: false,
+  },
+]
+
 const EXPECTED_ROUTES = [
   PRE_REGISTRY_ROUTES[0],
   NOTIFICATIONS_ROUTE,
@@ -1146,6 +1181,7 @@ const EXPECTED_ROUTES = [
   HR_SURVEY_FORM_ROUTE,
   ...HR_SALARY_CERTIFICATE_ROUTES,
   ...TRAINING_HUB_ROUTES,
+  ...PRODUCTION_PLANNING_ROUTES,
   ...WORKFLOW_MANAGER_ROUTES,
   ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
@@ -1221,6 +1257,7 @@ const EXPECTED_NAVIGATION = [
     0,
     -(
       TRAINING_HUB_ROUTES.length +
+      PRODUCTION_PLANNING_ROUTES.length +
       WORKFLOW_MANAGER_ROUTES.length +
       WORKFLOW_MANAGER_V2_ROUTES.length +
       PRE_REGISTRY_ROUTES.length -
@@ -1231,6 +1268,7 @@ const EXPECTED_NAVIGATION = [
   // standalone hub links (500+).
   ...EXTERNAL_HUBS.slice(0, 3),
   ...TRAINING_HUB_ROUTES,
+  ...PRODUCTION_PLANNING_ROUTES,
   ...EXTERNAL_HUBS.slice(3),
   ...WORKFLOW_MANAGER_ROUTES,
   ...WORKFLOW_MANAGER_V2_ROUTES,
@@ -1303,7 +1341,8 @@ test('the derived routes, sections and permission names match the active modules
           id: EMPLOYEE_SERVICES,
           label: 'Employee Services',
           icon: 'briefcase-business',
-          description: 'Personal status, transfers, contractor registration, leave, ideas and clearance',
+          description:
+            'Personal status, transfers, contractor registration, leave, ideas and clearance',
           order: 300,
         },
         {
@@ -1321,6 +1360,11 @@ test('the derived routes, sections and permission names match the active modules
           order: 500,
         },
       ],
+    },
+    {
+      id: 'production-planning',
+      label: 'Production & Planning',
+      icon: 'factory',
     },
     { id: 'finance', label: 'Finance', icon: 'wallet-cards' },
     { id: 'workflow-manager', label: 'Workflow Manager', icon: 'workflow' },
@@ -1401,6 +1445,7 @@ test('the derived routes, sections and permission names match the active modules
       'TRAINING_HUB',
       'EXPENSE_HUB',
       'ATTENDANCE',
+      'PRODUCTION_PLANNING',
     ],
   )
   assert.deepEqual(

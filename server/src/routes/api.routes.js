@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { materialDisposalRoutes } from '../modules/production-planning/material-disposal/materialDisposal.routes.js';
 import { createOriginCheck } from '../middleware/csrf.js';
 import { createActivityAuditMiddleware } from '../middleware/activityAudit.js';
 import { createCredentialedCors } from '../middleware/credentialedCors.js';
@@ -48,6 +49,10 @@ export function createApiRouter(appConfig, deps = {}) {
 
   registerHrRoutes(router, appConfig, deps, { ...shared, wf2Runtime });
   registerTrainingHubRoutes(router, appConfig, deps, shared);
+  router.use(
+    '/production-planning/material-disposal',
+    materialDisposalRoutes({ ...shared, wf2Runtime }),
+  );
   mountWorkflowRoutes(router);
 
   return router;

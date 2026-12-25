@@ -64,6 +64,36 @@ describe('API documentation', () => {
     assert.ok(operation.responses['403'], 'CSRF/access denial response is documented');
   });
 
+  it('documents every material-disposal route with session security and CSRF on draft writes', () => {
+    const { paths } = loadOpenApiSpec();
+    const base = '/api/v1/production-planning/material-disposal';
+    const expected = [
+      ['get', ''],
+      ['post', ''],
+      ['get', '/inventory'],
+      ['get', '/{headerId}'],
+      ['put', '/{headerId}'],
+      ['get', '/{headerId}/attachments/{attachmentId}'],
+    ];
+    const documented = Object.entries(paths)
+      .filter(([path]) => path === base || path.startsWith(`${base}/`))
+      .flatMap(([path, item]) =>
+        Object.keys(item)
+          .filter((method) => ['get', 'post', 'put', 'patch', 'delete'].includes(method))
+          .map((method) => `${method} ${path.slice(base.length)}`),
+      );
+
+    assert.deepEqual(documented.sort(), expected.map((entry) => entry.join(' ')).sort());
+    for (const [method, suffix] of expected) {
+      const operation = paths[`${base}${suffix}`][method];
+      assert.ok(operation.security?.length, `${method.toUpperCase()} ${suffix} requires a session`);
+      const requiresCsrf = (operation.parameters ?? []).some(
+        (parameter) => parameter.$ref === '#/components/parameters/CsrfToken',
+      );
+      assert.equal(requiresCsrf, method !== 'get', `${method.toUpperCase()} ${suffix} CSRF`);
+    }
+  });
+
   it('documents every user-administration route with session security and CSRF on changes', () => {
     const { paths } = loadOpenApiSpec();
     const base = '/api/v1/users';

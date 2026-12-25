@@ -170,6 +170,12 @@ export const SurveyResponsesPage = lazy(
 export const SalaryCertificatePage = lazy(
   () => import('@/features/hr/letters/salary-certificate/SalaryCertificatePage.jsx'),
 )
+export const MaterialDisposalRecordPage = lazy(
+  () => import('@/features/production-planning/MaterialDisposalRecordPage.jsx'),
+)
+export const MaterialDisposalReportPage = lazy(
+  () => import('@/features/production-planning/MaterialDisposalReportPage.jsx'),
+)
 export const SalaryCertificateReportPage = lazy(
   () => import('@/features/hr/letters/salary-certificate/SalaryCertificateReportPage.jsx'),
 )

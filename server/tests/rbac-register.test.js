@@ -403,6 +403,7 @@ describe('RBAC catalogue registration CLI', () => {
           'TRAINING_HUB',
           'EXPENSE_HUB',
           'ATTENDANCE',
+          'PRODUCTION_PLANNING',
         ],
       );
       for (const file of ['scripts/rbac-register.js', 'scripts/lib/rbacRegistration.js']) {
