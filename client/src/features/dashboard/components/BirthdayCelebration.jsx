@@ -5,6 +5,7 @@ import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import ProfileAvatar from '@/components/profile/ProfileAvatar.jsx'
 import { birthdayWishesService } from '@/features/hr/employee-services/birthday-wishes/birthdayWishesService.js'
 import {
+  AnniversaryMedalArt,
   CakeArt,
   FireworksArt,
   GiftBoxArt,
@@ -64,9 +65,19 @@ const MOCK_COLLEAGUE_3 = Object.freeze({
   objectPronoun: 'him',
 })
 
+const MOCK_ANNIVERSARY_ZAID = Object.freeze({
+  ...MOCK_ZAID,
+  celebrationType: 'WORK_ANNIVERSARY',
+  anniversaryYears: 10,
+  gender: 'Male',
+  pronoun: 'his',
+  objectPronoun: 'him',
+})
+
 const PREVIEW_TYPES = Object.freeze({
   colleague: [MOCK_ZAID],
-  multiple: [MOCK_ZAID, MOCK_COLLEAGUE_2, MOCK_COLLEAGUE_3],
+  multiple: [MOCK_ZAID, MOCK_ANNIVERSARY_ZAID, MOCK_COLLEAGUE_2, MOCK_COLLEAGUE_3],
+  anniversary: [MOCK_ANNIVERSARY_ZAID],
 })
 
 function todayKey() {
@@ -74,24 +85,37 @@ function todayKey() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-function skipStorageKey(empNo) {
-  return `${SKIP_KEY}:${empNo ?? ''}`
+// Birthday keeps the original key; anniversary and other kinds get their own key so
+// dismissing one celebration kind never hides another kind on the same day.
+function skipStorageKey(empNo, kind = 'birthday') {
+  const suffix = kind && kind !== 'birthday' ? `:${kind}` : ''
+  return `${SKIP_KEY}:${empNo ?? ''}${suffix}`
 }
 
-function wasSkippedToday(empNo) {
+function wasSkippedToday(empNo, kind = 'birthday') {
   try {
-    return window.localStorage.getItem(skipStorageKey(empNo)) === todayKey()
+    return window.localStorage.getItem(skipStorageKey(empNo, kind)) === todayKey()
   } catch {
     return false
   }
 }
 
-function markSkippedToday(empNo) {
+function markSkippedToday(empNo, kind = 'birthday') {
   try {
-    window.localStorage.setItem(skipStorageKey(empNo), todayKey())
+    window.localStorage.setItem(skipStorageKey(empNo, kind), todayKey())
   } catch {
     // ignore
   }
+}
+
+function ordinalSuffix(value) {
+  const mod100 = value % 100
+  if (mod100 >= 11 && mod100 <= 13) return 'th'
+  const mod10 = value % 10
+  if (mod10 === 1) return 'st'
+  if (mod10 === 2) return 'nd'
+  if (mod10 === 3) return 'rd'
+  return 'th'
 }
 
 // "SAYYED, ZAID" or "Sayyed, Zaid" -> "Zaid". Falls back to the first word.
@@ -121,14 +145,20 @@ function celebrationKindOf(person) {
 function celebrationDetailsFor(person) {
   const record = person || {}
   const shortName = firstNameOf(record.fullName)
-  const pronoun = record.pronoun || 'their'
-  const objectPronoun = record.objectPronoun || 'them'
+  const gender = String(record.gender ?? '')
+    .trim()
+    .toLowerCase()
+  const pronoun =
+    record.pronoun || (gender === 'female' ? 'her' : gender === 'male' ? 'his' : 'their')
+  const objectPronoun =
+    record.objectPronoun || (gender === 'female' ? 'her' : gender === 'male' ? 'him' : 'them')
   const jobTitle = record.jobTitle || record.designation || 'Designation'
   const department = record.department || 'Department'
   const kind = celebrationKindOf(record)
   const rawYears = Number(record.anniversaryYears ?? record.yearsOfService ?? record.years ?? 0)
   const years = Number.isFinite(rawYears) && rawYears > 0 ? rawYears : 0
   const yearsLabel = years ? `${years} year${years === 1 ? '' : 's'}` : ''
+  const ordinalLabel = years ? `${years}${ordinalSuffix(years)}` : ''
 
   if (kind === 'anniversary') {
     return {
@@ -138,11 +168,15 @@ function celebrationDetailsFor(person) {
       jobTitle,
       department,
       kind,
-      typeLabel: years ? `${yearsLabel} work anniversary` : 'Work anniversary',
+      years,
+      yearsLabel,
+      typeLabel: years ? `${ordinalLabel} work anniversary` : 'Work anniversary',
       title: years
-        ? `Today is ${shortName}'s ${yearsLabel} Work Anniversary!`
+        ? `Today is ${shortName}'s ${ordinalLabel} Work Anniversary!`
         : `Today is ${shortName}'s Work Anniversary!`,
-      message: `Let's make ${pronoun} day special by sending ${objectPronoun} a warm anniversary wish.`,
+      message: years
+        ? `Let's congratulate ${objectPronoun} on completing ${years} wonderful year${years === 1 ? '' : 's'} at Zamil Plastic.`
+        : `Let's congratulate ${objectPronoun} on this work anniversary at Zamil Plastic.`,
     }
   }
 
@@ -153,6 +187,8 @@ function celebrationDetailsFor(person) {
     jobTitle,
     department,
     kind: 'birthday',
+    years: 0,
+    yearsLabel: '',
     typeLabel: 'Birthday',
     title: `Today is ${shortName}'s Birthday!`,
     message: `Let's make ${pronoun} day special by sending ${objectPronoun} a warm birthday wish.`,
@@ -175,9 +211,13 @@ function colleagueKey(person, index) {
   return person?.employeeNumber || `${person?.fullName || 'colleague'}-${index}`
 }
 
-function ColleagueArtwork() {
+function ColleagueArtwork({ kind = 'birthday', years = 0 }) {
+  const isAnniversary = kind === 'anniversary'
   return (
-    <div className="colleague-celebration__art" aria-hidden="true">
+    <div
+      className={`colleague-celebration__art colleague-celebration__art--${kind}`}
+      aria-hidden="true"
+    >
       <FireworksArt className="colleague-celebration__fireworks" />
       <div className="colleague-celebration__confetti">
         {Array.from({ length: 10 }, (_, i) => (
@@ -194,12 +234,24 @@ function ColleagueArtwork() {
           />
         ))}
       </div>
-      <div className="colleague-celebration__cake">
-        <CakeArt />
-      </div>
-      <div className="colleague-celebration__gift">
-        <GiftBoxArt />
-      </div>
+      {isAnniversary ? (
+        <>
+          <span className="colleague-anniversary-ribbon colleague-anniversary-ribbon--left" />
+          <span className="colleague-anniversary-ribbon colleague-anniversary-ribbon--right" />
+          <div className="colleague-celebration__medal">
+            <AnniversaryMedalArt years={years} />
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="colleague-celebration__cake">
+            <CakeArt />
+          </div>
+          <div className="colleague-celebration__gift">
+            <GiftBoxArt />
+          </div>
+        </>
+      )}
       <span className="colleague-sparkle colleague-sparkle--1">
         <SparkleIcon />
       </span>
@@ -228,7 +280,7 @@ function ColleagueSlide({ person, index, total, isActive }) {
       inert={!isActive}
       data-celebration-type={details.kind}
     >
-      <ColleagueArtwork />
+      <ColleagueArtwork kind={details.kind} years={details.years} />
 
       <div className="colleague-celebration__content">
         <div className="colleague-celebration__person">
@@ -239,6 +291,11 @@ function ColleagueSlide({ person, index, total, isActive }) {
             <h3 className="colleague-celebration__name">{person.fullName}</h3>
             <p className="colleague-celebration__role">{details.jobTitle}</p>
             <p className="colleague-celebration__dept">{details.department}</p>
+            {details.kind === 'anniversary' && details.years > 0 && (
+              <p className="colleague-celebration__tenure">
+                {details.years} {details.years === 1 ? 'Year' : 'Years'} of Service
+              </p>
+            )}
           </div>
         </div>
 
@@ -306,13 +363,17 @@ function ColleagueCelebrationCard({
     >
       <header className="colleague-celebration__head">
         <span className="colleague-celebration__kicker">
-          <SparkleIcon /> CELEBRATING OUR COLLEAGUES <SparkleIcon />
+          <SparkleIcon />{' '}
+          {currentDetails.kind === 'anniversary'
+            ? 'TODAY AT ZAMIL PLASTIC'
+            : 'CELEBRATING OUR COLLEAGUES'}{' '}
+          <SparkleIcon />
         </span>
         <button
           type="button"
           className="colleague-celebration__close"
           onClick={onClose}
-          aria-label="Close birthday celebration"
+          aria-label="Close celebration"
         >
           <OrvexaIcon name="x" size={16} />
         </button>
@@ -399,7 +460,10 @@ function ColleagueCelebrationCard({
           Skip
         </button>
         <button type="button" className="colleague-btn colleague-btn--primary" onClick={onWish}>
-          <OrvexaIcon name="heart" size={16} /> Wish {currentDetails.shortName} Now
+          <OrvexaIcon name="heart" size={16} />{' '}
+          {currentDetails.kind === 'anniversary'
+            ? 'Send Anniversary Wish'
+            : `Wish ${currentDetails.shortName} Now`}
         </button>
       </footer>
     </div>
@@ -423,6 +487,8 @@ export function WishComposer({
   const shortName = firstNameOf(person.fullName)
   const jobTitle = person.jobTitle || person.designation || 'Designation'
   const department = person.department || 'Department'
+  const isAnniversary = celebrationKindOf(person) === 'anniversary'
+  const wishWord = isAnniversary ? 'Anniversary' : 'Birthday'
 
   return (
     <div
@@ -433,13 +499,13 @@ export function WishComposer({
     >
       <header className="colleague-wish-modal__head">
         <span className="colleague-celebration__kicker">
-          <SparkleIcon /> BIRTHDAY WISH
+          <SparkleIcon /> {isAnniversary ? 'ANNIVERSARY WISH' : 'BIRTHDAY WISH'}
         </span>
         <button
           type="button"
           className="colleague-celebration__close"
           onClick={onCancel}
-          aria-label="Close birthday wish form"
+          aria-label={`Close ${wishWord.toLowerCase()} wish form`}
         >
           <OrvexaIcon name="x" size={16} />
         </button>
@@ -453,10 +519,12 @@ export function WishComposer({
           <h2 id="colleague-wish-title">Wish Sent!</h2>
           {preview && (
             <p className="colleague-wish-success__preview">
-              Preview: Birthday wish submitted successfully.
+              Preview: {wishWord} wish submitted successfully.
             </p>
           )}
-          <p>Your birthday wish for {shortName} has been sent.</p>
+          <p>
+            Your {wishWord.toLowerCase()} wish for {shortName} has been sent.
+          </p>
           <div className="colleague-wish-modal__actions">
             {hasNext ? (
               <button
@@ -492,14 +560,17 @@ export function WishComposer({
           </div>
 
           <h2 id="colleague-wish-title" className="colleague-wish-modal__title">
-            Send a Birthday Wish
+            {isAnniversary ? 'Send an Anniversary Wish' : 'Send a Birthday Wish'}
           </h2>
 
-          <label htmlFor="birthday-wish-message" className="colleague-wish-modal__label">
+          <label
+            htmlFor={isAnniversary ? 'anniversary-wish-message' : 'birthday-wish-message'}
+            className="colleague-wish-modal__label"
+          >
             Your message
           </label>
           <textarea
-            id="birthday-wish-message"
+            id={isAnniversary ? 'anniversary-wish-message' : 'birthday-wish-message'}
             className="colleague-wish-modal__textarea"
             rows={4}
             maxLength={WISH_MAX_LENGTH}
@@ -604,7 +675,7 @@ export default function BirthdayCelebration({ profile }) {
     let cancelled = false
 
     birthdayWishesService
-      .getTodayBirthdays(viewerNumber, { signal: controller.signal })
+      .getTodayCelebrations(viewerNumber, { signal: controller.signal })
       .then((list) => {
         if (cancelled) return
         const colleagues = (Array.isArray(list) ? list : []).filter(
@@ -613,9 +684,12 @@ export default function BirthdayCelebration({ profile }) {
         if (colleagues.length > 0) {
           setPeople(colleagues)
           setIndex(0)
-          // Dismissal only suppresses the automatic pop-up. The list stays loaded so the
-          // employee can reopen the announcement from the dashboard.
-          if (!wasSkippedToday(viewerNumber)) setOpen(true)
+          // Dismissal only suppresses the automatic pop-up for that celebration kind. The
+          // list stays loaded so the employee can reopen it from the dashboard.
+          const hasUnseenKind = colleagues.some(
+            (person) => !wasSkippedToday(viewerNumber, celebrationKindOf(person)),
+          )
+          if (hasUnseenKind) setOpen(true)
         }
       })
       .catch(() => {
@@ -634,8 +708,12 @@ export default function BirthdayCelebration({ profile }) {
     setMessage('')
     setError('')
     setWishSentSuccess(false)
-    if (!preview) markSkippedToday(viewerNumber)
-  }, [preview, viewerNumber])
+    if (!preview) {
+      const kinds = new Set(people.map((person) => celebrationKindOf(person)))
+      if (kinds.size === 0) kinds.add('birthday')
+      kinds.forEach((kind) => markSkippedToday(viewerNumber, kind))
+    }
+  }, [preview, viewerNumber, people])
 
   const navigateSlide = useCallback(
     (delta) => {
@@ -701,19 +779,22 @@ export default function BirthdayCelebration({ profile }) {
         await new Promise((resolve) => setTimeout(resolve, 600))
         setWishSentSuccess(true)
       } else {
+        const isAnniversary = celebrationKindOf(current) === 'anniversary'
         await birthdayWishesService.sendWish({
           senderEmployeeNumber: viewerNumber,
           birthdayEmployeeNumber: current.employeeNumber,
+          recipientEmployeeNumber: current.employeeNumber,
+          celebrationType: isAnniversary ? 'WORK_ANNIVERSARY' : 'BIRTHDAY',
           message: trimmed,
         })
-        goNext()
+        setWishSentSuccess(true)
       }
     } catch (failure) {
       setError(failure?.message || 'Could not send the wish. Please try again.')
     } finally {
       setSending(false)
     }
-  }, [current, sending, message, preview, viewerNumber, goNext])
+  }, [current, sending, message, preview, viewerNumber])
 
   const handleCancelWish = useCallback(() => {
     if (sending) return
@@ -770,7 +851,7 @@ export default function BirthdayCelebration({ profile }) {
         type="button"
         className="colleague-reopen-btn"
         onClick={reopen}
-        aria-label="Reopen today's birthday celebration"
+        aria-label="Reopen today's celebration"
       >
         <SparkleIcon />
         <span>Today's celebration</span>

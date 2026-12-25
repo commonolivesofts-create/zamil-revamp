@@ -303,6 +303,76 @@
   filter: drop-shadow(0 6px 10px rgba(7, 61, 45, 0.18));
 }
 
+.colleague-celebration__medal {
+  position: relative;
+  z-index: 2;
+  width: 124px;
+  margin-top: 6px;
+  filter: drop-shadow(0 10px 18px rgba(7, 61, 45, 0.18));
+}
+
+.colleague-celebration__medal svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.colleague-anniversary-ribbon {
+  position: absolute;
+  z-index: 1;
+  width: 74px;
+  height: 150px;
+  top: -34px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #f4e7ba 0%, #c9a34d 45%, #8f7024 100%);
+  box-shadow: 0 6px 14px rgba(143, 112, 36, 0.28);
+  opacity: 0.82;
+  overflow: hidden;
+}
+
+.colleague-anniversary-ribbon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    rgba(255, 247, 222, 0.65) 50%,
+    transparent 70%
+  );
+  transform: translateX(-110%);
+  animation: colleagueRibbonShimmer 3.6s ease-in-out infinite;
+}
+
+.colleague-anniversary-ribbon--left {
+  left: 8px;
+  transform: rotate(-14deg);
+}
+
+.colleague-anniversary-ribbon--right {
+  right: 8px;
+  transform: rotate(14deg);
+  animation-delay: 1.2s;
+}
+
+@keyframes colleagueRibbonShimmer {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(110%);
+  }
+}
+
+.colleague-celebration__tenure {
+  margin: 6px 0 0;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #b08a3a;
+}
+
 .colleague-sparkle {
   position: absolute;
   display: inline-flex;
@@ -858,6 +928,14 @@
   .colleague-celebration__gift {
     width: 50px;
     right: 12px;
+  }
+  .colleague-celebration__medal {
+    width: 96px;
+  }
+  .colleague-anniversary-ribbon {
+    width: 54px;
+    height: 120px;
+    top: -26px;
   }
   .colleague-celebration__actions {
     justify-content: stretch;
@@ -3671,6 +3749,10 @@ html.dark .colleague-celebration__title {
 
 html.dark .colleague-celebration__wish {
   color: var(--muted);
+}
+
+html.dark .colleague-celebration__tenure {
+  color: var(--primary-text);
 }
 
 html.dark .colleague-celebration__art {

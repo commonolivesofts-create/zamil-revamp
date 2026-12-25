@@ -16,6 +16,12 @@ export default function WishCelebrationOverlay({ wish, onViewWishes, inline = fa
 
   const senderName = wish.senderFullName || wish.senderName || 'A colleague'
   const message = wish.message || ''
+  const wishKind = String(wish.wishType || wish.celebrationType || '')
+    .toUpperCase()
+    .includes('ANNIVERSARY')
+    ? 'anniversary'
+    : 'birthday'
+  const kindLabel = wishKind === 'anniversary' ? 'work anniversary' : 'birthday'
 
   const content = (
     <>
@@ -52,7 +58,9 @@ export default function WishCelebrationOverlay({ wish, onViewWishes, inline = fa
           {String(senderName).trim().charAt(0).toUpperCase() || '?'}
         </span>
         <div className="wish-celebration__notice-body">
-          <strong>{senderName} sent you a birthday wish!</strong>
+          <strong>
+            {senderName} sent you a {kindLabel} wish!
+          </strong>
           {message && <p>&ldquo;{message}&rdquo;</p>}
           <button type="button" onClick={onViewWishes} className="wish-celebration__view">
             View Wishes
@@ -64,14 +72,17 @@ export default function WishCelebrationOverlay({ wish, onViewWishes, inline = fa
 
   if (inline) {
     return (
-      <div className="wish-celebration wish-celebration--inline" aria-hidden="true">
+      <div
+        className={`wish-celebration wish-celebration--inline wish-celebration--${wishKind}`}
+        aria-hidden="true"
+      >
         {content}
       </div>
     )
   }
 
   return createPortal(
-    <div className="wish-celebration" aria-hidden="true">
+    <div className={`wish-celebration wish-celebration--${wishKind}`} aria-hidden="true">
       {content}
     </div>,
     document.body,

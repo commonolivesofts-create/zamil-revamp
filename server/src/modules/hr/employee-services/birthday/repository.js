@@ -13,7 +13,8 @@ export async function findEmployeesWithBirthday(connection, todayDate) {
        E.EMAIL_ADDRESS,
        E.DATE_OF_BIRTH,
        E.JOB_TITLE,
-       E.DEPARTMENT
+       E.DEPARTMENT,
+       E.GENDER
       FROM XX_DIGI_EMP_MASTER E
      WHERE ${ACTIVE_EMPLOYEE}
        AND E.DATE_OF_BIRTH IS NOT NULL
@@ -30,6 +31,7 @@ export async function findEmployeesWithBirthday(connection, todayDate) {
     birthDate: row.DATE_OF_BIRTH ?? null,
     jobTitle: row.JOB_TITLE ?? null,
     department: row.DEPARTMENT ?? null,
+    gender: row.GENDER ?? null,
   }));
 }
 
@@ -53,7 +55,8 @@ export async function findEmployeesByNumbers(connection, employeeNumbers) {
        E.EMAIL_ADDRESS,
        E.DATE_OF_BIRTH,
        E.JOB_TITLE,
-       E.DEPARTMENT
+       E.DEPARTMENT,
+       E.GENDER
       FROM XX_DIGI_EMP_MASTER E
      WHERE ${ACTIVE_EMPLOYEE}
        AND E.EMPLOYEE_NUMBER IN (${placeholders})
@@ -68,6 +71,7 @@ export async function findEmployeesByNumbers(connection, employeeNumbers) {
     birthDate: row.DATE_OF_BIRTH ?? null,
     jobTitle: row.JOB_TITLE ?? null,
     department: row.DEPARTMENT ?? null,
+    gender: row.GENDER ?? null,
   }));
 }
 

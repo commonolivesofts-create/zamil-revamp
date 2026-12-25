@@ -20,7 +20,7 @@ import {
   SparkleIcon,
 } from '@/features/dashboard/components/CelebrationArtwork.jsx'
 import { birthdayWishesService } from '@/features/hr/employee-services/birthday-wishes/birthdayWishesService.js'
-import { Dialog, DialogActions } from '@/features/security-administration/components/AdminUi.jsx'
+import ReceivedWishesModal from '@/features/dashboard/components/ReceivedWishesModal.jsx'
 import FolioBook from '@/features/dashboard/components/FolioBook.jsx'
 import EmployeeSpotlightFireworks from '@/features/dashboard/components/EmployeeSpotlightFireworks.jsx'
 import useDashboardApprovals from '@/features/dashboard/useDashboardApprovals.js'
@@ -71,7 +71,24 @@ function monthDayMatches(value, monthDay) {
   if (typeof value !== 'string') return false
   const parts = value.split('-')
   if (parts.length !== 3) return false
-  return `${parts[1]}-${parts[2]}` === monthDay
+  return `${parts[1]}-${parts[2].slice(0, 2)}` === monthDay
+}
+
+// Business date in Asia/Riyadh (matches the backend celebration queries).
+function riyadhTodayIso(now = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Riyadh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now)
+    const pick = (type) => parts.find((part) => part.type === type)?.value || ''
+    return `${pick('year')}-${pick('month')}-${pick('day')}`
+  } catch {
+    const pad = (value) => String(value).padStart(2, '0')
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  }
 }
 
 function NameTyping({ name }) {
@@ -703,16 +720,15 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
       }
       return { birthday: true, anniversary: true, anniversaryYears: 3 }
     }
-    const today = new Date()
-    const todayMonthDay = `${String(today.getMonth() + 1).padStart(2, '0')}-${String(
-      today.getDate(),
-    ).padStart(2, '0')}`
+    const todayIso = riyadhTodayIso()
+    const todayMonthDay = todayIso.slice(5, 10)
+    const todayYear = Number.parseInt(todayIso.slice(0, 4), 10)
     const birthday = monthDayMatches(profile?.dateOfBirth, todayMonthDay)
 
     let anniversaryYears = 0
     if (monthDayMatches(profile?.joiningDate, todayMonthDay)) {
       const joiningYear = Number.parseInt(String(profile.joiningDate).slice(0, 4), 10)
-      const years = today.getFullYear() - joiningYear
+      const years = todayYear - joiningYear
       if (Number.isFinite(years) && years >= 1) anniversaryYears = years
     }
 
@@ -720,6 +736,17 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
   }, [profile, isPreview, previewMode])
 
   const isPersonalBirthdayToday = celebration.birthday || celebration.anniversary
+
+  // Anniversary and birthday wishes are independent; a single-type celebration only
+  // loads that wish type, a combined day loads both.
+  const receivedWishType =
+    celebration.birthday && celebration.anniversary
+      ? undefined
+      : celebration.anniversary
+        ? 'WORK_ANNIVERSARY'
+        : celebration.birthday
+          ? 'BIRTHDAY'
+          : undefined
 
   // Toggle a body class so celebration-only chrome (top navigation bar, etc.) that lives
   // outside the .zrv-ws subtree can be themed without touching non-celebration routes.
@@ -797,8 +824,17 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
         setReceivedWishes(
           Array.from({ length: 24 }, (_, index) => ({
             senderFullName: previewNames[index % previewNames.length],
+            wishType:
+              previewMode === 'anniversary'
+                ? 'WORK_ANNIVERSARY'
+                : previewMode === 'birthday'
+                  ? 'BIRTHDAY'
+                  : index % 2 === 0
+                    ? 'BIRTHDAY'
+                    : 'WORK_ANNIVERSARY',
             message: previewMessages[index % previewMessages.length],
             sentAt: new Date(seededAt - (index + 1) * 47 * 60000).toISOString(),
+            readAt: null,
           })),
         )
       }, 0)
@@ -806,11 +842,11 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
     }
     if (profile?.employeeNumber) {
       birthdayWishesService
-        .getReceivedWishes(profile.employeeNumber)
+        .getReceivedWishes(profile.employeeNumber, { celebrationType: receivedWishType })
         .then((wishes) => setReceivedWishes(wishes))
         .catch(() => {})
     }
-  }, [isPersonalBirthdayToday, isPreview, profile?.employeeNumber])
+  }, [isPersonalBirthdayToday, isPreview, previewMode, profile?.employeeNumber, receivedWishType])
 
   // Poll for newly received wishes and trigger a celebration animation.
   useEffect(() => {
@@ -822,10 +858,12 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
     const keyOf = (w) =>
       w.wishId
         ? `id:${w.wishId}`
-        : `${w.senderFullName || ''}|${w.senderEmployeeNumber || ''}|${w.sentAt || ''}`
+        : `${w.wishType || ''}|${w.senderFullName || ''}|${w.senderEmployeeNumber || ''}|${w.sentAt || ''}`
     const poll = async () => {
       try {
-        const wishes = await birthdayWishesService.getReceivedWishes(profile.employeeNumber)
+        const wishes = await birthdayWishesService.getReceivedWishes(profile.employeeNumber, {
+          celebrationType: receivedWishType,
+        })
         if (cancelled) return
         if (initial) {
           wishes.forEach((w) => seen.add(keyOf(w)))
@@ -851,7 +889,7 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
       cancelled = true
       clearInterval(interval)
     }
-  }, [isPersonalBirthdayToday, isPreview, profile?.employeeNumber])
+  }, [isPersonalBirthdayToday, isPreview, profile?.employeeNumber, receivedWishType])
 
   // Advance the wish celebration queue after each 7s animation.
   useEffect(() => {
@@ -1651,68 +1689,36 @@ export default function HomeView({ profile, pages = [], onNavigate, onOpenPage }
 
       {/* Personal birthday wishes modal */}
 
-      {isPersonalBirthdayToday &&
-        showWishesModal &&
-        createPortal(
-          <Dialog
-            title={`Birthday wishes for ${name}`}
-            description="Your received wishes are shown below."
-            onClose={() => setShowWishesModal(false)}
-          >
-            {receivedWishes.length > 0 ? (
-              <div className="received-wishes-list">
-                {receivedWishes.map((wish, idx) => (
-                  <div
-                    key={idx}
-                    className="received-wish-item"
-                    style={{ display: 'flex', gap: 12, alignItems: 'flex-start', marginBottom: 16 }}
-                  >
-                    <span
-                      style={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: '50%',
-                        background: '#e5e7eb',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 14,
-                        fontWeight: 600,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {wish.senderFullName?.charAt(0) ?? '?'}
-                    </span>
-                    <div style={{ flex: 1 }}>
-                      <div className="received-wish-sender" style={{ fontWeight: 600 }}>
-                        {wish.senderFullName}
-                      </div>
-                      <div className="received-wish-message" style={{ marginTop: 4 }}>
-                        {wish.message}
-                      </div>
-                      <div
-                        className="received-wish-date"
-                        style={{ marginTop: 4, fontSize: 12, color: '#6b7280' }}
-                      >
-                        {new Date(wish.sentAt).toLocaleString()}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="zrv-admin-state zrv-admin-state--info" role="alert">
-                No wishes received yet.
-              </p>
-            )}
-            <DialogActions
-              onCancel={() => setShowWishesModal(false)}
-              onConfirm={() => setShowWishesModal(false)}
-              confirmLabel="Done"
-            />
-          </Dialog>,
-          document.body,
-        )}
+      {isPersonalBirthdayToday && (
+        <ReceivedWishesModal
+          open={showWishesModal}
+          onClose={() => setShowWishesModal(false)}
+          recipientName={name}
+          celebration={celebration}
+          wishes={receivedWishes}
+          recipientEmployeeNumber={profile?.employeeNumber}
+          wishType={receivedWishType}
+          onMarkAllRead={async () => {
+            if (isPreview) {
+              setReceivedWishes((previous) =>
+                previous.map((wish) =>
+                  wish?.readAt ? wish : { ...wish, readAt: new Date().toISOString() },
+                ),
+              )
+              return
+            }
+            if (!profile?.employeeNumber) return
+            await birthdayWishesService.markReceivedWishesRead(profile.employeeNumber, {
+              celebrationType: receivedWishType,
+            })
+            const wishes = await birthdayWishesService.getReceivedWishes(
+              profile.employeeNumber,
+              { celebrationType: receivedWishType },
+            )
+            setReceivedWishes(wishes)
+          }}
+        />
+      )}
 
       {/* Birthday celebration pop-up (colleague birthdays) */}
 

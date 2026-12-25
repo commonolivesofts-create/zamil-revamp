@@ -18,13 +18,20 @@ export async function isWishSent(connection, type, recipientEmpNo, senderEmpNo) 
   return Number(result.rows[0].CNT) > 0;
 }
 
-export async function getReceivedWishes(connection, recipientEmpNo) {
+export async function getReceivedWishes(connection, recipientEmpNo, type = null) {
+  const binds = { rEmpNo: recipientEmpNo };
+  let typeFilter = '';
+  if (type) {
+    binds.type = type;
+    typeFilter = 'AND W.WISH_TYPE = :type';
+  }
   const result = await connection.execute(
     `SELECT
        W.WISH_ID,
        W.WISH_TYPE,
        W.WISH_MESSAGE,
        W.SENT_AT,
+       W.READ_AT,
        W.SENDER_EMP_NO,
        E.FULL_NAME AS sender_full_name,
        E.EMAIL_ADDRESS AS sender_email
@@ -32,9 +39,9 @@ export async function getReceivedWishes(connection, recipientEmpNo) {
       JOIN XX_DIGI_EMP_MASTER E
         ON E.EMPLOYEE_NUMBER = W.SENDER_EMP_NO
      WHERE W.RECIPIENT_EMP_NO = :rEmpNo
-       AND W.WISH_TYPE = :type
+       ${typeFilter}
      ORDER BY W.SENT_AT DESC`,
-    { rEmpNo: recipientEmpNo, type: 'BIRTHDAY' },
+    binds,
     { outFormat: oracledb.OUT_FORMAT_OBJECT },
   );
 
@@ -42,7 +49,8 @@ export async function getReceivedWishes(connection, recipientEmpNo) {
     wishId: row.WISH_ID !== null && row.WISH_ID !== undefined ? String(row.WISH_ID) : null,
     wishType: row.WISH_TYPE,
     message: row.WISH_MESSAGE,
-    sentAt: row.SENT_AT,
+    sentAt: row.SENT_AT ?? null,
+    readAt: row.READ_AT ?? null,
     senderEmployeeNumber:
       row.SENDER_EMP_NO !== null && row.SENDER_EMP_NO !== undefined
         ? String(row.SENDER_EMP_NO)
@@ -74,4 +82,23 @@ export async function recordWish(connection, type, wish) {
       err: wish.errorMessage ?? null,
     },
   );
+}
+
+export async function markWishesRead(connection, recipientEmpNo, type = null) {
+  const binds = { rEmpNo: recipientEmpNo };
+  let typeFilter = '';
+  if (type) {
+    binds.type = type;
+    typeFilter = 'AND WISH_TYPE = :type';
+  }
+  const result = await connection.execute(
+    `UPDATE XX_ZRV_EMP_CELEBRATION_WISHES
+        SET READ_AT = SYSDATE
+      WHERE RECIPIENT_EMP_NO = :rEmpNo
+        ${typeFilter}
+        AND READ_AT IS NULL`,
+    binds,
+    { autoCommit: false },
+  );
+  return Number(result.rowsAffected ?? 0);
 }

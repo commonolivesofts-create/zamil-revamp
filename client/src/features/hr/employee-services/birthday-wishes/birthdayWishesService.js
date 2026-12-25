@@ -1,4 +1,5 @@
-// Colleague birthday wishes over /api/v1/hr/birthday-wishes (the shared apiClient).
+// Colleague celebration wishes over /api/v1/hr/birthday-wishes (the shared apiClient).
+// Supports both birthdays (BIRTHDAY) and work anniversaries (WORK_ANNIVERSARY).
 
 // DEV-ONLY simulation
 // -------------------
@@ -12,6 +13,10 @@
 import { apiClient } from '../../../../services/api/apiClient.js'
 
 export const BIRTHDAY_WISHES_BASE = '/hr/birthday-wishes'
+export const CELEBRATION_TYPES = Object.freeze({
+  BIRTHDAY: 'BIRTHDAY',
+  WORK_ANNIVERSARY: 'WORK_ANNIVERSARY',
+})
 
 // Sample employee data used for the simulation. These are NOT real employees.
 const SIMULATED_COLLEAGUES = Object.freeze([
@@ -80,11 +85,18 @@ function simulateCount() {
   return count
 }
 
+function typeLabel(wishType) {
+  return wishType === CELEBRATION_TYPES.WORK_ANNIVERSARY ? 'anniversary' : 'birthday'
+}
+
 export const birthdayWishesService = {
   async getTodayBirthdays(excludeEmpNo, { signal } = {}) {
     if (isSimulateMode()) {
       const count = simulateCount()
-      const list = SIMULATED_COLLEAGUES.slice(0, count).map((c) => ({ ...c }))
+      const list = SIMULATED_COLLEAGUES.slice(0, count).map((c) => ({
+        ...c,
+        celebrationType: CELEBRATION_TYPES.BIRTHDAY,
+      }))
       return list.filter((e) => e.employeeNumber !== excludeEmpNo)
     }
     const { data } = await apiClient.get(`${BIRTHDAY_WISHES_BASE}/today`, {
@@ -94,37 +106,92 @@ export const birthdayWishesService = {
     return Array.isArray(data?.employees) ? data.employees : []
   },
 
-  async sendWish({ senderEmployeeNumber, birthdayEmployeeNumber, message }, { signal } = {}) {
+  async getTodayAnniversaries(excludeEmpNo, { signal } = {}) {
+    if (isSimulateMode()) return []
+    const { data } = await apiClient.get(`${BIRTHDAY_WISHES_BASE}/today-anniversaries`, {
+      params: { exclude: excludeEmpNo },
+      signal,
+    })
+    return Array.isArray(data?.employees) ? data.employees : []
+  },
+
+  // Returns both celebration kinds for the colleague pop-up.
+  async getTodayCelebrations(excludeEmpNo, { signal } = {}) {
+    if (isSimulateMode()) {
+      return this.getTodayBirthdays(excludeEmpNo, { signal })
+    }
+    const { data } = await apiClient.get(`${BIRTHDAY_WISHES_BASE}/today-celebrations`, {
+      params: { exclude: excludeEmpNo },
+      signal,
+    })
+    return Array.isArray(data?.employees) ? data.employees : []
+  },
+
+  async sendWish(
+    {
+      senderEmployeeNumber,
+      birthdayEmployeeNumber,
+      recipientEmployeeNumber,
+      celebrationType = CELEBRATION_TYPES.BIRTHDAY,
+      message,
+    },
+    { signal } = {},
+  ) {
     if (isSimulateMode()) {
       // Simulate success without hitting the server or sending any email.
       return { success: true, emailSent: false, simulated: true }
     }
+    const recipient = recipientEmployeeNumber ?? birthdayEmployeeNumber
     const { data } = await apiClient.post(
       `${BIRTHDAY_WISHES_BASE}/send`,
-      { senderEmployeeNumber, birthdayEmployeeNumber, message },
+      {
+        senderEmployeeNumber,
+        birthdayEmployeeNumber: recipient,
+        recipientEmployeeNumber: recipient,
+        celebrationType,
+        message,
+      },
       { signal },
     )
     return data
   },
 
-  async getReceivedWishes(empNo, { signal } = {}) {
+  async getReceivedWishes(empNo, { signal, celebrationType } = {}) {
     if (isSimulateMode()) {
       const count = simulateCount()
+      const type = celebrationType || CELEBRATION_TYPES.BIRTHDAY
       // Return simulated wishes in dev only
       const list = SIMULATED_COLLEAGUES.slice(0, count).map((c) => ({
         employeeNumber: c.employeeNumber,
         fullName: c.fullName,
         // Simulate a wish from another simulated colleague
         simulatedWish: true,
-        message: `Happy birthday! Best wishes from ${c.fullName}`,
+        wishType: type,
+        message: `Happy ${typeLabel(type)}! Best wishes from ${c.fullName}`,
         date: new Date().toISOString(),
       }))
       return list.filter((e) => e.employeeNumber !== empNo)
     }
+    const params = { empNo }
+    if (celebrationType) params.type = celebrationType
     const { data } = await apiClient.get(`${BIRTHDAY_WISHES_BASE}/received-wishes`, {
-      params: { empNo },
+      params,
       signal,
     })
     return Array.isArray(data?.wishes) ? data.wishes : []
+  },
+
+  async markReceivedWishesRead(empNo, { signal, celebrationType } = {}) {
+    if (isSimulateMode()) {
+      return { success: true, updatedCount: 0 }
+    }
+    const body = {}
+    if (celebrationType) body.type = celebrationType
+    const { data } = await apiClient.post(
+      `${BIRTHDAY_WISHES_BASE}/received-wishes/mark-read`,
+      body,
+      { signal },
+    )
+    return data
   },
 }
