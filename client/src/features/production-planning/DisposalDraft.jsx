@@ -23,6 +23,7 @@ import '@/styles/hr-employee-services-forms.css'
 import '@/styles/material-disposal.css'
 import { DIVISION_LABEL, MATERIAL_FORMS, draftIssues, quantityProblem } from './disposalDraft.js'
 import { downloadMaterialDisposalAttachment } from './materialDisposalService.js'
+import { enDate } from '@/features/hr/recruitment/shared/hrFormat.js'
 
 const MAX_FILES = 5
 const MAX_BYTES = 24 * 1024 * 1024
@@ -333,6 +334,14 @@ function ReviewList({ form, lines, division, type, record, attachments, files, o
           <dt>Attachments</dt>
           <dd>{attachments.length + files.length}</dd>
         </div>
+        <div>
+          <dt>Date</dt>
+          <dd>{enDate(record?.created || new Date().toISOString().slice(0, 10))}</dd>
+        </div>
+        <div>
+          <dt>Reviewed by (direct manager)</dt>
+          <dd>{record?.manager || 'Your supervisor, set when saved'}</dd>
+        </div>
       </dl>
       <div className="zrv-md-tablewrap zrv-hr-mt">
         <table className="zrv-md-table">
@@ -621,6 +630,7 @@ export default function DisposalDraft({ form = MATERIAL_FORMS.disposal, record, 
           avatar="MD"
           items={[
             { k: 'Requester', v: record?.requester || 'You' },
+            { k: 'Date', v: enDate(record?.created || new Date().toISOString().slice(0, 10)) },
             { k: 'Division', v: division ? DIVISION_LABEL[division] : 'Not selected' },
             { k: 'Status', v: record?.status || 'Draft' },
           ]}

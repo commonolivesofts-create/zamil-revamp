@@ -34,7 +34,7 @@ revamp lists only the four recycle types.
 | Status (`REQUEST_STATUS`) | Draft NULL, In process `Inprocess`, Approved `Accepted`, Rejected `Rejected`, Returned/Cancelled `Returned`/`Cancelled` (not offered) |
 | Workflow | id 69 `MATERIAL_RECYCLE_APPROVAL` v1 published (ADVANCED), one route |
 | Emails | `MRC_SUBMITTED`, `MRC_TASK_ASSIGNED`, `MRC_REJECTED`, `MRC_APPROVED` + shared RFI/FYI/reminder |
-| Go live | **Off** — blocker `NO_FORM_PERMISSION` until the RBAC resource is registered |
+| Go live | **On** (TEST, 2026-12-25) after the RBAC resource was registered |
 
 ### Route
 
