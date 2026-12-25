@@ -31,6 +31,8 @@ import { resolveExternalHref } from './externalDestinations.js'
 // by that public build-time variable: 'true' shows them, 'false' hides them,
 // and when it is unset they show only in development builds. A switched-off
 // entry is not implemented: never routed, listed or searchable.
+// External entries with `replacedBy: { env: 'VITE_FEATURE_<NAME>' }` are hidden
+// (not implemented) while that in-app module is switched on.
 // `import.meta.env` is absent under plain Node, which the native tests use.
 const buildEnv = import.meta.env ?? {}
 
@@ -54,8 +56,14 @@ export function resolveNavigationEntries(entries, env = buildEnv) {
         return Object.freeze(switchedOff)
       }
       const href = resolveExternalHref(entry.href, env)
-      const resolved = { ...entry, href, implemented: entry.implemented && href !== null }
-      if (entry.order !== undefined) Object.defineProperty(resolved, 'order', { value: entry.order })
+      const replaced = Boolean(entry.replacedBy) && isFeatureEnabled(entry.replacedBy, env)
+      const resolved = {
+        ...entry,
+        href,
+        implemented: entry.implemented && href !== null && !replaced,
+      }
+      if (entry.order !== undefined)
+        Object.defineProperty(resolved, 'order', { value: entry.order })
       return Object.freeze(resolved)
     }),
   )

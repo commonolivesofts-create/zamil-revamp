@@ -20,8 +20,7 @@ frontend only hides controls. Audit findings and open items are in
 | Employment Offer (1062)                | `/hr/recruitment/offer` (`/:offerId`)                     | `/hr/employment-offers`                                                                       | `HR.EMPLOYMENT_OFFERS`                                                 | always                        |
 | Orientation Training (1101)            | `/hr/recruitment/orientation` (`/:scheduleId`)            | `/hr/orientation-trainings`                                                                   | `HR.ORIENTATION_TRAININGS`                                             | `VITE_FEATURE_HR_RECRUITMENT` |
 | Probation Evaluation (1064)            | `/hr/recruitment/probation-evaluation` (`/:evaluationId`) | `/hr/probation-evaluations`                                                                   | `HR.PROBATION_EVALUATIONS`                                             | `VITE_FEATURE_HR_RECRUITMENT` |
-| Employee report (contractor employees) | `/hr/reports/contractor-employees`                        | `/hr/contractor-employees`                                                                    | `HR.CONTRACTOR_EMPLOYEES`                                              | `VITE_FEATURE_HR_RECRUITMENT` |
-| Periodwise Employees report            | `/hr/reports/periodwise-employees`                        | `/hr/reports/periodwise-employees`                                                            | `HR.PERIODWISE_EMPLOYEES` (VIEW only)                                  | `VITE_FEATURE_HR_RECRUITMENT` |
+| Employee report (CI3 HR report)        | `/hr/reports/employee`                                    | `/hr/reports/periodwise-employees`                                                            | `HR.EMPLOYEE_REPORT` (VIEW)                                            | `VITE_FEATURE_HR_RECRUITMENT` |
 | Recruitment dashboard                  | `/hr/recruitment/dashboard`                               | none of its own: counts (`page=1`, one row) and the five latest rows from the list APIs above | `HR.REQUISITIONS:VIEW`; each panel also needs its module's report page | `VITE_FEATURE_HR_RECRUITMENT` |
 
 **Registry:**
@@ -200,22 +199,21 @@ Date-only values travel as `YYYY-MM-DD` strings in both directions. The backend 
 
 Pages use `usePermissions().can(â€¦)` with the keys in `hrRecruitmentActions.js` to show the save, delete and attachment controls. The backend re-checks every request.
 
-The registry's module and resource names, descriptions (none) and display orders match the Oracle catalogue exactly; `hrRecruitmentAudit.test.mjs` pins them. Two registry entries are new: `HR.ORIENTATION_TRAININGS:MANAGE_LINES` and `HR.PERIODWISE_EMPLOYEES:VIEW`. Their Oracle rows are added by the owner with `npm run db:rbac-register -- --target=TEST --apply --fingerprint=â€¦` from `server/`. The preview (without `--apply`) shows the plan; the steps are in the audit report Â§9.2.
+`hrRecruitmentAudit.test.mjs` pins the existing registry catalogue names. The Employee Report now declares the distinct read-only permission `HR.EMPLOYEE_REPORT:VIEW`, alongside `HR.ORIENTATION_TRAININGS:MANAGE_LINES`. The Oracle catalogue preview is read-only; applying a missing resource is a separate owner-authorized G1 operation, and granting it to roles is a separate Security Administration action.
 
 ## Switches
 
 | Variable                      | Decides                                                                                                                                             | `'true'`     | `'false'`   | unset                                      |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ----------- | ------------------------------------------ |
-| `VITE_FEATURE_HR_RECRUITMENT` | Whether the Recruitment dashboard, Orientation, Probation, Employee report and Periodwise report entries exist in this build (registry `enabledBy`) | shown        | hidden      | shown in development, hidden in production |
-| `VITE_HR_RECRUITMENT_DEMO`    | Data source of the Periodwise Employees report only (`onboardingClient`)                                                                            | demo adapter | `apiClient` | demo in development, API in production     |
+| `VITE_FEATURE_HR_RECRUITMENT` | Whether the Recruitment dashboard, Orientation, Probation and Employee report entries exist in this build (registry `enabledBy`) | shown        | hidden      | shown in development, hidden in production |
 
-The three recruitment forms (1060â€“1062) have no switch. The demo switch changes only the Periodwise report's data source; every form always uses the API. The demo default lives in `hrRecruitmentConfig.js`, because the repository ignores `.env.*` files other than `.env.example`. To override it locally, set the variable in your own `client/.env.local`.
+The three recruitment forms (1060â€“1062) have no switch. Every recruitment screen, including the Employee report, always uses the authenticated API and real database data; `VITE_HR_RECRUITMENT_DEMO` no longer controls the report.
 
-## Periodwise Employees report
+## Employee report (CI3 HR `reports/employee`)
 
-`/hr/reports/periodwise-employees` opens `report/PeriodwiseEmployeesPage.jsx`, and the contractor **Employee report** has its own path, `/hr/reports/contractor-employees`. Handoff: `docs/handoffs/FEATURE-PERIODWISE-EMPLOYEES-REPORT.md`.
+`/hr/reports/employee` opens `report/EmployeeReportPage.jsx`, the CI3 HR employee report over `XX_DIGI_EMP_MASTER`. It has the same columns and data as CI3 (`reports/employee`), with a modern UI and no contractor content. Handoff: `docs/handoffs/FEATURE-EMPLOYEE-REPORT.md`.
 
-**Endpoints** (`HR.PERIODWISE_EMPLOYEES:VIEW`):
+**Endpoints** (`HR.EMPLOYEE_REPORT:VIEW`):
 
 - `GET /hr/reports/periodwise-employees/lookups/departments` returns `[{ code, name }]`, the employee master's `ORGANIZATION_ID` and `DEPARTMENT`.
 - `GET /hr/reports/periodwise-employees` takes `dateFrom`, `dateTo` (required), `department` (`ALL` or a code), `status` (`ALL`/`ACTIVE`/`LEFT`), `search`, `nationality`, `ageBand`, `flagged`, `sortBy`, `sortDir`, `page` and `pageSize` (â‰¤100).
@@ -224,23 +222,16 @@ The three recruitment forms (1060â€“1062) have no switch. The demo switch c
 
 - **Scope:** the period, department and status select the scope. `summary` holds the KPIs and chart data of the whole scope.
 - **Refinements:** search, nationality, age band and "needs checking" narrow only the rows. Rows are then sorted and paged on the server.
-- **National ID:** rows carry `hasNationalId`, never the number.
+- **National ID:** rows carry `nationalId` as stored in `XX_DIGI_EMP_MASTER`, plus `hasNationalId`.
 - **Department:** the employee's current department.
 
 **On the page:**
 
-- It renders the server's rows, page and summary.
-- Clicking a department bar narrows the scope; the other charts filter the table.
+- CI3 filters only: Department, From, To and Run Report; the table shows #, Emp No, Name, Employee Birth Date, Age, Nationality, Job, Department, Position, National ID, Start, Years, End and Leaving Reason.
+- It renders the server's rows and page; there are no KPI cards or charts.
 - Export CSV and Print load every filtered row with `reports.allRows`.
-- `periodwiseModel.js` keeps the CSV helpers and the rules the demo adapter uses.
-
-**The demo adapter** (`demo/demoClient.js`, `demo/demoData.js`) is used only while `VITE_HR_RECRUITMENT_DEMO` selects it:
-
-- it serves the same contract, including numeric department codes and 400 validation errors;
-- it has the same interface as `apiClient`;
-- it keeps fictional records in memory only (never browser storage) and waits 350 ms per request.
-
-While the page uses it, the page shows a **Demo data** badge. To remove the demo, delete `demo/` and `hrRecruitmentConfig.js`, and remove `selectClient`, `hrRecruitmentDemo` and `identifyDemoUser`.
+- `employeeReportModel.js` keeps the CSV helpers.
+- The report always calls the API (`apiClient`) and reads live data from `XX_DIGI_EMP_MASTER`; no demo badge or demo data source is used.
 
 ## Tests
 
@@ -249,5 +240,5 @@ While the page uses it, the page shows a **Demo data** badge. To remove the demo
   - `hrRecruitmentAudit.test.mjs`: contract regressions and lookup loading for every form.
   - `hrOnboarding.test.mjs`: orientation, probation, the report and the demo adapter.
   - `hrSharedComponents.test.mjs`.
-- **Server** (`server/tests`, Supertest with fake repositories): `requisitions`, `interview-assessments`, `employment-offers`, `orientation-trainings`, `probation-evaluations`, `periodwise-employees`, `hr-date-only`, `hr-identity-ids` and `hr-identity-concurrency` (parallel creates never share an ID).
+- **Server** (`server/tests`, Supertest with fake repositories): `requisitions`, `interview-assessments`, `employment-offers`, `orientation-trainings`, `probation-evaluations`, `employee-report`, `hr-date-only`, `hr-identity-ids` and `hr-identity-concurrency` (parallel creates never share an ID).
 - **Live TEST check** (writes and deletes its own `ZZTEST` records; owner-run session): `npm run hr:live-crud` in `server/`, see `server/scripts/hr-live-crud.js`.

@@ -262,6 +262,8 @@ export const TALENT_DASHBOARD_TEXT = Object.freeze({
       'TrainingHub figures are unavailable right now. Job skill matrix, training catalog and team skills will appear when TrainingHub can be reached.',
     signedOut:
       'TrainingHub could not sign you in from this session. Open TrainingHub once, then refresh.',
+    notLinked:
+      'Your account is not linked to an active Training Hub employee, so TrainingHub figures are not shown.',
     open: 'Open TrainingHub',
     retry: 'Try again',
   }),

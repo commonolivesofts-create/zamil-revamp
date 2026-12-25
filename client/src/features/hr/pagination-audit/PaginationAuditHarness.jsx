@@ -14,7 +14,6 @@ import '@/styles/hr-appraisal-print.css'
 import '@/styles/hr-business-visa-letter-print.css'
 import '@/styles/hr-business-visa-print.css'
 import '@/styles/hr-clearance-print.css'
-import '@/styles/hr-employee-report-print.css'
 import '@/styles/hr-idea-print.css'
 import '@/styles/hr-project-charter-print.css'
 import '@/styles/hr-record-change-print.css'
@@ -40,7 +39,6 @@ import InterviewPrintSheet from '@/features/hr/recruitment/interview-assessment/
 import OrientationPrintSheet from '@/features/hr/recruitment/orientation-training/OrientationPrintSheet.jsx'
 import RequisitionPrintSheet from '@/features/hr/recruitment/personnel-requisition/RequisitionPrintSheet.jsx'
 import ProbationPrintSheet from '@/features/hr/recruitment/probation-evaluation/ProbationPrintSheet.jsx'
-import EmployeeReportPrintSheet from '@/features/hr/reports/employee-report/EmployeeReportPrintSheet.jsx'
 import SurveyReportPrintSheet from '@/features/hr/reports/survey-report/SurveyReportPrintSheet.jsx'
 import RewardPrintSheet from '@/features/hr/talent-management/reward-nomination/RewardPrintSheet.jsx'
 import { OfferLetter } from '@/features/hr/recruitment/employment-offer/OfferLetter.jsx'
@@ -302,14 +300,6 @@ const probationForm = {
 const probationRecord = { evaluationNumber: 'PAF / 1064', status: 'APPROVED', preparedBy: 'TEST, EMPLOYEE' }
 const probationLookups = { probation: { formTypes: [{ code: 'TRAINEE', name: 'Trainee' }] } }
 
-// ---------- Employee Report ----------
-const erRows = Array.from({ length: long ? 46 : 14 }, (_, i) => ({
-  empId: `E${3000 + i}`, employeeNumber: `${3000 + i}`, name: bxEmployee.employee_name + ` ${i + 1}`,
-  jobTitle: 'Engineer', contractorName: 'Contractor Co', contractorNumber: 'CN-77',
-  department: 'IT Department', division: 'AAP BU', productionSection: 'Support',
-  startDate: '2020-01-15', endDate: '2027-01-14', status: 'Active', remark: long ? 'Remark. '.repeat(8) : '',
-}))
-
 // ---------- Survey Report (real resolved props) ----------
 const surveyScore = (responses) => ({ hasData: responses > 0, score: { weightedScore: 3.9, weightedPercent: 78, responses, stronglyAgree: 30, agree: 48, disagree: 15, stronglyDisagree: 7 } })
 const surveySections = Array.from({ length: long ? 10 : 6 }, (_, i) => ({
@@ -373,7 +363,6 @@ const COVER = {
   orientation: 'zrv-hr--orientation zrv-hr--print-cover',
   requisition: 'zrv-hr--requisition zrv-hr--print-cover',
   probation: 'zrv-hr--probation zrv-hr--print-cover',
-  employeereport: 'zrv-hr-er-print-cover',
   surveyreport: 'zrv-hr-sv-print-cover',
   reward: 'zrv-hr-rwd-print-cover',
   offer: 'zrv-hr--offer',
@@ -476,8 +465,6 @@ function Sheet() {
       return <RequisitionPrintSheet form={requisitionForm} record={requisitionRecord} department="IT Department" statusLabel="Approved" loggedInName="REQUESTER" />
     case 'probation':
       return <ProbationPrintSheet form={probationForm} record={probationRecord} lookups={probationLookups} totalRating={undefined} resultLabel={undefined} preparedBy={probationRecord.preparedBy} approvedBy={long ? 'HR Manager' : ''} />
-    case 'employeereport':
-      return <EmployeeReportPrintSheet headcount={{ total: 128, active: 120, inactive: 8 }} departments={[{ key: 'it', label: 'IT Department', count: 42 }]} departmentsMore={0} contractors={[{ key: 'c1', label: 'Contractor Co', count: 5 }]} contractorsMore={0} breakdownItems={[{ key: 'started', label: 'Started', count: 30 }]} rows={erRows} sortLabel="Name" sortOrder="Asc" filtersMeta={[{ label: 'Division', value: 'AAP BU' }]} generatedOn="2026-12-10" />
     case 'surveyreport':
       return <SurveyReportPrintSheet overall={surveyOverall} result={surveyResult} question={{ en: 'How would you rate the service quality provided to your department?', sectionEn: 'Workplace quality' }} applied={{}} categoryApplied={null} categoryScore={null} yearsApplied={['2026']} yearChart={{ rows: [segRow('2025', 28, 44, 18, 10)] }} activeFilters={0} />
     case 'offer':

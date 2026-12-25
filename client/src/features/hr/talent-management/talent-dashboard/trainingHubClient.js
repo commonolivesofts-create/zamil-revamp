@@ -112,3 +112,36 @@ export function createTrainingHubClient({
 }
 
 export const trainingHub = createTrainingHubClient()
+
+// The same read-only interface over the merged Training Hub module (/api/v1/training-hub on this
+// server), for builds with VITE_FEATURE_TRAINING_HUB_MODULE on. `service` is the app's
+// trainingHubService: the Zamil session, CSRF, timeouts and "unavailable" events are the shared
+// apiClient's, so there is no sign-in step. A 403 on /me means the account has no active
+// Training Hub employee (NOT_LINKED); a 403 on an area means it is not the user's (null).
+// Transport and server errors pass through unchanged, so the page's global-failure check sees them.
+export function createMergedTrainingHubClient(service) {
+  const connect = async ({ signal } = {}) => {
+    try {
+      return await service.me(signal)
+    } catch (error) {
+      if (error?.status === 403)
+        throw new TrainingHubError('This account is not linked to a Training Hub employee.', {
+          code: 'NOT_LINKED',
+          status: 403,
+        })
+      throw error
+    }
+  }
+  const optional = (load) =>
+    load().catch((error) => {
+      if (error?.status === 403) return null
+      throw error
+    })
+
+  return Object.freeze({
+    connect,
+    catalog: (from, { signal } = {}) => optional(() => service.catalog({ from }, signal)),
+    matrix: ({ signal } = {}) => optional(() => service.matrix(signal)),
+    team: ({ signal } = {}) => optional(() => service.team(signal)),
+  })
+}

@@ -43,13 +43,15 @@ export function WarningLetterReportPreview({ row, onClose }) {
           viewPermission={`${RESOURCE}:VIEW`}
           loadRecord={() => service.getById(row.letterId)}
           paper={(saved, previewLanguage) => (
-            <WarningLetterPrintSheet
-              form={letterFormOf(saved)}
-              record={saved}
-              employee={saved.employee}
-              warningNo={saved.warningNo}
-              language={previewLanguage}
-            />
+            <div className="zrv-hr-wl-print-cover">
+              <WarningLetterPrintSheet
+                form={letterFormOf(saved)}
+                record={saved}
+                employee={saved.employee}
+                warningNo={saved.warningNo}
+                language={previewLanguage}
+              />
+            </div>
           )}
           moduleClass="zrv-hr--warning-letter"
           printNoun="warning letter"

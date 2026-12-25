@@ -1078,6 +1078,8 @@ test('detail pages are guarded like their list but never listed or searchable', 
         'hr-tourist-visa-record',
         'hr-warning-letter-report',
         'hr-warning-letter-record',
+        'th-request-new',
+        'th-request',
       ].map((id) => [id, 'human-resources']),
       ...[
         'workflow-form-new',

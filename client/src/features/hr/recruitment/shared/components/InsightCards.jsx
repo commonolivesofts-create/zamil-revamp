@@ -191,7 +191,7 @@ export function Ring({ value, of, restTone = 'bad' }) {
           strokeDasharray={`${circumference} ${circumference}`}
           style={{
             '--c': circumference,
-            strokeDashoffset: circumference * (1 - (of ? value / of : 0)),
+            strokeDashoffset: circumference * (1 - (of && Number.isFinite(value) ? value / of : 0)),
           }}
         />
       </svg>

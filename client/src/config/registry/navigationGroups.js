@@ -28,10 +28,17 @@ export const NAVIGATION_GROUPS = Object.freeze([
         200,
       ),
       subgroup(
+        'hr-training-hub',
+        'Training Hub',
+        'graduation-cap',
+        'Training requests, skills and sessions',
+        250,
+      ),
+      subgroup(
         'hr-employee-services',
         'Employee Services',
         'briefcase-business',
-        'Personal status, transfers, leave, ideas and clearance',
+        'Personal status, transfers, contractor registration, leave, ideas and clearance',
         300,
       ),
       subgroup('hr-letters', 'Letters', 'mail', 'Salary certificates and letters', 400),
@@ -47,7 +54,13 @@ export const NAVIGATION_GROUPS = Object.freeze([
     subgroups: Object.freeze([
       subgroup('wf2-work', 'My work', 'inbox', 'Approvals, questions and delegations', 100),
       subgroup('wf2-setup', 'Setup', 'settings-2', 'Forms, workflows and emails', 200),
-      subgroup('wf2-admin', 'Administration', 'shield-check', 'Monitoring, emails and problems', 300),
+      subgroup(
+        'wf2-admin',
+        'Administration',
+        'shield-check',
+        'Monitoring, emails and problems',
+        300,
+      ),
     ]),
   }),
   Object.freeze({

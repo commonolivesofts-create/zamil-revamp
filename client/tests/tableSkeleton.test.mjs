@@ -225,15 +225,15 @@ test(
 )
 
 test(
-  'periodwise report displays KPI and chart loading placeholders',
+  'employee report displays its loading state',
   async () => {
     const page = await read(
-      'src/features/hr/reports/employee-report/PeriodwiseEmployeesPage.jsx',
+      'src/features/hr/reports/employee-report/EmployeeReportPage.jsx',
     )
 
     assert.match(
       page,
-      /report.status === 'loading'[\s\S]*?zrv-hr-rp-kpis[\s\S]*?zrv-hr-rp-charts/,
+      /<ResourceState resource=\{report\} label=\{T\.loading\} empty=\{T\.table\.noData\}>/,
     )
   },
 )

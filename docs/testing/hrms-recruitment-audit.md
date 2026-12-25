@@ -508,27 +508,27 @@ DROP SEQUENCE XXZP.XXZP_NHT_MASTER_FLAG_S;
    It asks for a typed confirmation. If the catalogue changed since this preview, the fingerprint will differ; use the new one the preview prints.
 4. Grant `HR.PERIODWISE_EMPLOYEES:VIEW` (and `HR.ORIENTATION_TRAININGS:MANAGE_LINES` where wanted) to the right roles in Security Administration. Registration creates catalogue rows only, not grants.
 
-### 9.3 Periodwise Employees report: done
+### 9.3 Employee Report: current implementation
 
 - **Source:** `XX_DIGI_EMP_MASTER` (current department) and `XX_DIGI_PERSON_INFO` (leaving reason). `docs/specs` contains no legacy periodwise report and nothing pointing to department history, so I kept the current department as decided.
 - **Endpoints:**
   - `GET /api/v1/hr/reports/periodwise-employees` takes `dateFrom`, `dateTo`, `department`, `status`, `search`, `nationality`, `ageBand`, `flagged`, `sortBy`, `sortDir`, `page` and `pageSize` (≤100).
   - `GET …/lookups/departments`.
-  - Both require `HR.PERIODWISE_EMPLOYEES:VIEW`. Every value is a bind variable. Validation errors are 400.
+  - Both require `HR.EMPLOYEE_REPORT:VIEW`. Every value is a bind variable. Validation errors are 400.
 - **Response:**
   - `data: { rows, summary }` with `pagination`. The summary sits inside `data` because the shared `apiClient` keeps only `data` and `pagination`; changing that shared client (G3) was not needed.
   - `summary` (KPIs, department, nationality, age-band and yearly-flow data) is computed on the server for the full scope: period, department and status.
   - Search, nationality, age band and "needs checking" narrow only the rows.
-  - Rows carry `hasNationalId` and never the number; the SQL never selects it.
+  - Rows carry the National ID as stored plus `hasNationalId`, matching the CI3 Employee Report.
 - **Checks on TEST data (aggregates only):** the nationality label is exactly `Saudi`. `ORGANIZATION_ID` to `DEPARTMENT` is one-to-one. 2 rows have no department and 2 no birth date (handled as null). The master holds one row per employee, 162 in total.
-- **Menu:** the contractor report moved to `/hr/reports/contractor-employees` (same permission); `/hr/reports/periodwise-employees` opens the Periodwise page. Each has its own registry entry.
+- **Menu:** `/hr/reports/employee` opens the CI3 Employee Report. The employee report uses `HR.EMPLOYEE_REPORT:VIEW`; the separate contractor CRUD API retains `HR.CONTRACTOR_EMPLOYEES`.
 - **Page:**
-  - It renders server rows and summary, with server sort and pages.
-  - A department chart click narrows the scope; the other charts filter the table.
+  - It renders server rows with the CI3 Employee Report columns and server pagination.
   - Export and Print load every filtered row with `reports.allRows`.
 - **Demo adapter:** serves the same contract (numeric department codes, 400 errors), and the tests compare it with the real-client path.
 - **Removed:** `createLookupService` (`/hr/recruitment/lookups`, the last unused default).
-- **Docs:** handoff `docs/handoffs/FEATURE-PERIODWISE-EMPLOYEES-REPORT.md`; OpenAPI updated. `docs/server/08-IMPLEMENTATION_STATUS.md` was not changed: it tracks the platform phases and has no HR feature rows.
+- **Names:** report files and symbols use `employeeReport`; the API URL remains `/hr/reports/periodwise-employees` for compatibility.
+- **Docs:** handoff `docs/handoffs/FEATURE-EMPLOYEE-REPORT.md`; OpenAPI updated. `docs/server/08-IMPLEMENTATION_STATUS.md` was not changed: it tracks the platform phases and has no HR feature rows.
 
 ### 9.4 Live CRUD on TEST: script ready; not run yet
 
@@ -598,7 +598,7 @@ The script was **not started**, so no request was sent and no record was created
 
 Updated after the round 3 approvals:
 1. **Live run:** create `server/.env.local` with `LIVE_TEST_COOKIE` and `LIVE_TEST_CSRF` (it did not exist), then tell me to run `npm run hr:live-crud` once.
-2. **RBAC registration:** the `DB_NAME` is set. Run the `--apply` command in §9.2 and grant the new permissions. Until then the Periodwise report and the line delete return 403 for everyone.
+2. **RBAC registration:** the source registry now declares `HR.EMPLOYEE_REPORT:VIEW`. A read-only TEST preview is pending; registration and role grant are separate operations. Until the resource exists and is granted, the Employee Report returns 403.
 3. **Duplicate IDs:** see §10. The DBA reviews HRMS-DUP-CLEAN-001, and you decide on the ID generation fixes in §10.4.
 4. **DBA review** of HRMS-ID-UK-001 (`01-migration.sql` / `02-rollback.sql`).
 

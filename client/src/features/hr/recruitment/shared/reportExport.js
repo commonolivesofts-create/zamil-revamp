@@ -1,6 +1,6 @@
 import { isValidElement } from 'react'
 import { INSIGHT_TEXT as T } from './text/insightText.js'
-import { toCsv, withBom } from '../../reports/employee-report/periodwiseModel.js'
+import { toCsv, withBom } from '../../reports/employee-report/employeeReportModel.js'
 import { businessToday } from './hrFormat.js'
 import { readAllPages } from '../../../../services/api/readAllPages.js'
 
