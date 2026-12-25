@@ -2,6 +2,23 @@ import { publicErrorText } from '../expenseHub.errors.js';
 
 const quote = (comment) => (comment ? ['', `“${comment}”`] : []);
 
+/** What the audit rules are called in an email; the pages use the same names. */
+const AUDIT_REASONS = {
+  ANY_WARNING: 'Policy warning',
+  MISSING_RECEIPT: 'Missing receipt',
+  TOTAL_GT: 'Large total',
+  RANDOM_PCT: 'Random sample',
+  DUPLICATE: 'Possible duplicate',
+};
+
+const auditReasons = (codes) =>
+  codes
+    ? codes
+        .split(', ')
+        .map((code) => AUDIT_REASONS[code] ?? code)
+        .join(', ')
+    : '—';
+
 const TEMPLATES = {
   // INTEGRATION §2.4: Finance / Admin are told when an interface fails after its retries.
   SYNC_FAILED: (payload, name) => ({
@@ -40,7 +57,7 @@ const TEMPLATES = {
       '',
       `Expense report ${p.reportNumber} from ${p.claimantName} (${p.total}) is approved and was selected for audit.`,
       `Purpose: ${p.purpose}`,
-      `Why: ${p.comment ?? '—'}`,
+      `Why: ${auditReasons(p.comment)}`,
       '',
       'Verify the receipts, adjust lines if needed, then release or reject it.',
     ].join('\n'),

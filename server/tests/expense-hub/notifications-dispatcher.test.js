@@ -6,6 +6,7 @@ import {
   NotificationDispatcher,
 } from '../../src/modules/expense-hub/notifications/dispatcher.js';
 import { enqueueEmail } from '../../src/modules/expense-hub/notifications/outbox.js';
+import { renderTemplate } from '../../src/modules/expense-hub/notifications/templates.js';
 import {
   OutboxTransport,
   MailTransport,
@@ -124,6 +125,15 @@ describe('notification dispatch (TRD §7)', () => {
         url: 'http://x/admin/integrations',
       }),
     ]);
+  });
+});
+
+describe('email wording', () => {
+  it('names the audit rules in words, never by their code', () => {
+    const payload = { reportNumber: 'EH-1', claimantName: 'A', total: 'SAR 1.00', purpose: 'Trip' };
+    const why = (comment) => renderTemplate('AUDIT_REQUEST', { ...payload, comment }, 'B').text;
+    expect(why('ANY_WARNING, DUPLICATE')).toContain('Why: Policy warning, Possible duplicate');
+    expect(why(null)).toContain('Why: —');
   });
 });
 
