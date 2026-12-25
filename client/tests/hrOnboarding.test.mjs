@@ -1647,6 +1647,8 @@ test('HR visibility switch: true, false, unset in development and unset in produ
           'VITE_FEATURE_HR_BUSINESS_VISA_LETTER',
           // Training Hub merged module (registry.test.mjs), not an HR form switch.
           'VITE_FEATURE_TRAINING_HUB_MODULE',
+          // Expense Hub merged module (registry.test.mjs), not an HR form switch.
+          'VITE_FEATURE_EXPENSE_HUB_MODULE',
           // Attendance merged module (registry.test.mjs), not an HR form switch.
           'VITE_FEATURE_ATTENDANCE_MODULE',
           // Attendance contractor pages (decision D5: own cutover), registry.test.mjs.

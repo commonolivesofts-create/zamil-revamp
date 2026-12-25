@@ -1,0 +1,1327 @@
+/* Expense Hub pages inside the HR module's frame (zrv-hr, see EhPage.jsx). They are built on the
+   HR report, form, drawer and Talent dashboard classes (zrv-ir-*, zrv-hr-*, td-*); these rules
+   only cover what HR has no equivalent for. Theme variables only, so the gold and green themes,
+   dark mode and reduced motion apply unchanged. Prefix: eh-. Areas with their own sheet:
+   expense-hub-approvals.css and expense-hub-setup.css. */
+
+.eh-page {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.eh-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.eh-quiet {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.eh-start {
+  justify-self: start;
+}
+.eh-panel {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px 20px;
+}
+
+/* Small pieces: pills, amounts, text buttons, notes */
+.zrv-hr-pill.eh-pill--quiet {
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+  color: var(--muted);
+}
+.eh-money {
+  display: grid;
+  align-content: start;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.eh-money b {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+}
+.eh-money :is(small, s) {
+  color: var(--muted);
+  font-size: 12px;
+}
+.eh-linkbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--primary-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+.eh-linkbtn:hover {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+.eh-linkbtn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.eh-linkbtn span {
+  color: var(--muted);
+  font-weight: 500;
+}
+.eh-linkbtn--bad {
+  color: var(--danger-text);
+}
+.eh-linkbtn:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.eh-note {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.eh-note > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.eh-note > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.eh-note :is(p, ul) {
+  margin: 0;
+}
+.eh-note .eh-head-actions {
+  margin: 8px 0 0;
+}
+.eh-note p + p {
+  margin-top: 4px;
+  color: var(--muted);
+}
+.eh-note ul {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+}
+.eh-note--warn {
+  border-color: color-mix(in srgb, var(--amber) 40%, var(--line));
+  background: color-mix(in srgb, var(--amber) 9%, var(--surface-solid));
+}
+.eh-note--warn > svg {
+  color: var(--amber-text);
+}
+.eh-note--bad {
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--line));
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface-solid));
+}
+.eh-note--bad > svg {
+  color: var(--danger-text);
+}
+
+/* Progress of a report: five stages on one line */
+.eh-stages ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.eh-stage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+.eh-stage i {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface-solid);
+}
+.eh-stage + .eh-stage::before {
+  position: absolute;
+  top: 10px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--line-strong);
+  content: '';
+}
+.eh-stage--done,
+.eh-stage--current,
+.eh-stage--failed {
+  color: var(--text);
+}
+.eh-stage--done i {
+  border-color: var(--mint);
+  background: var(--mint);
+  color: var(--surface-solid);
+}
+.eh-stage.eh-stage--done::before,
+.eh-stage.eh-stage--current::before {
+  background: var(--mint);
+}
+.eh-stage--current i {
+  border-color: var(--amber);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--amber) 18%, transparent);
+}
+.eh-stage--failed i {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--surface-solid);
+}
+.eh-stages > p {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.eh-stages--compact {
+  min-width: 96px;
+}
+.eh-stages--compact ol {
+  gap: 3px;
+}
+.eh-stages--compact .eh-stage {
+  display: block;
+}
+.eh-stages--compact .eh-stage::before {
+  content: none;
+}
+.eh-stages--compact .eh-stage i {
+  display: block;
+  width: 100%;
+  height: 5px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 24%, transparent);
+  box-shadow: none;
+}
+.eh-stages--compact .eh-stage--done i {
+  background: var(--mint);
+}
+.eh-stages--compact .eh-stage--current i {
+  background: var(--amber);
+}
+.eh-stages--compact .eh-stage--failed i {
+  background: var(--danger);
+}
+
+/* Approval steps and history */
+.eh-route .zrv-ir-detail-milestone {
+  align-items: flex-start;
+}
+.eh-route :is(.zrv-ir-detail-milestone__dot, .zrv-ir-detail-milestone__state) {
+  margin-top: 1px;
+}
+.eh-route .zrv-ir-detail-milestone__label {
+  font-size: 13px;
+}
+.eh-route .zrv-ir-detail-milestone__state {
+  font-size: 12px;
+}
+.eh-route__body {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+.eh-route__body small,
+.eh-history small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+:is(.eh-route__body, .eh-history) q {
+  margin-top: 3px;
+  color: var(--text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.zrv-ir-detail-milestone.eh-step--bad {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface-solid));
+}
+.zrv-ir-detail-milestone.eh-step--bad .zrv-ir-detail-milestone__dot {
+  background: color-mix(in srgb, var(--danger) 18%, var(--surface-solid));
+  color: var(--danger-text);
+}
+.zrv-ir-detail-milestone.eh-step--off .zrv-ir-detail-milestone__label {
+  color: var(--muted);
+}
+.eh-history {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.eh-history li {
+  display: grid;
+  gap: 1px;
+  font-size: 13px;
+}
+.eh-history b {
+  color: var(--text);
+  font-weight: 650;
+}
+.eh-history b span {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* One report: page (two columns) and drawer (one) */
+.eh-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  align-items: start;
+  gap: 16px;
+}
+.eh-record__col {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.eh-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.eh-figure > span:first-child {
+  display: grid;
+  gap: 2px;
+}
+.eh-figure b {
+  color: var(--text);
+  font-size: 28px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.eh-figure small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.eh-figure__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.zrv-ir-detail:has(> .eh-figure) {
+  display: grid;
+  gap: 16px;
+}
+.eh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.eh-record-stack > .eh-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 18px -2px 0;
+  padding: 12px 2px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-solid);
+}
+.eh-lines,
+.eh-rows,
+.eh-picks,
+.eh-tracks,
+.eh-checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.eh-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.eh-line:last-child {
+  border-bottom: 0;
+}
+.zrv-hr-bubble.eh-bubble {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+.eh-line__what {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+}
+.eh-line__what b {
+  color: var(--text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.eh-line__what small {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.eh-line__rule {
+  display: flex;
+  gap: 5px;
+}
+.eh-line__rule svg {
+  flex: none;
+  margin-top: 2px;
+}
+.eh-line__what .eh-line__rule--warn {
+  color: var(--amber-text);
+}
+.eh-line__what .eh-line__rule--bad {
+  color: var(--danger-text);
+}
+.eh-line__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  grid-column: 2 / -1;
+  gap: 4px;
+  margin-inline-start: -8px;
+}
+.eh-line__tools > .zrv-hr-pill {
+  margin-inline-start: 8px;
+}
+.eh-journal-wrap {
+  overflow-x: auto;
+}
+.eh-journal {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.eh-journal :is(th, td) {
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  text-align: start;
+  vertical-align: top;
+}
+.eh-journal :is(td, thead th + th) {
+  text-align: end;
+  white-space: nowrap;
+}
+.eh-journal thead th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.eh-journal tbody th {
+  font-weight: 600;
+}
+.eh-journal small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 450;
+  overflow-wrap: anywhere;
+}
+.eh-journal tfoot :is(th, td) {
+  border-bottom: 0;
+  font-weight: 750;
+}
+
+/* Unreported expenses */
+.eh-expenses {
+  overflow: clip;
+}
+.eh-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 62px;
+  padding: 11px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-solid);
+  color: var(--muted);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.eh-bar b {
+  color: var(--text);
+}
+.eh-bar label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+}
+:is(.eh-bar, .eh-rows, .eh-picks, .eh-switch) input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+.eh-bar__actions {
+  display: flex;
+  gap: 8px;
+}
+.eh-rows > li {
+  display: flex;
+  align-items: center;
+  padding-inline-start: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.eh-rows > li:last-child {
+  border-bottom: 0;
+}
+.eh-rows > li.eh-is-on {
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+}
+.eh-row {
+  display: grid;
+  flex: 1;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(120px, auto) auto;
+  align-items: center;
+  gap: 4px 14px;
+  min-width: 0;
+  padding: 13px 16px 13px 14px;
+  color: var(--text);
+  text-decoration: none;
+}
+.eh-row:hover {
+  background: color-mix(in srgb, var(--primary) 5%, transparent);
+}
+.eh-row:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -3px;
+}
+.eh-row__what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.eh-row__what :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eh-row__what b {
+  font-size: 14px;
+}
+.eh-row__what small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.eh-row__facts {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.eh-row__go {
+  color: var(--muted);
+}
+.eh-has {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.eh-has--no {
+  color: var(--amber-text);
+}
+.eh-picks {
+  max-height: min(46vh, 420px);
+  overflow-y: auto;
+}
+.eh-picks label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.eh-picks label > span:not(.eh-money) {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 13.5px;
+}
+.eh-picks label > span:not(.eh-money) small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* My expense reports: three overview cards, status names in full */
+@media (min-width: 1181px) {
+  .zrv-hr--eh-reports .zrv-ir-overview {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr);
+  }
+}
+.zrv-hr--eh-reports .zrv-ir-donut__legend {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+.zrv-hr--eh-reports .zrv-ir-donut__item {
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+}
+
+/* Claim status */
+.eh-tracks {
+  display: grid;
+  gap: 14px;
+}
+.eh-track {
+  display: grid;
+  gap: 18px;
+  padding: 18px 20px;
+}
+.eh-track__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+.eh-track__head > div:first-child {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.eh-track h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.eh-track h2 a {
+  color: var(--text);
+  text-decoration: none;
+}
+.eh-track h2 a:hover {
+  text-decoration: underline;
+}
+.eh-track__head p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.eh-track__sum {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+.eh-track__sum > b {
+  color: var(--text);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.eh-track__sum > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Expense entry */
+.eh-banners {
+  display: grid;
+  gap: 10px;
+}
+.eh-section {
+  display: grid;
+  gap: 12px;
+  scroll-margin-top: 96px;
+}
+.eh-section + .eh-section {
+  margin-top: 26px;
+}
+.eh-section > h2,
+.eh-section .zrv-hr-label {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+}
+.eh-section .zrv-hr-label {
+  display: block;
+  margin-bottom: 12px;
+}
+.eh-types fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+:is(.eh-section, .eh-dialog) .zrv-auth-field-error {
+  display: block;
+  margin: 6px 0 0;
+  color: var(--danger-text);
+  font-size: 12.5px;
+}
+.eh-types fieldset:disabled {
+  opacity: 0.6;
+}
+.zrv-hr-radios--compact {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 176px), 1fr));
+  gap: 8px;
+}
+.zrv-hr-radios--compact .zrv-hr-radio {
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 7px 10px;
+  border-radius: 14px;
+}
+.zrv-hr-radios--compact .zrv-hr-bubble {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.zrv-hr-radios--compact .zrv-hr-radio__t b {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.zrv-hr .zrv-hr-input.eh-is-prefilled {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--line));
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface-solid));
+}
+.eh-switch {
+  display: flex;
+  align-items: flex-start;
+  grid-column: 1 / -1;
+  gap: 12px;
+  cursor: pointer;
+}
+.eh-switch span {
+  display: grid;
+  gap: 2px;
+  font-size: 13.5px;
+}
+.eh-switch small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* Receipt pane */
+.eh-drop {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 18px;
+  background: var(--zrv-hr-soft);
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.eh-drop--over {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 9%, transparent);
+}
+.eh-drop b {
+  display: block;
+  color: var(--text);
+  font-size: 14.5px;
+}
+.eh-drop small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.eh-drop__actions,
+.eh-pane__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.eh-drop__progress {
+  display: block;
+  position: relative;
+  height: 4px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+}
+.eh-drop__progress::after {
+  position: absolute;
+  inset-block: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--primary);
+  animation: eh-reading 1.4s ease-in-out infinite;
+  content: '';
+}
+@keyframes eh-reading {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+/* The camera button is for phones and tablets. */
+.eh-camera {
+  display: none;
+}
+@media (pointer: coarse) {
+  .eh-camera {
+    display: inline-flex;
+  }
+}
+.eh-pane {
+  display: grid;
+  gap: 8px;
+}
+.eh-pane__shown {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(220px, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.eh-pane__tools {
+  grid-column: 1 / -1;
+}
+.eh-receipt {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+.eh-receipt__frame {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  min-height: 160px;
+  max-height: 380px;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.eh-receipt__frame:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.eh-receipt img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  background: #ffffff;
+}
+.eh-receipt--zoomed .eh-receipt__frame {
+  justify-items: start;
+  max-height: 70vh;
+}
+.eh-receipt--zoomed img {
+  width: 200%;
+  max-width: none;
+}
+.eh-receipt__wait {
+  width: 60%;
+  height: 220px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--muted) 16%, transparent);
+  animation: eh-wait 1.4s ease-in-out infinite alternate;
+}
+@keyframes eh-wait {
+  to {
+    opacity: 0.45;
+  }
+}
+.eh-receipt figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.eh-receipt figcaption span {
+  flex: 1 1 100px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eh-receipt figcaption em {
+  font-style: normal;
+}
+.eh-dialog .eh-receipt__frame {
+  max-height: 58vh;
+}
+.eh-qr {
+  display: grid;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.eh-qr p {
+  margin: 0;
+}
+.eh-qr__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.eh-qr dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.eh-qr dl div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 10px;
+}
+.eh-qr dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.eh-qr__errors {
+  margin: 0;
+  padding-inline-start: 18px;
+  color: var(--danger-text);
+}
+
+.eh-dialog button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Policy panel */
+.eh-policy {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+}
+.eh-policy > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 28px;
+}
+.eh-policy h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+}
+.eh-policy__sum {
+  display: grid;
+  gap: 2px;
+}
+.eh-policy__sum b {
+  color: var(--text);
+  font-size: 28px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.eh-policy__sum :is(small, span) {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.eh-is-checking {
+  opacity: 0.6;
+  transition: opacity 0.2s 0.15s;
+}
+.eh-checks {
+  display: grid;
+  gap: 10px;
+}
+.eh-check {
+  display: flex;
+  gap: 9px;
+}
+.eh-check > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--mint-text);
+}
+.eh-check--warn > svg {
+  color: var(--amber-text);
+}
+.eh-check--block > svg {
+  color: var(--danger-text);
+}
+.eh-check > span {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.eh-check b {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+}
+.eh-check small {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.eh-check--block small {
+  color: var(--danger-text);
+}
+.eh-check--wait {
+  height: 34px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--muted) 13%, transparent);
+}
+.eh-account {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.eh-account h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.eh-account dl {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  font-size: 12.5px;
+}
+.eh-account dl > div {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 8px;
+}
+.eh-account dt {
+  color: var(--muted);
+}
+.eh-account dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 0;
+  color: var(--muted);
+}
+.eh-account dd b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.eh-account .eh-is-bad :is(b, span),
+.eh-account > p {
+  color: var(--danger-text);
+}
+.eh-account > p {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+/* Save bar: phones only, where the toolbar scrolls away. */
+.eh-savebar {
+  display: none;
+}
+
+/* Dashboard */
+.eh-home .eh-blocked {
+  display: flex;
+  flex-direction: row;
+  gap: 14px;
+}
+.eh-blocked__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--td-wait) 16%, transparent);
+  color: var(--amber-text);
+}
+.eh-blocked > div {
+  flex: 1;
+  min-width: 0;
+}
+.eh-blocked h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 750;
+}
+.eh-blocked p {
+  margin: 2px 0 10px;
+  color: var(--td-sub);
+  font-size: 13.5px;
+}
+.eh-blocked ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.eh-blocked li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  font-size: 13.5px;
+}
+.eh-way {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  padding: 24px 26px;
+  border: 1px solid var(--td-hero-glass-line);
+  border-radius: 22px;
+  background: var(--td-hero-glass);
+  color: var(--td-hero-ink);
+}
+.eh-way > span {
+  color: var(--td-hero-sub);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.eh-way > b {
+  font-size: clamp(30px, 3.4vw, 44px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.eh-way > b small {
+  font-size: 0.45em;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.eh-way > p {
+  margin: 0;
+  color: var(--td-hero-sub);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.eh-waiting {
+  display: grid;
+  gap: 16px;
+  padding-block: 8px;
+}
+.th-hx-list .eh-home-report {
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.eh-home-report .th-hx-list__main {
+  flex: 1 1 170px;
+}
+.eh-home-report__sum {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.eh-home-report .eh-stages {
+  flex: 1 1 100%;
+}
+.th-hx .eh-home-bars {
+  grid-template-columns: minmax(0, auto) minmax(70px, 1fr) auto;
+  column-gap: 14px;
+}
+.th-hx .eh-home-bars li {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+/* Months without spend keep the height of the figure, so the columns share one baseline. */
+.eh-home .th-hx-cols li > span:first-child {
+  min-height: 1.4em;
+}
+.eh-home-bars li > b {
+  font-variant-numeric: tabular-nums;
+}
+.eh-home .td-statrow.eh-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px 14px;
+  margin-top: 0;
+}
+.eh-home .td-stat__label a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eh-drop__progress::after,
+  .eh-receipt__wait {
+    animation: none;
+  }
+}
+html[data-motion='reduced'] :is(.eh-drop__progress::after, .eh-receipt__wait) {
+  animation: none;
+}
+
+@media (max-width: 1100px) {
+  .eh-record {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .eh-head-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+  .eh-head-actions > * {
+    flex: 1 1 auto;
+  }
+  .eh-panel,
+  .eh-track {
+    padding: 16px;
+  }
+  .eh-stage {
+    font-size: 11px;
+  }
+  .eh-track__sum {
+    justify-items: start;
+  }
+  .eh-record-stack .eh-figure {
+    flex-direction: column;
+  }
+  .th-hx .eh-home-bars,
+  .th-hx .eh-home-bars li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .eh-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding-inline-end: 14px;
+  }
+  .eh-row__what small {
+    white-space: normal;
+  }
+  .eh-row__facts {
+    grid-row: 2;
+    grid-column: 2 / -1;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .eh-row__go {
+    display: none;
+  }
+  .eh-rows > li {
+    align-items: flex-start;
+    padding-inline-start: 14px;
+  }
+  .eh-rows > li > input[type='checkbox'] {
+    margin-top: 22px;
+  }
+  .eh-bar {
+    padding-inline: 14px;
+  }
+  .eh-bar__actions {
+    flex: 1 1 100%;
+  }
+  .eh-bar__actions > * {
+    flex: 1;
+    min-height: 44px;
+  }
+  .eh-drop {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .eh-drop__actions {
+    grid-column: 1 / -1;
+  }
+  .eh-drop__actions > *,
+  .eh-pane__tools > * {
+    flex: 1;
+    min-height: 46px;
+  }
+  .eh-pane__shown {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .eh-linkbtn {
+    min-height: 40px;
+  }
+  .zrv-hr-radios--compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Save stays in reach at the bottom, so the toolbar does not repeat it. */
+  .zrv-hr--eh-expense .zrv-hr-toolbar__actions .btn-primary {
+    display: none;
+  }
+  .eh-savebar {
+    position: sticky;
+    bottom: 8px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 14px 0 0;
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 18px;
+    background: var(--surface-solid);
+    box-shadow: 0 -8px 24px -16px rgba(0, 0, 0, 0.35);
+  }
+  .eh-savebar > span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    min-width: 0;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .eh-savebar small {
+    color: var(--amber-text);
+    font-size: 12.5px;
+    font-weight: 650;
+  }
+}

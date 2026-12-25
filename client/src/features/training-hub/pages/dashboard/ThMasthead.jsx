@@ -11,6 +11,7 @@ const clock = (moment) =>
  * optional aside (a gauge or ring) on the right.
  *
  * @param {{
+ *   breadcrumb?: string[],
  *   titleLead: string,
  *   titleAccent: string,
  *   subtitle?: import('react').ReactNode,
@@ -25,6 +26,7 @@ const clock = (moment) =>
  * }} props
  */
 export default function ThMasthead({
+  breadcrumb = TH_BREADCRUMB,
   titleLead,
   titleAccent,
   subtitle,
@@ -46,7 +48,7 @@ export default function ThMasthead({
       <div className="td-masthead__bar">
         <nav aria-label="Breadcrumb">
           <ol className="td-crumbs">
-            {TH_BREADCRUMB.map((item) => (
+            {breadcrumb.map((item) => (
               <li key={item}>{item}</li>
             ))}
           </ol>

@@ -145,6 +145,27 @@ import {
   RouterShell,
   RouteErrorBoundary,
   RouteContentErrorBoundary,
+  EhHomePage,
+  EhExpensesPage,
+  EhExpenseEntryPage,
+  EhReportsPage,
+  EhReportPage,
+  EhStatusPage,
+  EhApprovalsPage,
+  EhAuditPage,
+  EhAuditReportPage,
+  EhPayablesPage,
+  EhQuickPaysPage,
+  EhReadinessPage,
+  EhExpenseTypesPage,
+  EhOptionsPage,
+  EhApprovalRulesPage,
+  EhAuditRulesPage,
+  EhRolesPage,
+  EhSetupHistoryPage,
+  EhIntegrationsPage,
+  EhMailPage,
+  EhFusionPage,
 } from '@/routes/RouteComponents.jsx'
 import { LegacyEmployeeServicesRedirect } from '@/routes/LegacyEmployeeServicesRedirect.jsx'
 import { attendanceLegacyRoutes } from '@/features/attendance/attendanceLegacyAliases.js'
@@ -557,6 +578,116 @@ export const router = createBrowserRouter([
                   // Old CI3 attendance URLs under /hr/attendance (same flag and permission as
                   // the page each one opens).
                   ...attendanceLegacyRoutes((to) => <Navigate to={to} replace />),
+                  {
+                    path: 'hr/expense-hub',
+                    handle: { routeId: 'eh-home' },
+                    element: <EhHomePage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/expenses',
+                    handle: { routeId: 'eh-expenses' },
+                    element: <EhExpensesPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/expenses/new',
+                    handle: { routeId: 'eh-expense-new' },
+                    element: <EhExpenseEntryPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/expenses/:expenseId',
+                    handle: { routeId: 'eh-expense' },
+                    element: <EhExpenseEntryPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/reports',
+                    handle: { routeId: 'eh-reports' },
+                    element: <EhReportsPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/reports/:reportId',
+                    handle: { routeId: 'eh-report' },
+                    element: <EhReportPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/status',
+                    handle: { routeId: 'eh-status' },
+                    element: <EhStatusPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/approvals',
+                    handle: { routeId: 'eh-approvals' },
+                    element: <EhApprovalsPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/audit',
+                    handle: { routeId: 'eh-audit' },
+                    element: <EhAuditPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/audit/:reportId',
+                    handle: { routeId: 'eh-audit-report' },
+                    element: <EhAuditReportPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/payables',
+                    handle: { routeId: 'eh-payables' },
+                    element: <EhPayablesPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/quick-pays',
+                    handle: { routeId: 'eh-quick-pays' },
+                    element: <EhQuickPaysPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/readiness',
+                    handle: { routeId: 'eh-readiness' },
+                    element: <EhReadinessPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/setup/expense-types',
+                    handle: { routeId: 'eh-setup-types' },
+                    element: <EhExpenseTypesPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/setup/options',
+                    handle: { routeId: 'eh-setup-options' },
+                    element: <EhOptionsPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/setup/approval-rules',
+                    handle: { routeId: 'eh-setup-approval-rules' },
+                    element: <EhApprovalRulesPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/setup/audit-rules',
+                    handle: { routeId: 'eh-setup-audit-rules' },
+                    element: <EhAuditRulesPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/setup/roles',
+                    handle: { routeId: 'eh-setup-roles' },
+                    element: <EhRolesPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/setup/history',
+                    handle: { routeId: 'eh-setup-history' },
+                    element: <EhSetupHistoryPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/integrations',
+                    handle: { routeId: 'eh-integrations' },
+                    element: <EhIntegrationsPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/dev/mail',
+                    handle: { routeId: 'eh-dev-mail' },
+                    element: <EhMailPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/dev/fusion',
+                    handle: { routeId: 'eh-dev-fusion' },
+                    element: <EhFusionPage />,
+                  },
                   {
                     path: 'hr/training-hub',
                     handle: { routeId: 'th-dashboard' },

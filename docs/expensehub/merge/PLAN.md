@@ -39,9 +39,24 @@ Taken without the owner, who was away and asked for that. Each can still be chan
 | 0 | Baseline: routes, permissions, tables, pages, tests | done |
 | 1 | Server module on the memory store, original specs ported | done |
 | 2 | Oracle data layer passing the same contract tests as the memory store; DDL, seed and preflight scripts | built; never run on Oracle (the DDL needs approval) |
-| 3 | Client module on the HR building blocks | in progress |
-| 4 | Security and concurrency review, design pass, full checks | |
-| 5 | Cutover (needs the owner and the DBA) | |
+| 3 | Client module on the HR building blocks (22 routes) | done |
+| 4 | Security and concurrency review, design pass, full checks | done, on demo data |
+| 5 | Cutover (needs the owner and the DBA) | not started |
+
+## Trying it locally
+
+`server/.env`: `EXPENSE_HUB_MODULE_ENABLED=true`, `EXPENSE_HUB_DATA_MODE=memory`,
+`EXPENSE_HUB_DEV_PERSONA=1005`, `EXPENSE_HUB_DEV_TOOLS=true`. `client/.env`:
+`VITE_FEATURE_EXPENSE_HUB_MODULE=true`. The data is in `server/attachments/expense-hub/`; delete
+that folder's `demo-data.json` and `mock-fusion.json` together to start again.
+
+## Open questions
+
+- A Finance AP user can send their own claim or Quick Pay to Payables, as in the standalone app.
+  Should that be refused?
+- The call log needs `SETUP:VIEW` while running a job needs `INTEGRATIONS:RUN`, so someone may run
+  jobs without seeing the log. Kept as in the standalone app.
+- Approvals in Workflow Manager V2 (E6).
 
 ## Cutover checklist
 

@@ -1132,6 +1132,55 @@ const TRAINING_HUB_ROUTES = [
   th('th-reports', '/reports', 'Training reports', 'chart-column'),
   th('th-audit', '/audit', 'Training audit log', 'scroll-text', 'AUDIT:VIEW'),
 ]
+// Expense Hub merged module: React routes on /api/v1/expense-hub behind
+// VITE_FEATURE_EXPENSE_HUB_MODULE (unset in these tests, so not implemented).
+const eh = (id, path, label, icon, permission, extra = {}) => ({
+  id,
+  path: `/hr/expense-hub${path}`,
+  label,
+  icon,
+  section: HR,
+  subgroup: 'hr-expense-hub',
+  permission: `EXPENSE_HUB.${permission}`,
+  requiresMfa: false,
+  implemented: false,
+  enabledBy: { env: 'VITE_FEATURE_EXPENSE_HUB_MODULE' },
+  ...extra,
+})
+const EXPENSE_HUB_ROUTES = [
+  eh('eh-home', '', 'Expense dashboard', 'layout-dashboard', 'HUB:VIEW', { exact: true }),
+  eh('eh-expenses', '/expenses', 'My expenses', 'receipt', 'HUB:VIEW', { exact: true }),
+  eh('eh-expense-new', '/expenses/new', 'New expense', 'circle-plus', 'HUB:VIEW'),
+  eh('eh-expense', '/expenses/:expenseId', 'Expense', 'receipt', 'HUB:VIEW', { nav: false }),
+  eh('eh-reports', '/reports', 'My expense reports', 'files', 'HUB:VIEW', { exact: true }),
+  eh('eh-report', '/reports/:reportId', 'Expense report', 'file-text', 'HUB:VIEW', { nav: false }),
+  eh('eh-status', '/status', 'Claim status', 'route', 'HUB:VIEW'),
+  eh('eh-approvals', '/approvals', 'Expense approvals', 'clipboard-check', 'HUB:VIEW'),
+  eh('eh-audit', '/audit', 'Expense audit', 'shield-check', 'HUB:VIEW', { exact: true }),
+  eh('eh-audit-report', '/audit/:reportId', 'Audit a report', 'shield-check', 'HUB:VIEW', {
+    nav: false,
+  }),
+  eh('eh-payables', '/payables', 'Payables', 'landmark', 'PAYABLES:MANAGE'),
+  eh('eh-quick-pays', '/quick-pays', 'Quick Pays', 'wallet', 'QUICK_PAYS:MANAGE'),
+  eh('eh-readiness', '/readiness', 'Employee readiness', 'user-check', 'PREREQUISITES:VIEW'),
+  eh('eh-setup-types', '/setup/expense-types', 'Expense types', 'list-checks', 'SETUP:VIEW'),
+  eh('eh-setup-options', '/setup/options', 'Expense options', 'sliders-horizontal', 'SETUP:VIEW'),
+  eh(
+    'eh-setup-approval-rules',
+    '/setup/approval-rules',
+    'Approval rules',
+    'workflow',
+    'SETUP:VIEW',
+  ),
+  eh('eh-setup-audit-rules', '/setup/audit-rules', 'Audit rules', 'scan-search', 'SETUP:VIEW'),
+  eh('eh-setup-roles', '/setup/roles', 'Roles and scope', 'users-round', 'SETUP:VIEW'),
+  eh('eh-setup-history', '/setup/history', 'Setup history', 'history', 'SETUP:VIEW'),
+  eh('eh-integrations', '/integrations', 'Fusion integrations', 'plug', 'INTEGRATIONS:VIEW'),
+  eh('eh-dev-mail', '/dev/mail', 'Mail outbox', 'mail', 'INTEGRATIONS:RUN', { nav: false }),
+  eh('eh-dev-fusion', '/dev/fusion', 'Fusion simulator', 'flask-conical', 'HUB:VIEW', {
+    nav: false,
+  }),
+]
 // Attendance merged module (Attendance merge, Phase 2): React routes on /api/v1/attendance behind
 // VITE_FEATURE_ATTENDANCE_MODULE (unset in these tests, so not implemented).
 const att = (id, path, label, icon, permission, extra = {}) => ({
@@ -1238,6 +1287,7 @@ const EXPECTED_ROUTES = [
   ...HR_SALARY_CERTIFICATE_ROUTES,
   ...TRAINING_HUB_ROUTES,
   ...ATTENDANCE_ROUTES,
+  ...EXPENSE_HUB_ROUTES,
   ...WORKFLOW_MANAGER_ROUTES,
   ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
@@ -1297,6 +1347,7 @@ const EXTERNAL_HUBS = [
     implemented: false,
     permission: 'EXPENSE_HUB.HUB:VIEW',
     requiresMfa: false,
+    replacedBy: { env: 'VITE_FEATURE_EXPENSE_HUB_MODULE' },
   },
   {
     id: 'attendance-system',
@@ -1316,6 +1367,7 @@ const EXPECTED_NAVIGATION = [
     0,
     -(
       TRAINING_HUB_ROUTES.length +
+      EXPENSE_HUB_ROUTES.length +
       ATTENDANCE_ROUTES.length +
       WORKFLOW_MANAGER_ROUTES.length +
       WORKFLOW_MANAGER_V2_ROUTES.length +
@@ -1329,6 +1381,7 @@ const EXPECTED_NAVIGATION = [
   ...TRAINING_HUB_ROUTES,
   ...EXTERNAL_HUBS.slice(3),
   ...ATTENDANCE_ROUTES,
+  ...EXPENSE_HUB_ROUTES,
   ...WORKFLOW_MANAGER_ROUTES,
   ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
@@ -1402,6 +1455,13 @@ test('the derived routes, sections and permission names match the active modules
           icon: 'calendar-clock',
           description: 'Attendance overview, timesheets, absence and exceptions',
           order: 275,
+        },
+        {
+          id: 'hr-expense-hub',
+          label: 'Expense Hub',
+          icon: 'wallet-cards',
+          description: 'Expense claims, approvals and payment',
+          order: 285,
         },
         {
           id: EMPLOYEE_SERVICES,
