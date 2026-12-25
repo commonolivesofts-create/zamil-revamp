@@ -1,3 +1,5 @@
+import { nextStage } from '../runtime/decisionModel.js';
+
 /*
  * Form handler registry — the integration contract between Workflow Manager V2 and a business
  * form module. A form team registers one handler per form code when its approval must do more
@@ -9,12 +11,31 @@
  *   {
  *     formCode: 'PERSONNEL_REQUISITION',
  *     // Is this user allowed to open this record under the form's own record/organization rules?
- *     canView: async (connection, { userId, recordKey }) => boolean,
+ *     // `employeeNumber` is the user's (null when unknown).
+ *     canView: async (connection, { userId, employeeNumber, recordKey }) => boolean,
  *     // Apply a workflow outcome to the form's own status (inside V2's transaction).
  *     // status is one of IN_PROCESS, APPROVED, REJECTED, RETURNED, CANCELLED, WITHDRAWN.
  *     // WITHDRAWN (the requester pulled the request back) must make the record editable again
  *     // (its Draft value), whatever value the form keeps for an administrator's CANCELLED.
- *     applyStatus: async (connection, { recordKey, status, actorUserId, cycleNo }) => void,
+ *     // `actorEmployeeNumber` saves a look-up; it is null where V2 does not know it.
+ *     // `comment` is the reason given with a decision, withdrawal or cancellation, else null.
+ *     applyStatus: async (connection,
+ *       { recordKey, status, actorUserId, actorEmployeeNumber, cycleNo, instanceId, comment }) => void,
+ *     // Optional. A level has just started, in the same transaction: at submission after
+ *     // IN_PROCESS was applied, and when a decision starts the next level. `isLast`: no level
+ *     // follows it. `approverUserIds`: the approvers the level names, before any delegation.
+ *     // Like applyStatus, an error undoes the whole step.
+ *     onLevelStarted: async (connection, { recordKey, instanceId, cycleNo, levelId, levelName,
+ *       isLast, approverUserIds, actorUserId, actorEmployeeNumber }) => void,
+ *     // Optional. An approver asked a question (`open: true`), or it was answered or withdrawn
+ *     // (`open: false`), in the same transaction; an error undoes the step. `toRequester`: the
+ *     // requester was asked. A form may let them correct the record while the question is open.
+ *     // An open question also ends without this call when the request is withdrawn or cancelled.
+ *     onInformation: async (connection, { recordKey, instanceId, open, toRequester, answered,
+ *       comment, actorUserId, actorEmployeeNumber }) => void,
+ *     // Optional. Where the user must decide the step they hold now, when that is not the request
+ *     // page (an audit with its own page): an in-app path, else null.
+ *     decisionPage: async (connection, { userId, employeeNumber, recordKey }) => string | null,
  *   }
  *
  * Runtime execution is switched on per form (Go live) only when its handler — its own, or the
@@ -46,6 +67,11 @@ export function createFormHandlerRegistry(initial = []) {
         `Form handler ${handler.formCode} must implement canView and applyStatus.`,
       );
     }
+    for (const hook of ['onLevelStarted', 'onInformation', 'decisionPage']) {
+      if (handler[hook] !== undefined && typeof handler[hook] !== 'function') {
+        throw new TypeError(`Form handler ${handler.formCode}: ${hook} must be a function.`);
+      }
+    }
     if (handlers.has(handler.formCode)) {
       throw new Error(`A form handler for ${handler.formCode} is already registered.`);
     }
@@ -67,6 +93,26 @@ export function createFormHandlerRegistry(initial = []) {
  * it is intentionally empty until a form team wires a form.
  */
 export const formHandlerRegistry = createFormHandlerRegistry([]);
+
+/** Tells a form that one of its levels started (the optional `onLevelStarted` hook). */
+export async function levelStarted(
+  c,
+  handler,
+  { recordKey, instance, stages, stage, tasks, actorUserId, actorEmployeeNumber = null },
+) {
+  await handler?.onLevelStarted?.(c, {
+    recordKey,
+    instanceId: instance.instanceId,
+    cycleNo: instance.cycleNo,
+    levelId: stage.levelId,
+    levelName: stage.levelName,
+    // Skipped levels after this one do not count: nobody decides after it.
+    isLast: nextStage(stages, stage.stageNo) === null,
+    approverUserIds: [...new Set(tasks.map((task) => task.originalUserId))],
+    actorUserId,
+    actorEmployeeNumber,
+  });
+}
 
 /**
  * The handler that drives a form: the one its module registered, otherwise the generic

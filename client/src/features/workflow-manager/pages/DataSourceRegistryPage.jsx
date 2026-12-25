@@ -36,6 +36,7 @@ import {
   sourceObjectLabel,
 } from '../workflowManagerModel.js'
 import { workflowManagerService } from '../workflowManagerService.js'
+import { EmptyTableRow } from '@/components/feedback/EmptyState.jsx'
 
 function VersionsDialog({ source, onClose }) {
   const versions = useResource(`wf-source-versions:${source.sourceId}`, (signal) =>
@@ -265,11 +266,11 @@ export default function DataSourceRegistryPage() {
                   </thead>
                   <tbody>
                     {!items.length && (
-                      <tr>
-                        <td colSpan={5} className="zrv-admin-state">
-                          No data sources on this page. Use Previous to go back.
-                        </td>
-                      </tr>
+                      <EmptyTableRow
+                        colSpan={5}
+                        title="No data sources on this page"
+                        text="Use Previous to go back."
+                      />
                     )}
                     {items.map((source) => (
                       <tr

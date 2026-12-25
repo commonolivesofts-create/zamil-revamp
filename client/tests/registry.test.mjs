@@ -1096,7 +1096,14 @@ const ORIENTATION_ACTIVITIES_ROUTE = {
 }
 // Training Hub merged module (TrainingHub merge, Phase 2): React routes on /api/v1/training-hub
 // behind VITE_FEATURE_TRAINING_HUB_MODULE (unset in these tests, so not implemented).
-const th = (id, path, label, icon, permission = 'HUB:VIEW', extra = {}) => ({
+const th = (
+  id,
+  path,
+  label,
+  icon,
+  permission = 'HUB:VIEW',
+  { anyOf, listedWhen, ...extra } = {},
+) => ({
   id,
   path: `/hr/training-hub${path}`,
   label,
@@ -1104,10 +1111,16 @@ const th = (id, path, label, icon, permission = 'HUB:VIEW', extra = {}) => ({
   section: HR,
   subgroup: 'hr-training-hub',
   permission: `TRAINING_HUB.${permission}`,
+  ...(anyOf && { anyOf }),
+  ...(listedWhen && { listedWhen }),
   requiresMfa: false,
   implemented: false,
   enabledBy: { env: 'VITE_FEATURE_TRAINING_HUB_MODULE' },
   ...extra,
+})
+const thKeys = (...permissions) => permissions.map((key) => `TRAINING_HUB.${key}`)
+const listed = (fact, ...permissions) => ({
+  listedWhen: { anyOf: thKeys(...permissions), facts: [`trainingHub.${fact}`] },
 })
 const TRAINING_HUB_ROUTES = [
   th('th-dashboard', '', 'Training dashboard', 'layout-dashboard', 'HUB:VIEW', { exact: true }),
@@ -1122,15 +1135,202 @@ const TRAINING_HUB_ROUTES = [
   }),
   th('th-skills', '/skills', 'My skills', 'gauge'),
   th('th-assessments', '/assessments', 'My assessments', 'clipboard-check'),
-  th('th-approvals', '/approvals', 'Training approvals', 'inbox'),
-  th('th-team', '/team', 'Team skills', 'users'),
-  th('th-jsm', '/jsm', 'Job skill matrix', 'grid-3x3'),
-  th('th-attendance', '/attendance', 'Trainer: attendance', 'user-check'),
-  th('th-exams', '/exams', 'Trainer: exams', 'list-checks'),
+  th(
+    'th-approvals',
+    '/approvals',
+    'Training approvals',
+    'inbox',
+    'HUB:VIEW',
+    listed('approver', 'REQUESTS:VIEW', 'REQUESTS:MANAGE', 'DELEGATIONS:MANAGE'),
+  ),
+  th('th-team', '/team', 'Team skills', 'users', 'HUB:VIEW', listed('team', 'SKILLS:VIEW')),
+  th(
+    'th-jsm',
+    '/jsm',
+    'Job skill matrix',
+    'grid-3x3',
+    'HUB:VIEW',
+    listed(
+      'profileOwner',
+      'POSITIONS:MANAGE',
+      'POSITIONS:APPROVE',
+      'SKILLS:VIEW',
+      'SETUP:VIEW',
+      'SETUP:MANAGE',
+    ),
+  ),
+  th(
+    'th-attendance',
+    '/attendance',
+    'Trainer: attendance',
+    'user-check',
+    'HUB:VIEW',
+    listed('trainer', 'SESSIONS:MANAGE'),
+  ),
+  th(
+    'th-exams',
+    '/exams',
+    'Trainer: exams',
+    'list-checks',
+    'HUB:VIEW',
+    listed('trainer', 'SESSIONS:MANAGE'),
+  ),
   th('th-sessions', '/sessions', 'Training sessions', 'presentation', 'SESSIONS:MANAGE'),
-  th('th-setup', '/setup', 'Training setup', 'settings', 'SETUP:VIEW'),
-  th('th-reports', '/reports', 'Training reports', 'chart-column'),
+  // Any one of these opens Setup; its sections follow the permission held.
+  th('th-setup', '/setup', 'Training setup', 'settings', 'HUB:VIEW', {
+    anyOf: thKeys(
+      'SETUP:VIEW',
+      'SETUP:MANAGE',
+      'DIRECTORY:VIEW',
+      'INTEGRATION:VIEW',
+      'INTEGRATION:RUN',
+    ),
+  }),
+  th(
+    'th-reports',
+    '/reports',
+    'Training reports',
+    'chart-column',
+    'HUB:VIEW',
+    listed('team', 'REPORTS:VIEW'),
+  ),
   th('th-audit', '/audit', 'Training audit log', 'scroll-text', 'AUDIT:VIEW'),
+]
+// Expense Hub merged module: React routes on /api/v1/expense-hub behind
+// VITE_FEATURE_EXPENSE_HUB_MODULE (unset in these tests, so not implemented).
+const eh = (id, path, label, icon, permission, extra = {}) => ({
+  id,
+  path: `/hr/expense-hub${path}`,
+  label,
+  icon,
+  section: HR,
+  subgroup: 'hr-expense-hub',
+  permission: `EXPENSE_HUB.${permission}`,
+  // Every function besides the own claims also needs hub access, which the server asks for first.
+  ...(permission !== 'HUB:VIEW' && { alsoRequires: ['EXPENSE_HUB.HUB:VIEW'] }),
+  requiresMfa: false,
+  implemented: false,
+  enabledBy: { env: 'VITE_FEATURE_EXPENSE_HUB_MODULE' },
+  ...extra,
+})
+const EXPENSE_HUB_ROUTES = [
+  eh('eh-home', '', 'Expense dashboard', 'layout-dashboard', 'HUB:VIEW', { exact: true }),
+  eh('eh-expenses', '/expenses', 'My expenses', 'receipt', 'HUB:VIEW', { exact: true }),
+  eh('eh-expense-new', '/expenses/new', 'New expense', 'circle-plus', 'HUB:VIEW'),
+  eh('eh-expense', '/expenses/:expenseId', 'Expense', 'receipt', 'HUB:VIEW', { nav: false }),
+  eh('eh-reports', '/reports', 'My expense reports', 'files', 'HUB:VIEW', { exact: true }),
+  eh('eh-report', '/reports/:reportId', 'Expense report', 'file-text', 'HUB:VIEW', { nav: false }),
+  eh('eh-status', '/status', 'Claim status', 'route', 'HUB:VIEW'),
+  eh('eh-approvals', '/approvals', 'Claims to approve', 'clipboard-check', 'HUB:VIEW', {
+    nav: false,
+  }),
+  eh('eh-audit', '/audit', 'Expense audit', 'shield-check', 'AUDIT:MANAGE', { exact: true }),
+  eh('eh-audit-report', '/audit/:reportId', 'Audit a report', 'shield-check', 'AUDIT:MANAGE', {
+    nav: false,
+  }),
+  eh('eh-payables', '/payables', 'Payables', 'landmark', 'PAYABLES:MANAGE'),
+  eh('eh-quick-pays', '/quick-pays', 'Quick Pays', 'wallet', 'QUICK_PAYS:MANAGE'),
+  eh('eh-readiness', '/readiness', 'Employee readiness', 'user-check', 'PREREQUISITES:VIEW'),
+  eh('eh-setup-types', '/setup/expense-types', 'Expense types', 'list-checks', 'SETUP:VIEW'),
+  eh('eh-setup-options', '/setup/options', 'Expense options', 'sliders-horizontal', 'SETUP:VIEW'),
+  eh('eh-setup-audit-rules', '/setup/audit-rules', 'Audit rules', 'scan-search', 'SETUP:VIEW'),
+  eh('eh-setup-history', '/setup/history', 'Setup history', 'history', 'SETUP:VIEW'),
+  eh('eh-integrations', '/integrations', 'Fusion integrations', 'plug', 'INTEGRATIONS:VIEW'),
+  eh('eh-dev-mail', '/dev/mail', 'Mail outbox', 'mail', 'INTEGRATIONS:RUN', { nav: false }),
+  eh('eh-dev-fusion', '/dev/fusion', 'Fusion simulator', 'flask-conical', 'INTEGRATIONS:RUN', {
+    nav: false,
+  }),
+]
+// Attendance merged module (Attendance merge, Phase 2): React routes on /api/v1/attendance behind
+// VITE_FEATURE_ATTENDANCE_MODULE (unset in these tests, so not implemented).
+const att = (id, path, label, icon, permission, extra = {}) => ({
+  id,
+  path: `/hr/attendance${path}`,
+  label,
+  icon,
+  section: HR,
+  subgroup: 'hr-attendance',
+  permission: `ATTENDANCE.${permission}`,
+  requiresMfa: false,
+  implemented: false,
+  enabledBy: { env: 'VITE_FEATURE_ATTENDANCE_MODULE' },
+  ...extra,
+})
+const ATTENDANCE_ROUTES = [
+  att('att-dashboard', '', 'Attendance dashboard', 'layout-dashboard', 'DASHBOARD:VIEW', {
+    exact: true,
+  }),
+  att(
+    'att-employee-details',
+    '/employee-details',
+    'Employee details',
+    'id-card',
+    'EMPLOYEE_DETAILS:VIEW',
+  ),
+  att('att-absence', '/absence', 'Absence', 'calendar-x', 'ABSENCES:VIEW'),
+  att('att-timesheet', '/timesheet', 'Timesheet', 'clock', 'TIMESHEET:VIEW'),
+  att('att-alerts', '/alerts-exceptions', 'Alerts & exceptions', 'triangle-alert', 'ALERTS:VIEW'),
+  att(
+    'att-daily-attendance',
+    '/daily-attendance',
+    'Daily Attendance',
+    'fingerprint',
+    'DAILY_ATTENDANCE:VIEW',
+  ),
+  att(
+    'att-leave-requests',
+    '/leave-requests',
+    'Leave Requests',
+    'calendar-check',
+    'LEAVE_REQUESTS:VIEW',
+  ),
+  att('att-manager', '/manager', 'Manager View', 'users-round', 'HUB:VIEW'),
+  att('att-shifts', '/shifts', 'Shifts', 'clock', 'SHIFTS:VIEW'),
+  att('att-sub-shifts', '/shift-details', 'Sub Shifts', 'layers', 'SHIFTS:VIEW', { exact: true }),
+  att(
+    'att-shift-week-manage',
+    '/shift-details/manage',
+    'Manage sub shifts',
+    'layers',
+    'SHIFTS:VIEW',
+    { nav: false },
+  ),
+  att('att-shift-week', '/shift-details/:uuid', 'Shift weekly times', 'layers', 'SHIFTS:VIEW', {
+    nav: false,
+  }),
+  att('att-timetable', '/timetable', 'Timetable', 'calendar-range', 'TIMETABLES:VIEW'),
+  att('att-occasions', '/occasions', 'Occasions', 'party-popper', 'OCCASIONS:VIEW'),
+  att(
+    'att-attendance-card',
+    '/attendance-card',
+    'Attendance Card',
+    'id-card',
+    'ATTENDANCE_CARD:VIEW',
+  ),
+  att('att-payroll-file', '/payroll-file', 'Payroll File', 'banknote', 'PAYROLL_FILE:VIEW'),
+  att('att-interface', '/interface', 'Attendance Interface', 'upload', 'ATTENDANCE_CARD:UPLOAD'),
+  att('att-function-feature', '/function-feature', 'Function & Features', 'layers', 'HUB:VIEW'),
+  // Contractors: own switch (decision D5, ADW-owned tables go live after their DDL and copy).
+  att('att-contractors', '/contractors', 'Contractors', 'hard-hat', 'CONTRACTORS:VIEW', {
+    exact: true,
+    enabledBy: { env: 'VITE_FEATURE_ATTENDANCE_CONTRACTORS' },
+  }),
+  att(
+    'att-contractor-employees',
+    '/contractors/employees',
+    'Contractor Employees',
+    'users',
+    'CONTRACTORS:VIEW',
+    { enabledBy: { env: 'VITE_FEATURE_ATTENDANCE_CONTRACTORS' } },
+  ),
+  // Read only: the module's switch, not the contractors one.
+  att(
+    'att-contractor-summary',
+    '/contractors/summary',
+    'Contractor Summary',
+    'chart-column',
+    'CONTRACTOR_SUMMARY:VIEW',
+  ),
 ]
 const EXPECTED_ROUTES = [
   PRE_REGISTRY_ROUTES[0],
@@ -1146,6 +1346,8 @@ const EXPECTED_ROUTES = [
   HR_SURVEY_FORM_ROUTE,
   ...HR_SALARY_CERTIFICATE_ROUTES,
   ...TRAINING_HUB_ROUTES,
+  ...ATTENDANCE_ROUTES,
+  ...EXPENSE_HUB_ROUTES,
   ...WORKFLOW_MANAGER_ROUTES,
   ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
@@ -1161,6 +1363,8 @@ const CONTRACTOR_REGISTRATION_LINK = {
   implemented: false,
   permission: 'ATTENDANCE.HUB:VIEW',
   requiresMfa: false,
+  // Replaced by the in-app Contractors pages, which have their own switch (D5).
+  replacedBy: { env: 'VITE_FEATURE_ATTENDANCE_CONTRACTORS' },
 }
 // External hubs are navigation links only (no route); their address comes from the environment (unset in tests).
 const EXTERNAL_HUBS = [
@@ -1203,6 +1407,7 @@ const EXTERNAL_HUBS = [
     implemented: false,
     permission: 'EXPENSE_HUB.HUB:VIEW',
     requiresMfa: false,
+    replacedBy: { env: 'VITE_FEATURE_EXPENSE_HUB_MODULE' },
   },
   {
     id: 'attendance-system',
@@ -1214,6 +1419,7 @@ const EXTERNAL_HUBS = [
     implemented: false,
     permission: 'ATTENDANCE.HUB:VIEW',
     requiresMfa: false,
+    replacedBy: { env: 'VITE_FEATURE_ATTENDANCE_MODULE' },
   },
 ]
 const EXPECTED_NAVIGATION = [
@@ -1221,6 +1427,8 @@ const EXPECTED_NAVIGATION = [
     0,
     -(
       TRAINING_HUB_ROUTES.length +
+      EXPENSE_HUB_ROUTES.length +
+      ATTENDANCE_ROUTES.length +
       WORKFLOW_MANAGER_ROUTES.length +
       WORKFLOW_MANAGER_V2_ROUTES.length +
       PRE_REGISTRY_ROUTES.length -
@@ -1232,6 +1440,8 @@ const EXPECTED_NAVIGATION = [
   ...EXTERNAL_HUBS.slice(0, 3),
   ...TRAINING_HUB_ROUTES,
   ...EXTERNAL_HUBS.slice(3),
+  ...ATTENDANCE_ROUTES,
+  ...EXPENSE_HUB_ROUTES,
   ...WORKFLOW_MANAGER_ROUTES,
   ...WORKFLOW_MANAGER_V2_ROUTES,
   ...PRE_REGISTRY_ROUTES.slice(2),
@@ -1300,10 +1510,25 @@ test('the derived routes, sections and permission names match the active modules
           order: 250,
         },
         {
+          id: 'hr-attendance',
+          label: 'Attendance',
+          icon: 'calendar-clock',
+          description: 'Attendance overview, timesheets, absence and exceptions',
+          order: 275,
+        },
+        {
+          id: 'hr-expense-hub',
+          label: 'Expense Hub',
+          icon: 'wallet-cards',
+          description: 'Expense claims, audit and payment',
+          order: 285,
+        },
+        {
           id: EMPLOYEE_SERVICES,
           label: 'Employee Services',
           icon: 'briefcase-business',
-          description: 'Personal status, transfers, contractor registration, leave, ideas and clearance',
+          description:
+            'Personal status, transfers, contractor registration, leave, ideas and clearance',
           order: 300,
         },
         {
@@ -2034,6 +2259,17 @@ test('definitions are validated: duplicates, unknown actions, references, groups
       () => buildRegistry([moduleWith([entry({ alsoRequires: ['OTHER:VIEW'] })])], GROUPS),
       /not a registered permission/,
     ],
+    [
+      () => buildRegistry([moduleWith([entry({ anyOf: ['OTHER:VIEW'] })])], GROUPS),
+      /anyOf .*not a registered permission/,
+    ],
+    [
+      () => buildRegistry([moduleWith([entry({ listedWhen: { anyOf: ['OTHER:VIEW'] } })])], GROUPS),
+      /listedWhen\.anyOf .*not a registered permission/,
+    ],
+    [() => moduleWith([entry({ anyOf: [] })]), /must not be empty/],
+    [() => moduleWith([entry({ listedWhen: {} })]), /listedWhen needs anyOf or facts/],
+    [() => moduleWith([entry({ listedWhen: { facts: ['Team'] } })]), /invalid listedWhen fact/],
     [() => buildRegistry([moduleWith([]), moduleWith([])], GROUPS), /duplicate module code/],
     [() => buildRegistry([{ code: 'RAW', resources: [] }], GROUPS), /defineModule/],
   ]

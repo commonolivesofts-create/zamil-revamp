@@ -334,6 +334,15 @@ test('setup: SETUP:VIEW reads, SETUP:MANAGE writes', async () => {
   }).expect(200);
   assert.equal(ok.body.data.values.MIN_QUESTIONS, '4');
 
+  // The screen sends every setting: an empty list of mandatory skills must not stop the others.
+  const blank = await send(admin, 'put', '/setup/settings', {
+    values: { MIN_QUESTIONS: '5', JSM_MANDATORY_SKILLS: '' },
+  }).expect(200);
+  assert.equal(blank.body.data.values.MIN_QUESTIONS, '5');
+  assert.equal(blank.body.data.values.JSM_MANDATORY_SKILLS, '');
+  // A setting that needs a number still refuses a blank.
+  await send(admin, 'put', '/setup/settings', { values: { MIN_QUESTIONS: '' } }).expect(400);
+
   await request(viewer).get(`${BASE}/setup/employees`).expect(403);
   const dirView = as(1, ['HUB:VIEW', 'DIRECTORY:VIEW'], data).app;
   const emps = (await request(dirView).get(`${BASE}/setup/employees?q=person 4`).expect(200)).body

@@ -155,7 +155,7 @@ export default function JsmProfiles({
           </>
         ) : (
           <EmptyState
-            icon="search-x"
+            icon={positions.length ? 'search-x' : 'inbox'}
             title={positions.length ? 'No positions match' : 'No positions yet'}
           >
             {positions.length

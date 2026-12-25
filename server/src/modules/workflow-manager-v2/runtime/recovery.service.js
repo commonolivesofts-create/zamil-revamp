@@ -170,6 +170,7 @@ export function createRecoveryService({
               await resolver.resolvePeople(c, [sla.escalateTo], {
                 values: instance.snapshot?.values ?? {},
                 fields: version.config.fields,
+                scopeValue: instance.snapshot?.scopeValue ?? null,
               })
             ).people
           : [];

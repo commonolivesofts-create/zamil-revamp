@@ -34,13 +34,6 @@
   font-style: normal;
   font-weight: 600;
 }
-.zrv-hr-sv-nodata {
-  margin: 0;
-  padding: 14px 16px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--amber) 12%, transparent);
-  font-size: 13.5px;
-}
 
 .zrv-hr-sv-total {
   display: flex;
@@ -136,12 +129,6 @@
     transform: scaleX(0);
   }
 }
-.zrv-hr-sv-empty {
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-
 .zrv-hr-sv-years__head {
   justify-content: space-between;
 }
@@ -625,10 +612,6 @@
   display: block;
   height: 100%;
   background: var(--mint);
-}
-.zrv-hr-sv-catrep__none {
-  margin: 0;
-  padding: 0 16px 14px;
 }
 @media (max-width: 640px) {
   .zrv-hr-sv-catrep-top {

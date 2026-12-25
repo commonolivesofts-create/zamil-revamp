@@ -34,6 +34,7 @@ import { PATHS, WF2 } from '../wf2Model.js'
 import { rememberForm } from '../wf2RecentForms.js'
 import { wf2Service } from '../wf2Service.js'
 import '@/styles/workflow-manager-v2.css'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 const OPEN = ['DRAFT', 'REVIEW', 'APPROVED']
 const STEP_COMPONENTS = {
@@ -173,7 +174,7 @@ function StartMapping({ formId, form, onCreated }) {
   if (!can(WF2.MAPPINGS_CREATE)) {
     return (
       <Panel>
-        <p className="zrv-admin-state">This form has no data mapping yet.</p>
+        <EmptyState icon="database" title="This form has no data mapping yet" />
       </Panel>
     )
   }

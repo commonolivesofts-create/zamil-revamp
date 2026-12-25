@@ -35,6 +35,20 @@ export const NAVIGATION_GROUPS = Object.freeze([
         250,
       ),
       subgroup(
+        'hr-attendance',
+        'Attendance',
+        'calendar-clock',
+        'Attendance overview, timesheets, absence and exceptions',
+        275,
+      ),
+      subgroup(
+        'hr-expense-hub',
+        'Expense Hub',
+        'wallet-cards',
+        'Expense claims, audit and payment',
+        285,
+      ),
+      subgroup(
         'hr-employee-services',
         'Employee Services',
         'briefcase-business',

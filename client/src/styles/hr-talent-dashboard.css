@@ -1094,11 +1094,6 @@ html:not(.dark) .td-masthead__glow i {
   font-size: 11px;
   line-height: 1.35;
 }
-.td-empty {
-  color: var(--td-mute);
-  font-size: 13px;
-}
-
 /* Ring */
 .td-ring {
   position: relative;

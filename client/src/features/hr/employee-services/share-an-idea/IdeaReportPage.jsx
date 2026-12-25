@@ -250,12 +250,7 @@ export default function IdeaReportPage() {
     ideaService.getLookups({ signal }),
   )
   return (
-    <ResourceState
-      resource={lookups}
-      label="report filters"
-      empty="The report filters could not be loaded."
-      isEmpty={() => false}
-    >
+    <ResourceState resource={lookups} label="report filters" isEmpty={() => false}>
       {(options) => {
         const report = insight(options)
         return (

@@ -31,6 +31,7 @@ import {
   slaOf,
   withDelegations,
 } from '../simulation/simulationModel.js';
+import { scopeValueOf } from '../runtime/submissionModel.js';
 import { assembleRecord } from '../mapping/mappingModel.js';
 import { createResolverEngine } from '../resolvers/resolverEngine.js';
 import { RESOLVERS, resolverCatalog } from './resolverCatalog.js';
@@ -435,8 +436,21 @@ export function createWorkflowsService({
   async function evaluate(c, version, { formId, key, values: typed }) {
     const { config } = version;
     const issues = [];
-    const internal = { binding: null, reference: null, lines: {}, mappingConfig: null };
+    const internal = {
+      binding: null,
+      reference: null,
+      lines: {},
+      mappingConfig: null,
+      scopeValue: null,
+    };
     let values = typed ? { ...typed } : {};
+    if (typed) {
+      // Typed values have no data mapping to name the scope: the organization field stands for it.
+      const organization = config.fields.find((field) => field.role === 'ORGANIZATION');
+      internal.scopeValue = organization
+        ? scopeValueOf({ type: 'FIELD', field: organization.key }, values)
+        : null;
+    }
     let record = null;
     if (formId) {
       const binding = version.bindings.find((b) => b.formId === formId);
@@ -461,6 +475,7 @@ export function createWorkflowsService({
         return { source: 'RECORD', record, values: {}, route: null, levels: [], issues, internal };
       internal.lines = assembled.lines;
       internal.mappingConfig = mapping.config;
+      internal.scopeValue = scopeValueOf(mapping.config.scope, assembled.values);
       const workflowValues = Object.fromEntries(
         config.fields.map((field) => {
           const raw = assembled.values[binding.fieldMap[field.key]] ?? null;
@@ -525,6 +540,7 @@ export function createWorkflowsService({
     const levels = await resolver.resolveRoute(c, route, {
       values,
       fields: config.fields,
+      scopeValue: internal.scopeValue,
       requesterNormalized: true,
     });
     return {
@@ -870,7 +886,11 @@ export function createWorkflowsService({
         const { internal, ...result } = await evaluate(c, version, input);
         if (!result.route) return { ...result, at: at.toISOString(), emails: [] };
         const { config } = version;
-        const ctx = { values: result.values, fields: config.fields };
+        const ctx = {
+          values: result.values,
+          fields: config.fields,
+          scopeValue: internal.scopeValue,
+        };
         const routeLevels = config.routes.find((r) => r.id === result.route.id).levels;
         const rules = [];
         for (const rule of await delegations.liveDelegations(c)) {
@@ -881,7 +901,11 @@ export function createWorkflowsService({
             null;
           rules.push({ ...rule, delegateName });
         }
+        const requester = config.fields.some((f) => f.role === 'REQUESTER')
+          ? ((await resolver.resolvePeople(c, [{ type: 'REQUESTER' }], ctx)).people[0] ?? null)
+          : null;
         const delegated = withDelegations(result.levels, routeLevels, rules, {
+          requester,
           formId: input.formId ?? null,
           workflowId,
           at,
@@ -908,9 +932,6 @@ export function createWorkflowsService({
             ],
           });
         }
-        const requester = config.fields.some((f) => f.role === 'REQUESTER')
-          ? ((await resolver.resolvePeople(c, [{ type: 'REQUESTER' }], ctx)).people[0] ?? null)
-          : null;
         const firstLevel = levels[firstIndex] ?? null;
         const context = simulationContext({
           form: internal.binding,

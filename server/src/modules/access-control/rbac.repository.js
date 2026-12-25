@@ -1,4 +1,9 @@
 import oracledb from 'oracledb';
+import {
+  BUSINESS_UNIT_MODULES,
+  parseBusinessUnits,
+  withBusinessUnitColumn,
+} from './businessUnits.js';
 import { mapPrivilegeFlags, PRIVILEGE_COLUMNS } from '../auth/auth.repository.js';
 
 // SQL for RBAC administration on the locked tables. Values are always bound; table and column names
@@ -42,13 +47,24 @@ export async function findUser(connection, userId) {
 
 // --- Roles ---------------------------------------------------------------------------------
 
-const ROLE_COLUMNS = `role_id, role_code, role_name, description, is_active, created_at, updated_at`;
+// `uses_business_units`: the role grants something in a module that honours business-unit limits.
+const ROLE_COLUMNS = `r.role_id, r.role_code, r.role_name, r.description, r.is_active, r.created_at,
+  r.updated_at,
+  CASE WHEN EXISTS (
+         SELECT 1 FROM xx_zrv_role_permissions g
+           JOIN xx_zrv_permissions p ON p.permission_id = g.permission_id
+           JOIN xx_zrv_resources res ON res.resource_id = p.resource_id
+           JOIN xx_zrv_app_modules m ON m.module_id = res.module_id
+          WHERE g.role_id = r.role_id AND g.is_active = 1
+            AND m.module_code IN (${BUSINESS_UNIT_MODULES.map((code) => `'${code}'`).join(', ')}))
+       THEN 1 ELSE 0 END AS uses_business_units`;
 const mapRole = (row) => ({
   roleId: row.ROLE_ID,
   roleCode: row.ROLE_CODE,
   roleName: row.ROLE_NAME,
   description: row.DESCRIPTION,
   isActive: row.IS_ACTIVE === 1,
+  usesBusinessUnits: row.USES_BUSINESS_UNITS === 1,
   createdAt: row.CREATED_AT,
   updatedAt: row.UPDATED_AT,
 });
@@ -61,7 +77,7 @@ export async function listRoles(connection, { limit, offset }) {
   );
   const result = await rows(
     connection,
-    `SELECT ${ROLE_COLUMNS} FROM xx_zrv_roles ORDER BY role_code
+    `SELECT ${ROLE_COLUMNS} FROM xx_zrv_roles r ORDER BY r.role_code
       OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY`,
     { offset, limit },
     { ROLE_ID: ID },
@@ -72,7 +88,7 @@ export async function listRoles(connection, { limit, offset }) {
 export async function findRole(connection, roleId) {
   const [row] = await rows(
     connection,
-    `SELECT ${ROLE_COLUMNS} FROM xx_zrv_roles WHERE role_id = :roleId`,
+    `SELECT ${ROLE_COLUMNS} FROM xx_zrv_roles r WHERE r.role_id = :roleId`,
     { roleId },
     { ROLE_ID: ID },
   );
@@ -502,17 +518,20 @@ export async function revokeRolePermission(connection, { roleId, permissionId, a
 // --- User roles --------------------------------------------------------------------------------
 
 export async function listUserRoles(connection, userId) {
-  const result = await rows(
-    connection,
-    `SELECT r.role_id, r.role_code, r.role_name, r.is_active AS role_active,
-            ur.is_active, ur.expires_at, ur.created_at, ur.updated_at,
-            CASE WHEN ur.is_active = 1 AND r.is_active = 1
-                      AND (ur.expires_at IS NULL OR ur.expires_at > SYSTIMESTAMP) THEN 1 ELSE 0 END
-              AS effective
-       FROM xx_zrv_user_roles ur JOIN xx_zrv_roles r ON r.role_id = ur.role_id
-      WHERE ur.user_id = :userId ORDER BY r.role_code FETCH FIRST 500 ROWS ONLY`,
-    { userId },
-    { ROLE_ID: ID },
+  const result = await withBusinessUnitColumn((withBusinessUnits) =>
+    rows(
+      connection,
+      `SELECT r.role_id, r.role_code, r.role_name, r.is_active AS role_active,
+              ur.is_active, ur.expires_at, ur.created_at, ur.updated_at,
+              ${withBusinessUnits ? 'ur.business_units' : 'NULL'} AS business_units,
+              CASE WHEN ur.is_active = 1 AND r.is_active = 1
+                        AND (ur.expires_at IS NULL OR ur.expires_at > SYSTIMESTAMP) THEN 1 ELSE 0 END
+                AS effective
+         FROM xx_zrv_user_roles ur JOIN xx_zrv_roles r ON r.role_id = ur.role_id
+        WHERE ur.user_id = :userId ORDER BY r.role_code FETCH FIRST 500 ROWS ONLY`,
+      { userId },
+      { ROLE_ID: ID },
+    ),
   );
   return result.map((row) => ({
     roleId: row.ROLE_ID,
@@ -521,25 +540,44 @@ export async function listUserRoles(connection, userId) {
     roleActive: row.ROLE_ACTIVE === 1,
     isActive: row.IS_ACTIVE === 1,
     expiresAt: row.EXPIRES_AT,
+    businessUnits: parseBusinessUnits(row.BUSINESS_UNITS),
     effective: row.EFFECTIVE === 1,
     createdAt: row.CREATED_AT,
     updatedAt: row.UPDATED_AT,
   }));
 }
 
-/** Assigns (or re-activates, setting the expiry) a role membership. */
-export async function assignUserRole(connection, { userId, roleId, expiresAt, actorUserId }) {
-  const result = await connection.execute(
-    `MERGE INTO xx_zrv_user_roles t
-     USING (SELECT TO_NUMBER(:userId) AS user_id, TO_NUMBER(:roleId) AS role_id FROM dual) s
-        ON (t.user_id = s.user_id AND t.role_id = s.role_id)
-      WHEN MATCHED THEN UPDATE
-           SET t.is_active = 1, t.expires_at = :expiresAt,
-               t.updated_at = ${UTC_NOW}, t.updated_by = :actorUserId
-      WHEN NOT MATCHED THEN
-           INSERT (user_id, role_id, is_active, expires_at, created_by)
-           VALUES (s.user_id, s.role_id, 1, :expiresAt, :actorUserId)`,
-    { userId, roleId, expiresAt: timestampBind(expiresAt), actorUserId },
+/** Assigns (or re-activates, or changes the expiry and business units of) a role membership. */
+export async function assignUserRole(
+  connection,
+  { userId, roleId, expiresAt, businessUnits = null, actorUserId },
+) {
+  const result = await withBusinessUnitColumn(
+    (withBusinessUnits) =>
+      connection.execute(
+        `MERGE INTO xx_zrv_user_roles t
+         USING (SELECT TO_NUMBER(:userId) AS user_id, TO_NUMBER(:roleId) AS role_id FROM dual) s
+            ON (t.user_id = s.user_id AND t.role_id = s.role_id)
+          WHEN MATCHED THEN UPDATE
+               SET t.is_active = 1, t.expires_at = :expiresAt,
+                   ${withBusinessUnits ? 't.business_units = :businessUnits,' : ''}
+                   t.updated_at = ${UTC_NOW}, t.updated_by = :actorUserId
+          WHEN NOT MATCHED THEN
+               INSERT (user_id, role_id, is_active, expires_at,
+                       ${withBusinessUnits ? 'business_units,' : ''} created_by)
+               VALUES (s.user_id, s.role_id, 1, :expiresAt,
+                       ${withBusinessUnits ? ':businessUnits,' : ''} :actorUserId)`,
+        {
+          userId,
+          roleId,
+          expiresAt: timestampBind(expiresAt),
+          ...(withBusinessUnits && {
+            businessUnits: { val: businessUnits?.join(',') ?? null, type: oracledb.STRING },
+          }),
+          actorUserId,
+        },
+      ),
+    { required: businessUnits !== null },
   );
   return result.rowsAffected === 1;
 }

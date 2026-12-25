@@ -28,6 +28,7 @@ import {
   surveyService,
   versionOfYear,
 } from '../../employee-services/employee-survey/surveyService.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 // The legacy graphical report: pmform_codebase/views/survey/graph_report.php,
 // laid out like the recruitment insight reports. The survey year decides the
@@ -79,7 +80,8 @@ const Legend = () => (
 
 // Grouped vertical percentage bar chart (0% to 100%) per category.
 export function GroupedBarChart({ chart, label }) {
-  if (!chart.rows.length) return <p className="zrv-hr-sv-empty">No responses for this selection.</p>
+  if (!chart.rows.length)
+    return <EmptyState kind="filtered" variant="compact" title="No responses for this selection" />
   return (
     <div className="zrv-hr-sv-chart">
       <div className="zrv-hr-sv-chart__scroll">
@@ -163,7 +165,8 @@ export function GroupedBarChart({ chart, label }) {
 
 // Answers as 100 % stacked bars, one per group (each group's four answers sum to 100).
 export function StackedBars({ chart, label }) {
-  if (!chart.rows.length) return <p className="zrv-hr-sv-empty">No responses for this selection.</p>
+  if (!chart.rows.length)
+    return <EmptyState kind="filtered" variant="compact" title="No responses for this selection" />
   return (
     <ul className="zrv-hr-sv-bars" aria-label={label}>
       {chart.rows.map((row, index) => (
@@ -303,8 +306,10 @@ function OverallEngagement({ resource, activeFilters, scopeLabel }) {
 
 function SurveyMetric({ status, hasData, value, suffix, unit }) {
   if (status === 'loading') return <Hero value={undefined} suffix={suffix} unit={unit} />
-  if (status === 'error') return <p className="zrv-hr-sv-empty">Unavailable.</p>
-  if (!hasData) return <p className="zrv-hr-sv-empty">No responses for this selection.</p>
+  if (status === 'error')
+    return <EmptyState kind="error" variant="compact" title="Unavailable" role={null} />
+  if (!hasData)
+    return <EmptyState kind="filtered" variant="compact" title="No responses for this selection" />
   return <Hero value={value} suffix={suffix} unit={unit} />
 }
 
@@ -412,9 +417,7 @@ function SurveyScope({ base }) {
   if (!questions.data.length) {
     return (
       <section className="zrv-ir-card zrv-hr-sv-pad">
-        <p className="zrv-hr-sv-nodata" role="status">
-          No survey questions are available.
-        </p>
+        <EmptyState title="No survey questions are available" />
       </section>
     )
   }
@@ -766,9 +769,13 @@ function SurveyReport({ questions, filters, scope, choices, onScope, years: vers
           </ResourceState>
         </section>
       ) : !result.hasData ? (
-        <p className="zrv-hr-sv-nodata" role="status">
-          No survey response found for the selected filter combination.
-        </p>
+        <section className="zrv-ir-card zrv-hr-sv-pad">
+          <EmptyState
+            kind="filtered"
+            title="No survey response found for the selected filter combination"
+            text="Try changing the filters."
+          />
+        </section>
       ) : (
         <>
           <Legend />
@@ -835,11 +842,19 @@ function SurveyReport({ questions, filters, scope, choices, onScope, years: vers
         </header>
         <div className="zrv-hr-sv-body">
           {!yearsApplied.length ? (
-            <p className="zrv-hr-sv-empty">Select at least one survey year.</p>
+            <EmptyState
+              variant="compact"
+              icon="calendar-days"
+              title="Select at least one survey year"
+            />
           ) : yearwise.status === 'ready' ? (
             <GroupedBarChart chart={yearwise.data.chart} label="Answers by survey year" />
           ) : (
-            <ResourceState resource={yearwise} label="year comparison" empty="—">
+            <ResourceState
+              resource={yearwise}
+              label="year comparison"
+              empty="No year comparison to show."
+            >
               {() => null}
             </ResourceState>
           )}

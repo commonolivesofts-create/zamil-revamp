@@ -20,6 +20,9 @@ const hub = (entry) => ({
 // The merged module (Phase 2 of the TrainingHub merge): the same pages as React routes in this
 // app, on /api/v1/training-hub. Switched by VITE_FEATURE_TRAINING_HUB_MODULE; at cutover also
 // unset VITE_EXTERNAL_TRAINING_HUB so the standalone hub's links disappear.
+// Pages for managers, trainers and approvers are listed (`listedWhen`) by permission or by what
+// GET /me says about the person (features/training-hub/trainingHubFacts.js); anyone with
+// HUB:VIEW can still open them.
 const page = (entry) => ({
   group: 'human-resources',
   subgroup: 'hr-training-hub',
@@ -136,6 +139,10 @@ export default defineModule({
           title: 'Training approvals',
           icon: 'inbox',
           order: 408,
+          listedWhen: {
+            anyOf: ['REQUESTS:VIEW', 'REQUESTS:MANAGE', 'DELEGATIONS:MANAGE'],
+            facts: ['trainingHub.approver'],
+          },
         }),
         page({
           id: 'th-team',
@@ -143,6 +150,10 @@ export default defineModule({
           title: 'Team skills',
           icon: 'users',
           order: 409,
+          listedWhen: {
+            anyOf: ['SKILLS:VIEW'],
+            facts: ['trainingHub.team'],
+          },
         }),
         page({
           id: 'th-jsm',
@@ -150,6 +161,16 @@ export default defineModule({
           title: 'Job skill matrix',
           icon: 'grid-3x3',
           order: 410,
+          listedWhen: {
+            anyOf: [
+              'POSITIONS:MANAGE',
+              'POSITIONS:APPROVE',
+              'SKILLS:VIEW',
+              'SETUP:VIEW',
+              'SETUP:MANAGE',
+            ],
+            facts: ['trainingHub.profileOwner'],
+          },
         }),
         page({
           id: 'th-attendance',
@@ -157,6 +178,10 @@ export default defineModule({
           title: 'Trainer: attendance',
           icon: 'user-check',
           order: 411,
+          listedWhen: {
+            anyOf: ['SESSIONS:MANAGE'],
+            facts: ['trainingHub.trainer'],
+          },
         }),
         page({
           id: 'th-exams',
@@ -164,6 +189,25 @@ export default defineModule({
           title: 'Trainer: exams',
           icon: 'list-checks',
           order: 412,
+          listedWhen: {
+            anyOf: ['SESSIONS:MANAGE'],
+            facts: ['trainingHub.trainer'],
+          },
+        }),
+        // Its sections need different permissions; the page shows the ones the user holds.
+        page({
+          id: 'th-setup',
+          path: '/hr/training-hub/setup',
+          title: 'Training setup',
+          icon: 'settings',
+          order: 414,
+          anyOf: [
+            'SETUP:VIEW',
+            'SETUP:MANAGE',
+            'DIRECTORY:VIEW',
+            'INTEGRATION:VIEW',
+            'INTEGRATION:RUN',
+          ],
         }),
         page({
           id: 'th-reports',
@@ -171,6 +215,10 @@ export default defineModule({
           title: 'Training reports',
           icon: 'chart-column',
           order: 415,
+          listedWhen: {
+            anyOf: ['REPORTS:VIEW'],
+            facts: ['trainingHub.team'],
+          },
         }),
       ],
     },
@@ -186,15 +234,6 @@ export default defineModule({
       description:
         'Skills library, settings, eligibility rules, approval workflow, job mapping and employee positions. MANAGE changes them.',
       actions: ['VIEW', 'MANAGE'],
-      navigation: [
-        page({
-          id: 'th-setup',
-          path: '/hr/training-hub/setup',
-          title: 'Training setup',
-          icon: 'settings',
-          order: 414,
-        }),
-      ],
     },
     {
       code: 'SESSIONS',

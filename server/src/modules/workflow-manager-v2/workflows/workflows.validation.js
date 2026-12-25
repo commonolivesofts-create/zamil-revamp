@@ -59,6 +59,12 @@ const approverSchema = Joi.object({
     then: Joi.number().integer().min(1).max(5).required(),
     otherwise: Joi.forbidden(),
   }),
+  // Skip the level when the employee has no supervisor that high, instead of refusing the request.
+  optional: Joi.when('type', {
+    is: 'SUPERVISOR',
+    then: Joi.boolean().default(false),
+    otherwise: Joi.forbidden(),
+  }),
   field: Joi.when('type', {
     is: Joi.valid('SUPERVISOR', 'EMPLOYEE_FROM_FIELD'),
     then: localName.required(),
@@ -113,6 +119,7 @@ const levelSchema = Joi.object({
     .valid(...REJECTION_POLICIES)
     .default('FIRST_REJECTION'),
   skipIfSameAsPrevious: Joi.boolean().default(true),
+  excludeRequester: Joi.boolean().default(false),
   approvers: Joi.array().items(approverSchema).max(20).required(),
   fyi: Joi.array().items(approverSchema).max(20).default([]),
   actions: Joi.array()

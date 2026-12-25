@@ -1529,7 +1529,11 @@ test('report page: outside the flow, server rows and CI3 employee columns, expor
   assert.equal(/<FlowNav|<RecruitmentShell/.test(page), false)
   assert.match(page, /<header className="zrv-ir-head">/, 'survey-style report header')
   assert.match(page, /zrv-ir-head__actions/, 'report actions are in the header row')
-  assert.doesNotMatch(page, /hrRecruitmentDemo|demo=/, 'the report uses the real API, not demo data')
+  assert.doesNotMatch(
+    page,
+    /hrRecruitmentDemo|demo=/,
+    'the report uses the real API, not demo data',
+  )
   assert.match(
     page,
     /service\.departments\(\{ signal \}\)/,
@@ -1546,11 +1550,7 @@ test('report page: outside the flow, server rows and CI3 employee columns, expor
     /runReport|summarise\(|filterRows|sortRows|groupCount|hrRecruitmentServices\.lookups/,
     'no client-side report computation',
   )
-  assert.match(
-    page,
-    /\{ key: 'position', label: C\.position, sort: true \}/,
-    'Position is visible',
-  )
+  assert.match(page, /\{ key: 'position', label: C\.position, sort: true \}/, 'Position is visible')
   assert.match(
     page,
     /\{ key: 'nationalId', label: C\.nationalId, show: \(row\) => row\.nationalId \?\? '' \}/,
@@ -1647,6 +1647,12 @@ test('HR visibility switch: true, false, unset in development and unset in produ
           'VITE_FEATURE_HR_BUSINESS_VISA_LETTER',
           // Training Hub merged module (registry.test.mjs), not an HR form switch.
           'VITE_FEATURE_TRAINING_HUB_MODULE',
+          // Expense Hub merged module (registry.test.mjs), not an HR form switch.
+          'VITE_FEATURE_EXPENSE_HUB_MODULE',
+          // Attendance merged module (registry.test.mjs), not an HR form switch.
+          'VITE_FEATURE_ATTENDANCE_MODULE',
+          // Attendance contractor pages (decision D5: own cutover), registry.test.mjs.
+          'VITE_FEATURE_ATTENDANCE_CONTRACTORS',
           // Workflow Manager V2 (wf2.test.mjs), not an HR switch.
           'VITE_FEATURE_WORKFLOW_MANAGER_V2',
         ].includes(entry.enabledBy.env),

@@ -9,21 +9,40 @@ import { applyDelegation } from '../delegations/delegationModel.js';
  *   - the substitute may only take the actions both the level and every rule in the chain allow;
  *   - a substitute without an active account is ignored (the task stays with the approver), so a
  *     rule can never strand a task;
+ *   - a delegation that ends at someone who may not decide this request (`mayHold`: the requester,
+ *     where the level keeps them out) is ignored too;
  *   - delegations never move tasks that already exist.
  */
+export const liveRules = (c, delegations, tasks) =>
+  tasks.length && delegations ? delegations.liveDelegations(c) : [];
+
 export async function assignTasks(
   c,
-  { repository, delegations, history, instanceId, stageId, tasks, formId, workflowId, at },
+  {
+    repository,
+    delegations,
+    history,
+    instanceId,
+    stageId,
+    tasks,
+    formId,
+    workflowId,
+    at,
+    mayHold = () => true,
+    // The live delegation rules, when the caller has read them (liveRules).
+    rules = null,
+  },
 ) {
   const stamp = at.toISOString();
-  const rules = tasks.length && delegations ? await delegations.liveDelegations(c) : [];
-  const created = [];
+  const live = rules ?? (await liveRules(c, delegations, tasks));
+  const assigned = [];
   for (const planned of tasks) {
     let task = planned;
-    const applied = rules.length
-      ? applyDelegation(rules, planned.originalUserId, { formId, workflowId, at })
+    const applied = live.length
+      ? applyDelegation(live, planned.originalUserId, { formId, workflowId, at })
       : null;
-    if (applied && (await delegations.findAccount(c, applied.holderUserId))) {
+    const holder = applied ? await delegations.findAccount(c, applied.holderUserId) : null;
+    if (holder && mayHold(holder)) {
       task = {
         ...planned,
         holderUserId: applied.holderUserId,
@@ -32,12 +51,17 @@ export async function assignTasks(
         allowedActions: planned.allowedActions.filter((a) => applied.allowedActions.includes(a)),
       };
     }
-    const taskId = await repository.insertTask(c, {
-      instanceId,
-      stageId,
-      ...task,
-      assignedAt: stamp,
-    });
+    assigned.push({ planned, task, applied });
+  }
+  // Together: one round trip however many people the level has.
+  const taskIds = await Promise.all(
+    assigned.map(({ task }) =>
+      repository.insertTask(c, { instanceId, stageId, ...task, assignedAt: stamp }),
+    ),
+  );
+  const created = [];
+  for (const [i, { planned, task, applied }] of assigned.entries()) {
+    const taskId = taskIds[i];
     await history({
       stageId,
       taskId,

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Badge } from '@/features/security-administration/components/AdminUi.jsx'
 import { DATA_CLASSES, DATA_CLASS_HINTS, typeLabel } from '../sourceMappingModel.js'
 import { PRIVACY_LABELS, kindOf, readableName } from '../smartMappingModel.js'
+import { EmptyTableRow } from '@/components/feedback/EmptyState.jsx'
 
 // Step 1 of the guided setup — "Choose information": one row per piece of information of the
 // live source (dictionary facts are read only). Selecting a row makes it available to forms;
@@ -94,11 +95,12 @@ export default function SourceColumnTable({
           </thead>
           <tbody>
             {!shown.length && (
-              <tr>
-                <td colSpan={technical ? 7 : 4} className="zrv-admin-state">
-                  Nothing matches “{filter}”.
-                </td>
-              </tr>
+              <EmptyTableRow
+                colSpan={technical ? 7 : 4}
+                kind="filtered"
+                title={`Nothing matches “${filter}”`}
+                text="Check the spelling or try a different search."
+              />
             )}
             {shown.map((column) => {
               const label = readableName(column.name)

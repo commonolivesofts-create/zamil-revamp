@@ -1,11 +1,13 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import ContentSkeleton from '@/components/feedback/ContentSkeleton.jsx'
 import { ResourceState } from '@/features/security-administration/components/AdminUi.jsx'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { RecruitmentHeader } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
+import { publishNavigationFacts } from '@/config/navigationFacts.js'
 import useAuth from '@/features/auth/useAuth.js'
 import { setSharedLoadOwner } from '../sharedLoad.js'
 import { TrainingHubContext } from '../TrainingHubContext.js'
+import { trainingHubFacts } from '../trainingHubFacts.js'
 import { invalidateMe, loadMe } from '../trainingHubMe.js'
 import { TH_BREADCRUMB } from '../thFormat.js'
 import '@/styles/hr-recruitment.css'
@@ -40,6 +42,11 @@ export default function ThPage({
   const me = useResource(`training-hub:me:${user?.id ?? ''}`, loadMe, {
     preserveDataOnError: true,
   })
+  // The menu lists the pages for managers, trainers and approvers by what this answer says.
+  const userId = user?.id
+  useEffect(() => {
+    if (me.data) publishNavigationFacts(userId, trainingHubFacts(me.data))
+  }, [me.data, userId])
   const { reload } = me
   const reloadMe = useCallback(() => {
     invalidateMe()

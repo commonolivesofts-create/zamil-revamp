@@ -71,7 +71,7 @@ export function IdeaDetails({ row }) {
     <ResourceState
       resource={record}
       label="idea details"
-      empty="No saved idea details are available."
+      notFound="No saved idea details are available."
       isEmpty={() => false}
     >
       {({ detail, lookups }) => {

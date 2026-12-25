@@ -6,6 +6,7 @@ import {
   STAGE_STATUS_LABELS,
   actionTone,
   describeAction,
+  describeSkip,
   requestNow,
   stagePeople,
 } from '../wf2RuntimeModel.js'
@@ -90,7 +91,10 @@ export function RequestJourney({ request, renderTaskAction }) {
             {stage.iterationNo > 1 && ` · round ${stage.iterationNo}`}
           </span>
           <b>{stage.levelName}</b>
-          <span className="zrv-wf2-jnode__status">{JOURNEY_STAGE_LABELS[stage.status] ?? stage.status}</span>
+          <span className="zrv-wf2-jnode__status">
+            {JOURNEY_STAGE_LABELS[stage.status] ?? stage.status}
+            {stage.status === 'SKIPPED' && `: ${describeSkip(request.originalHierarchy[stage.stageNo - 1]?.skipReason)}`}
+          </span>
           <ul className="zrv-wf2-jnode__people">
             {stagePeople(request, stage).map((person) => (
               <li

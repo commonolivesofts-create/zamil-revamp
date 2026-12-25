@@ -133,6 +133,13 @@ test('worklist items and history sentences read like business text', () => {
     describeAction({ actionCode: 'STAGE_SKIPPED', detail: { level: 'HR' } }),
     'Level skipped: same approver as the level before — HR',
   )
+  assert.equal(
+    describeAction({
+      actionCode: 'STAGE_SKIPPED',
+      detail: { level: 'HR', reason: 'NO_SUPERVISOR' },
+    }),
+    'Level skipped: there is no such manager — HR',
+  )
   assert.equal(describeAction({ actionCode: 'SOMETHING_NEW' }), 'something new')
 })
 
@@ -398,4 +405,12 @@ test('request banner says who must act now, and the outcome once finished', asyn
     stagePeople(r, r.stages[1]).map((p) => [p.name, p.state]),
     [['Supervisor', 'planned']],
   )
+})
+
+test('a step may name its own page, inside this app only', () => {
+  const decideOn = (value) =>
+    readRequest(request({ myTask: { ...request().myTask, decideOn: value } })).myTask.decideOn
+  assert.equal(decideOn('/hr/expense-hub/audit/7'), '/hr/expense-hub/audit/7')
+  for (const other of [undefined, null, '//evil.example', '/\\evil.example', 'https://evil.example'])
+    assert.equal(decideOn(other), null)
 })

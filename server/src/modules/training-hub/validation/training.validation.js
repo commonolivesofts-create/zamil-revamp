@@ -85,8 +85,13 @@ export const ruleBodySchema = Joi.object({
   message: optionalText(300),
 });
 
+// The screen always sends every setting, so a blank one ('') must pass here: some may be empty
+// (JSM_MANDATORY_SKILLS). saveSettings() refuses a blank number or yes/no with its own message.
 export const settingsBodySchema = Joi.object({
-  values: Joi.object().pattern(Joi.string().max(40), Joi.string().max(1000)).max(100).required(),
+  values: Joi.object()
+    .pattern(Joi.string().max(40), Joi.string().max(1000).allow(''))
+    .max(100)
+    .required(),
 });
 
 export const employeesQuerySchema = Joi.object({

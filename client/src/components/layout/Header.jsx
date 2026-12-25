@@ -11,7 +11,7 @@ import {
   displayName as profileName,
   resolveProfile,
 } from '@/features/dashboard/profileModel.js'
-import Wf2NotificationBell from '@/features/workflow-manager-v2/components/Wf2NotificationBell.jsx'
+import HeaderNotificationBell from './HeaderNotificationBell.jsx'
 import './TopbarControls.css'
 
 // There is no language selector: the interface is only available in English.
@@ -209,7 +209,7 @@ function Header({
               <OrvexaIcon name="layout-grid" className="zrv-topbar-layout-icon" />
             </button>
           </div>
-          <Wf2NotificationBell
+          <HeaderNotificationBell
             openMenu={openMenu}
             toggleMenu={setOpenMenu}
             alertsActive={notificationAlertsActive}

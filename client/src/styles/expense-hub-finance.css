@@ -1,0 +1,575 @@
+/* Expense Hub: audit, Payables, Quick Pays and test-tool pages. Imported by those pages only.
+   Prefix: eh-ap-. Shared Expense Hub rules are in expense-hub.css. Theme variables only. */
+
+/* Cells and tools of the lists */
+.eh-ap-purpose {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.eh-ap-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.eh-ap-pills > * {
+  max-width: 100%;
+  white-space: normal;
+}
+.eh-ap-purpose + .eh-ap-pills {
+  margin-top: 4px;
+}
+.eh-ap-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.eh-ap-link {
+  color: var(--primary-text);
+  font-weight: 650;
+}
+.zrv-report-table td small.eh-ap-problem {
+  display: flex;
+  gap: 5px;
+  margin-top: 4px;
+  color: var(--danger-text);
+}
+.eh-ap-problem svg {
+  flex: none;
+  margin-top: 1px;
+}
+.eh-ap-problem span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.zrv-report-table td small.eh-ap-warn {
+  color: var(--amber-text);
+}
+.eh-ap-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.eh-ap-bulk > span {
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.eh-ap-hint {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.eh-ap-amount b {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.eh-ap-switch {
+  align-items: flex-start;
+  color: var(--text);
+}
+
+/* Overview: these lists have two or three cards, so the row is shared between them */
+@media (min-width: 1181px) {
+  .zrv-ir:is(.zrv-hr--eh-ap-audits, .zrv-hr--eh-ap-approvals) .zrv-ir-overview {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .zrv-ir.zrv-hr--eh-ap-fusion .zrv-ir-overview {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .zrv-ir:is(.zrv-hr--eh-ap-payables, .zrv-hr--eh-ap-quickpays) .zrv-ir-overview {
+    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
+  }
+  .zrv-hr--eh-ap-payables .zrv-ir-twin__tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1180px) and (min-width: 621px) {
+  .zrv-ir:is(.zrv-hr--eh-ap-audits, .zrv-hr--eh-ap-approvals, .zrv-hr--eh-ap-fusion)
+    .zrv-ir-overview__slot:last-child {
+    grid-column: 1 / -1;
+  }
+}
+.zrv-ir:is(.zrv-hr--eh-ap-audits, .zrv-hr--eh-ap-approvals) .zrv-ir-donut__legend {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+.zrv-ir:is(.zrv-hr--eh-ap-audits, .zrv-hr--eh-ap-approvals) .zrv-ir-donut__item {
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+}
+/* The audit card is as tall as the reasons beside it: its tiles fill it */
+.zrv-hr--eh-ap-audits .zrv-ir-twin {
+  flex: 1;
+}
+.zrv-hr--eh-ap-audits .zrv-ir-twin__tiles {
+  flex: 1;
+}
+.zrv-hr--eh-ap-audits .zrv-ir-twin__tile {
+  align-content: center;
+}
+
+/* Phones and small tablets: each row is a card */
+@media (max-width: 900px) {
+  /* With a tick box the shared grid puts every third fact in the box's own narrow column */
+  .zrv-ir[class*='zrv-hr--eh-ap-'] .zrv-ir-table--picks tbody td:nth-child(2n + 3) {
+    grid-column: 1 / span 2;
+  }
+  .zrv-ir[class*='zrv-hr--eh-ap-'] .zrv-ir-table--picks tbody td:nth-child(2n + 4) {
+    grid-column: 3;
+  }
+  .zrv-ir.zrv-hr--eh-ap-quickpays .zrv-ir-table--picks tbody td:last-child {
+    grid-column: 1 / -1;
+  }
+  .zrv-ir[class*='zrv-hr--eh-ap-'] .zrv-ir-table tbody td:last-child:empty {
+    display: none;
+  }
+  .zrv-ir .eh-ap-acts {
+    flex-wrap: nowrap;
+  }
+  .zrv-ir .eh-ap-acts > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .zrv-ir .eh-ap-bulk > .zrv-ir-btn--primary {
+    flex: 1 1 auto;
+  }
+}
+/* An accountant on a phone gets the list sooner: the same counts are in the filters and the rows */
+@media (max-width: 620px) {
+  :is(.zrv-hr--eh-ap-audits, .zrv-hr--eh-ap-approvals) .zrv-ir-overview__slot:nth-child(n + 2) {
+    display: none;
+  }
+  .zrv-hr--eh-ap-fusion .zrv-ir-donut__legend {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+/* Quick Pays have no number: their first column is the employee's name, in the app's own face */
+.zrv-hr--eh-ap-quickpays .zrv-ir-num {
+  font: inherit;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-align: start;
+}
+.zrv-hr--eh-ap-quickpays .zrv-ir-drawer .zrv-dialog > h2 {
+  font: inherit;
+  font-size: 18px;
+  font-weight: 750;
+}
+/* Its only drawer action is "Copy number" */
+.zrv-hr--eh-ap-quickpays .zrv-ir-drawer__actions {
+  display: none;
+}
+
+/* What was chosen, in a confirmation */
+.eh-ap-chosen {
+  display: grid;
+  max-height: min(38vh, 300px);
+  margin: 4px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  border-block: 1px solid var(--line);
+  list-style: none;
+  font-size: 13.5px;
+}
+.eh-ap-chosen li {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 2px;
+}
+.eh-ap-chosen li + li {
+  border-top: 1px solid var(--line);
+}
+.eh-ap-chosen span {
+  min-width: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.eh-ap-chosen b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.eh-ap-progress {
+  min-height: 20px;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Audit of one report: expenses beside their receipts, totals and decision at the side */
+.eh-ap-audit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 300px);
+  align-items: start;
+  gap: 16px;
+}
+.eh-ap-audit__head {
+  grid-column: 1 / -1;
+}
+.eh-ap-audit__main,
+.eh-ap-audit__lines {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.eh-ap-audit__side {
+  position: sticky;
+  top: 16px;
+}
+.eh-ap-why {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.eh-ap-why__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.eh-ap-sums {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.eh-ap-sums > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+.eh-ap-sums dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.eh-ap-sums dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.eh-ap-sums__net {
+  padding-block: 10px;
+  border-block: 1px solid var(--line);
+}
+.eh-ap-sums__net dd {
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.eh-ap-decide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.eh-ap-decide > * {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.eh-ap-line {
+  display: grid;
+  grid-template-columns: minmax(220px, 6fr) minmax(0, 8fr);
+  gap: 20px;
+  padding: 16px 18px;
+}
+.eh-ap-line__receipt {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+}
+.eh-ap-line .eh-receipt figcaption span {
+  flex-basis: 40px;
+}
+.eh-ap-line__check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.eh-ap-line__wait {
+  height: 260px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.eh-ap-line__none {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-height: 160px;
+  margin: 0;
+  border: 1px dashed var(--line-strong);
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.eh-ap-line__body {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+}
+.eh-ap-line__body > header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+}
+.eh-ap-line h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.eh-ap-line header small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.eh-ap-line .eh-money b {
+  font-size: 16px;
+}
+.eh-ap-line__facts {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.eh-ap-line__facts > div {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 10px;
+}
+.eh-ap-line__facts dt {
+  color: var(--muted);
+}
+.eh-ap-line__facts dd {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.eh-ap-line__rules {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.eh-ap-line__rules li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.eh-ap-line__rules li > :last-child {
+  flex: 1 1 200px;
+}
+.eh-ap-line__form {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 10px 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.eh-ap-line__acts {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 8px;
+}
+.eh-ap-line__acts > .zrv-ir-btn--danger {
+  margin-inline-start: auto;
+}
+.eh-ap-line__why {
+  margin: 0;
+  color: var(--amber-text);
+  font-size: 13px;
+}
+.eh-ap-line .zrv-auth-field-error {
+  display: block;
+  margin-top: 6px;
+  color: var(--danger-text);
+  font-size: 12.5px;
+}
+
+/* Mail outbox */
+.eh-ap-mail {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.eh-ap-mail__list {
+  overflow: hidden;
+}
+.eh-ap-mail__list > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.eh-ap-mail h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.eh-ap-mail__list ul {
+  max-height: 68vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.eh-ap-mail__list li + li {
+  border-top: 1px solid var(--line);
+}
+.eh-ap-mail__list li button {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 11px 16px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.eh-ap-mail__list li button:hover {
+  background: color-mix(in srgb, var(--primary) 5%, transparent);
+}
+.eh-ap-mail__list li button[aria-current] {
+  background: color-mix(in srgb, var(--primary) 11%, transparent);
+}
+.eh-ap-mail__list li button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -3px;
+}
+.eh-ap-mail__list li span {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.eh-ap-mail small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.eh-ap-mail__list li b {
+  font-size: 13.5px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.eh-ap-mail__message {
+  display: grid;
+  gap: 18px;
+  padding: 20px 22px;
+}
+.eh-ap-mail__message header {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.eh-ap-mail__message header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.eh-ap-mail__text {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.eh-ap-mail__back {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .eh-ap-audit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .eh-ap-audit__side {
+    position: static;
+  }
+}
+@media (max-width: 760px) {
+  .eh-ap-line {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+  .eh-ap-line__form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .eh-ap-audit__side .eh-ap-decide {
+    display: none;
+  }
+  .eh-ap-audit__side,
+  .eh-ap-audit > .eh-ap-savebar {
+    grid-column: 1;
+  }
+  .eh-ap-savebar {
+    flex-wrap: wrap;
+  }
+  .eh-ap-savebar > span {
+    white-space: nowrap;
+  }
+  .eh-ap-savebar .eh-ap-decide {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+  }
+  .eh-ap-audit__head dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .eh-ap-why__links {
+    margin-inline-start: 0;
+  }
+  .eh-ap-mail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .eh-ap-mail__list ul {
+    max-height: none;
+  }
+  .eh-ap-mail__message {
+    display: none;
+    padding: 16px;
+  }
+  .eh-ap-mail--open .eh-ap-mail__list {
+    display: none;
+  }
+  .eh-ap-mail--open .eh-ap-mail__message {
+    display: grid;
+  }
+  .eh-ap-mail__back {
+    display: inline-flex;
+    justify-self: start;
+  }
+}

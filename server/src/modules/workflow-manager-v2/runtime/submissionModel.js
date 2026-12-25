@@ -175,6 +175,7 @@ export function stagePlan(routeLevels, resolvedLevels, at) {
 /** The compact, stable snapshot of what a cycle was started with. */
 export function snapshotOf({
   values,
+  scopeValue = null,
   reference,
   storedStatus,
   route,
@@ -192,6 +193,7 @@ export function snapshotOf({
   });
   return {
     values,
+    scopeValue,
     record: { reference, storedStatus },
     route,
     requester: requester ? person(requester) : null,
@@ -201,6 +203,7 @@ export function snapshotOf({
       mode: l.mode,
       quorum: l.quorum ?? null,
       skipped: l.skipped,
+      skipReason: l.skipReason ?? null,
       approvers: l.approvers.map(person),
       fyi: l.fyi.map(person),
     })),

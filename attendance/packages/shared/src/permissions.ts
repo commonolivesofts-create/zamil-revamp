@@ -15,10 +15,16 @@ export const PERMISSIONS = {
   LEAVE_REQUESTS_VIEW: key('LEAVE_REQUESTS', 'VIEW'),
   SHIFTS_VIEW: key('SHIFTS', 'VIEW'),
   SHIFTS_MANAGE: key('SHIFTS', 'MANAGE'),
+  // Registered for the merged module (main server); the standalone app does not check it.
+  SHIFTS_EXPORT: key('SHIFTS', 'EXPORT'),
   TIMETABLES_VIEW: key('TIMETABLES', 'VIEW'),
   TIMETABLES_MANAGE: key('TIMETABLES', 'MANAGE'),
+  // Registered for the merged module (main server); the standalone app does not check it.
+  TIMETABLES_EXPORT: key('TIMETABLES', 'EXPORT'),
   OCCASIONS_VIEW: key('OCCASIONS', 'VIEW'),
   OCCASIONS_MANAGE: key('OCCASIONS', 'MANAGE'),
+  // Registered for the merged module (main server); the standalone app does not check it.
+  OCCASIONS_EXPORT: key('OCCASIONS', 'EXPORT'),
   DAILY_ATTENDANCE_VIEW: key('DAILY_ATTENDANCE', 'VIEW'),
   DAILY_ATTENDANCE_EXPORT: key('DAILY_ATTENDANCE', 'EXPORT'),
   ALERTS_VIEW: key('ALERTS', 'VIEW'),

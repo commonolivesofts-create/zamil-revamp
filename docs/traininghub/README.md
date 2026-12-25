@@ -42,6 +42,8 @@ Open `http://<this-PC's-LAN-IP>:7384`; the API on 7383 is proxied by the web app
 6. Employees: `npm run fusion:bip-deploy` (optional — deploys `/Custom/TrainingHub/TH_HCM_EMPLOYEES`
    with the BI author account) then `npm run fusion:sync`. Without the new report the sync falls
    back to ExpenseHub's `/Custom/ExpenseHub/EH_HCM_EMPLOYEES` (no department/position/grade).
+   The merged server keeps its own copy: `server/fusion-reports/training-hub`, uploaded with
+   `npm run fusion:bip-deploy -- --hub=training-hub` in `server/`.
 7. `npm run dev`. Grant the Training Hub roles (`TRAINING_HUB_*`) in **Security Administration →
    User roles** (see `docs/server/rbac-hubs.md`); map Fusion jobs to positions in **Job Skills
    Matrix → Fusion job mapping**.

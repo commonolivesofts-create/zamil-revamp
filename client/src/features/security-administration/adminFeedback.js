@@ -30,6 +30,17 @@ export function describeReason(reason) {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+// The API answered 404 because it does not serve this address (a module that is switched off, or
+// an older server), not because a record is missing. Record lookups name what was not found.
+export function isRouteUnavailable(error) {
+  return (
+    error?.status === 404 &&
+    /^(Route\s.+\snot found|Cannot (GET|POST|PUT|PATCH|DELETE)\s.+|The requested resource was not found)$/i.test(
+      String(error.message ?? '').trim(),
+    )
+  )
+}
+
 // Returns { kind, message, details, permissionChanged, sessionEnded }.
 export function describeFailure(error) {
   if (isOutcomeUnknown(error)) {
@@ -63,6 +74,13 @@ export function describeFailure(error) {
       : ''
     return { kind: 'error', message: `${error.message}${wait}`, details: [] }
   }
+  if (isRouteUnavailable(error))
+    return {
+      kind: 'error',
+      message:
+        'This service is not available on the server right now. Try again, or contact your administrator if it continues.',
+      details: [],
+    }
   if (error?.code === 'ABORTED')
     return { kind: 'error', message: 'The request was cancelled.', details: [] }
   return {

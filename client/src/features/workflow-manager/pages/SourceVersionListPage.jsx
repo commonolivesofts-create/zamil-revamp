@@ -26,6 +26,7 @@ import {
   sourceObjectLabel,
 } from '../workflowManagerModel.js'
 import { workflowManagerService } from '../workflowManagerService.js'
+import { EmptyTableRow } from '@/components/feedback/EmptyState.jsx'
 
 const ID = /^[1-9][0-9]{0,18}$/
 
@@ -217,11 +218,11 @@ export default function SourceVersionListPage() {
                     </thead>
                     <tbody>
                       {!items.length && (
-                        <tr>
-                          <td colSpan={5} className="zrv-admin-state">
-                            No versions on this page. Use Previous to go back.
-                          </td>
-                        </tr>
+                        <EmptyTableRow
+                          colSpan={5}
+                          title="No versions on this page"
+                          text="Use Previous to go back."
+                        />
                       )}
                       {items.map((version) => (
                         <tr key={version.sourceVersionId}>

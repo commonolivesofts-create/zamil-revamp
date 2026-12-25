@@ -1,5 +1,5 @@
 import oracledb from 'oracledb';
-import { idOut, iso, rows, userName, UTC_NOW } from '../forms/forms.repository.js';
+import { idOut, iso, rows, rowsWithText, userName, UTC_NOW } from '../forms/forms.repository.js';
 
 /*
  * XX_ZRV_WF2_FORM_MAPPINGS: versioned form data mappings. Only DRAFT rows are changed or deleted
@@ -74,12 +74,13 @@ export async function findMapping(connection, mappingId) {
 }
 
 export async function findPublishedMapping(connection, formId) {
-  const [row] = await rows(
+  const [row] = await rowsWithText(
     connection,
-    `SELECT ${META}, m.config_json FROM xx_zrv_wf2_form_mappings m
+    (text) => `SELECT ${META}, ${text.CONFIG_JSON} FROM xx_zrv_wf2_form_mappings m
       WHERE m.form_id = :formId AND m.lifecycle_state = 'PUBLISHED'`,
     { formId },
     FETCH,
+    { CONFIG_JSON: 'm.config_json' },
   );
   return row ? { ...mapMeta(row), config: JSON.parse(row.CONFIG_JSON) } : null;
 }

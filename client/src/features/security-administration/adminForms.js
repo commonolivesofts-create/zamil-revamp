@@ -64,6 +64,13 @@ export function checkEmployeeNumber(value) {
   return null
 }
 
+// ISO instant → the value of a `datetime-local` input (local time, to the minute).
+export function toLocalInput(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
 // `datetime-local` input → ISO instant in the future, or null when empty.
 export function readFutureInstant(value, now = Date.now()) {
   if (!value) return { value: null, error: null }

@@ -576,12 +576,36 @@ test('V2 canView and outcomes: approve seats, trainee cannot decide, withdraw ru
   assert.equal(data.requests[1].statusCode, 'APPROVED');
 });
 
-test('V2 reject closes the request and notifies the trainee', async () => {
+test('V2 outcomes: Workflow Manager tells the trainee, the hub tells only who raised it for them', async () => {
+  const own = seed();
+  await v2(own).hub.applyV2TrainingOutcome({}, '1002', 501, 'REJECTED');
+  assert.equal(own.requests[1].statusCode, 'REJECTED');
+  assert.deepEqual(own.notifications, [], 'no second message for the trainee');
+
+  const nominated = seed();
+  nominated.requests[1].createdBy = 5;
+  await v2(nominated).hub.applyV2TrainingOutcome({}, '1002', 501, 'REJECTED');
+  assert.deepEqual(
+    nominated.notifications.map((n) => n.personId),
+    [5],
+  );
+  assert.match(nominated.notifications[0].message, /^Training request rejected: ./);
+
+  const approved = seed();
+  approved.requests[1].createdBy = 5;
+  await v2(approved).hub.applyV2TrainingOutcome({}, '1002', 501, 'APPROVED');
+  assert.deepEqual(
+    approved.notifications.map((n) => n.personId),
+    [5],
+  );
+});
+
+test('V2 approval of a full session still tells the trainee about the waitlist', async () => {
   const data = seed();
-  const { hub } = v2(data);
-  await hub.applyV2TrainingOutcome({}, '1002', 501, 'REJECTED');
-  assert.equal(data.requests[1].statusCode, 'REJECTED');
-  assert.ok(data.notifications.some((n) => n.personId === 1 && /rejected/.test(n.message)));
+  data.sessions.find((s) => s.id === data.requests[1].sessionId).capacity = 0;
+  await v2(data).hub.applyV2TrainingOutcome({}, '1002', 501, 'APPROVED');
+  assert.equal(data.requests[1].statusCode, 'WAITLISTED');
+  assert.ok(data.notifications.some((n) => n.personId === 1 && /waitlist/.test(n.message)));
 });
 
 test('the adapter uses the in-process module only when TRAINING_HUB_MODULE_ENABLED is on', async () => {

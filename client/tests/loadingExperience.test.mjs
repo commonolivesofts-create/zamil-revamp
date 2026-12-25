@@ -15,6 +15,10 @@ before(async () => {
     configFile: false,
     envDir: false,
     root: fileURLToPath(new URL('../', import.meta.url)),
+    // Its own cache: the default one belongs to a running dev server, which goes blank when it changes.
+    cacheDir: fileURLToPath(
+      new URL('../node_modules/.vite-test-loadingExperience', import.meta.url),
+    ),
     plugins: [react()],
     resolve: { alias: { '@': fileURLToPath(new URL('../src/', import.meta.url)) } },
     server: { middlewareMode: true, hmr: false, watch: null },

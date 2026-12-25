@@ -26,6 +26,8 @@ import {
   RequestSections,
 } from './requester/RequesterBits.jsx'
 import { MAX_WITHDRAW_NOTE, isWf2Managed } from './requester/requesterShared.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
+import { emptyCopy } from '@/components/feedback/emptyStateCopy.js'
 
 const NOT_FOUND = 'This request does not exist or you cannot see it.'
 // Mirrors the sections below so the loading state settles into the same layout.
@@ -56,9 +58,7 @@ export default function ThRequestDetailPage() {
       {valid ? (
         <RequestRecord requestId={requestId} />
       ) : (
-        <p className="zrv-admin-state" role="status">
-          {NOT_FOUND}
-        </p>
+        <EmptyState {...emptyCopy(NOT_FOUND, 'missing')} />
       )}
     </ThPage>
   )

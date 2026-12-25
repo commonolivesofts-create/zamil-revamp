@@ -1,0 +1,631 @@
+/* Expense Hub: readiness, setup, integrations and test-tool pages. Imported by those pages only.
+   Prefix: eh-su-. Shared Expense Hub rules are in expense-hub.css; cards, switches and settings
+   rows come from training-hub.css (th-ds-*). Theme variables only. */
+
+/* Small pieces */
+.eh-su-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* Cards of very different heights in balanced columns. */
+.eh-su-cols {
+  columns: 2 460px;
+  column-gap: 14px;
+}
+.eh-su-cols > * {
+  break-inside: avoid;
+  margin-bottom: 14px;
+}
+/* These lists open a row by its name, not by a document number. */
+.zrv-ir[class*='zrv-hr--eh-su-'] .zrv-ir-num {
+  font: inherit;
+  letter-spacing: 0;
+  text-align: start;
+}
+.eh-su-who {
+  display: grid;
+}
+.zrv-ir[class*='zrv-hr--eh-su-'] .zrv-ir-overview:empty {
+  display: none;
+}
+@media (min-width: 901px) {
+  .zrv-hr--eh-su-types .eh-su-pills {
+    flex-wrap: nowrap;
+  }
+}
+@keyframes eh-su-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.eh-su-spin {
+  animation: eh-su-spin 0.9s linear infinite;
+}
+
+/* Expense types */
+.eh-su-type {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.eh-su-type .eh-bubble {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+.eh-su-type > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.eh-su-icons {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.eh-su-icons legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.eh-su-icons > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.eh-su-icons label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-solid);
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    border-color 0.18s,
+    color 0.18s;
+}
+.eh-su-icons label:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.eh-su-icons label:has(:checked) {
+  border-color: var(--zrv-hr-accent);
+  background: color-mix(in srgb, var(--zrv-hr-accent) 12%, var(--surface-solid));
+  color: var(--zrv-hr-accent-text);
+}
+.eh-su-icons label:has(:focus-visible) {
+  outline: 2px solid var(--zrv-hr-accent-text);
+  outline-offset: 2px;
+}
+
+/* Yes/no fields of the form dialogs */
+.eh-su-switches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 14px 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.eh-su-switch {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.eh-su-switch > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+.eh-su-switch label {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.eh-su-switch small:not(.th-ds-error) {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* Options */
+.eh-su-option .th-ds-setting__label small {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.eh-su-option .th-ds-setting__control {
+  max-width: 100%;
+}
+.eh-su-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  color: var(--muted);
+  font-size: 13px;
+}
+.eh-su-value .zrv-hr-input {
+  min-width: 0;
+}
+.eh-su-value .eh-su-num {
+  width: 7rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.eh-su-value .eh-su-text {
+  width: min(17rem, 100%);
+}
+/* Lists and field maps are long: they get the whole line. */
+.eh-su-option--wide .th-ds-setting__label,
+.eh-su-option--wide .th-ds-setting__control {
+  flex: 1 1 100%;
+}
+.eh-su-option--wide :is(.eh-su-value, .eh-su-text) {
+  width: 100%;
+}
+.eh-su-value .zrv-hr-input:read-only {
+  background: transparent;
+}
+.eh-su-save {
+  display: inline-flex;
+  gap: 6px;
+}
+.eh-su-units {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.eh-su-units :is(th, td) {
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+  text-align: start;
+  vertical-align: middle;
+}
+.eh-su-units thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.eh-su-units tbody th {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.eh-su-units :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+.eh-su-units :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+.eh-su-cell {
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+}
+.eh-su-cell .zrv-hr-input {
+  width: 100%;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.eh-su-cell .th-ds-error {
+  justify-self: start;
+}
+.eh-su-account {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Audit rules, jobs, interfaces and requirements */
+.eh-su-rules,
+.eh-su-jobs,
+.eh-su-links,
+.eh-su-reqs {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.eh-su-rules {
+  padding: 4px 20px;
+}
+.eh-su-rules > li + li {
+  border-top: 1px solid var(--line);
+}
+.eh-su-rules form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 14px 0;
+}
+.eh-su-rules__what {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.eh-su-rules__what b {
+  font-size: 14px;
+}
+.eh-su-rules__what p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.eh-su-rules .th-ds-switch-row > span {
+  min-width: 1.6rem;
+}
+/* Keeps its place, so a row does not move when Save appears. */
+.eh-su-is-idle {
+  visibility: hidden;
+}
+
+/* History */
+.eh-su-change {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  font-size: 13px;
+}
+.zrv-report-table td .eh-su-change :is(b, small) {
+  display: inline;
+}
+.eh-su-change :is(s, small) {
+  color: var(--muted);
+}
+.eh-su-change > span:not(.zrv-hr-pill) {
+  overflow-wrap: anywhere;
+}
+.eh-su-diff {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.eh-su-diff :is(th, td) {
+  padding: 8px 10px 8px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  text-align: start;
+  vertical-align: top;
+}
+.eh-su-diff thead th {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.eh-su-diff tbody th {
+  width: 34%;
+  font-weight: 600;
+}
+.eh-su-diff__from {
+  color: var(--muted);
+}
+.eh-su-diff__to {
+  font-weight: 650;
+}
+
+/* Readiness */
+.zrv-ir.zrv-hr--eh-su-readiness .zrv-ir-overview {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+}
+.eh-su-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.eh-su-check--ok svg {
+  color: var(--mint-text);
+}
+.eh-su-check--bad {
+  font-weight: 650;
+}
+.eh-su-check--bad svg {
+  color: var(--danger-text);
+}
+.eh-su-check--ok {
+  color: var(--muted);
+}
+.eh-su-reqs {
+  gap: 14px;
+}
+.eh-su-reqs > li {
+  display: flex;
+  gap: 10px;
+  font-weight: 400;
+}
+.eh-su-reqs svg {
+  flex: none;
+  margin-top: 1px;
+}
+.eh-su-reqs li > div {
+  display: grid;
+  gap: 3px;
+}
+.eh-su-reqs b {
+  color: var(--text);
+  font-size: 13.5px;
+}
+.eh-su-reqs small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Integrations */
+.eh-su-jobs > li {
+  display: grid;
+  grid-template-columns: minmax(170px, 1.2fr) minmax(170px, 1fr) minmax(190px, 1.2fr) 90px 124px;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 12px 0;
+}
+.eh-su-jobs > li > .zrv-ir-btn {
+  grid-column: 5;
+  justify-content: center;
+}
+:is(.eh-su-jobs, .eh-su-links) > li + li {
+  border-top: 1px solid var(--line);
+}
+.eh-su-jobs > li > div {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  font-size: 13px;
+}
+.eh-su-jobs__what b,
+.eh-su-links__what b {
+  font-size: 14px;
+}
+.eh-su-jobs small,
+.eh-su-links small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.eh-su-jobs__error {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 8px;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.eh-su-jobs__error,
+.eh-su-links__error {
+  color: var(--danger-text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.eh-su-jobs__error svg {
+  flex: none;
+  margin-top: 2px;
+}
+.eh-su-links > li {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) minmax(150px, 1fr) minmax(110px, 0.7fr) 90px;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 9px 0;
+  font-size: 13px;
+}
+.eh-su-links__what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  min-width: 0;
+}
+.eh-su-links__error {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.eh-su-links__way {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+}
+.eh-su-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.eh-su-filters .zrv-ir-field {
+  flex: 1 1 170px;
+  max-width: 260px;
+}
+.eh-su-filters .eh-su-filters__search {
+  flex: 2 1 220px;
+  max-width: 380px;
+}
+.eh-su-filters .zrv-ir-btn {
+  min-height: 44px;
+}
+.eh-su-log {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.eh-su-log .zrv-hr-rp-table td.th-ds-nowrap {
+  white-space: nowrap;
+}
+.eh-su-log__call {
+  overflow-wrap: anywhere;
+}
+.eh-su-log svg {
+  transition: transform 0.2s;
+}
+.eh-su-log .eh-su-is-open {
+  transform: rotate(180deg);
+}
+.eh-su-log__detail section + section {
+  margin-top: 12px;
+}
+.eh-su-log__detail h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.eh-su-log__detail pre {
+  max-height: 320px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  overflow: auto;
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.eh-su-log__detail pre:focus-visible {
+  outline: 2px solid var(--zrv-hr-accent-text);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1100px) {
+  .eh-su-jobs > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 16px;
+  }
+  .eh-su-jobs :is(.eh-su-jobs__plan, .eh-su-jobs__last) {
+    grid-column: 1;
+  }
+  .eh-su-jobs__status {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .eh-su-jobs > li > .zrv-ir-btn {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    align-self: end;
+  }
+}
+/* The call log as cards, one call each */
+@media (max-width: 900px) {
+  .eh-su-log :is(.zrv-hr-rp-table, .zrv-hr-rp-table tbody, .zrv-hr-rp-table td) {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+  .eh-su-log .zrv-hr-rp-table thead {
+    display: none;
+  }
+  .eh-su-log .zrv-hr-rp-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .eh-su-log .zrv-hr-rp-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .eh-su-log .zrv-hr-rp-table.th-ds-table td {
+    grid-column: 1;
+    padding: 0;
+    border: 0;
+  }
+  .eh-su-log .zrv-hr-rp-table.th-ds-table td:is(:nth-child(6), :nth-child(7)) {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .eh-su-log .zrv-hr-rp-table.th-ds-table td:nth-child(6) {
+    grid-row: 1;
+  }
+  .eh-su-log .zrv-hr-rp-table.th-ds-table td:nth-child(7) {
+    grid-row: 2 / span 2;
+  }
+  .eh-su-log .zrv-hr-rp-table.th-ds-table td[colspan] {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px) {
+  .zrv-hr--eh-su-readiness .zrv-ir-donut__legend {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 2px;
+  }
+  .eh-su-rules form {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .eh-su-rules .th-ds-switch-row {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .eh-su-rules :is(.eh-su-value, .eh-su-save) {
+    grid-column: 2 / -1;
+  }
+  /* A switch stays beside its label. */
+  .eh-su-option:has(.th-ds-switch) {
+    flex-wrap: nowrap;
+  }
+  .zrv-ir.zrv-hr--eh-su-readiness .zrv-ir-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .eh-su-option:not(:has(.th-ds-switch)) .th-ds-setting__control {
+    justify-items: start;
+    width: 100%;
+  }
+  .eh-su-units :is(table, tbody, tr, th, td) {
+    display: block;
+  }
+  .eh-su-units,
+  .eh-su-units tbody {
+    display: block;
+  }
+  .eh-su-units thead {
+    display: none;
+  }
+  .eh-su-units tr {
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+  .eh-su-units :is(tbody th, td) {
+    padding: 4px 0;
+    border: 0;
+  }
+  .eh-su-units td::before {
+    content: attr(data-unit);
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 650;
+  }
+  .eh-su-links > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .eh-su-links__what {
+    grid-column: 1;
+  }
+  .eh-su-links__status {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .eh-su-links :is(.eh-su-links__way, .eh-su-links__when) {
+    grid-column: 1 / -1;
+  }
+  .eh-su-filters .zrv-ir-field,
+  .eh-su-filters .eh-su-filters__search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .eh-su-is-idle {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eh-su-spin {
+    animation-duration: 3s;
+  }
+  .eh-su-log svg {
+    transition: none;
+  }
+}

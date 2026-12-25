@@ -14,6 +14,7 @@ import { formReadiness } from '../smartMappingModel.js'
 import { PAGE_SIZE, PATHS, WORKFLOW_ACTIONS } from '../workflowManagerModel.js'
 import { workflowManagerService } from '../workflowManagerService.js'
 import '@/styles/workflow-manager.css'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 const READY_FIRST = { READY: 0, IN_SETUP: 1, NOT_STARTED: 2, INACTIVE: 3 }
 
@@ -188,10 +189,11 @@ export default function WorkflowOverviewPage() {
               </section>
             )}
             {!data.forms && !data.dataSources && (
-              <p className="zrv-admin-state" role="status">
-                You can open the Workflow Manager, but you have no permission to view its forms or
-                data. Ask your administrator for Form registry or Data source registry access.
-              </p>
+              <EmptyState
+                icon="lock-keyhole"
+                title="You can open the Workflow Manager, but you have no permission to view its forms or data"
+                text="Ask your administrator for Form registry or Data source registry access."
+              />
             )}
           </>
         )}

@@ -427,8 +427,11 @@ describe('V2 submit (E1)', () => {
         status: 'IN_PROCESS',
         actorUserId: accounts['2172'],
         cycleNo: 1,
+        instanceId: applied[0].instanceId,
+        comment: null,
       },
     ]);
+    assert.ok(applied[0].instanceId);
   });
 
   it('returns the running cycle on a double submission and refuses a concurrent duplicate', async () => {

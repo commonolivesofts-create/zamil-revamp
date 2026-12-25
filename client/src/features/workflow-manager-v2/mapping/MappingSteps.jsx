@@ -24,6 +24,7 @@ import { wf2Service } from '../wf2Service.js'
 import ObjectPicker from './ObjectPicker.jsx'
 import { ColumnSelect, KeyColumns, TypeBadge } from './ColumnParts.jsx'
 import { columnsOf } from './useSourceDetails.js'
+import EmptyState, { EmptyTableRow } from '@/components/feedback/EmptyState.jsx'
 
 // Stable filter for ColumnSelect (an inline function would defeat its memoized list).
 const isTextColumn = (column) => column.type === 'STRING'
@@ -726,11 +727,12 @@ export function FieldsStep({ config, onChange, details, readOnly }) {
                       )
                     })}
                     {!shown.length && (
-                      <tr>
-                        <td colSpan={5} className="zrv-admin-state">
-                          No column matches.
-                        </td>
-                      </tr>
+                      <EmptyTableRow
+                        colSpan={5}
+                        kind="filtered"
+                        title="No column matches"
+                        text="Check the spelling or try a different search."
+                      />
                     )}
                   </tbody>
                 </table>
@@ -1006,9 +1008,7 @@ export function PreviewStep({ formId, version, config, dirty, samples: prefetche
         </p>
       )}
       {result && !result.found && (
-        <p className="zrv-admin-state" role="status">
-          No record has this key.
-        </p>
+        <EmptyState kind="filtered" variant="compact" title="No record has this key" />
       )}
       {result?.found && (
         <>

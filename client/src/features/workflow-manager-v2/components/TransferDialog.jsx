@@ -29,7 +29,7 @@ export default function TransferDialog({ task, kinds, commentRequired, holderNam
     const outcome = await action.run(() =>
       wf2Service.transfer(task.taskId, { kind, toUserId: person.userId, comment: comment.trim() || null, rowVersion: task.rowVersion }),
     )
-    if (outcome.status === 'success') onDone(`${kind === 'FORWARD' ? 'Forwarded' : 'Reassigned'} to ${person.fullName ?? person.employeeNumber}.`)
+    if (outcome.status === 'success') onDone(`${kind === 'FORWARD' ? 'Forwarded' : 'Reassigned'} to ${person.fullName ?? person.employeeNumber}.`, outcome)
     else if (outcome.status === 'unknown') onDone(null)
   }
 

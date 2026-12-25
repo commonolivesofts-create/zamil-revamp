@@ -10,6 +10,7 @@ import {
   emptyKey,
   previewEnforcement,
 } from '../sourceMappingModel.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 function SavedEvidence({ saved }) {
   if (!saved) return null
@@ -72,10 +73,12 @@ export default function SourceKeyCandidateEditor({
   return (
     <div className="zwf-keys">
       {!keys.length && (
-        <p className="zrv-admin-state" role="status">
-          No key candidates. A key identifies one record of this source; add one if forms will read
-          records of it by key.
-        </p>
+        <EmptyState
+          variant="compact"
+          icon="key-round"
+          title="No key candidates"
+          text="A key identifies one record of this source; add one if forms will read records of it by key."
+        />
       )}
       {keys.map((key, index) => {
         const preview = previewEnforcement(key.columns, snapshot)

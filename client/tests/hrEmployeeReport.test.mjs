@@ -26,8 +26,13 @@ test('employee report is the CI3 HR employee master report with no contractor da
   assert.match(registry, /id: 'hr-employee-report',\s*path: '\/hr\/reports\/employee'/)
   assert.match(router, /path: 'hr\/reports\/employee',\s*handle: \{ routeId: 'hr-employee-report' \}/)
 
-  // No contractor column, filter, card, lookup, service call or report route remains.
-  for (const source of [page, text, router, service]) {
+  // No contractor column, filter, card, lookup, service call or report route remains. The
+  // Attendance module's own Contractors pages (hr/attendance/contractors...) are not HR reports.
+  const hrRouter = router.replace(
+    /\bAttContractor\w*|'hr\/attendance\/contractors[^']*'|'att-contractor[^']*'/g,
+    '',
+  )
+  for (const source of [page, text, hrRouter, service]) {
     assert.equal(/contractor/i.test(source), false)
   }
   assert.match(registry, /code: 'EMPLOYEE_REPORT'[\s\S]*?id: 'hr-employee-report'/)

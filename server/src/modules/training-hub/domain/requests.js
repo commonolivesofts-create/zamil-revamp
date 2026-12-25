@@ -149,8 +149,12 @@ async function advance(ctx, requestId) {
   await finalizeApprovedRequest(ctx, r, session);
 }
 
-/** Applies the TrainingHub outcome after the approval engine has finished, in its transaction. */
-export async function finalizeApprovedRequest(ctx, r, session) {
+/**
+ * Applies the TrainingHub outcome after the approval engine has finished, in its transaction.
+ * `traineeTold`: Workflow Manager V2 tells the trainee about the approval itself, so only the
+ * waitlist (which V2 does not know about) is sent to them from here.
+ */
+export async function finalizeApprovedRequest(ctx, r, session, { traineeTold = false } = {}) {
   const requestId = r.id;
   const at = nowIso(ctx);
   const taken = seatsTaken(session, await ctx.store.find('requests', { sessionId: session.id }));
@@ -166,14 +170,16 @@ export async function finalizeApprovedRequest(ctx, r, session) {
       updatedAt: at,
     },
   );
-  await notify(
-    ctx,
-    r.personId,
-    full
-      ? `Approved but full: you are on the waitlist for ${session.title}`
-      : `Approved: ${session.title} — your seat is confirmed`,
-    `/requests/${requestId}`,
-  );
+  if (full || !traineeTold) {
+    await notify(
+      ctx,
+      r.personId,
+      full
+        ? `Approved but full: you are on the waitlist for ${session.title}`
+        : `Approved: ${session.title} — your seat is confirmed`,
+      `/requests/${requestId}`,
+    );
+  }
   if (r.createdBy !== r.personId) {
     const who = nameOf(await directory(ctx), r.personId);
     await notify(

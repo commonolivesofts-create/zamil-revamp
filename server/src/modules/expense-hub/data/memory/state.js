@@ -1,0 +1,38 @@
+// Memory-store state: one plain JSON-serialisable object, persisted to storage/dev-data.json.
+
+export const SCHEMA_VERSION = 1;
+
+/** Memory table → Oracle table (DRD). The DDL coverage test checks every name exists. */
+export const TABLES = {
+  employees: 'EH_EMPLOYEES',
+  coaValues: 'EH_COA_VALUES',
+  businessTrips: 'EH_BUSINESS_TRIPS',
+  quickPays: 'EH_QUICK_PAYS',
+  rates: 'EH_RATES',
+  expenseTypes: 'EH_EXPENSE_TYPES',
+  systemOptions: 'EH_SYSTEM_OPTIONS',
+  auditRules: 'EH_AUDIT_RULES',
+  reports: 'EH_REPORTS',
+  expenses: 'EH_EXPENSES',
+  policyViolations: 'EH_POLICY_VIOLATIONS',
+  receipts: 'EH_RECEIPTS',
+  audits: 'EH_AUDIT',
+  quickPayInvoices: 'EH_QUICK_PAY_INVOICES',
+  advances: 'EH_ADVANCES',
+  advanceApplications: 'EH_ADVANCE_APPLICATIONS',
+  cardTransactions: 'EH_CARD_TRANSACTIONS',
+  reportHistory: 'EH_REPORT_HISTORY',
+  setupHistory: 'EH_SETUP_HISTORY',
+  integrationLog: 'EH_INTEGRATION_LOG',
+  jobRuns: 'EH_JOB_RUNS',
+  notifications: 'EH_NOTIFICATIONS',
+  locks: 'EH_LOCKS',
+};
+
+/** Oracle tables with no memory collection (sequences live in `sequences`). */
+export const ORACLE_ONLY_TABLES = ['EH_DOC_SEQUENCES'];
+
+export function emptyState(createdAt) {
+  const tables = Object.fromEntries(Object.keys(TABLES).map((name) => [name, {}]));
+  return { schemaVersion: SCHEMA_VERSION, createdAt, sequences: {}, tables };
+}

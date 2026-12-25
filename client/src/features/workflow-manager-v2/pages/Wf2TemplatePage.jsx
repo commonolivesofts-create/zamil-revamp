@@ -22,6 +22,7 @@ import { PATHS, WF2 } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 import { loadPublishedMapping } from '../wf2PublishedMapping.js'
 import '@/styles/workflow-manager-v2.css'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 const OPEN = ['DRAFT', 'REVIEW', 'APPROVED']
 const KEYS = {
@@ -242,7 +243,7 @@ export default function Wf2TemplatePage() {
             )}
             {!t.versions.length && (
               <Panel>
-                <p className="zrv-admin-state">This template has no versions.</p>
+                <EmptyState icon="history" title="This template has no versions" />
               </Panel>
             )}
             {confirmPublish && selected && (

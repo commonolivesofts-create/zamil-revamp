@@ -46,11 +46,6 @@
   min-height: min(48vh, 30rem);
 }
 
-.zrv-roles-page .zrv-roles-detail-panel > .zrv-admin-state {
-  margin: 0;
-  padding: 16px;
-}
-
 /* PANELS */
 
 .zrv-roles-page .zrv-roles-list-panel,
@@ -156,11 +151,6 @@
 .zrv-roles-page .zrv-roles-list {
   flex: 1;
   min-width: 0;
-}
-
-.zrv-roles-page .zrv-roles-list > .zrv-admin-state {
-  margin: 0;
-  padding: 14px;
 }
 
 .zrv-roles-page .zrv-roles-list-item {

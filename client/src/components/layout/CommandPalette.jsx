@@ -6,14 +6,14 @@ import { appConfig } from '@/config/appConfig.js'
 import { paletteCommands, searchCommands } from '@/config/appNavigation.js'
 import { EXTERNAL_LINK_TARGET, EXTERNAL_WINDOW_FEATURES } from '@/config/externalDestinations.js'
 import useAuth from '@/features/auth/useAuth.js'
-import usePermissions from '@/features/access/usePermissions.js'
+import useNavigationAccess from '@/features/access/useNavigationAccess.js'
 
 // Lists exactly the pages the sidebar lists (shared navigation configuration);
 // opening one still passes through the route guard.
 export default function CommandPalette({ open, onClose }) {
   const navigate = useNavigate()
   const { status } = useAuth()
-  const access = usePermissions()
+  const access = useNavigationAccess()
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const input = useRef(null)

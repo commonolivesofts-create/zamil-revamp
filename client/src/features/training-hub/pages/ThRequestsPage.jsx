@@ -32,11 +32,11 @@ import { ApprovalTimeline, RequestPill, RequestSections } from './requester/Requ
 import {
   REQUEST_STATES,
   currentStep,
+  inState,
   isOpenRequest,
   isWf2Managed,
   requestStatusText,
   riyadhDay,
-  stateOf,
 } from './requester/requesterShared.js'
 
 const TITLE = 'My training requests'
@@ -57,12 +57,23 @@ const INITIAL = Object.freeze({
   dateFrom: '',
   dateTo: '',
 })
+// Opens on the requests still under way; Reset shows them all.
+const OPENING = Object.freeze({ ...INITIAL, state: 'open' })
 const FIELDS = [
   {
     key: 'search',
     label: 'Search',
     type: 'search',
     placeholder: 'Request no., employee, session or skill',
+  },
+  {
+    key: 'state',
+    label: 'Stage',
+    type: 'select',
+    options: [
+      { value: 'open', label: 'Open (not finished)' },
+      ...REQUEST_STATES.map((state) => ({ value: state.key, label: state.label })),
+    ],
   },
   {
     key: 'status',
@@ -152,7 +163,7 @@ const COLUMNS = [
 ]
 
 const matches = (row, query) =>
-  (!query.state || stateOf(row.status) === query.state) &&
+  inState(row, query.state) &&
   (!query.status || row.status === query.status) &&
   (!query.sessionType || row.session.sessionType === query.sessionType) &&
   (!query.cost || (query.cost === 'paid') === Boolean(row.session.costSar)) &&
@@ -368,8 +379,9 @@ function RequestsReport() {
       onRefresh={sources.reset}
       create={CREATE}
       openLabel="Open request"
-      empty="No training requests match these filters. Raise a new request to get started."
-      initial={INITIAL}
+      empty="No training requests match these filters. Clear the filters to see finished ones, or raise a new request."
+      initial={OPENING}
+      resetQuery={INITIAL}
       required={['scope']}
       fields={FIELDS}
       columns={COLUMNS}
