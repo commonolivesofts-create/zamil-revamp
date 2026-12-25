@@ -4,9 +4,17 @@ import { draftIssues, quantityProblem } from '../src/features/production-plannin
 
 test('disposal requires positive quantities within known inventory', () => {
   for (const value of ['', 0, -1, 'NaN', Infinity, 2.01]) assert.ok(quantityProblem(value, 2))
-  assert.ok(quantityProblem(1, null))
+  // Like CI3, no subinventory (unknown stock) only requires a positive quantity.
+  assert.equal(quantityProblem(1, null), '')
   assert.ok(quantityProblem(1, 0))
   assert.equal(quantityProblem('1.5', 1.5), '')
+})
+
+test('a line needs only an item code and a quantity; the subinventory is optional', () => {
+  assert.deepEqual(draftIssues([{ code: 'ABC', subinventory: '', quantity: 3, available: null }]), [
+    '',
+  ])
+  assert.ok(draftIssues([{ code: '', subinventory: '', quantity: 3 }])[0])
 })
 
 test('multiple lines cannot reuse the same stock pool', () => {

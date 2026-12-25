@@ -9,6 +9,8 @@ import { RecruitmentShell } from '@/features/hr/recruitment/shared/components/Re
 import DisposalDraft from './DisposalDraft.jsx'
 import { RequestDetail } from './MaterialDisposalReportPage.jsx'
 import { MATERIAL_FORMS, capitalize } from './disposalDraft.js'
+import MaterialPrintSheet from './MaterialPrintSheet.jsx'
+import '@/styles/material-disposal-print.css'
 
 /**
  * One material disposal or recycle request. An unsubmitted draft opens in the editor; any other status is
@@ -59,26 +61,32 @@ export default function MaterialDisposalRecordPage({ form = MATERIAL_FORMS.dispo
             }}
           />
         ) : (
-          <RecruitmentShell
-            current="material-disposal"
-            flow={false}
-            compact
-            singlePage
-            finalAction={false}
-            title={`${capitalize(form.noun)} ${record.reference || record.id}`}
-            subtitle={`Status: ${record.status}`}
-            breadcrumb={['Production & Planning', form.short]}
-            tools={[
-              { icon: 'arrow-left', label: 'Back to report', onClick: () => navigate(report) },
-            ]}
-            steps={[['Request', record.status]]}
-            step={0}
-            onStep={() => {}}
-            doneSteps={[true]}
-            approvalReady
-          >
-            <RequestDetail form={form} id={record.id} />
-          </RecruitmentShell>
+          <>
+            <RecruitmentShell
+              current="material-disposal"
+              flow={false}
+              compact
+              singlePage
+              finalAction={false}
+              title={`${capitalize(form.noun)} ${record.reference || record.id}`}
+              subtitle={`Status: ${record.status}`}
+              breadcrumb={['Production & Planning', form.short]}
+              tools={[
+                { icon: 'arrow-left', label: 'Back to report', onClick: () => navigate(report) },
+                { icon: 'printer', label: 'Print', onClick: () => window.print() },
+              ]}
+              steps={[['Request', record.status]]}
+              step={0}
+              onStep={() => {}}
+              doneSteps={[true]}
+              approvalReady
+            >
+              <RequestDetail form={form} id={record.id} />
+            </RecruitmentShell>
+            <div className="zrv-md-print-cover" aria-hidden="true">
+              <MaterialPrintSheet form={form} record={record} />
+            </div>
+          </>
         )
       }
     </ResourceState>

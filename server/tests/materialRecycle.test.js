@@ -80,3 +80,24 @@ test('a recycle draft is stored as CI3 TYPE_OF_FORM sof and rejects disposal typ
     statusCode: 400,
   });
 });
+
+test('a line without a subinventory skips the stock check and stores no subinventory (as CI3)', async () => {
+  const { verifiedLines } =
+    await import('../src/modules/production-planning/material-disposal/materialDisposal.repository.js');
+  const calls = [];
+  const connection = {
+    async execute(sql, binds) {
+      calls.push({ sql, binds });
+      return { rows: [{ itemId: '1', description: 'Item', unit: 'Kg', unitCost: 2 }] };
+    },
+  };
+  const result = await verifiedLines(connection, {
+    division: 'AAP',
+    lines: [{ code: 'A', subinventory: '', quantity: 3 }],
+  });
+  assert.equal(calls.length, 1, 'no on-hand query');
+  assert.doesNotMatch(calls[0].sql, /ONHAND/i);
+  assert.equal(result.lines[0].subinventory, null);
+  assert.equal(result.lines[0].available, null);
+  assert.equal(result.lines[0].totalCost, 6);
+});

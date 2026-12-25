@@ -1,0 +1,124 @@
+/* Material Disposal / Recycle print sheet (CI3 paper-form layout).
+   Scoped to .zrv-md-print-cover so it never affects other documents. */
+.zrv-md-print-cover {
+  display: none;
+}
+
+.zrv-md-print {
+  color: #111;
+  font:
+    9.5pt/1.35 Arial,
+    Helvetica,
+    sans-serif;
+}
+.zrv-md-print__brand {
+  margin-bottom: 4mm;
+}
+.zrv-md-print__brand img {
+  width: 34mm;
+  height: auto;
+}
+.zrv-md-print table {
+  width: 100%;
+  margin-bottom: 4mm;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+.zrv-md-print :is(th, td) {
+  padding: 1.6mm 2mm;
+  border: 0.3mm solid #555;
+  text-align: left;
+  vertical-align: top;
+}
+.zrv-md-print th {
+  font-weight: 700;
+}
+.zrv-md-print__control :is(th, td),
+.zrv-md-print thead th {
+  background: #0d6b46;
+  color: #fff;
+  text-align: center;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.zrv-md-print__control td {
+  font-weight: 700;
+}
+.zrv-md-print__lines td {
+  font-size: 8.5pt;
+}
+.zrv-md-print__num {
+  text-align: right !important;
+  white-space: nowrap;
+}
+.zrv-md-print__signs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 0.3mm solid #555;
+  border-left: 0.3mm solid #555;
+}
+.zrv-md-print__signs > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1mm;
+  min-height: 16mm;
+  padding: 1.6mm 2mm;
+  border-right: 0.3mm solid #555;
+  border-bottom: 0.3mm solid #555;
+  break-inside: avoid;
+}
+.zrv-md-print__status {
+  color: #1d4ed8;
+  font-weight: 700;
+}
+.zrv-md-print__foot {
+  margin-top: 5mm;
+  color: #555;
+  font-size: 8pt;
+  text-align: center;
+}
+
+@page material-form {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+@media print {
+  html:has(.zrv-md-print-cover),
+  body:has(.zrv-md-print-cover) {
+    page: material-form !important;
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  body:has(.zrv-md-print-cover) *:has(.zrv-md-print-cover),
+  .zrv-md-print-cover {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    contain: none !important;
+    background: #fff !important;
+  }
+  body:has(.zrv-md-print-cover)
+    *:not(:has(.zrv-md-print-cover)):not(.zrv-md-print-cover):not(.zrv-md-print-cover *) {
+    display: none !important;
+  }
+  .zrv-md-print-cover,
+  .zrv-md-print-cover * {
+    visibility: visible !important;
+  }
+}

@@ -28,7 +28,8 @@ const draftSchema = (form) =>
       .items(
         Joi.object({
           code: Joi.string().trim().min(1).max(500).required(),
-          subinventory: Joi.string().trim().min(1).max(100).required(),
+          // Optional, as in CI3; when given, the quantity is checked against its stock.
+          subinventory: Joi.string().trim().allow('').max(100).default(''),
           quantity: Joi.number().positive().precision(6).required(),
           remarks: Joi.string().trim().allow('').max(500),
         }).unknown(false),

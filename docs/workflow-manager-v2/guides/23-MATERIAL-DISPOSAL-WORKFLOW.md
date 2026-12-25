@@ -55,6 +55,10 @@ Legacy final-approval CCs to Finance are not configured; add an FYI on the last 
 
 - The draft editor opens at the record route; **Submit for approval** appears once the draft is
   saved and unchanged. Non-draft requests open read-only with the approval timeline.
+- Subinventory is optional, as in CI3; when chosen, the quantity is checked against its stock
+  (CI3 stored the placeholder text when none was chosen; the revamp stores it empty).
+- **Print** (saved request) prints the CI3 paper layout with the control number
+  (`ZPI.LWH.FM.10` disposal, `ZPI.LWH.FM.11` recycle), version 1.1 and revision date 15 Apr 2019.
 - Workflow participants (requester, task holders, original approvers) can read the request even
   when they are not its requester; costs stay masked.
 - The generic connection writes only `REQUEST_STATUS`. Legacy per-step columns

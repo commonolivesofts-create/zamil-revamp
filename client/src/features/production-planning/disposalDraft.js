@@ -17,6 +17,8 @@ export const MATERIAL_FORMS = Object.freeze({
     types: Object.freeze(['sell', 'dispose', 'quality dispose', 'qa-hold', 'qa-return']),
     // Legacy MDFFlow: only Sell and Dispose skip the QHSE manager's approval.
     skipsQhse: Object.freeze(['sell', 'dispose']),
+    // Printed control block, as on the CI3 form.
+    control: Object.freeze({ number: 'ZPI.LWH.FM.10', version: '1.1', revised: '15 Apr 2019' }),
   }),
   recycle: Object.freeze({
     key: 'recycle',
@@ -30,6 +32,7 @@ export const MATERIAL_FORMS = Object.freeze({
     icon: 'recycle',
     types: Object.freeze(['crf-return', 'reject-material', 'npi', 'expired']),
     skipsQhse: Object.freeze([]),
+    control: Object.freeze({ number: 'ZPI.LWH.FM.11', version: '1.1', revised: '15 Apr 2019' }),
   }),
 })
 
@@ -47,12 +50,13 @@ export const TYPE_LABEL = Object.freeze({
 
 export const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1)
 
+// Like CI3, the subinventory is optional: the stock limit applies only when one is chosen
+// (`available` known); the server re-checks it on save.
 export function quantityProblem(quantity, available) {
   const value = Number(quantity)
   if (!Number.isFinite(value) || value <= 0) return 'Enter a quantity greater than zero.'
-  if (available == null || !Number.isFinite(Number(available)))
-    return 'Select a subinventory with available stock.'
-  if (value > Number(available)) return 'Quantity exceeds available stock.'
+  if (available != null && Number.isFinite(Number(available)) && value > Number(available))
+    return 'Quantity exceeds available stock.'
   return ''
 }
 
@@ -60,7 +64,6 @@ export function draftIssues(lines) {
   const seen = new Set()
   return lines.map((line) => {
     if (!line.code) return 'Select a material code.'
-    if (!line.subinventory) return 'Choose a subinventory.'
     const key = JSON.stringify([line.code, line.subinventory])
     if (seen.has(key)) return 'Combine quantities for this item and subinventory on one line.'
     seen.add(key)

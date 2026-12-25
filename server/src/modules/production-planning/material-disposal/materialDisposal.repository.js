@@ -82,6 +82,23 @@ async function verifiedLines(connection, { division, lines }) {
       return { error: 'This item code is not available for this division.', field: 'code' };
     }
     const item = items[0];
+    // CI3 does not require a subinventory; without one there is no stock to check.
+    if (!line.subinventory) {
+      const totalCost = Math.round(line.quantity * Number(item.unitCost) * 100) / 100;
+      result.push({
+        line: index + 1,
+        code: line.code,
+        description: item.description,
+        quantity: line.quantity,
+        unit: item.unit,
+        unitCost: item.unitCost,
+        totalCost,
+        remarks: line.remarks ?? null,
+        subinventory: null,
+        available: null,
+      });
+      continue;
+    }
     const [stock] = await executeRows(
       connection,
       `SELECT SUM(transaction_quantity) AS "available"
@@ -205,7 +222,8 @@ export async function insertLines(connection, headerId, lines) {
         totalCost: line.totalCost,
         remarks: line.remarks,
         subinventory: line.subinventory,
-        available: String(line.available),
+        available:
+          line.available === null || line.available === undefined ? null : String(line.available),
         uuid: randomUUID(),
       },
     );
