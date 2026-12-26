@@ -472,6 +472,7 @@ export function readResolveResult(value) {
         approvers: list(level.approvers, readPerson),
         fyi: list(level.fyi, readPerson),
         skipped: bool(level.skipped),
+        skipReason: text(level.skipReason),
         issues: list(level.issues, readResolveIssue),
       })
     }),
@@ -959,6 +960,7 @@ export function readRequest(value) {
         levelId: string(l.levelId),
         levelName: string(l.levelName),
         skipped: bool(l.skipped),
+        skipReason: text(l.skipReason),
         approvers: list(l.approvers ?? [], readPersonRef),
         fyi: list(l.fyi ?? [], readPersonRef),
       })
@@ -1047,6 +1049,11 @@ export function readRequest(value) {
             commentRequired: list(myTask.commentRequired ?? [], string),
             waitingForInformation: bool(myTask.waitingForInformation),
             canRequestInfo: myTask.canRequestInfo === true,
+            // The form's own page for this step (an audit); null: decided on the request page.
+            decideOn:
+              typeof myTask.decideOn === 'string' && /^\/(?![/\\])/.test(myTask.decideOn)
+                ? myTask.decideOn
+                : null,
           })),
   })
 }

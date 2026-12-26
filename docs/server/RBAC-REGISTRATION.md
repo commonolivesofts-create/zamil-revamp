@@ -22,7 +22,8 @@ constraint checks, holds the same NOWAIT transaction locks, audits each insertio
 scoped plan under lock, and verifies all planned rows before commit.
 
 This is an explicitly restricted scope, not a general-purpose bypass: only
-`--module=WORKFLOW_MANAGER` is supported. `--module=HR`,
+`--module=WORKFLOW_MANAGER`, `--module=WORKFLOW_MANAGER_V2` and `--module=ATTENDANCE` (approved by
+the owner on 2026-12-24) are supported. `--module=HR`,
 `--module=SECURITY_ADMINISTRATION`, unknown modules and duplicate scope flags are refused.
 
 From `server/` in PowerShell:

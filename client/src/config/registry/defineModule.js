@@ -11,7 +11,16 @@
 //                 never registered in Oracle)
 //   resource      { code, name, description?, actions: [standard codes], navigation?: [entry] }
 //   entry         { id, title, icon, group, subgroup?, order, type?, path | href, requiredAction?,
-//                   alsoRequires?, requiresMfa?, hidden?, implemented?, enabledBy?, exact? }
+//                   alsoRequires?, anyOf?, listedWhen?, requiresMfa?, hidden?, implemented?,
+//                   enabledBy?, exact? }
+// `anyOf` (optional): permissions of which the user must hold at least one, besides
+// `requiredAction` and `alsoRequires`. For a page whose sections need different permissions.
+// `listedWhen` (optional): { anyOf?, facts? }, who sees the entry in the sidebar, the command
+// palette and the dashboard. It never refuses the page itself. Listed when the user holds one of
+// the `anyOf` permissions, or one of the `facts` ('area.name', published through
+// config/navigationFacts.js) is true or not known yet. For pages that suit people because of
+// their data (a manager with a team), which no permission says.
+// None of these fields adds a permission: every reference must already be registered.
 // `subgroup` (optional): a sub-group id of the entry's group (navigationGroups.js);
 // the sidebar lists the entry in that sub-group's flyout.
 // `type` is optional: missing or 'internal' is a React route (`path`); only
@@ -19,6 +28,10 @@
 // `enabledBy` (internal entries only): { env: 'VITE_FEATURE_<NAME>' }, a public
 // build-time switch resolved by config/appNavigation.js; while it is off the
 // entry is treated as not implemented (never routed, listed or searchable).
+// `replacedBy` (external entries only): { env: 'VITE_FEATURE_<NAME>' }, the switch of the
+// in-app module that replaces this external destination; while that switch is on the
+// external entry is not implemented (never listed or searchable), so the sidebar shows the
+// in-app pages instead of a link out.
 import { isStandardAction } from './actions.js'
 
 const CODE = /^[A-Z][A-Z0-9_]*$/
@@ -32,6 +45,8 @@ const EXTERNAL_ENV_NAME = /^VITE_EXTERNAL_[A-Z0-9_]+$/
 const EXTERNAL_PATH = /^(?:\/[a-z0-9][a-z0-9-]*)+$/
 // Only these public build-time variables can switch an entry on or off.
 const FEATURE_ENV_NAME = /^VITE_FEATURE_[A-Z0-9_]+$/
+// A fact about the signed-in user, such as trainingHub.hasTeam.
+const FACT_NAME = /^[a-z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*$/
 const PERMISSION_REF = /^(?:([A-Z][A-Z0-9_]*)\.)?([A-Z][A-Z0-9_]*):([A-Z][A-Z0-9_]*)$/
 // Locked XX_ZRV_* column lengths.
 const MAX = Object.freeze({
@@ -153,10 +168,13 @@ const ENTRY_KEYS = [
   'href',
   'requiredAction',
   'alsoRequires',
+  'anyOf',
+  'listedWhen',
   'requiresMfa',
   'hidden',
   'implemented',
   'enabledBy',
+  'replacedBy',
   'exact',
 ]
 
@@ -166,6 +184,25 @@ function normalizeEnabledBy(where, enabledBy) {
     fail(where, 'enabledBy.env must name a VITE_FEATURE_* variable')
   }
   return { env: enabledBy.env }
+}
+
+const permissionRefs = (where, name, value, options) =>
+  assertArray(`${where} ${name}`, value, options).map((ref) => {
+    if (typeof ref !== 'string' || !PERMISSION_REF.test(ref))
+      fail(where, `invalid ${name} reference ${String(ref)}`)
+    return ref
+  })
+
+function normalizeListedWhen(at, listedWhen) {
+  assertObject(`${at} listedWhen`, listedWhen, ['anyOf', 'facts'])
+  const anyOf = permissionRefs(at, 'listedWhen.anyOf', listedWhen.anyOf, { optional: true })
+  const facts = assertArray(`${at} listedWhen.facts`, listedWhen.facts, { optional: true })
+  for (const fact of facts) {
+    if (typeof fact !== 'string' || !FACT_NAME.test(fact))
+      fail(at, `invalid listedWhen fact ${String(fact)}`)
+  }
+  if (!anyOf.length && !facts.length) fail(at, 'listedWhen needs anyOf or facts')
+  return { anyOf, facts: [...facts] }
 }
 
 function normalizeEntry(where, entry, resource) {
@@ -211,9 +248,12 @@ function normalizeEntry(where, entry, resource) {
     normalized.path = entry.path
     if (entry.enabledBy !== undefined)
       normalized.enabledBy = normalizeEnabledBy(`${at} enabledBy`, entry.enabledBy)
+    if (entry.replacedBy !== undefined) fail(at, 'replacedBy applies to external entries only')
   } else {
     if (entry.path !== undefined) fail(at, 'an external entry has an href, not a path')
     if (entry.enabledBy !== undefined) fail(at, 'enabledBy applies to internal entries only')
+    if (entry.replacedBy !== undefined)
+      normalized.replacedBy = normalizeEnabledBy(`${at} replacedBy`, entry.replacedBy)
     if (entry.hidden === true) fail(at, 'an external entry cannot be hidden; omit it instead')
     normalized.href = normalizeHref(`${at} href`, entry.href)
   }
@@ -224,13 +264,15 @@ function normalizeEntry(where, entry, resource) {
       fail(at, `requiredAction ${requiredAction} is not an action of resource ${resource.code}`)
     }
     normalized.requiredAction = requiredAction
-    normalized.alsoRequires = assertArray(`${at} alsoRequires`, entry.alsoRequires, {
+    normalized.alsoRequires = permissionRefs(at, 'alsoRequires', entry.alsoRequires, {
       optional: true,
-    }).map((ref) => {
-      if (typeof ref !== 'string' || !PERMISSION_REF.test(ref))
-        fail(at, `invalid alsoRequires reference ${String(ref)}`)
-      return ref
     })
+    if (entry.anyOf !== undefined)
+      normalized.anyOf = permissionRefs(at, 'anyOf', entry.anyOf, { nonEmpty: true })
+    if (entry.listedWhen !== undefined)
+      normalized.listedWhen = normalizeListedWhen(at, entry.listedWhen)
+  } else if (entry.anyOf !== undefined || entry.listedWhen !== undefined) {
+    fail(at, 'session-only entries require no permission (no anyOf or listedWhen)')
   } else if (entry.requiredAction !== undefined || entry.alsoRequires !== undefined) {
     fail(at, 'session-only entries require no permission (no requiredAction or alsoRequires)')
   } else {
@@ -380,12 +422,14 @@ export function buildRegistry(modules, groups) {
     const permission = resource
       ? permissionKey(module.code, resource.code, entry.requiredAction)
       : null
-    const alsoRequires = entry.alsoRequires.map((ref) => {
-      const [, moduleCode = module.code, resourceCode, actionCode] = PERMISSION_REF.exec(ref)
-      const key = permissionKey(moduleCode, resourceCode, actionCode)
-      if (!permissionSet.has(key)) fail(at, `alsoRequires ${key} is not a registered permission`)
-      return key
-    })
+    const resolveRefs = (name, refs) =>
+      refs.map((ref) => {
+        const [, moduleCode = module.code, resourceCode, actionCode] = PERMISSION_REF.exec(ref)
+        const key = permissionKey(moduleCode, resourceCode, actionCode)
+        if (!permissionSet.has(key)) fail(at, `${name} ${key} is not a registered permission`)
+        return key
+      })
+    const alsoRequires = resolveRefs('alsoRequires', entry.alsoRequires)
     // The established route shape (config/appNavigation.js consumers rely on it):
     // optional fields are present only when they apply.
     const route = {
@@ -399,10 +443,18 @@ export function buildRegistry(modules, groups) {
       ...(entry.subgroup && { subgroup: entry.subgroup }),
       ...(permission && { permission }),
       ...(alsoRequires.length && { alsoRequires }),
+      ...(entry.anyOf && { anyOf: resolveRefs('anyOf', entry.anyOf) }),
+      ...(entry.listedWhen && {
+        listedWhen: {
+          anyOf: resolveRefs('listedWhen.anyOf', entry.listedWhen.anyOf),
+          facts: entry.listedWhen.facts,
+        },
+      }),
       // Explicit on every permission-guarded entry; on session-only entries only when true.
       ...((permission || entry.requiresMfa) && { requiresMfa: entry.requiresMfa }),
       implemented: entry.implemented,
       ...(entry.enabledBy && { enabledBy: entry.enabledBy }),
+      ...(entry.replacedBy && { replacedBy: entry.replacedBy }),
       ...(entry.hidden && { nav: false }),
       // Highlighted in the sidebar only on its own path, not on the pages below it.
       ...(entry.exact && { exact: true }),

@@ -175,6 +175,563 @@ tags:
     description: 'Workflow Manager V2 (docs/workflow-manager-v2/): a separate workstream from the Workflow Manager above, with its own routes, permissions (WORKFLOW_MANAGER_V2.*) and XX_ZRV_WF2_* tables. Phase 1 configures forms, data mappings, reusable workflows (one workflow may serve many forms), email templates, delegations, simulation and maker/checker publication. Routes require a session; all except user-scoped notifications require a WORKFLOW_MANAGER_V2 permission (default deny). Changes also require the X-CSRF-Token header.'
   # <<< wf2:tag
 paths:
+  /api/v1/production-planning/material-disposal:
+    get:
+      operationId: listMaterialDisposal
+      summary: List my material disposal requests
+      description: Requires PRODUCTION_PLANNING.MATERIAL_DISPOSAL:VIEW. Returns only the mapped requester's disposal records, newest first.
+      security:
+        - sessionCookie: []
+      parameters:
+        - {
+            in: query,
+            name: page,
+            schema: { type: integer, minimum: 1, maximum: 1000000, default: 1 },
+          }
+        - {
+            in: query,
+            name: limit,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 25 },
+          }
+        - { in: query, name: q, schema: { type: string, maxLength: 100 } }
+        - {
+            in: query,
+            name: type,
+            schema: { type: string, enum: [sell, dispose, quality dispose, qa-hold, qa-return] },
+          }
+        - { in: query, name: division, schema: { type: string, enum: [AAP, PKG] } }
+        - {
+            in: query,
+            name: status,
+            schema: { type: string, enum: [Draft, Inprocess, Accepted, Approved, Rejected] },
+          }
+        - { in: query, name: dateFrom, schema: { type: string, format: date } }
+        - { in: query, name: dateTo, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Paginated disposal headers with pending recipient, workflow dates and last action
+        '400': { description: Invalid report filters }
+        '401': { description: Sign-in required }
+        '403': { description: Missing permission or ambiguous employee mapping }
+    post:
+      operationId: createMaterialDisposalDraft
+      summary: Save a material disposal draft
+      description: >-
+        Requires PRODUCTION_PLANNING.MATERIAL_DISPOSAL:CREATE and the session-bound
+        X-CSRF-Token header. Creates one requester-owned MDF draft in the existing CI3 business
+        tables; it does not submit or start an approval workflow. Material codes, unit costs and
+        available stock are verified against Oracle before saving. Attachments are scanned and
+        stored with the existing MDF attachment convention.
+      security:
+        - sessionCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [draft]
+              properties:
+                draft:
+                  type: string
+                  maxLength: 1048576
+                  description: JSON containing type, division and one or more material lines.
+                files:
+                  type: array
+                  maxItems: 5
+                  items: { type: string, format: binary }
+      responses:
+        '201': { description: Saved requester-owned draft }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccessDenied' }
+        '413': { description: Attachment exceeds the upload limit }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/production-planning/material-disposal/inventory:
+    get:
+      operationId: materialDisposalInventory
+      summary: Find material codes or subinventory quantities
+      description: Requires PRODUCTION_PLANNING.MATERIAL_DISPOSAL:VIEW and CREATE. Supply either a code prefix (q) or one exact code for stock.
+      security:
+        - sessionCookie: []
+      parameters:
+        - { in: query, name: division, required: true, schema: { type: string, enum: [AAP, PKG] } }
+        - { in: query, name: q, schema: { type: string, minLength: 2, maxLength: 100 } }
+        - { in: query, name: code, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200': { description: Up to 25 matching items or stock grouped by subinventory }
+        '400': { description: Invalid lookup }
+        '401': { description: Sign-in required }
+        '403': { description: Permission or employee mapping unavailable }
+  /api/v1/production-planning/material-disposal/{headerId}:
+    get:
+      operationId: readMaterialDisposal
+      summary: Read my material disposal request
+      description: Requires PRODUCTION_PLANNING.MATERIAL_DISPOSAL:VIEW. Readable by the requester and by participants in its Workflow Manager V2 approval (requester, task holders, original approvers). Monetary fields are omitted.
+      security:
+        - sessionCookie: []
+      parameters:
+        - {
+            in: path,
+            name: headerId,
+            required: true,
+            schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' },
+          }
+      responses:
+        '200':
+          description: Request header, material lines and approval history
+        '400': { description: Invalid identifier }
+        '401': { description: Sign-in required }
+        '403': { description: Missing permission or ambiguous employee mapping }
+        '404': { description: Request outside the caller's scope or missing }
+    put:
+      operationId: updateMaterialDisposalDraft
+      summary: Update an owned material disposal draft
+      description: >-
+        Requires PRODUCTION_PLANNING.MATERIAL_DISPOSAL:UPDATE and the session-bound
+        X-CSRF-Token header. Only an unsubmitted draft owned by the mapped requester can be
+        updated. Replaces its material lines, keeps previously stored attachments and adds any
+        new scanned attachments. Does not start an approval workflow.
+      security:
+        - sessionCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+        - {
+            in: path,
+            name: headerId,
+            required: true,
+            schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' },
+          }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [draft]
+              properties:
+                draft:
+                  type: string
+                  maxLength: 1048576
+                files:
+                  type: array
+                  maxItems: 5
+                  items: { type: string, format: binary }
+      responses:
+        '200': { description: Updated requester-owned draft }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccessDenied' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { description: Attachment exceeds the upload limit }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/production-planning/material-disposal/{headerId}/attachments/{attachmentId}:
+    get:
+      operationId: downloadMaterialDisposalAttachment
+      summary: Download an owned material disposal attachment
+      description: Requires PRODUCTION_PLANNING.MATERIAL_DISPOSAL:VIEW. The attachment must belong to the caller's mapped request.
+      security:
+        - sessionCookie: []
+      parameters:
+        - {
+            in: path,
+            name: headerId,
+            required: true,
+            schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' },
+          }
+        - {
+            in: path,
+            name: attachmentId,
+            required: true,
+            schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' },
+          }
+      responses:
+        '200': { description: Attachment bytes with a safe content type and download disposition }
+        '401': { description: Sign-in required }
+        '403': { description: Missing permission or employee mapping }
+        '404': { description: Attachment outside the caller's scope or missing }
+  /api/v1/production-planning/material-recycle:
+    get:
+      operationId: listMaterialRecycle
+      summary: List my material recycle requests
+      description: Requires PRODUCTION_PLANNING.MATERIAL_RECYCLE:VIEW. Returns only the mapped requester's recycle records, newest first.
+      security:
+        - sessionCookie: []
+      parameters:
+        - {
+            in: query,
+            name: page,
+            schema: { type: integer, minimum: 1, maximum: 1000000, default: 1 },
+          }
+        - {
+            in: query,
+            name: limit,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 25 },
+          }
+        - { in: query, name: q, schema: { type: string, maxLength: 100 } }
+        - {
+            in: query,
+            name: type,
+            schema: { type: string, enum: [crf-return, reject-material, npi, expired] },
+          }
+        - { in: query, name: division, schema: { type: string, enum: [AAP, PKG] } }
+        - {
+            in: query,
+            name: status,
+            schema: { type: string, enum: [Draft, Inprocess, Accepted, Approved, Rejected] },
+          }
+        - { in: query, name: dateFrom, schema: { type: string, format: date } }
+        - { in: query, name: dateTo, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Paginated recycle headers with pending recipient, workflow dates and last action
+        '400': { description: Invalid report filters }
+        '401': { description: Sign-in required }
+        '403': { description: Missing permission or ambiguous employee mapping }
+    post:
+      operationId: createMaterialRecycleDraft
+      summary: Save a material recycle draft
+      description: >-
+        Requires PRODUCTION_PLANNING.MATERIAL_RECYCLE:CREATE and the session-bound
+        X-CSRF-Token header. Creates one requester-owned recycle (CI3 sof) draft in the existing CI3 business
+        tables; it does not submit or start an approval workflow. Material codes, unit costs and
+        available stock are verified against Oracle before saving. Attachments are scanned and
+        stored with the existing MDF attachment convention.
+      security:
+        - sessionCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [draft]
+              properties:
+                draft:
+                  type: string
+                  maxLength: 1048576
+                  description: JSON containing type, division and one or more material lines.
+                files:
+                  type: array
+                  maxItems: 5
+                  items: { type: string, format: binary }
+      responses:
+        '201': { description: Saved requester-owned draft }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccessDenied' }
+        '413': { description: Attachment exceeds the upload limit }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/production-planning/material-recycle/inventory:
+    get:
+      operationId: materialRecycleInventory
+      summary: Find material codes or subinventory quantities
+      description: Requires PRODUCTION_PLANNING.MATERIAL_RECYCLE:VIEW and CREATE. Supply either a code prefix (q) or one exact code for stock.
+      security:
+        - sessionCookie: []
+      parameters:
+        - { in: query, name: division, required: true, schema: { type: string, enum: [AAP, PKG] } }
+        - { in: query, name: q, schema: { type: string, minLength: 2, maxLength: 100 } }
+        - { in: query, name: code, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200': { description: Up to 25 matching items or stock grouped by subinventory }
+        '400': { description: Invalid lookup }
+        '401': { description: Sign-in required }
+        '403': { description: Permission or employee mapping unavailable }
+  /api/v1/production-planning/material-recycle/{headerId}:
+    get:
+      operationId: readMaterialRecycle
+      summary: Read my material recycle request
+      description: Requires PRODUCTION_PLANNING.MATERIAL_RECYCLE:VIEW. Readable by the requester and by participants in its Workflow Manager V2 approval (requester, task holders, original approvers). Monetary fields are omitted.
+      security:
+        - sessionCookie: []
+      parameters:
+        - {
+            in: path,
+            name: headerId,
+            required: true,
+            schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' },
+          }
+      responses:
+        '200':
+          description: Request header, material lines and approval history
+        '400': { description: Invalid identifier }
+        '401': { description: Sign-in required }
+        '403': { description: Missing permission or ambiguous employee mapping }
+        '404': { description: Request outside the caller's scope or missing }
+    put:
+      operationId: updateMaterialRecycleDraft
+      summary: Update an owned material recycle draft
+      description: >-
+        Requires PRODUCTION_PLANNING.MATERIAL_RECYCLE:UPDATE and the session-bound
+        X-CSRF-Token header. Only an unsubmitted draft owned by the mapped requester can be
+        updated. Replaces its material lines, keeps previously stored attachments and adds any
+        new scanned attachments. Does not start an approval workflow.
+      security:
+        - sessionCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+        - {
+            in: path,
+            name: headerId,
+            required: true,
+            schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' },
+          }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [draft]
+              properties:
+                draft:
+                  type: string
+                  maxLength: 1048576
+                files:
+                  type: array
+                  maxItems: 5
+                  items: { type: string, format: binary }
+      responses:
+        '200': { description: Updated requester-owned draft }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccessDenied' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { description: Attachment exceeds the upload limit }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/production-planning/material-recycle/{headerId}/attachments/{attachmentId}:
+    get:
+      operationId: downloadMaterialRecycleAttachment
+      summary: Download an owned material recycle attachment
+      description: Requires PRODUCTION_PLANNING.MATERIAL_RECYCLE:VIEW. The attachment must belong to the caller's mapped request.
+      security:
+        - sessionCookie: []
+      parameters:
+        - {
+            in: path,
+            name: headerId,
+            required: true,
+            schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' },
+          }
+        - {
+            in: path,
+            name: attachmentId,
+            required: true,
+            schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' },
+          }
+      responses:
+        '200': { description: Attachment bytes with a safe content type and download disposition }
+        '401': { description: Sign-in required }
+        '403': { description: Missing permission or employee mapping }
+        '404': { description: Attachment outside the caller's scope or missing }
+  /api/v1/production-planning/overtime-requisition:
+    get:
+      operationId: listOvertimeRequisitions
+      summary: List my overtime requisition slips
+      description: >-
+        Requires PRODUCTION_PLANNING.OVERTIME_REQUISITION:VIEW. Returns only the mapped requester's
+        slips (revamp rows by ATTRIBUTE4 owner id, legacy CI3 rows by requester email), newest first,
+        with line count, pending recipient, workflow dates and last action. Reference is OTR-<id>.
+      security:
+        - sessionCookie: []
+      parameters:
+        - {
+            in: query,
+            name: page,
+            schema: { type: integer, minimum: 1, maximum: 1000000, default: 1 },
+          }
+        - {
+            in: query,
+            name: limit,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 25 },
+          }
+        - { in: query, name: q, schema: { type: string, maxLength: 100 } }
+        - { in: query, name: division, schema: { type: string, enum: [AAP, PKG] } }
+        - {
+            in: query,
+            name: status,
+            schema: { type: string, enum: [Draft, Inprocess, Accepted, Rejected] },
+          }
+        - { in: query, name: dateFrom, schema: { type: string, format: date } }
+        - { in: query, name: dateTo, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Paginated slips (id, reference, from, to, createdBy, created, status, division, employees, pending, started, finished, lastAction)
+        '400': { description: Invalid report filters }
+        '401': { description: Sign-in required }
+        '403': { description: Missing permission or ambiguous employee mapping }
+    post:
+      operationId: createOvertimeRequisitionDraft
+      summary: Save an overtime requisition draft
+      description: >-
+        Requires PRODUCTION_PLANNING.OVERTIME_REQUISITION:CREATE and the session-bound
+        X-CSRF-Token header. Creates one requester-owned draft in the existing CI3 tables
+        (XXPZ_OT_REQ_HEADER / XXPZ_OT_REQ_LINE). From, To, requester email, employee names,
+        departments and job titles are taken from Oracle, never from the request. Does not submit
+        or start an approval workflow.
+      security:
+        - sessionCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OvertimeRequisitionDraft' }
+      responses:
+        '201': { description: Saved requester-owned draft (detail) }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccessDenied' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/production-planning/overtime-requisition/employees:
+    get:
+      operationId: overtimeRequisitionEmployees
+      summary: Find active employees for overtime lines
+      description: >-
+        Requires PRODUCTION_PLANNING.OVERTIME_REQUISITION:VIEW and CREATE. Supply q (employee number
+        prefix or name fragment; may be empty) for up to 25 matches, or one exact employeeNumber
+        (returns 0 or 1). Returns only employeeNumber, name, department and jobTitle.
+      security:
+        - sessionCookie: []
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 100 } }
+        - { in: query, name: employeeNumber, schema: { type: string, pattern: '^[0-9]{1,15}$' } }
+      responses:
+        '200': { description: Up to 25 active employees }
+        '400': { description: Invalid lookup }
+        '401': { description: Sign-in required }
+        '403': { description: Permission or employee mapping unavailable }
+  /api/v1/production-planning/overtime-requisition/{headerId}:
+    get:
+      operationId: readOvertimeRequisition
+      summary: Read my overtime requisition slip
+      description: >-
+        Requires PRODUCTION_PLANNING.OVERTIME_REQUISITION:VIEW. Readable by the requester and by
+        participants in its Workflow Manager V2 approval (requester, task holders, original
+        approvers). Includes lines, legacy approval columns and XXPHP_WORKFLOW history.
+      security:
+        - sessionCookie: []
+      parameters:
+        - {
+            in: path,
+            name: headerId,
+            required: true,
+            schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' },
+          }
+      responses:
+        '200':
+          description: Slip header, overtime lines, approvals and approval history
+        '400': { description: Invalid identifier }
+        '401': { description: Sign-in required }
+        '403': { description: Missing permission or ambiguous employee mapping }
+        '404': { description: Slip outside the caller's scope or missing }
+    put:
+      operationId: updateOvertimeRequisitionDraft
+      summary: Update an owned overtime requisition draft
+      description: >-
+        Requires PRODUCTION_PLANNING.OVERTIME_REQUISITION:UPDATE and the session-bound
+        X-CSRF-Token header. Only an unsubmitted draft (STATUS empty) owned by the mapped requester
+        can be updated. Saves the division and replaces every overtime line. Does not start an
+        approval workflow.
+      security:
+        - sessionCookie: []
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+        - {
+            in: path,
+            name: headerId,
+            required: true,
+            schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' },
+          }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OvertimeRequisitionDraft' }
+      responses:
+        '200': { description: Updated requester-owned draft (detail) }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccessDenied' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/production-planning/overtime-register:
+    get:
+      operationId: listOvertimeRegister
+      summary: Employee overtime register (CI3 Emp_overtime)
+      description: "Requires PRODUCTION_PLANNING.OVERTIME_REGISTER:VIEW. Rows of XXRPT_OVERTIME_REGISTER for a year, optionally one payroll and one employee, with monthly hours and pay values. `data` is `{ rows, totals }`; totals (Basic and each month's pay value, 2 decimals) cover the whole filtered set. Cache-Control no-store."
+      security:
+        - sessionCookie: []
+      parameters:
+        - {
+            in: query,
+            name: year,
+            required: true,
+            schema: { type: integer, minimum: 1990, maximum: 2100 },
+          }
+        - { in: query, name: payroll, schema: { type: string, maxLength: 80 } }
+        - {
+            in: query,
+            name: employeeNumber,
+            schema: { type: string, maxLength: 30, pattern: '^[A-Za-z0-9-]+$' },
+          }
+        - {
+            in: query,
+            name: page,
+            schema: { type: integer, minimum: 1, maximum: 100000, default: 1 },
+          }
+        - {
+            in: query,
+            name: limit,
+            schema: { type: integer, minimum: 1, maximum: 500, default: 25 },
+          }
+      responses:
+        '200': { description: Paginated register rows with whole-result totals }
+        '400': { description: Invalid report filters }
+        '401': { description: Sign-in required }
+        '403': { description: Missing permission }
+        '503':
+          {
+            description: 'REPORT_SOURCE_UNAVAILABLE: the overtime register source view is not available in this environment',
+          }
+  /api/v1/production-planning/overtime-register/filters:
+    get:
+      operationId: getOvertimeRegisterFilters
+      summary: Payroll names and years available in the overtime register
+      description: 'Requires PRODUCTION_PLANNING.OVERTIME_REGISTER:VIEW. Returns `{ payrolls: string[], years: string[] }` (distinct values of the source view).'
+      security:
+        - sessionCookie: []
+      responses:
+        '200': { description: Filter values }
+        '401': { description: Sign-in required }
+        '403': { description: Missing permission }
+        '503':
+          {
+            description: 'REPORT_SOURCE_UNAVAILABLE: the overtime register source view is not available in this environment',
+          }
+  /api/v1/production-planning/overtime-register/employees:
+    get:
+      operationId: searchOvertimeRegisterEmployees
+      summary: Active employees for the overtime register employee filter
+      description: 'Requires PRODUCTION_PLANNING.OVERTIME_REGISTER:VIEW. Up to 25 active employees (`{ employeeNumber, name }`) matching the number or name.'
+      security:
+        - sessionCookie: []
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200': { description: Matching active employees }
+        '400': { description: Invalid search }
+        '401': { description: Sign-in required }
+        '403': { description: Missing permission }
   /api/v1/auth/password/policy:
     get:
       operationId: getPasswordPolicy
@@ -1857,11 +2414,14 @@ paths:
       tags: [Access Control]
       summary: Assign a role to a user
       description: >-
-        Creates or re-activates the membership with an optional future expiry.
+        Creates or re-activates the membership with an optional future expiry and an optional
+        limit to business units; calling it again replaces both (a limit left out is removed).
         SUPER_ADMINISTRATOR is never assigned through the API; administrator roles
         and accounts holding them are managed only by the Super Administrator;
         nobody changes their own roles; other actors must hold every permission of
-        the role. Audited as RBAC_ROLE_ASSIGNED. Requires
+        the role, for every business unit they give it for. 409 when the role has nothing to
+        limit, and BUSINESS_UNITS_NOT_AVAILABLE when the database cannot store the limit yet.
+        Audited as RBAC_ROLE_ASSIGNED. Requires
         `SECURITY_ADMINISTRATION.USER_ROLES:ASSIGN` (re-evaluated in Oracle on every
         request; MFA-verified session required). Requires the `X-CSRF-Token` header.
       security:
@@ -16986,7 +17546,7 @@ paths:
       tags:
         - Workflow Manager V2
       summary: Approve, reject or return
-      description: Only the current holder of an OPEN task may decide, with an action both the task and its level allow, a comment where the level requires one, and the task row version they saw. Decisions on one request run one at a time. A level completes by its mode (any one / everyone / quorum) and rejection policy; the next level then starts with the people resolved at submission; the last approval approves the request. Final statuses are applied by the form in the same transaction. 403 NOT_YOUR_TASK; 409 TASK_CLOSED, REQUEST_CLOSED, ACTION_NOT_ALLOWED, COMMENT_REQUIRED, WAITING_FOR_INFORMATION, STALE_RECORD, STATUS_NOT_APPLIED, FORM_NOT_INTEGRATED. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` and the `X-CSRF-Token` header.
+      description: Only the current holder of an OPEN task may decide, with an action both the task and its level allow, a comment where the level requires one, and the task row version they saw. At a level that excludes the requester, the requester cannot decide. Decisions on one request run one at a time. A level completes by its mode (any one / everyone / quorum) and rejection policy; the next level then starts with the people resolved at submission; the last approval approves the request. Final statuses are applied by the form in the same transaction. 403 NOT_YOUR_TASK, OWN_REQUEST; 409 TASK_CLOSED, REQUEST_CLOSED, ACTION_NOT_ALLOWED, COMMENT_REQUIRED, WAITING_FOR_INFORMATION, STALE_RECORD, STATUS_NOT_APPLIED, FORM_NOT_INTEGRATED. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` and the `X-CSRF-Token` header.
       security:
         - sessionCookie: []
       parameters:
@@ -17091,7 +17651,7 @@ paths:
       tags:
         - Workflow Manager V2
       summary: Forward or reassign a task
-      description: 'Moves the same task at the same level to another person with an active account. FORWARD: the current holder, where the level allows it. REASSIGN: the holder where the level allows it, or an administrator (RECOVERY:MANAGE) for any open task, always with a comment. The old task closes as FORWARDED/REASSIGNED and the former holder loses it at once; the new holder keeps the original approver (acting on their behalf), the actions and the due times. Never while a request for information is open. 403 NOT_YOUR_TASK; 409 ACTION_NOT_ALLOWED, SAME_HOLDER, COMMENT_REQUIRED, WAITING_FOR_INFORMATION, TASK_CLOSED, REQUEST_CLOSED, STALE_RECORD. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` and the `X-CSRF-Token` header.'
+      description: 'Moves the same task at the same level to another person with an active account. FORWARD: the current holder, where the level allows it. REASSIGN: the holder where the level allows it, or an administrator (RECOVERY:MANAGE) for any open task, always with a comment. The old task closes as FORWARDED/REASSIGNED and the former holder loses it at once; the new holder keeps the original approver (acting on their behalf), the actions and the due times. Never while a request for information is open, nor to the requester at a level that excludes them. 403 NOT_YOUR_TASK, OWN_REQUEST; 409 ACTION_NOT_ALLOWED, SAME_HOLDER, COMMENT_REQUIRED, WAITING_FOR_INFORMATION, TASK_CLOSED, REQUEST_CLOSED, STALE_RECORD. Requires `WORKFLOW_MANAGER_V2.WORKLIST:VIEW` and the `X-CSRF-Token` header.'
       security:
         - sessionCookie: []
       parameters:
@@ -20233,6 +20793,25 @@ components:
       schema:
         type: string
   schemas:
+    OvertimeRequisitionDraft:
+      type: object
+      additionalProperties: false
+      required: [division, lines]
+      properties:
+        division: { type: string, enum: [AAP, PKG] }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: No two lines may share the same employeeNumber and date.
+          items:
+            type: object
+            additionalProperties: false
+            required: [employeeNumber, workAssignment, date]
+            properties:
+              employeeNumber: { type: string, pattern: '^[0-9]{1,15}$' }
+              workAssignment: { type: string, minLength: 1, maxLength: 500 }
+              date: { type: string, format: date }
     Wf2RecordWorkflowState:
       type: object
       properties:
@@ -22779,7 +23358,7 @@ components:
           pattern: ^[1-9][0-9]{0,18}$
     Wf2Approver:
       type: object
-      description: EMPLOYEE {employeeNumber, displayName?} · ROLE {roleCode} · REQUESTER · SUPERVISOR {depth 1–5, field} · EMPLOYEE_FROM_FIELD {field} · LOOKUP_LIST {lookupType}
+      description: EMPLOYEE {employeeNumber, displayName?} · ROLE {roleCode} · REQUESTER · SUPERVISOR {depth 1–5, field, optional?} · EMPLOYEE_FROM_FIELD {field} · LOOKUP_LIST {lookupType}
       required:
         - type
       properties:
@@ -22806,6 +23385,10 @@ components:
         field:
           type: string
           pattern: ^[a-z][a-zA-Z0-9]{0,39}$
+        optional:
+          type: boolean
+          default: false
+          description: SUPERVISOR only. When there is no manager at that depth, the rule names nobody and a level left without approvers is skipped, instead of refusing the submission.
         lookupType:
           type: string
     Wf2Condition:
@@ -22853,6 +23436,10 @@ components:
             - WHEN_APPROVAL_IMPOSSIBLE
         skipIfSameAsPrevious:
           type: boolean
+        excludeRequester:
+          type: boolean
+          default: false
+          description: Nobody approves their own request at this level. The requester is left out, their direct supervisor stands in when nobody else remains, and a requester who still holds the task (by delegation or transfer) is refused.
         approvers:
           type: array
           items:
@@ -23158,6 +23745,12 @@ components:
                   $ref: '#/components/schemas/Wf2Person'
               skipped:
                 type: boolean
+              skipReason:
+                enum:
+                  - SAME_AS_PREVIOUS
+                  - NO_SUPERVISOR
+                  - null
+                description: Why the level is skipped; null when it is not.
               issues:
                 type: array
                 items:
@@ -23312,7 +23905,7 @@ components:
           type: array
           items:
             type: object
-          description: Levels and people as resolved at submission.
+          description: Levels and people as resolved at submission; `skipReason` (SAME_AS_PREVIOUS, NO_SUPERVISOR or null) says why a level is skipped.
         stages:
           type: array
           items:
@@ -25912,6 +26505,9 @@ components:
           type: [string, 'null']
         isActive:
           type: boolean
+        usesBusinessUnits:
+          type: boolean
+          description: Whether an assignment of this role can be limited to business units.
         createdAt:
           type: string
           format: date-time
@@ -26104,6 +26700,15 @@ components:
               type: boolean
             viaOverride:
               type: boolean
+            businessUnits:
+              $ref: '#/components/schemas/BusinessUnitLimit'
+    BusinessUnitLimit:
+      type: [array, 'null']
+      description: >-
+        The business units it is limited to; null for every business unit. Only modules that work
+        with business units (ExpenseHub) have a limit.
+      items:
+        enum: [AAP, PKG, APP]
     MyPermissions:
       type: object
       properties:
@@ -26138,6 +26743,8 @@ components:
         expiresAt:
           type: [string, 'null']
           format: date-time
+        businessUnits:
+          $ref: '#/components/schemas/BusinessUnitLimit'
         effective:
           type: boolean
           description: Active, unexpired membership of an active role.
@@ -26149,6 +26756,15 @@ components:
           type: [string, 'null']
           format: date-time
           description: ISO 8601 instant in the future; null or absent for no expiry.
+        businessUnits:
+          type: [array, 'null']
+          minItems: 1
+          uniqueItems: true
+          items:
+            enum: [AAP, PKG, APP]
+          description: >-
+            The business units the role counts for; null or absent for every business unit. Only for
+            a role that grants something in a module that works with business units.
     UserOverride:
       allOf:
         - $ref: '#/components/schemas/PermissionKey'

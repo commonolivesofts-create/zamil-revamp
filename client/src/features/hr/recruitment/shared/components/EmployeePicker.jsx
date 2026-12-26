@@ -5,6 +5,7 @@ import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 import { PICKER_TEXT } from '../text/pickerText.js'
 import { initials } from '../hrFormat.js'
 import { useSettled } from '../useSettled.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 // Searchable employee picker (ARIA combobox with a listbox). Arrow keys move
 // through the options, Enter picks, Escape closes; results come from the
@@ -243,7 +244,12 @@ export function EmployeePicker({
             ))}
             {!waitingForOptions && results.status === 'ready' && !matches.length && (
               <li className="zrv-hr-combo__none" role="presentation">
-                {PICKER_TEXT.noMatch}
+                <EmptyState
+                  kind="filtered"
+                  variant="inline"
+                  title={PICKER_TEXT.noMatch}
+                  role={null}
+                />
               </li>
             )}
             {!waitingForOptions && hasMoreMatches && (

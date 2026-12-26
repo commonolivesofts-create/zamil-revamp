@@ -52,7 +52,9 @@ function readUser(user) {
     typeof user.employeeNumber !== 'string' ||
     !['username', 'fullName', 'email', 'jobTitle', 'department'].every((key) =>
       isNullableString(user[key]),
-    )
+    ) ||
+    !(user.dateOfBirth === undefined || isNullableString(user.dateOfBirth)) ||
+    !(user.joiningDate === undefined || isNullableString(user.joiningDate))
   ) {
     throw invalid()
   }
@@ -65,6 +67,8 @@ function readUser(user) {
     email: user.email,
     jobTitle: user.jobTitle,
     department: user.department,
+    ...(user.dateOfBirth != null ? { dateOfBirth: user.dateOfBirth } : {}),
+    ...(user.joiningDate != null ? { joiningDate: user.joiningDate } : {}),
     ...(avatarUrl ? { avatarUrl } : {}),
   })
 }

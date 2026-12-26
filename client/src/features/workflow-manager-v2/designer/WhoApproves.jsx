@@ -7,7 +7,9 @@ import SampleKeyCombobox from '../components/SampleKeyCombobox.jsx'
 import { ACTION_LABELS, MODE_LABELS, TEMPLATE_EVENT_LABELS } from '../wf2DesignModel.js'
 import { fromLocalInput } from '../wf2DelegationModel.js'
 import { WF2, describeWf2Failure } from '../wf2Model.js'
+import { describeSkip } from '../wf2RuntimeModel.js'
 import { wf2Service } from '../wf2Service.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 // "Who would approve?" and "Simulate" (M6) for the saved version, on a real record of a bound
 // form or on typed workflow values. Both are read only: nothing is saved, no status changes and no
@@ -320,9 +322,7 @@ function Timing({ sla }) {
 function ResolveResult({ result, simulated }) {
   if (result.record && !result.record.found)
     return (
-      <p className="zrv-admin-state" role="status">
-        No record has this key.
-      </p>
+      <EmptyState kind="filtered" variant="compact" title="No record has this key" />
     )
   const blocking = [...result.issues, ...result.levels.flatMap((l) => l.issues)].filter(
     (i) => i.severity === 'ERROR',
@@ -359,7 +359,7 @@ function ResolveResult({ result, simulated }) {
             <b>
               {level.levelName}{' '}
               {level.skipped && (
-                <Badge tone="neutral">Skipped — same approver as the previous level</Badge>
+                <Badge tone="neutral">Skipped: {describeSkip(level.skipReason)}</Badge>
               )}
             </b>
             <ul className="zrv-wf2-chips">

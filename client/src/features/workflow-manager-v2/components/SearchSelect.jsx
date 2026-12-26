@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 /**
  * Searchable, keyboard-friendly dropdown used by the designer wherever a long list of choices
@@ -124,7 +125,7 @@ export default function SearchSelect({ value, onChange, options, placeholder = '
                   </button>
                 </li>
               ))}
-              {!shown.length && <li className="zrv-wf2-select__none">No matches</li>}
+              {!shown.length && <li role="presentation"><EmptyState kind="filtered" variant="inline" title="No matches" role={null} /></li>}
             </ul>
           </div>,
           document.body,

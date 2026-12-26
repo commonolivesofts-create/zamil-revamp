@@ -94,7 +94,13 @@ test('workflow request page: monitor/recovery rights are not checked on a second
     repository: {
       findRequest: async () => ({ instanceId: '1', formCode: 'PR' }),
       isParticipant: async () => false,
+      findProgress: async () => ({ stages: [], tasks: [], openRfis: [] }),
+      listActions: async () => [],
+      listRfis: async () => [],
+      unreadFyisOf: async () => [],
     },
+    // The request's workflow is missing: an outsider must not learn that the request exists.
+    workflows: { findVersion: async () => null },
   });
   // Not a participant and no rights: the same 404 as a missing request, not a pool timeout.
   await assert.rejects(approvals.getRequest({ userId: '7' }, '1'), { statusCode: 404 });

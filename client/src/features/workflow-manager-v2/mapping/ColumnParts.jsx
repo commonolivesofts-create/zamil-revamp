@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import OrvexaIcon from '@/components/icons/OrvexaIcon.jsx'
 import { TYPE_LABELS, filterColumns } from '../wf2MappingModel.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 // Column building blocks of the mapping editor: a type badge, a searchable column picker that
 // shows business name, Oracle name, type and key, and selectable column cards for the record key.
@@ -145,7 +146,7 @@ export function ColumnSelect({ id, label, columns, value, onChange, disabled, fi
                 {column.name === value && <OrvexaIcon name="check" className="size-4 zrv-wf2-colsel__tick" />}
               </li>
             ))}
-            {!shown.length && <li className="zrv-wf2-colsel__empty">No column matches “{text}”.</li>}
+            {!shown.length && <li role="presentation"><EmptyState kind="filtered" variant="inline" title={`No column matches “${text}”`} role={null} /></li>}
           </ul>
         </div>
       )}
@@ -192,7 +193,7 @@ export function KeyColumns({ columns, value, onChange, disabled, max = 5, enforc
             </label>
           )
         })}
-        {!shown.length && <p className="zrv-admin-hint">No column matches “{text}”.</p>}
+        {!shown.length && <EmptyState kind="filtered" variant="compact" title={`No column matches “${text}”`} />}
       </div>
     </div>
   )

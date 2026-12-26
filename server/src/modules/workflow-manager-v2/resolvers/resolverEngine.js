@@ -1,3 +1,7 @@
+import {
+  businessUnitDisplayName,
+  businessUnitValuesMatch,
+} from '../workflows/businessUnitCompatibility.js';
 import { RESOLVERS } from '../workflows/resolverCatalog.js';
 import * as defaultRepository from './resolver.repository.js';
 
@@ -13,6 +17,12 @@ import * as defaultRepository from './resolver.repository.js';
  *   - FYI problems are WARNINGS: FYI never blocks progression.
  *   - "Skip when the same as the previous level" (the legacy duplicate rule) skips a level only
  *     when all of its approvers already approved the previous level.
+ *   - An optional supervisor (`optional`) who does not exist skips the level: the chain of
+ *     managers ends there. Any other problem with the chain stays an ERROR.
+ *   - `excludeRequester` takes the requester out of the approvers; when nobody is left, their
+ *     direct supervisor approves instead.
+ *   - A role assignment limited to business units counts only for a request of one of them
+ *     (`ctx.scopeValue`, the organization scope of the form's data mapping).
  * Issues: { severity: 'ERROR' | 'WARNING', code, message }.
  */
 const issue = (severity, code, message) => ({ severity, code, message });
@@ -72,6 +82,38 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
     return { person: found[0], issues: [] };
   }
 
+  /**
+   * The person `depth` levels above `start`. With `endAtLoop`, a chain that returns to someone
+   * already in it (the top manager is often their own supervisor) has ended: nobody is higher.
+   */
+  async function supervisorOf(c, start, depth, { endAtLoop = false } = {}) {
+    const none = (code, message) => ({ people: [], issues: [issue('ERROR', code, message)] });
+    const chain = new Set([start.employeeNumber]);
+    let current = start;
+    for (let level = 1; level <= depth; level += 1) {
+      const name = current.fullName ?? current.employeeNumber;
+      const missing = () =>
+        none(
+          'SUPERVISOR_MISSING',
+          `${name} has no ${SUPERVISOR_WORDS[1]} recorded (needed for the ${SUPERVISOR_WORDS[depth] ?? `level ${depth} supervisor`}).`,
+        );
+      if (current.supervisorPersonId === null || current.supervisorPersonId === undefined) {
+        return missing();
+      }
+      const next = await repository.employeesByPersonId(c, current.supervisorPersonId);
+      if (next.length !== 1) {
+        return none(
+          next.length ? 'SUPERVISOR_AMBIGUOUS' : 'SUPERVISOR_NOT_CURRENT',
+          `The supervisor of ${name} ${next.length ? 'matches several employee records' : 'is not a current employee'}.`,
+        );
+      }
+      if (endAtLoop && chain.has(next[0].employeeNumber)) return missing();
+      [current] = next;
+      chain.add(current.employeeNumber);
+    }
+    return { people: [current], issues: [] };
+  }
+
   /** Convert a persisted creator ID (legacy master ID, current app ID, or employee number). */
   async function normalizeRequester(c, values, fields) {
     const field = fields.find((candidate) => candidate.role === 'REQUESTER');
@@ -109,10 +151,12 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
   /**
    * @param {object} c connection
    * @param {object} rule approver rule
-   * @param {{ values: object, fields: object[] }} ctx workflow field values and definitions
-   * @returns {Promise<{ people: object[], issues: object[] }>}
+   * @param {{ values: object, fields: object[], scopeValue?: string|null }} ctx workflow field
+   *   values and definitions, and the request's organization scope value
+   * @returns {Promise<{ people: object[], issues: object[], absent?: boolean }>} `absent`: an
+   *   optional supervisor who does not exist
    */
-  async function resolveRule(c, rule, { values, fields }) {
+  async function resolveRule(c, rule, { values, fields, scopeValue = null }) {
     const fieldLabel = (key) => fields.find((f) => f.key === key)?.label ?? key;
     switch (rule.type) {
       case 'EMPLOYEE': {
@@ -139,50 +183,37 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
       case 'SUPERVISOR': {
         const start = await onePerson(c, values[rule.field], fieldLabel(rule.field));
         if (!start.person) return { people: [], issues: start.issues };
-        let current = start.person;
-        for (let level = 1; level <= rule.depth; level += 1) {
-          if (current.supervisorPersonId === null || current.supervisorPersonId === undefined) {
-            return {
-              people: [],
-              issues: [
-                issue(
-                  'ERROR',
-                  'SUPERVISOR_MISSING',
-                  `${current.fullName ?? current.employeeNumber} has no ${SUPERVISOR_WORDS[1]} recorded (needed for the ${SUPERVISOR_WORDS[rule.depth] ?? `level ${rule.depth} supervisor`}).`,
-                ),
-              ],
-            };
-          }
-          const next = await repository.employeesByPersonId(c, current.supervisorPersonId);
-          if (next.length !== 1) {
-            return {
-              people: [],
-              issues: [
-                issue(
-                  'ERROR',
-                  next.length ? 'SUPERVISOR_AMBIGUOUS' : 'SUPERVISOR_NOT_CURRENT',
-                  `The supervisor of ${current.fullName ?? current.employeeNumber} ${next.length ? 'matches several employee records' : 'is not a current employee'}.`,
-                ),
-              ],
-            };
-          }
-          current = next[0];
+        const found = await supervisorOf(c, start.person, rule.depth, {
+          endAtLoop: Boolean(rule.optional),
+        });
+        if (rule.optional && found.issues.some((i) => i.code === 'SUPERVISOR_MISSING')) {
+          return { people: [], issues: [], absent: true };
         }
-        return { people: [current], issues: [] };
+        return found;
       }
       case 'ROLE': {
-        const people = await repository.roleMembers(c, rule.roleCode);
+        const members = await repository.roleMembers(c, rule.roleCode);
+        const people = members.filter(
+          ({ businessUnits = null }) =>
+            businessUnits === null ||
+            (scopeValue !== null &&
+              businessUnits.some((unit) => businessUnitValuesMatch(unit, scopeValue))),
+        );
+        if (people.length) return { people, issues: [] };
+        const where = !members.length
+          ? ''
+          : scopeValue === null
+            ? ' for every business unit, and this request has no business unit'
+            : ` for ${businessUnitDisplayName(scopeValue)}`;
         return {
           people,
-          issues: people.length
-            ? []
-            : [
-                issue(
-                  'ERROR',
-                  'ROLE_EMPTY',
-                  `Nobody with an active account holds the role ${rule.roleCode}.`,
-                ),
-              ],
+          issues: [
+            issue(
+              'ERROR',
+              'ROLE_EMPTY',
+              `Nobody with an active account holds the role ${rule.roleCode}${where}.`,
+            ),
+          ],
         };
       }
       case 'LOOKUP_LIST': {
@@ -232,24 +263,51 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
   async function resolveRules(c, rules, ctx) {
     const seen = new Map();
     const issues = [];
+    let absent = false;
     for (const rule of rules) {
       const result = await resolveRule(c, rule, ctx);
       issues.push(...result.issues);
+      absent ||= Boolean(result.absent);
       for (const person of result.people)
         if (!seen.has(person.employeeNumber)) seen.set(person.employeeNumber, person);
     }
-    return { people: [...seen.values()], issues };
+    return { people: [...seen.values()], issues, absent };
+  }
+
+  /** `approvers` without the requester; when nobody is left, the requester's direct supervisor. */
+  async function withoutRequester(c, approvers, ctx) {
+    const field = ctx.fields.find((f) => f.role === 'REQUESTER');
+    const requester = field ? ctx.values[field.key] : null;
+    const people = approvers.people.filter((p) => p.employeeNumber !== String(requester));
+    if (people.length || people.length === approvers.people.length) return { ...approvers, people };
+    const start = approvers.people[0];
+    const instead = await supervisorOf(c, start, 1, { endAtLoop: true });
+    return {
+      ...instead,
+      issues: [
+        ...approvers.issues,
+        ...instead.issues.map((i) => ({
+          ...i,
+          message: `The requester cannot approve their own request. ${i.message}`,
+        })),
+      ],
+    };
   }
 
   /**
    * Resolves one level. `previous` = employee numbers who approved the previous level.
-   * @returns {Promise<object>} { approvers, fyi, skipped, issues }
+   * @returns {Promise<object>} { approvers, fyi, skipped, skipReason, issues } — `skipReason`:
+   *   SAME_AS_PREVIOUS, NO_SUPERVISOR or null
    */
   async function resolveLevel(c, level, ctx, previous = []) {
-    const approvers = await resolveRules(c, level.approvers, ctx);
+    const named = await resolveRules(c, level.approvers, ctx);
+    const approvers = level.excludeRequester ? await withoutRequester(c, named, ctx) : named;
     const fyi = await resolveRules(c, level.fyi, ctx);
     const issues = [...approvers.issues];
-    if (!approvers.people.length && !approvers.issues.some((i) => i.severity === 'ERROR')) {
+    const nobody =
+      !approvers.people.length && !approvers.issues.some((i) => i.severity === 'ERROR');
+    const noSupervisor = nobody && Boolean(approvers.absent);
+    if (nobody && !noSupervisor) {
       issues.push(issue('ERROR', 'NO_APPROVER', `${level.name}: nobody can approve this level.`));
     }
     for (const person of approvers.people) {
@@ -278,10 +336,11 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
     }
     // FYI problems never block.
     issues.push(...fyi.issues.map((i) => ({ ...i, severity: 'WARNING', code: `FYI_${i.code}` })));
-    const skipped =
+    const sameAsPrevious =
       level.skipIfSameAsPrevious &&
       approvers.people.length > 0 &&
       approvers.people.every((p) => previous.includes(p.employeeNumber));
+    const skipReason = noSupervisor ? 'NO_SUPERVISOR' : sameAsPrevious ? 'SAME_AS_PREVIOUS' : null;
     return {
       levelId: level.id,
       levelName: level.name,
@@ -289,7 +348,8 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
       quorum: level.quorum,
       approvers: approvers.people.map(publicPerson),
       fyi: fyi.people.map(publicPerson),
-      skipped,
+      skipped: skipReason !== null,
+      skipReason,
       issues,
     };
   }
@@ -305,7 +365,23 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
     for (const level of route.levels) {
       const resolved = await resolveLevel(c, level, ctx, previous);
       levels.push(resolved);
-      previous = resolved.approvers.map((p) => p.employeeNumber);
+      // A level without a supervisor approved nothing: the next level still follows the last
+      // people who did.
+      if (resolved.skipReason !== 'NO_SUPERVISOR') {
+        previous = resolved.approvers.map((p) => p.employeeNumber);
+      }
+    }
+    if (levels.length && levels.every((level) => level.skipped)) {
+      // Never approve by skipping: somebody must decide.
+      const last = levels.at(-1);
+      Object.assign(last, { skipped: false, skipReason: null });
+      last.issues.push(
+        issue(
+          'ERROR',
+          'NO_APPROVER',
+          'Every level of this route is skipped for this requester, so nobody could approve.',
+        ),
+      );
     }
     if (levels.length) levels[0].issues.unshift(...requesterIssues);
     return levels;
@@ -329,11 +405,30 @@ export function createResolverEngine({ repository = defaultRepository } = {}) {
       if (!answers.has(key)) answers.set(key, repository[name](c, value));
       return answers.get(key);
     };
+    // Levels climb the line of supervisors one by one: the whole line is read at the first step.
+    const climbing = async (c, personId) => {
+      const line = await repository.supervisorLine(c, personId);
+      const key = (id) => `employeesByPersonId:${id}`;
+      for (const { personId: id } of line) {
+        if (String(id) !== String(personId) && !answers.has(key(id))) {
+          answers.set(
+            key(id),
+            line.filter((person) => person.personId === id),
+          );
+        }
+      }
+      return line.filter((person) => String(person.personId) === String(personId));
+    };
+    const byPersonId = (c, personId) => {
+      const key = `employeesByPersonId:${personId}`;
+      if (!answers.has(key)) answers.set(key, climbing(c, personId));
+      return answers.get(key);
+    };
     return createResolverEngine({
       repository: {
         ...repository,
         employeesByNumber: once('employeesByNumber'),
-        employeesByPersonId: once('employeesByPersonId'),
+        employeesByPersonId: repository.supervisorLine ? byPersonId : once('employeesByPersonId'),
       },
     });
   }

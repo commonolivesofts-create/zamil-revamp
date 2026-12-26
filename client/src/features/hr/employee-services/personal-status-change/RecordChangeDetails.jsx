@@ -94,7 +94,7 @@ export function RecordChangeDetails({ row }) {
     <ResourceState
       resource={record}
       label="record change details"
-      empty="No saved record change details are available."
+      notFound="No saved record change details are available."
       isEmpty={() => false}
     >
       {(detail) => {

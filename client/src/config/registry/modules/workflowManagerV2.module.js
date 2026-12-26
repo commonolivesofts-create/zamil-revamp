@@ -26,8 +26,15 @@ export default defineModule({
       description: 'Open the Workflow Manager V2 overview.',
       actions: ['VIEW'],
       navigation: [
-        page({ id: 'wf2-overview',
- subgroup: 'wf2-setup', path: '/workflow-manager-v2', title: 'Overview', icon: 'workflow', order: 10, exact: true }),
+        page({
+          id: 'wf2-overview',
+          subgroup: 'wf2-setup',
+          path: '/workflow-manager-v2',
+          title: 'Overview',
+          icon: 'workflow',
+          order: 10,
+          exact: true,
+        }),
       ],
     },
     {
@@ -36,8 +43,14 @@ export default defineModule({
       description: 'Forms registered for Workflow Manager V2 approval workflows.',
       actions: ['VIEW', 'CREATE', 'UPDATE', 'ACTIVATE', 'DEACTIVATE'],
       navigation: [
-        page({ id: 'wf2-forms',
- subgroup: 'wf2-setup', path: '/workflow-manager-v2/forms', title: 'Forms', icon: 'file-stack', order: 20 }),
+        page({
+          id: 'wf2-forms',
+          subgroup: 'wf2-setup',
+          path: '/workflow-manager-v2/forms',
+          title: 'Forms',
+          icon: 'file-stack',
+          order: 20,
+        }),
         page({
           id: 'wf2-form-new',
           subgroup: 'wf2-setup',

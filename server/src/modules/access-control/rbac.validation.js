@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import { BUSINESS_UNITS } from './businessUnits.js';
 
 // Codes follow the locked CHECK constraints (^[A-Z][A-Z0-9_]*$, trimmed); lengths follow the columns.
 const code = (max) =>
@@ -99,7 +100,15 @@ export const createPermissionSchema = Joi.object({
 
 export const activationSchema = Joi.object({ isActive: Joi.boolean().strict().required() });
 
-export const assignRoleSchema = Joi.object({ expiresAt: futureTimestamp });
+export const assignRoleSchema = Joi.object({
+  expiresAt: futureTimestamp,
+  // null (or left out) = every business unit.
+  businessUnits: Joi.array()
+    .items(Joi.string().valid(...BUSINESS_UNITS))
+    .min(1)
+    .unique()
+    .allow(null),
+});
 
 export const overrideSchema = Joi.object({
   effect: Joi.string().valid('ALLOW', 'DENY').required(),

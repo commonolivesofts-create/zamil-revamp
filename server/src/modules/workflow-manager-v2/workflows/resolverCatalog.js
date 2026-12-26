@@ -39,7 +39,7 @@ export const RESOLVERS = Object.freeze({
     kind: 'DYNAMIC',
     description:
       "The supervisor of an employee (depth 1), the supervisor's supervisor (depth 2), and so on.",
-    inputs: ['depth', 'field'],
+    inputs: ['depth', 'field', 'optional'],
     fieldInputs: ['field'],
     many: false,
   },

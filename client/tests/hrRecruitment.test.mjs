@@ -135,6 +135,7 @@ test('the active registry grants HR routes only through the backend form resourc
       'TRAINING_HUB',
       'EXPENSE_HUB',
       'ATTENDANCE',
+      'PRODUCTION_PLANNING',
     ],
   )
   for (const key of Object.values(ACTIONS))

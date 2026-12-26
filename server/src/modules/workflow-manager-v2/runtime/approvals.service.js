@@ -3,9 +3,10 @@ import {
   withConnection as defaultWithConnection,
   withTransaction as defaultWithTransaction,
 } from '../../../database/oracle.js';
+import { batchWrites } from '../../../database/writeBatch.js';
 import { AppError } from '../../../shared/errors/AppError.js';
 import { logger as defaultLogger } from '../../../shared/logger/index.js';
-import { formHandlerRegistry, resolveHandler } from '../integration/formHandlers.js';
+import { formHandlerRegistry, levelStarted, resolveHandler } from '../integration/formHandlers.js';
 import { createGenericHandlers } from '../integration/genericHandler.js';
 import { conflict, isUniqueViolation, notFound, stale, withBusyMapping } from '../wf2.errors.js';
 import * as defaultWorkflows from '../workflows/workflows.repository.js';
@@ -20,13 +21,14 @@ import {
   transferRefusal,
   activation,
   decisionRefusal,
+  isExcludedRequester,
   nextStage,
   recordLink,
   stageOutcome,
 } from './decisionModel.js';
 import * as defaultRepository from './runtime.repository.js';
 import * as defaultDelegations from '../delegations/delegations.repository.js';
-import { assignTasks } from './assignment.js';
+import { assignTasks, liveRules } from './assignment.js';
 import { createHistoryWriter } from './historyWriter.js';
 import { createPublishedCache, publishedVersion } from './publishedCache.js';
 import { createMailer, notifyFinished, notifyLevelStarted, requesterPeople } from './mail.js';
@@ -89,7 +91,9 @@ export function createApprovalsService({
   });
   const notifications = createNotificationsService({ repository, withConnection, logger, clock });
   const nameOf = async (c, userId) => (await delegations.findAccount(c, userId))?.fullName ?? '';
-  const write = (work) => withBusyMapping(() => withTransaction(POOLS.LOW, work));
+  // Writes issued together go to the database in one round trip (writeBatch.js).
+  const write = (work) =>
+    withBusyMapping(() => withTransaction(POOLS.LOW, (c) => work(batchWrites(c))));
   const record =
     recordException ??
     (async (exception) => {
@@ -128,7 +132,11 @@ export function createApprovalsService({
     if (!handler) return false;
     try {
       return (
-        (await handler.canView(c, { userId: actor.userId, recordKey: instance.recordKey })) === true
+        (await handler.canView(c, {
+          userId: actor.userId,
+          employeeNumber: actor.employeeNumber ?? null,
+          recordKey: instance.recordKey,
+        })) === true
       );
     } catch (error) {
       logger.warn(
@@ -136,6 +144,26 @@ export function createApprovalsService({
         'Workflow V2 form access check failed',
       );
       return false;
+    }
+  }
+
+  /** Where the form wants this step decided, or null for the request page (also after an error). */
+  async function decisionPageOf(c, instance, actor) {
+    const handler = resolveHandler(handlers, genericHandlers, instance.formCode);
+    if (!handler?.decisionPage) return null;
+    try {
+      const path = await handler.decisionPage(c, {
+        userId: actor.userId,
+        employeeNumber: actor.employeeNumber ?? null,
+        recordKey: instance.recordKey,
+      });
+      return typeof path === 'string' && /^\/(?![/\\])/.test(path) ? path : null;
+    } catch (error) {
+      logger.warn(
+        { err: error, formCode: instance.formCode },
+        'Workflow V2 decision page not resolved',
+      );
+      return null;
     }
   }
 
@@ -150,35 +178,57 @@ export function createApprovalsService({
     return { monitor: monitor === true, recover: recover === true };
   }
 
-  /** The request page for `actor`, with the rights resolved before the connection is taken. */
-  async function viewDetail(actor, instanceId) {
-    const rights = await rightsOf(actor);
-    return read((c) => detail(c, actor, instanceId, rights));
-  }
-
+  /** Refuses someone who is neither part of the request nor an administrator. */
   async function requireVisible(c, actor, instanceId, rights) {
-    const instance = await repository.findRequest(c, instanceId);
-    if (!instance) throw notFound('Request');
     if (
       !(await repository.isParticipant(c, instanceId, actor.userId)) &&
-      !rights.monitor &&
-      !rights.recover
+      !((rights.monitor || rights.recover) && (await repository.findRequest(c, instanceId)))
     ) {
       throw notFound('Request'); // no existence oracle for other people's requests
     }
-    return instance;
   }
 
-  async function detail(c, actor, instanceId, rights) {
-    const instance = await requireVisible(c, actor, instanceId, rights);
-    const [{ config, levels }, stages, tasks, actions, rfis, unreadFyiIds] = await Promise.all([
-      levelDesigns(c, instance),
-      repository.listStages(c, instanceId),
-      repository.listTasks(c, instanceId),
-      repository.listActions(c, instanceId),
-      repository.listRfis(c, instanceId),
-      repository.unreadFyisOf(c, instanceId, actor.userId),
-    ]);
+  /**
+   * The request page for `actor`. Its parts are read side by side, each on its own connection for
+   * one or two round trips (a connection runs one statement at a time). None of them waits for
+   * another while it holds a connection, so concurrent pages cannot block each other. Nothing is
+   * returned before the viewer's right to see the request is known.
+   */
+  async function viewDetail(actor, instanceId) {
+    const [rights, page, isParticipant, { stages, tasks }, actions, [rfis, unreadFyiIds]] =
+      await Promise.all([
+        rightsOf(actor),
+        read(async (c) => {
+          const instance = await repository.findRequest(c, instanceId);
+          if (!instance) return null;
+          // A broken workflow is reported below, only to those who may see the request.
+          const design = await levelDesigns(c, instance).catch((error) => ({ error }));
+          const formAllowed = await formAllows(c, instance, actor);
+          const running = formAllowed && instance.status === 'IN_PROCESS';
+          return {
+            instance,
+            design,
+            formAllowed,
+            decideOn: running ? await decisionPageOf(c, instance, actor) : null,
+          };
+        }),
+        read((c) => repository.isParticipant(c, instanceId, actor.userId)),
+        read((c) => repository.findProgress(c, instanceId)),
+        read((c) => repository.listActions(c, instanceId)),
+        read(async (c) => [
+          await repository.listRfis(c, instanceId),
+          await repository.unreadFyisOf(c, instanceId, actor.userId),
+        ]),
+      ]);
+    // No existence oracle for other people's requests: both cases are "not found".
+    if (!page || (!isParticipant && !rights.monitor && !rights.recover)) throw notFound('Request');
+    if (page.design.error) throw page.design.error;
+    const {
+      instance,
+      design: { config, levels },
+      formAllowed,
+      decideOn,
+    } = page;
     const openRfi = rfis.find((r) => r.status === 'OPEN') ?? null;
     const admin = rights.recover;
     const mine = tasks.find((t) => t.status === 'OPEN' && t.holderUserId === actor.userId) ?? null;
@@ -186,9 +236,9 @@ export function createApprovalsService({
     if (mine) {
       const stage = stages.find((s) => s.stageId === mine.stageId);
       const design = designOf(levels, stage);
-      const decisions = DECISIONS.filter(
-        (a) => mine.allowedActions.includes(a) && design.actions.includes(a),
-      );
+      const decisions = isExcludedRequester(design, instance, actor)
+        ? []
+        : DECISIONS.filter((a) => mine.allowedActions.includes(a) && design.actions.includes(a));
       const transfers = TRANSFERS.filter(
         (a) => mine.allowedActions.includes(a) && design.actions.includes(a),
       );
@@ -202,6 +252,7 @@ export function createApprovalsService({
           (a) => decisions.includes(a) || transfers.includes(a),
         ),
         onBehalfOfUserId: mine.onBehalfOfUserId,
+        decideOn,
         waitingForInformation: Boolean(openRfi),
         canRequestInfo:
           !openRfi && mine.allowedActions.includes('RFI') && design.actions.includes('RFI'),
@@ -211,9 +262,7 @@ export function createApprovalsService({
     return {
       ...summary,
       // The form decides who may open its record (its own record and organization rules).
-      recordLink: (await formAllows(c, instance, actor))
-        ? recordLink(detailRoute, recordKey)
-        : null,
+      recordLink: formAllowed ? recordLink(detailRoute, recordKey) : null,
       fields: config.fields.map((f) => ({
         key: f.key,
         label: f.label,
@@ -252,7 +301,8 @@ export function createApprovalsService({
     };
   }
 
-  async function applyStatus(c, instance, status, actorUserId) {
+  /** Runs a step of the form's handler; when the form cannot do it, nothing is saved. */
+  async function formStep(instance, { status, actorUserId, failure }, step) {
     const handler = resolveHandler(handlers, genericHandlers, instance.formCode);
     // The exception is recorded once this transaction has rolled back (see decide()).
     const fail = (code, message) => {
@@ -270,24 +320,59 @@ export function createApprovalsService({
     };
     if (!handler) return fail('FORM_NOT_INTEGRATED', 'The form is not connected to V2 any more.');
     try {
-      await handler.applyStatus(c, {
-        recordKey: instance.recordKey,
-        status,
-        actorUserId,
-        cycleNo: instance.cycleNo,
-        // Lets a form attach its own follow-up notifications to this request.
-        instanceId: instance.instanceId,
-      });
+      await step(handler);
     } catch (error) {
       logger.error(
         { err: error, formCode: instance.formCode },
         'Workflow V2 form status not applied',
       );
-      return fail(
-        'STATUS_NOT_APPLIED',
-        `The form could not be set to ${status.toLowerCase().replace('_', ' ')}.`,
-      );
+      return fail('STATUS_NOT_APPLIED', failure);
     }
+  }
+
+  const applyStatus = (c, instance, status, actor, comment) =>
+    formStep(
+      instance,
+      {
+        status,
+        actorUserId: actor.userId,
+        failure: `The form could not be set to ${status.toLowerCase().replace('_', ' ')}.`,
+      },
+      (handler) =>
+        handler.applyStatus(c, {
+          recordKey: instance.recordKey,
+          status,
+          actorUserId: actor.userId,
+          actorEmployeeNumber: actor.employeeNumber ?? null,
+          cycleNo: instance.cycleNo,
+          // Lets a form attach its own follow-up notifications to this request.
+          instanceId: instance.instanceId,
+          comment: comment?.trim() || null,
+        }),
+    );
+
+  /** Tells the form that a question was asked, answered or withdrawn (optional hook). */
+  async function informForm(c, instance, actor, { open, answered = false, askedTo, comment }) {
+    if (!resolveHandler(handlers, genericHandlers, instance.formCode)?.onInformation) return;
+    await formStep(
+      instance,
+      {
+        status: instance.status,
+        actorUserId: actor.userId,
+        failure: 'The form could not record the question.',
+      },
+      (handler) =>
+        handler.onInformation(c, {
+          recordKey: instance.recordKey,
+          instanceId: instance.instanceId,
+          open,
+          answered,
+          toRequester: askedTo === instance.requesterUserId,
+          comment: comment?.trim() || null,
+          actorUserId: actor.userId,
+          actorEmployeeNumber: actor.employeeNumber ?? null,
+        }),
+    );
   }
 
   async function recordingFailures(work) {
@@ -321,28 +406,23 @@ export function createApprovalsService({
     return viewDetail(actor, instanceId);
 
     async function decideIn(c, log) {
-      const peek = await repository.findTask(c, taskId);
-      if (!peek) throw notFound('Task');
-      // Lock the request, then read everything fresh: decisions on one request are serialised.
-      const instance = await repository.findRequest(c, peek.instanceId, { forUpdate: true });
-      const task = await repository.findTask(c, taskId);
-      const stages = await repository.listStages(c, instance.instanceId);
-      const stage = stages.find((s) => s.stageId === task.stageId);
-      const { levels } = await levelDesigns(c, instance);
+      // The request is locked first: decisions on one request are serialised.
+      const { instance, stages, tasks, task, stage, levels, openRfi } = await lockTask(c, taskId);
       const design = designOf(levels, stage);
       const refusal = decisionRefusal({
         task,
         instance,
         actorUserId: actor.userId,
+        actorNumber: actor.employeeNumber,
         action,
         comment,
         design,
         rowVersion,
-        openRfi: (await repository.countOpenRfis(c, instance.instanceId)) > 0,
+        openRfi,
       });
       if (refusal?.code === 'STALE_RECORD') throw stale('task');
-      if (refusal?.code === 'NOT_YOUR_TASK')
-        throw new AppError(403, 'NOT_YOUR_TASK', refusal.message);
+      if (['NOT_YOUR_TASK', 'OWN_REQUEST'].includes(refusal?.code))
+        throw new AppError(403, refusal.code, refusal.message);
       if (refusal) throw conflict(refusal.code, refusal.message);
 
       // The form may refuse the decision (its error reaches the approver); nothing is saved yet.
@@ -356,16 +436,34 @@ export function createApprovalsService({
       }
 
       const outcome = OUTCOME_OF[action];
-      if (
-        !(await repository.completeTask(c, taskId, {
-          outcome,
-          actorUserId: actor.userId,
-          rowVersion: task.rowVersion,
-          at: stamp,
-        }))
-      ) {
-        throw stale('task');
-      }
+      // The tasks as this decision leaves them: nobody else can change them while the request is
+      // locked, so they need not be read again.
+      const allTasks = tasks.map((t) =>
+        t === task
+          ? {
+              ...t,
+              status: 'COMPLETED',
+              outcome,
+              completedAt: stamp,
+              completedBy: actor.userId,
+              rowVersion: t.rowVersion + 1,
+            }
+          : t,
+      );
+      /** Saves the decision and what follows from it together; returns the followers' results. */
+      const save = async (...followers) => {
+        const [completed, ...results] = await Promise.all([
+          repository.completeTask(c, taskId, {
+            outcome,
+            actorUserId: actor.userId,
+            rowVersion: task.rowVersion,
+            at: stamp,
+          }),
+          ...followers.map((follow) => follow()),
+        ]);
+        if (!completed) throw stale('task'); // rolls back the followers as well
+        return results;
+      };
       const history = (entry) => log.add({ instanceId: instance.instanceId, at: stamp, ...entry });
       await history({
         stageId: stage.stageId,
@@ -376,23 +474,31 @@ export function createApprovalsService({
         comment: comment?.trim() || null,
       });
 
-      // `allTasks`: the request's tasks read after this decision, when the caller has them.
-      const finish = async (status, actionCode, allTasks = null) => {
-        await repository.closeOpenTasks(c, { instanceId: instance.instanceId, at: stamp });
-        await repository.cancelPendingStages(c, instance.instanceId, stamp);
-        await repository.updateRequest(c, instance.instanceId, {
-          status,
-          currentStageNo: status === 'APPROVED' ? null : stage.stageNo,
-          completedAt: status === 'RETURNED' ? null : stamp,
-        });
+      /** Ends the request: `status` for it, `stageStatus` for the level that was decided. */
+      const finish = async (status, actionCode, stageStatus = status) => {
+        await save(
+          () => repository.closeOpenTasks(c, { instanceId: instance.instanceId, at: stamp }),
+          () =>
+            repository.updateStage(c, stage.stageId, { status: stageStatus, completedAt: stamp }),
+          () => repository.cancelPendingStages(c, instance.instanceId, stamp),
+          () =>
+            repository.updateRequest(c, instance.instanceId, {
+              status,
+              currentStageNo: status === 'APPROVED' ? null : stage.stageNo,
+              completedAt: status === 'RETURNED' ? null : stamp,
+            }),
+        );
         await history({ actionCode, actorUserId: actor.userId });
-        await applyStatus(c, instance, status, actor.userId);
+        await applyStatus(c, instance, status, actor, comment);
         await history({
           actionCode: 'STATUS_APPLIED',
           actorUserId: actor.userId,
           detail: { status },
         });
-        await log.flush();
+        await Promise.all([
+          log.flush(),
+          notifications.outcome(c, { instance, stageId: stage.stageId, eventCode: status }),
+        ]);
         queued.push(
           ...(await notifyFinished(c, mailer, {
             instance,
@@ -400,92 +506,82 @@ export function createApprovalsService({
             stage,
             actor: { userId: actor.userId, name: await nameOf(c, actor.userId) },
             comment: comment?.trim() || null,
-            // Closing the open tasks does not change who approved, so the list read after
-            // this decision still names the prior approvers.
-            tasks: allTasks ?? (await repository.listTasks(c, instance.instanceId)),
+            tasks: allTasks,
             copyTo:
               status === 'APPROVED'
                 ? resolveHandler(handlers, genericHandlers, instance.formCode)?.approvedCopyTo
                 : undefined,
           })),
         );
-        await notifications.outcome(c, {
-          instance,
-          stageId: stage.stageId,
-          eventCode: status,
-        });
+        return instance.instanceId;
       };
 
-      if (action === 'RETURN') {
-        await repository.updateStage(c, stage.stageId, {
-          status: 'RETURNED',
-          completedAt: stamp,
-        });
-        await finish('RETURNED', 'REQUEST_RETURNED');
-        return instance.instanceId;
-      }
-      const allTasks = await repository.listTasks(c, instance.instanceId);
-      const tasks = allTasks.filter((t) => t.stageId === stage.stageId);
+      if (action === 'RETURN') return finish('RETURNED', 'REQUEST_RETURNED');
       const result = stageOutcome(
         { mode: stage.mode, quorum: stage.quorum, rejectionPolicy: design.rejectionPolicy },
-        tasks,
+        allTasks.filter((t) => t.stageId === stage.stageId),
       );
-      if (!result) return instance.instanceId; // other approvers of this level still decide
-
-      await repository.closeOpenTasks(c, {
-        instanceId: instance.instanceId,
-        stageId: stage.stageId,
-        at: stamp,
-      });
-      await repository.updateStage(c, stage.stageId, { status: result, completedAt: stamp });
+      if (!result) {
+        await save(() => log.flush());
+        return instance.instanceId; // other approvers of this level still decide
+      }
       await history({
         stageId: stage.stageId,
         actionCode: `STAGE_${result}`,
         detail: { level: stage.levelName },
       });
-      if (result === 'REJECTED') {
-        await finish('REJECTED', 'REQUEST_REJECTED', allTasks);
-        return instance.instanceId;
-      }
+      if (result === 'REJECTED') return finish('REJECTED', 'REQUEST_REJECTED');
       const next = nextStage(stages, stage.stageNo);
-      if (!next) {
-        await finish('APPROVED', 'REQUEST_APPROVED', allTasks);
-        return instance.instanceId;
-      }
+      if (!next) return finish('APPROVED', 'REQUEST_APPROVED');
+
       // Activate the next level with the people resolved at submission.
-      const plan = activation(
-        designOf(levels, next),
-        instance.snapshot.levels[next.stageNo - 1],
-        at,
-      );
-      await repository.updateStage(c, next.stageId, { status: 'ACTIVE', activatedAt: stamp });
-      await repository.updateRequest(c, instance.instanceId, {
-        status: 'IN_PROCESS',
-        currentStageNo: next.stageNo,
-      });
+      const nextDesign = designOf(levels, next);
+      const plan = activation(nextDesign, instance.snapshot.levels[next.stageNo - 1], at);
+      const rules = await liveRules(c, delegations, plan.tasks);
       await history({
         stageId: next.stageId,
         actionCode: 'STAGE_ACTIVATED',
         detail: { level: next.levelName },
       });
-      const created = await assignTasks(c, {
-        repository,
-        delegations,
-        history,
-        instanceId: instance.instanceId,
-        stageId: next.stageId,
-        tasks: plan.tasks,
-        formId: instance.formId,
-        workflowId: instance.snapshot.versions?.workflowId ?? null,
-        at,
-      });
+      const [created] = await save(
+        () =>
+          assignTasks(c, {
+            repository,
+            delegations,
+            history,
+            instanceId: instance.instanceId,
+            stageId: next.stageId,
+            tasks: plan.tasks,
+            formId: instance.formId,
+            workflowId: instance.snapshot.versions?.workflowId ?? null,
+            at,
+            mayHold: (person) => !isExcludedRequester(nextDesign, instance, person),
+            rules,
+          }),
+        () =>
+          repository.closeOpenTasks(c, {
+            instanceId: instance.instanceId,
+            stageId: stage.stageId,
+            at: stamp,
+          }),
+        () => repository.updateStage(c, stage.stageId, { status: result, completedAt: stamp }),
+        () => repository.updateStage(c, next.stageId, { status: 'ACTIVE', activatedAt: stamp }),
+        () =>
+          repository.updateRequest(c, instance.instanceId, {
+            status: 'IN_PROCESS',
+            currentStageNo: next.stageNo,
+          }),
+        ...plan.fyi.map(
+          (f) => () =>
+            repository.insertFyi(c, {
+              instanceId: instance.instanceId,
+              stageId: next.stageId,
+              ...f,
+              at: stamp,
+            }),
+        ),
+      );
       for (const f of plan.fyi) {
-        await repository.insertFyi(c, {
-          instanceId: instance.instanceId,
-          stageId: next.stageId,
-          ...f,
-          at: stamp,
-        });
         await history({
           stageId: next.stageId,
           actionCode: 'FYI_ADDED',
@@ -493,7 +589,30 @@ export function createApprovalsService({
           detail: { employeeNumber: f.employeeNumber },
         });
       }
-      await log.flush();
+      if (resolveHandler(handlers, genericHandlers, instance.formCode)?.onLevelStarted) {
+        await formStep(
+          instance,
+          {
+            status: 'IN_PROCESS',
+            actorUserId: actor.userId,
+            failure: `The form could not start the level "${next.levelName}".`,
+          },
+          (handler) =>
+            levelStarted(c, handler, {
+              recordKey: instance.recordKey,
+              instance,
+              stages,
+              stage: next,
+              tasks: created,
+              actorUserId: actor.userId,
+              actorEmployeeNumber: actor.employeeNumber ?? null,
+            }),
+        );
+      }
+      await Promise.all([
+        log.flush(),
+        notifications.levelStarted(c, { instance, stage: next, tasks: created }),
+      ]);
       queued.push(
         ...(await notifyLevelStarted(c, mailer, {
           instance,
@@ -503,11 +622,6 @@ export function createApprovalsService({
           accounts: delegations,
         })),
       );
-      await notifications.levelStarted(c, {
-        instance,
-        stage: next,
-        tasks: created,
-      });
       return instance.instanceId;
     }
   }
@@ -533,13 +647,8 @@ export function createApprovalsService({
     const asAdmin = kind === 'REASSIGN' && (await canRecover(actor));
     const queued = [];
     const instanceId = await write(async (c) => {
-      const peek = await repository.findTask(c, taskId);
-      if (!peek) throw notFound('Task');
-      const instance = await repository.findRequest(c, peek.instanceId, { forUpdate: true });
-      const task = await repository.findTask(c, taskId);
-      const stages = await repository.listStages(c, instance.instanceId);
-      const stage = stages.find((s) => s.stageId === task.stageId);
-      const { levels } = await levelDesigns(c, instance);
+      const { instance, task, stage, levels, openRfi } = await lockTask(c, taskId);
+      const target = await delegations.findAccount(c, toUserId);
       const refusal = transferRefusal({
         task,
         instance,
@@ -549,14 +658,14 @@ export function createApprovalsService({
         design: designOf(levels, stage),
         rowVersion,
         toUserId,
+        toNumber: target?.employeeNumber,
         asAdmin,
-        openRfi: (await repository.countOpenRfis(c, instance.instanceId)) > 0,
+        openRfi,
       });
       if (refusal?.code === 'STALE_RECORD') throw stale('task');
-      if (refusal?.code === 'NOT_YOUR_TASK')
-        throw new AppError(403, 'NOT_YOUR_TASK', refusal.message);
+      if (['NOT_YOUR_TASK', 'OWN_REQUEST'].includes(refusal?.code))
+        throw new AppError(403, refusal.code, refusal.message);
       if (refusal) throw conflict(refusal.code, refusal.message);
-      const target = await delegations.findAccount(c, toUserId);
       if (!target) {
         throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [
           {
@@ -565,38 +674,32 @@ export function createApprovalsService({
           },
         ]);
       }
-      const outcome = TRANSFER_OUTCOME[kind];
-      if (
-        !(await repository.completeTask(c, taskId, {
-          outcome,
+      const [completed, newTaskId] = await Promise.all([
+        repository.completeTask(c, taskId, {
+          outcome: TRANSFER_OUTCOME[kind],
           actorUserId: actor.userId,
           rowVersion: task.rowVersion,
           at: stamp,
-        }))
-      ) {
-        throw stale('task');
-      }
-      const newTaskId = await repository.insertTask(c, {
-        instanceId: instance.instanceId,
-        stageId: stage.stageId,
-        originalUserId: task.originalUserId,
-        originalNumber: task.originalNumber,
-        holderUserId: toUserId,
-        onBehalfOfUserId: toUserId === task.originalUserId ? null : task.originalUserId,
-        delegationId: null,
-        allowedActions: task.allowedActions,
-        assignedAt: stamp,
-        dueAt: task.dueAt,
-        nextReminderAt: task.nextReminderAt ?? null,
-        escalateAt: task.escalateAt ?? null,
-      });
-      const history = (entry) =>
-        repository.insertAction(c, {
+        }),
+        repository.insertTask(c, {
           instanceId: instance.instanceId,
           stageId: stage.stageId,
-          at: stamp,
-          ...entry,
-        });
+          originalUserId: task.originalUserId,
+          originalNumber: task.originalNumber,
+          holderUserId: toUserId,
+          onBehalfOfUserId: toUserId === task.originalUserId ? null : task.originalUserId,
+          delegationId: null,
+          allowedActions: task.allowedActions,
+          assignedAt: stamp,
+          dueAt: task.dueAt,
+          nextReminderAt: task.nextReminderAt ?? null,
+          escalateAt: task.escalateAt ?? null,
+        }),
+      ]);
+      if (!completed) throw stale('task'); // rolls back the new task as well
+      const log = createHistoryWriter(c, repository);
+      const history = (entry) =>
+        log.add({ instanceId: instance.instanceId, stageId: stage.stageId, at: stamp, ...entry });
       await history({
         taskId,
         actionCode: kind === 'FORWARD' ? 'TASK_FORWARDED' : 'TASK_REASSIGNED',
@@ -613,12 +716,15 @@ export function createApprovalsService({
         toUserId,
         onBehalfOfUserId: toUserId === task.originalUserId ? null : task.originalUserId,
       });
-      await notifications.taskAssigned(c, {
-        instance,
-        stageId: stage.stageId,
-        taskId: newTaskId,
-        recipientUserId: toUserId,
-      });
+      await Promise.all([
+        log.flush(),
+        notifications.taskAssigned(c, {
+          instance,
+          stageId: stage.stageId,
+          taskId: newTaskId,
+          recipientUserId: toUserId,
+        }),
+      ]);
       // The new holder is told with the "forwarded / reassigned" e-mail (or "task assigned").
       const mail = {
         instance,
@@ -660,7 +766,18 @@ export function createApprovalsService({
     return viewDetail(actor, instanceId);
   }
 
-  /** Locks the request of a task or RFI and returns it fresh. */
+  /** Locks the request of a task, then reads the task, its level and what is open. */
+  async function lockTask(c, taskId) {
+    const instance = await repository.lockRequestOfTask(c, taskId);
+    if (!instance) throw notFound('Task');
+    const { stages, tasks, openRfis } = await repository.findProgress(c, instance.instanceId);
+    const task = tasks.find((t) => t.taskId === String(taskId));
+    const { levels } = await levelDesigns(c, instance);
+    const stage = stages.find((s) => s.stageId === task.stageId);
+    return { instance, stages, tasks, task, stage, levels, openRfi: openRfis > 0 };
+  }
+
+  /** Locks the request of a RFI and returns it fresh. */
   async function lockRequest(c, instanceId) {
     const instance = await repository.findRequest(c, instanceId, { forUpdate: true });
     if (!instance) throw notFound('Request');
@@ -682,84 +799,87 @@ export function createApprovalsService({
   async function askInfo(actor, taskId, { toUserId, question, rowVersion }) {
     const stamp = clock().toISOString();
     const queued = [];
-    const instanceId = await write(async (c) => {
-      const peek = await repository.findTask(c, taskId);
-      if (!peek) throw notFound('Task');
-      const instance = await lockRequest(c, peek.instanceId);
-      const task = await repository.findTask(c, taskId);
-      const stage = (await repository.listStages(c, instance.instanceId)).find(
-        (x) => x.stageId === task.stageId,
-      );
-      const { levels } = await levelDesigns(c, instance);
-      const target = toUserId ?? instance.requesterUserId;
-      const refusal = rfiRefusal({
-        task,
-        instance,
-        actorUserId: actor.userId,
-        design: designOf(levels, stage),
-        openRfi: (await repository.countOpenRfis(c, instance.instanceId)) > 0,
-        toUserId: target,
-        question,
-        rowVersion,
-      });
-      if (refusal) refuse(refusal, 'task');
-      if (!target || !(await delegations.findAccount(c, target))) {
-        throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [
-          {
-            field: 'toUserId',
-            message: 'Choose a current employee who has an active application account.',
-          },
-        ]);
-      }
-      let rfiId;
-      try {
-        rfiId = await repository.insertRfi(c, {
+    const instanceId = await recordingFailures(() =>
+      write(async (c) => {
+        const { instance, task, stage, levels, openRfi } = await lockTask(c, taskId);
+        const target = toUserId ?? instance.requesterUserId;
+        const refusal = rfiRefusal({
+          task,
+          instance,
+          actorUserId: actor.userId,
+          design: designOf(levels, stage),
+          openRfi,
+          toUserId: target,
+          question,
+          rowVersion,
+        });
+        if (refusal) refuse(refusal, 'task');
+        if (!target || !(await delegations.findAccount(c, target))) {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', [
+            {
+              field: 'toUserId',
+              message: 'Choose a current employee who has an active application account.',
+            },
+          ]);
+        }
+        let rfiId;
+        try {
+          rfiId = await repository.insertRfi(c, {
+            instanceId: instance.instanceId,
+            taskId,
+            askedByUserId: actor.userId,
+            askedToUserId: target,
+            question: question.trim(),
+            at: stamp,
+          });
+        } catch (error) {
+          if (isUniqueViolation(error)) {
+            throw conflict(
+              'RFI_ALREADY_OPEN',
+              'A request for information is already open on this request.',
+            );
+          }
+          throw error;
+        }
+        await repository.insertAction(c, {
           instanceId: instance.instanceId,
+          stageId: stage.stageId,
           taskId,
-          askedByUserId: actor.userId,
-          askedToUserId: target,
-          question: question.trim(),
+          actionCode: 'RFI_REQUESTED',
+          actorUserId: actor.userId,
+          onBehalfOfUserId: task.onBehalfOfUserId,
+          toUserId: target,
+          comment: question.trim(),
           at: stamp,
         });
-      } catch (error) {
-        if (isUniqueViolation(error)) {
-          throw conflict(
-            'RFI_ALREADY_OPEN',
-            'A request for information is already open on this request.',
-          );
-        }
-        throw error;
-      }
-      await repository.insertAction(c, {
-        instanceId: instance.instanceId,
-        stageId: stage.stageId,
-        taskId,
-        actionCode: 'RFI_REQUESTED',
-        actorUserId: actor.userId,
-        onBehalfOfUserId: task.onBehalfOfUserId,
-        toUserId: target,
-        comment: question.trim(),
-        at: stamp,
-      });
-      queued.push(
-        ...(await mailer.enqueue(c, {
+        await informForm(c, instance, actor, { open: true, askedTo: target, comment: question });
+        await notifications.information(c, {
           instance,
-          event: 'RFI_REQUESTED',
-          key: `rfi:${rfiId}:requested`,
-          people: {
-            RFI_RECIPIENT: [{ userId: target }],
-            ACTOR: [{ userId: actor.userId }],
-            REQUESTER: requesterPeople(instance),
-          },
-          values: {
-            levelName: stage.levelName,
-            question: question.trim(),
-            actorName: await nameOf(c, actor.userId),
-          },
-        })),
-      );
-      return instance.instanceId;
-    });
+          stageId: stage.stageId,
+          rfiId,
+          recipientUserId: target,
+          eventCode: 'INFO_REQUESTED',
+        });
+        queued.push(
+          ...(await mailer.enqueue(c, {
+            instance,
+            event: 'RFI_REQUESTED',
+            key: `rfi:${rfiId}:requested`,
+            people: {
+              RFI_RECIPIENT: [{ userId: target }],
+              ACTOR: [{ userId: actor.userId }],
+              REQUESTER: requesterPeople(instance),
+            },
+            values: {
+              levelName: stage.levelName,
+              question: question.trim(),
+              actorName: await nameOf(c, actor.userId),
+            },
+          })),
+        );
+        return instance.instanceId;
+      }),
+    );
     await mailer.send(queued);
     return viewDetail(actor, instanceId);
   }
@@ -768,51 +888,65 @@ export function createApprovalsService({
   async function answerInfo(actor, rfiId, { answer, rowVersion }) {
     const stamp = clock().toISOString();
     const queued = [];
-    const instanceId = await write(async (c) => {
-      const peek = await repository.findRfi(c, rfiId);
-      if (!peek) throw notFound('Request for information');
-      const instance = await lockRequest(c, peek.instanceId);
-      const rfi = await repository.findRfi(c, rfiId);
-      const refusal = rfiAnswerRefusal({ rfi, actorUserId: actor.userId, answer, rowVersion });
-      if (refusal) refuse(refusal, 'request for information');
-      if (
-        !(await repository.answerRfi(c, rfiId, {
-          answer: answer.trim(),
-          actorUserId: actor.userId,
-          rowVersion: rfi.rowVersion,
-          at: stamp,
-        }))
-      ) {
-        throw stale('request for information');
-      }
-      await repository.insertAction(c, {
-        instanceId: instance.instanceId,
-        taskId: rfi.taskId,
-        actionCode: 'RFI_ANSWERED',
-        actorUserId: actor.userId,
-        toUserId: rfi.askedByUserId,
-        comment: answer.trim(),
-        at: stamp,
-      });
-      queued.push(
-        ...(await mailer.enqueue(c, {
-          instance,
-          event: 'RFI_ANSWERED',
-          key: `rfi:${rfiId}:answered`,
-          people: {
-            RFI_REQUESTER: [{ userId: rfi.askedByUserId }],
-            ACTOR: [{ userId: actor.userId }],
-            REQUESTER: requesterPeople(instance),
-          },
-          values: {
-            question: rfi.question,
+    const instanceId = await recordingFailures(() =>
+      write(async (c) => {
+        const peek = await repository.findRfi(c, rfiId);
+        if (!peek) throw notFound('Request for information');
+        const instance = await lockRequest(c, peek.instanceId);
+        const rfi = await repository.findRfi(c, rfiId);
+        const refusal = rfiAnswerRefusal({ rfi, actorUserId: actor.userId, answer, rowVersion });
+        if (refusal) refuse(refusal, 'request for information');
+        if (
+          !(await repository.answerRfi(c, rfiId, {
             answer: answer.trim(),
-            actorName: await nameOf(c, actor.userId),
-          },
-        })),
-      );
-      return instance.instanceId;
-    });
+            actorUserId: actor.userId,
+            rowVersion: rfi.rowVersion,
+            at: stamp,
+          }))
+        ) {
+          throw stale('request for information');
+        }
+        await repository.insertAction(c, {
+          instanceId: instance.instanceId,
+          taskId: rfi.taskId,
+          actionCode: 'RFI_ANSWERED',
+          actorUserId: actor.userId,
+          toUserId: rfi.askedByUserId,
+          comment: answer.trim(),
+          at: stamp,
+        });
+        await informForm(c, instance, actor, {
+          open: false,
+          answered: true,
+          askedTo: rfi.askedToUserId,
+          comment: answer,
+        });
+        await notifications.information(c, {
+          instance,
+          rfiId,
+          recipientUserId: rfi.askedByUserId,
+          eventCode: 'INFO_ANSWERED',
+        });
+        queued.push(
+          ...(await mailer.enqueue(c, {
+            instance,
+            event: 'RFI_ANSWERED',
+            key: `rfi:${rfiId}:answered`,
+            people: {
+              RFI_REQUESTER: [{ userId: rfi.askedByUserId }],
+              ACTOR: [{ userId: actor.userId }],
+              REQUESTER: requesterPeople(instance),
+            },
+            values: {
+              question: rfi.question,
+              answer: answer.trim(),
+              actorName: await nameOf(c, actor.userId),
+            },
+          })),
+        );
+        return instance.instanceId;
+      }),
+    );
     await mailer.send(queued);
     return viewDetail(actor, instanceId);
   }
@@ -821,27 +955,30 @@ export function createApprovalsService({
   async function cancelInfo(actor, rfiId, { rowVersion, comment = null }) {
     const stamp = clock().toISOString();
     const asAdmin = await canRecover(actor);
-    const instanceId = await write(async (c) => {
-      const peek = await repository.findRfi(c, rfiId);
-      if (!peek) throw notFound('Request for information');
-      const instance = await lockRequest(c, peek.instanceId);
-      const rfi = await repository.findRfi(c, rfiId);
-      const refusal = rfiCancelRefusal({ rfi, actorUserId: actor.userId, asAdmin, rowVersion });
-      if (refusal) refuse(refusal, 'request for information');
-      if (!(await repository.cancelRfi(c, rfiId, { rowVersion: rfi.rowVersion }))) {
-        throw stale('request for information');
-      }
-      await repository.insertAction(c, {
-        instanceId: instance.instanceId,
-        taskId: rfi.taskId,
-        actionCode: 'RFI_WITHDRAWN',
-        actorUserId: actor.userId,
-        toUserId: rfi.askedToUserId,
-        comment: comment?.trim() || null,
-        at: stamp,
-      });
-      return instance.instanceId;
-    });
+    const instanceId = await recordingFailures(() =>
+      write(async (c) => {
+        const peek = await repository.findRfi(c, rfiId);
+        if (!peek) throw notFound('Request for information');
+        const instance = await lockRequest(c, peek.instanceId);
+        const rfi = await repository.findRfi(c, rfiId);
+        const refusal = rfiCancelRefusal({ rfi, actorUserId: actor.userId, asAdmin, rowVersion });
+        if (refusal) refuse(refusal, 'request for information');
+        if (!(await repository.cancelRfi(c, rfiId, { rowVersion: rfi.rowVersion }))) {
+          throw stale('request for information');
+        }
+        await repository.insertAction(c, {
+          instanceId: instance.instanceId,
+          taskId: rfi.taskId,
+          actionCode: 'RFI_WITHDRAWN',
+          actorUserId: actor.userId,
+          toUserId: rfi.askedToUserId,
+          comment: comment?.trim() || null,
+          at: stamp,
+        });
+        await informForm(c, instance, actor, { open: false, askedTo: rfi.askedToUserId, comment });
+        return instance.instanceId;
+      }),
+    );
     return viewDetail(actor, instanceId);
   }
 
@@ -890,21 +1027,22 @@ export function createApprovalsService({
         const holders = tasks
           .filter((t) => t.status === 'OPEN')
           .map((t) => ({ userId: t.holderUserId }));
-        await repository.closeOpenTasks(c, { instanceId, at: stamp });
-        for (const stage of await repository.listStages(c, instanceId)) {
-          if (stage.status === 'ACTIVE')
-            await repository.updateStage(c, stage.stageId, {
-              status: 'CANCELLED',
-              completedAt: stamp,
-            });
-        }
-        await repository.cancelPendingStages(c, instanceId, stamp);
-        await repository.cancelOpenRfis(c, instanceId);
-        await repository.updateRequest(c, instanceId, {
-          status: outcome.status,
-          currentStageNo: instance.currentStageNo,
-          completedAt: stamp,
-        });
+        const active = (await repository.listStages(c, instanceId)).filter(
+          (stage) => stage.status === 'ACTIVE',
+        );
+        await Promise.all([
+          repository.closeOpenTasks(c, { instanceId, at: stamp }),
+          ...active.map((stage) =>
+            repository.updateStage(c, stage.stageId, { status: 'CANCELLED', completedAt: stamp }),
+          ),
+          repository.cancelPendingStages(c, instanceId, stamp),
+          repository.cancelOpenRfis(c, instanceId),
+          repository.updateRequest(c, instanceId, {
+            status: outcome.status,
+            currentStageNo: instance.currentStageNo,
+            completedAt: stamp,
+          }),
+        ]);
         const history = (entry) => repository.insertAction(c, { instanceId, at: stamp, ...entry });
         await history({
           actionCode: outcome.action,
@@ -912,7 +1050,7 @@ export function createApprovalsService({
           comment: comment.trim(),
           detail: asAdmin && !own ? { byAdministrator: true } : null,
         });
-        await applyStatus(c, instance, outcome.status, actor.userId);
+        await applyStatus(c, instance, outcome.status, actor, comment);
         await history({
           actionCode: 'STATUS_APPLIED',
           actorUserId: actor.userId,

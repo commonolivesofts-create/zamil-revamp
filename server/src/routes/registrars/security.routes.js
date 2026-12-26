@@ -1,4 +1,4 @@
-import { POOLS, withConnection } from '../../database/oracle.js';
+import { POOLS, withConnection, withTransaction } from '../../database/oracle.js';
 import { createAuthenticate } from '../../middleware/authenticate.js';
 import { createAuthorize } from '../../middleware/authorize.js';
 import { createAuthorizationService } from '../../modules/access-control/authorization.service.js';
@@ -24,7 +24,7 @@ import { createUsersService } from '../../modules/users/user-management/users.se
  * shared security primitives needed by downstream domain registrars.
  */
 export function registerSecurityRoutes(router, appConfig, deps = {}) {
-  const db = deps.db ?? {};
+  const db = deps.db ?? { withConnection, withTransaction };
   // Mandatory administrator MFA (default true). false only under the local-development or explicit
   // APP_ENV=Test exception validated by config/index.js; every service applies the same policy.
   const adminMfaRequired = appConfig.auth.adminMfaRequired !== false;

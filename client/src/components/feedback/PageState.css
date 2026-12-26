@@ -1,12 +1,13 @@
-/* Scoped interim state UI. Replace its presentation during the Orvexa visual integration. */
+/* Theme tokens, so the screen follows light, dark and green. The fallbacks cover start-up, before
+   the theme styles are there. */
 .zrv-page-state {
   min-height: 100vh;
   display: grid;
   place-items: center;
   box-sizing: border-box;
   padding: 32px 20px;
-  background: #f8fafc;
-  color: #172033;
+  background: var(--bg, #f8fafc);
+  color: var(--text, #172033);
   font-family: inherit;
   text-align: center;
 }
@@ -47,7 +48,7 @@
 
 .zrv-page-state__description {
   margin: 14px 0 0;
-  color: #526073;
+  color: var(--muted, #526073);
   font-size: 15px;
   line-height: 1.65;
 }
@@ -57,8 +58,8 @@
   width: 28px;
   height: 28px;
   margin-bottom: 22px;
-  border: 3px solid #dbe3ed;
-  border-top-color: #334155;
+  border: 3px solid var(--line-strong, #dbe3ed);
+  border-top-color: var(--text, #334155);
   border-radius: 50%;
   animation: zrv-page-state-spin 0.8s linear infinite;
 }
@@ -72,8 +73,8 @@
   padding: 10px 16px;
   border: 0;
   border-radius: 8px;
-  background: #172033;
-  color: #fff;
+  background: var(--text, #172033);
+  color: var(--surface-solid, #fff);
   font: inherit;
   cursor: pointer;
 }
@@ -88,8 +89,8 @@
   width: 18px;
   height: 18px;
   margin: auto;
-  border-color: rgb(255 255 255 / 40%);
-  border-top-color: #fff;
+  border-color: color-mix(in srgb, currentcolor 40%, transparent);
+  border-top-color: currentcolor;
 }
 
 .zrv-page-state__action + .zrv-page-state__action {
@@ -102,7 +103,7 @@ a.zrv-page-state__action {
 }
 
 .zrv-page-state__action:focus-visible {
-  outline: 3px solid #64748b;
+  outline: 3px solid var(--primary, #64748b);
   outline-offset: 3px;
 }
 

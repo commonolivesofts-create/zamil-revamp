@@ -1,4 +1,4 @@
-# Guide 23 — Quality & Technical workflows in V2
+# Guide 27 — Quality & Technical workflows in V2
 
 This guide configures the three Quality & Technical approvals: **New Tool Trial Request**, **Trial Request Form** and **Validation Request Form**. The setup flow is the usual one: **Register → Map data → Emails → Workflow → Go live** (Guides [1](01-REGISTER-A-FORM.md), [2](02-MAP-FORM-DATA.md), [4](04-EMAILS-AND-APPROVERS.md), [3](03-DESIGN-A-WORKFLOW.md), [6](06-SIMULATE-AND-PUBLISH.md), [8](08-FORM-INTEGRATION.md)).
 

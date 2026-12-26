@@ -53,7 +53,7 @@ export function RequisitionDetails({ row, onChanged }) {
     <ResourceState
       resource={record}
       label="requisition details"
-      empty="No saved requisition details are available."
+      notFound="No saved requisition details are available."
       isEmpty={() => false}
     >
       {(detail) => {

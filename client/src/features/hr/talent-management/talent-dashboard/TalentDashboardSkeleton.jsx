@@ -1,4 +1,3 @@
-
 import '@/styles/HrDashboardSkeleton.css'
 
 function Block({ width, height, className = '' }) {
@@ -19,21 +18,13 @@ function HeaderSkeleton() {
       <div className="td-masthead__tools">
         <div className="td-years">
           {Array.from({ length: 5 }, (_, index) => (
-            <Block
-              key={index}
-              width="54px"
-              height="30px"
-            />
+            <Block key={index} width="54px" height="30px" />
           ))}
         </div>
 
         <Block width="36px" height="36px" />
 
-        <Block
-          width="144px"
-          height="37px"
-          className="zrv-hds-pill"
-        />
+        <Block width="144px" height="37px" className="zrv-hds-pill" />
       </div>
     </div>
   )
@@ -67,13 +58,9 @@ function IndexSkeleton() {
   return (
     <div className="td-index">
       <div className="td-index__dial">
-        <svg
-          viewBox="0 0 220 124"
-          aria-hidden="true"
-        >
+        <svg viewBox="0 0 220 124" aria-hidden="true">
           {Array.from({ length: 21 }, (_, index) => {
-            const angle =
-              Math.PI - (index / 20) * Math.PI
+            const angle = Math.PI - (index / 20) * Math.PI
 
             const inner = index % 5 ? 99 : 95
 
@@ -89,10 +76,7 @@ function IndexSkeleton() {
             )
           })}
 
-          <path
-            d="M20 112 A90 90 0 0 1 200 112"
-            className="td-index__track"
-          />
+          <path d="M20 112 A90 90 0 0 1 200 112" className="td-index__track" />
         </svg>
 
         <div className="td-index__score">
@@ -107,11 +91,7 @@ function IndexSkeleton() {
       <ul className="td-index__parts">
         {Array.from({ length: 6 }, (_, index) => (
           <li key={index}>
-            <Block
-              width="8px"
-              height="8px"
-              className="zrv-hds-circle"
-            />
+            <Block width="8px" height="8px" className="zrv-hds-circle" />
 
             <Block width="110px" height="10px" />
 
@@ -128,10 +108,7 @@ function IndexSkeleton() {
 function MastheadSkeleton() {
   return (
     <header className="td-masthead">
-      <div
-        className="td-masthead__glow"
-        aria-hidden="true"
-      >
+      <div className="td-masthead__glow" aria-hidden="true">
         <i />
         <i />
         <i />
@@ -142,11 +119,7 @@ function MastheadSkeleton() {
       <div className="td-masthead__hero">
         <div className="td-masthead__intro">
           <h1>
-            <Block
-              width="350px"
-              height="48px"
-              className="zrv-hds-title"
-            />
+            <Block width="350px" height="48px" className="zrv-hds-title" />
           </h1>
 
           <p>
@@ -156,11 +129,7 @@ function MastheadSkeleton() {
           <PulseSkeleton />
 
           <div className="td-masthead__stamp">
-            <Block
-              width="9px"
-              height="9px"
-              className="zrv-hds-circle"
-            />
+            <Block width="9px" height="9px" className="zrv-hds-circle" />
 
             <Block width="90px" height="11px" />
           </div>
@@ -213,15 +182,9 @@ function LowerPanelsSkeleton() {
           <Block width="100px" height="42px" />
 
           <div className="zrv-hds-chart">
-            {[30, 50, 42, 70, 65, 85].map(
-              (height, index) => (
-                <Block
-                  key={index}
-                  width="100%"
-                  height={`${height}%`}
-                />
-              ),
-            )}
+            {[30, 50, 42, 70, 65, 85].map((height, index) => (
+              <Block key={index} width="100%" height={`${height}%`} />
+            ))}
           </div>
         </section>
       </div>

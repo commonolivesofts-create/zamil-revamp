@@ -128,6 +128,8 @@ export const EMPLOYEE_COLUMNS_SQL = `
   e.job_title,
   e.department,
   e.current_emp_flag,
+  TO_CHAR(e.date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
+  TO_CHAR(e.joining_date, 'YYYY-MM-DD') AS joining_date,
   ${terminationStatusSql('e.termination_date')} AS termination_status,
   (SELECT COUNT(*) FROM xx_digi_emp_master d WHERE d.employee_number = e.employee_number)
     AS employee_row_count`;
@@ -140,6 +142,8 @@ export function mapEmployee(row) {
     jobTitle: row.JOB_TITLE,
     department: row.DEPARTMENT,
     currentEmployeeFlag: row.CURRENT_EMP_FLAG,
+    dateOfBirth: row.DATE_OF_BIRTH ?? null,
+    joiningDate: row.JOINING_DATE ?? null,
     terminationStatus: row.TERMINATION_STATUS,
     employeeRowCount: row.EMPLOYEE_ROW_COUNT,
   };

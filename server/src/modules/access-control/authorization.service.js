@@ -97,11 +97,16 @@ export function createAuthorizationService({
       );
     },
 
-    /** Every effective permission of a user. */
-    effectivePermissions(userId) {
-      return withConnection(POOLS.LOW, (connection) =>
-        repository.listEffectivePermissions(connection, userId),
-      );
+    /** Every effective permission of a user (`connection`: see holds()). */
+    effectivePermissions(userId, { connection } = {}) {
+      const query = (c) => repository.listEffectivePermissions(c, userId);
+      return connection ? query(connection) : withConnection(POOLS.LOW, query);
+    },
+
+    /** Who holds each permission `MODULE.RESOURCE:ACTION`, and for which business units. */
+    permissionHolders(keys, { connection } = {}) {
+      const query = (c) => repository.listPermissionHolders(c, keys);
+      return connection ? query(connection) : withConnection(POOLS.LOW, query);
     },
   };
 }

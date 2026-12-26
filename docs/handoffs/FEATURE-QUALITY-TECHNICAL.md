@@ -47,7 +47,7 @@
 | New | `server/database-changes/20261224_quality_technical/` | Database scripts |
 | Modified | `workflow-manager-v2/integration/formHandlers.js`, `runtime/approvals.service.js` | Optional `beforeDecision` check |
 | Modified | `server/tests/wf2-approvals.test.js`, `tests/helpers/wf2Live.js` | Its tests |
-| New | `docs/workflow-manager-v2/guides/23-QUALITY-TECHNICAL-WORKFLOWS.md` | Approval set-up guide |
+| New | `docs/workflow-manager-v2/guides/27-QUALITY-TECHNICAL-WORKFLOWS.md` | Approval set-up guide |
 
 ## 5. Frontend routes and navigation
 
@@ -98,7 +98,7 @@ scripts because `db:rbac-register` refuses while the catalogue has six older con
 this module).
 
 Approvals run in Workflow Manager V2. Set-up, routes and differences from CI3:
-[Guide 23](../workflow-manager-v2/guides/23-QUALITY-TECHNICAL-WORKFLOWS.md).
+[Guide 27](../workflow-manager-v2/guides/27-QUALITY-TECHNICAL-WORKFLOWS.md).
 
 | Step on TEST | State on 2026-12-24 |
 |---|---|

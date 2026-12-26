@@ -16,7 +16,10 @@ import {
   yearRange,
   yearsUpTo,
 } from '../src/features/hr/talent-management/talent-dashboard/talentDashboardModel.js'
-import { createTrainingHubClient } from '../src/features/hr/talent-management/talent-dashboard/trainingHubClient.js'
+import {
+  createMergedTrainingHubClient,
+  createTrainingHubClient,
+} from '../src/features/hr/talent-management/talent-dashboard/trainingHubClient.js'
 import { TRAINING_HUB_PROXY_PATH, trainingHubProxy } from '../vite.config.js'
 import { findAppRoute } from '../src/config/appNavigation.js'
 
@@ -246,13 +249,20 @@ test('page: routed and switched with appraisals, every area gated by its own pag
   ]) {
     assert.ok(page.includes(path), path)
   }
+  // The cards open the merged module's pages, or the standalone hub's while it is the rollback.
+  const source = await read('features/hr/talent-management/talent-dashboard/trainingHubSource.js')
+  assert.match(source, /isFeatureEnabled\(\{ env: 'VITE_FEATURE_TRAINING_HUB_MODULE' \}\)/)
   for (const id of [
     'training-hub-job-skill-matrix',
     'training-hub-catalog',
     'training-hub-team-skills',
+    'th-jsm',
+    'th-catalog',
+    'th-team',
   ]) {
-    assert.ok(page.includes(`'${id}'`), id)
+    assert.ok(source.includes(`'${id}'`), id)
   }
+  assert.match(page, /HUB_SOURCE/)
   assert.match(page, /canAccessRoute\(findAppRoute\(path\), permissions\)/)
   assert.match(page, /useResource\(key\('hub', usesHub\)/, 'one TrainingHub load, only when used')
   assert.match(page, /hubFailed/, 'a TrainingHub failure leaves the Zamil figures')
@@ -417,4 +427,32 @@ test('cachedTalentLoad: reuses within active window and reloads on refresh, expi
   assert.deepEqual(await cachedTalentLoad('k-err', 100, async () => ({ ok: ++failCalls }), opts), {
     ok: 2,
   })
+})
+
+test('merged TrainingHub client: same interface over the in-app module, no sign-in step', async () => {
+  const calls = []
+  const fail = (status) => Object.assign(new Error('x'), { status })
+  const service = {
+    me: async () => (calls.push('me'), { personId: 7, hasTeam: true }),
+    catalog: async (filter) => (calls.push(['catalog', filter]), []),
+    matrix: async () => {
+      throw fail(403)
+    },
+    team: async () => {
+      throw fail(503)
+    },
+  }
+  const hub = createMergedTrainingHubClient(service)
+  assert.deepEqual(await hub.connect(), { personId: 7, hasTeam: true })
+  assert.deepEqual(await hub.catalog('2026-12-23'), [])
+  assert.deepEqual(calls, ['me', ['catalog', { from: '2026-12-23' }]])
+  assert.equal(await hub.matrix(), null, 'an area the user may not open is null')
+  await assert.rejects(hub.team(), { status: 503 }, 'server failures pass through unchanged')
+
+  const unlinked = createMergedTrainingHubClient({
+    me: async () => {
+      throw fail(403)
+    },
+  })
+  await assert.rejects(unlinked.connect(), { code: 'NOT_LINKED', status: 403 })
 })

@@ -46,6 +46,7 @@ import { publicationActions } from '../wf2MappingModel.js'
 import { PATHS, WF2, suggestCode, codeProblem } from '../wf2Model.js'
 import { wf2Service } from '../wf2Service.js'
 import '@/styles/workflow-manager-v2.css'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 // Only the Review step shows it; its chunk is preloaded when that tab is hovered or focused.
 const loadWhoApproves = () => import('../designer/WhoApproves.jsx')
@@ -403,7 +404,7 @@ export default function Wf2WorkflowPage() {
               />
             ) : (
               <Panel>
-                <p className="zrv-admin-state">This workflow has no versions.</p>
+                <EmptyState icon="history" title="This workflow has no versions" />
               </Panel>
             )}
             {copy && (

@@ -5,7 +5,10 @@ import usePermissions from '@/features/access/usePermissions.js'
 import { canAccessRoute, findAppRoute, navigationEntries } from '@/config/appNavigation.js'
 import { useResource } from '@/features/security-administration/useAdminData.js'
 import { hrEmployeeServices } from '@/features/hr/employee-services/shared/hrEmployeeServicesService.js'
-import { rewardDemo, rewardService } from '@/features/hr/talent-management/reward-nomination/rewardService.js'
+import {
+  rewardDemo,
+  rewardService,
+} from '@/features/hr/talent-management/reward-nomination/rewardService.js'
 import { businessToday } from '@/features/hr/recruitment/shared/hrFormat.js'
 import { dashboardCounter } from '@/features/hr/recruitment/recruitment-dashboard/dashboardModel.js'
 import { TALENT_DASHBOARD_TEXT as T } from './talentDashboardText.js'
@@ -22,7 +25,7 @@ import {
   yearRange,
   yearsUpTo,
 } from './talentDashboardModel.js'
-import { trainingHub } from './trainingHubClient.js'
+import { HUB_SOURCE } from './trainingHubSource.js'
 import { getApiUnavailableError } from '@/services/api/apiEvents.js'
 import { isGlobalDataLoadFailure } from '@/services/api/apiClient.js'
 import GlobalErrorScreen from '@/components/feedback/GlobalErrorScreen.jsx'
@@ -49,12 +52,9 @@ import '@/styles/hr-talent-dashboard.css'
 const APPRAISAL_FORM = '/hr/performance/appraisal'
 const APPRAISAL_REPORT = '/hr/performance/appraisal/report'
 const REWARD_REPORT = '/hr/talent-management/reward-nomination/report'
-// The TrainingHub pages of Talent Management (registry external entries).
-const HUB_ENTRIES = Object.freeze({
-  matrix: 'training-hub-job-skill-matrix',
-  catalog: 'training-hub-catalog',
-  team: 'training-hub-team-skills',
-})
+// The TrainingHub pages the cards open: the merged module's routes, or the standalone hub's
+// external entries (trainingHubSource.js picks by VITE_FEATURE_TRAINING_HUB_MODULE).
+const { client: trainingHub, entries: HUB_ENTRIES, internal: HUB_INTERNAL } = HUB_SOURCE
 // Each area's figures in one counts request per render (`counts`); `total` is the
 // one-row-page fallback (the reward demo adapter has no counts route).
 const SOURCES = Object.freeze({
@@ -102,7 +102,8 @@ export default function TalentDashboardPage() {
   const hubHref = Object.fromEntries(
     Object.entries(HUB_ENTRIES).map(([key, id]) => {
       const entry = navigationEntries.find((item) => item.id === id)
-      return [key, entry?.implemented && canAccessRoute(entry, permissions) ? entry.href : null]
+      const target = HUB_INTERNAL ? entry?.path : entry?.href
+      return [key, entry?.implemented && canAccessRoute(entry, permissions) ? target : null]
     }),
   )
   const can = {
@@ -113,6 +114,9 @@ export default function TalentDashboardPage() {
     team: Boolean(hubHref.team),
   }
   const usesHub = can.matrix || can.catalog || can.team
+  // Link props for a TrainingHub page: an in-app route, or the standalone hub in a new tab.
+  const hubLink = (area) =>
+    hubHref[area] ? (HUB_INTERNAL ? { to: hubHref[area] } : { href: hubHref[area] }) : {}
   const anything = Object.values(can).some(Boolean)
 
   const keep = { keepPreviousData: true }
@@ -213,11 +217,8 @@ export default function TalentDashboardPage() {
   )
 
   const resources = [appraisals, team, rewards, hub, appraisalTrend, rewardTrend]
-  const initialLoading =
-    anything && resources.some((resource) => resource.status === 'loading')
-  const busy = resources.some(
-    (resource) => resource.status === 'loading' || resource.refreshing,
-  )
+  const initialLoading = anything && resources.some((resource) => resource.status === 'loading')
+  const busy = resources.some((resource) => resource.status === 'loading' || resource.refreshing)
   const refresh = () =>
     setRefreshed((current) => {
       const { at, count } = dashboardCounter('talent', SOURCES, { fresh: true })
@@ -312,28 +313,37 @@ export default function TalentDashboardPage() {
     shows('matrix') && {
       key: 'profilesPending',
       area: 'matrix',
-      href: hubHref.matrix,
+      ...hubLink('matrix'),
+      hub: true,
       count: mx?.pending,
     },
     shows('matrix') && {
       key: 'profilesReturned',
       area: 'matrix',
-      href: hubHref.matrix,
+      ...hubLink('matrix'),
+      hub: true,
       count: mx?.returned,
     },
     shows('catalog') && {
       key: 'sessionsSoon',
       area: 'catalog',
-      href: hubHref.catalog,
+      ...hubLink('catalog'),
+      hub: true,
       count: ct?.soon,
     },
-    shows('team') && { key: 'criticalGaps', area: 'team', href: hubHref.team, count: tm?.atRisk },
+    shows('team') && {
+      key: 'criticalGaps',
+      area: 'team',
+      ...hubLink('team'),
+      hub: true,
+      count: tm?.atRisk,
+    },
   ]
     .filter(Boolean)
     .map((item) => ({
       ...item,
       label: A[item.key],
-      count: hubFailed && item.href ? 0 : item.count,
+      count: hubFailed && item.hub ? 0 : item.count,
     }))
 
   const trendLabels =
@@ -343,6 +353,7 @@ export default function TalentDashboardPage() {
   const canCreate = opens(APPRAISAL_FORM)
   const firstHubHref = hubHref.catalog ?? hubHref.matrix ?? hubHref.team
   const signedOut = hub.error?.code === 'SIGNED_OUT'
+  const notLinked = hub.error?.code === 'NOT_LINKED'
   const failed = [appraisals, rewards, appraisalTrend, rewardTrend].filter(
     (resource) => resource.status === 'error',
   )
@@ -505,20 +516,31 @@ export default function TalentDashboardPage() {
               </button>
             </div>
           ) : null}
-          {hubFailed && (signedOut || !getApiUnavailableError()) ? (
+          {hubFailed && notLinked ? (
+            <div className="td-notice" role="status">
+              <OrvexaIcon name="graduation-cap" size={18} />
+              <p>{T.hub.notLinked}</p>
+            </div>
+          ) : hubFailed && (signedOut || !getApiUnavailableError()) ? (
             <div className="td-notice" role="alert">
               <OrvexaIcon name="plug-zap" size={18} />
               <p>{signedOut ? T.hub.signedOut : T.hub.unavailable}</p>
               <button type="button" onClick={hub.reload}>
                 {T.hub.retry}
               </button>
-              {firstHubHref && (
-                <a href={firstHubHref} target="_blank" rel="noopener noreferrer">
-                  {T.hub.open}
-                  <OrvexaIcon name="arrow-up-right" size={14} />
-                  <span className="td-sr"> {U.opensNewTab}</span>
-                </a>
-              )}
+              {firstHubHref &&
+                (HUB_INTERNAL ? (
+                  <Link to={firstHubHref}>
+                    {T.hub.open}
+                    <OrvexaIcon name="arrow-right" size={14} />
+                  </Link>
+                ) : (
+                  <a href={firstHubHref} target="_blank" rel="noopener noreferrer">
+                    {T.hub.open}
+                    <OrvexaIcon name="arrow-up-right" size={14} />
+                    <span className="td-sr"> {U.opensNewTab}</span>
+                  </a>
+                ))}
             </div>
           ) : null}
 
@@ -637,7 +659,7 @@ export default function TalentDashboardPage() {
                 icon="grid-3x3"
                 title={U.areas.skills}
                 hint={U.areas.skillsHint}
-                href={hubHref.matrix}
+                {...hubLink('matrix')}
                 className="td-span-4"
               >
                 <div className="td-headline">
@@ -669,7 +691,7 @@ export default function TalentDashboardPage() {
                 icon="book-open"
                 title={U.areas.training}
                 hint={U.areas.trainingHint}
-                href={hubHref.catalog}
+                {...hubLink('catalog')}
                 className="td-span-4"
                 badge={
                   ct?.full > 0 && (
@@ -738,7 +760,7 @@ export default function TalentDashboardPage() {
                 icon="users"
                 title={U.areas.team}
                 hint={U.areas.teamHint}
-                href={hubHref.team}
+                {...hubLink('team')}
                 className="td-span-4"
                 badge={
                   typeof readiness === 'number' &&

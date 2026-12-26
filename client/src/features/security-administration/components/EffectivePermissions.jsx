@@ -1,3 +1,4 @@
+import { describeBusinessUnits } from '../adminModel.js'
 import { groupPermissions } from '../permissionPresentation.js'
 import { securityAdminService } from '../securityAdminService.js'
 import { useResource } from '../useAdminData.js'
@@ -51,6 +52,9 @@ export default function EffectivePermissions({ userId, version }) {
                           >
                             {item.actionCode}
                             {!item.viaRole && item.viaOverride && <small> · override</small>}
+                            {item.businessUnits && (
+                              <small> · {describeBusinessUnits(item.businessUnits)} only</small>
+                            )}
                           </span>
                         ))}
                       </span>

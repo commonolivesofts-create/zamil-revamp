@@ -16,7 +16,8 @@ import { resolveExternalHref } from './externalDestinations.js'
 // `permission`: required effective permission `MODULE.RESOURCE:ACTION` (none =
 // any signed-in user). `alsoRequires`: further permissions the page needs to
 // work at all (the account and role pickers read lists guarded by another
-// permission). `requiresMfa`: the backend also requires an MFA-verified session
+// permission). `anyOf`: at least one of these is needed as well. `listedWhen`: who sees the entry
+// listed; it never decides access (isListed below). `requiresMfa`: the backend also requires an MFA-verified session
 // (every SECURITY_ADMINISTRATION permission). `nav: false`: a detail page
 // reached from another page (path parameters); guarded like any page but never
 // listed in the sidebar or command palette. `implemented: false`: an approved
@@ -31,6 +32,8 @@ import { resolveExternalHref } from './externalDestinations.js'
 // by that public build-time variable: 'true' shows them, 'false' hides them,
 // and when it is unset they show only in development builds. A switched-off
 // entry is not implemented: never routed, listed or searchable.
+// External entries with `replacedBy: { env: 'VITE_FEATURE_<NAME>' }` are hidden
+// (not implemented) while that in-app module is switched on.
 // `import.meta.env` is absent under plain Node, which the native tests use.
 const buildEnv = import.meta.env ?? {}
 
@@ -54,8 +57,14 @@ export function resolveNavigationEntries(entries, env = buildEnv) {
         return Object.freeze(switchedOff)
       }
       const href = resolveExternalHref(entry.href, env)
-      const resolved = { ...entry, href, implemented: entry.implemented && href !== null }
-      if (entry.order !== undefined) Object.defineProperty(resolved, 'order', { value: entry.order })
+      const replaced = Boolean(entry.replacedBy) && isFeatureEnabled(entry.replacedBy, env)
+      const resolved = {
+        ...entry,
+        href,
+        implemented: entry.implemented && href !== null && !replaced,
+      }
+      if (entry.order !== undefined)
+        Object.defineProperty(resolved, 'order', { value: entry.order })
       return Object.freeze(resolved)
     }),
   )
@@ -118,6 +127,7 @@ export function routeAccess(route, access) {
   if (access?.status !== 'ready' || typeof access.has !== 'function') return 'denied'
   if (![route.permission, ...(route.alsoRequires || [])].every((key) => access.has(key) === true))
     return 'denied'
+  if (route.anyOf && !route.anyOf.some((key) => access.has(key) === true)) return 'denied'
   // The MFA condition mirrors the backend: waived only when the server reports the
   // local-development exception (adminMfaRequired === false); the session is still unverified.
   if (route.requiresMfa && access.mfaVerified !== true && access.adminMfaRequired !== false)
@@ -126,6 +136,16 @@ export function routeAccess(route, access) {
 }
 
 export const canAccessRoute = (route, access) => routeAccess(route, access) === 'allowed'
+
+// Whether an entry the user may open is also listed for them (`listedWhen`). `access.facts` holds
+// what is known about the user (config/navigationFacts.js); an unknown fact keeps the entry listed,
+// so nobody misses a page because something has not loaded.
+export function isListed(route, access) {
+  const rule = route.listedWhen
+  if (!rule) return true
+  if (rule.anyOf.some((key) => access?.has?.(key) === true)) return true
+  return rule.facts.some((name) => access?.facts?.[name] !== false)
+}
 
 // Sidebar sections containing only listed entries (internal routes and
 // resolved external destinations) the user may open; empty sections are
@@ -136,7 +156,10 @@ export function authorizedNavigation(access, routes = navigationEntries) {
       ...section,
       items: routes.filter(
         (route) =>
-          route.section === section.id && route.nav !== false && canAccessRoute(route, access),
+          route.section === section.id &&
+          route.nav !== false &&
+          canAccessRoute(route, access) &&
+          isListed(route, access),
       ),
     }))
     .filter((section) => section.items.length)

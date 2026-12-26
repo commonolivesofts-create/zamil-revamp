@@ -200,6 +200,27 @@ export const SurveyResponsesPage = lazy(
 export const SalaryCertificatePage = lazy(
   () => import('@/features/hr/letters/salary-certificate/SalaryCertificatePage.jsx'),
 )
+export const MaterialDisposalRecordPage = lazy(
+  () => import('@/features/production-planning/MaterialDisposalRecordPage.jsx'),
+)
+export const MaterialDisposalReportPage = lazy(
+  () => import('@/features/production-planning/MaterialDisposalReportPage.jsx'),
+)
+export const MaterialRecycleRecordPage = lazy(
+  () => import('@/features/production-planning/MaterialRecycleRecordPage.jsx'),
+)
+export const MaterialRecycleReportPage = lazy(
+  () => import('@/features/production-planning/MaterialRecycleReportPage.jsx'),
+)
+export const OvertimeRequisitionRecordPage = lazy(
+  () => import('@/features/production-planning/overtime/OvertimeRecordPage.jsx'),
+)
+export const OvertimeRequisitionReportPage = lazy(
+  () => import('@/features/production-planning/overtime/OvertimeReportPage.jsx'),
+)
+export const OvertimeRegisterPage = lazy(
+  () => import('@/features/production-planning/OvertimeRegisterPage.jsx'),
+)
 export const SalaryCertificateReportPage = lazy(
   () => import('@/features/hr/letters/salary-certificate/SalaryCertificateReportPage.jsx'),
 )
@@ -366,3 +387,126 @@ export function RouteContentErrorBoundary() {
   }
   return <GlobalErrorScreen inline onRetry={retry} />
 }
+// Attendance (merged module; routes exist only while VITE_FEATURE_ATTENDANCE_MODULE is on).
+export const AttDashboardPage = lazy(
+  () => import('@/features/attendance/pages/AttDashboardPage.jsx'),
+)
+export const AttEmployeesPage = lazy(
+  () => import('@/features/attendance/pages/AttEmployeesPage.jsx'),
+)
+export const AttAbsencePage = lazy(() => import('@/features/attendance/pages/AttAbsencePage.jsx'))
+export const AttTimesheetPage = lazy(
+  () => import('@/features/attendance/pages/AttTimesheetPage.jsx'),
+)
+export const AttAlertsPage = lazy(() => import('@/features/attendance/pages/AttAlertsPage.jsx'))
+export const AttLeaveRequestsPage = lazy(
+  () => import('@/features/attendance/pages/AttLeaveRequestsPage.jsx'),
+)
+export const AttManagerPage = lazy(() => import('@/features/attendance/pages/AttManagerPage.jsx'))
+export const AttDailyAttendancePage = lazy(
+  () => import('@/features/attendance/pages/AttDailyAttendancePage.jsx'),
+)
+export const AttAttendanceCardPage = lazy(
+  () => import('@/features/attendance/pages/AttAttendanceCardPage.jsx'),
+)
+export const AttPayrollFilePage = lazy(
+  () => import('@/features/attendance/pages/AttPayrollFilePage.jsx'),
+)
+export const AttInterfacePage = lazy(
+  () => import('@/features/attendance/pages/AttInterfacePage.jsx'),
+)
+export const AttFunctionFeaturePage = lazy(
+  () => import('@/features/attendance/pages/AttFunctionFeaturePage.jsx'),
+)
+export const AttShiftsPage = lazy(() => import('@/features/attendance/pages/AttShiftsPage.jsx'))
+export const AttSubShiftsPage = lazy(
+  () => import('@/features/attendance/pages/AttSubShiftsPage.jsx'),
+)
+export const AttShiftWeekPage = lazy(
+  () => import('@/features/attendance/pages/AttShiftWeekPage.jsx'),
+)
+export const AttTimetablePage = lazy(
+  () => import('@/features/attendance/pages/AttTimetablePage.jsx'),
+)
+export const AttOccasionsPage = lazy(
+  () => import('@/features/attendance/pages/AttOccasionsPage.jsx'),
+)
+export const AttContractorsPage = lazy(
+  () => import('@/features/attendance/pages/AttContractorsPage.jsx'),
+)
+export const AttContractorEmployeesPage = lazy(
+  () => import('@/features/attendance/pages/AttContractorEmployeesPage.jsx'),
+)
+export const AttContractorSummaryPage = lazy(
+  () => import('@/features/attendance/pages/AttContractorSummaryPage.jsx'),
+)
+// Training Hub (merged module; routes exist only while VITE_FEATURE_TRAINING_HUB_MODULE is on).
+export const ThDashboardPage = lazy(
+  () => import('@/features/training-hub/pages/ThDashboardPage.jsx'),
+)
+export const ThCatalogPage = lazy(() => import('@/features/training-hub/pages/ThCatalogPage.jsx'))
+export const ThCalendarPage = lazy(() => import('@/features/training-hub/pages/ThCalendarPage.jsx'))
+export const ThRequestsPage = lazy(() => import('@/features/training-hub/pages/ThRequestsPage.jsx'))
+export const ThNewRequestPage = lazy(
+  () => import('@/features/training-hub/pages/ThNewRequestPage.jsx'),
+)
+export const ThRequestDetailPage = lazy(
+  () => import('@/features/training-hub/pages/ThRequestDetailPage.jsx'),
+)
+export const ThSkillsPage = lazy(() => import('@/features/training-hub/pages/ThSkillsPage.jsx'))
+export const ThAssessmentsPage = lazy(
+  () => import('@/features/training-hub/pages/ThAssessmentsPage.jsx'),
+)
+export const ThApprovalsPage = lazy(
+  () => import('@/features/training-hub/pages/ThApprovalsPage.jsx'),
+)
+export const ThTeamPage = lazy(() => import('@/features/training-hub/pages/ThTeamPage.jsx'))
+export const ThJsmPage = lazy(() => import('@/features/training-hub/pages/ThJsmPage.jsx'))
+export const ThAttendancePage = lazy(
+  () => import('@/features/training-hub/pages/ThAttendancePage.jsx'),
+)
+export const ThExamsPage = lazy(() => import('@/features/training-hub/pages/ThExamsPage.jsx'))
+export const ThSessionsPage = lazy(() => import('@/features/training-hub/pages/ThSessionsPage.jsx'))
+export const ThSetupPage = lazy(() => import('@/features/training-hub/pages/ThSetupPage.jsx'))
+export const ThReportsPage = lazy(() => import('@/features/training-hub/pages/ThReportsPage.jsx'))
+export const ThAuditPage = lazy(() => import('@/features/training-hub/pages/ThAuditPage.jsx'))
+// Expense Hub (merged module; routes exist only while VITE_FEATURE_EXPENSE_HUB_MODULE is on).
+export const EhHomePage = lazy(() => import('@/features/expense-hub/pages/EhHomePage.jsx'))
+export const EhExpensesPage = lazy(() => import('@/features/expense-hub/pages/EhExpensesPage.jsx'))
+export const EhExpenseEntryPage = lazy(
+  () => import('@/features/expense-hub/pages/EhExpenseEntryPage.jsx'),
+)
+export const EhReportsPage = lazy(() => import('@/features/expense-hub/pages/EhReportsPage.jsx'))
+export const EhReportPage = lazy(() => import('@/features/expense-hub/pages/EhReportPage.jsx'))
+export const EhStatusPage = lazy(() => import('@/features/expense-hub/pages/EhStatusPage.jsx'))
+export const EhApprovalsPage = lazy(
+  () => import('@/features/expense-hub/pages/EhApprovalsPage.jsx'),
+)
+export const EhAuditPage = lazy(() => import('@/features/expense-hub/pages/EhAuditPage.jsx'))
+export const EhAuditReportPage = lazy(
+  () => import('@/features/expense-hub/pages/EhAuditReportPage.jsx'),
+)
+export const EhPayablesPage = lazy(() => import('@/features/expense-hub/pages/EhPayablesPage.jsx'))
+export const EhQuickPaysPage = lazy(
+  () => import('@/features/expense-hub/pages/EhQuickPaysPage.jsx'),
+)
+export const EhReadinessPage = lazy(
+  () => import('@/features/expense-hub/pages/EhReadinessPage.jsx'),
+)
+export const EhExpenseTypesPage = lazy(
+  () => import('@/features/expense-hub/pages/setup/EhExpenseTypesPage.jsx'),
+)
+export const EhOptionsPage = lazy(
+  () => import('@/features/expense-hub/pages/setup/EhOptionsPage.jsx'),
+)
+export const EhAuditRulesPage = lazy(
+  () => import('@/features/expense-hub/pages/setup/EhAuditRulesPage.jsx'),
+)
+export const EhSetupHistoryPage = lazy(
+  () => import('@/features/expense-hub/pages/setup/EhSetupHistoryPage.jsx'),
+)
+export const EhIntegrationsPage = lazy(
+  () => import('@/features/expense-hub/pages/EhIntegrationsPage.jsx'),
+)
+export const EhMailPage = lazy(() => import('@/features/expense-hub/pages/dev/EhMailPage.jsx'))
+export const EhFusionPage = lazy(() => import('@/features/expense-hub/pages/dev/EhFusionPage.jsx'))

@@ -4,6 +4,7 @@ import { grantablePermissions } from '../adminModel.js'
 import { securityAdminService } from '../securityAdminService.js'
 import { useResource } from '../useAdminData.js'
 import { Field, ResourceState } from './AdminUi.jsx'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 const SHOWN = 50
 
@@ -46,9 +47,12 @@ export default function PermissionPicker({
           const options = grantablePermissions(data, { excludeIds, search })
           if (!options.length)
             return (
-              <p className="zrv-admin-state" role="status">
-                No available permission matches.
-              </p>
+              <EmptyState
+                kind="filtered"
+                variant="compact"
+                title="No available permission matches"
+                text="Check the spelling or try a different search."
+              />
             )
           return (
             <fieldset className="zrv-admin-choices zrv-admin-choices--scroll">

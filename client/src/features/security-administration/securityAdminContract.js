@@ -10,6 +10,8 @@ export const ID_PATTERN = /^[1-9][0-9]{0,18}$/
 export const CODE_PATTERN = /^[A-Z][A-Z0-9_]*$/
 export const ACCOUNT_STATUSES = Object.freeze(['PENDING', 'ACTIVE', 'DISABLED'])
 export const OVERRIDE_EFFECTS = Object.freeze(['ALLOW', 'DENY'])
+// The units a role assignment can be limited to (server access-control/businessUnits.js).
+export const BUSINESS_UNITS = Object.freeze(['AAP', 'PKG', 'APP'])
 export const RECOVERY_PURPOSES = Object.freeze(['PASSWORD_RESET', 'MFA_RECOVERY'])
 
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -61,6 +63,10 @@ const list = (value, reader) => {
   check(Array.isArray(value))
   return Object.freeze(value.map(reader))
 }
+
+// The business units an assignment or permission is limited to; null = every unit.
+const businessUnits = (value) =>
+  value === null || value === undefined ? null : list(value, oneOf(BUSINESS_UNITS))
 
 function readPagination(pagination) {
   check(isObject(pagination))
@@ -133,6 +139,7 @@ export function readUserRole(role) {
     roleActive: bool(role.roleActive),
     isActive: bool(role.isActive),
     expiresAt: instant(role.expiresAt),
+    businessUnits: businessUnits(role.businessUnits),
     effective: bool(role.effective),
     createdAt: instant(role.createdAt),
     updatedAt: instant(role.updatedAt),
@@ -253,6 +260,8 @@ export function readRole(role) {
     roleName: text(role.roleName),
     description: text(role.description),
     isActive: bool(role.isActive),
+    // Whether an assignment of this role can be limited to business units.
+    usesBusinessUnits: bool(role.usesBusinessUnits ?? false),
     createdAt: instant(role.createdAt),
     updatedAt: instant(role.updatedAt),
   })
@@ -292,6 +301,7 @@ export function readRoleAssigned(data) {
     userId: id(data.userId),
     roleId: id(data.roleId),
     expiresAt: instant(data.expiresAt),
+    businessUnits: businessUnits(data.businessUnits),
   })
 }
 
@@ -431,7 +441,11 @@ export function readEffectivePermissions(data) {
   return Object.freeze(
     data.map((entry) => {
       check(isObject(entry))
-      return Object.freeze({ permissionId: id(entry.permissionId), ...readPermission(entry) })
+      return Object.freeze({
+        permissionId: id(entry.permissionId),
+        ...readPermission(entry),
+        businessUnits: businessUnits(entry.businessUnits),
+      })
     }),
   )
 }

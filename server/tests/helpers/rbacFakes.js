@@ -1,6 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { config } from '../../src/config/index.js';
 import { PRIVILEGE_CLASSIFICATION } from '../../src/modules/auth/auth.policy.js';
+import {
+  BUSINESS_UNIT_MODULES,
+  permissionBusinessUnits,
+} from '../../src/modules/access-control/businessUnits.js';
 import { deriveCsrfToken, hashSessionToken } from '../../src/modules/auth/session.service.js';
 import {
   ADMINISTRATOR_ROLE_DEFINITIONS,
@@ -84,6 +88,21 @@ export function installRbac(store, { syncPrivilegeFlags = false } = {}) {
         (rp) => rp.roleId === ur.roleId && rp.permissionId === permissionId && rp.isActive,
       ),
     );
+  // As the SQL: the limits of every assignment that grants the permission; "*" = without a limit.
+  const businessUnitsOf = (userId, permissionId) =>
+    hasOverride(userId, permissionId, 'ALLOW')
+      ? null
+      : permissionBusinessUnits(
+          permissionKey(t().permissions.find((p) => p.permissionId === permissionId)).moduleCode,
+          activeMemberships(userId)
+            .filter((ur) =>
+              t().rolePermissions.some(
+                (rp) => rp.roleId === ur.roleId && rp.permissionId === permissionId && rp.isActive,
+              ),
+            )
+            .map((ur) => ur.businessUnits?.join(',') ?? '*')
+            .join(','),
+        );
   const effective = (userId) =>
     t()
       .permissions.filter(
@@ -96,6 +115,7 @@ export function installRbac(store, { syncPrivilegeFlags = false } = {}) {
         ...permissionKey(p),
         viaRole: hasRoleGrant(userId, p.permissionId),
         viaOverride: hasOverride(userId, p.permissionId, 'ALLOW'),
+        businessUnits: businessUnitsOf(userId, p.permissionId),
       }))
       .sort(sortKeys);
 
@@ -143,6 +163,22 @@ export function installRbac(store, { syncPrivilegeFlags = false } = {}) {
     async listEffectivePermissions(_c, userId) {
       return effective(userId);
     },
+    async listPermissionHolders(_c, keys) {
+      return keys.flatMap((permission) =>
+        store.state.users
+          .filter((user) => user.accountStatus === 'ACTIVE')
+          .flatMap((user) =>
+            effective(user.userId)
+              .filter((p) => `${p.moduleCode}.${p.resourceCode}:${p.actionCode}` === permission)
+              .map((p) => ({
+                permission,
+                employeeNumber: user.employeeNumber,
+                userId: user.userId,
+                businessUnits: p.businessUnits,
+              })),
+          ),
+      );
+    },
   };
 
   const mapRole = (r) => ({
@@ -151,6 +187,14 @@ export function installRbac(store, { syncPrivilegeFlags = false } = {}) {
     roleName: r.roleName,
     description: r.description,
     isActive: r.isActive,
+    usesBusinessUnits: t().rolePermissions.some(
+      (rp) =>
+        rp.roleId === r.roleId &&
+        rp.isActive &&
+        BUSINESS_UNIT_MODULES.includes(
+          permissionKey(t().permissions.find((p) => p.permissionId === rp.permissionId)).moduleCode,
+        ),
+    ),
     createdAt: r.createdAt,
     updatedAt: r.updatedAt ?? null,
   });
@@ -365,6 +409,7 @@ export function installRbac(store, { syncPrivilegeFlags = false } = {}) {
             roleActive: role.isActive,
             isActive: ur.isActive,
             expiresAt: ur.expiresAt,
+            businessUnits: ur.businessUnits ?? null,
             effective: ur.isActive && role.isActive && notExpired(ur),
             createdAt: ur.createdAt,
             updatedAt: ur.updatedAt ?? null,
@@ -372,22 +417,24 @@ export function installRbac(store, { syncPrivilegeFlags = false } = {}) {
         })
         .sort((a, b) => a.roleCode.localeCompare(b.roleCode));
     },
-    assignUserRole: writing(async (_c, { userId, roleId, expiresAt, actorUserId }) => {
-      const row = t().userRoles.find((ur) => ur.userId === userId && ur.roleId === roleId);
-      if (row) {
-        stamp(Object.assign(row, { isActive: true, expiresAt: expiresAt ?? null }), actorUserId);
-      } else {
-        t().userRoles.push({
-          userId,
-          roleId,
-          isActive: true,
-          expiresAt: expiresAt ?? null,
-          createdAt: store.now(),
-          createdBy: actorUserId,
-        });
-      }
-      return true;
-    }),
+    assignUserRole: writing(
+      async (_c, { userId, roleId, expiresAt, businessUnits = null, actorUserId }) => {
+        const row = t().userRoles.find((ur) => ur.userId === userId && ur.roleId === roleId);
+        const terms = { isActive: true, expiresAt: expiresAt ?? null, businessUnits };
+        if (row) {
+          stamp(Object.assign(row, terms), actorUserId);
+        } else {
+          t().userRoles.push({
+            userId,
+            roleId,
+            ...terms,
+            createdAt: store.now(),
+            createdBy: actorUserId,
+          });
+        }
+        return true;
+      },
+    ),
     unassignUserRole: writing(async (_c, { userId, roleId, actorUserId }) => {
       const row = t().userRoles.find(
         (ur) => ur.userId === userId && ur.roleId === roleId && ur.isActive,
@@ -517,6 +564,7 @@ export function installRbac(store, { syncPrivilegeFlags = false } = {}) {
         roleId: role.roleId,
         isActive: true,
         expiresAt: null,
+        businessUnits: null,
         createdAt: store.now(),
         ...overrides,
       });

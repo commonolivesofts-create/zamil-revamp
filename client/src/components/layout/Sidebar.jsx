@@ -10,7 +10,7 @@ import { templateDemosAvailable } from '@/config/authRouting.js'
 import { orvexaNavigation } from '@/config/orvexaNavigation.js'
 import { getOrvexaRoute, getOrvexaSection } from '@/config/orvexaRoutes.js'
 import useAuth from '@/features/auth/useAuth.js'
-import usePermissions from '@/features/access/usePermissions.js'
+import useNavigationAccess from '@/features/access/useNavigationAccess.js'
 import useNavigationReveal from '@/components/navigation/useNavigationReveal.js'
 
 // -----------------------------------------------------
@@ -286,6 +286,13 @@ function SidebarNavigationSkeleton({ label = 'Loading navigation' }) {
 // -----------------------------------------------------
 // Responsive breakpoint helper
 // -----------------------------------------------------
+// Sections whose button opens their single sub-group's flyout directly (one click, no dropdown).
+const DIRECT_FLYOUT = Object.freeze({
+  security: 'security-admin',
+  account: 'account-settings',
+  'production-planning': 'production-planning-forms',
+})
+
 function isMobileViewport() {
   return (
     typeof window !== 'undefined' &&
@@ -320,7 +327,7 @@ function Sidebar({ mobileOpen, onMobileClose }) {
   }, [])
 
   const { status } = useAuth()
-  const access = usePermissions()
+  const access = useNavigationAccess()
   const { pathname } = useLocation()
 
   const canManageLockouts = access?.can?.('SECURITY_ADMINISTRATION.ACCOUNT_LOCKOUTS:VIEW') ?? false
@@ -379,11 +386,7 @@ function Sidebar({ mobileOpen, onMobileClose }) {
       }
       const accountIdx = result.findIndex((s) => s.id === 'account')
       if (accountIdx >= 0) {
-        result = [
-          ...result.slice(0, accountIdx + 1),
-          auditSection,
-          ...result.slice(accountIdx + 1),
-        ]
+        result = [...result.slice(0, accountIdx + 1), auditSection, ...result.slice(accountIdx + 1)]
       } else {
         result = [...result, auditSection]
       }
@@ -855,20 +858,15 @@ function Sidebar({ mobileOpen, onMobileClose }) {
                     key={section.id}
                     section={section}
                     isOpen={
-                      section.id === 'security'
-                        ? flyout?.subgroupId === 'security-admin'
-                        : section.id === 'account'
-                          ? flyout?.subgroupId === 'account-settings'
-                          : openDomain === section.id
+                      DIRECT_FLYOUT[section.id]
+                        ? flyout?.subgroupId === DIRECT_FLYOUT[section.id]
+                        : openDomain === section.id
                     }
-                    panelOpen={
-                      !['security', 'account'].includes(section.id) && openDomain === section.id
-                    }
+                    panelOpen={!DIRECT_FLYOUT[section.id] && openDomain === section.id}
                     isActive={activeDomain === section.id}
                     onToggle={(anchor, focusOnOpen) => {
-                      if (section.id === 'security' || section.id === 'account') {
-                        const subgroupId =
-                          section.id === 'security' ? 'security-admin' : 'account-settings'
+                      if (DIRECT_FLYOUT[section.id]) {
+                        const subgroupId = DIRECT_FLYOUT[section.id]
 
                         openFlyout(
                           flyout?.subgroupId === subgroupId

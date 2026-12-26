@@ -12,6 +12,10 @@
     "start": "node --env-file-if-exists=.env src/server.js",
     "dev": "node scripts/dev-server.mjs",
     "db:status": "node --env-file-if-exists=.env scripts/db-status.js",
+    "db:training-hub-preflight": "node --env-file-if-exists=.env scripts/training-hub-preflight.js",
+    "db:training-hub-seed": "node --env-file-if-exists=.env scripts/training-hub-seed-setup.js",
+    "db:attendance-preflight": "node --env-file-if-exists=.env scripts/attendance-preflight.js",
+    "db:expense-hub-preflight": "node --env-file-if-exists=.env scripts/expense-hub-preflight.js",
     "db:baseline": "node --env-file-if-exists=.env scripts/db-baseline.js",
     "db:baseline:compare": "node --env-file-if-exists=.env scripts/db-baseline.js compare",
     "db:verify-auth": "node --env-file-if-exists=.env scripts/verify-auth-sql.js",
@@ -30,6 +34,11 @@
     "db:setup-check": "node --env-file-if-exists=.env scripts/setup-integration-check.js",
     "auth:rbac-user-test": "node --env-file-if-exists=.env scripts/rbac-user-test-flow.js",
     "auth:recovery-test": "node --env-file-if-exists=.env scripts/recovery-test-flow.js",
+    "fusion:bip-deploy": "node --env-file-if-exists=.env scripts/fusion-bip-deploy.js",
+    "fusion:bip-guide": "node scripts/fusion-bip-guide.js",
+    "fusion:training-hub-check": "node --env-file-if-exists=.env scripts/training-hub-fusion-check.js",
+    "fusion:training-hub-sync": "node --env-file-if-exists=.env scripts/training-hub-fusion-sync.js",
+    "fusion:expense-hub-bip-check": "node --env-file-if-exists=.env scripts/expense-hub-bip-check.js",
     "db:phase06-check": "node --env-file-if-exists=.env scripts/phase06-check.js",
     "test": "node --import ./tests/setup.js --test",
     "lint": "eslint .",
@@ -37,19 +46,29 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run lint && npm run format:check && npm test",
-    "hr:live-crud": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/hr-live-crud.js"
+    "hr:live-crud": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/hr-live-crud.js",
+    "hr:work-anniversary-emails": "node --env-file-if-exists=.env scripts/work-anniversary-emails.js",
+    "hr:birthday-emails": "node --env-file-if-exists=.env scripts/work-birthday-emails.js"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@tesseract.js-data/eng": "^1.0.0",
     "compression": "^1.8.2",
+    "csv-parse": "^7.0.3",
+    "exceljs": "^4.4.0",
     "express": "^5.3.0",
     "helmet": "^8.3.0",
     "joi": "^18.2.9",
+    "jsqr": "^1.4.0",
     "multer": "^2.5.0",
     "nodemailer": "^10.1.7",
     "oracledb": "^26.0.0",
+    "pdfjs-dist": "^6.5.438",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
+    "sharp": "^0.35.6",
     "swagger-ui-express": "^5.0.1",
+    "tesseract.js": "^6.0.1",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
@@ -59,9 +78,14 @@
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.13.0",
     "prettier": "^3.9.10",
+    "qrcode": "^1.5.4",
     "supertest": "^7.3.1"
   },
   "overrides": {
-    "minimatch": "^11.0.1"
+    "minimatch": "^11.0.1",
+    "exceljs": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    }
   }
 }

@@ -76,6 +76,18 @@ const poolSchema = (prefix, defaults) => ({
     .min(1)
     .min(Joi.ref(`${prefix}_POOL_MIN`))
     .default(defaults.max),
+  // Seconds an idle connection above POOL_MIN is kept before the pool closes it. Opening one
+  // over the database link takes several seconds, so a short value makes the first page after a
+  // quiet minute wait for new connections (the driver default is 60).
+  [`${prefix}_POOL_TIMEOUT_S`]: Joi.number()
+    .integer()
+    .min(0)
+    .default(defaults.idleSeconds ?? 60),
+  // Connections opened at a time when the pool grows (a page fires several reads at once).
+  [`${prefix}_POOL_INCREMENT`]: Joi.number()
+    .integer()
+    .min(1)
+    .default(defaults.increment ?? 1),
   [`${prefix}_QUEUE_MAX`]: Joi.number().integer().min(0).default(defaults.queueMax),
   [`${prefix}_QUEUE_TIMEOUT_MS`]: Joi.number().integer().min(1).default(defaults.queueTimeoutMs),
   // Longest a single database round trip may run before the driver cancels it (0 = no limit).
@@ -122,6 +134,129 @@ const envSchema = Joi.object({
   // Reference lookups and data-dictionary facts shared by every user (0 disables it).
   LOOKUP_CACHE_TTL_MS: Joi.number().integer().min(0).max(3600000).default(300000),
   LOOKUP_CACHE_MAX_ENTRIES: Joi.number().integer().min(1).max(10000).default(500),
+  // TrainingHub merged module (/api/v1/training-hub). Off until cutover; the standalone hub keeps
+  // running meanwhile. The TH_* tables are owned by the TrainingHub schema and read through grants.
+  TRAINING_HUB_MODULE_ENABLED: Joi.boolean().default(false),
+  TRAINING_HUB_DB_SCHEMA: Joi.string()
+    .trim()
+    .uppercase()
+    .pattern(/^[A-Z][A-Z0-9_$#]{0,127}$/)
+    .empty('')
+    .default(null),
+  // Background jobs (nightly Fusion employee sync, approval reminders). Enable on ONE instance.
+  TRAINING_HUB_JOBS_ENABLED: Joi.boolean().default(false),
+  // Employee source: mock (no import), live (BIP report over SOAP) or sql (a SELECT on the main
+  // Oracle pool). Credentials are required only by the mode that uses them and are never logged.
+  TRAINING_HUB_FUSION_MODE: Joi.string().valid('mock', 'live', 'sql').default('mock'),
+  // Basic-auth credentials ride on every call: plain http only outside production.
+  TRAINING_HUB_FUSION_BASE_URL: Joi.string()
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.string().uri({ scheme: ['https'] }),
+      otherwise: Joi.string().uri({ scheme: ['https', 'http'] }),
+    })
+    .empty('')
+    .when('TRAINING_HUB_FUSION_MODE', { is: 'live', then: Joi.required() }),
+  TRAINING_HUB_FUSION_USER: Joi.string()
+    .empty('')
+    .when('TRAINING_HUB_FUSION_MODE', { is: 'live', then: Joi.required() }),
+  TRAINING_HUB_FUSION_PASSWORD: Joi.string()
+    .empty('')
+    .when('TRAINING_HUB_FUSION_MODE', { is: 'live', then: Joi.required() }),
+  TRAINING_HUB_FUSION_EMPLOYEE_REPORT: Joi.string()
+    .empty('')
+    .default('/Custom/TrainingHub/TH_HCM_EMPLOYEES.xdo'),
+  TRAINING_HUB_FUSION_EMPLOYEE_REPORT_FALLBACK: Joi.string()
+    .empty('')
+    .default('/Custom/ExpenseHub/EH_HCM_EMPLOYEES.xdo'),
+  TRAINING_HUB_FUSION_SYNC_HOUR: Joi.number().integer().min(0).max(23).default(2),
+  TRAINING_HUB_FUSION_SYNC_MAX_DROP: Joi.number().min(0).max(1).default(0.2),
+  TRAINING_HUB_EMPLOYEE_SQL: Joi.string()
+    .empty('')
+    .pattern(/^\s*(select|with)\b/i)
+    .message('TRAINING_HUB_EMPLOYEE_SQL must be a SELECT')
+    .when('TRAINING_HUB_FUSION_MODE', { is: 'sql', then: Joi.required() }),
+
+  // Attendance merged module (/api/v1/attendance). Off until cutover; the standalone attendance/
+  // app keeps serving users meanwhile. XX_DIGI_* tables are read on the main pools.
+  ATTENDANCE_MODULE_ENABLED: Joi.boolean().default(false),
+  // Contractor routes write the ADW-owned contractor tables (decision D5): off until the DDL and
+  // the one-time copy from EBS are done, because until then EBS holds the master data.
+  ATTENDANCE_CONTRACTORS_ENABLED: Joi.boolean().default(false),
+  ATTENDANCE_DB_SCHEMA: Joi.string()
+    .trim()
+    .uppercase()
+    .pattern(/^[A-Z][A-Z0-9_$#]{0,127}$/)
+    .empty('')
+    .default(null),
+  // EBS data comes from the ADW mirror tables only: a direct EBS connection needs Oracle Thick
+  // mode, which is process-wide and is never enabled in this server (decision D4-B).
+  ATTENDANCE_EBS_SOURCE: Joi.string()
+    .trim()
+    .lowercase()
+    .valid('adw')
+    .empty('')
+    .default('adw')
+    .messages({
+      'any.only':
+        'ATTENDANCE_EBS_SOURCE must be "adw": the main server reads EBS only through the ADW mirror tables (Thin mode); "ebs" is supported only by the standalone attendance app',
+    }),
+
+  // ExpenseHub merged module (/api/v1/expense-hub). Off until cutover; the standalone hub keeps
+  // running meanwhile. `memory` runs the module on demo data (a local file) before the EH_* tables
+  // exist: development only, refused in production.
+  EXPENSE_HUB_MODULE_ENABLED: Joi.boolean().default(false),
+  EXPENSE_HUB_DATA_MODE: Joi.string().valid('oracle', 'memory').default('oracle'),
+  EXPENSE_HUB_DB_SCHEMA: Joi.string()
+    .trim()
+    .uppercase()
+    .pattern(/^[A-Z][A-Z0-9_$#]{0,127}$/)
+    .empty('')
+    .default(null),
+  EXPENSE_HUB_DATA_FILE: Joi.string().empty('').default('./attachments/expense-hub/demo-data.json'),
+  // Memory mode only: every signed-in user acts as this demo person (e.g. 1011, 1005, 1007).
+  EXPENSE_HUB_DEV_PERSONA: Joi.string()
+    .empty('')
+    .pattern(/^\d{1,30}$/)
+    .default(null),
+  // The mail outbox and Fusion simulator screens. Never in production.
+  EXPENSE_HUB_DEV_TOOLS: Joi.boolean().default(false),
+  // Nightly Fusion syncs, invoice status polling and e-mail dispatch. Enable on ONE instance.
+  EXPENSE_HUB_JOBS_ENABLED: Joi.boolean().default(false),
+  EXPENSE_HUB_FUSION_MODE: Joi.string().valid('mock', 'live').default('mock'),
+  EXPENSE_HUB_FUSION_BASE_URL: Joi.string()
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.string().uri({ scheme: ['https'] }),
+      otherwise: Joi.string().uri({ scheme: ['https', 'http'] }),
+    })
+    .empty('')
+    .when('EXPENSE_HUB_FUSION_MODE', { is: 'live', then: Joi.required() }),
+  EXPENSE_HUB_FUSION_USER: Joi.string()
+    .empty('')
+    .when('EXPENSE_HUB_FUSION_MODE', { is: 'live', then: Joi.required() }),
+  EXPENSE_HUB_FUSION_PASSWORD: Joi.string()
+    .empty('')
+    .when('EXPENSE_HUB_FUSION_MODE', { is: 'live', then: Joi.required() }),
+  EXPENSE_HUB_FUSION_REST_VERSION: Joi.string().empty('').default('11.13.18.05'),
+  EXPENSE_HUB_FUSION_BIP_PATH_PREFIX: Joi.string().empty('').default('/Custom/ExpenseHub'),
+  EXPENSE_HUB_FUSION_RETRY_DELAYS_MS: Joi.string()
+    .pattern(/^\d+(,\d+)*$/)
+    .empty('')
+    .default('2000,10000,30000'),
+  // "Open in Fusion" links on invoices; the base URL is used when this is not set.
+  EXPENSE_HUB_FUSION_POD_URL: Joi.string()
+    .uri({ scheme: ['https'] })
+    .empty(''),
+  // Receipts are kept forever on the server disk (ExpenseHub decision D-18): back this folder up.
+  EXPENSE_HUB_RECEIPTS_DIR: Joi.string().empty('').default('./attachments/expense-hub/receipts'),
+  EXPENSE_HUB_MAX_UPLOAD_MB: Joi.number().integer().min(1).max(50).default(10),
+  EXPENSE_HUB_OCR_PROVIDER: Joi.string().valid('tesseract', 'none').default('tesseract'),
+  // outbox = messages are recorded but not sent; smtp = the Office 365 channel (SMTP_*).
+  EXPENSE_HUB_NOTIFY_TRANSPORT: Joi.string().valid('outbox', 'smtp').default('outbox'),
+  EXPENSE_HUB_TEAMS_WEBHOOK_URL: Joi.string()
+    .uri({ scheme: ['https'] })
+    .empty(''),
 
   ORACLE_USER: requiredOutsideTest(Joi.string()),
   ORACLE_PASSWORD: requiredOutsideTest(Joi.string()),
@@ -135,6 +270,8 @@ const envSchema = Joi.object({
   ...poolSchema('ORACLE_LOW', {
     min: 1,
     max: 8,
+    increment: 2,
+    idleSeconds: 900,
     queueMax: 50,
     queueTimeoutMs: 10000,
     callTimeoutMs: 30000,
@@ -312,6 +449,26 @@ const envSchema = Joi.object({
   SURVEY_SUBMIT_RATE_LIMIT_WINDOW_S: Joi.number().integer().min(1).default(900),
 })
   .custom((value, helpers) => {
+    // Demo data, a simulated Fusion or unsent mail must never serve real claims.
+    if (value.NODE_ENV === 'production' && value.EXPENSE_HUB_MODULE_ENABLED) {
+      const needed = {
+        EXPENSE_HUB_DATA_MODE: 'oracle',
+        EXPENSE_HUB_FUSION_MODE: 'live',
+        EXPENSE_HUB_NOTIFY_TRANSPORT: 'smtp',
+        EXPENSE_HUB_DEV_TOOLS: false,
+        SMTP_ENABLED: true,
+      };
+      for (const [name, required] of Object.entries(needed)) {
+        if (value[name] !== required) {
+          return helpers.message(
+            `"${name}" must be ${required} in production while EXPENSE_HUB_MODULE_ENABLED is true`,
+          );
+        }
+      }
+    }
+    return value;
+  })
+  .custom((value, helpers) => {
     // The local-development exception is loopback-only. The explicit Test profile may disable
     // administrator MFA on its shared listener; UAT and production always require it.
     if (value.AUTH_ADMIN_MFA_REQUIRED === false) {
@@ -363,6 +520,8 @@ const poolConfig = (value, prefix) =>
     alias: value[`${prefix}_ALIAS`],
     poolMin: value[`${prefix}_POOL_MIN`],
     poolMax: value[`${prefix}_POOL_MAX`],
+    poolIncrement: value[`${prefix}_POOL_INCREMENT`],
+    poolTimeout: value[`${prefix}_POOL_TIMEOUT_S`],
     queueMax: value[`${prefix}_QUEUE_MAX`],
     queueTimeout: value[`${prefix}_QUEUE_TIMEOUT_MS`],
     callTimeoutMs: value[`${prefix}_CALL_TIMEOUT_MS`],
@@ -442,6 +601,63 @@ export function loadConfig(env) {
     lookups: Object.freeze({
       cacheTtlMs: value.LOOKUP_CACHE_TTL_MS,
       cacheMaxEntries: value.LOOKUP_CACHE_MAX_ENTRIES,
+    }),
+    trainingHub: Object.freeze({
+      enabled: value.TRAINING_HUB_MODULE_ENABLED,
+      dbSchema: value.TRAINING_HUB_DB_SCHEMA,
+      jobsEnabled: value.TRAINING_HUB_JOBS_ENABLED,
+      fusion: Object.freeze({
+        mode: value.TRAINING_HUB_FUSION_MODE,
+        baseUrl: value.TRAINING_HUB_FUSION_BASE_URL?.replace(/\/+$/, '') ?? null,
+        user: value.TRAINING_HUB_FUSION_USER ?? null,
+        password: value.TRAINING_HUB_FUSION_PASSWORD ?? null,
+        employeeReport: value.TRAINING_HUB_FUSION_EMPLOYEE_REPORT,
+        employeeReportFallback: value.TRAINING_HUB_FUSION_EMPLOYEE_REPORT_FALLBACK,
+        syncHour: value.TRAINING_HUB_FUSION_SYNC_HOUR,
+        maxDrop: value.TRAINING_HUB_FUSION_SYNC_MAX_DROP,
+        employeeSql: value.TRAINING_HUB_EMPLOYEE_SQL ?? null,
+      }),
+    }),
+    attendance: Object.freeze({
+      enabled: value.ATTENDANCE_MODULE_ENABLED,
+      contractorsEnabled: value.ATTENDANCE_CONTRACTORS_ENABLED,
+      dbSchema: value.ATTENDANCE_DB_SCHEMA,
+      ebsSource: value.ATTENDANCE_EBS_SOURCE,
+    }),
+    expenseHub: Object.freeze({
+      enabled: value.EXPENSE_HUB_MODULE_ENABLED,
+      dataMode: value.EXPENSE_HUB_DATA_MODE,
+      dbSchema: value.EXPENSE_HUB_DB_SCHEMA,
+      dataFile: value.EXPENSE_HUB_DATA_FILE,
+      devPersona: value.EXPENSE_HUB_DATA_MODE === 'memory' ? value.EXPENSE_HUB_DEV_PERSONA : null,
+      devTools: value.EXPENSE_HUB_DEV_TOOLS,
+      jobsEnabled: value.EXPENSE_HUB_JOBS_ENABLED,
+      appBaseUrl: `${value.AUTH_FRONTEND_BASE_URL ?? 'http://localhost:7382'}/hr/expense-hub`,
+      fusion: Object.freeze({
+        mode: value.EXPENSE_HUB_FUSION_MODE,
+        baseUrl: value.EXPENSE_HUB_FUSION_BASE_URL?.replace(/\/+$/, '') ?? null,
+        user: value.EXPENSE_HUB_FUSION_USER ?? null,
+        password: value.EXPENSE_HUB_FUSION_PASSWORD ?? null,
+        restVersion: value.EXPENSE_HUB_FUSION_REST_VERSION,
+        bipPathPrefix: value.EXPENSE_HUB_FUSION_BIP_PATH_PREFIX,
+        retryDelaysMs: value.EXPENSE_HUB_FUSION_RETRY_DELAYS_MS.split(',').map(Number),
+        podUrl:
+          (value.EXPENSE_HUB_FUSION_POD_URL ?? value.EXPENSE_HUB_FUSION_BASE_URL)?.replace(
+            /\/+$/,
+            '',
+          ) ?? null,
+        // Demo invoices and those of the real tables number themselves alike: never in one file.
+        mockStateFile: `./attachments/expense-hub/mock-fusion${value.EXPENSE_HUB_DATA_MODE === 'memory' ? '' : '-oracle'}.json`,
+      }),
+      receipts: Object.freeze({
+        dir: value.EXPENSE_HUB_RECEIPTS_DIR,
+        maxUploadBytes: value.EXPENSE_HUB_MAX_UPLOAD_MB * 1024 * 1024,
+      }),
+      ocr: Object.freeze({ provider: value.EXPENSE_HUB_OCR_PROVIDER }),
+      notify: Object.freeze({
+        transport: value.EXPENSE_HUB_NOTIFY_TRANSPORT,
+        teamsWebhookUrl: value.EXPENSE_HUB_TEAMS_WEBHOOK_URL ?? null,
+      }),
     }),
     sickLeave: Object.freeze({
       hrResourceKey: value.SICK_LEAVE_HR_RESOURCE_KEY || null,

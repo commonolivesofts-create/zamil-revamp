@@ -1,6 +1,6 @@
 import AccountLockoutsPage from '../pages/AccountLockoutsPage.jsx'
 import AuditDashboardPage from '../pages/AuditDashboardPage.jsx'
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, Navigate } from 'react-router'
 import {
   AppRouteAccess,
   GuestOnlyRoute,
@@ -59,6 +59,43 @@ import {
   AppraisalPage,
   AppraisalReportPage,
   RewardPage,
+  ThDashboardPage,
+  AttDashboardPage,
+  AttEmployeesPage,
+  AttAbsencePage,
+  AttTimesheetPage,
+  AttAttendanceCardPage,
+  AttPayrollFilePage,
+  AttInterfacePage,
+  AttFunctionFeaturePage,
+  AttAlertsPage,
+  AttLeaveRequestsPage,
+  AttManagerPage,
+  AttDailyAttendancePage,
+  AttShiftsPage,
+  AttSubShiftsPage,
+  AttShiftWeekPage,
+  AttTimetablePage,
+  AttOccasionsPage,
+  AttContractorsPage,
+  AttContractorEmployeesPage,
+  AttContractorSummaryPage,
+  ThCatalogPage,
+  ThCalendarPage,
+  ThRequestsPage,
+  ThNewRequestPage,
+  ThRequestDetailPage,
+  ThSkillsPage,
+  ThAssessmentsPage,
+  ThApprovalsPage,
+  ThTeamPage,
+  ThJsmPage,
+  ThAttendancePage,
+  ThExamsPage,
+  ThSessionsPage,
+  ThSetupPage,
+  ThReportsPage,
+  ThAuditPage,
   RewardReportPage,
   QualityDashboardPage,
   ToolTrialConsumptionPage,
@@ -81,6 +118,13 @@ import {
   SurveyResponsesPage,
   SurveyCategoryReportPage,
   SalaryCertificatePage,
+  MaterialDisposalReportPage,
+  MaterialDisposalRecordPage,
+  MaterialRecycleReportPage,
+  MaterialRecycleRecordPage,
+  OvertimeRequisitionReportPage,
+  OvertimeRequisitionRecordPage,
+  OvertimeRegisterPage,
   SalaryCertificateReportPage,
   BusinessVisaPage,
   BusinessVisaReportPage,
@@ -118,8 +162,29 @@ import {
   RouterShell,
   RouteErrorBoundary,
   RouteContentErrorBoundary,
+  EhHomePage,
+  EhExpensesPage,
+  EhExpenseEntryPage,
+  EhReportsPage,
+  EhReportPage,
+  EhStatusPage,
+  EhApprovalsPage,
+  EhAuditPage,
+  EhAuditReportPage,
+  EhPayablesPage,
+  EhQuickPaysPage,
+  EhReadinessPage,
+  EhExpenseTypesPage,
+  EhOptionsPage,
+  EhAuditRulesPage,
+  EhSetupHistoryPage,
+  EhIntegrationsPage,
+  EhMailPage,
+  EhFusionPage,
 } from '@/routes/RouteComponents.jsx'
 import { LegacyEmployeeServicesRedirect } from '@/routes/LegacyEmployeeServicesRedirect.jsx'
+import { attendanceLegacyRoutes } from '@/features/attendance/attendanceLegacyAliases.js'
+import { expenseHubLegacyRoutes } from '@/features/expense-hub/expenseHubLegacyRoutes.js'
 
 // Centralized route table. Application pages are declared in
 // config/appNavigation.js and guarded by AppRouteAccess. Template demo entries
@@ -422,6 +487,301 @@ export const router = createBrowserRouter([
                     element: <RewardPage />,
                   },
                   {
+                    path: 'hr/attendance',
+                    handle: { routeId: 'att-dashboard' },
+                    element: <AttDashboardPage />,
+                  },
+                  {
+                    path: 'hr/attendance/employee-details',
+                    handle: { routeId: 'att-employee-details' },
+                    element: <AttEmployeesPage />,
+                  },
+                  {
+                    path: 'hr/attendance/absence',
+                    handle: { routeId: 'att-absence' },
+                    element: <AttAbsencePage />,
+                  },
+                  {
+                    path: 'hr/attendance/timesheet',
+                    handle: { routeId: 'att-timesheet' },
+                    element: <AttTimesheetPage />,
+                  },
+                  {
+                    path: 'hr/attendance/alerts-exceptions',
+                    handle: { routeId: 'att-alerts' },
+                    element: <AttAlertsPage />,
+                  },
+                  {
+                    path: 'hr/attendance/leave-requests',
+                    handle: { routeId: 'att-leave-requests' },
+                    element: <AttLeaveRequestsPage />,
+                  },
+                  {
+                    path: 'hr/attendance/manager',
+                    handle: { routeId: 'att-manager' },
+                    element: <AttManagerPage />,
+                  },
+                  {
+                    path: 'hr/attendance/daily-attendance',
+                    handle: { routeId: 'att-daily-attendance' },
+                    element: <AttDailyAttendancePage />,
+                  },
+                  {
+                    path: 'hr/attendance/attendance-card',
+                    handle: { routeId: 'att-attendance-card' },
+                    element: <AttAttendanceCardPage />,
+                  },
+                  {
+                    path: 'hr/attendance/payroll-file',
+                    handle: { routeId: 'att-payroll-file' },
+                    element: <AttPayrollFilePage />,
+                  },
+                  {
+                    path: 'hr/attendance/interface',
+                    handle: { routeId: 'att-interface' },
+                    element: <AttInterfacePage />,
+                  },
+                  {
+                    path: 'hr/attendance/function-feature',
+                    handle: { routeId: 'att-function-feature' },
+                    element: <AttFunctionFeaturePage />,
+                  },
+                  {
+                    path: 'hr/attendance/shifts',
+                    handle: { routeId: 'att-shifts' },
+                    element: <AttShiftsPage />,
+                  },
+                  {
+                    path: 'hr/attendance/shift-details',
+                    handle: { routeId: 'att-sub-shifts' },
+                    element: <AttSubShiftsPage />,
+                  },
+                  {
+                    path: 'hr/attendance/shift-details/manage',
+                    handle: { routeId: 'att-shift-week-manage' },
+                    element: <AttShiftWeekPage />,
+                  },
+                  {
+                    path: 'hr/attendance/shift-details/:uuid',
+                    handle: { routeId: 'att-shift-week' },
+                    element: <AttShiftWeekPage />,
+                  },
+                  {
+                    path: 'hr/attendance/timetable',
+                    handle: { routeId: 'att-timetable' },
+                    element: <AttTimetablePage />,
+                  },
+                  {
+                    path: 'hr/attendance/occasions',
+                    handle: { routeId: 'att-occasions' },
+                    element: <AttOccasionsPage />,
+                  },
+                  {
+                    path: 'hr/attendance/contractors',
+                    handle: { routeId: 'att-contractors' },
+                    element: <AttContractorsPage />,
+                  },
+                  {
+                    path: 'hr/attendance/contractors/employees',
+                    handle: { routeId: 'att-contractor-employees' },
+                    element: <AttContractorEmployeesPage />,
+                  },
+                  {
+                    path: 'hr/attendance/contractors/summary',
+                    handle: { routeId: 'att-contractor-summary' },
+                    element: <AttContractorSummaryPage />,
+                  },
+                  // Old CI3 attendance URLs under /hr/attendance (same flag and permission as
+                  // the page each one opens).
+                  ...attendanceLegacyRoutes((to) => <Navigate to={to} replace />),
+                  {
+                    path: 'hr/expense-hub',
+                    handle: { routeId: 'eh-home' },
+                    element: <EhHomePage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/expenses',
+                    handle: { routeId: 'eh-expenses' },
+                    element: <EhExpensesPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/expenses/new',
+                    handle: { routeId: 'eh-expense-new' },
+                    element: <EhExpenseEntryPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/expenses/:expenseId',
+                    handle: { routeId: 'eh-expense' },
+                    element: <EhExpenseEntryPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/reports',
+                    handle: { routeId: 'eh-reports' },
+                    element: <EhReportsPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/reports/:reportId',
+                    handle: { routeId: 'eh-report' },
+                    element: <EhReportPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/status',
+                    handle: { routeId: 'eh-status' },
+                    element: <EhStatusPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/approvals',
+                    handle: { routeId: 'eh-approvals' },
+                    element: <EhApprovalsPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/audit',
+                    handle: { routeId: 'eh-audit' },
+                    element: <EhAuditPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/audit/:reportId',
+                    handle: { routeId: 'eh-audit-report' },
+                    element: <EhAuditReportPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/payables',
+                    handle: { routeId: 'eh-payables' },
+                    element: <EhPayablesPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/quick-pays',
+                    handle: { routeId: 'eh-quick-pays' },
+                    element: <EhQuickPaysPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/readiness',
+                    handle: { routeId: 'eh-readiness' },
+                    element: <EhReadinessPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/setup/expense-types',
+                    handle: { routeId: 'eh-setup-types' },
+                    element: <EhExpenseTypesPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/setup/options',
+                    handle: { routeId: 'eh-setup-options' },
+                    element: <EhOptionsPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/setup/audit-rules',
+                    handle: { routeId: 'eh-setup-audit-rules' },
+                    element: <EhAuditRulesPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/setup/history',
+                    handle: { routeId: 'eh-setup-history' },
+                    element: <EhSetupHistoryPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/integrations',
+                    handle: { routeId: 'eh-integrations' },
+                    element: <EhIntegrationsPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/dev/mail',
+                    handle: { routeId: 'eh-dev-mail' },
+                    element: <EhMailPage />,
+                  },
+                  {
+                    path: 'hr/expense-hub/dev/fusion',
+                    handle: { routeId: 'eh-dev-fusion' },
+                    element: <EhFusionPage />,
+                  },
+                  // Pages that moved to Workflow Manager V2 and Security Administration.
+                  ...expenseHubLegacyRoutes((to) => <Navigate to={to} replace />),
+                  {
+                    path: 'hr/training-hub',
+                    handle: { routeId: 'th-dashboard' },
+                    element: <ThDashboardPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/catalog',
+                    handle: { routeId: 'th-catalog' },
+                    element: <ThCatalogPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/calendar',
+                    handle: { routeId: 'th-calendar' },
+                    element: <ThCalendarPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/requests',
+                    handle: { routeId: 'th-requests' },
+                    element: <ThRequestsPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/requests/new',
+                    handle: { routeId: 'th-request-new' },
+                    element: <ThNewRequestPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/requests/:requestId',
+                    handle: { routeId: 'th-request' },
+                    element: <ThRequestDetailPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/skills',
+                    handle: { routeId: 'th-skills' },
+                    element: <ThSkillsPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/assessments',
+                    handle: { routeId: 'th-assessments' },
+                    element: <ThAssessmentsPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/approvals',
+                    handle: { routeId: 'th-approvals' },
+                    element: <ThApprovalsPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/team',
+                    handle: { routeId: 'th-team' },
+                    element: <ThTeamPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/jsm',
+                    handle: { routeId: 'th-jsm' },
+                    element: <ThJsmPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/attendance',
+                    handle: { routeId: 'th-attendance' },
+                    element: <ThAttendancePage />,
+                  },
+                  {
+                    path: 'hr/training-hub/exams',
+                    handle: { routeId: 'th-exams' },
+                    element: <ThExamsPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/sessions',
+                    handle: { routeId: 'th-sessions' },
+                    element: <ThSessionsPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/setup',
+                    handle: { routeId: 'th-setup' },
+                    element: <ThSetupPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/reports',
+                    handle: { routeId: 'th-reports' },
+                    element: <ThReportsPage />,
+                  },
+                  {
+                    path: 'hr/training-hub/audit',
+                    handle: { routeId: 'th-audit' },
+                    element: <ThAuditPage />,
+                  },
+                  {
                     path: 'quality-technical/dashboard',
                     handle: { routeId: 'qt-dashboard' },
                     element: <QualityDashboardPage />,
@@ -601,6 +961,56 @@ export const router = createBrowserRouter([
                     path: 'hr/talent-management/salary-certificate',
                     handle: { routeId: 'hr-salary-certificate' },
                     element: <SalaryCertificatePage />,
+                  },
+                  {
+                    path: 'production-planning/material-disposal',
+                    handle: { routeId: 'material-disposal' },
+                    element: <MaterialDisposalRecordPage />,
+                  },
+                  {
+                    path: 'production-planning/material-disposal/report',
+                    handle: { routeId: 'material-disposal-report' },
+                    element: <MaterialDisposalReportPage />,
+                  },
+                  {
+                    path: 'production-planning/material-disposal/:headerId',
+                    handle: { routeId: 'material-disposal-record' },
+                    element: <MaterialDisposalRecordPage />,
+                  },
+                  {
+                    path: 'production-planning/material-recycle',
+                    handle: { routeId: 'material-recycle' },
+                    element: <MaterialRecycleRecordPage />,
+                  },
+                  {
+                    path: 'production-planning/material-recycle/report',
+                    handle: { routeId: 'material-recycle-report' },
+                    element: <MaterialRecycleReportPage />,
+                  },
+                  {
+                    path: 'production-planning/material-recycle/:headerId',
+                    handle: { routeId: 'material-recycle-record' },
+                    element: <MaterialRecycleRecordPage />,
+                  },
+                  {
+                    path: 'production-planning/overtime-requisition',
+                    handle: { routeId: 'overtime-requisition' },
+                    element: <OvertimeRequisitionRecordPage />,
+                  },
+                  {
+                    path: 'production-planning/overtime-requisition/report',
+                    handle: { routeId: 'overtime-requisition-report' },
+                    element: <OvertimeRequisitionReportPage />,
+                  },
+                  {
+                    path: 'production-planning/overtime-requisition/:headerId',
+                    handle: { routeId: 'overtime-requisition-record' },
+                    element: <OvertimeRequisitionRecordPage />,
+                  },
+                  {
+                    path: 'production-planning/overtime-register',
+                    handle: { routeId: 'overtime-register' },
+                    element: <OvertimeRegisterPage />,
                   },
                   {
                     path: 'hr/talent-management/salary-certificate/report',

@@ -21,6 +21,7 @@ import {
   scopeVersion,
   surveyService,
 } from '../../employee-services/employee-survey/surveyService.js'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 // The legacy category report: pmform_codebase/views/survey/categoryReportView.php
 // (Survey::categoryReport / getCategoryReportData). A survey-year filter, the
@@ -126,9 +127,9 @@ export default function SurveyCategoryReportPage() {
           }
         >
           {report.status === 'error' || filters.status === 'error' ? (
-            <p className="zrv-hr-sv-empty">Unavailable.</p>
+            <EmptyState kind="error" variant="compact" title="Unavailable" role={null} />
           ) : data && !data.hasData ? (
-            <p className="zrv-hr-sv-empty">No responses for {scopeLabel || 'this year'}.</p>
+            <EmptyState variant="compact" title={`No responses for ${scopeLabel || 'this year'}`} />
           ) : (
             <Hero
               value={data ? Math.round(data.overall.weightedPercent ?? 0) : undefined}
@@ -165,10 +166,10 @@ export default function SurveyCategoryReportPage() {
           </>
         ) : (
           <section className="zrv-ir-card zrv-hr-sv-pad">
-            <p className="zrv-hr-sv-nodata" role="status">
-              No survey responses for {scopeLabel || data.selectedYear || 'this year'} (
-              {questionnaire}).
-            </p>
+            <EmptyState
+              title={`No survey responses for ${scopeLabel || data.selectedYear || 'this year'}`}
+              text={questionnaire}
+            />
           </section>
         )
       ) : (
@@ -244,7 +245,7 @@ function CategoryCard({ category, index }) {
           </table>
         </div>
       ) : (
-        <p className="zrv-hr-sv-empty zrv-hr-sv-catrep__none">No answers in this category.</p>
+        <EmptyState variant="compact" title="No answers in this category" />
       )}
     </section>
   )

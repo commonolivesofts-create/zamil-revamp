@@ -3072,15 +3072,6 @@
   font-size: 10.5px;
   line-height: 1.3;
 }
-.zrv-ir-orientation-empty {
-  margin: 0;
-  padding: 16px;
-  border: 1px dashed var(--line-strong);
-  border-radius: 12px;
-  color: var(--muted);
-  font-size: 12.5px;
-  text-align: center;
-}
 .zrv-ir-orientation-skeleton {
   display: grid;
   gap: 9px;

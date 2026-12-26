@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { fieldProps } from '../adminForms.js'
 import { Field } from './AdminUi.jsx'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 const SHOWN = 100
 
@@ -83,9 +84,12 @@ export default function PermissionMultiPicker({
           )}
         </fieldset>
       ) : (
-        <p className="zrv-admin-state" role="status">
-          No grantable permission matches.
-        </p>
+        <EmptyState
+          kind="filtered"
+          variant="compact"
+          title="No grantable permission matches"
+          text="Check the spelling or try a different search."
+        />
       )}
     </div>
   )

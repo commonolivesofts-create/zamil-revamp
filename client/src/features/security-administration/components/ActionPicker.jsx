@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { fieldProps } from '../adminForms.js'
 import { actionOptions } from '../catalogActions.js'
 import { Field } from './AdminUi.jsx'
+import EmptyState from '@/components/feedback/EmptyState.jsx'
 
 // Searchable multi-select of the standard action codes (config/registry/actions.js). Actions the
 // resource already has (active or inactive) are shown checked and unavailable, so they can never
@@ -69,9 +70,12 @@ export default function ActionPicker({ existing, selected, onToggle, disabled = 
           })}
         </fieldset>
       ) : (
-        <p className="zrv-admin-state" role="status">
-          No standard action matches.
-        </p>
+        <EmptyState
+          kind="filtered"
+          variant="compact"
+          title="No standard action matches"
+          text="Check the spelling or try a different search."
+        />
       )}
     </div>
   )

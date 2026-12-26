@@ -28,6 +28,27 @@ export const NAVIGATION_GROUPS = Object.freeze([
         200,
       ),
       subgroup(
+        'hr-training-hub',
+        'Training Hub',
+        'graduation-cap',
+        'Training requests, skills and sessions',
+        250,
+      ),
+      subgroup(
+        'hr-attendance',
+        'Attendance',
+        'calendar-clock',
+        'Attendance overview, timesheets, absence and exceptions',
+        275,
+      ),
+      subgroup(
+        'hr-expense-hub',
+        'Expense Hub',
+        'wallet-cards',
+        'Expense claims, audit and payment',
+        285,
+      ),
+      subgroup(
         'hr-employee-services',
         'Employee Services',
         'briefcase-business',
@@ -36,6 +57,21 @@ export const NAVIGATION_GROUPS = Object.freeze([
       ),
       subgroup('hr-letters', 'Letters', 'mail', 'Salary certificates and letters', 400),
       subgroup('hr-reports', 'Reports', 'chart-column', 'HR reports', 500),
+    ]),
+  }),
+  Object.freeze({
+    id: 'production-planning',
+    label: 'Production & Planning',
+    icon: 'factory',
+    // One sub-group: the section button opens its flyout directly (like Security administration).
+    subgroups: Object.freeze([
+      subgroup(
+        'production-planning-forms',
+        'Production & Planning',
+        'factory',
+        'Material disposal and recycling, overtime requisitions and register',
+        100,
+      ),
     ]),
   }),
   Object.freeze({ id: 'quality-technical', label: 'Quality & Technical', icon: 'flask-conical' }),
@@ -48,7 +84,13 @@ export const NAVIGATION_GROUPS = Object.freeze([
     subgroups: Object.freeze([
       subgroup('wf2-work', 'My work', 'inbox', 'Approvals, questions and delegations', 100),
       subgroup('wf2-setup', 'Setup', 'settings-2', 'Forms, workflows and emails', 200),
-      subgroup('wf2-admin', 'Administration', 'shield-check', 'Monitoring, emails and problems', 300),
+      subgroup(
+        'wf2-admin',
+        'Administration',
+        'shield-check',
+        'Monitoring, emails and problems',
+        300,
+      ),
     ]),
   }),
   Object.freeze({

@@ -10,6 +10,14 @@ import {
 import { validateWallet } from './wallet.js';
 
 /**
+ * Rows are sent with the answer to the query itself. By default the driver takes two rows and asks
+ * again for the rest, so every longer list cost a second round trip to the cloud database (about
+ * 0.2 s). Only rows that exist are sent; a statement may still set its own numbers.
+ */
+oracledb.prefetchRows = 1000;
+oracledb.fetchArraySize = 1000;
+
+/**
  * Named pools on the same ADW database. LOW serves ordinary APIs and all write
  * transactions; HIGH is reserved for approved analytical/reporting queries.
  */
@@ -36,7 +44,8 @@ export function createPool(name, db = config.database) {
     enableStatistics: db.enableStatistics,
     poolMin: pool.poolMin,
     poolMax: pool.poolMax,
-    poolIncrement: 1,
+    poolIncrement: pool.poolIncrement ?? 1,
+    poolTimeout: pool.poolTimeout ?? 60,
     queueMax: pool.queueMax,
     queueTimeout: pool.queueTimeout,
   });

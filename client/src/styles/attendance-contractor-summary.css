@@ -1,0 +1,224 @@
+/* Contractor pages (merged attendance module): the field groups of the employee form, the phone
+   cards of the two lists, and the tab colours, subtotal and total rows of Contractor Summary that
+   the HR report styles (zrv-hr-track, zrv-ir-table) do not have. Theme variables only. */
+
+/* Field groups (AttFieldGroup) */
+.att-con-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.att-con-group + .att-con-group {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.att-con-group > legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 750;
+}
+.att-con-group > legend + * {
+  clear: both;
+}
+.zrv-hr-note.att-con-group__note {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+}
+.att-con-flags {
+  grid-column: span 2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.att-con-flags legend {
+  margin: 0 0 7px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.att-con-flags > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  min-height: 44px;
+}
+@media (max-width: 520px) {
+  .att-con-flags {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Where the HR styles turn rows into cards (the wide employee table already below 1280px): number,
+   name and actions open the card, and the heading strip goes, as these columns do not sort. */
+@media (max-width: 1280px) {
+  .zrv-ir:is(.zrv-hr--att-contractor-employees, .zrv-hr--att-contractor-summary)
+    .zrv-ir-table.zrv-ir-table--wide
+    tbody
+    td:first-child {
+    padding-inline-start: 0;
+  }
+  .zrv-ir.zrv-hr--att-contractor-employees .zrv-ir-table--wide tbody td:first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .zrv-ir.zrv-hr--att-contractor-employees .zrv-ir-table--wide tbody td.zrv-ir-col-actions {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .zrv-ir.zrv-hr--att-contractor-employees .zrv-ir-table--wide tbody td.zrv-ir-col-actions::before {
+    display: none;
+  }
+  .zrv-ir.zrv-hr--att-contractor-employees .zrv-ir-table--wide tbody td.zrv-ir-col-employeeName {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 14px;
+  }
+  .zrv-ir.zrv-hr--att-contractor-employees .zrv-ir-table--wide thead,
+  .zrv-ir.zrv-hr--att-contractor-summary .zrv-ir-table--wide thead {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .zrv-ir.zrv-hr--att-contractors .zrv-report-table tbody td:first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .zrv-ir.zrv-hr--att-contractors .zrv-report-table tbody td.zrv-ir-col-actions {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .zrv-ir.zrv-hr--att-contractors .zrv-report-table tbody td.zrv-ir-col-actions::before {
+    display: none;
+  }
+  .zrv-ir.zrv-hr--att-contractors .zrv-report-table tbody td.zrv-ir-col-conName {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 14px;
+  }
+}
+
+/* Contractor Summary */
+.att-sum-tabs .zrv-hr-track__step[aria-selected='true'] {
+  color: var(--zrv-hr-on-accent);
+}
+.att-sum-tabs .zrv-hr-track__step[aria-selected='true'] small {
+  color: color-mix(in srgb, var(--zrv-hr-on-accent) 75%, transparent);
+}
+.att-sum-tabs .zrv-hr-track__step[aria-selected='true'] .zrv-hr-track__n {
+  border-color: transparent;
+  background: var(--zrv-hr-on-accent);
+  color: var(--zrv-hr-accent-text);
+}
+
+@media (max-width: 760px) {
+  /* The HR step track hides its labels here; three icons alone do not name three reports. */
+  .att-sum-tabs .zrv-hr-track__n {
+    display: none;
+  }
+  .att-sum-tabs .zrv-hr-track__t {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    text-align: center;
+  }
+  .att-sum-tabs .zrv-hr-track__t small {
+    display: none;
+  }
+}
+
+.att-sum-table tbody tr {
+  cursor: default;
+}
+.att-sum-table .att-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.att-sum-table .att-sum-subtotal td,
+.att-sum-table tfoot td {
+  background: color-mix(in srgb, var(--surface-2) 92%, var(--surface-solid));
+  color: var(--text);
+  font-weight: 700;
+}
+.att-sum-table tfoot td {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+
+/* Where the HR styles turn rows into cards, the totals become one line of their own. */
+@media (max-width: 900px) {
+  .att-sum-table tbody .att-num {
+    text-align: left;
+  }
+  .zrv-ir--responsive .zrv-ir-table.att-sum-table tbody td:last-child {
+    grid-column: auto;
+  }
+  .att-sum-table :is(.att-sum-subtotal, tfoot) td:empty {
+    display: none;
+  }
+  .att-sum-table tfoot {
+    display: block;
+  }
+  .att-sum-table tfoot tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px 24px;
+    padding: 12px 16px;
+  }
+  .att-sum-table tfoot td {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  /* "Subtotal" heads its own line; the hours and cost follow under their names. */
+  .att-sum-table .att-sum-subtotal td:nth-child(8) {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 901px) and (max-width: 1280px) {
+  .att-sum-table.zrv-ir-table--wide tbody .att-num {
+    text-align: left;
+  }
+  .att-sum-table.zrv-ir-table--wide :is(.att-sum-subtotal, tfoot) td:empty {
+    display: none;
+  }
+  .att-sum-table.zrv-ir-table--wide tfoot {
+    display: block;
+  }
+  .att-sum-table.zrv-ir-table--wide tfoot tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px 16px;
+    padding: 12px 16px;
+  }
+  .att-sum-table.zrv-ir-table--wide tfoot td {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .att-sum-table.zrv-ir-table--wide .att-sum-subtotal td:nth-child(8) {
+    grid-column: 1 / -1;
+  }
+  .att-sum-table.zrv-ir-table--wide tfoot td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}

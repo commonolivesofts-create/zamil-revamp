@@ -2,10 +2,10 @@
 
 Auto-generated from the mounted Express application (`server/src/app.js`) and OpenAPI 3.1 specification (`server/docs/openapi/openapi.yaml`).
 
-- **Total HTTP Entry Points:** 488
-- **OpenAPI Documented:** 463
+- **Total HTTP Entry Points:** 515
+- **OpenAPI Documented:** 483
 - **Explicitly Public (Unauthenticated in OpenAPI):** 11
-- **State-Changing (POST/PUT/PATCH/DELETE):** 250
+- **State-Changing (POST/PUT/PATCH/DELETE):** 258
 
 ## Sibling & Frontend Surfaces
 
@@ -75,6 +75,13 @@ Auto-generated from the mounted Express application (`server/src/app.js`) and Op
 | `POST` | `/api/v1/auth/password/setup` | Public | Yes | Yes |
 | `POST` | `/api/v1/auth/recovery/request` | Public | Yes | Yes |
 | `POST` | `/api/v1/auth/session/keepalive` | Session | Yes | Yes |
+| `GET` | `/api/v1/hr/birthday-wishes/avatar/{employeeNumber}` | Check Router | No | No |
+| `GET` | `/api/v1/hr/birthday-wishes/received-wishes` | Check Router | No | No |
+| `POST` | `/api/v1/hr/birthday-wishes/received-wishes/mark-read` | Check Router | No | Yes |
+| `POST` | `/api/v1/hr/birthday-wishes/send` | Check Router | No | Yes |
+| `GET` | `/api/v1/hr/birthday-wishes/today` | Check Router | No | No |
+| `GET` | `/api/v1/hr/birthday-wishes/today-anniversaries` | Check Router | No | No |
+| `GET` | `/api/v1/hr/birthday-wishes/today-celebrations` | Check Router | No | No |
 | `GET` | `/api/v1/hr/business-visa-letters` | Session | Yes | No |
 | `POST` | `/api/v1/hr/business-visa-letters` | Session | Yes | Yes |
 | `DELETE` | `/api/v1/hr/business-visa-letters/{id}` | Session | Yes | Yes |
@@ -268,6 +275,26 @@ Auto-generated from the mounted Express application (`server/src/app.js`) and Op
 | `GET` | `/api/v1/ideas/lookups/divisions` | Session | Yes | No |
 | `GET` | `/api/v1/ideas/lookups/employees` | Session | Yes | No |
 | `GET` | `/api/v1/ideas/lookups/employees/{empNo}` | Session | Yes | No |
+| `GET` | `/api/v1/production-planning/material-disposal` | Session | Yes | No |
+| `POST` | `/api/v1/production-planning/material-disposal` | Session | Yes | Yes |
+| `GET` | `/api/v1/production-planning/material-disposal/{headerId}` | Session | Yes | No |
+| `PUT` | `/api/v1/production-planning/material-disposal/{headerId}` | Session | Yes | Yes |
+| `GET` | `/api/v1/production-planning/material-disposal/{headerId}/attachments/{attachmentId}` | Session | Yes | No |
+| `GET` | `/api/v1/production-planning/material-disposal/inventory` | Session | Yes | No |
+| `GET` | `/api/v1/production-planning/material-recycle` | Session | Yes | No |
+| `POST` | `/api/v1/production-planning/material-recycle` | Session | Yes | Yes |
+| `GET` | `/api/v1/production-planning/material-recycle/{headerId}` | Session | Yes | No |
+| `PUT` | `/api/v1/production-planning/material-recycle/{headerId}` | Session | Yes | Yes |
+| `GET` | `/api/v1/production-planning/material-recycle/{headerId}/attachments/{attachmentId}` | Session | Yes | No |
+| `GET` | `/api/v1/production-planning/material-recycle/inventory` | Session | Yes | No |
+| `GET` | `/api/v1/production-planning/overtime-register` | Session | Yes | No |
+| `GET` | `/api/v1/production-planning/overtime-register/employees` | Session | Yes | No |
+| `GET` | `/api/v1/production-planning/overtime-register/filters` | Session | Yes | No |
+| `GET` | `/api/v1/production-planning/overtime-requisition` | Session | Yes | No |
+| `POST` | `/api/v1/production-planning/overtime-requisition` | Session | Yes | Yes |
+| `GET` | `/api/v1/production-planning/overtime-requisition/{headerId}` | Session | Yes | No |
+| `PUT` | `/api/v1/production-planning/overtime-requisition/{headerId}` | Session | Yes | Yes |
+| `GET` | `/api/v1/production-planning/overtime-requisition/employees` | Session | Yes | No |
 | `GET` | `/api/v1/projects/charters` | Session | Yes | No |
 | `POST` | `/api/v1/projects/charters` | Session | Yes | Yes |
 | `DELETE` | `/api/v1/projects/charters/{headerId}` | Session | Yes | Yes |

@@ -252,17 +252,18 @@ export async function searchAccounts(connection, { search, limit }) {
   return result.map(mapAccount);
 }
 
+/** One of them, with their e-mail address, or null. */
 export async function findAccount(connection, userId) {
   const [row] = await rows(
     connection,
-    `SELECT ${ACCOUNT_COLUMNS} FROM xx_zrv_users u
+    `SELECT ${ACCOUNT_COLUMNS}, e.email_address FROM xx_zrv_users u
        JOIN xx_digi_emp_master e ON e.employee_number = u.employee_number
       WHERE u.user_id = :userId AND u.account_status = 'ACTIVE' AND e.current_emp_flag = 'Y'
       FETCH FIRST 1 ROWS ONLY`,
     { userId },
     { USER_ID: ID },
   );
-  return row ? mapAccount(row) : null;
+  return row ? { ...mapAccount(row), email: row.EMAIL_ADDRESS ?? null } : null;
 }
 
 /** Active forms and workflows a delegation can be limited to (names only). */

@@ -60,7 +60,9 @@ export function createActivityAuditMiddleware({ auditService = userActivityAudit
           lowerPath.includes('/query') ||
           lowerPath.includes('/list') ||
           lowerPath.includes('/lookup') ||
-          lowerPath.includes('/options')))
+          lowerPath.includes('/options') ||
+          // The live policy checklist: runs on every edit of the claim form, saves nothing
+          lowerPath.includes('/expense-hub/expenses/validate')))
     ) {
       return next();
     }
