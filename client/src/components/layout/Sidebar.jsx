@@ -290,7 +290,8 @@ function SidebarNavigationSkeleton({ label = 'Loading navigation' }) {
 const DIRECT_FLYOUT = Object.freeze({
   security: 'security-admin',
   account: 'account-settings',
-  'production-planning': 'production-planning-forms',
+  operations: 'operations-forms',
+  technical: 'technical-forms',
 })
 
 function isMobileViewport() {

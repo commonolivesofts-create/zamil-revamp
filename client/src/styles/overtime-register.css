@@ -1,4 +1,4 @@
-/* Employee Overtime Register (production-planning/overtime-register). Scoped to .zrv-otr. */
+/* Employee Overtime Register (operations/overtime-register). Scoped to .zrv-otr. */
 
 .zrv-otr-wrap {
   max-height: min(70vh, 720px);

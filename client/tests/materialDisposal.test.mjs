@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { draftIssues, quantityProblem } from '../src/features/production-planning/disposalDraft.js'
+import { draftIssues, quantityProblem } from '../src/features/operations/disposalDraft.js'
 
 test('disposal requires positive quantities within known inventory', () => {
   for (const value of ['', 0, -1, 'NaN', Infinity, 2.01]) assert.ok(quantityProblem(value, 2))
@@ -32,10 +32,10 @@ test('multiple lines cannot reuse the same stock pool', () => {
 
 test('the recycle form has its own path, resource and CI3 sof types, and never skips QHSE', async () => {
   const { MATERIAL_FORMS, TYPE_LABEL } =
-    await import('../src/features/production-planning/disposalDraft.js')
+    await import('../src/features/operations/disposalDraft.js')
   const { disposal, recycle } = MATERIAL_FORMS
-  assert.equal(recycle.base, '/production-planning/material-recycle')
-  assert.equal(recycle.resource, 'PRODUCTION_PLANNING.MATERIAL_RECYCLE')
+  assert.equal(recycle.base, '/operations/material-recycle')
+  assert.equal(recycle.resource, 'OPERATIONS.MATERIAL_RECYCLE')
   assert.deepEqual([...recycle.types], ['crf-return', 'reject-material', 'npi', 'expired'])
   assert.deepEqual([...recycle.skipsQhse], [])
   assert.deepEqual([...disposal.skipsQhse], ['sell', 'dispose'])

@@ -5,8 +5,8 @@ import request from 'supertest';
 import {
   OVERTIME_REGISTER_RESOURCE,
   overtimeRegisterRoutes,
-} from '../src/modules/production-planning/overtime-register/overtimeRegister.routes.js';
-import { MONTHS } from '../src/modules/production-planning/overtime-register/overtimeRegister.repository.js';
+} from '../src/modules/operations/overtime-register/overtimeRegister.routes.js';
+import { MONTHS } from '../src/modules/operations/overtime-register/overtimeRegister.repository.js';
 
 function fixture(results) {
   const calls = [];
@@ -60,8 +60,8 @@ const sourceRow = {
 
 test('every route requires the VIEW permission of its own payroll resource', () => {
   const { permissions } = fixture([]);
-  assert.equal(OVERTIME_REGISTER_RESOURCE, 'PRODUCTION_PLANNING.OVERTIME_REGISTER');
-  assert.deepEqual(permissions, ['PRODUCTION_PLANNING.OVERTIME_REGISTER:VIEW']);
+  assert.equal(OVERTIME_REGISTER_RESOURCE, 'OPERATIONS.OVERTIME_REGISTER');
+  assert.deepEqual(permissions, ['OPERATIONS.OVERTIME_REGISTER:VIEW']);
 });
 
 test('report binds every filter, totals the whole set and maps 12 months', async () => {

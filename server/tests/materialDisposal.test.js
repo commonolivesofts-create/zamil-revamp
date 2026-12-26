@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import express from 'express';
 import request from 'supertest';
-import { materialDisposalRoutes } from '../src/modules/production-planning/material-disposal/materialDisposal.routes.js';
+import { materialDisposalRoutes } from '../src/modules/operations/material-disposal/materialDisposal.routes.js';
 
 function fixture(results, { service, csrfToken = undefined } = {}) {
   const calls = [];
@@ -20,7 +20,7 @@ function fixture(results, { service, csrfToken = undefined } = {}) {
         next();
       },
       authorize(resource, action) {
-        assert.equal(resource, 'PRODUCTION_PLANNING.MATERIAL_DISPOSAL');
+        assert.equal(resource, 'OPERATIONS.MATERIAL_DISPOSAL');
         assert.ok(['VIEW', 'CREATE', 'UPDATE'].includes(action));
         return (_req, _res, next) => next();
       },
@@ -162,7 +162,7 @@ test('draft endpoints require CSRF, apply their distinct permissions, and return
 
 test('workflow participants may read a request; others and unregistered forms may not', async () => {
   const { isApprovalParticipant } =
-    await import('../src/modules/production-planning/material-disposal/materialDisposal.routes.js');
+    await import('../src/modules/operations/material-disposal/materialDisposal.routes.js');
   const cycles = [{ requesterUserId: 7, tasks: [{ holderUserId: 9, originalUserId: 8 }] }];
   const runtime = (result) => ({
     async timeline(_connection, { formCode, recordKey }) {

@@ -67,7 +67,7 @@ describe('API documentation', () => {
   for (const form of ['material-disposal', 'material-recycle'])
     it(`documents every ${form} route with session security and CSRF on draft writes`, () => {
       const { paths } = loadOpenApiSpec();
-      const base = `/api/v1/production-planning/${form}`;
+      const base = `/api/v1/operations/${form}`;
       const expected = [
         ['get', ''],
         ['post', ''],
@@ -100,7 +100,7 @@ describe('API documentation', () => {
 
   it('documents every overtime-requisition route with session security and CSRF on writes', () => {
     const { paths } = loadOpenApiSpec();
-    const base = '/api/v1/production-planning/overtime-requisition';
+    const base = '/api/v1/operations/overtime-requisition';
     const expected = [
       ['get', ''],
       ['post', ''],
@@ -428,7 +428,7 @@ describe('API documentation', () => {
     }
   });
 
-  it('documents every Quality & Technical route with session security and CSRF on changes', () => {
+  it('documents every Technical route with session security and CSRF on changes', () => {
     const { paths } = loadOpenApiSpec();
     const expected = [
       ['get', ''],
@@ -444,7 +444,7 @@ describe('API documentation', () => {
       ['delete', '/{id}/files/{fileId}'],
     ];
     for (const form of ['tool-trials', 'trials', 'validations']) {
-      const base = `/api/v1/quality-technical/${form}`;
+      const base = `/api/v1/technical/${form}`;
       const documented = Object.entries(paths)
         .filter(([path]) => path === base || path.startsWith(`${base}/`))
         .flatMap(([path, item]) =>

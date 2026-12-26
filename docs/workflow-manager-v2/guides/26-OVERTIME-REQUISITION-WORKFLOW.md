@@ -18,8 +18,8 @@ legacy form code `1019`). Analysis:
 
 | Item | Value |
 | --- | --- |
-| Form | id 110, code `OVERTIME_REQUISITION`, module `PRODUCTION_PLANNING` (RBAC `PRODUCTION_PLANNING.OVERTIME_REQUISITION`) |
-| Page route | `/production-planning/overtime-requisition/:headerId` |
+| Form | id 110, code `OVERTIME_REQUISITION`, module `OPERATIONS` (RBAC `OPERATIONS.OVERTIME_REQUISITION`) |
+| Page route | `/operations/overtime-requisition/:headerId` |
 | Trigger events | `SUBMIT` only (rejection closes the request; no resubmit) |
 | Data mapping | id 111 v1 published — main `XXPZ_OT_REQ_HEADER`, key `HEADER_ID` (attested); lookup `requesterEmployee` = `XX_DIGI_EMP_MASTER` on `ATTRIBUTE4` → `USER_ID` (optional) |
 | Workflow | id 70 `OVERTIME_REQUISITION_APPROVAL` v1 published (ADVANCED), six routes |
@@ -103,7 +103,7 @@ Delegations come from approvers' own *My delegations* (replaces `WF_DIGI_ROUTING
 
 ## Before go live
 
-1. Register and grant `PRODUCTION_PLANNING.OVERTIME_REQUISITION` `VIEW`, `CREATE` and `UPDATE`
+1. Register and grant `OPERATIONS.OVERTIME_REQUISITION` `VIEW`, `CREATE` and `UPDATE`
    (`npm run rbac-register -- --apply`, run by the owner); grant VIEW to approvers.
 2. Business owner confirms the department → approver table above (current department names,
    the production-management route and approver 2457).

@@ -136,7 +136,7 @@ export default function RouteLoading() {
 
   const variant = skeletonVariant(route)
 
-  const stats = ['human-resources', 'quality-technical'].includes(route?.section)
+  const stats = ['human-resources', 'technical'].includes(route?.section)
 
   return (
     <div className="zrv-route-loading">

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createMaterialDisposalService } from '../src/modules/production-planning/material-disposal/materialDisposal.service.js';
+import { createMaterialDisposalService } from '../src/modules/operations/material-disposal/materialDisposal.service.js';
 
 const payload = {
   type: 'dispose',

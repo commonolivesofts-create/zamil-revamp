@@ -60,21 +60,35 @@ export const NAVIGATION_GROUPS = Object.freeze([
     ]),
   }),
   Object.freeze({
-    id: 'production-planning',
-    label: 'Production & Planning',
+    id: 'operations',
+    label: 'Operations',
     icon: 'factory',
     // One sub-group: the section button opens its flyout directly (like Security administration).
     subgroups: Object.freeze([
       subgroup(
-        'production-planning-forms',
-        'Production & Planning',
+        'operations-forms',
+        'Operations',
         'factory',
         'Material disposal and recycling, overtime requisitions and register',
         100,
       ),
     ]),
   }),
-  Object.freeze({ id: 'quality-technical', label: 'Quality & Technical', icon: 'flask-conical' }),
+  Object.freeze({
+    id: 'technical',
+    label: 'Technical',
+    icon: 'flask-conical',
+    // One sub-group: the section button opens its flyout directly (like Operations).
+    subgroups: Object.freeze([
+      subgroup(
+        'technical-forms',
+        'Technical',
+        'flask-conical',
+        'Technical dashboard, tool trial, trial and validation requests',
+        100,
+      ),
+    ]),
+  }),
   Object.freeze({ id: 'finance', label: 'Finance', icon: 'wallet-cards' }),
   Object.freeze({ id: 'workflow-manager', label: 'Workflow Manager', icon: 'workflow' }),
   Object.freeze({

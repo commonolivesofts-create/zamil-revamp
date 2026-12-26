@@ -125,8 +125,8 @@ test('the active registry grants HR routes only through the backend form resourc
       'HR',
       // Session-only employee services behind VITE_FEATURE_HR_EMPLOYEE_SERVICES (hrEmployeeServices.test.mjs).
       'HR_EMPLOYEE_SERVICES',
-      // Quality & Technical (qualityTechnical.test.mjs); no HR routes.
-      'QUALITY_TECHNICAL',
+      // Technical (technical.test.mjs); no HR routes.
+      'TECHNICAL',
       // Workflow Manager M1 (workflowManager.test.mjs); no HR routes.
       'WORKFLOW_MANAGER',
       // Workflow Manager V2, a separate workstream (wf2.test.mjs); no HR routes.
@@ -135,7 +135,7 @@ test('the active registry grants HR routes only through the backend form resourc
       'TRAINING_HUB',
       'EXPENSE_HUB',
       'ATTENDANCE',
-      'PRODUCTION_PLANNING',
+      'OPERATIONS',
     ],
   )
   for (const key of Object.values(ACTIONS))

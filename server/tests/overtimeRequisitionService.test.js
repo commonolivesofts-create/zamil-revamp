@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createOvertimeRequisitionService } from '../src/modules/production-planning/overtime-requisition/overtimeRequisition.service.js';
+import { createOvertimeRequisitionService } from '../src/modules/operations/overtime-requisition/overtimeRequisition.service.js';
 import {
   legacyDate,
   verifiedLines,
   viewerOf,
-} from '../src/modules/production-planning/overtime-requisition/overtimeRequisition.repository.js';
+} from '../src/modules/operations/overtime-requisition/overtimeRequisition.repository.js';
 
 const payload = {
   division: 'AAP',

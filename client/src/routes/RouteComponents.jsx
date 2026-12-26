@@ -137,35 +137,35 @@ export const RewardPage = lazy(
 export const RewardReportPage = lazy(
   () => import('@/features/hr/talent-management/reward-nomination/RewardReportPage.jsx'),
 )
-export const QualityDashboardPage = lazy(
-  () => import('@/features/quality-technical/dashboard/QualityDashboardPage.jsx'),
+export const TechnicalDashboardPage = lazy(
+  () => import('@/features/technical/dashboard/TechnicalDashboardPage.jsx'),
 )
 export const ToolTrialPage = lazy(
-  () => import('@/features/quality-technical/new-tool-trial/ToolTrialPage.jsx'),
+  () => import('@/features/technical/new-tool-trial/ToolTrialPage.jsx'),
 )
 export const ToolTrialReportPage = lazy(
-  () => import('@/features/quality-technical/new-tool-trial/ToolTrialReportPage.jsx'),
+  () => import('@/features/technical/new-tool-trial/ToolTrialReportPage.jsx'),
 )
 export const ToolTrialConsumptionPage = lazy(
-  () => import('@/features/quality-technical/new-tool-trial/ToolTrialConsumptionPage.jsx'),
+  () => import('@/features/technical/new-tool-trial/ToolTrialConsumptionPage.jsx'),
 )
 export const TrialPage = lazy(
-  () => import('@/features/quality-technical/trial-request/TrialPage.jsx'),
+  () => import('@/features/technical/trial-request/TrialPage.jsx'),
 )
 export const TrialReportPage = lazy(
-  () => import('@/features/quality-technical/trial-request/TrialReportPage.jsx'),
+  () => import('@/features/technical/trial-request/TrialReportPage.jsx'),
 )
 export const TrialConsumptionPage = lazy(
-  () => import('@/features/quality-technical/trial-request/TrialConsumptionPage.jsx'),
+  () => import('@/features/technical/trial-request/TrialConsumptionPage.jsx'),
 )
 export const ValidationPage = lazy(
-  () => import('@/features/quality-technical/validation-request/ValidationPage.jsx'),
+  () => import('@/features/technical/validation-request/ValidationPage.jsx'),
 )
 export const ValidationReportPage = lazy(
-  () => import('@/features/quality-technical/validation-request/ValidationReportPage.jsx'),
+  () => import('@/features/technical/validation-request/ValidationReportPage.jsx'),
 )
 export const ValidationConsumptionPage = lazy(
-  () => import('@/features/quality-technical/validation-request/ValidationConsumptionPage.jsx'),
+  () => import('@/features/technical/validation-request/ValidationConsumptionPage.jsx'),
 )
 export const IdeaPage = lazy(
   () => import('@/features/hr/employee-services/share-an-idea/IdeaPage.jsx'),
@@ -201,25 +201,25 @@ export const SalaryCertificatePage = lazy(
   () => import('@/features/hr/letters/salary-certificate/SalaryCertificatePage.jsx'),
 )
 export const MaterialDisposalRecordPage = lazy(
-  () => import('@/features/production-planning/MaterialDisposalRecordPage.jsx'),
+  () => import('@/features/operations/MaterialDisposalRecordPage.jsx'),
 )
 export const MaterialDisposalReportPage = lazy(
-  () => import('@/features/production-planning/MaterialDisposalReportPage.jsx'),
+  () => import('@/features/operations/MaterialDisposalReportPage.jsx'),
 )
 export const MaterialRecycleRecordPage = lazy(
-  () => import('@/features/production-planning/MaterialRecycleRecordPage.jsx'),
+  () => import('@/features/operations/MaterialRecycleRecordPage.jsx'),
 )
 export const MaterialRecycleReportPage = lazy(
-  () => import('@/features/production-planning/MaterialRecycleReportPage.jsx'),
+  () => import('@/features/operations/MaterialRecycleReportPage.jsx'),
 )
 export const OvertimeRequisitionRecordPage = lazy(
-  () => import('@/features/production-planning/overtime/OvertimeRecordPage.jsx'),
+  () => import('@/features/operations/overtime/OvertimeRecordPage.jsx'),
 )
 export const OvertimeRequisitionReportPage = lazy(
-  () => import('@/features/production-planning/overtime/OvertimeReportPage.jsx'),
+  () => import('@/features/operations/overtime/OvertimeReportPage.jsx'),
 )
 export const OvertimeRegisterPage = lazy(
-  () => import('@/features/production-planning/OvertimeRegisterPage.jsx'),
+  () => import('@/features/operations/OvertimeRegisterPage.jsx'),
 )
 export const SalaryCertificateReportPage = lazy(
   () => import('@/features/hr/letters/salary-certificate/SalaryCertificateReportPage.jsx'),

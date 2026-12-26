@@ -1,0 +1,140 @@
+/* Technical print sheet (A4). Scoped to .zrv-qt-print-cover, so other printed
+   documents are never affected. Same approach as hr-transfer-print.css. */
+.zrv-qt-print-cover {
+  display: none;
+}
+@page technical {
+  size: A4 portrait;
+  margin: 12mm;
+}
+@media print {
+  html:has(.zrv-qt-print-cover),
+  body:has(.zrv-qt-print-cover) {
+    page: technical !important;
+  }
+  html:has(.zrv-qt-print-cover),
+  body:has(.zrv-qt-print-cover),
+  body:has(.zrv-qt-print-cover) *:has(.zrv-qt-print-cover),
+  .zrv-qt-print-cover {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    contain: none !important;
+    background: #fff !important;
+  }
+  body:has(.zrv-qt-print-cover)
+    *:not(:has(.zrv-qt-print-cover)):not(.zrv-qt-print-cover):not(.zrv-qt-print-cover *) {
+    display: none !important;
+  }
+  .zrv-qt-print-cover,
+  .zrv-qt-print-cover * {
+    visibility: visible !important;
+  }
+  .zrv-qt-print {
+    color: #173b2f;
+    font:
+      9pt/1.4 Arial,
+      Tahoma,
+      sans-serif;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .zrv-qt-print :is(h1, h2, p, dl, dd) {
+    margin: 0;
+  }
+  .zrv-qt-print__head {
+    display: flex;
+    gap: 12pt;
+    align-items: center;
+    padding-bottom: 8pt;
+    border-bottom: 2pt solid #154b3b;
+  }
+  .zrv-qt-print__head img {
+    width: auto;
+    height: 34px;
+  }
+  .zrv-qt-print__head > div {
+    flex: 1;
+  }
+  .zrv-qt-print h1 {
+    color: #154b3b;
+    font-size: 16pt;
+    line-height: 1.2;
+  }
+  .zrv-qt-print__head dl {
+    display: grid;
+    gap: 2pt;
+  }
+  .zrv-qt-print__head dl div {
+    display: flex;
+    gap: 6pt;
+    justify-content: space-between;
+  }
+  .zrv-qt-print dt,
+  .zrv-qt-print__text b {
+    color: #507966;
+    font-size: 7.5pt;
+    font-weight: 700;
+  }
+  .zrv-qt-print dd {
+    overflow-wrap: anywhere;
+    font-weight: 600;
+  }
+  .zrv-qt-print section {
+    margin-top: 10pt;
+  }
+  .zrv-qt-print h2 {
+    margin-bottom: 5pt;
+    padding: 3pt 6pt;
+    border-radius: 3pt;
+    background: #e7f1eb;
+    color: #154b3b;
+    font-size: 10.5pt;
+    break-after: avoid;
+  }
+  .zrv-qt-print__facts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5pt 10pt;
+  }
+  .zrv-qt-print__facts > div,
+  .zrv-qt-print__text,
+  .zrv-qt-print tr {
+    break-inside: avoid;
+  }
+  .zrv-qt-print__text {
+    margin-top: 5pt;
+  }
+  .zrv-qt-print__text p {
+    white-space: pre-wrap;
+  }
+  .zrv-qt-print table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.5pt;
+  }
+  .zrv-qt-print caption {
+    display: none;
+  }
+  .zrv-qt-print .zrv-qt-print__title {
+    margin: 6pt 0 3pt;
+    font-size: 8.5pt;
+    font-weight: 700;
+    break-after: avoid;
+  }
+  .zrv-qt-print :is(th, td) {
+    padding: 3pt 5pt;
+    border: 0.5pt solid #c9d9d1;
+    color: #173b2f;
+    text-align: left;
+  }
+}
