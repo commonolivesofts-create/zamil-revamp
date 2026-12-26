@@ -1,4 +1,7 @@
 // A read-only table of the drawer and the print sheet: { title, columns, rows }.
+// A '#' column holds the row numbers.
+const numberClass = (column) => (column === '#' ? 'zrv-qt-table__n' : undefined)
+
 export function QtTable({ table }) {
   return (
     <div className="zrv-qt-tablewrap">
@@ -7,7 +10,7 @@ export function QtTable({ table }) {
         <thead>
           <tr>
             {table.columns.map((column) => (
-              <th key={column} scope="col">
+              <th key={column} scope="col" className={numberClass(column)}>
                 {column}
               </th>
             ))}
@@ -17,7 +20,9 @@ export function QtTable({ table }) {
           {table.rows.map((row, index) => (
             <tr key={index}>
               {row.map((cell, position) => (
-                <td key={position}>{cell || '—'}</td>
+                <td key={position} className={numberClass(table.columns[position])}>
+                  {cell || '—'}
+                </td>
               ))}
             </tr>
           ))}

@@ -8,7 +8,7 @@ import { ResourceState } from '@/features/security-administration/components/Adm
 import { RecruitmentShell } from '@/features/hr/recruitment/shared/components/RecruitmentShell.jsx'
 import DisposalDraft from './DisposalDraft.jsx'
 import { RequestDetail } from './MaterialDisposalReportPage.jsx'
-import { MATERIAL_FORMS, capitalize } from './disposalDraft.js'
+import { MATERIAL_FORMS, capitalize, statusLabel } from './disposalDraft.js'
 import MaterialPrintSheet from './MaterialPrintSheet.jsx'
 import '@/styles/material-disposal-print.css'
 
@@ -69,13 +69,13 @@ export default function MaterialDisposalRecordPage({ form = MATERIAL_FORMS.dispo
               singlePage
               finalAction={false}
               title={`${capitalize(form.noun)} ${record.reference || record.id}`}
-              subtitle={`Status: ${record.status}`}
+              subtitle={`Status: ${statusLabel(record.status)}`}
               breadcrumb={['Operations', form.short]}
               tools={[
                 { icon: 'arrow-left', label: 'Back to report', onClick: () => navigate(report) },
                 { icon: 'printer', label: 'Print', onClick: () => window.print() },
               ]}
-              steps={[['Request', record.status]]}
+              steps={[['Request', statusLabel(record.status)]]}
               step={0}
               onStep={() => {}}
               doneSteps={[true]}

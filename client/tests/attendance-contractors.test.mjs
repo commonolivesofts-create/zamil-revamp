@@ -4,7 +4,9 @@ import { readFile } from 'node:fs/promises'
 import { resolveNavigationEntries } from '../src/config/appNavigation.js'
 import { registry } from '../src/config/registry/index.js'
 import {
+  CONTRACTOR_DIVISIONS,
   contractorPatch,
+  divisionOptions,
   EMPLOYEE_FLAGS,
   EMPTY_EMPLOYEE,
   employeeBody,
@@ -150,6 +152,13 @@ test('attendance contractors: employee form behaviour (CI3)', () => {
     label: '300000003618177',
   })
   assert.equal(withCurrentOption(divisions, 'IBM'), divisions)
+  // A stored CI3 code is shown as its division: IBM is AAP BU, Z3P is PKG BU.
+  assert.deepEqual(divisionOptions('300000003618177'), CONTRACTOR_DIVISIONS)
+  assert.deepEqual(divisionOptions('Z3P'), [
+    CONTRACTOR_DIVISIONS[0],
+    { value: 'Z3P', label: 'PKG BU' },
+  ])
+  assert.deepEqual(divisionOptions('IBM')[0], { value: 'IBM', label: 'AAP BU' })
 })
 
 test('contractor employee form: every field of the record is in exactly one group', async () => {

@@ -343,6 +343,13 @@
   font-size: 12px;
   white-space: nowrap;
 }
+.zrv-qt-table .zrv-qt-table__n {
+  width: 1%;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+  text-align: right;
+  white-space: nowrap;
+}
 .zrv-qt-table--edit td {
   vertical-align: middle;
 }

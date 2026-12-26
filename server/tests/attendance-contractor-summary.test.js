@@ -194,6 +194,14 @@ test('contractor summary SQL: the CI3 fixes (stored division code, filters outsi
     assert.match(sql, /\)\s*D? WHERE DIV_CODE = :div AND DEP = :dept/);
     // The Oracle Fusion ids of the ADW copy are the same two divisions.
     assert.match(sql, /'300000003618177', 'IBM', '300000003618190', 'Z3P'/);
+    // The page sends the Fusion id: IBM is AAP BU, Z3P is PKG BU.
+    for (const [div, code] of [
+      ['300000003618177', 'IBM'],
+      ['300000003618190', 'Z3P'],
+      ['Z3P', 'Z3P'],
+      ['OTHER', 'OTHER'],
+    ])
+      assert.equal(build(ebs, { ...QUERY, div }).binds.div, code);
   }
   const detail = contractorDetailSql(ebs, QUERY).sql;
   assert.match(detail, /WHEN X\.HRS < 0 THEN 0 WHEN X\.HRS > 11\.5 THEN 11\.5 ELSE X\.HRS END/);

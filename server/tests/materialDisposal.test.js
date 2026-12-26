@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import express from 'express';
 import request from 'supertest';
+import { report } from '../src/modules/operations/material-disposal/materialDisposal.repository.js';
 import { materialDisposalRoutes } from '../src/modules/operations/material-disposal/materialDisposal.routes.js';
 
 function fixture(results, { service, csrfToken = undefined } = {}) {
@@ -189,4 +190,20 @@ test('workflow participants may read a request; others and unregistered forms ma
     isApprovalParticipant(runtime(new Error('db down')), {}, { userId: '7', headerId: 42 }),
     /db down/,
   );
+});
+
+test('the Approved status filter also finds older rows stored as Approved', async () => {
+  const statements = [];
+  const connection = {
+    execute: async (sql, binds) => {
+      statements.push({ sql, binds });
+      return { rows: [] };
+    },
+  };
+  for (const status of ['Accepted', 'Rejected'])
+    await report(connection, 1, { page: 1, limit: 10, status }).catch(() => {});
+  const [accepted] = statements.filter(({ binds }) => binds.status === 'Accepted');
+  const [rejected] = statements.filter(({ binds }) => binds.status === 'Rejected');
+  assert.match(accepted.sql, /TRIM\(h\.request_status\) IN \(:status,'Approved'\)/);
+  assert.match(rejected.sql, /NVL\(TRIM\(h\.request_status\),'Draft'\) = :status/);
 });

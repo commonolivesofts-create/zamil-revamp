@@ -31,6 +31,7 @@ import {
   employeeToValues,
   prodDepDisabled,
   validateEmployee,
+  divisionOptions,
   withCurrentOption,
 } from '../attContractors.js'
 import { focusFirstError } from '../attContractorsForm.js'
@@ -162,7 +163,7 @@ function EmployeeDialog({ row, options, onClose, onSaved }) {
     >
       <AttFieldGroup title="Contract">
         <HrField id={id('division')} label="Division" required error={errors.division}>
-          {select('division', CONTRACTOR_DIVISIONS)}
+          {select('division', divisionOptions(values.division))}
         </HrField>
         <HrField id={id('conNumber')} label="Contractor #" required error={errors.conNumber}>
           {select('conNumber', contractorOptions, {

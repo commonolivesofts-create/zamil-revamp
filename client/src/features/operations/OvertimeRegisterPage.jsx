@@ -39,7 +39,6 @@ import '@/styles/overtime-register.css'
 // (payroll), Emp# (or all), Year and Run; 32 columns with Basic and monthly pay-value totals.
 const TITLE = 'Employee Overtime Register'
 const BREADCRUMB = ['Operations', 'Overtime Register']
-const LEAD_COLUMNS = 6 // #, Organization, Year, Payroll, Employee number, Full name
 
 // The source view may be missing in an environment (503 REPORT_SOURCE_UNAVAILABLE): that is an
 // expected state of this report, so it is returned as data instead of a connection failure.
@@ -457,7 +456,10 @@ function RegisterTable({ rows, totals, offset }) {
       {totals && (
         <tfoot>
           <tr className="zrv-otr-total">
-            <th scope="row" colSpan={LEAD_COLUMNS} className="zrv-otr-sticky zrv-otr-sticky--index">
+            <td className="zrv-otr-sticky zrv-otr-sticky--index" />
+            <td colSpan={3} />
+            <td className="zrv-otr-sticky zrv-otr-sticky--number" />
+            <th scope="row" className="zrv-otr-sticky zrv-otr-sticky--name">
               Total (all filtered rows)
             </th>
             <td className="zrv-hr-is-num">{formatAmount(totals.basic)}</td>

@@ -59,10 +59,16 @@
 
 /* Sticky identity columns (#, employee number, full name) on wider screens. */
 @media (min-width: 720px) {
-  .zrv-otr-sticky {
+  .zrv-otr-table .zrv-otr-sticky {
     position: sticky;
     z-index: 1;
-    background: color-mix(in srgb, var(--surface-2) 92%, var(--surface-solid));
+  }
+  /* Body cells keep the row tint of the shared table, but opaque: the months scroll under them. */
+  .zrv-otr-table tbody .zrv-otr-sticky {
+    background: color-mix(in srgb, var(--report-row) 7%, var(--surface-solid));
+  }
+  .zrv-otr-table tbody tr:hover .zrv-otr-sticky {
+    background: color-mix(in srgb, var(--report-row) 14%, var(--surface-solid));
   }
   .zrv-otr-table thead .zrv-otr-sticky,
   .zrv-otr-total .zrv-otr-sticky {
@@ -70,25 +76,23 @@
   }
   .zrv-otr-sticky--index {
     left: 0;
+    width: 48px;
     min-width: 48px;
+    max-width: 48px;
   }
   .zrv-otr-sticky--number {
     left: 48px;
-    width: 104px;
-    min-width: 104px;
-    max-width: 104px;
+    width: 128px;
+    min-width: 128px;
+    max-width: 128px;
   }
   .zrv-otr-sticky--name {
-    left: 152px;
+    left: 176px;
     min-width: 200px;
     max-width: 260px;
     overflow: hidden;
     box-shadow: 6px 0 8px -6px color-mix(in srgb, var(--text) 25%, transparent);
     text-overflow: ellipsis;
-  }
-  tbody td.zrv-otr-sticky--index {
-    width: 48px;
-    max-width: 48px;
   }
 }
 
