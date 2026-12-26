@@ -257,32 +257,6 @@ export default function LoginPage() {
             <OrvexaIcon name="log-in" className="size-4" />{' '}
             {pending ? 'Signing in…' : 'Continue Securely'}
           </button>
-          <div className="zrv-login-indicators" aria-label="Security information">
-            <div className="zrv-login-indicator">
-              <OrvexaIcon name="shield-check" className="size-5" />
-              <span>
-                Company
-                <br />
-                Username
-              </span>
-            </div>
-            <div className="zrv-login-indicator">
-              <OrvexaIcon name="smartphone" className="size-5" />
-              <span>
-                Authenticator
-                <br />
-                App
-              </span>
-            </div>
-            <div className="zrv-login-indicator">
-              <OrvexaIcon name="refresh-cw" className="size-5" />
-              <span>
-                Self-Service
-                <br />
-                Recovery
-              </span>
-            </div>
-          </div>
           <div className="zrv-version-footer">
             <span aria-hidden="true" />
             <p className="zrv-app-version">{appConfig.displayVersion}</p>
