@@ -1,0 +1,78 @@
+/* Sign-in transition. The overlay is removed from the document when it ends. */
+.zrv-entrance {
+  position: fixed;
+  z-index: 30000;
+  inset: 0;
+  overflow: hidden;
+  contain: strict;
+  cursor: default;
+  touch-action: none;
+}
+
+.zrv-entrance__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.zrv-entrance__sign-in {
+  position: absolute;
+  right: 0;
+  left: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Solid enough to read over the sunset, the dark glass and the bright page alike. */
+.zrv-entrance__skip {
+  position: absolute;
+  inset-block-end: calc(24px + env(safe-area-inset-bottom));
+  inset-inline-end: calc(24px + max(env(safe-area-inset-left), env(safe-area-inset-right)));
+  min-width: 76px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid rgba(220, 255, 238, 0.34);
+  border-radius: 11px;
+  background: rgba(3, 35, 30, 0.78);
+  color: #f5f8f6;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.zrv-entrance__skip:hover {
+  background: rgba(4, 58, 46, 0.92);
+}
+
+/* A light ring inside a dark one shows on any part of the scene. */
+.zrv-entrance__skip:focus-visible {
+  outline: 2px solid #50e69b;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px rgba(3, 35, 30, 0.78);
+}
+
+/* While the camera walks, the application is the picture on the lobby display: a
+   viewport-sized box, so its fixed header and sidebar stay where they belong. */
+html.zrv-entrance-active {
+  overflow: hidden;
+}
+
+html.zrv-entrance-walking #root {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+/* One flat picture instead of dozens of layers, which is what keeps large windows smooth.
+   entranceTransition.js holds the animations; everything returns when the walk ends. */
+html.zrv-entrance-walking #root :is(*, *::before, *::after) {
+  backdrop-filter: none !important;
+  will-change: auto !important;
+}
