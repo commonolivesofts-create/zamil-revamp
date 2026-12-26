@@ -8,6 +8,7 @@ import { createActivityAuditMiddleware } from '../middleware/activityAudit.js';
 import { createCredentialedCors } from '../middleware/credentialedCors.js';
 import { createEmployeeDirectoryService } from '../modules/employee-directory/employeeDirectory.service.js';
 import { registerHrRoutes } from './registrars/hr.routes.js';
+import { registerQualityRoutes } from './registrars/quality.routes.js';
 import { registerSecurityRoutes } from './registrars/security.routes.js';
 import { prepareWorkflowIntegration } from './registrars/workflow.routes.js';
 import { registerTrainingHubRoutes } from '../modules/training-hub/trainingHub.module.js';
@@ -69,6 +70,7 @@ export function createApiRouter(appConfig, deps = {}) {
     overtimeRequisitionRoutes({ ...shared, wf2Runtime }),
   );
   router.use('/production-planning/overtime-register', overtimeRegisterRoutes(shared));
+  registerQualityRoutes(router, appConfig, deps, { ...shared, wf2Runtime });
   mountWorkflowRoutes(router);
 
   return router;

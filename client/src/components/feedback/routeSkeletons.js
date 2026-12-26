@@ -8,6 +8,7 @@ const DASHBOARD_ROUTES = new Set([
   'dashboard',
   'hr-recruitment-dashboard',
   'hr-talent-dashboard',
+  'qt-dashboard',
   'wf2-overview',
   'workflow-manager',
 ])
@@ -66,7 +67,7 @@ export function skeletonVariant(route) {
   if (FORM_ROUTES.has(id)) return 'form'
   if (isReport(id)) return 'table'
   // Human resources pages outside the report family are record wizards.
-  if (route?.section === 'human-resources') return 'form'
+  if (route?.section === 'human-resources' || route?.section === 'quality-technical') return 'form'
   // Workflow Manager registers, worklists and monitor pages are tables.
   if (route?.section === 'workflow-manager' || route?.section === 'workflow-manager-v2')
     return 'table'

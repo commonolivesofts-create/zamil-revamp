@@ -121,6 +121,30 @@ describe('V2 workflow e-mails (E5)', () => {
     assert.deepEqual(await mailer(false).send([]), { sent: 0, failed: 0 });
   });
 
+  it('copies only the final approval to the mailboxes the form names', async () => {
+    const rejected = { to: ['REQUESTER'], subject: 'Rejected' };
+    const { f, ok, submit, delivery } = await setupLiveForm({
+      levels: twoLevels,
+      emails: { ...EMAILS, REJECTED: rejected },
+      approvedCopyTo: ['ops@example.com'],
+    });
+    const decide = async (instanceId, as, action) => {
+      const { myTask } = ok(await f.get(`/requests/${instanceId}`, as));
+      const body = { action, comment: 'Test', rowVersion: 1 };
+      delivery.sent.length = 0;
+      ok(await f.send('post', `/tasks/${myTask.taskId}/decision`, body, as));
+      return delivery.sent.map((mail) => mail.to).sort();
+    };
+    const first = await submit(1);
+    assert.ok(!(await decide(first.instanceId, 'mahmood', 'APPROVE')).includes('ops@example.com'));
+    assert.deepEqual(
+      await decide(first.instanceId, 'bader', 'APPROVE'),
+      ['ops@example.com', emailOf(f, 'zaid'), emailOf(f, 'mahmood'), emailOf(f, 'bader')].sort(),
+    );
+    const second = await submit(2);
+    assert.deepEqual(await decide(second.instanceId, 'mahmood', 'REJECT'), [emailOf(f, 'zaid')]);
+  });
+
   it('queues with the step, sends after commit, one per recipient, never twice', async () => {
     const { f, ok, submit, submission, delivery } = await setupLiveForm({
       levels: twoLevels,

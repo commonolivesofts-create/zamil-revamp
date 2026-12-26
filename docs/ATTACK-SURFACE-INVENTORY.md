@@ -2,10 +2,10 @@
 
 Auto-generated from the mounted Express application (`server/src/app.js`) and OpenAPI 3.1 specification (`server/docs/openapi/openapi.yaml`).
 
-- **Total HTTP Entry Points:** 482
-- **OpenAPI Documented:** 450
+- **Total HTTP Entry Points:** 515
+- **OpenAPI Documented:** 483
 - **Explicitly Public (Unauthenticated in OpenAPI):** 11
-- **State-Changing (POST/PUT/PATCH/DELETE):** 237
+- **State-Changing (POST/PUT/PATCH/DELETE):** 258
 
 ## Sibling & Frontend Surfaces
 
@@ -308,6 +308,39 @@ Auto-generated from the mounted Express application (`server/src/app.js`) and Op
 | `GET` | `/api/v1/projects/charters/lookups/ideas/{ideaId}` | Session | Yes | No |
 | `POST` | `/api/v1/public/employment-offers/accept` | Check Router | No | Yes |
 | `POST` | `/api/v1/public/employment-offers/view` | Check Router | No | Yes |
+| `GET` | `/api/v1/quality-technical/tool-trials` | Session | Yes | No |
+| `POST` | `/api/v1/quality-technical/tool-trials` | Session | Yes | Yes |
+| `GET` | `/api/v1/quality-technical/tool-trials/{id}` | Session | Yes | No |
+| `PUT` | `/api/v1/quality-technical/tool-trials/{id}` | Session | Yes | Yes |
+| `PUT` | `/api/v1/quality-technical/tool-trials/{id}/consumption` | Session | Yes | Yes |
+| `POST` | `/api/v1/quality-technical/tool-trials/{id}/files` | Session | Yes | Yes |
+| `DELETE` | `/api/v1/quality-technical/tool-trials/{id}/files/{fileId}` | Session | Yes | Yes |
+| `GET` | `/api/v1/quality-technical/tool-trials/{id}/files/{fileId}` | Session | Yes | No |
+| `POST` | `/api/v1/quality-technical/tool-trials/{id}/revisions` | Session | Yes | Yes |
+| `POST` | `/api/v1/quality-technical/tool-trials/{id}/submit` | Session | Yes | Yes |
+| `GET` | `/api/v1/quality-technical/tool-trials/lookups` | Session | Yes | No |
+| `GET` | `/api/v1/quality-technical/trials` | Session | Yes | No |
+| `POST` | `/api/v1/quality-technical/trials` | Session | Yes | Yes |
+| `GET` | `/api/v1/quality-technical/trials/{id}` | Session | Yes | No |
+| `PUT` | `/api/v1/quality-technical/trials/{id}` | Session | Yes | Yes |
+| `PUT` | `/api/v1/quality-technical/trials/{id}/consumption` | Session | Yes | Yes |
+| `POST` | `/api/v1/quality-technical/trials/{id}/files` | Session | Yes | Yes |
+| `DELETE` | `/api/v1/quality-technical/trials/{id}/files/{fileId}` | Session | Yes | Yes |
+| `GET` | `/api/v1/quality-technical/trials/{id}/files/{fileId}` | Session | Yes | No |
+| `POST` | `/api/v1/quality-technical/trials/{id}/revisions` | Session | Yes | Yes |
+| `POST` | `/api/v1/quality-technical/trials/{id}/submit` | Session | Yes | Yes |
+| `GET` | `/api/v1/quality-technical/trials/lookups` | Session | Yes | No |
+| `GET` | `/api/v1/quality-technical/validations` | Session | Yes | No |
+| `POST` | `/api/v1/quality-technical/validations` | Session | Yes | Yes |
+| `GET` | `/api/v1/quality-technical/validations/{id}` | Session | Yes | No |
+| `PUT` | `/api/v1/quality-technical/validations/{id}` | Session | Yes | Yes |
+| `PUT` | `/api/v1/quality-technical/validations/{id}/consumption` | Session | Yes | Yes |
+| `POST` | `/api/v1/quality-technical/validations/{id}/files` | Session | Yes | Yes |
+| `DELETE` | `/api/v1/quality-technical/validations/{id}/files/{fileId}` | Session | Yes | Yes |
+| `GET` | `/api/v1/quality-technical/validations/{id}/files/{fileId}` | Session | Yes | No |
+| `POST` | `/api/v1/quality-technical/validations/{id}/revisions` | Session | Yes | Yes |
+| `POST` | `/api/v1/quality-technical/validations/{id}/submit` | Session | Yes | Yes |
+| `GET` | `/api/v1/quality-technical/validations/lookups` | Session | Yes | No |
 | `GET` | `/api/v1/salary-certificates` | Session | Yes | No |
 | `POST` | `/api/v1/salary-certificates` | Session | Yes | Yes |
 | `GET` | `/api/v1/salary-certificates-ar` | Session | Yes | No |

@@ -36,6 +36,13 @@ import { nextStage } from '../runtime/decisionModel.js';
  *     // Optional. Where the user must decide the step they hold now, when that is not the request
  *     // page (an audit with its own page): an in-app path, else null.
  *     decisionPage: async (connection, { userId, employeeNumber, recordKey }) => string | null,
+ *     // Optional: refuse an approver's decision on the form's own rules. Called inside V2's
+ *     // transaction after V2's own checks and before anything is written; action is APPROVE or
+ *     // REJECT. Throw an AppError to refuse: the approver sees it and nothing is saved.
+ *     beforeDecision: async (connection, { recordKey, stageNo, action, actorUserId }) => void,
+ *     // Optional: mailboxes (from configuration) that also get the final APPROVED e-mail, besides
+ *     // the recipients of its template.
+ *     approvedCopyTo: ['team@example.com'],
  *   }
  *
  * Runtime execution is switched on per form (Go live) only when its handler — its own, or the
@@ -67,10 +74,19 @@ export function createFormHandlerRegistry(initial = []) {
         `Form handler ${handler.formCode} must implement canView and applyStatus.`,
       );
     }
-    for (const hook of ['onLevelStarted', 'onInformation', 'decisionPage']) {
+    for (const hook of ['onLevelStarted', 'onInformation', 'decisionPage', 'beforeDecision']) {
       if (handler[hook] !== undefined && typeof handler[hook] !== 'function') {
         throw new TypeError(`Form handler ${handler.formCode}: ${hook} must be a function.`);
       }
+    }
+    if (
+      handler.approvedCopyTo !== undefined &&
+      !(
+        Array.isArray(handler.approvedCopyTo) &&
+        handler.approvedCopyTo.every((address) => typeof address === 'string')
+      )
+    ) {
+      throw new TypeError(`Form handler ${handler.formCode}: approvedCopyTo must list addresses.`);
     }
     if (handlers.has(handler.formCode)) {
       throw new Error(`A form handler for ${handler.formCode} is already registered.`);

@@ -87,6 +87,27 @@ The request page then shows a link to that page instead of its approve and rejec
 
 Until a handler is registered, the form page's **Go live** stays unavailable.
 
+### Optional: check a decision before it is saved
+
+Add `beforeDecision` when an approver must complete something on the form first:
+
+```js
+  beforeDecision: async (connection, { recordKey, stageNo, action, actorUserId }) => {
+    if (action !== 'APPROVE' || stageNo !== 2) return
+    if (!(await isComplete(connection, recordKey)))
+      throw new AppError(409, 'CONSUMPTION_REQUIRED', 'Complete the consumption report, then approve.')
+  },
+```
+
+- V2 calls it for **Approve** and **Reject** only, inside the decision's transaction, after its own checks (task holder, stale task, required comment, open information request) and before anything is written.
+- Throw an `AppError` to refuse. The approver sees its message, and nothing is saved.
+- `stageNo` is the level's position in the route, starting at 1. If you insert or remove a level in the workflow, change the check too.
+- Do not write to the database here. Forms without this function, and forms on the generic connection, work as before.
+
+### Optional: copy the final approval to a mailbox
+
+Add `approvedCopyTo: ['team@example.com']` when a group mailbox must also get the final approval e-mail. V2 sends it the same *Request approved* e-mail as the template's own recipients, as a separate message. Other events are not copied. Read the address from the configuration, never write it in the code.
+
 ## 2. Submit through V2 when the form is live
 
 In your existing submit endpoint, inside your transaction, after saving the record:

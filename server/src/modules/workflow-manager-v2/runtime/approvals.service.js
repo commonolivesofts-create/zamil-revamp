@@ -425,6 +425,16 @@ export function createApprovalsService({
         throw new AppError(403, refusal.code, refusal.message);
       if (refusal) throw conflict(refusal.code, refusal.message);
 
+      // The form may refuse the decision (its error reaches the approver); nothing is saved yet.
+      if (action === 'APPROVE' || action === 'REJECT') {
+        await resolveHandler(handlers, genericHandlers, instance.formCode)?.beforeDecision?.(c, {
+          recordKey: instance.recordKey,
+          stageNo: stage.stageNo,
+          action,
+          actorUserId: actor.userId,
+        });
+      }
+
       const outcome = OUTCOME_OF[action];
       // The tasks as this decision leaves them: nobody else can change them while the request is
       // locked, so they need not be read again.
@@ -497,6 +507,10 @@ export function createApprovalsService({
             actor: { userId: actor.userId, name: await nameOf(c, actor.userId) },
             comment: comment?.trim() || null,
             tasks: allTasks,
+            copyTo:
+              status === 'APPROVED'
+                ? resolveHandler(handlers, genericHandlers, instance.formCode)?.approvedCopyTo
+                : undefined,
           })),
         );
         return instance.instanceId;

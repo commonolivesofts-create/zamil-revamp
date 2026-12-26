@@ -165,6 +165,11 @@ tags:
       Configuration only: no workflow instances, tasks or notifications are created.
       Requires WORKFLOW_MANAGER.* permissions (default deny until the catalogue is
       registered and granted).
+  - name: Quality & Technical
+    description: Tool trial, trial and validation requests, their files, consumption reports and
+      versions. Approvals run in Workflow Manager V2. Each form has its own QUALITY_TECHNICAL
+      permissions; changes also require the X-CSRF-Token header. Records of the old application are
+      read-only.
   # >>> wf2:tag
   - name: Workflow Manager V2
     description: 'Workflow Manager V2 (docs/workflow-manager-v2/): a separate workstream from the Workflow Manager above, with its own routes, permissions (WORKFLOW_MANAGER_V2.*) and XX_ZRV_WF2_* tables. Phase 1 configures forms, data mappings, reusable workflows (one workflow may serve many forms), email templates, delegations, simulation and maker/checker publication. Routes require a session; all except user-scoped notifications require a WORKFLOW_MANAGER_V2 permission (default deny). Changes also require the X-CSRF-Token header.'
@@ -12855,6 +12860,1812 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/WorkflowDictionaryTimeout'
+  /api/v1/quality-technical/tool-trials:
+    get:
+      operationId: listQualityToolTrials
+      tags:
+        - Quality & Technical
+      summary: List tool trial requests
+      description: Requires `QUALITY_TECHNICAL.TOOL_TRIAL_REQUESTS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - DRAFT
+              - INPROCESS
+              - APPROVED
+              - REJECTED
+        - name: waitingOn
+          in: query
+          schema:
+            type: string
+            enum:
+              - PLANNING
+              - PRODUCTION
+              - QUALITY
+              - TECHNICAL
+              - APPROVAL
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - name: division
+          in: query
+          schema:
+            type: string
+            enum:
+              - AAP
+              - PKG
+        - name: trialReason
+          in: query
+          schema:
+            type: string
+            enum:
+              - Mold Modified
+              - Material Change
+              - Colorant / Additive Change
+              - Process Param. Changed
+              - Packaging Change
+              - Print / Artwork / IML Change
+              - Alternate Supplier
+        - name: passRedo
+          in: query
+          schema:
+            type: string
+            enum:
+              - pass
+              - redo
+      responses:
+        '200':
+          description: One page of records
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required:
+                          - items
+                          - page
+                          - pageSize
+                          - total
+                        properties:
+                          items:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/QualityRecordRow'
+                          page:
+                            type: integer
+                          pageSize:
+                            type: integer
+                          total:
+                            type: integer
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createQualityToolTrial
+      tags:
+        - Quality & Technical
+      summary: Create a draft tool trial request
+      description: Requires `QUALITY_TECHNICAL.TOOL_TRIAL_REQUESTS:CREATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QualityToolTrialInput'
+      responses:
+        '201':
+          description: Created draft
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/tool-trials/lookups:
+    get:
+      operationId: getQualityToolTrialLookups
+      tags:
+        - Quality & Technical
+      summary: Option lists of the tool trial request form
+      description: Requires `QUALITY_TECHNICAL.TOOL_TRIAL_REQUESTS:VIEW`.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Option lists; only the lists this form uses
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityLookups'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/tool-trials/{id}:
+    get:
+      operationId: getQualityToolTrial
+      tags:
+        - Quality & Technical
+      summary: Read a tool trial request
+      description: Requires `QUALITY_TECHNICAL.TOOL_TRIAL_REQUESTS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: The record
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: updateQualityToolTrial
+      tags:
+        - Quality & Technical
+      summary: Save sections of a tool trial request
+      description:
+        Send only fields of the sections listed in `editable`; any other field returns 409
+        SECTION_LOCKED. Records of the old application return 409 LEGACY_READ_ONLY. Requires
+        `QUALITY_TECHNICAL.TOOL_TRIAL_REQUESTS:UPDATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QualityToolTrialInput'
+      responses:
+        '200':
+          description: Saved record
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/tool-trials/{id}/submit:
+    post:
+      operationId: submitQualityToolTrial
+      tags:
+        - Quality & Technical
+      summary: Send a tool trial request for approval
+      description: Creator only. Returns 409 when the approval workflow is not live. Requires
+        `QUALITY_TECHNICAL.TOOL_TRIAL_REQUESTS:UPDATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Submitted record
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/tool-trials/{id}/revisions:
+    post:
+      operationId: reviseQualityToolTrial
+      tags:
+        - Quality & Technical
+      summary: Create the next version of a tool trial request
+      description: Creator only, from the latest version. Requires `QUALITY_TECHNICAL.TOOL_TRIAL_REQUESTS:CREATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '201':
+          description: The new draft version
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/tool-trials/{id}/consumption:
+    put:
+      operationId: saveQualityToolTrialConsumption
+      tags:
+        - Quality & Technical
+      summary: Save the consumption report of a tool trial request
+      description:
+        For the creator or a holder of an open approval task, until the request is approved.
+        Requires `QUALITY_TECHNICAL.TOOL_TRIAL_REQUESTS:UPDATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - rows
+              properties:
+                rows:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      item:
+                        type:
+                          - string
+                          - 'null'
+                      actualKg:
+                        type:
+                          - string
+                          - number
+                          - 'null'
+                      comments:
+                        type:
+                          - string
+                          - 'null'
+      responses:
+        '200':
+          description: Saved record
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/tool-trials/{id}/files:
+    post:
+      operationId: addQualityToolTrialFile
+      tags:
+        - Quality & Technical
+      summary: Attach a file to a tool trial request
+      description: One file of at most 10 MB; extension, content and malware checks apply. Requires
+        `QUALITY_TECHNICAL.TOOL_TRIAL_REQUESTS:UPDATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - file
+                - field
+              properties:
+                file:
+                  type: string
+                  format: binary
+                field:
+                  type: string
+                  enum:
+                    - attachments
+                    - evidence
+                    - processDocuments
+                    - qualityImages
+                code:
+                  type: string
+                  description: The test the evidence belongs to; only with an evidence field.
+                  enum:
+                    - TRIAL_REASON
+                    - DIMENSIONAL
+                    - FUNCTIONAL
+                    - VISUAL
+                    - ETEST
+                    - DROP_TEST
+                    - LEAK_TEST
+                    - COMPRESSION_TEST
+                    - IMPACT_TEST
+                    - STATIC_TEST
+                    - LOAD_TEST
+                    - HANGING_TEST
+                    - WALL_TEST
+                    - MFI_TEST
+                    - PEEL_TEST
+                    - GSM_TEST
+      responses:
+        '201':
+          description: Stored file
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityFile'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: The file was refused by the malware check (MALWARE_DETECTED).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/tool-trials/{id}/files/{fileId}:
+    get:
+      operationId: downloadQualityToolTrialFile
+      tags:
+        - Quality & Technical
+      summary: Download a file of a tool trial request
+      description: Requires `QUALITY_TECHNICAL.TOOL_TRIAL_REQUESTS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The file, always sent as a download
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: removeQualityToolTrialFile
+      tags:
+        - Quality & Technical
+      summary: Remove a file from a tool trial request
+      description: Requires `QUALITY_TECHNICAL.TOOL_TRIAL_REQUESTS:UPDATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Removed file
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          fileId:
+                            type: string
+                            format: uuid
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/trials:
+    get:
+      operationId: listQualityTrials
+      tags:
+        - Quality & Technical
+      summary: List trial requests
+      description: Requires `QUALITY_TECHNICAL.TRIAL_REQUESTS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - DRAFT
+              - INPROCESS
+              - APPROVED
+              - REJECTED
+        - name: waitingOn
+          in: query
+          schema:
+            type: string
+            enum:
+              - QUALITY
+              - PLANNING
+              - PRODUCTION
+              - TECHNICAL
+              - APPROVAL
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - name: division
+          in: query
+          schema:
+            type: string
+            enum:
+              - AAP
+              - PKG
+        - name: productType
+          in: query
+          schema:
+            type: string
+            enum:
+              - Finished Good
+              - Semi Finished Good
+              - Raw Material
+              - Master Batch
+              - 1 ML Label
+        - name: trialResult
+          in: query
+          schema:
+            type: string
+            enum:
+              - pass
+              - fail
+      responses:
+        '200':
+          description: One page of records
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required:
+                          - items
+                          - page
+                          - pageSize
+                          - total
+                        properties:
+                          items:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/QualityRecordRow'
+                          page:
+                            type: integer
+                          pageSize:
+                            type: integer
+                          total:
+                            type: integer
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createQualityTrial
+      tags:
+        - Quality & Technical
+      summary: Create a draft trial request
+      description: Requires `QUALITY_TECHNICAL.TRIAL_REQUESTS:CREATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QualityTrialInput'
+      responses:
+        '201':
+          description: Created draft
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/trials/lookups:
+    get:
+      operationId: getQualityTrialLookups
+      tags:
+        - Quality & Technical
+      summary: Option lists of the trial request form
+      description: Requires `QUALITY_TECHNICAL.TRIAL_REQUESTS:VIEW`.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Option lists; only the lists this form uses
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityLookups'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/trials/{id}:
+    get:
+      operationId: getQualityTrial
+      tags:
+        - Quality & Technical
+      summary: Read a trial request
+      description: Requires `QUALITY_TECHNICAL.TRIAL_REQUESTS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: The record
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: updateQualityTrial
+      tags:
+        - Quality & Technical
+      summary: Save sections of a trial request
+      description:
+        Send only fields of the sections listed in `editable`; any other field returns 409
+        SECTION_LOCKED. Records of the old application return 409 LEGACY_READ_ONLY. Requires
+        `QUALITY_TECHNICAL.TRIAL_REQUESTS:UPDATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QualityTrialInput'
+      responses:
+        '200':
+          description: Saved record
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/trials/{id}/submit:
+    post:
+      operationId: submitQualityTrial
+      tags:
+        - Quality & Technical
+      summary: Send a trial request for approval
+      description: Creator only. Returns 409 when the approval workflow is not live. Requires
+        `QUALITY_TECHNICAL.TRIAL_REQUESTS:UPDATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Submitted record
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/trials/{id}/revisions:
+    post:
+      operationId: reviseQualityTrial
+      tags:
+        - Quality & Technical
+      summary: Create the next version of a trial request
+      description: This form has no versions, so the answer is always 409 CANNOT_REVISE. Requires
+        `QUALITY_TECHNICAL.TRIAL_REQUESTS:CREATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '201':
+          description: The new draft version
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/trials/{id}/consumption:
+    put:
+      operationId: saveQualityTrialConsumption
+      tags:
+        - Quality & Technical
+      summary: Save the consumption report of a trial request
+      description:
+        For the creator or a holder of an open approval task, until the request is approved.
+        Requires `QUALITY_TECHNICAL.TRIAL_REQUESTS:UPDATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - rows
+              properties:
+                rows:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - code
+                      - quantity
+                    properties:
+                      code:
+                        type: string
+                        minLength: 1
+                      description:
+                        type:
+                          - string
+                          - 'null'
+                      quantity:
+                        type:
+                          - string
+                          - number
+                      remarks:
+                        type:
+                          - string
+                          - 'null'
+      responses:
+        '200':
+          description: Saved record
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/trials/{id}/files:
+    post:
+      operationId: addQualityTrialFile
+      tags:
+        - Quality & Technical
+      summary: Attach a file to a trial request
+      description: One file of at most 10 MB; extension, content and malware checks apply. Requires
+        `QUALITY_TECHNICAL.TRIAL_REQUESTS:UPDATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - file
+                - field
+              properties:
+                file:
+                  type: string
+                  format: binary
+                field:
+                  type: string
+                  enum:
+                    - attachments
+                    - supportingDocuments
+                    - specFiles
+                    - existingDocuments
+                    - newDocuments
+                    - qualityDocuments
+      responses:
+        '201':
+          description: Stored file
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityFile'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: The file was refused by the malware check (MALWARE_DETECTED).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/trials/{id}/files/{fileId}:
+    get:
+      operationId: downloadQualityTrialFile
+      tags:
+        - Quality & Technical
+      summary: Download a file of a trial request
+      description: Requires `QUALITY_TECHNICAL.TRIAL_REQUESTS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The file, always sent as a download
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: removeQualityTrialFile
+      tags:
+        - Quality & Technical
+      summary: Remove a file from a trial request
+      description: Requires `QUALITY_TECHNICAL.TRIAL_REQUESTS:UPDATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Removed file
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          fileId:
+                            type: string
+                            format: uuid
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/validations:
+    get:
+      operationId: listQualityValidations
+      tags:
+        - Quality & Technical
+      summary: List validation requests
+      description: Requires `QUALITY_TECHNICAL.VALIDATION_REQUESTS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - DRAFT
+              - INPROCESS
+              - APPROVED
+              - REJECTED
+        - name: waitingOn
+          in: query
+          schema:
+            type: string
+            enum:
+              - RESULTS
+              - APPROVAL
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - name: division
+          in: query
+          schema:
+            type: string
+            enum:
+              - AAP
+              - PKG
+        - name: equipment
+          in: query
+          schema:
+            type: string
+            enum:
+              - Mold
+              - Machine
+              - Robot
+      responses:
+        '200':
+          description: One page of records
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required:
+                          - items
+                          - page
+                          - pageSize
+                          - total
+                        properties:
+                          items:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/QualityRecordRow'
+                          page:
+                            type: integer
+                          pageSize:
+                            type: integer
+                          total:
+                            type: integer
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createQualityValidation
+      tags:
+        - Quality & Technical
+      summary: Create a draft validation request
+      description: Requires `QUALITY_TECHNICAL.VALIDATION_REQUESTS:CREATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QualityValidationInput'
+      responses:
+        '201':
+          description: Created draft
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/validations/lookups:
+    get:
+      operationId: getQualityValidationLookups
+      tags:
+        - Quality & Technical
+      summary: Option lists of the validation request form
+      description: Requires `QUALITY_TECHNICAL.VALIDATION_REQUESTS:VIEW`.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Option lists; only the lists this form uses
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityLookups'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/validations/{id}:
+    get:
+      operationId: getQualityValidation
+      tags:
+        - Quality & Technical
+      summary: Read a validation request
+      description: Requires `QUALITY_TECHNICAL.VALIDATION_REQUESTS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: The record
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: updateQualityValidation
+      tags:
+        - Quality & Technical
+      summary: Save sections of a validation request
+      description:
+        Send only fields of the sections listed in `editable`; any other field returns 409
+        SECTION_LOCKED. Records of the old application return 409 LEGACY_READ_ONLY. Requires
+        `QUALITY_TECHNICAL.VALIDATION_REQUESTS:UPDATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QualityValidationInput'
+      responses:
+        '200':
+          description: Saved record
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/validations/{id}/submit:
+    post:
+      operationId: submitQualityValidation
+      tags:
+        - Quality & Technical
+      summary: Send a validation request for approval
+      description: Creator only. Returns 409 when the approval workflow is not live. Requires
+        `QUALITY_TECHNICAL.VALIDATION_REQUESTS:UPDATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Submitted record
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/validations/{id}/revisions:
+    post:
+      operationId: reviseQualityValidation
+      tags:
+        - Quality & Technical
+      summary: Create the next version of a validation request
+      description: Creator only, from the latest version. Requires `QUALITY_TECHNICAL.VALIDATION_REQUESTS:CREATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '201':
+          description: The new draft version
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/validations/{id}/consumption:
+    put:
+      operationId: saveQualityValidationConsumption
+      tags:
+        - Quality & Technical
+      summary: Save the consumption report of a validation request
+      description:
+        For the creator or a holder of an open approval task, until the request is approved.
+        Requires `QUALITY_TECHNICAL.VALIDATION_REQUESTS:UPDATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - rows
+              properties:
+                rows:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - code
+                      - quantity
+                    properties:
+                      code:
+                        type: string
+                        minLength: 1
+                      description:
+                        type:
+                          - string
+                          - 'null'
+                      quantity:
+                        type:
+                          - string
+                          - number
+                      remarks:
+                        type:
+                          - string
+                          - 'null'
+      responses:
+        '200':
+          description: Saved record
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/validations/{id}/files:
+    post:
+      operationId: addQualityValidationFile
+      tags:
+        - Quality & Technical
+      summary: Attach a file to a validation request
+      description: One file of at most 10 MB; extension, content and malware checks apply. Requires
+        `QUALITY_TECHNICAL.VALIDATION_REQUESTS:UPDATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - file
+                - field
+              properties:
+                file:
+                  type: string
+                  format: binary
+                field:
+                  type: string
+                  enum:
+                    - rm1Tds
+                    - rm2Tds
+                    - mbTds
+                    - iqProcedureFiles
+                    - iqSafetyFiles
+                    - pqEvaluationFiles
+                    - pqProcessFiles
+                    - pqDrawingsFiles
+                    - pqSuccessFiles
+                    - pqPmPlanFiles
+                    - pqPackingFiles
+                    - pqOthersFiles
+                    - qcReport
+                    - completionReport
+      responses:
+        '201':
+          description: Stored file
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/QualityFile'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: The file was refused by the malware check (MALWARE_DETECTED).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/quality-technical/validations/{id}/files/{fileId}:
+    get:
+      operationId: downloadQualityValidationFile
+      tags:
+        - Quality & Technical
+      summary: Download a file of a validation request
+      description: Requires `QUALITY_TECHNICAL.VALIDATION_REQUESTS:VIEW`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The file, always sent as a download
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: removeQualityValidationFile
+      tags:
+        - Quality & Technical
+      summary: Remove a file from a validation request
+      description: Requires `QUALITY_TECHNICAL.VALIDATION_REQUESTS:UPDATE`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Removed file
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          fileId:
+                            type: string
+                            format: uuid
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   # >>> wf2:paths
   /api/v1/workflow-v2/hubs/{formCode}:
     post:
@@ -19022,6 +20833,1350 @@ components:
             completedAt: { type: [string, 'null'] }
             levelName: { type: [string, 'null'] }
             waitingOn: { type: array, items: { type: string } }
+    QualityToolTrialInput:
+      type: object
+      additionalProperties: false
+      properties:
+        division:
+          enum:
+            - AAP
+            - PKG
+            - ''
+            - null
+        priority:
+          enum:
+            - High
+            - Normal
+            - ''
+            - null
+        machine:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        productCode:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        productDescription:
+          type:
+            - string
+            - 'null'
+          description: At most 1000 UTF-8 bytes.
+        productType:
+          enum:
+            - Finished Good
+            - Semi Finished Good
+            - Raw Material
+            - Master Batch
+            - IML Label
+            - ''
+            - null
+        customerName:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        unitWeight:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        standardWeight:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        labSamples:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        customerSamples:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        cost:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        trialReason:
+          enum:
+            - Mold Modified
+            - Material Change
+            - Colorant / Additive Change
+            - Process Param. Changed
+            - Packaging Change
+            - Print / Artwork / IML Change
+            - Alternate Supplier
+            - ''
+            - null
+        otherReason:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        tests:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+              - DIMENSIONAL
+              - FUNCTIONAL
+              - VISUAL
+              - OTHER
+              - ETEST
+              - DROP_TEST
+              - LEAK_TEST
+              - COMPRESSION_TEST
+              - IMPACT_TEST
+              - STATIC_TEST
+              - LOAD_TEST
+              - HANGING_TEST
+              - WALL_TEST
+              - MFI_TEST
+              - PEEL_TEST
+              - GSM_TEST
+        evidence:
+          type: object
+          additionalProperties: false
+          properties:
+            TRIAL_REASON:
+              type: object
+              additionalProperties: false
+              properties:
+                remarks:
+                  type:
+                    - string
+                    - 'null'
+            DIMENSIONAL:
+              type: object
+              additionalProperties: false
+              properties:
+                remarks:
+                  type:
+                    - string
+                    - 'null'
+            FUNCTIONAL:
+              type: object
+              additionalProperties: false
+              properties:
+                remarks:
+                  type:
+                    - string
+                    - 'null'
+            VISUAL:
+              type: object
+              additionalProperties: false
+              properties:
+                remarks:
+                  type:
+                    - string
+                    - 'null'
+            ETEST:
+              type: object
+              additionalProperties: false
+              properties:
+                remarks:
+                  type:
+                    - string
+                    - 'null'
+            DROP_TEST:
+              type: object
+              additionalProperties: false
+              properties:
+                remarks:
+                  type:
+                    - string
+                    - 'null'
+            LEAK_TEST:
+              type: object
+              additionalProperties: false
+              properties:
+                remarks:
+                  type:
+                    - string
+                    - 'null'
+            COMPRESSION_TEST:
+              type: object
+              additionalProperties: false
+              properties:
+                remarks:
+                  type:
+                    - string
+                    - 'null'
+            IMPACT_TEST:
+              type: object
+              additionalProperties: false
+              properties:
+                remarks:
+                  type:
+                    - string
+                    - 'null'
+            STATIC_TEST:
+              type: object
+              additionalProperties: false
+              properties:
+                remarks:
+                  type:
+                    - string
+                    - 'null'
+            LOAD_TEST:
+              type: object
+              additionalProperties: false
+              properties:
+                remarks:
+                  type:
+                    - string
+                    - 'null'
+            HANGING_TEST:
+              type: object
+              additionalProperties: false
+              properties:
+                remarks:
+                  type:
+                    - string
+                    - 'null'
+            WALL_TEST:
+              type: object
+              additionalProperties: false
+              properties:
+                remarks:
+                  type:
+                    - string
+                    - 'null'
+            MFI_TEST:
+              type: object
+              additionalProperties: false
+              properties:
+                remarks:
+                  type:
+                    - string
+                    - 'null'
+            PEEL_TEST:
+              type: object
+              additionalProperties: false
+              properties:
+                remarks:
+                  type:
+                    - string
+                    - 'null'
+            GSM_TEST:
+              type: object
+              additionalProperties: false
+              properties:
+                remarks:
+                  type:
+                    - string
+                    - 'null'
+        reasonComments:
+          type:
+            - string
+            - 'null'
+          description: At most 2000 UTF-8 bytes.
+        materials:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - type
+            properties:
+              type:
+                type: string
+                enum:
+                  - RM
+                  - MB
+                  - Additive
+                  - Recycle
+                  - IL
+              item:
+                type:
+                  - string
+                  - 'null'
+              description:
+                type:
+                  - string
+                  - 'null'
+              dosage:
+                type:
+                  - number
+                  - 'null'
+                minimum: 0
+              kg:
+                type:
+                  - number
+                  - 'null'
+                minimum: 0
+        plannedDate:
+          type:
+            - string
+            - 'null'
+          description: YYYY-MM-DD or empty.
+        allottedMachine:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        jobOrder:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        planningComments:
+          type:
+            - string
+            - 'null'
+          description: At most 2000 UTF-8 bytes.
+        sprueWeight:
+          type:
+            - string
+            - 'null'
+          description: At most 60 UTF-8 bytes.
+        existingCycleTime:
+          type:
+            - string
+            - 'null'
+          description: At most 60 UTF-8 bytes.
+        samplesProduced:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        actualProductWeight:
+          type:
+            - string
+            - 'null'
+          description: At most 60 UTF-8 bytes.
+        trialDate:
+          type:
+            - string
+            - 'null'
+          description: YYYY-MM-DD or empty.
+        hoursTrialed:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        observations:
+          type:
+            - string
+            - 'null'
+          description: At most 2000 UTF-8 bytes.
+        qualityComments:
+          type:
+            - string
+            - 'null'
+          description: At most 2000 UTF-8 bytes.
+        passRedo:
+          enum:
+            - pass
+            - redo
+            - ''
+            - null
+        technicalComments:
+          type:
+            - string
+            - 'null'
+          description: At most 2000 UTF-8 bytes.
+    QualityTrialInput:
+      type: object
+      additionalProperties: false
+      properties:
+        division:
+          enum:
+            - AAP
+            - PKG
+            - ''
+            - null
+        priority:
+          enum:
+            - High
+            - Normal
+            - ''
+            - null
+        technician:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        trialOwner:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        productCode:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        productDescription:
+          type:
+            - string
+            - 'null'
+          description: At most 1000 UTF-8 bytes.
+        productType:
+          enum:
+            - Finished Good
+            - Semi Finished Good
+            - Raw Material
+            - Master Batch
+            - 1 ML Label
+            - ''
+            - null
+        customerName:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        jobOrder:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        cost:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        consumptionWeight:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        labSamples:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        customerSamples:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        changes:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+              - MOLD
+              - MATERIAL
+              - COLORANT
+              - PROCESS
+              - PACKAGING
+              - PRINT
+              - SUPPLIER
+              - OTHER
+        changeComment:
+          type:
+            - string
+            - 'null'
+          description: At most 500 UTF-8 bytes.
+        labTestRequired:
+          enum:
+            - '0'
+            - '1'
+            - '2'
+            - '3'
+            - '4'
+            - ''
+            - null
+        modificationDetails:
+          type:
+            - string
+            - 'null'
+          description: At most 1000 UTF-8 bytes.
+        originatorDate:
+          type:
+            - string
+            - 'null'
+          description: YYYY-MM-DD or empty.
+        managerDate:
+          type:
+            - string
+            - 'null'
+          description: YYYY-MM-DD or empty.
+        specMaterial:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        specAssignee:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        specReceivedDate:
+          type:
+            - string
+            - 'null'
+          description: YYYY-MM-DD or empty.
+        specStandardWeight:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        specComments:
+          type:
+            - string
+            - 'null'
+          description: At most 500 UTF-8 bytes.
+        plannedDate:
+          type:
+            - string
+            - 'null'
+          description: YYYY-MM-DD or empty.
+        plannedMachine:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        planningComments:
+          type:
+            - string
+            - 'null'
+          description: At most 500 UTF-8 bytes.
+        machine:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        sprueWeight:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        additiveGrade:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        existingCycleTime:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        extraDayReason:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        samplesProduced:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        rmUsed:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        rmWaste:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        productionAssignee:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        productWeight:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        rmMaterial:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        trialDate:
+          type:
+            - string
+            - 'null'
+          description: YYYY-MM-DD or empty.
+        additivePercent:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        regrindPercent:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        cavities:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        hoursTrialed:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        mbUsed:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        cycleTime:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        observations:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        visualResult:
+          enum:
+            - pass
+            - fail
+            - ''
+            - null
+        visualInspection:
+          type:
+            - string
+            - 'null'
+          description: At most 500 UTF-8 bytes.
+        dimensionalResult:
+          enum:
+            - pass
+            - fail
+            - ''
+            - null
+        dimensionalInspection:
+          type:
+            - string
+            - 'null'
+          description: At most 500 UTF-8 bytes.
+        functionalResult:
+          enum:
+            - pass
+            - fail
+            - ''
+            - null
+        functionalInspection:
+          type:
+            - string
+            - 'null'
+          description: At most 500 UTF-8 bytes.
+        trialResult:
+          enum:
+            - pass
+            - fail
+            - ''
+            - null
+        resultComments:
+          type:
+            - string
+            - 'null'
+          description: At most 500 UTF-8 bytes.
+    QualityValidationInput:
+      type: object
+      additionalProperties: false
+      properties:
+        division:
+          enum:
+            - AAP
+            - PKG
+            - ''
+            - null
+        priority:
+          enum:
+            - High
+            - Medium
+            - Low
+            - ''
+            - null
+        equipment:
+          enum:
+            - Mold
+            - Machine
+            - Robot
+            - ''
+            - null
+        requestDate:
+          type:
+            - string
+            - 'null'
+          description: YYYY-MM-DD or empty.
+        asset:
+          type:
+            - string
+            - 'null'
+          description: At most 500 UTF-8 bytes.
+        customerName:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        machineType:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        description:
+          type:
+            - string
+            - 'null'
+          description: At most 500 UTF-8 bytes.
+        partWeight:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        sprueWeight:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        shotWeight:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        cavities:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        cycleTime:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        rm1Material:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        rm1Description:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        rm1Dosage:
+          type:
+            - string
+            - 'null'
+          description: At most 60 UTF-8 bytes.
+        rm2Material:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        rm2Description:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        rm2Dosage:
+          type:
+            - string
+            - 'null'
+          description: At most 60 UTF-8 bytes.
+        mbMaterial:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        mbDescription:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        mbDosage:
+          type:
+            - string
+            - 'null'
+          description: At most 60 UTF-8 bytes.
+        additiveMaterial:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        additiveDescription:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        additiveDosage:
+          type:
+            - string
+            - 'null'
+          description: At most 60 UTF-8 bytes.
+        expectedWeight:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 999999999
+        iqComplete:
+          enum:
+            - Y
+            - N
+            - ''
+            - null
+        iqProcedure:
+          enum:
+            - Y
+            - N
+            - ''
+            - null
+        iqSafety:
+          enum:
+            - Y
+            - N
+            - ''
+            - null
+        iqAnswers:
+          type: object
+          description: Answers per checklist (IQ.<equipment>) and question number.
+          additionalProperties: false
+          properties:
+            IQ.Mold:
+              type: object
+              additionalProperties:
+                type: string
+                enum:
+                  - Y
+                  - N
+                  - N/A
+            IQ.Machine:
+              type: object
+              additionalProperties:
+                type: string
+                enum:
+                  - Y
+                  - N
+                  - N/A
+            IQ.Robot:
+              type: object
+              additionalProperties:
+                type: string
+                enum:
+                  - Y
+                  - N
+                  - N/A
+        iqComments:
+          type:
+            - string
+            - 'null'
+          description: At most 500 UTF-8 bytes.
+        validationMachine:
+          type:
+            - string
+            - 'null'
+          description: At most 50 UTF-8 bytes.
+        validationDate:
+          type:
+            - string
+            - 'null'
+          description: YYYY-MM-DD or empty.
+        validationRemarks:
+          type:
+            - string
+            - 'null'
+          description: At most 200 UTF-8 bytes.
+        oqComplete:
+          enum:
+            - Y
+            - N
+            - ''
+            - null
+        oqAnswers:
+          type: object
+          description: Answers per checklist (OQ.<equipment>) and question number.
+          additionalProperties: false
+          properties:
+            OQ.Mold:
+              type: object
+              additionalProperties:
+                type: string
+                enum:
+                  - Y
+                  - N
+            OQ.Machine:
+              type: object
+              additionalProperties:
+                type: string
+                enum:
+                  - Y
+                  - N
+            OQ.Robot:
+              type: object
+              additionalProperties:
+                type: string
+                enum:
+                  - Y
+                  - N
+        oqComments:
+          type:
+            - string
+            - 'null'
+          description: At most 500 UTF-8 bytes.
+        pqEvaluation:
+          enum:
+            - Y
+            - N
+            - ''
+            - null
+        pqProcess:
+          enum:
+            - Y
+            - N
+            - ''
+            - null
+        pqProcessRemarks:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        pqDrawings:
+          enum:
+            - Y
+            - N
+            - ''
+            - null
+        pqDrawingsRemarks:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        pqSuccess:
+          enum:
+            - Y
+            - N
+            - ''
+            - null
+        pqSuccessRemarks:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        pqPmPlan:
+          enum:
+            - Y
+            - N
+            - ''
+            - null
+        pqPmPlanRemarks:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        pqPacking:
+          enum:
+            - Y
+            - N
+            - ''
+            - null
+        pqPackingRemarks:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        pqOthers:
+          enum:
+            - Y
+            - N
+            - ''
+            - null
+        pqOthersRemarks:
+          type:
+            - string
+            - 'null'
+          description: At most 100 UTF-8 bytes.
+        pqComplete:
+          enum:
+            - Y
+            - N
+            - ''
+            - null
+        pqAnswers:
+          type: object
+          description: Answers per checklist (PQ.<equipment>) and question number.
+          additionalProperties: false
+          properties:
+            PQ.Mold:
+              type: object
+              additionalProperties:
+                type: string
+                enum:
+                  - Y
+                  - N
+            PQ.Machine:
+              type: object
+              additionalProperties:
+                type: string
+                enum:
+                  - Y
+                  - N
+            PQ.Robot:
+              type: object
+              additionalProperties:
+                type: string
+                enum:
+                  - Y
+                  - N
+        pqComments:
+          type:
+            - string
+            - 'null'
+          description: At most 500 UTF-8 bytes.
+        validationResult:
+          enum:
+            - Y
+            - N
+            - ''
+            - null
+        actualProductWeight:
+          type:
+            - string
+            - 'null'
+          description: At most 60 UTF-8 bytes.
+        actualSprueWeight:
+          type:
+            - string
+            - 'null'
+          description: At most 60 UTF-8 bytes.
+        actualCavities:
+          type:
+            - string
+            - 'null'
+          description: At most 60 UTF-8 bytes.
+        resultComments:
+          type:
+            - string
+            - 'null'
+          description: At most 500 UTF-8 bytes.
+        resourceCode:
+          type:
+            - string
+            - 'null'
+          description: At most 60 UTF-8 bytes.
+        consumptionJobOrder:
+          type:
+            - string
+            - 'null'
+          description: At most 60 UTF-8 bytes.
+    QualityRecordRow:
+      type: object
+      description: Common data plus the plain fields of the form.
+      required:
+        - id
+        - number
+        - version
+        - latest
+        - status
+        - createdBy
+        - createdAt
+        - updatedAt
+        - waitingOn
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        number:
+          type: string
+        version:
+          type: integer
+        latest:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - DRAFT
+            - INPROCESS
+            - APPROVED
+            - REJECTED
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+        waitingOn:
+          type: string
+      additionalProperties: true
+    QualityFile:
+      type: object
+      required:
+        - fileId
+        - fileName
+        - sizeBytes
+      properties:
+        fileId:
+          type: string
+          description: Empty when a file of the old application is not available.
+        fileName:
+          type: string
+        sizeBytes:
+          type: integer
+          description: 0 in saved records; the size is known only in the upload response.
+    QualityRecord:
+      allOf:
+        - $ref: '#/components/schemas/QualityRecordRow'
+        - type: object
+          properties:
+            legacy:
+              type: boolean
+              description: A read-only record of the old application.
+            editable:
+              type: array
+              items:
+                type: string
+              description: Sections the caller may change now.
+            canSubmit:
+              type: boolean
+            canRevise:
+              type: boolean
+            canConsume:
+              type: boolean
+            approval:
+              type:
+                - object
+                - 'null'
+              properties:
+                instanceId:
+                  type: string
+                levelNo:
+                  type:
+                    - integer
+                    - 'null'
+                levelName:
+                  type: string
+                waitingOn:
+                  type: array
+                  items:
+                    type: string
+            consumption:
+              type: array
+              items:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  description:
+                    type: string
+                  quantity:
+                    type: string
+                  remarks:
+                    type: string
+    QualityLookups:
+      type: object
+      properties:
+        products:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - label
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+              description:
+                type: string
+              weight:
+                type: number
+              price:
+                type: number
+                description: Omitted when no cost is recorded.
+              unit:
+                type: string
+                enum:
+                  - AAP
+                  - PKG
+                description: Omitted when the option belongs to both units.
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - label
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+              type:
+                type: string
+                enum:
+                  - RM
+                  - MB
+                  - Additive
+                  - Recycle
+                  - IL
+              description:
+                type: string
+              unit:
+                type: string
+                enum:
+                  - AAP
+                  - PKG
+                description: Omitted when the option belongs to both units.
+        rawMaterials:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - label
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+              unit:
+                type: string
+                enum:
+                  - AAP
+                  - PKG
+                description: Omitted when the option belongs to both units.
+        masterBatches:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - label
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+              unit:
+                type: string
+                enum:
+                  - AAP
+                  - PKG
+                description: Omitted when the option belongs to both units.
+        additives:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - label
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+              unit:
+                type: string
+                enum:
+                  - AAP
+                  - PKG
+                description: Omitted when the option belongs to both units.
+        machines:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - label
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+              unit:
+                type: string
+                enum:
+                  - AAP
+                  - PKG
+                description: Omitted when the option belongs to both units.
+        jobOrders:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - label
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+              unit:
+                type: string
+                enum:
+                  - AAP
+                  - PKG
+                description: Omitted when the option belongs to both units.
+        assets:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - label
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+              unit:
+                type: string
+                enum:
+                  - AAP
+                  - PKG
+                description: Omitted when the option belongs to both units.
+        customers:
+          type: array
+          items:
+            type: object
+            required:
+              - value
+              - label
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+              unit:
+                type: string
+                enum:
+                  - AAP
+                  - PKG
+                description: Omitted when the option belongs to both units.
     # >>> wf2:schemas
     Wf2RowVersion:
       type: object

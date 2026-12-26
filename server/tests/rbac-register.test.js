@@ -400,6 +400,7 @@ describe('RBAC catalogue registration CLI', () => {
         [
           'SECURITY_ADMINISTRATION',
           'HR',
+          'QUALITY_TECHNICAL',
           'WORKFLOW_MANAGER',
           'WORKFLOW_MANAGER_V2',
           'TRAINING_HUB',

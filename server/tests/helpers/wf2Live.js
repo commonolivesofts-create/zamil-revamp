@@ -65,6 +65,10 @@ export async function setupLiveForm({
   businessUnit = null,
   // Role codes the workflow names (their members are added with addPerson).
   roles = [],
+  // Optional form check run before an approver's decision is saved.
+  beforeDecision,
+  // Optional mailboxes that also get the final approval e-mail.
+  approvedCopyTo,
 } = {}) {
   const applied = [];
   const started = [];
@@ -82,6 +86,8 @@ export async function setupLiveForm({
       if (handler.failLevel === level.levelName) throw new Error('form table locked');
       started.push(level);
     },
+    ...(beforeDecision ? { beforeDecision } : {}),
+    ...(approvedCopyTo ? { approvedCopyTo } : {}),
   };
   const f = await setupWf2({
     roles: {
