@@ -10,11 +10,12 @@
 // - CE.JOB is text: it is compared as a number only when it is one (CI3 raised ORA-01722 on any
 //   other value), and the job name is the US row (several translations raised ORA-01427);
 // - rows are ordered on the numeric employee number, as CI3 did, then by day in the daily list.
-// - a division stored as its Oracle Fusion id counts as the CI3 code it stands for.
+// - a division stored or chosen as its Oracle Fusion id counts as the CI3 code it stands for.
 // The CI3 fixes of the standalone app are kept: the division filter compares the stored code, and
 // the department filter runs outside the query that names it.
 import { isMissingMirror } from './ebsSource.js';
 import { clean } from './attendance.db.js';
+import { contractorDivision } from './contractorDivisions.js';
 
 /**
  * @typedef {{ from: string, to: string, dept: string, cont: string, div: string }} SummaryQuery
@@ -61,7 +62,8 @@ function filtersOf(query, columns) {
     const value = query[key];
     if (!value || (key === 'div' && value.toUpperCase() === 'ALL')) continue;
     where.push(`${column} = :${key}`);
-    binds[key] = value;
+    // The page sends the Fusion id; DIV_CODE is the CI3 code.
+    binds[key] = key === 'div' ? (contractorDivision(value)?.code ?? value) : value;
   }
   return { binds, where: where.length ? ` WHERE ${where.join(' AND ')}` : '' };
 }

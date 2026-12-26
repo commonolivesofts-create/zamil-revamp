@@ -17,12 +17,19 @@ export const CONTRACTOR_STATUS_OPTIONS = Object.freeze([
 ])
 /**
  * Divisions as XX_CON_EMPLOYEE_INFO stores them in ADW (Fusion business-unit ids). Rows with the
- * CI3 codes IBM / Z3P are the same two divisions: the server labels and filters both forms.
+ * CI3 codes IBM (AAP BU) / Z3P (PKG BU) are the same two divisions: the server labels and filters
+ * both forms.
  */
 export const CONTRACTOR_DIVISIONS = Object.freeze([
   { value: '300000003618177', label: 'AAP BU' },
   { value: '300000003618190', label: 'PKG BU' },
 ])
+const CI3_DIVISION = Object.freeze({ IBM: '300000003618177', Z3P: '300000003618190' })
+/** The division list for a form: a stored CI3 code is kept as it is, under its division's name. */
+export const divisionOptions = (stored) =>
+  CONTRACTOR_DIVISIONS.map((option) =>
+    option.value === CI3_DIVISION[stored] ? { ...option, value: stored } : option,
+  )
 export const CONTRACTOR_DEPARTMENTS = Object.freeze(
   ['Production', 'QC', 'Maintenance', 'W/H', 'Admin'].map((value) => ({ value, label: value })),
 )

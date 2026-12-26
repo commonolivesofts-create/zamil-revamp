@@ -268,7 +268,12 @@ export async function report(connection, owner, query, form = DISPOSAL) {
     binds.division = businessUnits[division];
   }
   if (status) {
-    conditions.push("NVL(TRIM(h.request_status),'Draft') = :status");
+    // Older rows store an approved request as Approved instead of Accepted.
+    conditions.push(
+      status === 'Accepted'
+        ? "TRIM(h.request_status) IN (:status,'Approved')"
+        : "NVL(TRIM(h.request_status),'Draft') = :status",
+    );
     binds.status = status;
   }
   if (dateFrom) {

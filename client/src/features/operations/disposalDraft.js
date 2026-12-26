@@ -48,6 +48,16 @@ export const TYPE_LABEL = Object.freeze({
   expired: 'Expired material',
 })
 
+// The stored CI3 statuses and the words shown for them (Approved: older rows).
+export const STATUS_LABEL = Object.freeze({
+  Draft: 'Draft',
+  Inprocess: 'In process',
+  Accepted: 'Approved',
+  Approved: 'Approved',
+  Rejected: 'Rejected',
+})
+export const statusLabel = (status) => STATUS_LABEL[status] ?? status ?? '—'
+
 export const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1)
 
 // Like CI3, the subinventory is optional: the stock limit applies only when one is chosen

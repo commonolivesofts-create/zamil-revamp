@@ -23,15 +23,16 @@ import {
   Panel,
 } from '@/features/security-administration/components/AdminUi.jsx'
 import { downloadMaterialDisposalAttachment } from './materialDisposalService.js'
-import { DIVISION_LABEL, MATERIAL_FORMS, TYPE_LABEL, capitalize } from './disposalDraft.js'
+import {
+  DIVISION_LABEL,
+  MATERIAL_FORMS,
+  TYPE_LABEL,
+  capitalize,
+  statusLabel,
+} from './disposalDraft.js'
 
-const statuses = ['Draft', 'Inprocess', 'Accepted', 'Approved', 'Rejected']
-const select = (key, label, values) => ({
-  key,
-  label,
-  type: 'select',
-  options: values.map((value) => ({ value, label: value })),
-})
+// Accepted also finds the older rows stored as Approved (server filter).
+const statuses = ['Draft', 'Inprocess', 'Accepted', 'Rejected']
 const fieldsFor = (form) => [
   { key: 'q', type: 'search', label: 'Search', placeholder: 'Reference or requester' },
   {
@@ -46,7 +47,12 @@ const fieldsFor = (form) => [
     type: 'select',
     options: ['AAP', 'PKG'].map((value) => ({ value, label: DIVISION_LABEL[value] })),
   },
-  select('status', 'Status', statuses),
+  {
+    key: 'status',
+    label: 'Status',
+    type: 'select',
+    options: statuses.map((value) => ({ value, label: statusLabel(value) })),
+  },
   { key: 'dateFrom', label: 'Created from', type: 'date' },
   { key: 'dateTo', label: 'Created to', type: 'date' },
 ]
@@ -60,10 +66,9 @@ const column = (key, label, format = (value) => value ?? '—') => ({
   label,
   render: (row) => format(row[key]),
 })
-const STATUS_LABEL = { Accepted: 'Approved', Inprocess: 'In process' }
 const statusPill = (row) => (
   <Pill tone={row.status === 'Draft' ? 'warn' : row.status === 'Rejected' ? 'bad' : 'ok'}>
-    {STATUS_LABEL[row.status] ?? row.status}
+    {statusLabel(row.status)}
   </Pill>
 )
 const columns = [
@@ -101,12 +106,10 @@ const cardsFor = (form) => [
     key: 'pipeline',
     load: async ({ omit, count }) => {
       const rest = omit(['status'])
-      const [rejected, approved, ...parts] = await Promise.all([
+      const [rejected, ...parts] = await Promise.all([
         count({ ...rest, status: 'Rejected' }),
-        count({ ...rest, status: 'Approved' }),
         ...PIPELINE.map(([status]) => count({ ...rest, status })),
       ])
-      parts[2] += approved // legacy rows store Approved as well as Accepted
       return { rejected, parts }
     },
     render: (data, { pick }) => (
@@ -201,7 +204,7 @@ export function RequestDetail({ form = MATERIAL_FORMS.disposal, id, onEdit }) {
                 ['Requester', record.requester],
                 ['Division', DIVISION_LABEL[record.division] ?? record.division],
                 ['Type', TYPE_LABEL[record.type] ?? record.type],
-                ['Status', record.status],
+                ['Status', statusLabel(record.status)],
                 ['Direct manager', record.manager],
               ]}
             />

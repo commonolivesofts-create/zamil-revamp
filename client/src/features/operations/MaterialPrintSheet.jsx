@@ -4,21 +4,14 @@
 // printed content (styles/material-disposal-print.css). Every value comes from the saved record;
 // costs and finance values stay masked as on the CI3 form for the requester.
 import { enDate } from '@/features/hr/recruitment/shared/hrFormat.js'
-import { DIVISION_LABEL, TYPE_LABEL } from './disposalDraft.js'
+import { DIVISION_LABEL, TYPE_LABEL, statusLabel } from './disposalDraft.js'
 
 const MASK = '***'
-const STATUS_TEXT = {
-  Draft: 'Draft',
-  Inprocess: 'In process',
-  Accepted: 'Approved',
-  Approved: 'Approved',
-  Rejected: 'Rejected',
-}
 const show = (value) => (value == null || String(value).trim() === '' ? '—' : String(value))
 
 /** Approval blocks in CI3 order; QHSE only on the routes that include it. */
 function signatures(form, record) {
-  const status = STATUS_TEXT[record.status] ?? show(record.status)
+  const status = statusLabel(record.status)
   const pending =
     record.status === 'Draft'
       ? 'Draft'
@@ -154,8 +147,8 @@ export default function MaterialPrintSheet({ form, record }) {
       </div>
 
       <footer className="zrv-md-print__foot">
-        Status: {STATUS_TEXT[record.status] ?? show(record.status)} · This is a computer-generated
-        document. No signature is required.
+        Status: {statusLabel(record.status)} · This is a computer-generated document. No signature
+        is required.
       </footer>
     </article>
   )

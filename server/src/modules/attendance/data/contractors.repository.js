@@ -11,6 +11,7 @@ import oracledb from 'oracledb';
 import { AppError } from '../../../shared/errors/AppError.js';
 import { toIsoDate } from '../attendance.format.js';
 import { clean, num } from './attendance.db.js';
+import { contractorDivision } from './contractorDivisions.js';
 import { oracleReportRepository } from './report.repository.js';
 import { containsCi, fromDay, toDay } from './sql.js';
 
@@ -280,15 +281,6 @@ export function contractorRepository(db, ebs) {
 
 /* --------------------------- contractor employees --------------------------- */
 
-/**
- * DIVISION holds the Fusion business-unit id in ADW and the CI3 code in rows from EBS. Both forms
- * are the same two divisions (as in Contractor Summary and the HR modules).
- */
-const DIVISION_FORMS = Object.freeze([
-  Object.freeze(['300000003618177', 'IBM']),
-  Object.freeze(['300000003618190', 'Z3P']),
-]);
-
 const employeeColumns = `EMP_ID, DIVISION AS DIVISION_CODE,
   DECODE(DIVISION, 'IBM', 'AAP', '300000003618177', 'AAP', 'Z3P', 'PKG', '300000003618190', 'PKG',
     DIVISION) AS DIVISION,
@@ -311,9 +303,9 @@ export const conEmployeeListSpec = (tables) => ({
   select: employeeColumns,
   filters: {
     division: (value, b) => {
-      const forms = DIVISION_FORMS.find((pair) => pair.includes(value));
-      return forms
-        ? `DIVISION IN (${forms.map((form) => b.add(form)).join(', ')})`
+      const division = contractorDivision(value);
+      return division
+        ? `DIVISION IN (${b.add(division.id)}, ${b.add(division.code)})`
         : exactUnlessAll('DIVISION')(value, b);
     },
     department: exactUnlessAll('DEPARTMENT'),

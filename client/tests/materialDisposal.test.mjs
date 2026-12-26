@@ -1,6 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { draftIssues, quantityProblem } from '../src/features/operations/disposalDraft.js'
+import {
+  draftIssues,
+  quantityProblem,
+  statusLabel,
+} from '../src/features/operations/disposalDraft.js'
+
+test('stored statuses are shown in the same words everywhere', () => {
+  const words = ['Draft', 'Inprocess', 'Accepted', 'Approved', 'Rejected'].map(statusLabel)
+  assert.deepEqual(words, ['Draft', 'In process', 'Approved', 'Approved', 'Rejected'])
+  assert.equal(statusLabel(undefined), '—')
+})
 
 test('disposal requires positive quantities within known inventory', () => {
   for (const value of ['', 0, -1, 'NaN', Infinity, 2.01]) assert.ok(quantityProblem(value, 2))
@@ -31,8 +41,7 @@ test('multiple lines cannot reuse the same stock pool', () => {
 })
 
 test('the recycle form has its own path, resource and CI3 sof types, and never skips QHSE', async () => {
-  const { MATERIAL_FORMS, TYPE_LABEL } =
-    await import('../src/features/operations/disposalDraft.js')
+  const { MATERIAL_FORMS, TYPE_LABEL } = await import('../src/features/operations/disposalDraft.js')
   const { disposal, recycle } = MATERIAL_FORMS
   assert.equal(recycle.base, '/operations/material-recycle')
   assert.equal(recycle.resource, 'OPERATIONS.MATERIAL_RECYCLE')
