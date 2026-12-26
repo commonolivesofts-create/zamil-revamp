@@ -5,7 +5,7 @@ import request from 'supertest';
 import {
   OVERTIME_REQUISITION_FORM_CODE,
   overtimeRequisitionRoutes,
-} from '../src/modules/production-planning/overtime-requisition/overtimeRequisition.routes.js';
+} from '../src/modules/operations/overtime-requisition/overtimeRequisition.routes.js';
 
 const CSRF = 'test-csrf-token';
 const PROFILE = {
@@ -64,7 +64,7 @@ function fixture({
         next();
       },
       authorize(resource, action) {
-        assert.equal(resource, 'PRODUCTION_PLANNING.OVERTIME_REQUISITION');
+        assert.equal(resource, 'OPERATIONS.OVERTIME_REQUISITION');
         assert.ok(['VIEW', 'CREATE', 'UPDATE'].includes(action));
         return (_req, _res, next) => {
           actions.push(action);

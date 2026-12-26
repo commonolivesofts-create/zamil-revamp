@@ -400,13 +400,13 @@ describe('RBAC catalogue registration CLI', () => {
         [
           'SECURITY_ADMINISTRATION',
           'HR',
-          'QUALITY_TECHNICAL',
+          'TECHNICAL',
           'WORKFLOW_MANAGER',
           'WORKFLOW_MANAGER_V2',
           'TRAINING_HUB',
           'EXPENSE_HUB',
           'ATTENDANCE',
-          'PRODUCTION_PLANNING',
+          'OPERATIONS',
         ],
       );
       for (const file of ['scripts/rbac-register.js', 'scripts/lib/rbacRegistration.js']) {

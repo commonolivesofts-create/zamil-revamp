@@ -7,8 +7,8 @@ Analysis: [docs/old_forms/material_disposal_form.md](../../old_forms/material_di
 
 | Item | Value |
 | --- | --- |
-| Form | id 107, code `MATERIAL_DISPOSAL`, module `PRODUCTION_PLANNING` (RBAC `PRODUCTION_PLANNING.MATERIAL_DISPOSAL`) |
-| Page route | `/production-planning/material-disposal/:headerId` |
+| Form | id 107, code `MATERIAL_DISPOSAL`, module `OPERATIONS` (RBAC `OPERATIONS.MATERIAL_DISPOSAL`) |
+| Page route | `/operations/material-disposal/:headerId` |
 | Trigger events | `SUBMIT` only (legacy rejection closes the request; no resubmit) |
 | Data mapping | id 109 v2 published — main `XXZP_MDF_HEADER`, key `HEADER_ID` (attested) |
 | Workflow | id 67 `MATERIAL_DISPOSAL_APPROVAL` v1 published (ADVANCED) |
@@ -67,7 +67,7 @@ Legacy final-approval CCs to Finance are not configured; add an FYI on the last 
 
 ## Before production go live
 
-1. Register and grant `PRODUCTION_PLANNING.MATERIAL_DISPOSAL` `CREATE` and `UPDATE` in Oracle
+1. Register and grant `OPERATIONS.MATERIAL_DISPOSAL` `CREATE` and `UPDATE` in Oracle
    (`npm run rbac-register -- --apply`, run by the owner) — the generic connection needs VIEW and UPDATE.
 2. Grant VIEW to approvers so they can open the request page from their task.
 3. Provision an application account for 2515 (QHSE) and confirm the DGM mapping (1770).

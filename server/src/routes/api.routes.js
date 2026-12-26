@@ -1,14 +1,14 @@
 import { Router } from 'express';
-import { materialDisposalRoutes } from '../modules/production-planning/material-disposal/materialDisposal.routes.js';
-import { materialRecycleRoutes } from '../modules/production-planning/material-recycle/materialRecycle.routes.js';
-import { overtimeRequisitionRoutes } from '../modules/production-planning/overtime-requisition/overtimeRequisition.routes.js';
-import { overtimeRegisterRoutes } from '../modules/production-planning/overtime-register/overtimeRegister.routes.js';
+import { materialDisposalRoutes } from '../modules/operations/material-disposal/materialDisposal.routes.js';
+import { materialRecycleRoutes } from '../modules/operations/material-recycle/materialRecycle.routes.js';
+import { overtimeRequisitionRoutes } from '../modules/operations/overtime-requisition/overtimeRequisition.routes.js';
+import { overtimeRegisterRoutes } from '../modules/operations/overtime-register/overtimeRegister.routes.js';
 import { createOriginCheck } from '../middleware/csrf.js';
 import { createActivityAuditMiddleware } from '../middleware/activityAudit.js';
 import { createCredentialedCors } from '../middleware/credentialedCors.js';
 import { createEmployeeDirectoryService } from '../modules/employee-directory/employeeDirectory.service.js';
 import { registerHrRoutes } from './registrars/hr.routes.js';
-import { registerQualityRoutes } from './registrars/quality.routes.js';
+import { registerTechnicalRoutes } from './registrars/technical.routes.js';
 import { registerSecurityRoutes } from './registrars/security.routes.js';
 import { prepareWorkflowIntegration } from './registrars/workflow.routes.js';
 import { registerTrainingHubRoutes } from '../modules/training-hub/trainingHub.module.js';
@@ -57,20 +57,14 @@ export function createApiRouter(appConfig, deps = {}) {
   registerTrainingHubRoutes(router, appConfig, deps, shared);
   registerAttendanceRoutes(router, appConfig, deps, shared);
   registerExpenseHubRoutes(router, appConfig, deps, { ...shared, wf2Runtime });
+  router.use('/operations/material-disposal', materialDisposalRoutes({ ...shared, wf2Runtime }));
+  router.use('/operations/material-recycle', materialRecycleRoutes({ ...shared, wf2Runtime }));
   router.use(
-    '/production-planning/material-disposal',
-    materialDisposalRoutes({ ...shared, wf2Runtime }),
-  );
-  router.use(
-    '/production-planning/material-recycle',
-    materialRecycleRoutes({ ...shared, wf2Runtime }),
-  );
-  router.use(
-    '/production-planning/overtime-requisition',
+    '/operations/overtime-requisition',
     overtimeRequisitionRoutes({ ...shared, wf2Runtime }),
   );
-  router.use('/production-planning/overtime-register', overtimeRegisterRoutes(shared));
-  registerQualityRoutes(router, appConfig, deps, { ...shared, wf2Runtime });
+  router.use('/operations/overtime-register', overtimeRegisterRoutes(shared));
+  registerTechnicalRoutes(router, appConfig, deps, { ...shared, wf2Runtime });
   mountWorkflowRoutes(router);
 
   return router;

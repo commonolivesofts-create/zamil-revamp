@@ -7,8 +7,8 @@ import {
 } from '../src/database/oracle.js';
 import { executeRows } from '../src/database/queryHelpers.js';
 import { APPROVED_TARGETS, assertDatabaseIdentity } from './lib/rbacRegistration.js';
-import * as repository from '../src/modules/production-planning/material-disposal/materialDisposal.repository.js';
-import { createMaterialDisposalService } from '../src/modules/production-planning/material-disposal/materialDisposal.service.js';
+import * as repository from '../src/modules/operations/material-disposal/materialDisposal.repository.js';
+import { createMaterialDisposalService } from '../src/modules/operations/material-disposal/materialDisposal.service.js';
 
 const division = 'AAP';
 const organization = '300000003595398';

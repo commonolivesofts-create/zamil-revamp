@@ -8,16 +8,16 @@ The disposal form is described in [guide 24](24-MATERIAL-DISPOSAL-WORKFLOW.md).
 ## How it relates to the disposal form
 
 Both forms use the same tables (`XXZP_MDF_HEADER`, `XXZP_MDF_LINES`, `XXZP_ALL_ATTACHMENTS`) and
-the same revamp code (`server/src/modules/production-planning/material-disposal/`, client
-`features/production-planning/`). A request belongs to a form by its `FORM_TYPE`:
+the same revamp code (`server/src/modules/operations/material-disposal/`, client
+`features/operations/`). A request belongs to a form by its `FORM_TYPE`:
 
 | | Disposal | Recycle |
 | --- | --- | --- |
 | Request types | `sell`, `dispose`, `quality dispose`, `qa-hold`, `qa-return` | `crf-return`, `reject-material`, `npi`, `expired` |
 | `TYPE_OF_FORM` written | `mdf` | `sof` |
-| RBAC resource | `PRODUCTION_PLANNING.MATERIAL_DISPOSAL` | `PRODUCTION_PLANNING.MATERIAL_RECYCLE` |
-| API | `/api/v1/production-planning/material-disposal` | `/api/v1/production-planning/material-recycle` |
-| Page | `/production-planning/material-disposal` | `/production-planning/material-recycle` |
+| RBAC resource | `OPERATIONS.MATERIAL_DISPOSAL` | `OPERATIONS.MATERIAL_RECYCLE` |
+| API | `/api/v1/operations/material-disposal` | `/api/v1/operations/material-recycle` |
+| Page | `/operations/material-disposal` | `/operations/material-recycle` |
 | QHSE step | Skipped for `sell` and `dispose` | Always included |
 
 Unlike the CI3 recycle report (which listed every `FORM_TYPE` outside the disposal list), the
@@ -27,8 +27,8 @@ revamp lists only the four recycle types.
 
 | Item | Value |
 | --- | --- |
-| Form | id 109, code `MATERIAL_RECYCLE`, module `PRODUCTION_PLANNING` |
-| Page route | `/production-planning/material-recycle/:headerId` |
+| Form | id 109, code `MATERIAL_RECYCLE`, module `OPERATIONS` |
+| Page route | `/operations/material-recycle/:headerId` |
 | Trigger events | `SUBMIT` only (rejection closes the request) |
 | Data mapping | id 110 v1 published — main `XXZP_MDF_HEADER`, key `HEADER_ID` (attested) |
 | Status (`REQUEST_STATUS`) | Draft NULL, In process `Inprocess`, Approved `Accepted`, Rejected `Rejected`, Returned/Cancelled `Returned`/`Cancelled` (not offered) |
@@ -44,7 +44,7 @@ assumptions are the same as in guide 24; employee 2515 still needs an applicatio
 
 ## Before go live
 
-1. Register and grant `PRODUCTION_PLANNING.MATERIAL_RECYCLE` `VIEW`, `CREATE` and `UPDATE`
+1. Register and grant `OPERATIONS.MATERIAL_RECYCLE` `VIEW`, `CREATE` and `UPDATE`
    (`npm run rbac-register -- --apply`, run by the owner); grant VIEW to approvers.
 2. Provision an application account for 2515 (QHSE) — every recycle request passes QHSE.
 3. G4: confirm the CI3 recycle submit is retired for revamp-created drafts.

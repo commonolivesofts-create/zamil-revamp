@@ -13,7 +13,7 @@ import {
   sumTotals,
   totalsRow,
   yearProblem,
-} from '../src/features/production-planning/overtimeRegister.js'
+} from '../src/features/operations/overtimeRegister.js'
 
 const row = (employeeNumber, basic, pay) => ({
   organizationName: 'Org A',
@@ -100,10 +100,10 @@ test('CSV export has the 32 CI3 columns (#..CC), numbered rows and a totals row'
 
 test('the page reads the source as data when it is unavailable', () => {
   const source = readFileSync(
-    new URL('../src/features/production-planning/OvertimeRegisterPage.jsx', import.meta.url),
+    new URL('../src/features/operations/OvertimeRegisterPage.jsx', import.meta.url),
     'utf8',
   )
   assert.match(source, /SOURCE_UNAVAILABLE/)
   assert.match(source, /retryRead: false/)
-  assert.match(source, /'Production & Planning', 'Overtime Register'/)
+  assert.match(source, /'Operations', 'Overtime Register'/)
 })

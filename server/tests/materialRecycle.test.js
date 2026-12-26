@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import express from 'express';
 import request from 'supertest';
-import { materialRecycleRoutes } from '../src/modules/production-planning/material-recycle/materialRecycle.routes.js';
-import { createMaterialDisposalService } from '../src/modules/production-planning/material-disposal/materialDisposal.service.js';
-import { RECYCLE } from '../src/modules/production-planning/material-disposal/materialForms.js';
+import { materialRecycleRoutes } from '../src/modules/operations/material-recycle/materialRecycle.routes.js';
+import { createMaterialDisposalService } from '../src/modules/operations/material-disposal/materialDisposal.service.js';
+import { RECYCLE } from '../src/modules/operations/material-disposal/materialForms.js';
 
 function fixture(results) {
   const calls = [];
@@ -37,7 +37,7 @@ function fixture(results) {
 test('recycle routes use their own resource and only the recycle request types', async () => {
   const { api, calls, resources } = fixture([[{ OWNER_ID: '456' }], [{ TOTAL: 0 }], []]);
   await api.get('/?type=npi').expect(200);
-  assert.deepEqual([...resources], ['PRODUCTION_PLANNING.MATERIAL_RECYCLE']);
+  assert.deepEqual([...resources], ['OPERATIONS.MATERIAL_RECYCLE']);
   for (const { sql } of calls.slice(1)) {
     assert.match(sql, /form_type IN \('crf-return','reject-material','npi','expired'\)/);
     assert.doesNotMatch(sql, /'sell'|'dispose'/);
@@ -83,7 +83,7 @@ test('a recycle draft is stored as CI3 TYPE_OF_FORM sof and rejects disposal typ
 
 test('a line without a subinventory skips the stock check and stores no subinventory (as CI3)', async () => {
   const { verifiedLines } =
-    await import('../src/modules/production-planning/material-disposal/materialDisposal.repository.js');
+    await import('../src/modules/operations/material-disposal/materialDisposal.repository.js');
   const calls = [];
   const connection = {
     async execute(sql, binds) {

@@ -14,7 +14,7 @@ import {
   snapshot,
   statusLabel,
   toPayload,
-} from '../src/features/production-planning/overtime/overtimeRequisition.js'
+} from '../src/features/operations/overtime/overtimeRequisition.js'
 
 const line = (overrides = {}) => ({
   key: 'k',
@@ -28,8 +28,8 @@ const line = (overrides = {}) => ({
 })
 
 test('the form uses its own path and RBAC resource', () => {
-  assert.equal(OVERTIME.base, '/production-planning/overtime-requisition')
-  assert.equal(OVERTIME.resource, 'PRODUCTION_PLANNING.OVERTIME_REQUISITION')
+  assert.equal(OVERTIME.base, '/operations/overtime-requisition')
+  assert.equal(OVERTIME.resource, 'OPERATIONS.OVERTIME_REQUISITION')
   assert.equal(DIVISION_LABEL.AAP, 'AAP BU')
   assert.equal(DIVISION_LABEL.PKG, 'PKG BU')
 })
